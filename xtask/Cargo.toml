@@ -7,6 +7,8 @@ publish = false
 [dependencies]
 oxttl = "0.2"
 oxrdf = "0.3"
+serde_json = "1"
+regex = "1"
 sha2 = "0.10"
 
 [lints]

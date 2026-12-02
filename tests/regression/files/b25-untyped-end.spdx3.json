@@ -1,0 +1,7 @@
+{"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+ {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-12-02T00:00:00Z", "createdBy": ["https://e.org/o"]},
+ {"type": "Organization", "spdxId": "https://e.org/o", "creationInfo": "_:ci", "name": "O"},
+ {"type": "SpdxDocument", "spdxId": "https://e.org/d#SPDXRef-DOCUMENT", "creationInfo": "_:ci", "name": "d", "rootElement": ["https://e.org/d#SPDXRef-p"], "element": ["https://e.org/d#SPDXRef-p", "https://e.org/d#SPDXRef-r"]},
+ {"type": "software_Package", "spdxId": "https://e.org/d#SPDXRef-p", "creationInfo": "_:ci", "name": "p", "software_packageVersion": "1"},
+ {"type": "Relationship", "spdxId": "https://e.org/d#SPDXRef-r", "creationInfo": "_:ci", "from": "https://e.org/d#SPDXRef-p", "relationshipType": "dependsOn", "to": ["https://other.example/x#pkg-x"]}
+]}

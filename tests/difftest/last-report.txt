@@ -1,0 +1,47 @@
+DIFF tests/external/spdx-examples/ai/example01/spdx3.0/simplehtr-example.spdx3.json
+    elements lean=43 0.1=46
+    element losses only-lean=["https://my-first-aibom.com/IAMdataset", "https://my-first-aibom.com/line-model", "https://my-first-aibom.com/word-model", "https://spdx.org/spdxdocs/CustomLicense-c63547c2-62e0-48ec-b98d-ff1b917d67db"] only-0.1=[]
+DIFF tests/external/spdx-examples/ai/example02/spdx3.0/sbom.spdx3.json
+    elements lean=15 0.1=17
+    element losses only-lean=["https://spdx.org/spdxdocs/AIPackage1-a1fae2b4-2c1a-4f21-9001-1bdc5ac9e481", "https://spdx.org/spdxdocs/DatasetPackage1-d1f693d0-b420-4b6a-b9f2-ec2097bac863"] only-0.1=[]
+DIFF tests/external/spdx-examples/dataset/example01/spdx3.0/example01.spdx3.json
+    elements lean=2 0.1=3
+    element losses only-lean=["https://spdx.org/spdxdocs/DatasetPackage1-035470d9-3ede-4952-91c8-c2abb943c90b"] only-0.1=[]
+same tests/external/spdx-examples/software/example1/spdx3.0/example1.spdx3.json
+same tests/external/spdx-examples/software/example10/spdx3.0/hello-source.spdx3.json
+same tests/external/spdx-examples/software/example11/spdx3.0/sbom.spdx3.json
+same tests/external/spdx-examples/software/example12/spdx3.0/hello-dist.spdx3.json
+same tests/external/spdx-examples/software/example12/spdx3.0/hello-src.spdx3.json
+same tests/external/spdx-examples/software/example13/spdx3.0/example13.spdx3.json
+DIFF tests/external/spdx-examples/software/example14/content/examplemaven-0.0.1.spdx3.json
+    elements lean=9 0.1=8
+DIFF tests/external/spdx-examples/software/example14/spdx3.0/examplemaven-0.0.1-enriched.spdx3.json
+    elements lean=9 0.1=8
+same tests/external/spdx-examples/software/example3/spdx3.0/example3-bin.spdx3.json
+same tests/external/spdx-examples/software/example3/spdx3.0/example3-src.spdx3.json
+DIFF tests/external/spdx-examples/software/example4/spdx3.0/example4-bin.spdx3.json
+    elements lean=7 0.1=5
+same tests/external/spdx-examples/software/example4/spdx3.0/example4-src.spdx3.json
+same tests/external/spdx-examples/software/example5/spdx3.0/example5-bin.spdx3.json
+same tests/external/spdx-examples/software/example5/spdx3.0/example5-src.spdx3.json
+DIFF tests/external/spdx-examples/software/example6/spdx3.0/example6-bin.spdx3.json
+    element losses only-lean=["https://swinslow.net/spdx-examples/example6/hello-go-bin-v2-specv3/SPDXRef-gnrtd17"] only-0.1=[]
+DIFF tests/external/spdx-examples/software/example6/spdx3.0/example6-lib.spdx3.json
+    elements lean=7 0.1=5
+same tests/external/spdx-examples/software/example6/spdx3.0/example6-src.spdx3.json
+same tests/external/spdx-examples/software/example7/spdx3.0/example7-bin.spdx3.json
+same tests/external/spdx-examples/software/example7/spdx3.0/example7-go-module.spdx3.json
+same tests/external/spdx-examples/software/example7/spdx3.0/example7-golang.spdx3.json
+same tests/external/spdx-examples/software/example7/spdx3.0/example7-third-party-modules.spdx3.json
+DIFF tests/external/spdx-examples/software/example8/spdx3.0/examplemaven-0.0.1.spdx3.json
+    elements lean=9 0.1=8
+DIFF tests/external/spdx-examples/software/example9/spdx3.0/appbomination.spdx3.json
+    elements lean=22 0.1=17
+same tests/regression/files/b25-untyped-end.spdx3.json
+same tests/regression/files/bomsmith-check/complete.spdx3.json
+same tests/regression/files/bomsmith-fmt-spdx3/small.spdx3.json
+DIFF tests/regression/files/tests-data/expanded-licensing.spdx3.json
+    element losses only-lean=["https://e.org/LicenseRef-acme", "https://e.org/and", "https://e.org/or", "https://e.org/plus", "https://e.org/w", "https://spdx.org/licenses/Classpath-exception-2.0", "https://spdx.org/licenses/GPL-2.0-only", "https://spdx.org/licenses/MIT"] only-0.1=[]
+DIFF tests/regression/files/tests-data/model-violations.spdx3.json
+    element losses only-lean=[] only-0.1=["https://example.org/sbom"]
+same tests/regression/files/tests-data/yocto-spdx3/image.spdx.json

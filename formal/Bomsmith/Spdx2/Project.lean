@@ -7,8 +7,6 @@ properties (names, versions, licenses, checksums) are not projected here.
 
 Deliberate simplifications against bomsmith 0.1 (they show up in the
 differential test, W7):
-- D2: without an `SpdxDocument`, the namespace is made from a hash of the
-  subjects (0.1 first tries the most common IRI prefix).
 - D6: the checksum of another document comes only from its own
   `ExternalMap` (0.1 also takes one shared by all its elements' maps).
 - D7: only the classes of the Core, Software and SimpleLicensing profiles are
@@ -206,7 +204,8 @@ def extDocs (m : Nodes) (doc? : Option Node) : List ExtDoc :=
         | _, _ => none
     bases.map fun b =>
       let mine := entries.filter (·.1 = b)
-      let name := match prefixes.find? (fun (p, ns) => ns = b && p.startsWith "DocumentRef-") with
+      let name := match prefixes.find? (fun (p, ns) =>
+          trimEnd ns (· == '#') = trimEnd b (· == '#') && p.startsWith "DocumentRef-") with
         | some (p, _) => p
         | none => "DocumentRef-" ++ hashId b
       { ref := { id := name, documentNamespace := trimEnd b (· == '#'),
@@ -219,14 +218,27 @@ def context (m : Nodes) : Ctx :=
   let docIri := match docNode? with
     | some { subject := .iri s, .. } => some s
     | _ => none
-  let ns := match docIri with
-    | some s =>
-      let parts := s.splitOn "#"
-      if parts.length ≥ 2 then String.intercalate "#" parts.dropLast ++ "#"
-      else
-        let sp := s.splitOn "/SPDXRef-"
-        if sp.length ≥ 2 then sp.head! ++ "/" else "https://spdx.org/spdxdocs/bomsmith-" ++ hashId s ++ "#"
-    | none => "https://spdx.org/spdxdocs/bomsmith-" ++ hashId (String.intercalate " " (m.nodes.map (·.subject.key))) ++ "#"
+  -- D2: the document IRI up to its last `#`, or up to a `/` followed by
+  -- `SPDXRef-`; else the prefix most element IRIs share (the smallest on a
+  -- tie); else a name made from a hash of the subjects.
+  let splitAt (s : String) : Option String :=
+    let parts := s.splitOn "#"
+    if parts.length ≥ 2 then some (String.intercalate "#" parts.dropLast ++ "#")
+    else
+      let sp := s.splitOn "/SPDXRef-"
+      if sp.length ≥ 2 then some (String.intercalate "/SPDXRef-" sp.dropLast ++ "/") else none
+  let prefixes := (m.nodes.map (·.subject)).filterMap fun t =>
+    match t with | .iri s => splitAt s | _ => none
+  let common := prefixes.eraseDups.foldl (fun (best : Option (String × Nat)) p =>
+      let n := prefixes.count p
+      match best with
+      | none => some (p, n)
+      | some (q, k) => if n > k || (n = k && p < q) then some (p, n) else some (q, k)) none
+  let ns := match docIri.bind splitAt with
+    | some p => p
+    | none => match common with
+      | some (p, _) => p
+      | none => "https://spdx.org/spdxdocs/bomsmith-" ++ hashId (String.intercalate " " (m.nodes.map (·.subject.key))) ++ "#"
   { m, docNode?, ns,
     docSubject := match docNode? with
       | some d => d.subject
