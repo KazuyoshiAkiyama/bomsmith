@@ -17,6 +17,7 @@
 
 | 日付 | 内容 |
 | --- | --- |
+| 2026-12-03 | 利用者の決定（G0 の判定）：実装の検証方式は A（全部 Lean）。Claude Docs の決定事項と `docs/p0/g0-report.md` §5 に記録した |
 | 2026-12-03 | W9・W8：Lean で SPDX 3 の JSON-LD を読む最小の処理（`Spdx3/JsonLd.lean`、`oracle read-jsonld`）。AGL Vimba の 84MB で 1.35〜1.45秒・429MB、0.1（release）は 0.8〜1.2秒・160〜179MB、三つ組は同じ 944,863。G0 報告は `docs/p0/g0-report.md`（推奨は A、判断待ちの項目あり）。0.1 の `query --format nt` は派生の辺（`urn:bomsmith:rel:…`）を含むので、差分テストではこれを除いた |
 | 2026-12-03 | W7：`BOMSMITH_01=<0.1 の bomsmith> cargo run -p xtask -- diff-test`。SPDX 3 の入力（spdx-examples の25件、回帰の入力7件）を、0.1 で N-Triples と SPDX 2.3 にし、Lean の `oracle project` と文書単位の要約（名前空間、describes、externalDocumentRefs、要素の数、要素のロス）を比べる。0.1 の出力で I1・I4・I5・I7 も検査する。結果（`tests/difftest/last-report.txt`）：32件のうち一致20件、違い12件、失敗0件。0.1 の出力の I1・I4・I5・I7 の違反は0件。差分テストで Lean 側の誤りを2つ見つけて直した（D2 の「最も多い接頭辞」を省いていた、D6 で namespaceMap の名前空間を `#` 付きで比べていた）。残る違いは3種類：(1) AI・Dataset・ExpandedLicensing のクラスはこの P0 の範囲（Core・Software・SimpleLicensing）の外なので Lean ではロスになる（5件）、(2) 0.1 は `hasDistributionArtifact` のファイルを `packageFileName` にまとめるので要素の数が違う（要素単位の対応で、文書単位の外。6件）、(3) 代役の Sbom（SpdxDocument の無い入力）を 0.1 はロスにし、Lean はロスにしない（判断が要る。1件） |
 | 2026-12-03 | W6：I2・I3・I6 を証明した（`Proofs/Project.lean`、`project_sound`）。鍵の補題は `ref_resolves`（射影が作る参照はすべて文書の中で解決する）。標準の公理だけ（`lake test`）、`leanchecker --fresh` も通る。行数：証明 223 行（W4 の 34 を含む）、モデル 429 行（RDF・ノード・SPDX 2.3 の文書・射影）で、証明とモデルの比は約 0.5:1（Cedar は約 3.4:1）。I6 の要素の部分は、ロスを作る定義に沿うのでほぼ定義から従う |
@@ -27,5 +28,5 @@
 
 ## 次にやること
 
-1. 利用者の判断待ち：定理の文面（W5b）、代役の Sbom、A か C（推奨 A）、SHACL-SPARQL（`docs/p0/g0-report.md` §5）。
+1. 利用者の判断待ち：定理の文面（W5b）、代役の Sbom、SHACL-SPARQL（`docs/p0/g0-report.md` §5）。
 2. 判断が出たら P1：ハッシュ表を使う `decode` とその正しさ、JSON-LD の読み込みの仕様と証明、範囲の拡大。
