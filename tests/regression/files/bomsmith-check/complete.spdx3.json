@@ -1,0 +1,126 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:ci",
+      "specVersion": "3.0.1",
+      "created": "2026-10-19T00:00:00Z",
+      "createdBy": ["https://example.org/sbom#jane"],
+      "createdUsing": ["https://example.org/sbom#tool"]
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/sbom#jane",
+      "creationInfo": "_:ci",
+      "name": "Jane Doe",
+      "externalIdentifier": [
+        { "type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": "jane@example.org" }
+      ]
+    },
+    { "type": "Tool", "spdxId": "https://example.org/sbom#tool", "creationInfo": "_:ci", "name": "builder 1.0" },
+    { "type": "Organization", "spdxId": "https://example.org/sbom#acme", "creationInfo": "_:ci", "name": "Acme" },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/sbom#doc",
+      "creationInfo": "_:ci",
+      "rootElement": ["https://example.org/sbom#sbom"],
+      "element": ["https://example.org/sbom#sbom"]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/sbom#sbom",
+      "creationInfo": "_:ci",
+      "software_sbomType": ["build"],
+      "rootElement": ["https://example.org/sbom#app"],
+      "element": ["https://example.org/sbom#app", "https://example.org/sbom#lib"]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/sbom#app",
+      "creationInfo": "_:ci",
+      "name": "app",
+      "software_packageVersion": "1.0.0",
+      "software_packageUrl": "pkg:generic/app@1.0.0",
+      "suppliedBy": "https://example.org/sbom#acme",
+      "originatedBy": ["https://example.org/sbom#acme"],
+      "verifiedUsing": [
+        { "type": "Hash", "algorithm": "sha512", "hashValue": "aa11" }
+      ],
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            { "type": "extension_CdxPropertyEntry", "extension_cdxPropName": "bsi:component:executable", "extension_cdxPropValue": "executable" },
+            { "type": "extension_CdxPropertyEntry", "extension_cdxPropName": "bsi:component:archive", "extension_cdxPropValue": "no archive" },
+            { "type": "extension_CdxPropertyEntry", "extension_cdxPropName": "bsi:component:structured", "extension_cdxPropValue": "structured" },
+            { "type": "extension_CdxPropertyEntry", "extension_cdxPropName": "bsi:component:filename", "extension_cdxPropValue": "app" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/sbom#lib",
+      "creationInfo": "_:ci",
+      "name": "lib",
+      "software_packageVersion": "2.0.0",
+      "software_packageUrl": "pkg:generic/lib@2.0.0",
+      "suppliedBy": "https://example.org/sbom#acme",
+      "originatedBy": ["https://example.org/sbom#acme"],
+      "verifiedUsing": [
+        { "type": "Hash", "algorithm": "sha256", "hashValue": "bb22" }
+      ],
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            { "type": "extension_CdxPropertyEntry", "extension_cdxPropName": "bsi:component:executable", "extension_cdxPropValue": "non-executable" },
+            { "type": "extension_CdxPropertyEntry", "extension_cdxPropName": "bsi:component:archive", "extension_cdxPropValue": "no archive" },
+            { "type": "extension_CdxPropertyEntry", "extension_cdxPropName": "bsi:component:filename", "extension_cdxPropValue": "lib.so" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/sbom#dep-app",
+      "creationInfo": "_:ci",
+      "from": "https://example.org/sbom#app",
+      "relationshipType": "dependsOn",
+      "to": ["https://example.org/sbom#lib"],
+      "completeness": "complete"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/sbom#dep-lib",
+      "creationInfo": "_:ci",
+      "from": "https://example.org/sbom#lib",
+      "relationshipType": "dependsOn",
+      "to": ["https://spdx.org/rdf/3.0.1/terms/Core/NoneElement"],
+      "completeness": "complete"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/sbom#mit",
+      "creationInfo": "_:ci",
+      "simplelicensing_licenseExpression": "MIT"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/sbom#lic-app",
+      "creationInfo": "_:ci",
+      "from": "https://example.org/sbom#app",
+      "relationshipType": "hasDeclaredLicense",
+      "to": ["https://example.org/sbom#mit"]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/sbom#lic-lib",
+      "creationInfo": "_:ci",
+      "from": "https://example.org/sbom#lib",
+      "relationshipType": "hasConcludedLicense",
+      "to": ["https://example.org/sbom#mit"]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "document": {
+    "category": "csaf_vex",
+    "csaf_version": "2.0",
+    "publisher": { "category": "vendor", "name": "Spring Builds", "namespace": "https://spring.example" },
+    "title": "spring-boot VEX",
+    "tracking": {
+      "current_release_date": "2026-11-03T00:00:00Z",
+      "id": "SPRING-VEX-1",
+      "initial_release_date": "2026-11-03T00:00:00Z",
+      "revision_history": [{ "date": "2026-11-03T00:00:00Z", "number": "1", "summary": "First release." }],
+      "status": "final",
+      "version": "1"
+    }
+  },
+  "product_tree": {
+    "full_product_names": [
+      { "name": "spring-boot 2.6.0-M3", "product_id": "BOOT",
+        "product_identification_helper": { "purl": "pkg:maven/org.springframework.boot/spring-boot@2.6.0-M3" } }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2021-44228",
+      "notes": [{ "category": "description", "text": "Remote code injection in Log4j" }],
+      "product_status": { "known_not_affected": ["BOOT"] },
+      "flags": [{ "label": "vulnerable_code_not_in_execute_path", "product_ids": ["BOOT"] }]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+# NTIA Minimum Elements (2021), data fields. DRAFT, review pending.
+# Summaries are bomsmith's own wording; the report is at rdfs:seeAlso.
+
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix core: <https://spdx.org/rdf/3.0.1/terms/Core/> .
+@prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix ntia: <urn:bomsmith:pack:ntia:> .
+
+ntia:SupplierName a sh:NodeShape ;
+  rdfs:label "Supplier name" ;
+  rdfs:comment "Data field 'Supplier Name': each component names the entity that supplies it." ;
+  rdfs:seeAlso <https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom> ;
+  sh:targetClass software:Package ;
+  sh:property [
+    sh:path core:suppliedBy ;
+    sh:minCount 1 ;
+    sh:message "the component has no supplier (suppliedBy)"@en ] .
+
+ntia:ComponentName a sh:NodeShape ;
+  rdfs:label "Component name" ;
+  rdfs:comment "Data field 'Component Name'." ;
+  rdfs:seeAlso <https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom> ;
+  sh:targetClass software:Package ;
+  sh:property [
+    sh:path core:name ;
+    sh:minCount 1 ;
+    sh:message "the component has no name"@en ] .
+
+ntia:ComponentVersion a sh:NodeShape ;
+  rdfs:label "Version of the component" ;
+  rdfs:comment "Data field 'Version of the Component'." ;
+  rdfs:seeAlso <https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom> ;
+  sh:targetClass software:Package ;
+  sh:property [
+    sh:path software:packageVersion ;
+    sh:minCount 1 ;
+    sh:message "the component has no version (packageVersion)"@en ] .
+
+ntia:OtherUniqueIdentifiers a sh:NodeShape ;
+  rdfs:label "Other unique identifiers" ;
+  rdfs:comment "Data field 'Other Unique Identifiers': at least one identifier such as a Package URL, a CPE or a content identifier." ;
+  rdfs:seeAlso <https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom> ;
+  sh:targetClass software:Package ;
+  sh:or (
+    [ sh:path software:packageUrl ; sh:minCount 1 ]
+    [ sh:path core:externalIdentifier ; sh:minCount 1 ]
+    [ sh:path software:contentIdentifier ; sh:minCount 1 ]
+  ) ;
+  sh:message "the component has no unique identifier (packageUrl, externalIdentifier or contentIdentifier)"@en .
+
+ntia:DependencyRelationship a sh:NodeShape ;
+  rdfs:label "Dependency relationship" ;
+  rdfs:comment "Data field 'Dependency Relationship': each component takes part in an inclusion (contains) or dependency (dependsOn) relationship." ;
+  rdfs:seeAlso <https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "the component is not part of any contains or dependsOn relationship"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          { $this ?r ?other } UNION { ?other ?r $this }
+          FILTER (?r IN (<urn:bomsmith:rel:dependsOn>, <urn:bomsmith:rel:contains>))
+        }
+      }""" ] .
+
+ntia:AuthorOfSbomData a sh:NodeShape ;
+  rdfs:label "Author of SBOM data" ;
+  rdfs:comment "Data field 'Author of SBOM Data': the document names a person or organization as its creator." ;
+  rdfs:seeAlso <https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom> ;
+  sh:targetClass core:SpdxDocument ;
+  sh:property [
+    sh:path ( core:creationInfo core:createdBy ) ;
+    sh:qualifiedValueShape [ sh:or ( [ sh:class core:Person ] [ sh:class core:Organization ] ) ] ;
+    sh:qualifiedMinCount 1 ;
+    sh:message "no person or organization is named as the author of the SBOM (creationInfo/createdBy)"@en ] .
+
+ntia:Timestamp a sh:NodeShape ;
+  rdfs:label "Timestamp" ;
+  rdfs:comment "Data field 'Timestamp': the date and time the SBOM data was assembled." ;
+  rdfs:seeAlso <https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom> ;
+  sh:targetClass core:SpdxDocument ;
+  sh:property [
+    sh:path ( core:creationInfo core:created ) ;
+    sh:minCount 1 ;
+    sh:message "the SBOM has no creation time (creationInfo/created)"@en ] .

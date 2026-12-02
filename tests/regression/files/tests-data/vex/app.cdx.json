@@ -1,0 +1,4 @@
+{"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+ "metadata": {"timestamp": "2026-11-03T00:00:00Z", "component": {"type": "application", "bom-ref": "app", "name": "app", "version": "1.0"}},
+ "components": [{"type": "library", "bom-ref": "boot", "name": "spring-boot", "version": "2.6.0-M3", "purl": "pkg:maven/org.springframework.boot/spring-boot@2.6.0-M3"}],
+ "dependencies": [{"ref": "app", "dependsOn": ["boot"]}]}

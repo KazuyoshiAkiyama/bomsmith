@@ -1,0 +1,8 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {"type": "software_Pakage", "spdxId": "https://e.org/a"},
+    {"type": "software_Package", "spdxId": "https://e.org/b", "nmae": "x", "relationshipType": "dependsOn"},
+    {"type": "Relationship", "spdxId": "relative-id", "relationshipType": "notAType"}
+  ]
+}

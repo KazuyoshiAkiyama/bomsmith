@@ -1,0 +1,70 @@
+{
+  "document": {
+    "category": "csaf_vex",
+    "csaf_version": "2.0",
+    "notes": [{ "category": "summary", "text": "Test document made for bomsmith.", "title": "About" }],
+    "publisher": { "category": "vendor", "name": "Acme PSIRT", "namespace": "https://psirt.acme.example" },
+    "title": "Acme Router VEX",
+    "tracking": {
+      "current_release_date": "2026-11-02T00:00:00Z",
+      "id": "ACME-VEX-2026-0007",
+      "initial_release_date": "2026-11-01T00:00:00Z",
+      "revision_history": [
+        { "date": "2026-11-01T00:00:00Z", "number": "1", "summary": "First release." },
+        { "date": "2026-11-02T00:00:00Z", "number": "2", "summary": "Fixed in 2.1." }
+      ],
+      "status": "final",
+      "version": "2",
+      "generator": { "engine": { "name": "acme-vex-tool", "version": "0.3" } }
+    }
+  },
+  "product_tree": {
+    "branches": [
+      { "category": "vendor", "name": "Acme", "branches": [
+        { "category": "product_name", "name": "Router", "branches": [
+          { "category": "product_version", "name": "2.0", "product": { "name": "Acme Router 2.0", "product_id": "ROUTER-2.0",
+              "product_identification_helper": { "cpe": "cpe:2.3:h:acme:router:2.0:*:*:*:*:*:*:*" } } },
+          { "category": "product_version", "name": "2.1", "product": { "name": "Acme Router 2.1", "product_id": "ROUTER-2.1" } }
+        ] } ] },
+      { "category": "vendor", "name": "OpenSSL Project", "branches": [
+        { "category": "product_name", "name": "openssl", "branches": [
+          { "category": "product_version", "name": "3.0.15", "product": { "name": "OpenSSL 3.0.15", "product_id": "OPENSSL-3.0.15",
+              "product_identification_helper": {
+                "purl": "pkg:generic/openssl@3.0.15",
+                "hashes": [{ "filename": "libssl.so.3", "file_hashes": [{ "algorithm": "sha256", "value": "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23" }] }],
+                "sbom_urls": ["https://psirt.acme.example/sbom/openssl.json"] } } }
+        ] } ] }
+    ],
+    "relationships": [
+      { "category": "default_component_of", "product_reference": "OPENSSL-3.0.15", "relates_to_product_reference": "ROUTER-2.0",
+        "full_product_name": { "name": "OpenSSL 3.0.15 in Acme Router 2.0", "product_id": "ROUTER-2.0:OPENSSL" } }
+    ],
+    "product_groups": [{ "group_id": "ALL-ROUTERS", "product_ids": ["ROUTER-2.0", "ROUTER-2.1"] }]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2026-1111",
+      "notes": [{ "category": "description", "text": "A flaw in the TLS handshake." }],
+      "ids": [{ "system_name": "Acme Bug Tracker", "text": "ACME-123" }],
+      "product_status": {
+        "known_affected": ["ROUTER-2.0:OPENSSL"],
+        "fixed": ["ROUTER-2.1"]
+      },
+      "remediations": [
+        { "category": "vendor_fix", "details": "Upgrade to Acme Router 2.1.", "product_ids": ["ROUTER-2.0:OPENSSL"], "url": "https://psirt.acme.example/fix" }
+      ],
+      "scores": [
+        { "cvss_v3": { "version": "3.1", "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "baseScore": 9.8, "baseSeverity": "CRITICAL" },
+          "products": ["ROUTER-2.0:OPENSSL"] }
+      ],
+      "threats": [{ "category": "exploit_status", "details": "No known exploit.", "group_ids": ["ALL-ROUTERS"] }]
+    },
+    {
+      "cve": "CVE-2026-2222",
+      "notes": [{ "category": "description", "text": "A flaw in a web interface module." }],
+      "product_status": { "known_not_affected": ["ROUTER-2.0", "ROUTER-2.1"], "under_investigation": ["OPENSSL-3.0.15"] },
+      "flags": [{ "label": "component_not_present", "product_ids": ["ROUTER-2.0"] }],
+      "threats": [{ "category": "impact", "details": "The web interface is disabled at build time.", "group_ids": ["ALL-ROUTERS"] }]
+    }
+  ]
+}

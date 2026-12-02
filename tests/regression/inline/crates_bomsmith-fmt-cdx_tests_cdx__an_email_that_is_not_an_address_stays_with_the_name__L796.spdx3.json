@@ -1,0 +1,8 @@
+{"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+    {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z", "createdBy": ["https://e.org/p", "https://e.org/q"]},
+    {"type": "Person", "spdxId": "https://e.org/p", "creationInfo": "_:ci", "name": "P",
+     "externalIdentifier": [{"type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": "A <a@e.org>, B <b@e.org>"}]},
+    {"type": "Person", "spdxId": "https://e.org/q", "creationInfo": "_:ci", "name": "Q",
+     "externalIdentifier": [{"type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": "q@e.org"}]},
+    {"type": "SpdxDocument", "spdxId": "https://e.org/d", "creationInfo": "_:ci"}
+  ]}

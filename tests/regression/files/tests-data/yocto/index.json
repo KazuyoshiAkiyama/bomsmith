@@ -1,0 +1,14 @@
+{
+  "documents": [
+    {
+      "documentNamespace": "http://spdx.org/spdxdocs/recipe-zlib-1",
+      "filename": "recipe-zlib.spdx.json",
+      "sha1": "x"
+    },
+    {
+      "documentNamespace": "http://spdx.org/spdxdocs/zlib-1",
+      "filename": "zlib.spdx.json",
+      "sha1": "y"
+    }
+  ]
+}

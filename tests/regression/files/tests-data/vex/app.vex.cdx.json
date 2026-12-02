@@ -1,0 +1,14 @@
+{"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "serialNumber": "urn:uuid:9b1c3a52-7d2e-4f0a-8c61-2f4b5e6d7a80",
+ "metadata": {"timestamp": "2026-11-03T12:00:00Z"},
+ "vulnerabilities": [
+  {"bom-ref": "spring4shell", "id": "CVE-2022-22965", "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-22965"},
+   "description": "Spring Framework RCE via data binding on JDK 9+",
+   "analysis": {"state": "not_affected", "justification": "code_not_reachable", "detail": "The application does not use data binding."},
+   "affects": [{"ref": "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#boot"}]},
+  {"bom-ref": "app-vuln", "id": "CVE-2026-0001", "description": "A flaw in app",
+   "analysis": {"state": "exploitable", "response": ["update"], "detail": "Upgrade app to 1.1."},
+   "affects": [{"ref": "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#app"}]},
+  {"bom-ref": "other", "id": "CVE-2026-0002", "description": "A flaw in another version",
+   "analysis": {"state": "in_triage"},
+   "affects": [{"ref": "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/2#boot"}]}
+ ]}

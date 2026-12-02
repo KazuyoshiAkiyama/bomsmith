@@ -1,0 +1,12 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:11111111-2222-3333-4444-555555555555",
+  "metadata": { "timestamp": "2026-10-01T00:00:00Z" },
+  "components": [ { "type": "application", "bom-ref": "app", "name": "app" } ],
+  "services": [ { "bom-ref": "svc", "name": "auth", "services": [ { "bom-ref": "svc-db", "name": "db" } ] } ],
+  "dependencies": [ { "ref": "app", "dependsOn": ["svc"] }, { "ref": "svc", "dependsOn": ["svc-db"] } ],
+  "vulnerabilities": [
+    { "id": "CVE-2026-1", "affects": [ { "ref": "urn:cdx:22222222-2222-3333-4444-555555555555/1#other" } ] }
+  ]
+}

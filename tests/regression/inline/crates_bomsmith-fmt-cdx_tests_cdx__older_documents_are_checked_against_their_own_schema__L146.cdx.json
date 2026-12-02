@@ -1,0 +1,9 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.4",
+  "version": 1,
+  "components": [
+    { "type": "library", "name": "a", "version": "1",
+      "licenses": [ { "expression": "MIT" }, { "expression": "BSD-3-Clause" } ] }
+  ]
+}

@@ -1,0 +1,9 @@
+{{"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+    {{"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z", "createdBy": ["https://e.org/o"]}},
+    {{"type": "Organization", "spdxId": "https://e.org/o", "creationInfo": "_:ci", "name": "O"}},
+    {{"type": "SpdxDocument", "spdxId": "https://e.org/d", "creationInfo": "_:ci", "rootElement": ["https://e.org/b"], "element": ["https://e.org/b"]{conf}}},
+    {{"type": "software_Sbom", "spdxId": "https://e.org/b", "creationInfo": "_:ci", "rootElement": ["https://e.org/p"], "element": ["https://e.org/p", "https://e.org/mit"]}},
+    {{"type": "software_Package", "spdxId": "https://e.org/p", "creationInfo": "_:ci"{pkg}}},
+    {{"type": "simplelicensing_LicenseExpression", "spdxId": "https://e.org/mit", "creationInfo": "_:ci", "simplelicensing_licenseExpression": "MIT"}},
+    {{"type": "Relationship", "spdxId": "https://e.org/r1", "creationInfo": "_:ci", "from": "https://e.org/p", "relationshipType": "hasConcludedLicense", "to": ["https://e.org/mit"]}},
+    {{"type": "Relationship", "spdxId": "https://e.org/r2", "creationInfo": "_:ci", "from": "https://e.org/p", "relationshipType": "hasDeclaredLicense", "to": ["https://e.org/mit"]}}{extra}]}}

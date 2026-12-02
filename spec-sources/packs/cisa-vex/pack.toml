@@ -1,0 +1,19 @@
+# CISA "Minimum Requirements for Vulnerability Exploitability eXchange (VEX)"
+# (April 2023), data elements of documents and statements. Checked against
+# the published document
+# (https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf).
+# DRAFT: needs human review (docs/open-questions.md B10).
+# Not checked: document and statement IDs (every SPDX 3 element has an
+# spdxId), document version and last-updated time (no SPDX 3 property; an
+# OpenVEX input keeps them as extensions), status (it is the class of the
+# statement), time format (the model's datatypes) and the ordering of
+# document times against statement times.
+[pack]
+id = "cisa-vex"
+version = "2023.0.1"
+title = "CISA Minimum Requirements for VEX (2023)"
+status = "draft"
+shapes = ["shapes/*.ttl"]
+
+[pass]
+max = { error = 0 }

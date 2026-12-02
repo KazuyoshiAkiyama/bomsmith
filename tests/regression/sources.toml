@@ -1,0 +1,40 @@
+# External regression inputs carried over from bomsmith 0.1 (xtask fetch-testdata,
+# fetch-agl and the synthetic generator). Fetched, not committed.
+
+[[git]]
+dir = "data-shapes"
+repo = "https://github.com/w3c/data-shapes"
+commit = "4cd469867a1cc6d2fff80e8a40723b26c695d67a"
+
+[[git]]
+dir = "spdx-examples"
+repo = "https://github.com/spdx/spdx-examples"
+commit = "08a3552c7a5348f79ae996196a5c4f99e068607e"
+
+[[git]]
+dir = "bom-examples"
+repo = "https://github.com/CycloneDX/bom-examples"
+commit = "7d9172d00c88c05a8f1ccb90589d111870fc9d86"
+
+[[git]]
+dir = "cdx-specification"
+repo = "https://github.com/CycloneDX/specification"
+commit = "ad83dae28b236b8760286399da4daba77592de86"
+
+[[git]]
+dir = "csaf"
+repo = "https://github.com/oasis-tcs/csaf"
+commit = "c8047c87e8ccef8abe3352e8e4cd78dcaaf8f869"
+
+[[download]]
+name = "agl-unagi-image-spdx2"
+url = "https://download.automotivelinux.org/AGL/release/unagi/21.0.4/qemux86-64/deploy/images/qemux86-64/agl-ivi-demo-qt-qemux86-64-20260922125324.spdx.tar.zst"
+
+[[download]]
+name = "agl-vimba-image-spdx3"
+url = "https://download.automotivelinux.org/AGL/release/vimba/22.0.1/qemux86-64/deploy/images/qemux86-64/agl-ivi-demo-qt-qemux86-64-20261028160221.spdx.json"
+
+[synthetic]
+# bomsmith 0.1 `cargo xtask synth <packages> <out>`: one SPDX 3.0.1 document,
+# n packages, n/1000 orphans, the rest reachable from the root.
+generator = "bomsmith 0.1 xtask/src/main.rs write_doc"

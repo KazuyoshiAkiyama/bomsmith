@@ -1,0 +1,17 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z", "createdBy": ["https://e.org/o"]},
+    {"type": "Organization", "spdxId": "https://e.org/o", "creationInfo": "_:ci", "name": "O"},
+    {"type": "SpdxDocument", "spdxId": "https://e.org/doc", "creationInfo": "_:ci", "dataLicense": "https://e.org/apache"},
+    {"type": "simplelicensing_LicenseExpression", "spdxId": "https://e.org/apache", "creationInfo": "_:ci", "simplelicensing_licenseExpression": "Apache-2.0"},
+    {"type": "simplelicensing_LicenseExpression", "spdxId": "https://e.org/acme", "creationInfo": "_:ci", "simplelicensing_licenseExpression": "LicenseRef-acme OR MIT"},
+    {"type": "software_Package", "spdxId": "https://e.org/a", "creationInfo": "_:ci", "name": "a", "software_homePage": "UNKNOWN",
+     "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "ABCDEF0123456789ABCDEF0123456789ABCDEF01"}]},
+    {"type": "software_Package", "spdxId": "https://e.org/b", "creationInfo": "_:ci", "name": "b", "originatedBy": ["https://e.org/anon"]},
+    {"type": "Person", "spdxId": "https://e.org/anon", "creationInfo": "_:ci"},
+    {"type": "expandedlicensing_CustomLicense", "spdxId": "https://other.org/lic", "creationInfo": "_:ci", "simplelicensing_licenseText": "text"},
+    {"type": "Relationship", "spdxId": "https://e.org/r2", "creationInfo": "_:ci", "from": "https://e.org/b", "relationshipType": "hasConcludedLicense", "to": ["https://other.org/lic"]},
+    {"type": "Relationship", "spdxId": "https://e.org/r", "creationInfo": "_:ci", "from": "https://e.org/a", "relationshipType": "hasDeclaredLicense", "to": ["https://e.org/acme"]}
+  ]
+}

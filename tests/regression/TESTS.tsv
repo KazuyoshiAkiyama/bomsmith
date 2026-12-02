@@ -1,0 +1,183 @@
+file (bomsmith 0.1)	line	test	doc comment
+crates/bomsmith-check/src/lib.rs	992	builtin_list_matches_the_packs_directory	
+crates/bomsmith-check/src/lib.rs	1020	prefixes_and_expansion	
+crates/bomsmith-check/src/manifest.rs	131	parses_and_rejects	
+crates/bomsmith-check/src/source.rs	251	glob_matching	
+crates/bomsmith-check/tests/check.rs	48	builtin_packs_load_cleanly	
+crates/bomsmith-check/tests/check.rs	68	reference_packs_on_a_complete_document	
+crates/bomsmith-check/tests/check.rs	106	reference_packs_on_a_sparse_document	
+crates/bomsmith-check/tests/check.rs	159	derived_pack_overrides_sets_and_pass	
+crates/bomsmith-check/tests/check.rs	273	pack_lint	
+crates/bomsmith-check/tests/check.rs	334	license_list_set_replaces_the_bundled_list	
+crates/bomsmith-check/tests/check.rs	373	user_guide_example_pack	The example pack of `docs/user-guide.md` §5.1 works as written.
+crates/bomsmith-check/tests/check.rs	466	cisa_vex_pack	
+crates/bomsmith-convert/src/cache.rs	295	hit_gives_what_reading_gave	
+crates/bomsmith-convert/src/input.rs	489	detects_formats	
+crates/bomsmith-convert/src/input.rs	530	parses_format_names	
+crates/bomsmith-convert/src/output.rs	319	repeated_occurrences_make_one_annotation	
+crates/bomsmith-convert/src/output.rs	346	epoch_formatting	
+crates/bomsmith-convert/tests/inputs.rs	16	directories_manifests_and_order	
+crates/bomsmith-convert/tests/inputs.rs	55	bad_inputs_are_diagnosed	
+crates/bomsmith-convert/tests/inputs.rs	87	yocto_index_is_a_list_of_documents	
+crates/bomsmith-convert/tests/inputs.rs	115	yocto_documents_load_without_errors	
+crates/bomsmith-fmt-cdx/src/util.rs	177	encoding	
+crates/bomsmith-fmt-cdx/src/util.rs	185	iri_references	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	65	cyclonedx_round_trip_keeps_the_document	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	82	round_trip_through_spdx3_json_ld	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	99	schema_errors_point_at_the_item	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	118	duplicate_bom_refs_are_reported	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	142	older_documents_are_checked_against_their_own_schema	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	178	equal_items_break_unique_items	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	207	spec_version_after_the_components_picks_the_schema	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	230	named_licenses_come_back_as_names	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	251	the_rest_of_the_document_is_checked	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	276	version_1_7_is_written_back_as_1_7	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	296	services_and_bom_links_resolve	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	360	spdx3_losses_are_annotated_as_properties	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	394	official_examples_round_trip	The CycloneDX examples (`cargo xtask fetch-testdata`): reading and writing keeps every field, apart from UTC times and the version.
+crates/bomsmith-fmt-cdx/tests/cdx.rs	460	specification_test_files	The test files of the CycloneDX specification (`cargo xtask fetch-testdata`, `tools/src/test/resources/<version>`): every `valid-*` file has no schema error and round-trips; every `invalid-*` file gets an error.
+crates/bomsmith-fmt-cdx/tests/cdx.rs	554	vex_justifications_are_mapped	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	627	cdx_reader_codes	The CycloneDX reader's own codes (`docs/formats.md` §4), one case each.
+crates/bomsmith-fmt-cdx/tests/cdx.rs	706	expanded_licensing_becomes_expressions	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	735	packages_of_the_root_are_top_level_components	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	772	components_nested_in_metadata_stay_there	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	793	an_email_that_is_not_an_address_stays_with_the_name	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	820	scoped_npm_packages_keep_their_scope_in_the_name	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	855	creating_organizations_and_tools_from_spdx	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	895	the_first_cpe_in_document_order_is_kept	
+crates/bomsmith-fmt-cdx/tests/cdx.rs	937	the_document_root_is_an_sbom	
+crates/bomsmith-fmt-csaf/src/maps.rs	195	values	
+crates/bomsmith-fmt-csaf/src/read.rs	1204	purl_parts	
+crates/bomsmith-fmt-csaf/tests/csaf.rs	38	reads_statements_products_and_scores	
+crates/bomsmith-fmt-csaf/tests/csaf.rs	133	round_trip_keeps_the_document	
+crates/bomsmith-fmt-csaf/tests/csaf.rs	194	from_openvex	
+crates/bomsmith-fmt-csaf/tests/csaf.rs	228	profile_requirements_are_checked	
+crates/bomsmith-fmt-csaf/tests/csaf.rs	291	official_examples	The examples of the CSAF 2.0 repository (`cargo xtask fetch-testdata`): read without errors, and written back with the same product status.
+crates/bomsmith-fmt-openvex/src/maps.rs	108	ids	
+crates/bomsmith-fmt-openvex/tests/openvex.rs	46	reads_statements_as_spdx3_vex	
+crates/bomsmith-fmt-openvex/tests/openvex.rs	97	round_trip_is_stable_and_schema_valid	
+crates/bomsmith-fmt-openvex/tests/openvex.rs	124	incomplete_statements_are_reported	
+crates/bomsmith-fmt-openvex/tests/openvex.rs	169	cyclonedx_vex_becomes_openvex	
+crates/bomsmith-fmt-spdx2/src/from_hub.rs	1981	license_fields_join_without_keywords	
+crates/bomsmith-fmt-spdx2/src/maps.rs	295	relationships_round_trip	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	81	reads_json_into_spdx3	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	112	schema_errors_have_positions	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	132	duplicate_spdxids_are_reported	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	167	spdx2_only_license_rules_are_warnings	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	220	spdx2_conformance_rules_are_warnings	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	277	a_dropped_source_drops_its_relationship_once	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	308	files_without_checksums_become_packages	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	402	more_spdx2_rules_are_warnings	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	442	written_documents_follow_spdx2_rules	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	530	elements_of_other_documents_go_through_document_refs	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	597	tag_value_keeps_files_with_their_packages	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	625	round_trips_json_and_tag_value	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	658	official_examples_round_trip	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	700	spdx2_reader_codes	The SPDX 2.3 rules for document fields and identifiers, and the other reader codes (`docs/formats.md` §4), one case each.
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	915	expanded_licensing_becomes_expressions	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	959	parentheses_that_are_not_an_email_stay_in_the_name	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	1011	rdf_form_reference_types_are_read	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	1048	null_members_are_read_as_absent	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	1071	empty_locators_are_not_written	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	1106	times_with_fractions_are_written_in_spdx3_form	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	1126	operating_system_is_written_with_a_hyphen	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	1165	the_document_root_is_an_sbom	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	1211	license_refs_differing_in_case_are_reported	
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	1233	sbom_without_spdx_document	An SPDX 3 file with an Sbom but no SpdxDocument: the Sbom stands for the document (name, creation information, roots). SPDX 2.3 requires a creation time.
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	1257	document_ref_names_survive	The `DocumentRef-` names license expressions use stay the same on a round trip (kept as the SpdxDocument's namespace map).
+crates/bomsmith-fmt-spdx2/tests/spdx2.rs	1286	untyped_end_of_no_document_is_a_loss	B25: a relationship to an untyped element of no known document is not written (its end would have no element), but is a loss; untyped ends that resolve (another document's element, NOASSERTION) stay.
+crates/bomsmith-fmt-spdx3/tests/read.rs	15	reads_a_small_document	
+crates/bomsmith-fmt-spdx3/tests/read.rs	68	reports_problems_with_positions	
+crates/bomsmith-fmt-spdx3/tests/read.rs	93	syntax_error_truncates	
+crates/bomsmith-fmt-spdx3/tests/read.rs	105	schema_and_duplicate_ids	
+crates/bomsmith-fmt-spdx3/tests/read.rs	160	elements_shared_by_documents_are_not_duplicates	
+crates/bomsmith-fmt-spdx3/tests/read.rs	192	iri_named_creation_info_is_written_with_at_id	
+crates/bomsmith-fmt-spdx3/tests/read.rs	222	decimals_are_written_as_strings	
+crates/bomsmith-fmt-spdx3/tests/read.rs	265	write_is_deterministic_and_idempotent	
+crates/bomsmith-fmt-spdx3/tests/read.rs	292	official_examples_roundtrip	
+crates/bomsmith-fmt-spdx3/tests/read.rs	323	structural_problems_have_codes	Each structural problem of an SPDX 3.0.1 JSON-LD document has its own code (`docs/formats.md` §4).
+crates/bomsmith-fmt-spdx3/tests/read.rs	411	extension_values_keep_their_json_types	
+crates/bomsmith-json/src/lib.rs	882	pipeline_in_order	
+crates/bomsmith-json/src/lib.rs	917	values_and_positions	
+crates/bomsmith-json/src/lib.rs	930	columns_count_characters	
+crates/bomsmith-json/src/lib.rs	937	streaming_walk	
+crates/bomsmith-json/src/lib.rs	958	errors_have_positions	
+crates/bomsmith-json/src/lib.rs	972	small_buffers_and_bom	
+crates/bomsmith-json/src/schema.rs	255	duplicate_keys_small_and_large	Later duplicate keys are dropped, in small and large objects alike (large ones are checked with a hash set: a million members must not take quadratic time).
+crates/bomsmith-json/src/schema.rs	274	same_as_serde	Validation in place gives the same errors as through `to_serde`.
+crates/bomsmith-model/src/datetime.rs	74	times	
+crates/bomsmith-model/src/email.rs	24	emails	
+crates/bomsmith-model/src/license_expr.rs	206	renders_expanded_licensing	
+crates/bomsmith-model/src/license_expr.rs	245	operators_are_upper_cased	
+crates/bomsmith-model/src/vocab.rs	240	context_parses	
+crates/bomsmith-ops/src/query.rs	284	select_with_derived_edges_and_functions	
+crates/bomsmith-ops/src/query.rs	322	construct_and_errors	
+crates/bomsmith-ops/tests/merge.rs	60	merges_by_identity_and_reports_conflicts	
+crates/bomsmith-ops/tests/merge.rs	142	all_keeps_every_value_and_imports_of_merged_elements_go	
+crates/bomsmith-ops/tests/merge.rs	188	diff_finds_added_removed_changed_and_relationships	
+crates/bomsmith-ops/tests/merge.rs	217	duplicates_within_one_input_stay_apart	
+crates/bomsmith-ops/tests/merge.rs	241	diff_treats_each_documents_relationships_alike	
+crates/bomsmith-ops/tests/merge.rs	257	a_shared_purl_falls_back_to_name_and_version	
+crates/bomsmith-report/src/lib.rs	288	text	
+crates/bomsmith-report/src/lib.rs	301	sarif_and_json	
+crates/bomsmith-resolve/src/catalog.rs	148	catalog_is_sorted_and_unique	
+crates/bomsmith-resolve/src/lib.rs	287	policy_then_resolver_then_failure	
+crates/bomsmith-shacl/src/bind.rs	543	substitutes_everywhere	
+crates/bomsmith-shacl/src/builtins/cpe.rs	47	cpes	
+crates/bomsmith-shacl/src/builtins/license.rs	428	expressions	
+crates/bomsmith-shacl/src/builtins/license.rs	465	spdx_case_rules	The default follows SPDX 3.0.1: operators all upper or all lower case, case-sensitive prefixes, case-insensitive identifiers, no `NONE`/`NOASSERTION`.
+crates/bomsmith-shacl/src/builtins/license.rs	498	sensitive_case_rules	
+crates/bomsmith-shacl/src/builtins/license.rs	518	insensitive_case_rules	
+crates/bomsmith-shacl/src/builtins/purl.rs	122	purls	
+crates/bomsmith-shacl/src/builtins/semver.rs	22	versions	
+crates/bomsmith-shacl/src/path.rs	205	parse_eval_render	
+crates/bomsmith-shacl/src/sparql.rs	461	path_substitution	
+crates/bomsmith-shacl/src/sparql.rs	473	restrictions	
+crates/bomsmith-shacl/src/values.rs	222	well_formed	
+crates/bomsmith-shacl/src/values.rs	236	comparisons	
+crates/bomsmith-shacl/tests/engine.rs	22	host_functions_are_callable_from_sparql	
+crates/bomsmith-shacl/tests/engine.rs	59	sparql_time_limit_fails_only_that_shape	
+crates/bomsmith-shacl/tests/engine.rs	94	recursive_shapes_terminate	
+crates/bomsmith-shacl/tests/w3c.rs	223	w3c_test_suite	
+crates/bomsmith-store/src/dataset.rs	128	sparql_over_store	
+crates/bomsmith-store/src/dict.rs	289	round_trip_and_dedup	
+crates/bomsmith-store/src/lib.rs	562	add_flush_and_model	
+crates/bomsmith-store/src/lib.rs	595	relationships_become_edges	
+crates/bomsmith-store/src/location.rs	313	node_and_property_locations	
+crates/bomsmith-store/src/quads.rs	531	patterns	
+crates/bomsmith-store/src/quads.rs	561	indexes_match_brute_force	The indexes agree with a brute-force scan, across several flushes.
+crates/bomsmith-store/src/quads.rs	622	sort_by_text_matches_text_order	
+crates/bomsmith-store/src/snapshot.rs	332	round_trip	
+crates/bomsmith-store/src/snapshot.rs	365	damaged_snapshots_are_refused	
+crates/bomsmith-store/src/spool.rs	174	records_round_trip_in_memory_and_on_disk	
+crates/bomsmith-validate/tests/validate.rs	14	model_violations_have_locations	
+crates/bomsmith-validate/tests/validate.rs	52	semantic_checks	
+crates/bomsmith-validate/tests/validate.rs	102	security_range_and_collection_rules	The core pack's rules for the Security profile, ranges and collections (SPDX 3.0.1 class descriptions), each on its own document.
+crates/bomsmith-validate/tests/validate.rs	167	identifier_and_hash_formats	
+crates/bomsmith-validate/tests/validate.rs	288	lite_profile_and_custom_ids	
+crates/bomsmith-validate/tests/validate.rs	399	hashes_of_external_maps_are_checked_from_their_document	
+crates/bomsmith/src/config.rs	165	parses_a_full_file	
+crates/bomsmith/src/files.rs	124	special_files_and_links_stay	
+crates/bomsmith/src/files.rs	145	complete_or_nothing	
+crates/bomsmith/tests/agl.rs	186	agl_spdx2_validate_and_convert	
+crates/bomsmith/tests/agl.rs	196	agl_spdx3_validate_and_convert	
+crates/bomsmith/tests/agl.rs	206	agl_spdx3_round_trip_normalize_diff_merge_check	
+crates/bomsmith/tests/cli.rs	17	validate_exit_codes_and_formats	
+crates/bomsmith/tests/cli.rs	74	config_file_and_stdin	
+crates/bomsmith/tests/cli.rs	111	normalize_and_query	
+crates/bomsmith/tests/cli.rs	152	convert_with_policy	
+crates/bomsmith/tests/cli.rs	216	convert_cyclonedx	
+crates/bomsmith/tests/cli.rs	300	check_with_packs	
+crates/bomsmith/tests/cli.rs	380	merge_and_diff	
+crates/bomsmith/tests/cli.rs	463	yocto_documents	A Yocto image SBOM is one SPDX 2.2 document per recipe and package, referring to each other, with an `index.json` (tests/data/yocto, made up in that layout).
+crates/bomsmith/tests/cli.rs	557	yocto_spdx3_document	Yocto's SPDX 3 image SBOM (tests/data/yocto-spdx3, made up in that shape): the document's root is an Sbom whose root is the image, builds and vulnerabilities sit beside the packages, CVEs are identifiers.
+crates/bomsmith/tests/cli.rs	617	license_case_option	
+crates/bomsmith/tests/cli.rs	695	sbom_and_openvex_merge	An SBOM merged with an OpenVEX document: the statements attach to the SBOM's component of the same purl (tests/data/vex).
+crates/bomsmith/tests/cli.rs	762	cyclonedx_vex_with_bom_links	A CycloneDX VEX BOM points at an SBOM's components with BOM-Links (`urn:cdx:<serial>/<version>#<bom-ref>`). Merged with that SBOM, in either order, the links name its components; a link to another version stays a reference (tests/data/vex).
+crates/bomsmith/tests/cli.rs	850	merge_conflicts_and_policies	Merging an SPDX 2.3 and a CycloneDX document that describe the same application (tests/data/merge): elements of the same purl become one, a property with two values is a conflict decided by the policy, and the result does not depend on the run.
+crates/bomsmith/tests/cli.rs	982	check_reports_on_each_format	Pack results on SPDX 2.3 and CycloneDX inputs point at the input files, in every report format.
+crates/bomsmith/tests/cli.rs	1057	cache_of_loaded_inputs	The cache of loaded inputs: off by default, on with `--cache` or the configuration; a second run reads the entry and reports the same.
+crates/bomsmith/tests/cli.rs	1116	sbom_and_csaf_merge	An SBOM merged with a CSAF VEX document: the product status attaches to the SBOM's component of the same purl; back to CSAF and to OpenVEX.
+crates/bomsmith/tests/samples.rs	84	examples_convert_to_every_format	
+crates/bomsmith/tests/samples.rs	128	reference_packs_evaluate_on_examples	
+xtask/src/benchcli.rs	211	peak_line	

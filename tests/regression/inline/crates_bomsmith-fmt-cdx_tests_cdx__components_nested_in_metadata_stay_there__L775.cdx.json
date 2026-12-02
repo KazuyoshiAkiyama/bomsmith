@@ -1,0 +1,6 @@
+{"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+      "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+      "metadata": {"timestamp": "2026-10-01T00:00:00Z",
+        "component": {"type": "application", "name": "app", "bom-ref": "app",
+          "components": [{"type": "library", "name": "sub", "bom-ref": "sub"}]}},
+      "components": [{"type": "library", "name": "lib", "bom-ref": "lib"}]}

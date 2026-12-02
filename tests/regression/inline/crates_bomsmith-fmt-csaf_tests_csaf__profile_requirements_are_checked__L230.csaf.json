@@ -1,0 +1,6 @@
+{"document": {"category": "csaf_vex", "csaf_version": "2.0", "title": "t",
+      "publisher": {"category": "vendor", "name": "n", "namespace": "https://n.example"},
+      "tracking": {"id": "X", "status": "final", "version": "1", "initial_release_date": "2026-01-01T00:00:00Z",
+        "current_release_date": "2026-01-01T00:00:00Z", "revision_history": [{"date": "2026-01-01T00:00:00Z", "number": "1", "summary": "s"}]}},
+      "product_tree": {"full_product_names": [{"name": "p", "product_id": "P"}]},
+      "vulnerabilities": [{"cve": "CVE-2026-0001", "product_status": {"known_affected": ["P"], "known_not_affected": ["Q"]}}]}

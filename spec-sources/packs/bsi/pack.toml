@@ -1,0 +1,22 @@
+# BSI TR-03183-2 "Software Bill of Materials (SBOM)", version 2.1.0,
+# required fields of SBOMs and components (§5.2.1, §5.2.2). DRAFT: needs
+# human review (docs/open-questions.md B10). Fields required only "if they
+# exist" (§5.2.3, §5.2.4) cannot be decided from the document and are not
+# checked. The format requirement (§4) is met by reading the document.
+[pack]
+id = "bsi-tr-03183-2"
+version = "2.1.0"
+title = "BSI TR-03183-2 2.1.0, required data fields"
+status = "draft"
+shapes = ["shapes/*.ttl"]
+
+# Hash algorithms accepted for components (HashAlgorithm local names).
+# A derived pack can replace the set.
+[sets]
+hash-algorithms = { file = "sets/hash-algorithms.txt" }
+
+[pass]
+max = { error = 0 }
+
+[host]
+functions = ["set.contains"]

@@ -1,0 +1,20 @@
+{{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {{ "type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-1{last}T00:00:00Z",
+      "createdBy": ["{ns}#tool"] }},
+    {{ "type": "Tool", "spdxId": "{ns}#tool", "creationInfo": "_:ci", "name": "scanner" }},
+    {{ "type": "SpdxDocument", "spdxId": "{ns}#doc", "creationInfo": "_:ci", "name": "{ns}",
+      "rootElement": ["{ns}#sbom"] }},
+    {{ "type": "software_Sbom", "spdxId": "{ns}#sbom", "creationInfo": "_:ci",
+      "rootElement": ["{ns}#app"], "software_sbomType": ["build"] }},
+    {{ "type": "software_Package", "spdxId": "{ns}#app", "creationInfo": "_:ci", "name": "app",
+      "software_packageVersion": "1.0", "software_packageUrl": "pkg:generic/app@1.0" }},
+    {{ "type": "software_Package", "spdxId": "{ns}#lib", "creationInfo": "_:ci", "name": "lib",
+      "software_packageVersion": "2.0",
+      "verifiedUsing": [{{ "type": "Hash", "algorithm": "sha256", "hashValue": "aa" }}] }},
+    {{ "type": "Relationship", "spdxId": "{ns}#dep", "creationInfo": "_:ci",
+      "from": "{ns}#app", "relationshipType": "dependsOn", "to": ["{ns}#lib"] }}
+    {extra}
+  ]
+}}

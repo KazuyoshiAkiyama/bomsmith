@@ -1,0 +1,11 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    { "type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-19T00:00:00Z",
+      "createdBy": ["https://example.org/s#tool"] },
+    { "type": "Tool", "spdxId": "https://example.org/s#tool", "creationInfo": "_:ci", "name": "t" },
+    { "type": "SpdxDocument", "spdxId": "https://example.org/s#doc", "creationInfo": "_:ci",
+      "rootElement": ["https://example.org/s#pkg"], "element": ["https://example.org/s#pkg"] },
+    { "type": "software_Package", "spdxId": "https://example.org/s#pkg", "creationInfo": "_:ci", "name": "pkg" }
+  ]
+}

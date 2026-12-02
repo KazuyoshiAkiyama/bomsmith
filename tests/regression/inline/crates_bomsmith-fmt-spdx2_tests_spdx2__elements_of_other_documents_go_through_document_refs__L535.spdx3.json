@@ -1,0 +1,18 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z", "createdBy": ["https://e.org/o"]},
+    {"type": "Organization", "spdxId": "https://e.org/o", "creationInfo": "_:ci", "name": "O"},
+    {"type": "SpdxDocument", "spdxId": "https://e.org/bin/SPDXRef-DOCUMENT", "creationInfo": "_:ci", "rootElement": ["https://e.org/bin/SPDXRef-app"],
+     "namespaceMap": [{"type": "NamespaceMap", "prefix": "DocumentRef-src", "namespace": "https://e.org/src/"}],
+     "import": [
+       {"type": "ExternalMap", "externalSpdxId": "https://e.org/src/SPDXRef-main", "locationHint": "https://e.org/src.json",
+        "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "3b8598a200ad387119e53775b0507b3669bbce75"}]},
+       {"type": "ExternalMap", "externalSpdxId": "urn:uuid:a9f18ff3-17fa-419d-8966-abe4b992312b", "locationHint": "https://e.org/lib.json",
+        "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "0b8598a200ad387119e53775b0507b3669bbce75"}]}
+     ]},
+    {"type": "software_Package", "spdxId": "https://e.org/bin/SPDXRef-app", "creationInfo": "_:ci", "name": "app"},
+    {"type": "Relationship", "spdxId": "https://e.org/bin/SPDXRef-r1", "creationInfo": "_:ci", "from": "https://e.org/src/SPDXRef-main", "relationshipType": "generates", "to": ["https://e.org/bin/SPDXRef-app"]},
+    {"type": "Relationship", "spdxId": "https://e.org/bin/SPDXRef-r2", "creationInfo": "_:ci", "from": "https://e.org/bin/SPDXRef-app", "relationshipType": "dependsOn", "to": ["urn:uuid:a9f18ff3-17fa-419d-8966-abe4b992312b"]}
+  ]
+}

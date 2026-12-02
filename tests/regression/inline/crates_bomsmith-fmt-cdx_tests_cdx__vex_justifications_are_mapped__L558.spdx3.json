@@ -1,0 +1,17 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z", "createdBy": ["https://e.org/o"]},
+    {"type": "Organization", "spdxId": "https://e.org/o", "creationInfo": "_:ci", "name": "O"},
+    {"type": "SpdxDocument", "spdxId": "https://e.org/doc", "creationInfo": "_:ci", "rootElement": ["https://e.org/p"]},
+    {"type": "software_Package", "spdxId": "https://e.org/p", "creationInfo": "_:ci", "name": "p"},
+    {"type": "security_Vulnerability", "spdxId": "https://e.org/v1", "creationInfo": "_:ci", "name": "CVE-2026-1"},
+    {"type": "security_Vulnerability", "spdxId": "https://e.org/v2", "creationInfo": "_:ci", "name": "CVE-2026-2"},
+    {"type": "security_VexNotAffectedVulnAssessmentRelationship", "spdxId": "https://e.org/x1", "creationInfo": "_:ci",
+     "from": "https://e.org/v1", "relationshipType": "doesNotAffect", "to": ["https://e.org/p"],
+     "security_justificationType": "vulnerableCodeNotPresent"},
+    {"type": "security_VexNotAffectedVulnAssessmentRelationship", "spdxId": "https://e.org/x2", "creationInfo": "_:ci",
+     "from": "https://e.org/v2", "relationshipType": "doesNotAffect", "to": ["https://e.org/p"],
+     "security_justificationType": "componentNotPresent"}
+  ]
+}

@@ -1,0 +1,11 @@
+{"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+    {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z", "createdBy": ["https://e.org/o"]},
+    {"type": "Organization", "spdxId": "https://e.org/o", "creationInfo": "_:ci", "name": "O"},
+    {"type": "SpdxDocument", "spdxId": "https://e.org/d", "creationInfo": "_:ci", "rootElement": ["https://e.org/root"]},
+    {"type": "software_Package", "spdxId": "https://e.org/root", "creationInfo": "_:ci", "name": "image"},
+    {"type": "software_Package", "spdxId": "https://e.org/curl", "creationInfo": "_:ci", "name": "curl", "software_packageVersion": "8.7.1",
+     "externalIdentifier": [
+      {"type": "ExternalIdentifier", "externalIdentifierType": "cpe23", "identifier": "cpe:2.3:*:haxx:curl:8.7.1:*:*:*:*:*:*:*"},
+      {"type": "ExternalIdentifier", "externalIdentifierType": "cpe23", "identifier": "cpe:2.3:*:curl:curl:8.7.1:*:*:*:*:*:*:*"}]},
+    {"type": "Relationship", "spdxId": "https://e.org/r", "creationInfo": "_:ci", "from": "https://e.org/root", "relationshipType": "contains", "to": ["https://e.org/curl"]}
+  ]}

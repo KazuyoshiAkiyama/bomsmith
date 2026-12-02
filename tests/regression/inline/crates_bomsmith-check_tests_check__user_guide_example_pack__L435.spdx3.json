@@ -1,0 +1,30 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    { "type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-19T00:00:00Z",
+      "createdBy": ["https://example.org/v#acme"] },
+    { "type": "Organization", "spdxId": "https://example.org/v#acme", "creationInfo": "_:ci", "name": "ACME" },
+    { "type": "SpdxDocument", "spdxId": "https://example.org/v#doc", "creationInfo": "_:ci",
+      "rootElement": ["https://example.org/v#st1", "https://example.org/v#st2", "https://example.org/v#st3"],
+      "element": ["https://example.org/v#st1", "https://example.org/v#st2", "https://example.org/v#st3"] },
+    { "type": "security_Vulnerability", "spdxId": "https://example.org/v#cve", "creationInfo": "_:ci",
+      "description": "a flaw",
+      "externalIdentifier": [{ "type": "ExternalIdentifier", "externalIdentifierType": "cve", "identifier": "CVE-2026-0001" }] },
+    { "type": "security_Vulnerability", "spdxId": "https://example.org/v#bare", "creationInfo": "_:ci" },
+    { "type": "software_Package", "spdxId": "https://example.org/v#app", "creationInfo": "_:ci", "name": "app",
+      "software_packageUrl": "pkg:generic/app@1", "suppliedBy": "https://example.org/v#acme" },
+    { "type": "software_Package", "spdxId": "https://example.org/v#lib", "creationInfo": "_:ci", "name": "lib" },
+    { "type": "security_VexNotAffectedVulnAssessmentRelationship", "spdxId": "https://example.org/v#st1",
+      "creationInfo": "_:ci", "relationshipType": "doesNotAffect", "from": "https://example.org/v#cve",
+      "to": ["https://example.org/v#app"], "security_vexVersion": "1",
+      "security_justificationType": "componentNotPresent" },
+    { "type": "security_VexAffectedVulnAssessmentRelationship", "spdxId": "https://example.org/v#st2",
+      "creationInfo": "_:ci", "relationshipType": "affects", "from": "https://example.org/v#bare",
+      "to": ["https://example.org/v#lib"],
+      "security_publishedTime": "2026-02-01T00:00:00Z", "security_modifiedTime": "2026-01-01T00:00:00Z" },
+    { "type": "security_VexNotAffectedVulnAssessmentRelationship", "spdxId": "https://example.org/v#st3",
+      "creationInfo": "_:ci", "relationshipType": "doesNotAffect", "from": "https://example.org/v#cve",
+      "to": ["https://example.org/v#app"], "security_vexVersion": "2",
+      "security_impactStatement": "not reachable" }
+  ]
+}

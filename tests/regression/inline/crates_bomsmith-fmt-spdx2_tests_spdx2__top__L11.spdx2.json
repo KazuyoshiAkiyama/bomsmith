@@ -1,0 +1,55 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "demo",
+  "documentNamespace": "https://example.org/spdx/demo-1",
+  "creationInfo": {
+    "created": "2026-10-18T00:00:00Z",
+    "creators": ["Person: Jane Doe (jane@example.org)", "Tool: builder-1.0"]
+  },
+  "documentDescribes": ["SPDXRef-app"],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-app",
+      "name": "app",
+      "versionInfo": "1.2.3",
+      "supplier": "Organization: Acme",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "Copyright Acme",
+      "externalRefs": [
+        {"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:generic/app@1.2.3"},
+        {"referenceCategory": "SECURITY", "referenceType": "cpe23Type", "referenceLocator": "cpe:2.3:a:acme:app:1.2.3:*:*:*:*:*:*:*"}
+      ],
+      "checksums": [{"algorithm": "SHA256", "checksumValue": "abababababababababababababababababababababababababababababababab"}],
+      "primaryPackagePurpose": "APPLICATION"
+    },
+    {
+      "SPDXID": "SPDXRef-lib",
+      "name": "lib",
+      "versionInfo": "0.1",
+      "downloadLocation": "https://example.org/lib.tgz",
+      "packageFileName": "lib.tgz",
+      "checksums": [{"algorithm": "SHA1", "checksumValue": "1212121212121212121212121212121212121212"}],
+      "licenseConcluded": "LicenseRef-acme"
+    }
+  ],
+  "files": [
+    {"SPDXID": "SPDXRef-f1", "fileName": "./main.c", "fileTypes": ["SOURCE"],
+     "checksums": [{"algorithm": "SHA1", "checksumValue": "ffffffffffffffffffffffffffffffffffffffff"}],
+     "licenseConcluded": "MIT", "licenseInfoInFiles": ["MIT"], "copyrightText": "NOASSERTION"}
+  ],
+  "hasExtractedLicensingInfos": [
+    {"licenseId": "LicenseRef-acme", "extractedText": "Acme license text", "name": "Acme"}
+  ],
+  "relationships": [
+    {"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": "SPDXRef-app"},
+    {"spdxElementId": "SPDXRef-lib", "relationshipType": "DEPENDENCY_OF", "relatedSpdxElement": "SPDXRef-app"},
+    {"spdxElementId": "SPDXRef-lib", "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-f1"},
+    {"spdxElementId": "SPDXRef-app", "relationshipType": "BUILD_DEPENDENCY_OF", "relatedSpdxElement": "SPDXRef-lib"},
+    {"spdxElementId": "SPDXRef-f1", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "NONE"}
+  ]
+}

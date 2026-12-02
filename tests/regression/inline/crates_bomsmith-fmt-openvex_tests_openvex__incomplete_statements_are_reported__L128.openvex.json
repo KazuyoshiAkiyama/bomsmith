@@ -1,0 +1,2 @@
+{{"@context": "https://openvex.dev/ns/v0.2.0", "@id": "https://e.org/vex/1",
+  "author": "A", "timestamp": "2026-01-01T00:00:00Z", "version": 1, "statements": [{statement}]}}

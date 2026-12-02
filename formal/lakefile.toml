@@ -1,0 +1,24 @@
+name = "bomsmith"
+version = "0.0.1"
+defaultTargets = ["Bomsmith", "oracle"]
+testDriver = "tests"
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "batteries"
+git = "https://github.com/leanprover-community/batteries"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "Bomsmith"
+
+[[lean_exe]]
+name = "oracle"
+root = "Main"
+
+[[lean_exe]]
+name = "tests"
+root = "Test"

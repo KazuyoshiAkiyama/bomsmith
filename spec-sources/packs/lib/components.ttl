@@ -1,0 +1,57 @@
+# Constraint components wrapping the bomsmith host functions
+# (docs/open-questions.md B15). This file is added to the shapes graph of
+# every pack, so packs can use these parameters without importing it.
+
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix bsm: <urn:bomsmith:sh:> .
+
+bsm:PurlConstraintComponent a sh:ConstraintComponent ;
+  rdfs:label "Package URL syntax" ;
+  rdfs:comment "With `bsm:purl true`, each value must be a syntactically valid Package URL." ;
+  sh:parameter [ sh:path bsm:purl ; sh:datatype xsd:boolean ] ;
+  sh:validator [ a sh:SPARQLAskValidator ;
+    sh:message "'{$value}' is not a valid Package URL"@en ;
+    sh:ask """ASK { FILTER (!$purl || (isLiteral($value) && <urn:bomsmith:fn:purl.valid>(str($value)))) }""" ] .
+
+bsm:CpeConstraintComponent a sh:ConstraintComponent ;
+  rdfs:label "CPE syntax" ;
+  rdfs:comment "With `bsm:cpe true`, each value must be a CPE 2.2 URI or a CPE 2.3 formatted string." ;
+  sh:parameter [ sh:path bsm:cpe ; sh:datatype xsd:boolean ] ;
+  sh:validator [ a sh:SPARQLAskValidator ;
+    sh:message "'{$value}' is not a valid CPE name"@en ;
+    sh:ask """ASK { FILTER (!$cpe || (isLiteral($value) && <urn:bomsmith:fn:cpe.valid>(str($value)))) }""" ] .
+
+bsm:LicenseExpressionConstraintComponent a sh:ConstraintComponent ;
+  rdfs:label "SPDX license expression" ;
+  rdfs:comment "With `bsm:licenseExpression true`, each value must be a valid SPDX license expression using identifiers of the SPDX License List or LicenseRef-/AdditionRef- references." ;
+  sh:parameter [ sh:path bsm:licenseExpression ; sh:datatype xsd:boolean ] ;
+  sh:validator [ a sh:SPARQLAskValidator ;
+    sh:message "'{$value}' is not a valid SPDX license expression"@en ;
+    sh:ask """ASK { FILTER (!$licenseExpression || (isLiteral($value) && <urn:bomsmith:fn:license.valid>(str($value)))) }""" ] ;
+  # In property shapes, the reason is part of the message.
+  sh:propertyValidator [ a sh:SPARQLSelectValidator ;
+    sh:message "'{?value}' is not a valid SPDX license expression: {?reason}"@en ;
+    sh:select """SELECT $this ?value ?reason WHERE {
+      FILTER ($licenseExpression)
+      $this $PATH ?value .
+      BIND (IF(isLiteral(?value), <urn:bomsmith:fn:license.problem>(str(?value)), "not a literal") AS ?reason)
+      FILTER (?reason != "")
+    }""" ] .
+
+bsm:SemverConstraintComponent a sh:ConstraintComponent ;
+  rdfs:label "Semantic version" ;
+  rdfs:comment "With `bsm:semver true`, each value must be a Semantic Versioning 2.0.0 version." ;
+  sh:parameter [ sh:path bsm:semver ; sh:datatype xsd:boolean ] ;
+  sh:validator [ a sh:SPARQLAskValidator ;
+    sh:message "'{$value}' is not a semantic version"@en ;
+    sh:ask """ASK { FILTER (!$semver || (isLiteral($value) && <urn:bomsmith:fn:semver.valid>(str($value)))) }""" ] .
+
+bsm:LicensesWithinConstraintComponent a sh:ConstraintComponent ;
+  rdfs:label "Licenses within a list" ;
+  rdfs:comment "Each value must be a license expression whose licenses all appear in `bsm:licensesWithin` (identifiers separated by spaces or commas)." ;
+  sh:parameter [ sh:path bsm:licensesWithin ; sh:datatype xsd:string ] ;
+  sh:validator [ a sh:SPARQLAskValidator ;
+    sh:message "'{$value}' uses a license outside the allowed list"@en ;
+    sh:ask """ASK { FILTER (isLiteral($value) && <urn:bomsmith:fn:license.within>(str($value), $licensesWithin)) }""" ] .

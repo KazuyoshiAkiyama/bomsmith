@@ -1,0 +1,10 @@
+{"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+      "metadata": {"timestamp": "2026-11-03T00:00:00Z", "component": {"type": "application", "bom-ref": "app", "name": "app", "version": "1", "purl": "pkg:generic/app@1"}},
+      "vulnerabilities": [
+        {"id": "CVE-2026-1111", "affects": [{"ref": "app"}],
+         "analysis": {"state": "not_affected", "justification": "code_not_reachable", "detail": "not called"}},
+        {"id": "CVE-2026-2222", "affects": [{"ref": "app"}],
+         "ratings": [{"score": 7.5, "method": "CVSSv31"}],
+         "analysis": {"state": "in_triage"}},
+        {"id": "CVE-2026-3333", "affects": [{"ref": "app"}]}
+      ]}

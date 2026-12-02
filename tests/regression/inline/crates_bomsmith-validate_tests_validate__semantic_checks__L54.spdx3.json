@@ -1,0 +1,20 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z", "createdBy": ["https://e.org/o"]},
+    {"type": "Organization", "spdxId": "https://e.org/o", "creationInfo": "_:ci"},
+    {"type": "software_Package", "spdxId": "https://e.org/a", "creationInfo": "_:ci", "name": "a",
+     "software_packageUrl": "npm/foo",
+     "externalIdentifier": [
+       {"type": "ExternalIdentifier", "externalIdentifierType": "cpe23", "identifier": "cpe:2.3:a:b"},
+       {"type": "ExternalIdentifier", "externalIdentifierType": "packageUrl", "identifier": "pkg:npm/foo@1"}
+     ]},
+    {"type": "simplelicensing_LicenseExpression", "spdxId": "https://e.org/l", "creationInfo": "_:ci",
+     "simplelicensing_licenseExpression": "MIT AND (Apache-2.0"},
+    {"type": "Relationship", "spdxId": "https://e.org/r", "creationInfo": "_:ci",
+     "from": "https://e.org/a", "to": ["https://e.org/elsewhere"], "relationshipType": "dependsOn"},
+    {"type": "SpdxDocument", "spdxId": "https://e.org/doc", "creationInfo": "_:ci",
+     "rootElement": ["https://e.org/a"], "element": ["https://e.org/a"],
+     "import": [{"type": "ExternalMap", "externalSpdxId": "https://e.org/elsewhere"}]}
+  ]
+}

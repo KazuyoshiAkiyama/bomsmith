@@ -1,0 +1,6 @@
+{"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+      "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+      "metadata": {"timestamp": "2026-10-01T00:00:00Z"},
+      "components": [
+        {"type": "library", "group": "@babel", "name": "core", "version": "7.19.6", "bom-ref": "b", "purl": "pkg:npm/%40babel/core@7.19.6"},
+        {"type": "library", "group": "org.example", "name": "lib", "version": "1", "bom-ref": "m", "purl": "pkg:maven/org.example/lib@1"}]}

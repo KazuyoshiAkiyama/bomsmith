@@ -1,0 +1,420 @@
+# Semantic checks of `bomsmith validate` (spec §7) that the SPDX model's
+# own shapes do not cover. Rule ids are the shape IRIs.
+
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix core: <https://spdx.org/rdf/3.0.1/terms/Core/> .
+@prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix sl: <https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/> .
+@prefix el: <https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/> .
+@prefix security: <https://spdx.org/rdf/3.0.1/terms/Security/> .
+@prefix bsm: <urn:bomsmith:sh:> .
+@prefix bcore: <urn:bomsmith:pack:core:> .
+
+bcore:PackageUrlSyntax a sh:NodeShape ;
+  rdfs:label "Package URLs are well-formed" ;
+  sh:targetSubjectsOf software:packageUrl ;
+  sh:property [ sh:path software:packageUrl ; bsm:purl true ] .
+
+bcore:ExternalIdentifierPurlSyntax a sh:NodeShape ;
+  rdfs:label "packageUrl external identifiers are well-formed" ;
+  sh:targetClass core:ExternalIdentifier ;
+  sh:sparql [
+    sh:message "identifier '{?value}' is not a valid Package URL"@en ;
+    sh:select """
+      SELECT $this ?path ?value WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ;
+              <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value .
+        BIND (<https://spdx.org/rdf/3.0.1/terms/Core/identifier> AS ?path)
+        FILTER (!<urn:bomsmith:fn:purl.valid>(str(?value)))
+      }""" ] .
+
+bcore:ExternalIdentifierCpeSyntax a sh:NodeShape ;
+  rdfs:label "CPE external identifiers are well-formed" ;
+  sh:targetClass core:ExternalIdentifier ;
+  sh:sparql [
+    sh:message "identifier '{?value}' is not a valid CPE name"@en ;
+    sh:select """
+      SELECT $this ?path ?value WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> ?type ;
+              <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value .
+        FILTER (?type IN (<https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cpe22>,
+                          <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cpe23>))
+        BIND (<https://spdx.org/rdf/3.0.1/terms/Core/identifier> AS ?path)
+        FILTER (!<urn:bomsmith:fn:cpe.valid>(str(?value)))
+      }""" ] .
+
+bcore:LicenseExpressionSyntax a sh:NodeShape ;
+  rdfs:label "License expressions are well-formed" ;
+  sh:targetSubjectsOf sl:licenseExpression ;
+  sh:property [ sh:path sl:licenseExpression ; bsm:licenseExpression true ] .
+
+bcore:ReferencedElementDefined a sh:NodeShape ;
+  rdfs:label "Referenced elements are defined" ;
+  rdfs:comment "An element referenced by IRI must be described in one of the inputs or declared in an ExternalMap." ;
+  sh:targetObjectsOf core:createdBy, core:createdUsing, core:dataLicense, core:definingArtifact,
+    core:element, core:from, core:originatedBy, core:rootElement, core:subject, core:suppliedBy,
+    core:to, el:member, el:subjectAddition, el:subjectExtendableLicense, el:subjectLicense,
+    security:assessedElement, software:snippetFromFile ;
+  sh:or ( [ sh:path rdf:type ; sh:minCount 1 ] bcore:DeclaredInExternalMap ) ;
+  sh:message "the referenced element is not defined in the inputs and not declared in an ExternalMap"@en .
+
+bcore:DeclaredInExternalMap a sh:NodeShape ;
+  rdfs:label "Declared in an ExternalMap" ;
+  sh:sparql [ sh:select """
+    SELECT $this WHERE {
+      FILTER NOT EXISTS {
+        {
+          BIND (STRDT(STR($this), <http://www.w3.org/2001/XMLSchema#anyURI>) AS ?id)
+        } UNION {
+          BIND (STR($this) AS ?id)
+        } UNION {
+          BIND ($this AS ?id)
+        }
+        ?map <https://spdx.org/rdf/3.0.1/terms/Core/externalSpdxId> ?id .
+      }
+    }""" ] .
+
+# Security profile rules stated in the SPDX 3.0.1 class descriptions (not in
+# the model's own shapes).
+
+bcore:VexFromVulnerability a sh:NodeShape ;
+  rdfs:label "VEX relationships start at a vulnerability" ;
+  rdfs:comment "The from: end of a VEX relationship must be a /Security/Vulnerability classed element (SPDX 3.0.1 VexVulnAssessmentRelationship)." ;
+  sh:targetClass security:VexAffectedVulnAssessmentRelationship, security:VexNotAffectedVulnAssessmentRelationship,
+    security:VexFixedVulnAssessmentRelationship, security:VexUnderInvestigationVulnAssessmentRelationship ;
+  sh:property [ sh:path core:from ;
+    sh:or ( [ sh:class security:Vulnerability ] [ sh:not [ sh:path rdf:type ; sh:minCount 1 ] ] ) ;
+    sh:message "the from: end of a VEX relationship must be a Vulnerability"@en ] .
+
+bcore:VexAffectedType a sh:NodeShape ;
+  rdfs:label "VEX affected uses affects" ;
+  sh:targetClass security:VexAffectedVulnAssessmentRelationship ;
+  sh:property [ sh:path core:relationshipType ; sh:hasValue <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/affects> ;
+    sh:message "a VexAffectedVulnAssessmentRelationship must have the relationship type affects"@en ] .
+
+bcore:VexNotAffectedType a sh:NodeShape ;
+  rdfs:label "VEX not affected uses doesNotAffect" ;
+  sh:targetClass security:VexNotAffectedVulnAssessmentRelationship ;
+  sh:property [ sh:path core:relationshipType ; sh:hasValue <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/doesNotAffect> ;
+    sh:message "a VexNotAffectedVulnAssessmentRelationship must have the relationship type doesNotAffect"@en ] .
+
+bcore:VexFixedType a sh:NodeShape ;
+  rdfs:label "VEX fixed uses fixedIn" ;
+  sh:targetClass security:VexFixedVulnAssessmentRelationship ;
+  sh:property [ sh:path core:relationshipType ; sh:hasValue <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/fixedIn> ;
+    sh:message "a VexFixedVulnAssessmentRelationship must have the relationship type fixedIn"@en ] .
+
+bcore:VexUnderInvestigationType a sh:NodeShape ;
+  rdfs:label "VEX under investigation uses underInvestigationFor" ;
+  sh:targetClass security:VexUnderInvestigationVulnAssessmentRelationship ;
+  sh:property [ sh:path core:relationshipType ; sh:hasValue <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/underInvestigationFor> ;
+    sh:message "a VexUnderInvestigationVulnAssessmentRelationship must have the relationship type underInvestigationFor"@en ] .
+
+bcore:VexNotAffectedReason a sh:NodeShape ;
+  rdfs:label "VEX not affected gives a reason" ;
+  rdfs:comment "One of justificationType and impactStatement must be defined (SPDX 3.0.1 VexNotAffectedVulnAssessmentRelationship, Minimum Elements for VEX)." ;
+  sh:targetClass security:VexNotAffectedVulnAssessmentRelationship ;
+  sh:or ( [ sh:path security:justificationType ; sh:minCount 1 ] [ sh:path security:impactStatement ; sh:minCount 1 ] ) ;
+  sh:message "a VEX not affected statement needs a justificationType or an impactStatement"@en .
+
+bcore:AssessmentType a sh:NodeShape ;
+  rdfs:label "Vulnerability assessments use hasAssessmentFor" ;
+  sh:targetClass security:CvssV2VulnAssessmentRelationship, security:CvssV3VulnAssessmentRelationship,
+    security:CvssV4VulnAssessmentRelationship, security:EpssVulnAssessmentRelationship,
+    security:SsvcVulnAssessmentRelationship, security:ExploitCatalogVulnAssessmentRelationship ;
+  sh:property [ sh:path core:relationshipType ; sh:hasValue <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasAssessmentFor> ;
+    sh:message "a vulnerability assessment must have the relationship type hasAssessmentFor"@en ] .
+
+bcore:EpssRange a sh:NodeShape ;
+  rdfs:label "EPSS values are between 0 and 1" ;
+  sh:targetClass security:EpssVulnAssessmentRelationship ;
+  sh:property [ sh:path security:probability ; sh:minInclusive 0 ; sh:maxInclusive 1 ;
+    sh:message "the EPSS probability must be between 0 and 1"@en ] ;
+  sh:property [ sh:path security:percentile ; sh:minInclusive 0 ; sh:maxInclusive 1 ;
+    sh:message "the EPSS percentile must be between 0 and 1"@en ] .
+
+bcore:RangeOrder a sh:NodeShape ;
+  rdfs:label "Ranges do not end before they begin" ;
+  rdfs:comment "beginIntegerRange must be less than or equal to endIntegerRange (SPDX 3.0.1 PositiveIntegerRange; SPDX 2.3 9.3, 9.4)." ;
+  sh:targetClass core:PositiveIntegerRange ;
+  sh:property [ sh:path core:beginIntegerRange ; sh:lessThanOrEquals core:endIntegerRange ;
+    sh:message "the range begins after it ends"@en ] .
+
+bcore:CollectionWithoutDocuments a sh:NodeShape ;
+  rdfs:label "Collections do not contain SpdxDocuments" ;
+  rdfs:comment "The element and rootElement of an ElementCollection must not be of type SpdxDocument (SPDX 3.0.1 ElementCollection). The focus is the document (there are few), not the collection." ;
+  sh:targetClass core:SpdxDocument ;
+  sh:sparql [
+    sh:message "an SpdxDocument cannot be an element or root element of a collection ({?value})"@en ;
+    sh:select """
+      SELECT $this ?value WHERE {
+        { ?value <https://spdx.org/rdf/3.0.1/terms/Core/element> $this }
+        UNION
+        { ?value <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this }
+      }""" ] .
+
+bcore:CollectionHasRoot a sh:NodeShape ;
+  rdfs:label "Collections with elements have a root" ;
+  rdfs:comment "If the ElementCollection has at least 1 element, it must also have at least 1 rootElement (SPDX 3.0.1 ElementCollection)." ;
+  sh:targetSubjectsOf core:element ;
+  sh:property [ sh:path core:rootElement ; sh:minCount 1 ;
+    sh:message "a collection with elements must have a root element"@en ] .
+
+# Identifier and hash formats named in the SPDX 3.0.1 vocabulary descriptions
+# (ExternalIdentifierType, ContentIdentifierType, HashAlgorithm). CycloneDX
+# omniborId and swhid ("MUST be valid") and SPDX 2.3 Annex F persistent ids
+# become content identifiers, so the same rules apply to them.
+
+bcore:ExternalIdentifierFormat a sh:NodeShape ;
+  rdfs:label "External identifiers follow the format of their type" ;
+  rdfs:comment "cve: CVE ID syntax; gitoid: the gitoid URI scheme; swhid: SWHID 1.1 core identifier with optional qualifiers; urlScheme: a URI." ;
+  sh:targetClass core:ExternalIdentifier ;
+  sh:sparql [
+    sh:message "identifier '{?value}' is not a valid {?kind}"@en ;
+    sh:select """
+      SELECT $this ?path ?value ?kind WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> ?type ;
+              <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value .
+        BIND (<https://spdx.org/rdf/3.0.1/terms/Core/identifier> AS ?path)
+        BIND (IF(?type = <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cve>, "^CVE-[0-9]{4}-[0-9]{4,}$", IF(?type = <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/gitoid>, "^gitoid:(blob|tree|commit|tag):(sha1:[0-9a-fA-F]{40}|sha256:[0-9a-fA-F]{64})$", IF(?type = <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/swhid>, "^swh:1:(cnt|dir|rev|rel|snp):[0-9a-f]{40}(;(origin|visit|anchor|path|lines|bytes)=[^;]+)*$", IF(?type = <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/urlScheme>, "^[A-Za-z][A-Za-z0-9+.-]*:[^ ]*$", "")))) AS ?re)
+        BIND (IF(?type = <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cve>, "CVE id", IF(?type = <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/gitoid>, "gitoid", IF(?type = <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/swhid>, "SWHID", IF(?type = <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/urlScheme>, "URI", "")))) AS ?kind)
+        FILTER (?re != "" && !regex(str(?value), ?re))
+      }""" ] .
+
+bcore:ExternalIdentifierEmail a sh:NodeShape ;
+  rdfs:label "Email identifiers look like email addresses" ;
+  rdfs:comment "RFC 3696 section 3: local-part@domain. Only the overall shape is checked." ;
+  sh:targetClass core:ExternalIdentifier ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    sh:message "identifier '{?value}' is not an email address"@en ;
+    sh:select """
+      SELECT $this ?path ?value WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/email> ;
+              <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value .
+        BIND (<https://spdx.org/rdf/3.0.1/terms/Core/identifier> AS ?path)
+        FILTER (!regex(str(?value), "^[^@ ]+@[^@ ]+$"))
+      }""" ] .
+
+bcore:ContentIdentifierFormat a sh:NodeShape ;
+  rdfs:label "Content identifiers follow the format of their type" ;
+  sh:targetClass software:ContentIdentifier ;
+  sh:sparql [
+    sh:message "content identifier '{?value}' is not a valid {?kind}"@en ;
+    sh:select """
+      SELECT $this ?path ?value ?kind WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Software/contentIdentifierType> ?type ;
+              <https://spdx.org/rdf/3.0.1/terms/Software/contentIdentifierValue> ?value .
+        BIND (<https://spdx.org/rdf/3.0.1/terms/Software/contentIdentifierValue> AS ?path)
+        BIND (IF(?type = <https://spdx.org/rdf/3.0.1/terms/Software/ContentIdentifierType/gitoid>, "^gitoid:(blob|tree|commit|tag):(sha1:[0-9a-fA-F]{40}|sha256:[0-9a-fA-F]{64})$", IF(?type = <https://spdx.org/rdf/3.0.1/terms/Software/ContentIdentifierType/swhid>, "^swh:1:(cnt|dir|rev|rel|snp):[0-9a-f]{40}(;(origin|visit|anchor|path|lines|bytes)=[^;]+)*$", "")) AS ?re)
+        BIND (IF(?type = <https://spdx.org/rdf/3.0.1/terms/Software/ContentIdentifierType/gitoid>, "gitoid", IF(?type = <https://spdx.org/rdf/3.0.1/terms/Software/ContentIdentifierType/swhid>, "SWHID", "")) AS ?kind)
+        FILTER (?re != "" && !regex(str(?value), ?re))
+      }""" ] .
+
+bcore:HashValueLength a sh:NodeShape ;
+  rdfs:label "Hash values have the length of their algorithm" ;
+  rdfs:comment "Hexadecimal digits of the algorithm's digest size, for algorithms with a fixed size (also the SHA1 package verification code). The focus is the element (hashes are blank nodes, evaluated one by one); the hashes of external maps (blank nodes too) are checked from their document (HashValueLengthImport)." ;
+  sh:targetClass core:Element ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    sh:message "the {?alg} value '{?value}' is not {?n} hexadecimal digits"@en ;
+    sh:select """
+      SELECT $this ?path ?value ?alg ?n WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/verifiedUsing> ?h .
+        ?h <https://spdx.org/rdf/3.0.1/terms/Core/algorithm> ?a ;
+           <https://spdx.org/rdf/3.0.1/terms/Core/hashValue> ?value .
+        BIND (<https://spdx.org/rdf/3.0.1/terms/Core/verifiedUsing> AS ?path)
+        BIND (<urn:bomsmith:fn:hash.digits>(STR(?a)) AS ?n)
+        BIND (STRAFTER(STR(?a), "/HashAlgorithm/") AS ?alg)
+        FILTER (?n > 0 && !<urn:bomsmith:fn:hash.valid>(STR(?a), STR(?value)))
+      }""" ] .
+
+bcore:HashValueLengthImport a sh:NodeShape ;
+  rdfs:label "Hash values of external maps have the length of their algorithm" ;
+  rdfs:comment "As HashValueLength, for the verifiedUsing of the external maps a collection imports (SPDX 2 externalDocumentRefs checksums). The focus is the collection: external maps are blank nodes, which are evaluated one by one, and a Yocto SBOM has tens of thousands." ;
+  sh:targetSubjectsOf core:import ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    sh:message "the {?alg} value '{?value}' of an external map is not {?n} hexadecimal digits"@en ;
+    sh:select """
+      SELECT $this ?path ?value ?alg ?n WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/import> ?m .
+        ?m <https://spdx.org/rdf/3.0.1/terms/Core/verifiedUsing> ?h .
+        ?h <https://spdx.org/rdf/3.0.1/terms/Core/algorithm> ?a ;
+           <https://spdx.org/rdf/3.0.1/terms/Core/hashValue> ?value .
+        BIND (<https://spdx.org/rdf/3.0.1/terms/Core/import> AS ?path)
+        BIND (<urn:bomsmith:fn:hash.digits>(STR(?a)) AS ?n)
+        BIND (STRAFTER(STR(?a), "/HashAlgorithm/") AS ?alg)
+        FILTER (?n > 0 && !<urn:bomsmith:fn:hash.valid>(STR(?a), STR(?value)))
+      }""" ] .
+
+# The Lite profile (SPDX 3.0.1 Annex "SPDX Lite", mandatory properties),
+# checked only when an SpdxDocument in the inputs claims conformance to it
+# (profileConformance lite). The properties the model's own shapes already
+# require (spdxId, creationInfo, ...) are not repeated.
+
+bcore:LiteDocument a sh:NodeShape ;
+  rdfs:label "Lite: the document contains an Sbom" ;
+  sh:targetClass core:SpdxDocument ;
+  sh:sparql [
+    sh:message "an SpdxDocument conforming to the Lite profile must have at least one Sbom element"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/profileConformance> <https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/lite> .
+        FILTER NOT EXISTS {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/element> ?sbom .
+          ?sbom a <https://spdx.org/rdf/3.0.1/terms/Software/Sbom> .
+        }
+      }""" ] .
+
+bcore:LiteSbom a sh:NodeShape ;
+  rdfs:label "Lite: the Sbom contains a Package" ;
+  sh:targetSubjectsOf core:profileConformance ;
+  sh:sparql [
+    sh:message "an Sbom under the Lite profile must have at least one Package element ({?value})"@en ;
+    sh:select """
+      SELECT $this ?value WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/profileConformance> <https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/lite> .
+        ?value a <https://spdx.org/rdf/3.0.1/terms/Software/Sbom> .
+        FILTER NOT EXISTS {
+          ?value <https://spdx.org/rdf/3.0.1/terms/Core/element> ?p .
+          ?p a <https://spdx.org/rdf/3.0.1/terms/Software/Package> .
+        }
+      }""" ] .
+
+bcore:LitePackage a sh:NodeShape ;
+  rdfs:label "Lite: packages have the mandatory properties" ;
+  sh:targetSubjectsOf core:profileConformance ;
+  sh:sparql [
+    sh:message "under the Lite profile, {?reason} ({?value})"@en ;
+    sh:select """
+      SELECT $this ?value ?reason WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/profileConformance> <https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/lite> .
+        {
+          ?value a <https://spdx.org/rdf/3.0.1/terms/Software/Package> .
+          FILTER NOT EXISTS { ?value <https://spdx.org/rdf/3.0.1/terms/Software/copyrightText> ?v }
+          BIND ("a package must have a copyrightText" AS ?reason)
+        } UNION {
+          ?value a <https://spdx.org/rdf/3.0.1/terms/Software/Package> .
+          FILTER NOT EXISTS { ?value <https://spdx.org/rdf/3.0.1/terms/Core/name> ?v }
+          BIND ("a package must have a name" AS ?reason)
+        } UNION {
+          ?value a <https://spdx.org/rdf/3.0.1/terms/Software/Package> .
+          FILTER NOT EXISTS { ?value <https://spdx.org/rdf/3.0.1/terms/Software/packageVersion> ?v }
+          BIND ("a package must have a packageVersion" AS ?reason)
+        } UNION {
+          ?value a <https://spdx.org/rdf/3.0.1/terms/Software/Package> .
+          FILTER NOT EXISTS { ?value <https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy> ?v }
+          BIND ("a package must have a suppliedBy" AS ?reason)
+        } UNION {
+          ?value a <https://spdx.org/rdf/3.0.1/terms/Software/Package> .
+          FILTER NOT EXISTS { ?value <https://spdx.org/rdf/3.0.1/terms/Software/downloadLocation> ?v }
+          FILTER NOT EXISTS { ?value <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?v }
+          BIND ("a package must have a downloadLocation or a packageUrl" AS ?reason)
+        } UNION {
+          ?value a <https://spdx.org/rdf/3.0.1/terms/Software/Package> .
+          FILTER NOT EXISTS {
+            ?r <https://spdx.org/rdf/3.0.1/terms/Core/from> ?value ;
+               <https://spdx.org/rdf/3.0.1/terms/Core/relationshipType> <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasConcludedLicense> .
+          }
+          BIND ("a package must have a hasConcludedLicense relationship" AS ?reason)
+        } UNION {
+          ?value a <https://spdx.org/rdf/3.0.1/terms/Software/Package> .
+          FILTER NOT EXISTS {
+            ?r <https://spdx.org/rdf/3.0.1/terms/Core/from> ?value ;
+               <https://spdx.org/rdf/3.0.1/terms/Core/relationshipType> <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasDeclaredLicense> .
+          }
+          BIND ("a package must have a hasDeclaredLicense relationship" AS ?reason)
+        } UNION {
+          ?value a <https://spdx.org/rdf/3.0.1/terms/Software/Package> .
+          FILTER EXISTS {
+            ?r1 <https://spdx.org/rdf/3.0.1/terms/Core/from> ?value ;
+                <https://spdx.org/rdf/3.0.1/terms/Core/relationshipType> <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasConcludedLicense> .
+            ?r2 <https://spdx.org/rdf/3.0.1/terms/Core/from> ?value ;
+                <https://spdx.org/rdf/3.0.1/terms/Core/relationshipType> <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasConcludedLicense> .
+            FILTER (?r1 != ?r2)
+          }
+          BIND ("a package must have only one hasConcludedLicense relationship" AS ?reason)
+        } UNION {
+          ?value a <https://spdx.org/rdf/3.0.1/terms/Software/Package> .
+          FILTER EXISTS {
+            ?r1 <https://spdx.org/rdf/3.0.1/terms/Core/from> ?value ;
+                <https://spdx.org/rdf/3.0.1/terms/Core/relationshipType> <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasDeclaredLicense> .
+            ?r2 <https://spdx.org/rdf/3.0.1/terms/Core/from> ?value ;
+                <https://spdx.org/rdf/3.0.1/terms/Core/relationshipType> <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasDeclaredLicense> .
+            FILTER (?r1 != ?r2)
+          }
+          BIND ("a package must have only one hasDeclaredLicense relationship" AS ?reason)
+        }
+      }""" ] .
+
+bcore:LiteAgent a sh:NodeShape ;
+  rdfs:label "Lite: agents have a name" ;
+  sh:targetSubjectsOf core:profileConformance ;
+  sh:sparql [
+    sh:message "under the Lite profile, an agent must have a name ({?value})"@en ;
+    sh:select """
+      SELECT DISTINCT $this ?value WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/profileConformance> <https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/lite> .
+        ?x ?p ?value .
+        FILTER (?p IN (<https://spdx.org/rdf/3.0.1/terms/Core/createdBy>, <https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy>, <https://spdx.org/rdf/3.0.1/terms/Core/originatedBy>))
+        FILTER (isIRI(?value) && !STRSTARTS(STR(?value), "https://spdx.org/rdf/3.0.1/terms/"))
+        FILTER NOT EXISTS { ?value <https://spdx.org/rdf/3.0.1/terms/Core/name> ?n }
+      }""" ] .
+
+bcore:LiteSpecVersion a sh:NodeShape ;
+  rdfs:label "Lite: the spec version is 3.0.*" ;
+  sh:targetSubjectsOf core:profileConformance ;
+  sh:sparql [
+    sh:message "under the Lite profile, specVersion '{?value}' must be 3.0.*"@en ;
+    sh:select """
+      SELECT DISTINCT $this ?value WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/profileConformance> <https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/lite> .
+        ?ci <https://spdx.org/rdf/3.0.1/terms/Core/specVersion> ?value .
+        FILTER (!STRSTARTS(STR(?value), "3.0."))
+      }""" ] .
+
+bcore:CustomIdToUri a sh:NodeShape ;
+  rdfs:label "customIdToUri maps the custom ids of the expression" ;
+  rdfs:comment "SPDX 3.0.1 customIdToUri: maps a LicenseRef or AdditionRef of the expression to the URI of a CustomLicense or CustomLicenseAddition (or, in the SimpleLicensing profile, a SimpleLicensingText)." ;
+  sh:targetSubjectsOf sl:customIdToUri ;
+  sh:sparql [
+    sh:message "customIdToUri entry '{?key}': {?reason}"@en ;
+    sh:select """
+      SELECT $this ?path ?key ?reason WHERE {
+        BIND (<https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/customIdToUri> AS ?path)
+        {
+          $this <https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/customIdToUri> ?entry .
+          ?entry <https://spdx.org/rdf/3.0.1/terms/Core/key> ?key .
+          FILTER (!regex(str(?key), "^(DocumentRef-[A-Za-z0-9.+-]+:)?(LicenseRef|AdditionRef)-[A-Za-z0-9.-]+$"))
+          BIND ("the key is not a LicenseRef- or AdditionRef- id" AS ?reason)
+        } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/customIdToUri> ?entry .
+          ?entry <https://spdx.org/rdf/3.0.1/terms/Core/key> ?key .
+          $this <https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/licenseExpression> ?expr .
+          FILTER (!CONTAINS(str(?expr), str(?key)))
+          BIND ("the id does not occur in the license expression" AS ?reason)
+        } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/customIdToUri> ?entry .
+          ?entry <https://spdx.org/rdf/3.0.1/terms/Core/key> ?key .
+          ?entry <https://spdx.org/rdf/3.0.1/terms/Core/value> ?value .
+          FILTER (CONTAINS(str(?key), "LicenseRef-"))
+          BIND (IRI(str(?value)) AS ?target)
+          FILTER EXISTS { ?target a ?any }
+          FILTER NOT EXISTS { ?target a <https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/CustomLicense> }
+          FILTER NOT EXISTS { ?target a <https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/SimpleLicensingText> }
+          BIND ("the URI points to an element that is not a CustomLicense or SimpleLicensingText" AS ?reason)
+        } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/customIdToUri> ?entry .
+          ?entry <https://spdx.org/rdf/3.0.1/terms/Core/key> ?key .
+          ?entry <https://spdx.org/rdf/3.0.1/terms/Core/value> ?value .
+          FILTER (CONTAINS(str(?key), "AdditionRef-"))
+          BIND (IRI(str(?value)) AS ?target)
+          FILTER EXISTS { ?target a ?any }
+          FILTER NOT EXISTS { ?target a <https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/CustomLicenseAddition> }
+          FILTER NOT EXISTS { ?target a <https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/SimpleLicensingText> }
+          BIND ("the URI points to an element that is not a CustomLicenseAddition or SimpleLicensingText" AS ?reason)
+        }
+      }""" ] .

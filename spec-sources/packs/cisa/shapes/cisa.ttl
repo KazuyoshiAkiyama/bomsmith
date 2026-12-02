@@ -1,0 +1,134 @@
+# CISA 2026 Minimum Elements, data fields. DRAFT, review pending.
+# Summaries are bomsmith's own wording; the document is at rdfs:seeAlso.
+
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix core: <https://spdx.org/rdf/3.0.1/terms/Core/> .
+@prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix cisa: <urn:bomsmith:pack:cisa:> .
+
+# --- SBOM metadata --------------------------------------------------------
+
+cisa:SbomAuthor a sh:NodeShape ;
+  rdfs:label "SBOM author" ;
+  rdfs:comment "Field 'SBOM Author': the entity that created the SBOM is a person or organization." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
+  sh:targetClass core:SpdxDocument ;
+  sh:property [
+    sh:path ( core:creationInfo core:createdBy ) ;
+    sh:qualifiedValueShape [ sh:or ( [ sh:class core:Person ] [ sh:class core:Organization ] ) ] ;
+    sh:qualifiedMinCount 1 ;
+    sh:message "no person or organization is named as the SBOM author (creationInfo/createdBy)"@en ] .
+
+cisa:SbomTimestamp a sh:NodeShape ;
+  rdfs:label "SBOM timestamp" ;
+  rdfs:comment "Field 'SBOM Timestamp'." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
+  sh:targetClass core:SpdxDocument ;
+  sh:property [
+    sh:path ( core:creationInfo core:created ) ;
+    sh:minCount 1 ;
+    sh:message "the SBOM has no creation time (creationInfo/created)"@en ] .
+
+cisa:SbomToolName a sh:NodeShape ;
+  rdfs:label "SBOM tool name" ;
+  rdfs:comment "Field 'SBOM Tool Name': the tool that generated the SBOM is named." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
+  sh:targetClass core:SpdxDocument ;
+  sh:property [
+    sh:path ( core:creationInfo core:createdUsing core:name ) ;
+    sh:minCount 1 ;
+    sh:message "no tool is named (creationInfo/createdUsing with a name)"@en ] .
+
+cisa:SbomGenerationContext a sh:NodeShape ;
+  rdfs:label "SBOM generation context" ;
+  rdfs:comment "Field 'SBOM Generation Context': the lifecycle phase in which the SBOM was produced (an Sbom element with sbomType)." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
+  sh:targetClass core:SpdxDocument ;
+  sh:sparql [
+    sh:message "no Sbom element states the generation context (sbomType)"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          ?sbom a <https://spdx.org/rdf/3.0.1/terms/Software/Sbom> ;
+                <https://spdx.org/rdf/3.0.1/terms/Software/sbomType> ?type .
+        }
+      }""" ] .
+
+# --- Component data -------------------------------------------------------
+
+cisa:ComponentProducer a sh:NodeShape ;
+  rdfs:label "Component producer" ;
+  rdfs:comment "Field 'Component Producer': the entity that created or defines the component (originatedBy). The supplier is a different role and does not count." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
+  sh:targetClass software:Package ;
+  sh:property [
+    sh:path core:originatedBy ;
+    sh:minCount 1 ;
+    sh:message "the component does not name its producer (originatedBy)"@en ] .
+
+cisa:ComponentName a sh:NodeShape ;
+  rdfs:label "Component name" ;
+  rdfs:comment "Field 'Component Name'." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
+  sh:targetClass software:Package ;
+  sh:property [ sh:path core:name ; sh:minCount 1 ; sh:message "the component has no name"@en ] .
+
+cisa:ComponentVersion a sh:NodeShape ;
+  rdfs:label "Component version" ;
+  rdfs:comment "Field 'Component Version'." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
+  sh:targetClass software:Package ;
+  sh:property [
+    sh:path software:packageVersion ;
+    sh:minCount 1 ;
+    sh:message "the component has no version (packageVersion)"@en ] .
+
+cisa:ComponentIdentifiers a sh:NodeShape ;
+  rdfs:label "Component identifiers" ;
+  rdfs:comment "Field 'Component Identifiers': at least one common identifier such as a Package URL or a CPE." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
+  sh:targetClass software:Package ;
+  sh:or (
+    [ sh:path software:packageUrl ; sh:minCount 1 ]
+    [ sh:path core:externalIdentifier ; sh:minCount 1 ]
+    [ sh:path software:contentIdentifier ; sh:minCount 1 ]
+  ) ;
+  sh:message "the component has no identifier (packageUrl, externalIdentifier or contentIdentifier)"@en .
+
+cisa:ComponentHash a sh:NodeShape ;
+  rdfs:label "Component hash" ;
+  rdfs:comment "Fields 'Component Hash Value' and 'Component Hash Algorithm': a cryptographic hash of the component." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
+  sh:targetClass software:Package ;
+  sh:property [
+    sh:path core:verifiedUsing ;
+    sh:qualifiedValueShape [ sh:class core:Hash ] ;
+    sh:qualifiedMinCount 1 ;
+    sh:message "the component has no hash (verifiedUsing a Hash)"@en ] .
+
+cisa:ComponentLicense a sh:NodeShape ;
+  rdfs:label "Component license" ;
+  rdfs:comment "Field 'Component License': a declared or concluded license." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
+  sh:targetClass software:Package ;
+  sh:or (
+    [ sh:path <urn:bomsmith:rel:hasDeclaredLicense> ; sh:minCount 1 ]
+    [ sh:path <urn:bomsmith:rel:hasConcludedLicense> ; sh:minCount 1 ]
+  ) ;
+  sh:message "the component has no declared or concluded license"@en .
+
+cisa:ComponentDependencyRelationship a sh:NodeShape ;
+  rdfs:label "Component dependency relationship" ;
+  rdfs:comment "Field 'Component Dependency Relationship': each component takes part in a contains or dependsOn relationship." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "the component is not part of any contains or dependsOn relationship"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          { $this ?r ?other } UNION { ?other ?r $this }
+          FILTER (?r IN (<urn:bomsmith:rel:dependsOn>, <urn:bomsmith:rel:contains>))
+        }
+      }""" ] .

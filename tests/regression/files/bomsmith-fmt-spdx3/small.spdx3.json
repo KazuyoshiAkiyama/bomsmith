@@ -1,0 +1,53 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "createdBy": ["https://example.org/spdx/org-acme"],
+      "specVersion": "3.0.1",
+      "created": "2026-10-18T00:00:00Z"
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/spdx/org-acme",
+      "creationInfo": "_:creationinfo",
+      "name": "Acme"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/spdx/doc",
+      "creationInfo": "_:creationinfo",
+      "rootElement": ["https://example.org/spdx/sbom"],
+      "element": ["https://example.org/spdx/sbom", "https://example.org/spdx/pkg-app"]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/spdx/sbom",
+      "creationInfo": "_:creationinfo",
+      "rootElement": ["https://example.org/spdx/pkg-app"],
+      "software_sbomType": ["build"]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/pkg-app",
+      "creationInfo": "_:creationinfo",
+      "name": "app",
+      "software_packageVersion": "1.2.3",
+      "software_packageUrl": "pkg:generic/app@1.2.3",
+      "suppliedBy": "https://example.org/spdx/org-acme",
+      "verifiedUsing": [
+        {"type": "Hash", "algorithm": "sha256", "hashValue": "deadbeef"}
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/rel-1",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/pkg-app",
+      "to": ["NoneElement"],
+      "relationshipType": "dependsOn",
+      "completeness": "complete"
+    }
+  ]
+}

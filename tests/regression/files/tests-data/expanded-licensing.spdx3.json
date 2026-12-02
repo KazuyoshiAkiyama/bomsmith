@@ -1,0 +1,16 @@
+{"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+ {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z", "createdBy": ["https://e.org/o"]},
+ {"type": "Organization", "spdxId": "https://e.org/o", "creationInfo": "_:ci", "name": "O"},
+ {"type": "SpdxDocument", "spdxId": "https://e.org/d", "creationInfo": "_:ci", "rootElement": ["https://e.org/p"], "element": ["https://e.org/p"]},
+ {"type": "software_Package", "spdxId": "https://e.org/p", "creationInfo": "_:ci", "name": "p", "software_packageVersion": "1"},
+ {"type": "expandedlicensing_ListedLicense", "spdxId": "https://spdx.org/licenses/MIT", "creationInfo": "_:ci", "simplelicensing_licenseText": "x"},
+ {"type": "expandedlicensing_ListedLicense", "spdxId": "https://spdx.org/licenses/GPL-2.0-only", "creationInfo": "_:ci", "simplelicensing_licenseText": "x"},
+ {"type": "expandedlicensing_ListedLicenseException", "spdxId": "https://spdx.org/licenses/Classpath-exception-2.0", "creationInfo": "_:ci", "expandedlicensing_additionText": "x"},
+ {"type": "expandedlicensing_CustomLicense", "spdxId": "https://e.org/LicenseRef-acme", "creationInfo": "_:ci", "simplelicensing_licenseText": "acme"},
+ {"type": "expandedlicensing_WithAdditionOperator", "spdxId": "https://e.org/w", "creationInfo": "_:ci", "expandedlicensing_subjectExtendableLicense": "https://e.org/plus", "expandedlicensing_subjectAddition": "https://spdx.org/licenses/Classpath-exception-2.0"},
+ {"type": "expandedlicensing_OrLaterOperator", "spdxId": "https://e.org/plus", "creationInfo": "_:ci", "expandedlicensing_subjectLicense": "https://spdx.org/licenses/GPL-2.0-only"},
+ {"type": "expandedlicensing_DisjunctiveLicenseSet", "spdxId": "https://e.org/or", "creationInfo": "_:ci", "expandedlicensing_member": ["https://spdx.org/licenses/MIT", "https://e.org/w"]},
+ {"type": "expandedlicensing_ConjunctiveLicenseSet", "spdxId": "https://e.org/and", "creationInfo": "_:ci", "expandedlicensing_member": ["https://e.org/or", "https://e.org/LicenseRef-acme"]},
+ {"type": "Relationship", "spdxId": "https://e.org/r", "creationInfo": "_:ci", "from": "https://e.org/p", "relationshipType": "hasDeclaredLicense", "to": ["https://e.org/and"]},
+ {"type": "Relationship", "spdxId": "https://e.org/r2", "creationInfo": "_:ci", "from": "https://e.org/p", "relationshipType": "hasConcludedLicense", "to": ["https://spdx.org/licenses/MIT"]}
+]}

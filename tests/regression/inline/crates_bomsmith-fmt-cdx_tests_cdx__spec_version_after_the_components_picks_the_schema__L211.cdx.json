@@ -1,0 +1,10 @@
+{
+  "components": [
+    { "bom-ref": "libcurl", "type": "library", "name": "libcurl",
+      "versionRange": "vers:generic/>=8.7.1|<9.0.0", "isExternal": true },
+    { "bom-ref": "bad", "type": "no-such-type", "name": "bad" }
+  ],
+  "metadata": { "timestamp": "2026-10-01T00:00:00Z" },
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7"
+}

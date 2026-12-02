@@ -1,0 +1,6 @@
+{"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+      {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z", "createdBy": ["https://example.org/s/org"]},
+      {"type": "Organization", "spdxId": "https://example.org/s/org", "creationInfo": "_:ci", "name": "Acme"},
+      {"type": "software_Sbom", "spdxId": "https://example.org/s/sbom", "creationInfo": "_:ci", "rootElement": ["https://example.org/s/a"]},
+      {"type": "software_Package", "spdxId": "https://example.org/s/a", "creationInfo": "_:ci", "name": "a"},
+      {"type": "software_Package", "spdxId": "https://example.org/s/b", "creationInfo": "_:ci", "name": "b"}]}

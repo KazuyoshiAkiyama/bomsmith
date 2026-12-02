@@ -1,0 +1,15 @@
+# CISA "2026 Minimum Elements for a Software Bill of Materials (SBOM)"
+# (version 2.1, 2026-07-29), data fields only. Checked against the
+# published document (copy at https://www.ic3.gov/CSA/2026/260729.pdf). DRAFT: needs human review (docs/open-questions.md B10).
+# Not checked: SBOM Author Signature (outside the document in SPDX 3), SBOM
+# Data Format name/version (implied by reading the document), SBOM Version
+# and SBOM Tool Version (no dedicated SPDX 3 property), and the practices.
+[pack]
+id = "cisa"
+version = "2026.0.2"
+title = "CISA 2026 Minimum Elements, data fields"
+status = "draft"
+shapes = ["shapes/*.ttl"]
+
+[pass]
+max = { error = 0 }

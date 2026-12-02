@@ -1,0 +1,171 @@
+# CISA Minimum Requirements for VEX (2023). DRAFT, review pending.
+# Summaries are bomsmith's own wording; the document is at rdfs:seeAlso.
+# Section numbers refer to that document.
+
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix core: <https://spdx.org/rdf/3.0.1/terms/Core/> .
+@prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix security: <https://spdx.org/rdf/3.0.1/terms/Security/> .
+@prefix vex: <urn:bomsmith:pack:cisa-vex:> .
+
+# --- VEX document (2.1, 2.2) ---------------------------------------------
+
+vex:DocumentAuthor a sh:NodeShape ;
+  rdfs:label "Document author" ;
+  rdfs:comment "2.2.3: the document names its author, an individual or an organization. A plain Agent counts (OpenVEX authors are individuals or organizations without saying which); a SoftwareAgent or a Tool does not." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
+  sh:targetClass core:SpdxDocument ;
+  sh:property [
+    sh:path ( core:creationInfo core:createdBy ) ;
+    sh:qualifiedValueShape [ sh:or ( [ sh:class core:Person ] [ sh:class core:Organization ]
+      [ sh:and ( [ sh:class core:Agent ] [ sh:not [ sh:class core:SoftwareAgent ] ] ) ] ) ] ;
+    sh:qualifiedMinCount 1 ;
+    sh:message "no person or organization is named as the VEX author (creationInfo/createdBy)"@en ] .
+
+vex:DocumentFirstIssued a sh:NodeShape ;
+  rdfs:label "Document first issued" ;
+  rdfs:comment "2.2.6: the document has a first-issued time (creationInfo/created)." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
+  sh:targetClass core:SpdxDocument ;
+  sh:property [
+    sh:path ( core:creationInfo core:created ) ;
+    sh:minCount 1 ;
+    sh:message "the VEX document has no creation time (creationInfo/created)"@en ] .
+
+vex:DocumentHasStatement a sh:NodeShape ;
+  rdfs:label "Document has a statement" ;
+  rdfs:comment "2.1: a VEX document contains at least one VEX statement." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
+  sh:targetClass core:SpdxDocument ;
+  sh:sparql [
+    sh:message "the document has no VEX statement"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          VALUES ?c {
+            <https://spdx.org/rdf/3.0.1/terms/Security/VexAffectedVulnAssessmentRelationship>
+            <https://spdx.org/rdf/3.0.1/terms/Security/VexNotAffectedVulnAssessmentRelationship>
+            <https://spdx.org/rdf/3.0.1/terms/Security/VexFixedVulnAssessmentRelationship>
+            <https://spdx.org/rdf/3.0.1/terms/Security/VexUnderInvestigationVulnAssessmentRelationship>
+          }
+          ?s a ?c .
+        }
+      }""" ] .
+
+# --- VEX statement (2.3, 2.4) --------------------------------------------
+
+vex:StatementVersion a sh:NodeShape ;
+  rdfs:label "Statement version" ;
+  rdfs:comment "2.4.2: each statement has a version (vexVersion)." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
+  sh:targetClass security:VexAffectedVulnAssessmentRelationship, security:VexNotAffectedVulnAssessmentRelationship,
+    security:VexFixedVulnAssessmentRelationship, security:VexUnderInvestigationVulnAssessmentRelationship ;
+  sh:property [
+    sh:path security:vexVersion ;
+    sh:minCount 1 ;
+    sh:message "the VEX statement has no version (vexVersion)"@en ] .
+
+vex:StatementTimes a sh:NodeShape ;
+  rdfs:label "Statement times are in order" ;
+  rdfs:comment "2.4.4: the last-updated time (modifiedTime) is not older than the first-issued time (publishedTime), the impact statement time or the action statement time." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
+  sh:targetClass security:VexAffectedVulnAssessmentRelationship, security:VexNotAffectedVulnAssessmentRelationship,
+    security:VexFixedVulnAssessmentRelationship, security:VexUnderInvestigationVulnAssessmentRelationship ;
+  sh:property [ sh:path security:publishedTime ; sh:lessThanOrEquals security:modifiedTime ;
+    sh:message "the statement was last updated (modifiedTime) before it was first issued (publishedTime)"@en ] ;
+  sh:property [ sh:path security:impactStatementTime ; sh:lessThanOrEquals security:modifiedTime ;
+    sh:message "the impact statement time is later than the statement's last update (modifiedTime)"@en ] ;
+  sh:property [ sh:path security:actionStatementTime ; sh:lessThanOrEquals security:modifiedTime ;
+    sh:message "the action statement time is later than the statement's last update (modifiedTime)"@en ] .
+
+# --- Product details (2.5) -----------------------------------------------
+
+vex:ProductIdentifier a sh:NodeShape ;
+  rdfs:label "Product identifier" ;
+  rdfs:comment "2.5.1 (SHOULD): products are named with well-known identifiers (a package URL, an external identifier or a content identifier). Products only referenced from another document are not checked." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
+  sh:targetClass security:VexAffectedVulnAssessmentRelationship, security:VexNotAffectedVulnAssessmentRelationship,
+    security:VexFixedVulnAssessmentRelationship, security:VexUnderInvestigationVulnAssessmentRelationship ;
+  sh:property [
+    sh:severity sh:Warning ;
+    sh:path core:to ;
+    sh:or (
+      [ sh:path software:packageUrl ; sh:minCount 1 ]
+      [ sh:path core:externalIdentifier ; sh:minCount 1 ]
+      [ sh:path software:contentIdentifier ; sh:minCount 1 ]
+      [ sh:not [ sh:path rdf:type ; sh:minCount 1 ] ] ) ;
+    sh:message "the product has no well-known identifier (packageUrl, externalIdentifier or contentIdentifier)"@en ] .
+
+vex:Supplier a sh:NodeShape ;
+  rdfs:label "Supplier" ;
+  rdfs:comment "2.5.3 (SHOULD): the supplier is identified, on the statement (suppliedBy) or on each product." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
+  sh:severity sh:Warning ;
+  sh:targetClass security:VexAffectedVulnAssessmentRelationship, security:VexNotAffectedVulnAssessmentRelationship,
+    security:VexFixedVulnAssessmentRelationship, security:VexUnderInvestigationVulnAssessmentRelationship ;
+  sh:sparql [
+    sh:message "no supplier is identified for the statement or for product {?product}"@en ;
+    sh:select """
+      SELECT $this ?product WHERE {
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy> ?s }
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/to> ?product .
+        ?product a ?t .
+        FILTER NOT EXISTS { ?product <https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy> ?ps }
+      }""" ] .
+
+# --- Vulnerability details (2.6) -----------------------------------------
+
+vex:VulnerabilityIdentifier a sh:NodeShape ;
+  rdfs:label "Vulnerability identifier" ;
+  rdfs:comment "2.6.1: the vulnerability has an identifier (an externalIdentifier such as a CVE id)." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
+  sh:targetClass security:Vulnerability ;
+  sh:property [
+    sh:path core:externalIdentifier ;
+    sh:minCount 1 ;
+    sh:message "the vulnerability has no identifier (externalIdentifier)"@en ] .
+
+vex:VulnerabilityDescription a sh:NodeShape ;
+  rdfs:label "Vulnerability description" ;
+  rdfs:comment "2.6.2: the vulnerability is described, or a description is referenced where consumers can get it (description, summary, an external reference, or a locator of its identifier)." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
+  sh:targetClass security:Vulnerability ;
+  sh:or (
+    [ sh:path core:description ; sh:minCount 1 ]
+    [ sh:path core:summary ; sh:minCount 1 ]
+    [ sh:path ( core:externalRef core:locator ) ; sh:minCount 1 ]
+    [ sh:path ( core:externalIdentifier core:identifierLocator ) ; sh:minCount 1 ] ) ;
+  sh:message "the vulnerability has no description and no reference to one"@en .
+
+# --- Status (2.7) --------------------------------------------------------
+
+vex:NotAffectedReason a sh:NodeShape ;
+  rdfs:label "Not affected: impact statement or justification" ;
+  rdfs:comment "2.7.1.1.1: a not_affected statement without a justification has an impact statement." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
+  sh:targetClass security:VexNotAffectedVulnAssessmentRelationship ;
+  sh:or ( [ sh:path security:justificationType ; sh:minCount 1 ] [ sh:path security:impactStatement ; sh:minCount 1 ] ) ;
+  sh:message "a not_affected statement needs a justification or an impact statement"@en .
+
+vex:NotAffectedJustification a sh:NodeShape ;
+  rdfs:label "Not affected: justification" ;
+  rdfs:comment "2.7.1.1.3 (SHOULD): a not_affected statement gives a justification." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
+  sh:targetClass security:VexNotAffectedVulnAssessmentRelationship ;
+  sh:property [
+    sh:severity sh:Warning ;
+    sh:path security:justificationType ;
+    sh:minCount 1 ;
+    sh:message "the not_affected statement gives no justification (justificationType)"@en ] .
+
+vex:AffectedAction a sh:NodeShape ;
+  rdfs:label "Affected: action statement" ;
+  rdfs:comment "2.7.1.2.1: an affected statement has an action statement." ;
+  rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
+  sh:targetClass security:VexAffectedVulnAssessmentRelationship ;
+  sh:property [
+    sh:path security:actionStatement ;
+    sh:minCount 1 ;
+    sh:message "the affected statement has no action statement"@en ] .

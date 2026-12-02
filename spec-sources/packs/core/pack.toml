@@ -1,0 +1,12 @@
+# bomsmith's built-in semantic checks (spec §7), run by `bomsmith validate`.
+[pack]
+id = "core"
+version = "0.1.0"
+title = "bomsmith semantic checks"
+shapes = ["shapes/*.ttl"]
+
+[pass]
+max = { error = 0 }
+
+[host]
+functions = ["purl.valid", "cpe.valid", "license.valid", "hash.digits", "hash.valid"]

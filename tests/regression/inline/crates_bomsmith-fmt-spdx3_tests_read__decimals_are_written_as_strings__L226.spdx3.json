@@ -1,0 +1,11 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z", "createdBy": ["https://e.org/o"]},
+    {"type": "Organization", "spdxId": "https://e.org/o", "creationInfo": "_:ci", "name": "O"},
+    {"type": "ai_AIPackage", "spdxId": "https://e.org/m", "creationInfo": "_:ci", "name": "m",
+     "ai_energyConsumption": {"type": "ai_EnergyConsumption", "ai_trainingEnergyConsumption": [
+       {"type": "ai_EnergyConsumptionDescription", "ai_energyQuantity": "0.0048269", "ai_energyUnit": "kilowattHour"},
+       {"type": "ai_EnergyConsumptionDescription", "ai_energyQuantity": 0.5, "ai_energyUnit": "kilowattHour"}]}}
+  ]
+}

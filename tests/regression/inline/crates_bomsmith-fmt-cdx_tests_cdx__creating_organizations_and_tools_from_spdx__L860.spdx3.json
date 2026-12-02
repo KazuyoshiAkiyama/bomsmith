@@ -1,0 +1,8 @@
+{"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+    {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z",
+     "createdBy": ["https://e.org/ms", "https://e.org/other"], "createdUsing": ["https://e.org/tool"]},
+    {"type": "Organization", "spdxId": "https://e.org/ms", "creationInfo": "_:ci", "name": "Microsoft"},
+    {"type": "Organization", "spdxId": "https://e.org/other", "creationInfo": "_:ci", "name": "Other"},
+    {"type": "Tool", "spdxId": "https://e.org/tool", "creationInfo": "_:ci", "name": "Microsoft.SBOMTool-2.0.88"},
+    {"type": "SpdxDocument", "spdxId": "https://e.org/d", "creationInfo": "_:ci"}
+  ]}

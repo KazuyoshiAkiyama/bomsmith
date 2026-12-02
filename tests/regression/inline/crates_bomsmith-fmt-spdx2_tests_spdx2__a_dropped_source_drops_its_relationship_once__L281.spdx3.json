@@ -1,0 +1,11 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z", "createdBy": ["https://e.org/o"]},
+    {"type": "Organization", "spdxId": "https://e.org/o", "creationInfo": "_:ci", "name": "O"},
+    {"type": "build_Build", "spdxId": "https://e.org/b", "creationInfo": "_:ci", "build_buildType": "https://e.org/t"},
+    {"type": "software_File", "spdxId": "https://e.org/f1", "creationInfo": "_:ci", "name": "a.c", "verifiedUsing": [{"type": "Hash", "algorithm": "sha256", "hashValue": "aa"}]},
+    {"type": "software_File", "spdxId": "https://e.org/f2", "creationInfo": "_:ci", "name": "b.c", "verifiedUsing": [{"type": "Hash", "algorithm": "sha256", "hashValue": "bb"}]},
+    {"type": "Relationship", "spdxId": "https://e.org/r", "creationInfo": "_:ci", "from": "https://e.org/b", "relationshipType": "hasInput", "to": ["https://e.org/f1", "https://e.org/f2"]}
+  ]
+}

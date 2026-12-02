@@ -1,0 +1,7 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {"type": "Organization", "spdxId": "https://e.org/o", "creationInfo": "https://e.org/ci", "name": "O"},
+    {"type": "CreationInfo", "@id": "https://e.org/ci", "specVersion": "3.0.1", "created": "2026-10-18T00:00:00Z", "createdBy": ["https://e.org/o"]}
+  ]
+}

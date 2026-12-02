@@ -1,0 +1,23 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  formal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal
+          build-args: "--wfail"
+          test: true
+      # The default (non-fresh) mode of leanchecker 4.36.0 crashes here
+      # (exit 139); --fresh replays every declaration, Lean core included.
+      - run: lake env leanchecker --fresh Bomsmith
+        working-directory: formal
+  generated:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo run -p xtask -- gen-lean
+      - run: git diff --exit-code formal/Bomsmith/Generated

@@ -1,0 +1,13 @@
+{"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+    {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-12-02T00:00:00Z", "createdBy": ["https://e.org/o"]},
+    {"type": "Organization", "spdxId": "https://e.org/o", "creationInfo": "_:ci", "name": "O"},
+    {"type": "SpdxDocument", "spdxId": "https://e.org/d#SPDXRef-DOCUMENT", "creationInfo": "_:ci", "name": "d",
+     "rootElement": ["https://e.org/d#SPDXRef-p"],
+     "element": ["https://e.org/d#SPDXRef-p", "https://e.org/d#SPDXRef-r1", "https://e.org/d#SPDXRef-r2", "https://e.org/d#SPDXRef-r3"],
+     "import": [{"type": "ExternalMap", "externalSpdxId": "https://other.example/y#SPDXRef-DOCUMENT",
+                 "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "0123456789abcdef0123456789abcdef01234567"}]}]},
+    {"type": "software_Package", "spdxId": "https://e.org/d#SPDXRef-p", "creationInfo": "_:ci", "name": "p", "software_packageVersion": "1"},
+    {"type": "Relationship", "spdxId": "https://e.org/d#SPDXRef-r1", "creationInfo": "_:ci", "from": "https://e.org/d#SPDXRef-p", "relationshipType": "dependsOn", "to": ["https://other.example/x#pkg-x"]},
+    {"type": "Relationship", "spdxId": "https://e.org/d#SPDXRef-r2", "creationInfo": "_:ci", "from": "https://e.org/d#SPDXRef-p", "relationshipType": "dependsOn", "to": ["https://other.example/y#SPDXRef-q"]},
+    {"type": "Relationship", "spdxId": "https://e.org/d#SPDXRef-r3", "creationInfo": "_:ci", "from": "https://e.org/d#SPDXRef-p", "relationshipType": "dependsOn", "to": ["https://spdx.org/rdf/3.0.1/terms/Core/NoAssertionElement"]}
+    ]}
