@@ -290,7 +290,8 @@ pub fn run_all() -> Result<(), String> {
                 .args([
                     "query",
                     "-q",
-                    "CONSTRUCT {?s ?p ?o} WHERE {?s ?p ?o}",
+                    // 0.1 adds derived edges (urn:bomsmith:rel:…); they are not in the input.
+                    "CONSTRUCT {?s ?p ?o} WHERE {?s ?p ?o FILTER(!STRSTARTS(STR(?p), \"urn:bomsmith:\"))}",
                     "--format",
                     "nt",
                 ])
