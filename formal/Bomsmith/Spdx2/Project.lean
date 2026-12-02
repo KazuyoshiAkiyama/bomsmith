@@ -233,18 +233,39 @@ def context (m : Nodes) : Ctx :=
       | none => .iri (ns ++ "SPDXRef-DOCUMENT"),
     exts := extDocs m docNode? }
 
+namespace Ctx
+
+/-- D10: what each SPDX 3 relationship becomes. -/
+def outs (c : Ctx) : List (List Relationship × List Loss) :=
+  (c.m.nodes.filter isRel).map c.relOut
+
+/-- A reference `documentDescribes` may hold. -/
+def linkable : Ref → Bool
+  | .here _ | .ext _ _ => true
+  | _ => false
+
+/-- D9: the roots SPDX 2.3 can name. -/
+def rootRefs (c : Ctx) : List Ref := (c.roots.filterMap c.ref?).filter linkable
+
+/-- D9: the roots, or without any, the elements nothing contains. -/
+def describes (c : Ctx) : List Ref :=
+  if c.rootRefs.isEmpty then
+    let contained := (c.outs.flatMap (·.1)).filterMap fun r =>
+      if r.relationshipType = "contains" then some r.relatedSpdxElement else none
+    (c.elements.filter fun e => !(contained.contains (.here e.id))).map (Ref.here ·.id)
+  else c.rootRefs
+
+/-- D11: one loss per node of a type SPDX 2.3 cannot hold. -/
+def elementLosses (c : Ctx) : List Loss :=
+  (c.m.nodes.filter c.unsupported).map fun n =>
+    { pattern := lossPattern, subject := n.subject,
+      detail := s!"SPDX 3 element {n.types.headD ""} {n.subject.key}" }
+
+end Ctx
+
 /-- The document-level projection of SPDX 3 nodes to SPDX 2.3. -/
 def project (m : Nodes) : Output :=
   let c := context m
-  let elements := c.elements
-  let outs := (m.nodes.filter Ctx.isRel).map c.relOut
-  let rootRefs := (c.roots.filterMap c.ref?).filter fun r =>
-    match r with | .here _ | .ext _ _ => true | _ => false
-  let contained := (outs.flatMap (·.1)).filterMap fun r =>
-    if r.relationshipType = "contains" then some r.relatedSpdxElement else none
-  let describes := if rootRefs.isEmpty then
-      (elements.filter fun e => !(contained.contains (.here e.id))).map (Ref.here ·.id)
-    else rootRefs
   let ci := c.docNode?.bind fun d => (d.values (coreT "creationInfo")).head?.bind m.find?
   let doc : Document :=
     { documentNamespace := trimEnd c.ns (· == '#'),
@@ -252,13 +273,10 @@ def project (m : Nodes) : Output :=
         ((trimEnd c.ns (fun ch => ch == '#' || ch == '/')).splitOn "/").getLast!,
       created := (ci.bind fun n => (n.values (coreT "created")).head?).map (·.text),
       creators := (ci.map fun n => (n.values (coreT "createdBy")).map (·.text)).getD [],
-      documentDescribes := describes,
+      documentDescribes := c.describes,
       externalDocumentRefs := c.exts.map (·.ref),
-      elements,
-      relationships := outs.flatMap (·.1) }
-  let elementLosses := (m.nodes.filter c.unsupported).map fun n =>
-    { pattern := Ctx.lossPattern, subject := n.subject,
-      detail := s!"SPDX 3 element {n.types.headD ""} {n.subject.key}" : Loss }
-  { doc, losses := outs.flatMap (·.2) ++ elementLosses }
+      elements := c.elements,
+      relationships := c.outs.flatMap (·.1) }
+  { doc, losses := c.outs.flatMap (·.2) ++ c.elementLosses }
 
 end Bomsmith.Spdx2
