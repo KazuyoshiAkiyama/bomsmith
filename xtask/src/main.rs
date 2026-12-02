@@ -1,0 +1,21 @@
+//! Development tasks. `gen-lean` writes the Lean definitions of the SPDX 3
+//! model from `spec-sources/spdx-model.ttl`.
+
+mod genlean;
+
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let result = match args.first().map(String::as_str) {
+        Some("gen-lean") => genlean::run(),
+        _ => Err("usage: cargo xtask gen-lean".to_owned()),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("xtask: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}

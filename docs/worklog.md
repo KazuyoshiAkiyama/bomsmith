@@ -17,8 +17,9 @@
 
 | 日付 | 内容 |
 | --- | --- |
+| 2026-12-03 | W2：`cargo run -p xtask -- gen-lean` が `spec-sources/spdx-model.ttl` から `formal/Bomsmith/Generated/Model.lean` を作る（Core・Software・SimpleLicensing の34クラス、14の語彙、77のプロパティ、クラスごとの SHACL のプロパティ・シェイプ）。先頭に入力の SHA-256 と生成器の版。モデルが使う SHACL の構成（path・class・datatype・minCount・maxCount・nodeKind・in・pattern・message・not の2つの形）以外に出会うと失敗する。カーネルで確かめる事実：全クラスの列挙、IRI からクラスへの逆引き（`Model/Facts.lean`）。公理の検査が `sorry` と `decide +native` を拒むことも確かめた |
 | 2026-12-03 | W0：リポジトリを作り、`formal/`（Lean 4.36.0、Batteries だけに依存）、主要な定理の公理を検査する `#assert_standard_axioms`（`lake test`）、CI（`lake build --wfail`、`lake test`、`leanchecker --fresh`、生成物の差分）、`scripts/check.sh` を置いた。0.1（`49ddfcd`）から試験と機能仕様を写した（`docs/inherited/README.md`） |
 
 ## 次にやること
 
-1. W2：`spec-sources/spdx-model.ttl` から Lean の定義を生成する `xtask gen-lean`。
+1. W3：グラフ層（N-Quads の読み込み、正規形）と decode・encode。

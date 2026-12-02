@@ -24,7 +24,7 @@
 ## コマンド
 
 ```sh
-cd formal && lake build --wfail && lake test && lake env leanchecker Bomsmith
+cd formal && lake build --wfail && lake test && lake env leanchecker --fresh Bomsmith
 cargo run -p xtask -- gen-lean      # 生成物を作り直す（差分が出たら CI で失敗）
 ```
 
