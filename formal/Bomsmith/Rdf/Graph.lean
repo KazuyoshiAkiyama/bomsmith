@@ -28,6 +28,15 @@ def iri? : Term → Option String
   | .iri s => some s
   | _ => none
 
+/-- The IRI, `_:label` or lexical form: to sort, hash and print. -/
+def key : Term → String
+  | .iri s => s
+  | .bnode b => "_:" ++ b
+  | .literal l _ _ => l
+
+/-- The IRI of a node or the lexical form of a literal. -/
+abbrev text := key
+
 end Term
 
 /-- A triple; the predicate is an IRI. -/
