@@ -215,7 +215,7 @@
 | D8 | 要素の識別子 | 名前空間の下の `SPDXRef-`・`LicenseRef-` はそのまま。他の文書の名前空間の下は `DocumentRef-x:SPDXRef-…`（D7 でこの文書に書く要素には使わない）。それ以外は `SPDXRef-<IRI のハッシュ>`（ロス `element-id`） | `SPDXID` と参照 | 7.2・8.2・9.1 | 判断 | `Builder::id` |
 | D9 | describes | 文書（または代役）の `rootElement`。根が `software_Sbom`・`Bom`・`Bundle`・`ElementCollection` なら、その `rootElement`。この文書に書かず `DocumentRef-` でもない根は除く。空になったら、`CONTAINS` されていないパッケージとファイルをすべて | `documentDescribes`（tag-value は `DESCRIBES` の関係） | 11.1 | 判断 | `root_ids`、`document_describes` |
 | D10 | 端が書けない関係 | 端が、型を持ち D7 に当たらない要素（ビルド、脆弱性、エージェントなど）か、型を持たず SPDX 2.3 で名指せない要素（`NONE`・`NOASSERTION`・他の文書の要素のどれでもないもの。B25）の関係は書かず、ロス（`unsupported-element`）にする。起点が書けず終点が2つ以上なら関係ごとに1件、それ以外は終点ごとに1件 | （書かない） | 11.1 | 判断 | `held`、`resolvable`、`dropped` |
-| D11 | 書けない要素 | D7、作成者の文字列、ライセンス式などのどれにも当たらない型の要素は、ロス（`unsupported-element`）にする。文書の根の Sbom はロスにしない（`software_sbomType` と、文書と違う Sbom の名前はプロパティのロス） | （書かない。annotate なら注釈） | — | 判断（B21） | `mapped_types` |
+| D11 | 書けない要素 | D7、作成者の文字列、ライセンス式などのどれにも当たらない型の要素は、ロス（`unsupported-element`）にする。文書の根の Sbom と、`SpdxDocument` の無い入力で文書の代わりになる Sbom（D1）はロスにしない（代役は 2026-12-03 の利用者の決定。0.1 は代役をロスにしていた。`software_sbomType` と、文書と違う Sbom の名前はプロパティのロス） | （書かない。annotate なら注釈） | — | 判断（B21） | `mapped_types` |
 
 ### 10.2 不変条件
 

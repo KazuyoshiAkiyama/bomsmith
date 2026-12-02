@@ -2,8 +2,8 @@ import Bomsmith.Spdx2.Project
 
 /-!
 W5b / W6: the theorems about the document-level projection to SPDX 2.3
-(`docs/mapping/spdx2-spdx3.md` §10.2). The statements are reviewed by the
-user before they count as final; proofs must not weaken them.
+(`docs/mapping/spdx2-spdx3.md` §10.2). The statements were approved by the user on 2026-12-03 (task W5b);
+proofs must not weaken them.
 
 - I2 `DescribesClosed`: `documentDescribes` names only elements written here
   or elements of a listed other document.
