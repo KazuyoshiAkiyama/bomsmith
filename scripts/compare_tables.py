@@ -44,6 +44,9 @@ def old_rows(maps_rs):
             rows.add(("file", t2, "purpose", re.search(r'"(.*)"', purpose).group(1)))
         else:
             rows.add(("file", t2, "content", re.search(r'"(.*)"', content).group(1)))
+    hashes = re.search(r"pub const HASHES[^=]*= &\[(.*?)\];", flat).group(1)
+    for t2, t3 in re.findall(r'\("([\w-]+)", "(\w+)"\)', hashes):
+        rows.add(("hash", t2, t3))
     # 0.1 writes OTHER (and unknown types) in the default arm
     default = re.search(r'pub fn file_type_2to3.*?_ => \(Some\("(\w+)"\), None\)', flat)
     if default:

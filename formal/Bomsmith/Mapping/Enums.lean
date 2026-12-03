@@ -141,4 +141,52 @@ theorem FileType2.mem_all (a : FileType2) : a ∈ FileType2.all := by cases a <;
 theorem FileType2.ofSpdx3_toSpdx3 (a : FileType2) : FileType2.ofSpdx3 a.toSpdx3 = some a := by
   cases a <;> decide
 
+/-! ### Checksum algorithms (§5, added 2026-12-03) -/
+
+/-- SPDX 2.3 checksum algorithms (7.10). -/
+inductive Hash2 where
+  | «ADLER32» | «BLAKE2b-256» | «BLAKE2b-384» | «BLAKE2b-512» | «BLAKE3» | «MD2» | «MD4» | «MD5»
+  | «MD6» | «SHA1» | «SHA224» | «SHA256» | «SHA3-256» | «SHA3-384» | «SHA3-512» | «SHA384»
+  | «SHA512»
+  deriving DecidableEq, Repr, Inhabited
+
+def Hash2.all : List Hash2 :=
+  [.«ADLER32», .«BLAKE2b-256», .«BLAKE2b-384», .«BLAKE2b-512», .«BLAKE3», .«MD2», .«MD4», .«MD5»,
+   .«MD6», .«SHA1», .«SHA224», .«SHA256», .«SHA3-256», .«SHA3-384», .«SHA3-512», .«SHA384»,
+   .«SHA512»]
+
+open V.HashAlgorithm in
+/-- §5, the checksum algorithm table. -/
+def Hash2.toSpdx3 : Hash2 → V.HashAlgorithm
+  | .«ADLER32» => .«adler32»
+  | .«BLAKE2b-256» => .«blake2b256»
+  | .«BLAKE2b-384» => .«blake2b384»
+  | .«BLAKE2b-512» => .«blake2b512»
+  | .«BLAKE3» => .«blake3»
+  | .«MD2» => .«md2»
+  | .«MD4» => .«md4»
+  | .«MD5» => .«md5»
+  | .«MD6» => .«md6»
+  | .«SHA1» => .«sha1»
+  | .«SHA224» => .«sha224»
+  | .«SHA256» => .«sha256»
+  | .«SHA3-256» => .«sha3_256»
+  | .«SHA3-384» => .«sha3_384»
+  | .«SHA3-512» => .«sha3_512»
+  | .«SHA384» => .«sha384»
+  | .«SHA512» => .«sha512»
+
+def Hash2.ofSpdx3 (h : V.HashAlgorithm) : Option Hash2 := Hash2.all.find? (·.toSpdx3 == h)
+
+theorem Hash2.mem_all (a : Hash2) : a ∈ Hash2.all := by cases a <;> decide
+
+/-- Every SPDX 2.3 algorithm comes back as itself. -/
+theorem Hash2.ofSpdx3_toSpdx3 (a : Hash2) : Hash2.ofSpdx3 a.toSpdx3 = some a := by
+  cases a <;> decide
+
+/-- The SPDX 3 algorithms with no SPDX 2.3 form are exactly these five. -/
+theorem Hash2.ofSpdx3_eq_none (h : V.HashAlgorithm) :
+    Hash2.ofSpdx3 h = none ↔ h ∈ [.«sha3_224», .«crystalsDilithium», .«crystalsKyber», .«falcon», .«other»] := by
+  cases h <;> decide
+
 end Bomsmith.Mapping

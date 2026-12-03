@@ -107,6 +107,8 @@ def tablesCmd : IO UInt32 := do
       | .purpose p => s!"purpose\t{localName p.iri}"
       | .contentType m => s!"content\t{m}"
     IO.println s!"file\t{ctorName a}\t{target}"
+  for a in Hash2.all do
+    IO.println s!"hash\t{ctorName a}\t{localName a.toSpdx3.iri}"
   return 0
 
 def main (args : List String) : IO UInt32 := do

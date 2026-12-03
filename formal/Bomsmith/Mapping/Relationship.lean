@@ -117,4 +117,17 @@ theorem Rel2.ofSpdx3_toSpdx3 (a : Rel2) :
     Rel2.ofSpdx3 a.toSpdx3 = some (if a = .«PATCH_APPLIED» then .«PATCH_FOR» else a) := by
   cases a <;> decide
 
+/-- The types read with a declared loss (`spdx2-to-spdx3/relationship-type`,
+§6; user decision 2026-12-03): SPDX 3 cannot tell `PATCH_APPLIED` from
+`PATCH_FOR`. -/
+def Rel2.lossOnRead : Rel2 → Bool
+  | .«PATCH_APPLIED» => true
+  | _ => false
+
+/-- Every type without a declared loss reads back as itself: the fact T3
+(`roundtrip_2_3_2`) needs from this table. -/
+theorem Rel2.ofSpdx3_toSpdx3_of_not_loss (a : Rel2) (h : a.lossOnRead = false) :
+    Rel2.ofSpdx3 a.toSpdx3 = some a := by
+  revert h; cases a <;> decide
+
 end Bomsmith.Mapping

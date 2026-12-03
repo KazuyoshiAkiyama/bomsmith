@@ -92,6 +92,22 @@
 
 `fileTypes`：`ARCHIVE`→用途 `archive`、`BINARY`→内容 `application/octet-stream`、`SOURCE`→用途 `source`、`TEXT`→内容 `text/plain`、`APPLICATION`→用途 `application`、`AUDIO`→`audio/*`、`IMAGE`→`image/*`、`VIDEO`→`video/*`、`DOCUMENTATION`→用途 `documentation`、`SPDX`→内容 `text/spdx`、`OTHER`→用途 `other`。
 
+`checksums` の `algorithm`（7.10・8.4）→ `Hash` の `algorithm`（2026-12-03 に 0.1 の `crates/bomsmith-fmt-spdx2/src/maps.rs` の `HASHES` から追加。利用者の承認）：
+
+| SPDX 2.3 | SPDX 3.0.1 | SPDX 2.3 | SPDX 3.0.1 |
+| --- | --- | --- | --- |
+| `ADLER32` | `adler32` | `SHA1` | `sha1` |
+| `BLAKE2b-256` | `blake2b256` | `SHA224` | `sha224` |
+| `BLAKE2b-384` | `blake2b384` | `SHA256` | `sha256` |
+| `BLAKE2b-512` | `blake2b512` | `SHA3-256` | `sha3_256` |
+| `BLAKE3` | `blake3` | `SHA3-384` | `sha3_384` |
+| `MD2` | `md2` | `SHA3-512` | `sha3_512` |
+| `MD4` | `md4` | `SHA384` | `sha384` |
+| `MD5` | `md5` | `SHA512` | `sha512` |
+| `MD6` | `md6` | | |
+
+読み込みでは大文字と小文字を区別しない。SPDX 3 の `sha3_224`・`crystalsDilithium`・`crystalsKyber`・`falcon`・`other` は SPDX 2.3 に無い（3 → 2.3 ではそのチェックサムがロス）。
+
 ## 6. 関係
 
 `spdxElementId` が `from`、`relatedSpdxElement` が `to`。下表で入れ替えが「Y」なら `from` と `to` を入れ替える。ライフサイクルの欄に値があれば `LifecycleScopedRelationship` の `scope` にする。関係の IRI は `<名前空間>#SPDXRef-Relationship-<from・種類・to のハッシュ16桁>`（判断）。`comment` はそのまま。
@@ -145,6 +161,8 @@
 | TEST_OF | hasTest | Y | |
 | TEST_TOOL_OF | usesTool | Y | test |
 | VARIANT_OF | hasVariant | Y | |
+
+`PATCH_APPLIED` は `PATCH_FOR` と同じ `patchedBy`（入れ替え）になり、SPDX 3 では区別できない（3 → 2.3 では `PATCH_FOR` に戻る）。そのため 2.3 → 3 で `PATCH_APPLIED` はロス（`spdx2-to-spdx3/relationship-type`。annotate では元の種類を注釈に残す）とする（2026-12-03 決定。利用者の承認）。
 
 付録の表で「various lifecycle scope」とある行は、スコープを付けない（判断）。DYNAMIC_LINK の「build, runtime」も同様に付けない（判断）。
 

@@ -14,6 +14,7 @@ open Bomsmith.Spdx2 in
 
 open Bomsmith.Mapping in
 #assert_standard_axioms Rel2.toSpdx3_inj Rel2.ofSpdx3_toSpdx3 Purpose2.ofSpdx3_toSpdx3
-  RefTarget.toType2_ofType2 FileType2.ofSpdx3_toSpdx3
+  RefTarget.toType2_ofType2 FileType2.ofSpdx3_toSpdx3 Rel2.ofSpdx3_toSpdx3_of_not_loss
+  Hash2.ofSpdx3_toSpdx3 Hash2.ofSpdx3_eq_none
 
 def main : IO UInt32 := pure 0
