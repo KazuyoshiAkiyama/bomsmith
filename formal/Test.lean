@@ -17,4 +17,7 @@ open Bomsmith.Mapping in
   RefTarget.toType2_ofType2 FileType2.ofSpdx3_toSpdx3 Rel2.ofSpdx3_toSpdx3_of_not_loss
   Hash2.ofSpdx3_toSpdx3 Hash2.ofSpdx3_eq_none
 
+open Bomsmith.Spdx2.Json in
+#assert_standard_axioms Doc.read_write
+
 def main : IO UInt32 := pure 0

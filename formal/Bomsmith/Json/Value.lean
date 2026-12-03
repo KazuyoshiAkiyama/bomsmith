@@ -27,6 +27,9 @@ def Obj.get? (o : Obj) (k : String) : Option JV := (o.find? (·.1 == k)).map (·
 
 /-! ### Writing: an object is the concatenation of its fields -/
 
+/-- The fields of an object, written one segment per field. -/
+def Obj.cat (ss : List Obj) : Obj := ss.flatten
+
 def wReq (k : String) (v : JV) : Obj := [(k, v)]
 
 /-- An optional field is left out when absent. -/

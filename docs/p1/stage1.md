@@ -34,5 +34,6 @@
 
 - モデル：`formal/Bomsmith/Spdx2/Json.lean`。SPDX 2.3 の JSON の直列化をそのまま持つ（文書、パッケージ、ファイル、スニペット、関係、注釈、外部参照、抽出したライセンスなど。項目は 0.1 の `model.rs` と同じ）。列挙とライセンス式は書かれた文字列のまま持ち、解釈は対応（`Mapping/`）が行う。モデルの知らない項目は、0.1 と同じく読み込みで無視する。
 - JSON の値：`formal/Bomsmith/Json/Value.lean`。オブジェクトを連想リストで持つ自前の値（`JV`）。テキストとの変換は `Lean.Json` を通し、検証しない境界とする（P0 の N-Triples の読み込みと同じ扱い）。
-- 定理の文面（レビュー待ち）：`formal/Drafts/Spdx2Json.lean` の `Doc.read_write`（`Doc.read d.write = .ok d`。書いた値を読むと同じ文書に戻る）。前提は無い。
+- 定理：`Doc.read_write`（`Doc.read d.write = .ok d`。書いた値を読むと同じ文書に戻る。前提は無い）。**文面は 2026-12-03 に利用者が承認し、証明した**（標準の公理だけ、`leanchecker --fresh` も通る）。
+- 証明の形：`formal/Bomsmith/Proofs/Spdx2Json.lean` は `scripts/gen_json_lemmas.py` が `Spdx2/Json.lean` の `fields`・`readObj` から生成する（CI で生成し直して差分を検査）。キーごとに「書いたオブジェクトでキーを引くと、そのキーの部分を引くのと同じ」「そのキーを読むと元の値」の補題を作り、構造ごとの定理はそれで書き換えるだけにした。1つの `simp` で構造全体を扱うと、`Package`（28項目）と `Doc` でカーネルが時間とメモリを使い果たした（ビルドが 7GB で落ちた）。原因は、読み込みの関数全体をカーネルに展開形と比べさせたこと（`show` や `bind_ok` での書き換え）で、キーの検索まで評価させていた。今の形はこのファイル単独で16秒・640MB。
 - 実データでの確認：`lake exe oracle spdx2-json FILE…`。公式の例（spdx-examples の SPDX 2.2・2.3 の18件）と 0.1 の試験の入力3件の計21件で、読んで書いて読み直すと同じ文書になった（値のまま、テキストを経由しても）。無視した項目は無かった（空の `externalDocumentRefs` が書き出しで省かれるだけ）。

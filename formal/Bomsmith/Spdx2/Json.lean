@@ -171,157 +171,252 @@ structure Doc where
 
 def str (s : String) : JV := .str s
 
-def Checksum.write (c : Checksum) : JV :=
-  .obj (wReq "algorithm" (str c.algorithm) ++ wReq "checksumValue" (str c.checksumValue))
+def Checksum.fields (c : Checksum) : Obj :=
+  Obj.cat
+  [wReq "algorithm" (str c.algorithm),
+   wReq "checksumValue" (str c.checksumValue)]
 
-def CreationInfo.write (c : CreationInfo) : JV :=
-  .obj (wOpt "comment" str c.comment ++ wOpt "created" str c.created ++
-    wReq "creators" (.arr (c.creators.map str)) ++
-    wOpt "licenseListVersion" str c.licenseListVersion)
+def Checksum.write (c : Checksum) : JV := .obj c.fields
 
-def ExternalDocumentRef.write (r : ExternalDocumentRef) : JV :=
-  .obj (wReq "externalDocumentId" (str r.externalDocumentId) ++
-    wReq "spdxDocument" (str r.spdxDocument) ++ wOpt "checksum" Checksum.write r.checksum)
+def CreationInfo.fields (c : CreationInfo) : Obj :=
+  Obj.cat
+  [wOpt "comment" str c.comment,
+   wOpt "created" str c.created,
+   wReq "creators" (.arr (c.creators.map str)),
+   wOpt "licenseListVersion" str c.licenseListVersion]
 
-def ExtractedLicensingInfo.write (e : ExtractedLicensingInfo) : JV :=
-  .obj (wReq "licenseId" (str e.licenseId) ++ wOpt "extractedText" str e.extractedText ++
-    wOpt "name" str e.name ++ wOpt "comment" str e.comment ++ wList "seeAlsos" str e.seeAlsos)
+def CreationInfo.write (c : CreationInfo) : JV := .obj c.fields
 
-def Annotation.write (a : Annotation) : JV :=
-  .obj (wReq "annotationDate" (str a.annotationDate) ++
-    wReq "annotationType" (str a.annotationType) ++ wReq "annotator" (str a.annotator) ++
-    wReq "comment" (str a.comment))
+def ExternalDocumentRef.fields (r : ExternalDocumentRef) : Obj :=
+  Obj.cat
+  [wReq "externalDocumentId" (str r.externalDocumentId),
+   wReq "spdxDocument" (str r.spdxDocument),
+   wOpt "checksum" Checksum.write r.checksum]
 
-def Review.write (r : Review) : JV :=
-  .obj (wOpt "reviewer" str r.reviewer ++ wReq "reviewDate" (str r.reviewDate) ++
-    wOpt "comment" str r.comment)
+def ExternalDocumentRef.write (r : ExternalDocumentRef) : JV := .obj r.fields
 
-def ExternalRef.write (r : ExternalRef) : JV :=
-  .obj (wReq "referenceCategory" (str r.referenceCategory) ++
-    wReq "referenceLocator" (str r.referenceLocator) ++
-    wReq "referenceType" (str r.referenceType) ++ wOpt "comment" str r.comment)
+def ExtractedLicensingInfo.fields (e : ExtractedLicensingInfo) : Obj :=
+  Obj.cat
+  [wReq "licenseId" (str e.licenseId),
+   wOpt "extractedText" str e.extractedText,
+   wOpt "name" str e.name,
+   wOpt "comment" str e.comment,
+   wList "seeAlsos" str e.seeAlsos]
 
-def PackageVerificationCode.write (v : PackageVerificationCode) : JV :=
-  .obj (wReq "packageVerificationCodeValue" (str v.value) ++
-    wList "packageVerificationCodeExcludedFiles" str v.excludedFiles)
+def ExtractedLicensingInfo.write (e : ExtractedLicensingInfo) : JV := .obj e.fields
 
-def Package.write (p : Package) : JV :=
-  .obj (wReq "SPDXID" (str p.spdxId) ++ wReq "name" (str p.name) ++
-    wOpt "versionInfo" str p.versionInfo ++ wOpt "packageFileName" str p.packageFileName ++
-    wOpt "supplier" str p.supplier ++ wOpt "originator" str p.originator ++
-    wOpt "downloadLocation" str p.downloadLocation ++
-    wOpt "filesAnalyzed" JV.bool p.filesAnalyzed ++
-    wOpt "packageVerificationCode" PackageVerificationCode.write p.packageVerificationCode ++
-    wList "checksums" Checksum.write p.checksums ++ wOpt "homepage" str p.homepage ++
-    wOpt "sourceInfo" str p.sourceInfo ++ wOpt "licenseConcluded" str p.licenseConcluded ++
-    wList "licenseInfoFromFiles" str p.licenseInfoFromFiles ++
-    wOpt "licenseDeclared" str p.licenseDeclared ++
-    wOpt "licenseComments" str p.licenseComments ++ wOpt "copyrightText" str p.copyrightText ++
-    wOpt "summary" str p.summary ++ wOpt "description" str p.description ++
-    wOpt "comment" str p.comment ++ wList "externalRefs" ExternalRef.write p.externalRefs ++
-    wList "attributionTexts" str p.attributionTexts ++
-    wOpt "primaryPackagePurpose" str p.primaryPackagePurpose ++
-    wOpt "releaseDate" str p.releaseDate ++ wOpt "builtDate" str p.builtDate ++
-    wOpt "validUntilDate" str p.validUntilDate ++
-    wList "annotations" Annotation.write p.annotations ++ wList "hasFiles" str p.hasFiles)
+def Annotation.fields (a : Annotation) : Obj :=
+  Obj.cat
+  [wReq "annotationDate" (str a.annotationDate),
+   wReq "annotationType" (str a.annotationType),
+   wReq "annotator" (str a.annotator),
+   wReq "comment" (str a.comment)]
 
-def File.write (f : File) : JV :=
-  .obj (wReq "SPDXID" (str f.spdxId) ++ wReq "fileName" (str f.fileName) ++
-    wList "fileTypes" str f.fileTypes ++ wList "checksums" Checksum.write f.checksums ++
-    wOpt "licenseConcluded" str f.licenseConcluded ++
-    wList "licenseInfoInFiles" str f.licenseInfoInFiles ++
-    wOpt "licenseComments" str f.licenseComments ++ wOpt "copyrightText" str f.copyrightText ++
-    wOpt "comment" str f.comment ++ wOpt "noticeText" str f.noticeText ++
-    wList "fileContributors" str f.fileContributors ++
-    wList "attributionTexts" str f.attributionTexts ++
-    wList "annotations" Annotation.write f.annotations ++
-    wList "fileDependencies" str f.fileDependencies)
+def Annotation.write (a : Annotation) : JV := .obj a.fields
 
-def Pointer.write (p : Pointer) : JV :=
-  .obj (wOpt "reference" str p.reference ++ wOpt "offset" (JV.num ∘ Int.ofNat) p.offset ++
-    wOpt "lineNumber" (JV.num ∘ Int.ofNat) p.lineNumber)
+def Review.fields (r : Review) : Obj :=
+  Obj.cat
+  [wOpt "reviewer" str r.reviewer,
+   wReq "reviewDate" (str r.reviewDate),
+   wOpt "comment" str r.comment]
 
-def Range.write (r : Range) : JV :=
-  .obj (wReq "startPointer" r.startPointer.write ++ wReq "endPointer" r.endPointer.write)
+def Review.write (r : Review) : JV := .obj r.fields
 
-def Snippet.write (s : Snippet) : JV :=
-  .obj (wReq "SPDXID" (str s.spdxId) ++ wReq "snippetFromFile" (str s.snippetFromFile) ++
-    wList "ranges" Range.write s.ranges ++ wOpt "licenseConcluded" str s.licenseConcluded ++
-    wList "licenseInfoInSnippets" str s.licenseInfoInSnippets ++
-    wOpt "licenseComments" str s.licenseComments ++ wOpt "copyrightText" str s.copyrightText ++
-    wOpt "comment" str s.comment ++ wOpt "name" str s.name ++
-    wList "attributionTexts" str s.attributionTexts ++
-    wList "annotations" Annotation.write s.annotations)
+def ExternalRef.fields (r : ExternalRef) : Obj :=
+  Obj.cat
+  [wReq "referenceCategory" (str r.referenceCategory),
+   wReq "referenceLocator" (str r.referenceLocator),
+   wReq "referenceType" (str r.referenceType),
+   wOpt "comment" str r.comment]
 
-def Relationship.write (r : Relationship) : JV :=
-  .obj (wReq "spdxElementId" (str r.spdxElementId) ++
-    wReq "relatedSpdxElement" (str r.relatedSpdxElement) ++
-    wReq "relationshipType" (str r.relationshipType) ++ wOpt "comment" str r.comment)
+def ExternalRef.write (r : ExternalRef) : JV := .obj r.fields
 
-def Doc.write (d : Doc) : JV :=
-  .obj (wReq "spdxVersion" (str d.spdxVersion) ++ wReq "dataLicense" (str d.dataLicense) ++
-    wReq "SPDXID" (str d.spdxId) ++ wReq "name" (str d.name) ++
-    wReq "documentNamespace" (str d.documentNamespace) ++
-    wList "externalDocumentRefs" ExternalDocumentRef.write d.externalDocumentRefs ++
-    wReq "creationInfo" d.creationInfo.write ++ wOpt "comment" str d.comment ++
-    wList "documentDescribes" str d.documentDescribes ++
-    wList "annotations" Annotation.write d.annotations ++
-    wList "revieweds" Review.write d.revieweds ++
-    wList "hasExtractedLicensingInfos" ExtractedLicensingInfo.write d.hasExtractedLicensingInfos ++
-    wList "packages" Package.write d.packages ++ wList "files" File.write d.files ++
-    wList "snippets" Snippet.write d.snippets ++
-    wList "relationships" Relationship.write d.relationships)
+def PackageVerificationCode.fields (v : PackageVerificationCode) : Obj :=
+  Obj.cat
+  [wReq "packageVerificationCodeValue" (str v.value),
+   wList "packageVerificationCodeExcludedFiles" str v.excludedFiles]
+
+def PackageVerificationCode.write (v : PackageVerificationCode) : JV := .obj v.fields
+
+def Package.fields (p : Package) : Obj :=
+  Obj.cat
+  [wReq "SPDXID" (str p.spdxId),
+   wReq "name" (str p.name),
+   wOpt "versionInfo" str p.versionInfo,
+   wOpt "packageFileName" str p.packageFileName,
+   wOpt "supplier" str p.supplier,
+   wOpt "originator" str p.originator,
+   wOpt "downloadLocation" str p.downloadLocation,
+   wOpt "filesAnalyzed" JV.bool p.filesAnalyzed,
+   wOpt "packageVerificationCode" PackageVerificationCode.write p.packageVerificationCode,
+   wList "checksums" Checksum.write p.checksums,
+   wOpt "homepage" str p.homepage,
+   wOpt "sourceInfo" str p.sourceInfo,
+   wOpt "licenseConcluded" str p.licenseConcluded,
+   wList "licenseInfoFromFiles" str p.licenseInfoFromFiles,
+   wOpt "licenseDeclared" str p.licenseDeclared,
+   wOpt "licenseComments" str p.licenseComments,
+   wOpt "copyrightText" str p.copyrightText,
+   wOpt "summary" str p.summary,
+   wOpt "description" str p.description,
+   wOpt "comment" str p.comment,
+   wList "externalRefs" ExternalRef.write p.externalRefs,
+   wList "attributionTexts" str p.attributionTexts,
+   wOpt "primaryPackagePurpose" str p.primaryPackagePurpose,
+   wOpt "releaseDate" str p.releaseDate,
+   wOpt "builtDate" str p.builtDate,
+   wOpt "validUntilDate" str p.validUntilDate,
+   wList "annotations" Annotation.write p.annotations,
+   wList "hasFiles" str p.hasFiles]
+
+def Package.write (p : Package) : JV := .obj p.fields
+
+def File.fields (f : File) : Obj :=
+  Obj.cat
+  [wReq "SPDXID" (str f.spdxId),
+   wReq "fileName" (str f.fileName),
+   wList "fileTypes" str f.fileTypes,
+   wList "checksums" Checksum.write f.checksums,
+   wOpt "licenseConcluded" str f.licenseConcluded,
+   wList "licenseInfoInFiles" str f.licenseInfoInFiles,
+   wOpt "licenseComments" str f.licenseComments,
+   wOpt "copyrightText" str f.copyrightText,
+   wOpt "comment" str f.comment,
+   wOpt "noticeText" str f.noticeText,
+   wList "fileContributors" str f.fileContributors,
+   wList "attributionTexts" str f.attributionTexts,
+   wList "annotations" Annotation.write f.annotations,
+   wList "fileDependencies" str f.fileDependencies]
+
+def File.write (f : File) : JV := .obj f.fields
+
+def Pointer.fields (p : Pointer) : Obj :=
+  Obj.cat
+  [wOpt "reference" str p.reference,
+   wOpt "offset" (JV.num ∘ Int.ofNat) p.offset,
+   wOpt "lineNumber" (JV.num ∘ Int.ofNat) p.lineNumber]
+
+def Pointer.write (p : Pointer) : JV := .obj p.fields
+
+def Range.fields (r : Range) : Obj :=
+  Obj.cat
+  [wReq "startPointer" r.startPointer.write,
+   wReq "endPointer" r.endPointer.write]
+
+def Range.write (r : Range) : JV := .obj r.fields
+
+def Snippet.fields (s : Snippet) : Obj :=
+  Obj.cat
+  [wReq "SPDXID" (str s.spdxId),
+   wReq "snippetFromFile" (str s.snippetFromFile),
+   wList "ranges" Range.write s.ranges,
+   wOpt "licenseConcluded" str s.licenseConcluded,
+   wList "licenseInfoInSnippets" str s.licenseInfoInSnippets,
+   wOpt "licenseComments" str s.licenseComments,
+   wOpt "copyrightText" str s.copyrightText,
+   wOpt "comment" str s.comment,
+   wOpt "name" str s.name,
+   wList "attributionTexts" str s.attributionTexts,
+   wList "annotations" Annotation.write s.annotations]
+
+def Snippet.write (s : Snippet) : JV := .obj s.fields
+
+def Relationship.fields (r : Relationship) : Obj :=
+  Obj.cat
+  [wReq "spdxElementId" (str r.spdxElementId),
+   wReq "relatedSpdxElement" (str r.relatedSpdxElement),
+   wReq "relationshipType" (str r.relationshipType),
+   wOpt "comment" str r.comment]
+
+def Relationship.write (r : Relationship) : JV := .obj r.fields
+
+def Doc.fields (d : Doc) : Obj :=
+  Obj.cat
+  [wReq "spdxVersion" (str d.spdxVersion),
+   wReq "dataLicense" (str d.dataLicense),
+   wReq "SPDXID" (str d.spdxId),
+   wReq "name" (str d.name),
+   wReq "documentNamespace" (str d.documentNamespace),
+   wList "externalDocumentRefs" ExternalDocumentRef.write d.externalDocumentRefs,
+   wReq "creationInfo" d.creationInfo.write,
+   wOpt "comment" str d.comment,
+   wList "documentDescribes" str d.documentDescribes,
+   wList "annotations" Annotation.write d.annotations,
+   wList "revieweds" Review.write d.revieweds,
+   wList "hasExtractedLicensingInfos" ExtractedLicensingInfo.write d.hasExtractedLicensingInfos,
+   wList "packages" Package.write d.packages,
+   wList "files" File.write d.files,
+   wList "snippets" Snippet.write d.snippets,
+   wList "relationships" Relationship.write d.relationships]
+
+def Doc.write (d : Doc) : JV := .obj d.fields
 
 /-! ### Reading -/
 
-def Checksum.read (v : JV) : R Checksum := do
-  let o ← asObj v
+/-- The fields of a `Checksum` object. -/
+def Checksum.readObj (o : Obj) : R Checksum := do
   return { algorithm := ← rReq o "algorithm" asStr, checksumValue := ← rReq o "checksumValue" asStr }
 
-def CreationInfo.read (v : JV) : R CreationInfo := do
-  let o ← asObj v
+def Checksum.read (v : JV) : R Checksum := asObj v >>= Checksum.readObj
+
+/-- The fields of a `CreationInfo` object. -/
+def CreationInfo.readObj (o : Obj) : R CreationInfo := do
   return { comment := ← rOpt o "comment" asStr, created := ← rOpt o "created" asStr,
            creators := ← rList o "creators" asStr,
            licenseListVersion := ← rOpt o "licenseListVersion" asStr }
 
-def ExternalDocumentRef.read (v : JV) : R ExternalDocumentRef := do
-  let o ← asObj v
+def CreationInfo.read (v : JV) : R CreationInfo := asObj v >>= CreationInfo.readObj
+
+/-- The fields of a `ExternalDocumentRef` object. -/
+def ExternalDocumentRef.readObj (o : Obj) : R ExternalDocumentRef := do
   return { externalDocumentId := ← rReq o "externalDocumentId" asStr,
            spdxDocument := ← rReq o "spdxDocument" asStr,
            checksum := ← rOpt o "checksum" Checksum.read }
 
-def ExtractedLicensingInfo.read (v : JV) : R ExtractedLicensingInfo := do
-  let o ← asObj v
+def ExternalDocumentRef.read (v : JV) : R ExternalDocumentRef := asObj v >>= ExternalDocumentRef.readObj
+
+/-- The fields of a `ExtractedLicensingInfo` object. -/
+def ExtractedLicensingInfo.readObj (o : Obj) : R ExtractedLicensingInfo := do
   return { licenseId := ← rReq o "licenseId" asStr, extractedText := ← rOpt o "extractedText" asStr,
            name := ← rOpt o "name" asStr, comment := ← rOpt o "comment" asStr,
            seeAlsos := ← rList o "seeAlsos" asStr }
 
-def Annotation.read (v : JV) : R Annotation := do
-  let o ← asObj v
+def ExtractedLicensingInfo.read (v : JV) : R ExtractedLicensingInfo := asObj v >>= ExtractedLicensingInfo.readObj
+
+/-- The fields of a `Annotation` object. -/
+def Annotation.readObj (o : Obj) : R Annotation := do
   return { annotationDate := ← rReq o "annotationDate" asStr,
            annotationType := ← rReq o "annotationType" asStr,
            annotator := ← rReq o "annotator" asStr,
            comment := ← rReq o "comment" asStr }
 
-def Review.read (v : JV) : R Review := do
-  let o ← asObj v
+def Annotation.read (v : JV) : R Annotation := asObj v >>= Annotation.readObj
+
+/-- The fields of a `Review` object. -/
+def Review.readObj (o : Obj) : R Review := do
   return { reviewer := ← rOpt o "reviewer" asStr, reviewDate := ← rReq o "reviewDate" asStr,
            comment := ← rOpt o "comment" asStr }
 
-def ExternalRef.read (v : JV) : R ExternalRef := do
-  let o ← asObj v
+def Review.read (v : JV) : R Review := asObj v >>= Review.readObj
+
+/-- The fields of a `ExternalRef` object. -/
+def ExternalRef.readObj (o : Obj) : R ExternalRef := do
   return { referenceCategory := ← rReq o "referenceCategory" asStr,
            referenceLocator := ← rReq o "referenceLocator" asStr,
            referenceType := ← rReq o "referenceType" asStr,
            comment := ← rOpt o "comment" asStr }
 
-def PackageVerificationCode.read (v : JV) : R PackageVerificationCode := do
-  let o ← asObj v
+def ExternalRef.read (v : JV) : R ExternalRef := asObj v >>= ExternalRef.readObj
+
+/-- The fields of a `PackageVerificationCode` object. -/
+def PackageVerificationCode.readObj (o : Obj) : R PackageVerificationCode := do
   return { value := ← rReq o "packageVerificationCodeValue" asStr,
            excludedFiles := ← rList o "packageVerificationCodeExcludedFiles" asStr }
 
-def Package.read (v : JV) : R Package := do
-  let o ← asObj v
+def PackageVerificationCode.read (v : JV) : R PackageVerificationCode := asObj v >>= PackageVerificationCode.readObj
+
+/-- The fields of a `Package` object. -/
+def Package.readObj (o : Obj) : R Package := do
   return { spdxId := ← rReq o "SPDXID" asStr, name := ← rReq o "name" asStr,
            versionInfo := ← rOpt o "versionInfo" asStr,
            packageFileName := ← rOpt o "packageFileName" asStr,
@@ -346,8 +441,10 @@ def Package.read (v : JV) : R Package := do
            annotations := ← rList o "annotations" Annotation.read,
            hasFiles := ← rList o "hasFiles" asStr }
 
-def File.read (v : JV) : R File := do
-  let o ← asObj v
+def Package.read (v : JV) : R Package := asObj v >>= Package.readObj
+
+/-- The fields of a `File` object. -/
+def File.readObj (o : Obj) : R File := do
   return { spdxId := ← rReq o "SPDXID" asStr, fileName := ← rReq o "fileName" asStr,
            fileTypes := ← rList o "fileTypes" asStr, checksums := ← rList o "checksums" Checksum.read,
            licenseConcluded := ← rOpt o "licenseConcluded" asStr,
@@ -360,18 +457,24 @@ def File.read (v : JV) : R File := do
            annotations := ← rList o "annotations" Annotation.read,
            fileDependencies := ← rList o "fileDependencies" asStr }
 
-def Pointer.read (v : JV) : R Pointer := do
-  let o ← asObj v
+def File.read (v : JV) : R File := asObj v >>= File.readObj
+
+/-- The fields of a `Pointer` object. -/
+def Pointer.readObj (o : Obj) : R Pointer := do
   return { reference := ← rOpt o "reference" asStr, offset := ← rOpt o "offset" asNat,
            lineNumber := ← rOpt o "lineNumber" asNat }
 
-def Range.read (v : JV) : R Range := do
-  let o ← asObj v
+def Pointer.read (v : JV) : R Pointer := asObj v >>= Pointer.readObj
+
+/-- The fields of a `Range` object. -/
+def Range.readObj (o : Obj) : R Range := do
   return { startPointer := ← rReq o "startPointer" Pointer.read,
            endPointer := ← rReq o "endPointer" Pointer.read }
 
-def Snippet.read (v : JV) : R Snippet := do
-  let o ← asObj v
+def Range.read (v : JV) : R Range := asObj v >>= Range.readObj
+
+/-- The fields of a `Snippet` object. -/
+def Snippet.readObj (o : Obj) : R Snippet := do
   return { spdxId := ← rReq o "SPDXID" asStr, snippetFromFile := ← rReq o "snippetFromFile" asStr,
            ranges := ← rList o "ranges" Range.read,
            licenseConcluded := ← rOpt o "licenseConcluded" asStr,
@@ -381,15 +484,19 @@ def Snippet.read (v : JV) : R Snippet := do
            name := ← rOpt o "name" asStr, attributionTexts := ← rList o "attributionTexts" asStr,
            annotations := ← rList o "annotations" Annotation.read }
 
-def Relationship.read (v : JV) : R Relationship := do
-  let o ← asObj v
+def Snippet.read (v : JV) : R Snippet := asObj v >>= Snippet.readObj
+
+/-- The fields of a `Relationship` object. -/
+def Relationship.readObj (o : Obj) : R Relationship := do
   return { spdxElementId := ← rReq o "spdxElementId" asStr,
            relatedSpdxElement := ← rReq o "relatedSpdxElement" asStr,
            relationshipType := ← rReq o "relationshipType" asStr,
            comment := ← rOpt o "comment" asStr }
 
-def Doc.read (v : JV) : R Doc := do
-  let o ← asObj v
+def Relationship.read (v : JV) : R Relationship := asObj v >>= Relationship.readObj
+
+/-- The fields of a `Doc` object. -/
+def Doc.readObj (o : Obj) : R Doc := do
   return { spdxVersion := ← rReq o "spdxVersion" asStr, dataLicense := ← rReq o "dataLicense" asStr,
            spdxId := ← rReq o "SPDXID" asStr, name := ← rReq o "name" asStr,
            documentNamespace := ← rReq o "documentNamespace" asStr,
@@ -403,5 +510,7 @@ def Doc.read (v : JV) : R Doc := do
            packages := ← rList o "packages" Package.read, files := ← rList o "files" File.read,
            snippets := ← rList o "snippets" Snippet.read,
            relationships := ← rList o "relationships" Relationship.read }
+
+def Doc.read (v : JV) : R Doc := asObj v >>= Doc.readObj
 
 end Bomsmith.Spdx2.Json
