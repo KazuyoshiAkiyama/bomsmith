@@ -372,6 +372,582 @@ def Vocab.members : Vocab → List String
   | .«software_SbomType» => ["https://spdx.org/rdf/3.0.1/terms/Software/SbomType/analyzed", "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/build", "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/deployed", "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/design", "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/runtime", "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/source"]
   | .«software_SoftwarePurpose» => ["https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/application", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/archive", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/bom", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/configuration", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/container", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/data", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/device", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/deviceDriver", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/diskImage", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/documentation", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/evidence", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/executable", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/file", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/filesystemImage", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/firmware", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/framework", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/install", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/library", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/manifest", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/model", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/module", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/operatingSystem", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/other", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/patch", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/platform", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/requirement", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/source", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/specification", "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/test"]
 
+/-! One type per vocabulary, so that mappings can only name members of
+the official vocabulary. `all.map iri = Vocab.members` is checked below. -/
+namespace V
+
+inductive «AnnotationType» where
+  | «other»
+  | «review»
+  deriving DecidableEq, Repr, Inhabited
+
+def «AnnotationType».iri : «AnnotationType» → String
+  | .«other» => "https://spdx.org/rdf/3.0.1/terms/Core/AnnotationType/other"
+  | .«review» => "https://spdx.org/rdf/3.0.1/terms/Core/AnnotationType/review"
+
+def «AnnotationType».all : List «AnnotationType» := [.«other», .«review»]
+
+theorem «AnnotationType».all_iri : «AnnotationType».all.map «AnnotationType».iri = Vocab.members .«AnnotationType» := rfl
+
+theorem «AnnotationType».mem_all (x : «AnnotationType») : x ∈ «AnnotationType».all := by cases x <;> decide
+
+inductive «ExternalIdentifierType» where
+  | «cpe22»
+  | «cpe23»
+  | «cve»
+  | «email»
+  | «gitoid»
+  | «other»
+  | «packageUrl»
+  | «securityOther»
+  | «swhid»
+  | «swid»
+  | «urlScheme»
+  deriving DecidableEq, Repr, Inhabited
+
+def «ExternalIdentifierType».iri : «ExternalIdentifierType» → String
+  | .«cpe22» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cpe22"
+  | .«cpe23» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cpe23"
+  | .«cve» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cve"
+  | .«email» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/email"
+  | .«gitoid» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/gitoid"
+  | .«other» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/other"
+  | .«packageUrl» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl"
+  | .«securityOther» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/securityOther"
+  | .«swhid» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/swhid"
+  | .«swid» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/swid"
+  | .«urlScheme» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/urlScheme"
+
+def «ExternalIdentifierType».all : List «ExternalIdentifierType» := [.«cpe22», .«cpe23», .«cve», .«email», .«gitoid», .«other», .«packageUrl», .«securityOther», .«swhid», .«swid», .«urlScheme»]
+
+theorem «ExternalIdentifierType».all_iri : «ExternalIdentifierType».all.map «ExternalIdentifierType».iri = Vocab.members .«ExternalIdentifierType» := rfl
+
+theorem «ExternalIdentifierType».mem_all (x : «ExternalIdentifierType») : x ∈ «ExternalIdentifierType».all := by cases x <;> decide
+
+inductive «ExternalRefType» where
+  | «altDownloadLocation»
+  | «altWebPage»
+  | «binaryArtifact»
+  | «bower»
+  | «buildMeta»
+  | «buildSystem»
+  | «certificationReport»
+  | «chat»
+  | «componentAnalysisReport»
+  | «cwe»
+  | «documentation»
+  | «dynamicAnalysisReport»
+  | «eolNotice»
+  | «exportControlAssessment»
+  | «funding»
+  | «issueTracker»
+  | «license»
+  | «mailingList»
+  | «mavenCentral»
+  | «metrics»
+  | «npm»
+  | «nuget»
+  | «other»
+  | «privacyAssessment»
+  | «productMetadata»
+  | «purchaseOrder»
+  | «qualityAssessmentReport»
+  | «releaseHistory»
+  | «releaseNotes»
+  | «riskAssessment»
+  | «runtimeAnalysisReport»
+  | «secureSoftwareAttestation»
+  | «securityAdversaryModel»
+  | «securityAdvisory»
+  | «securityFix»
+  | «securityOther»
+  | «securityPenTestReport»
+  | «securityPolicy»
+  | «securityThreatModel»
+  | «socialMedia»
+  | «sourceArtifact»
+  | «staticAnalysisReport»
+  | «support»
+  | «vcs»
+  | «vulnerabilityDisclosureReport»
+  | «vulnerabilityExploitabilityAssessment»
+  deriving DecidableEq, Repr, Inhabited
+
+def «ExternalRefType».iri : «ExternalRefType» → String
+  | .«altDownloadLocation» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/altDownloadLocation"
+  | .«altWebPage» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/altWebPage"
+  | .«binaryArtifact» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/binaryArtifact"
+  | .«bower» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/bower"
+  | .«buildMeta» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/buildMeta"
+  | .«buildSystem» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/buildSystem"
+  | .«certificationReport» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/certificationReport"
+  | .«chat» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/chat"
+  | .«componentAnalysisReport» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/componentAnalysisReport"
+  | .«cwe» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/cwe"
+  | .«documentation» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/documentation"
+  | .«dynamicAnalysisReport» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/dynamicAnalysisReport"
+  | .«eolNotice» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/eolNotice"
+  | .«exportControlAssessment» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/exportControlAssessment"
+  | .«funding» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/funding"
+  | .«issueTracker» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/issueTracker"
+  | .«license» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/license"
+  | .«mailingList» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/mailingList"
+  | .«mavenCentral» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/mavenCentral"
+  | .«metrics» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/metrics"
+  | .«npm» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/npm"
+  | .«nuget» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/nuget"
+  | .«other» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/other"
+  | .«privacyAssessment» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/privacyAssessment"
+  | .«productMetadata» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/productMetadata"
+  | .«purchaseOrder» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/purchaseOrder"
+  | .«qualityAssessmentReport» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/qualityAssessmentReport"
+  | .«releaseHistory» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/releaseHistory"
+  | .«releaseNotes» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/releaseNotes"
+  | .«riskAssessment» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/riskAssessment"
+  | .«runtimeAnalysisReport» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/runtimeAnalysisReport"
+  | .«secureSoftwareAttestation» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/secureSoftwareAttestation"
+  | .«securityAdversaryModel» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/securityAdversaryModel"
+  | .«securityAdvisory» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/securityAdvisory"
+  | .«securityFix» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/securityFix"
+  | .«securityOther» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/securityOther"
+  | .«securityPenTestReport» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/securityPenTestReport"
+  | .«securityPolicy» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/securityPolicy"
+  | .«securityThreatModel» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/securityThreatModel"
+  | .«socialMedia» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/socialMedia"
+  | .«sourceArtifact» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/sourceArtifact"
+  | .«staticAnalysisReport» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/staticAnalysisReport"
+  | .«support» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/support"
+  | .«vcs» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/vcs"
+  | .«vulnerabilityDisclosureReport» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/vulnerabilityDisclosureReport"
+  | .«vulnerabilityExploitabilityAssessment» => "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/vulnerabilityExploitabilityAssessment"
+
+def «ExternalRefType».all : List «ExternalRefType» := [.«altDownloadLocation», .«altWebPage», .«binaryArtifact», .«bower», .«buildMeta», .«buildSystem», .«certificationReport», .«chat», .«componentAnalysisReport», .«cwe», .«documentation», .«dynamicAnalysisReport», .«eolNotice», .«exportControlAssessment», .«funding», .«issueTracker», .«license», .«mailingList», .«mavenCentral», .«metrics», .«npm», .«nuget», .«other», .«privacyAssessment», .«productMetadata», .«purchaseOrder», .«qualityAssessmentReport», .«releaseHistory», .«releaseNotes», .«riskAssessment», .«runtimeAnalysisReport», .«secureSoftwareAttestation», .«securityAdversaryModel», .«securityAdvisory», .«securityFix», .«securityOther», .«securityPenTestReport», .«securityPolicy», .«securityThreatModel», .«socialMedia», .«sourceArtifact», .«staticAnalysisReport», .«support», .«vcs», .«vulnerabilityDisclosureReport», .«vulnerabilityExploitabilityAssessment»]
+
+theorem «ExternalRefType».all_iri : «ExternalRefType».all.map «ExternalRefType».iri = Vocab.members .«ExternalRefType» := rfl
+
+theorem «ExternalRefType».mem_all (x : «ExternalRefType») : x ∈ «ExternalRefType».all := by cases x <;> decide
+
+inductive «HashAlgorithm» where
+  | «adler32»
+  | «blake2b256»
+  | «blake2b384»
+  | «blake2b512»
+  | «blake3»
+  | «crystalsDilithium»
+  | «crystalsKyber»
+  | «falcon»
+  | «md2»
+  | «md4»
+  | «md5»
+  | «md6»
+  | «other»
+  | «sha1»
+  | «sha224»
+  | «sha256»
+  | «sha384»
+  | «sha3_224»
+  | «sha3_256»
+  | «sha3_384»
+  | «sha3_512»
+  | «sha512»
+  deriving DecidableEq, Repr, Inhabited
+
+def «HashAlgorithm».iri : «HashAlgorithm» → String
+  | .«adler32» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/adler32"
+  | .«blake2b256» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/blake2b256"
+  | .«blake2b384» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/blake2b384"
+  | .«blake2b512» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/blake2b512"
+  | .«blake3» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/blake3"
+  | .«crystalsDilithium» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/crystalsDilithium"
+  | .«crystalsKyber» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/crystalsKyber"
+  | .«falcon» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/falcon"
+  | .«md2» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/md2"
+  | .«md4» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/md4"
+  | .«md5» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/md5"
+  | .«md6» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/md6"
+  | .«other» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/other"
+  | .«sha1» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha1"
+  | .«sha224» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha224"
+  | .«sha256» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha256"
+  | .«sha384» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha384"
+  | .«sha3_224» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha3_224"
+  | .«sha3_256» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha3_256"
+  | .«sha3_384» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha3_384"
+  | .«sha3_512» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha3_512"
+  | .«sha512» => "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha512"
+
+def «HashAlgorithm».all : List «HashAlgorithm» := [.«adler32», .«blake2b256», .«blake2b384», .«blake2b512», .«blake3», .«crystalsDilithium», .«crystalsKyber», .«falcon», .«md2», .«md4», .«md5», .«md6», .«other», .«sha1», .«sha224», .«sha256», .«sha384», .«sha3_224», .«sha3_256», .«sha3_384», .«sha3_512», .«sha512»]
+
+theorem «HashAlgorithm».all_iri : «HashAlgorithm».all.map «HashAlgorithm».iri = Vocab.members .«HashAlgorithm» := rfl
+
+theorem «HashAlgorithm».mem_all (x : «HashAlgorithm») : x ∈ «HashAlgorithm».all := by cases x <;> decide
+
+inductive «LifecycleScopeType» where
+  | «build»
+  | «design»
+  | «development»
+  | «other»
+  | «runtime»
+  | «test»
+  deriving DecidableEq, Repr, Inhabited
+
+def «LifecycleScopeType».iri : «LifecycleScopeType» → String
+  | .«build» => "https://spdx.org/rdf/3.0.1/terms/Core/LifecycleScopeType/build"
+  | .«design» => "https://spdx.org/rdf/3.0.1/terms/Core/LifecycleScopeType/design"
+  | .«development» => "https://spdx.org/rdf/3.0.1/terms/Core/LifecycleScopeType/development"
+  | .«other» => "https://spdx.org/rdf/3.0.1/terms/Core/LifecycleScopeType/other"
+  | .«runtime» => "https://spdx.org/rdf/3.0.1/terms/Core/LifecycleScopeType/runtime"
+  | .«test» => "https://spdx.org/rdf/3.0.1/terms/Core/LifecycleScopeType/test"
+
+def «LifecycleScopeType».all : List «LifecycleScopeType» := [.«build», .«design», .«development», .«other», .«runtime», .«test»]
+
+theorem «LifecycleScopeType».all_iri : «LifecycleScopeType».all.map «LifecycleScopeType».iri = Vocab.members .«LifecycleScopeType» := rfl
+
+theorem «LifecycleScopeType».mem_all (x : «LifecycleScopeType») : x ∈ «LifecycleScopeType».all := by cases x <;> decide
+
+inductive «PresenceType» where
+  | «no»
+  | «noAssertion»
+  | «yes»
+  deriving DecidableEq, Repr, Inhabited
+
+def «PresenceType».iri : «PresenceType» → String
+  | .«no» => "https://spdx.org/rdf/3.0.1/terms/Core/PresenceType/no"
+  | .«noAssertion» => "https://spdx.org/rdf/3.0.1/terms/Core/PresenceType/noAssertion"
+  | .«yes» => "https://spdx.org/rdf/3.0.1/terms/Core/PresenceType/yes"
+
+def «PresenceType».all : List «PresenceType» := [.«no», .«noAssertion», .«yes»]
+
+theorem «PresenceType».all_iri : «PresenceType».all.map «PresenceType».iri = Vocab.members .«PresenceType» := rfl
+
+theorem «PresenceType».mem_all (x : «PresenceType») : x ∈ «PresenceType».all := by cases x <;> decide
+
+inductive «ProfileIdentifierType» where
+  | «ai»
+  | «build»
+  | «core»
+  | «dataset»
+  | «expandedLicensing»
+  | «extension»
+  | «lite»
+  | «security»
+  | «simpleLicensing»
+  | «software»
+  deriving DecidableEq, Repr, Inhabited
+
+def «ProfileIdentifierType».iri : «ProfileIdentifierType» → String
+  | .«ai» => "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/ai"
+  | .«build» => "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/build"
+  | .«core» => "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/core"
+  | .«dataset» => "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/dataset"
+  | .«expandedLicensing» => "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/expandedLicensing"
+  | .«extension» => "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/extension"
+  | .«lite» => "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/lite"
+  | .«security» => "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/security"
+  | .«simpleLicensing» => "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/simpleLicensing"
+  | .«software» => "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/software"
+
+def «ProfileIdentifierType».all : List «ProfileIdentifierType» := [.«ai», .«build», .«core», .«dataset», .«expandedLicensing», .«extension», .«lite», .«security», .«simpleLicensing», .«software»]
+
+theorem «ProfileIdentifierType».all_iri : «ProfileIdentifierType».all.map «ProfileIdentifierType».iri = Vocab.members .«ProfileIdentifierType» := rfl
+
+theorem «ProfileIdentifierType».mem_all (x : «ProfileIdentifierType») : x ∈ «ProfileIdentifierType».all := by cases x <;> decide
+
+inductive «RelationshipCompleteness» where
+  | «complete»
+  | «incomplete»
+  | «noAssertion»
+  deriving DecidableEq, Repr, Inhabited
+
+def «RelationshipCompleteness».iri : «RelationshipCompleteness» → String
+  | .«complete» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipCompleteness/complete"
+  | .«incomplete» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipCompleteness/incomplete"
+  | .«noAssertion» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipCompleteness/noAssertion"
+
+def «RelationshipCompleteness».all : List «RelationshipCompleteness» := [.«complete», .«incomplete», .«noAssertion»]
+
+theorem «RelationshipCompleteness».all_iri : «RelationshipCompleteness».all.map «RelationshipCompleteness».iri = Vocab.members .«RelationshipCompleteness» := rfl
+
+theorem «RelationshipCompleteness».mem_all (x : «RelationshipCompleteness») : x ∈ «RelationshipCompleteness».all := by cases x <;> decide
+
+inductive «RelationshipType» where
+  | «affects»
+  | «amendedBy»
+  | «ancestorOf»
+  | «availableFrom»
+  | «configures»
+  | «contains»
+  | «coordinatedBy»
+  | «copiedTo»
+  | «delegatedTo»
+  | «dependsOn»
+  | «descendantOf»
+  | «describes»
+  | «doesNotAffect»
+  | «expandsTo»
+  | «exploitCreatedBy»
+  | «fixedBy»
+  | «fixedIn»
+  | «foundBy»
+  | «generates»
+  | «hasAddedFile»
+  | «hasAssessmentFor»
+  | «hasAssociatedVulnerability»
+  | «hasConcludedLicense»
+  | «hasDataFile»
+  | «hasDeclaredLicense»
+  | «hasDeletedFile»
+  | «hasDependencyManifest»
+  | «hasDistributionArtifact»
+  | «hasDocumentation»
+  | «hasDynamicLink»
+  | «hasEvidence»
+  | «hasExample»
+  | «hasHost»
+  | «hasInput»
+  | «hasMetadata»
+  | «hasOptionalComponent»
+  | «hasOptionalDependency»
+  | «hasOutput»
+  | «hasPrerequisite»
+  | «hasProvidedDependency»
+  | «hasRequirement»
+  | «hasSpecification»
+  | «hasStaticLink»
+  | «hasTest»
+  | «hasTestCase»
+  | «hasVariant»
+  | «invokedBy»
+  | «modifiedBy»
+  | «other»
+  | «packagedBy»
+  | «patchedBy»
+  | «publishedBy»
+  | «reportedBy»
+  | «republishedBy»
+  | «serializedInArtifact»
+  | «testedOn»
+  | «trainedOn»
+  | «underInvestigationFor»
+  | «usesTool»
+  deriving DecidableEq, Repr, Inhabited
+
+def «RelationshipType».iri : «RelationshipType» → String
+  | .«affects» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/affects"
+  | .«amendedBy» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/amendedBy"
+  | .«ancestorOf» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/ancestorOf"
+  | .«availableFrom» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/availableFrom"
+  | .«configures» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/configures"
+  | .«contains» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/contains"
+  | .«coordinatedBy» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/coordinatedBy"
+  | .«copiedTo» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/copiedTo"
+  | .«delegatedTo» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/delegatedTo"
+  | .«dependsOn» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/dependsOn"
+  | .«descendantOf» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/descendantOf"
+  | .«describes» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/describes"
+  | .«doesNotAffect» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/doesNotAffect"
+  | .«expandsTo» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/expandsTo"
+  | .«exploitCreatedBy» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/exploitCreatedBy"
+  | .«fixedBy» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/fixedBy"
+  | .«fixedIn» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/fixedIn"
+  | .«foundBy» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/foundBy"
+  | .«generates» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/generates"
+  | .«hasAddedFile» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasAddedFile"
+  | .«hasAssessmentFor» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasAssessmentFor"
+  | .«hasAssociatedVulnerability» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasAssociatedVulnerability"
+  | .«hasConcludedLicense» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasConcludedLicense"
+  | .«hasDataFile» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasDataFile"
+  | .«hasDeclaredLicense» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasDeclaredLicense"
+  | .«hasDeletedFile» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasDeletedFile"
+  | .«hasDependencyManifest» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasDependencyManifest"
+  | .«hasDistributionArtifact» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasDistributionArtifact"
+  | .«hasDocumentation» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasDocumentation"
+  | .«hasDynamicLink» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasDynamicLink"
+  | .«hasEvidence» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasEvidence"
+  | .«hasExample» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasExample"
+  | .«hasHost» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasHost"
+  | .«hasInput» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasInput"
+  | .«hasMetadata» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasMetadata"
+  | .«hasOptionalComponent» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasOptionalComponent"
+  | .«hasOptionalDependency» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasOptionalDependency"
+  | .«hasOutput» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasOutput"
+  | .«hasPrerequisite» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasPrerequisite"
+  | .«hasProvidedDependency» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasProvidedDependency"
+  | .«hasRequirement» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasRequirement"
+  | .«hasSpecification» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasSpecification"
+  | .«hasStaticLink» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasStaticLink"
+  | .«hasTest» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasTest"
+  | .«hasTestCase» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasTestCase"
+  | .«hasVariant» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasVariant"
+  | .«invokedBy» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/invokedBy"
+  | .«modifiedBy» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/modifiedBy"
+  | .«other» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/other"
+  | .«packagedBy» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/packagedBy"
+  | .«patchedBy» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/patchedBy"
+  | .«publishedBy» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/publishedBy"
+  | .«reportedBy» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/reportedBy"
+  | .«republishedBy» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/republishedBy"
+  | .«serializedInArtifact» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/serializedInArtifact"
+  | .«testedOn» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/testedOn"
+  | .«trainedOn» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/trainedOn"
+  | .«underInvestigationFor» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/underInvestigationFor"
+  | .«usesTool» => "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/usesTool"
+
+def «RelationshipType».all : List «RelationshipType» := [.«affects», .«amendedBy», .«ancestorOf», .«availableFrom», .«configures», .«contains», .«coordinatedBy», .«copiedTo», .«delegatedTo», .«dependsOn», .«descendantOf», .«describes», .«doesNotAffect», .«expandsTo», .«exploitCreatedBy», .«fixedBy», .«fixedIn», .«foundBy», .«generates», .«hasAddedFile», .«hasAssessmentFor», .«hasAssociatedVulnerability», .«hasConcludedLicense», .«hasDataFile», .«hasDeclaredLicense», .«hasDeletedFile», .«hasDependencyManifest», .«hasDistributionArtifact», .«hasDocumentation», .«hasDynamicLink», .«hasEvidence», .«hasExample», .«hasHost», .«hasInput», .«hasMetadata», .«hasOptionalComponent», .«hasOptionalDependency», .«hasOutput», .«hasPrerequisite», .«hasProvidedDependency», .«hasRequirement», .«hasSpecification», .«hasStaticLink», .«hasTest», .«hasTestCase», .«hasVariant», .«invokedBy», .«modifiedBy», .«other», .«packagedBy», .«patchedBy», .«publishedBy», .«reportedBy», .«republishedBy», .«serializedInArtifact», .«testedOn», .«trainedOn», .«underInvestigationFor», .«usesTool»]
+
+theorem «RelationshipType».all_iri : «RelationshipType».all.map «RelationshipType».iri = Vocab.members .«RelationshipType» := rfl
+
+theorem «RelationshipType».mem_all (x : «RelationshipType») : x ∈ «RelationshipType».all := by cases x <;> decide
+
+inductive «SupportType» where
+  | «deployed»
+  | «development»
+  | «endOfSupport»
+  | «limitedSupport»
+  | «noAssertion»
+  | «noSupport»
+  | «support»
+  deriving DecidableEq, Repr, Inhabited
+
+def «SupportType».iri : «SupportType» → String
+  | .«deployed» => "https://spdx.org/rdf/3.0.1/terms/Core/SupportType/deployed"
+  | .«development» => "https://spdx.org/rdf/3.0.1/terms/Core/SupportType/development"
+  | .«endOfSupport» => "https://spdx.org/rdf/3.0.1/terms/Core/SupportType/endOfSupport"
+  | .«limitedSupport» => "https://spdx.org/rdf/3.0.1/terms/Core/SupportType/limitedSupport"
+  | .«noAssertion» => "https://spdx.org/rdf/3.0.1/terms/Core/SupportType/noAssertion"
+  | .«noSupport» => "https://spdx.org/rdf/3.0.1/terms/Core/SupportType/noSupport"
+  | .«support» => "https://spdx.org/rdf/3.0.1/terms/Core/SupportType/support"
+
+def «SupportType».all : List «SupportType» := [.«deployed», .«development», .«endOfSupport», .«limitedSupport», .«noAssertion», .«noSupport», .«support»]
+
+theorem «SupportType».all_iri : «SupportType».all.map «SupportType».iri = Vocab.members .«SupportType» := rfl
+
+theorem «SupportType».mem_all (x : «SupportType») : x ∈ «SupportType».all := by cases x <;> decide
+
+inductive «software_ContentIdentifierType» where
+  | «gitoid»
+  | «swhid»
+  deriving DecidableEq, Repr, Inhabited
+
+def «software_ContentIdentifierType».iri : «software_ContentIdentifierType» → String
+  | .«gitoid» => "https://spdx.org/rdf/3.0.1/terms/Software/ContentIdentifierType/gitoid"
+  | .«swhid» => "https://spdx.org/rdf/3.0.1/terms/Software/ContentIdentifierType/swhid"
+
+def «software_ContentIdentifierType».all : List «software_ContentIdentifierType» := [.«gitoid», .«swhid»]
+
+theorem «software_ContentIdentifierType».all_iri : «software_ContentIdentifierType».all.map «software_ContentIdentifierType».iri = Vocab.members .«software_ContentIdentifierType» := rfl
+
+theorem «software_ContentIdentifierType».mem_all (x : «software_ContentIdentifierType») : x ∈ «software_ContentIdentifierType».all := by cases x <;> decide
+
+inductive «software_FileKindType» where
+  | «directory»
+  | «file»
+  deriving DecidableEq, Repr, Inhabited
+
+def «software_FileKindType».iri : «software_FileKindType» → String
+  | .«directory» => "https://spdx.org/rdf/3.0.1/terms/Software/FileKindType/directory"
+  | .«file» => "https://spdx.org/rdf/3.0.1/terms/Software/FileKindType/file"
+
+def «software_FileKindType».all : List «software_FileKindType» := [.«directory», .«file»]
+
+theorem «software_FileKindType».all_iri : «software_FileKindType».all.map «software_FileKindType».iri = Vocab.members .«software_FileKindType» := rfl
+
+theorem «software_FileKindType».mem_all (x : «software_FileKindType») : x ∈ «software_FileKindType».all := by cases x <;> decide
+
+inductive «software_SbomType» where
+  | «analyzed»
+  | «build»
+  | «deployed»
+  | «design»
+  | «runtime»
+  | «source»
+  deriving DecidableEq, Repr, Inhabited
+
+def «software_SbomType».iri : «software_SbomType» → String
+  | .«analyzed» => "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/analyzed"
+  | .«build» => "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/build"
+  | .«deployed» => "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/deployed"
+  | .«design» => "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/design"
+  | .«runtime» => "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/runtime"
+  | .«source» => "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/source"
+
+def «software_SbomType».all : List «software_SbomType» := [.«analyzed», .«build», .«deployed», .«design», .«runtime», .«source»]
+
+theorem «software_SbomType».all_iri : «software_SbomType».all.map «software_SbomType».iri = Vocab.members .«software_SbomType» := rfl
+
+theorem «software_SbomType».mem_all (x : «software_SbomType») : x ∈ «software_SbomType».all := by cases x <;> decide
+
+inductive «software_SoftwarePurpose» where
+  | «application»
+  | «archive»
+  | «bom»
+  | «configuration»
+  | «container»
+  | «data»
+  | «device»
+  | «deviceDriver»
+  | «diskImage»
+  | «documentation»
+  | «evidence»
+  | «executable»
+  | «file»
+  | «filesystemImage»
+  | «firmware»
+  | «framework»
+  | «install»
+  | «library»
+  | «manifest»
+  | «model»
+  | «module»
+  | «operatingSystem»
+  | «other»
+  | «patch»
+  | «platform»
+  | «requirement»
+  | «source»
+  | «specification»
+  | «test»
+  deriving DecidableEq, Repr, Inhabited
+
+def «software_SoftwarePurpose».iri : «software_SoftwarePurpose» → String
+  | .«application» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/application"
+  | .«archive» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/archive"
+  | .«bom» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/bom"
+  | .«configuration» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/configuration"
+  | .«container» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/container"
+  | .«data» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/data"
+  | .«device» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/device"
+  | .«deviceDriver» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/deviceDriver"
+  | .«diskImage» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/diskImage"
+  | .«documentation» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/documentation"
+  | .«evidence» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/evidence"
+  | .«executable» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/executable"
+  | .«file» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/file"
+  | .«filesystemImage» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/filesystemImage"
+  | .«firmware» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/firmware"
+  | .«framework» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/framework"
+  | .«install» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/install"
+  | .«library» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/library"
+  | .«manifest» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/manifest"
+  | .«model» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/model"
+  | .«module» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/module"
+  | .«operatingSystem» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/operatingSystem"
+  | .«other» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/other"
+  | .«patch» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/patch"
+  | .«platform» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/platform"
+  | .«requirement» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/requirement"
+  | .«source» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/source"
+  | .«specification» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/specification"
+  | .«test» => "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/test"
+
+def «software_SoftwarePurpose».all : List «software_SoftwarePurpose» := [.«application», .«archive», .«bom», .«configuration», .«container», .«data», .«device», .«deviceDriver», .«diskImage», .«documentation», .«evidence», .«executable», .«file», .«filesystemImage», .«firmware», .«framework», .«install», .«library», .«manifest», .«model», .«module», .«operatingSystem», .«other», .«patch», .«platform», .«requirement», .«source», .«specification», .«test»]
+
+theorem «software_SoftwarePurpose».all_iri : «software_SoftwarePurpose».all.map «software_SoftwarePurpose».iri = Vocab.members .«software_SoftwarePurpose» := rfl
+
+theorem «software_SoftwarePurpose».mem_all (x : «software_SoftwarePurpose») : x ∈ «software_SoftwarePurpose».all := by cases x <;> decide
+
+end V
+
 /-- The properties of the profiles: IRI, kind and `rdfs:range`. -/
 def properties : List Property := [
   { iri := "https://spdx.org/rdf/3.0.1/terms/Core/algorithm", kind := .object, range := "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm" },

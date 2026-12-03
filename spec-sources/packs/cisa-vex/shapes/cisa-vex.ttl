@@ -39,18 +39,19 @@ vex:DocumentHasStatement a sh:NodeShape ;
   rdfs:comment "2.1: a VEX document contains at least one VEX statement." ;
   rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
   sh:targetClass core:SpdxDocument ;
+  # VALUES rewritten as FILTER IN (2026-12-03): SHACL 1.0 Appendix A forbids
+  # VALUES in queries with pre-bound variables (docs/p1/sparql-inventory.md).
   sh:sparql [
     sh:message "the document has no VEX statement"@en ;
     sh:select """
       SELECT $this WHERE {
         FILTER NOT EXISTS {
-          VALUES ?c {
-            <https://spdx.org/rdf/3.0.1/terms/Security/VexAffectedVulnAssessmentRelationship>
-            <https://spdx.org/rdf/3.0.1/terms/Security/VexNotAffectedVulnAssessmentRelationship>
-            <https://spdx.org/rdf/3.0.1/terms/Security/VexFixedVulnAssessmentRelationship>
-            <https://spdx.org/rdf/3.0.1/terms/Security/VexUnderInvestigationVulnAssessmentRelationship>
-          }
           ?s a ?c .
+          FILTER (?c IN (
+            <https://spdx.org/rdf/3.0.1/terms/Security/VexAffectedVulnAssessmentRelationship>,
+            <https://spdx.org/rdf/3.0.1/terms/Security/VexNotAffectedVulnAssessmentRelationship>,
+            <https://spdx.org/rdf/3.0.1/terms/Security/VexFixedVulnAssessmentRelationship>,
+            <https://spdx.org/rdf/3.0.1/terms/Security/VexUnderInvestigationVulnAssessmentRelationship>))
         }
       }""" ] .
 

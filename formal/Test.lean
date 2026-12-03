@@ -12,4 +12,8 @@ open Bomsmith.Spdx2 in
 #assert_standard_axioms project_sound ref_resolves project_describes_closed project_refs_closed
   project_loss_complete
 
+open Bomsmith.Mapping in
+#assert_standard_axioms Rel2.toSpdx3_inj Rel2.ofSpdx3_toSpdx3 Purpose2.ofSpdx3_toSpdx3
+  RefTarget.toType2_ofType2 FileType2.ofSpdx3_toSpdx3
+
 def main : IO UInt32 := pure 0

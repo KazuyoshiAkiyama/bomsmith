@@ -539,6 +539,62 @@ pub fn run() -> Result<(), String> {
     w(&mut o, "");
     w(
         &mut o,
+        "/-! One type per vocabulary, so that mappings can only name members of",
+    );
+    w(
+        &mut o,
+        "the official vocabulary. `all.map iri = Vocab.members` is checked below. -/",
+    );
+    w(&mut o, "namespace V");
+    for (i, n) in &vocabs {
+        let ms = members.get(i.as_str()).map(Vec::as_slice).unwrap_or(&[]);
+        if ms.is_empty() {
+            return Err(format!("{i}: a vocabulary without members"));
+        }
+        let mut locals = Vec::new();
+        for m in ms {
+            let local = m
+                .strip_prefix(i.as_str())
+                .and_then(|r| r.strip_prefix('/'))
+                .filter(|l| !l.is_empty() && !l.contains('/'))
+                .ok_or_else(|| format!("{m}: not a member IRI under {i}"))?;
+            locals.push(local);
+        }
+        w(&mut o, "");
+        w(&mut o, &format!("inductive «{n}» where"));
+        for l in &locals {
+            w(&mut o, &format!("  | «{l}»"));
+        }
+        w(&mut o, "  deriving DecidableEq, Repr, Inhabited");
+        w(&mut o, "");
+        w(&mut o, &format!("def «{n}».iri : «{n}» → String"));
+        for (l, m) in locals.iter().zip(ms) {
+            w(&mut o, &format!("  | .«{l}» => {}", lean_str(m)));
+        }
+        w(&mut o, "");
+        let all: Vec<String> = locals.iter().map(|l| format!(".«{l}»")).collect();
+        w(
+            &mut o,
+            &format!("def «{n}».all : List «{n}» := [{}]", all.join(", ")),
+        );
+        w(&mut o, "");
+        w(
+            &mut o,
+            &format!(
+                "theorem «{n}».all_iri : «{n}».all.map «{n}».iri = Vocab.members .«{n}» := rfl"
+            ),
+        );
+        w(&mut o, "");
+        w(
+            &mut o,
+            &format!("theorem «{n}».mem_all (x : «{n}») : x ∈ «{n}».all := by cases x <;> decide"),
+        );
+    }
+    w(&mut o, "");
+    w(&mut o, "end V");
+    w(&mut o, "");
+    w(
+        &mut o,
         "/-- The properties of the profiles: IRI, kind and `rdfs:range`. -/",
     );
     w(&mut o, "def properties : List Property := [");

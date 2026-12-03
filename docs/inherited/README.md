@@ -10,7 +10,7 @@ bomsmith 0.1（凍結。将来 GitHub に上げるときは `bomsmith-0.1` と�
 | `docs/inherited/notes/` | `docs/notes/` | 実データ（Yocto、AGL、Zephyr、Linux、AOSP など）で見つけたデータの問題と、ツールの振る舞いの記録 |
 | `docs/inherited/testing.md` | `docs/testing.md` | 0.1 の試験の方法と結果 |
 | `spec-sources/spdx-model.ttl`・`spdx-context.jsonld` | `crates/bomsmith-model/data/` | SPDX 3.0.1 の公式モデルと JSON-LD コンテキスト（0.1 に同梱していたもの） |
-| `spec-sources/packs/` | `packs/` | 適合性のルールパック（SHACL）。規則の中身を機能仕様として引き継ぐ。`pack.toml` の形式は引き継がない |
+| `spec-sources/packs/` | `packs/` | 適合性のルールパック（SHACL）。規則の中身を機能仕様として引き継ぐ。`pack.toml` の形式は引き継がない。引き継いだ後の書き換えは `docs/p1/sparql-inventory.md` §7 に記録する |
 | `tests/regression/files/` | `tests/data/`、`crates/*/tests/data/` | 回帰の入力ファイル |
 | `tests/regression/inline/` | テストのコードに埋め込まれた入力 | 0.1 のテストの中の文字列から抜き出した入力（`INDEX.tsv` に元の場所）。`format!` で組み立てる入力は含まれない |
 | `tests/regression/TESTS.tsv` | 各 crate のテスト | 0.1 のテストの一覧（182件、説明のコメント付き）。機能仕様を抜き出すときの索引 |

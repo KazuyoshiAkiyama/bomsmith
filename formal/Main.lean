@@ -77,10 +77,43 @@ def readJsonLdCmd (ctxPath path : String) (nt : Bool) : IO UInt32 := do
     IO.println s!"triples={triples.size} subjects={groups.size} context_ms={t1-t0} read_ms={t2-t1} json_ms={t3-t2} triples_ms={t4-t3} group_ms={t5-t4} total_ms={t5-t0}"
   return 0
 
+/-- The name of a constructor, from its `Repr` (`Rel2.«AMENDS»` → `AMENDS`). -/
+def ctorName {α} [Repr α] (a : α) : String :=
+  let s := (reprStr a).splitOn "." |>.getLast!
+  (s.replace "«" "").replace "»" ""
+
+/-- The local name of a vocabulary member's IRI. -/
+def localName (iri : String) : String := (iri.splitOn "/").getLast!
+
+open Bomsmith.Mapping in
+/-- `oracle tables`: the enumeration tables of the mapping (P1 E0) as TSV,
+for comparison with bomsmith 0.1 (`scripts/compare_tables.py`). -/
+def tablesCmd : IO UInt32 := do
+  for a in Rel2.all do
+    let r := a.toSpdx3
+    let scope := match r.scope with | some s => localName s.iri | none => "-"
+    IO.println s!"rel\t{ctorName a}\t{localName r.type.iri}\t{r.swap}\t{scope}"
+  for a in Purpose2.all do
+    IO.println s!"purpose\t{ctorName a}\t{localName a.toSpdx3.iri}"
+  for (t, c, r) in RefTarget.known do
+    let target := match r with
+      | .identifier x => s!"identifier\t{localName x.iri}"
+      | .content x => s!"content\t{localName x.iri}"
+      | .reference x => s!"reference\t{localName x.iri}"
+      | .other => "other\t-"
+    IO.println s!"ref\t{t}\t{ctorName c}\t{target}"
+  for a in FileType2.all do
+    let target := match a.toSpdx3 with
+      | .purpose p => s!"purpose\t{localName p.iri}"
+      | .contentType m => s!"content\t{m}"
+    IO.println s!"file\t{ctorName a}\t{target}"
+  return 0
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["decode", path] => decodeCmd path
   | ["project", path] => projectCmd path
   | ["read-jsonld", ctx, path] => readJsonLdCmd ctx path false
   | ["read-jsonld", ctx, path, "--nt"] => readJsonLdCmd ctx path true
+  | ["tables"] => tablesCmd
   | _ => IO.eprintln "usage: oracle decode|project FILE.nt"; return 2
