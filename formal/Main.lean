@@ -145,6 +145,178 @@ def spdx2JsonCmd (paths : List String) : IO UInt32 := do
       IO.println s!"{path}\t{if ok then "OK" else "MISMATCH"}\tpackages={d.packages.length}\tfiles={d.files.length}\trelationships={d.relationships.length}\tignored={ignoredTop.eraseDups}\tpackageIgnored={ignoredPkg.eraseDups}\tfileIgnored={ignoredFile.eraseDups}"
   return if bad == 0 then 0 else 1
 
+open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Spdx2 in
+/-- Read an SPDX 2.3 document as JSON or, with `tv`, as tag-value. -/
+def readSpdx2 (tv : Bool) (path : String) : IO (Except String (Doc × List TagValue.Warning)) := do
+  let text ← IO.FS.readFile path
+  if tv then return .ok (TagValue.readText text)
+  else return (Lean.Json.parse text >>= ofLean >>= Doc.read).map (·, [])
+
+open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Spdx2 in
+/-- `oracle spdx2-tv (json|tv) FILE…`: read a document, write it as tag-value
+and read it back; report whether the result is `tvNorm` of the document, and
+whether `tvOk` holds (P1 E1). -/
+def spdx2TvCmd (tv : Bool) (paths : List String) : IO UInt32 := do
+  let mut bad := 0
+  for path in paths do
+    match ← readSpdx2 tv path with
+    | .error e => IO.println s!"{path}\tERROR\t{e}"; bad := bad + 1
+    | .ok (d, warnings) =>
+      let ok := TagValue.tvOk d
+      let (d', w') := TagValue.readLines (TagValue.writeLines d)
+      let same := d' == TagValue.tvNorm d && w'.isEmpty
+      -- through text as well
+      let (d'', _) := TagValue.readText (TagValue.writeText d)
+      let sameText := d'' == TagValue.tvNorm d
+      -- an exact round trip is promised only when tvOk holds
+      if ok && !(same && sameText) then bad := bad + 1
+      IO.println s!"{path}\ttvOk={ok}\troundtrip={same}\ttext={sameText}\tpackages={d.packages.length}\tfiles={d.files.length}\trelationships={d.relationships.length}\twarnings={warnings.length}"
+      for (n, m) in warnings.take 5 do IO.println s!"  line {n}: {m}"
+  return if bad == 0 then 0 else 1
+
+open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Spdx2 in
+/-- `oracle spdx2-convert (json|tv) (json|tv) FILE`: read one form and print
+the other (P1 E1). -/
+def spdx2ConvertCmd (fromTv toTv : Bool) (path : String) : IO UInt32 := do
+  match ← readSpdx2 fromTv path with
+  | .error e => IO.eprintln s!"{path}: {e}"; return 2
+  | .ok (d, warnings) =>
+    for (n, m) in warnings do IO.eprintln s!"{path}:{n}: warning: {m}"
+    if toTv then IO.print (TagValue.writeText d) else IO.println (toLean d.write).pretty
+    return 0
+
+namespace TvFuzz
+open Bomsmith.Spdx2.Json Bomsmith.Spdx2
+
+def pick {α} [Inhabited α] (xs : Array α) : IO α := do return xs[(← IO.rand 0 (xs.size - 1))]!
+
+/-- A string of characters that matter to the tag-value syntax. -/
+def str : IO String := do
+  match ← IO.rand 0 9 with
+  | 0 => pick #["", " ", "a", "<text>", "</text>", "a\nb", "#x", "a: b", "x </text>", "\r"]
+  | 1 => pick #["SPDXRef-a", "SPDXRef-b", "SPDXRef-c", "SPDXRef-DOCUMENT", "CONTAINS", "CONTAINED_BY", "DESCRIBES"]
+  | _ =>
+    let n ← IO.rand 0 6
+    let mut cs : List Char := []
+    for _ in [0:n] do
+      cs := (← pick #['a', 'b', ' ', '\n', ':', '<', '/', '>', ',', '(', ')', '#', '\t', 't', 'x']) :: cs
+    return String.ofList cs
+
+/-- Mostly a word, so that `tvOk` holds often enough. -/
+def word : IO String := do
+  match ← IO.rand 0 11 with
+  | 0 => str
+  | _ => pick #["SPDXRef-a", "SPDXRef-b", "SPDXRef-c", "SPDXRef-d", "SPDXRef-e", "SPDXRef-DOCUMENT",
+                "CONTAINS", "CONTAINED_BY", "DESCRIBES", "SHA1", "x", "pkg:a/b@1"]
+
+/-- Mostly harmless text. -/
+def text : IO String := do
+  match ← IO.rand 0 5 with
+  | 0 => str
+  | _ => pick #["a", "b c", " lead", "trail ", "l1\nl2", "<text>x", "", "a: b", "# c", "x </text"]
+
+def opt {α} (g : IO α) : IO (Option α) := do
+  if (← IO.rand 0 2) == 0 then return some (← g) else return none
+
+def list {α} (g : IO α) (max : Nat := 2) : IO (List α) := do
+  let n ← IO.rand 0 max
+  let mut xs := []
+  for _ in [0:n] do xs := (← g) :: xs
+  return xs
+
+def checksum : IO Checksum := do return { algorithm := ← word, checksumValue := ← word }
+
+def annotation : IO Annotation := do
+  return { annotationDate := ← text, annotationType := ← text, annotator := ← text, comment := ← text }
+
+def nat : IO Nat := IO.rand 0 99
+
+def pointer (file : String) (byte : Bool) : IO Pointer := do
+  if (← IO.rand 0 9) == 0 then
+    return { reference := ← opt word, offset := ← opt nat, lineNumber := ← opt nat }
+  else
+    let n ← nat
+    return { reference := some file, offset := if byte then some n else none,
+             lineNumber := if byte then none else some n }
+
+def package : IO Package := do
+  return {
+    spdxId := ← word, name := ← text, versionInfo := ← opt text, packageFileName := ← opt text,
+    supplier := ← opt text, originator := ← opt text, downloadLocation := ← opt text,
+    filesAnalyzed := ← opt (do return (← IO.rand 0 1) == 0),
+    packageVerificationCode := ← opt (do return { value := ← word, excludedFiles := ← list text }),
+    checksums := ← list checksum, homepage := ← opt text, sourceInfo := ← opt text,
+    licenseConcluded := ← opt text, licenseInfoFromFiles := ← list text,
+    licenseDeclared := ← opt text, licenseComments := ← opt text, copyrightText := ← opt text,
+    summary := ← opt text, description := ← opt text, comment := ← opt text,
+    externalRefs := ← list (do return { referenceCategory := ← word, referenceLocator := ← word,
+                                         referenceType := ← word, comment := ← opt text }),
+    attributionTexts := ← list text, primaryPackagePurpose := ← opt text,
+    releaseDate := ← opt text, builtDate := ← opt text, validUntilDate := ← opt text,
+    annotations := ← list annotation, hasFiles := ← list word 1 }
+
+def file : IO File := do
+  return {
+    spdxId := ← word, fileName := ← text, fileTypes := ← list text, checksums := ← list checksum,
+    licenseConcluded := ← opt text, licenseInfoInFiles := ← list text,
+    licenseComments := ← opt text, copyrightText := ← opt text, comment := ← opt text,
+    noticeText := ← opt text, fileContributors := ← list text, attributionTexts := ← list text,
+    annotations := ← list annotation, fileDependencies := ← list text }
+
+def snippet : IO Snippet := do
+  let src ← word
+  return {
+    spdxId := ← word, snippetFromFile := src,
+    ranges := ← list (do
+      let byte := (← IO.rand 0 1) == 0
+      return { startPointer := ← pointer src byte, endPointer := ← pointer src byte }),
+    licenseConcluded := ← opt text, licenseInfoInSnippets := ← list text,
+    licenseComments := ← opt text, copyrightText := ← opt text, comment := ← opt text,
+    name := ← opt text, attributionTexts := ← list text, annotations := ← list annotation }
+
+def doc : IO Doc := do
+  return {
+    spdxVersion := ← text, dataLicense := ← text, spdxId := ← word, name := ← text,
+    documentNamespace := ← text,
+    externalDocumentRefs := ← list (do
+      return { externalDocumentId := ← word, spdxDocument := ← word, checksum := ← opt checksum }),
+    creationInfo := { comment := ← opt text, created := ← opt text, creators := ← list text,
+                      licenseListVersion := ← opt text },
+    comment := ← opt text, documentDescribes := ← list word, annotations := ← list annotation,
+    revieweds := ← list (do
+      let reviewer ← text
+      return { reviewer := if (← IO.rand 0 9) == 0 then none else some reviewer,
+               reviewDate := ← text, comment := ← opt text }),
+    hasExtractedLicensingInfos := ← list (do
+      return { licenseId := ← text, extractedText := ← opt text, name := ← opt text,
+               comment := ← opt text, seeAlsos := ← list text }),
+    packages := ← list package, files := ← list file 3, snippets := ← list snippet 1,
+    relationships := ← list (do
+      return { spdxElementId := ← word, relatedSpdxElement := ← word, relationshipType := ← word,
+               comment := ← opt text }) 3 }
+
+/-- `oracle spdx2-tv-fuzz N SEED`: N random documents; whenever `tvOk` holds,
+writing and reading must give `tvNorm` without warnings (the statement of
+`readLines_writeLines`, tested before it is proved). -/
+def run (n seed : Nat) : IO UInt32 := do
+  IO.setRandSeed seed
+  let mut ok := 0
+  let mut bad := 0
+  for i in [0:n] do
+    let d ← doc
+    if TagValue.tvOk d then
+      ok := ok + 1
+      let (d', w) := TagValue.readLines (TagValue.writeLines d)
+      let (d'', _) := TagValue.readText (TagValue.writeText d)
+      unless d' == TagValue.tvNorm d && w.isEmpty && d'' == TagValue.tvNorm d do
+        bad := bad + 1
+        if bad ≤ 3 then
+          IO.println s!"counterexample {i}:\n{repr d}\nwarnings: {w}"
+  IO.println s!"{n} documents, tvOk for {ok}, counterexamples {bad}"
+  return if bad == 0 then 0 else 1
+
+end TvFuzz
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["decode", path] => decodeCmd path
@@ -153,4 +325,8 @@ def main (args : List String) : IO UInt32 := do
   | ["read-jsonld", ctx, path, "--nt"] => readJsonLdCmd ctx path true
   | ["tables"] => tablesCmd
   | "spdx2-json" :: paths => spdx2JsonCmd paths
+  | "spdx2-tv" :: "json" :: paths => spdx2TvCmd false paths
+  | "spdx2-tv" :: "tv" :: paths => spdx2TvCmd true paths
+  | ["spdx2-convert", f, t, path] => spdx2ConvertCmd (f == "tv") (t == "tv") path
+  | ["spdx2-tv-fuzz", n, seed] => TvFuzz.run n.toNat! seed.toNat!
   | _ => IO.eprintln "usage: oracle decode|project FILE.nt"; return 2

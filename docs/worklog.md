@@ -17,6 +17,8 @@
 
 | 日付 | 内容 |
 | --- | --- |
+| 2026-12-03 | P1 第1段：2.3 → 3 の変換の型を決め、T1〜T4・T6 の文面のドラフトを `formal/Drafts/Stage1.lean` に置いた（レビュー待ち。`docs/p1/stage1.md` §6）。変換は「項目ごとの規則の和＋構造の三つ組」、T3 は `norm23`（往復で文書がどうなるかを 2.3 の側だけで書いた関数）との等しさに変えた。判断待ち Q1〜Q5 |
+| 2026-12-03 | P1 E1：tag-value の読み書き（`Spdx2/TagValue.lean`）。字句の層（`Tag: value` の行、`<text>`）と文書の層。`tvNorm`（tag-value が持てる形）と `tvOk`（往復が正確になる条件）を定義し、文面 `readLines_writeLines` を `formal/Drafts/TagValue.lean` に置いた（レビュー待ち）。実データ33件、乱数の文書100万件（`tvOk` は 181,046件）で反例なし。0.1 との差分テスト（`scripts/tv_difftest.py`）は、読み込み12件・0.1 が書いた tag-value の読み込み21件が一致、書き出しは21件のうち20件が一致（残りは CR の扱いの意図した違い）。0.1 との違いは `docs/p1/stage1.md` §5 |
 | 2026-12-03 | P1 開始。利用者の決定：SHACL-SPARQL は (b)＋(c) で断片の形式化を目標にし、仕様は 0.1 から引き継いだパックの制約（公式のモデルは SPARQL を使わないため読み替え）。P1 の順序は 要素レベルの対応 → SHACL の意味論 → JSON-LD の読み込みの検証 → `decode` の性能。VALUES の1件はパックを FILTER IN に書き換える。I5 は衝突時だけ接尾辞、T3 は順序と重複を無視した等しさ |
 | 2026-12-03 | P1 I1：SPARQL の棚卸し（`docs/p1/sparql-inventory.md`）。rdflib と spargebra で独立に数え、33件すべてで一致（CI の `sparql-inventory`）。公式のモデルは SPARQL 0件。付録 A に反する VALUES の1件を書き換えた（同 §7）。EXISTS の置換の既知の問題のうち、残るのは外側の変数が空白ノードのときだけ |
 | 2026-12-03 | P1 E1：`Doc.read_write` の文面を利用者が承認し、証明した（`Proofs/Spdx2Json.lean`、`scripts/gen_json_lemmas.py` で生成）。標準の公理だけ、`leanchecker --fresh` も通る。カーネルが大きな構造で時間切れになる問題は、キーごとの補題と書き換えだけの証明にして解消した（`docs/p1/stage1.md` §4） |
@@ -35,6 +37,8 @@
 
 ## 次にやること
 
-1. E1 の残り：タグ値の読み書き（0.1 は読み込みと書き出しを持つ）。
-2. E6：T1〜T4 の文面（2.3 → 3 の `toSpdx3` の型を決めてから）。
-3. 第2段の準備：断片の意味論の定義（I2）、空白ノードの置換の扱い（I3）。
+1. 利用者の判断待ち：tag-value の文面（`readLines_writeLines`）、T1〜T4・T6 の文面、Q1〜Q5（`docs/p1/stage1.md` §5・§6）。
+2. 文面が承認されたら：tag-value の証明（字句の層 `lexLines_renderLines` から。文字列の補題が要る）。
+3. E3：`structural`・`rule`・`NoInformation`・`norm23`・`KnownValues` の中身（対応表 §1〜§7）。モデルに `artifactOfs` を加える。0.1 との要素レベルの差分テスト（E8）と一緒に進める。
+4. E4：`toSpdx2`（P0 の `project` を要素レベルに広げ、JSON のモデルに書く）。ハッシュの ID の衝突時の接尾辞は、三つ組の順序に依らない規則にする（T6）。
+5. 第2段の準備：断片の意味論の定義（I2）、空白ノードの置換の扱い（I3）。

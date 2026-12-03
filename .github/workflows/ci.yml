@@ -14,6 +14,12 @@ jobs:
       # (exit 139); --fresh replays every declaration, Lean core included.
       - run: lake env leanchecker --fresh Bomsmith
         working-directory: formal
+      # The tag-value statement under review, tested on random documents.
+      - run: lake exe oracle spdx2-tv-fuzz 20000 1
+        working-directory: formal
+      # The statements under review still type-check.
+      - run: lake env lean Drafts/TagValue.lean && lake env lean Drafts/Stage1.lean
+        working-directory: formal
   generated:
     runs-on: ubuntu-24.04
     steps:

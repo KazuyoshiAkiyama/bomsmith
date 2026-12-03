@@ -11,3 +11,4 @@ import Bomsmith.Mapping.Enums
 import Bomsmith.Json.Value
 import Bomsmith.Spdx2.Json
 import Bomsmith.Proofs.Spdx2Json
+import Bomsmith.Spdx2.TagValue
