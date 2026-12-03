@@ -29,3 +29,10 @@
 
 1. **PATCH_APPLIED は往復しない**：対応表（と SPDX「Using SPDX」の移行の表）は PATCH_FOR と PATCH_APPLIED をどちらも `patchedBy`（`from` と `to` を入れ替え）にする。SPDX 3 の側で区別できないため、読み戻すと PATCH_FOR になる（0.1 も同じ）。このままでは T3 が PATCH_APPLIED を含む文書で成り立たない。案：(a) 2.3 → 3 で PATCH_APPLIED にロス（`spdx2-to-spdx3/relationship-type`。annotate なら元の種類を注釈に残す）を宣言し、T3 はロスを除いた等しさで成り立たせる、(b) T3 の前提 `WellFormed2` から PATCH_APPLIED を除く。推奨は (a)（情報が落ちることを利用者に見せられ、定理も弱めずに済む）。**決定：(a)**。
 2. **ハッシュのアルゴリズムの表が対応表に無い**：`checksums` の `algorithm`（SPDX 2.3 の `SHA1` など）と SPDX 3 の `HashAlgorithm`（`sha1` など）の対応は、0.1 の `maps.rs` の `HASHES` にだけあり、`docs/mapping/spdx2-spdx3.md` に無い。E0 の原則（表に無い規則は書けない）に従い、対応表に表を加える案を出した。**決定：0.1 の表をそのまま加える**。なお、報告では「19行」としたが、0.1 の `HASHES` は17行（SPDX 2.3 の 7.10 の17のアルゴリズムすべて）で、加えたのも17行。数え間違いだった。
+
+## 4. E1：SPDX 2.3 の要素モデルと JSON
+
+- モデル：`formal/Bomsmith/Spdx2/Json.lean`。SPDX 2.3 の JSON の直列化をそのまま持つ（文書、パッケージ、ファイル、スニペット、関係、注釈、外部参照、抽出したライセンスなど。項目は 0.1 の `model.rs` と同じ）。列挙とライセンス式は書かれた文字列のまま持ち、解釈は対応（`Mapping/`）が行う。モデルの知らない項目は、0.1 と同じく読み込みで無視する。
+- JSON の値：`formal/Bomsmith/Json/Value.lean`。オブジェクトを連想リストで持つ自前の値（`JV`）。テキストとの変換は `Lean.Json` を通し、検証しない境界とする（P0 の N-Triples の読み込みと同じ扱い）。
+- 定理の文面（レビュー待ち）：`formal/Drafts/Spdx2Json.lean` の `Doc.read_write`（`Doc.read d.write = .ok d`。書いた値を読むと同じ文書に戻る）。前提は無い。
+- 実データでの確認：`lake exe oracle spdx2-json FILE…`。公式の例（spdx-examples の SPDX 2.2・2.3 の18件）と 0.1 の試験の入力3件の計21件で、読んで書いて読み直すと同じ文書になった（値のまま、テキストを経由しても）。無視した項目は無かった（空の `externalDocumentRefs` が書き出しで省かれるだけ）。

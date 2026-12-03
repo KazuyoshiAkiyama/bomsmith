@@ -111,6 +111,40 @@ def tablesCmd : IO UInt32 := do
     IO.println s!"hash\t{ctorName a}\t{localName a.toSpdx3.iri}"
   return 0
 
+open Bomsmith.Json Bomsmith.Spdx2.Json in
+/-- `oracle spdx2-json FILE…`: read SPDX 2.3 JSON, write it and read it back,
+directly and through text (P1 E1). Reports the keys the model ignores. -/
+def spdx2JsonCmd (paths : List String) : IO UInt32 := do
+  let mut bad := 0
+  for path in paths do
+    let text ← IO.FS.readFile path
+    match Lean.Json.parse text >>= ofLean >>= fun v => (Doc.read v).map (v, ·) with
+    | .error e => IO.println s!"{path}\tERROR\t{e}"; bad := bad + 1
+    | .ok (v, d) =>
+      let direct := Doc.read d.write
+      let viaText := Lean.Json.parse (toLean d.write).compress >>= ofLean >>= Doc.read
+      let keys (j : JV) : List String := match j with
+        | .obj kvs => kvs.map (·.1) | _ => []
+      let known := keys d.write
+      let elemKeys (k : String) (w : JV → List String) : List String :=
+        match v with
+        | .obj o => match o.find? (·.1 == k) with
+          | some (_, .arr xs) => xs.flatMap w
+          | _ => []
+        | _ => []
+      let ignoredTop := (keys v).filter (!known.contains ·)
+      let pk := d.packages.flatMap (keys ∘ Package.write)
+      let fk := d.files.flatMap (keys ∘ File.write)
+      let ignoredPkg := (elemKeys "packages" keys).filter (!pk.contains ·)
+      let ignoredFile := (elemKeys "files" keys).filter (!fk.contains ·)
+      let same (r : Except String Doc) : Bool := match r with
+        | .ok d' => d' == d
+        | .error _ => false
+      let ok := same direct && same viaText
+      unless ok do bad := bad + 1
+      IO.println s!"{path}\t{if ok then "OK" else "MISMATCH"}\tpackages={d.packages.length}\tfiles={d.files.length}\trelationships={d.relationships.length}\tignored={ignoredTop.eraseDups}\tpackageIgnored={ignoredPkg.eraseDups}\tfileIgnored={ignoredFile.eraseDups}"
+  return if bad == 0 then 0 else 1
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["decode", path] => decodeCmd path
@@ -118,4 +152,5 @@ def main (args : List String) : IO UInt32 := do
   | ["read-jsonld", ctx, path] => readJsonLdCmd ctx path false
   | ["read-jsonld", ctx, path, "--nt"] => readJsonLdCmd ctx path true
   | ["tables"] => tablesCmd
+  | "spdx2-json" :: paths => spdx2JsonCmd paths
   | _ => IO.eprintln "usage: oracle decode|project FILE.nt"; return 2

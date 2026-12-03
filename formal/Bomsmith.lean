@@ -8,3 +8,5 @@ import Bomsmith.Proofs.Project
 import Bomsmith.Spdx3.JsonLd
 import Bomsmith.Mapping.Relationship
 import Bomsmith.Mapping.Enums
+import Bomsmith.Json.Value
+import Bomsmith.Spdx2.Json
