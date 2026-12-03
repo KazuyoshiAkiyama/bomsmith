@@ -21,3 +21,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo run -p xtask -- gen-lean
       - run: git diff --exit-code formal/Bomsmith/Generated
+  sparql-inventory:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install rdflib==7.6.0
+      - run: cargo run -q -p xtask -- sparql-features > sparql-features.json
+      - run: python3 -I scripts/sparql_inventory.py --compare sparql-features.json

@@ -9,4 +9,10 @@ if [ -f Cargo.toml ]; then
   cargo test --workspace
   cargo run -q -p xtask -- gen-lean
   git diff --exit-code formal/Bomsmith/Generated
+  if python3 -c "import rdflib" 2>/dev/null; then
+    tmp=$(mktemp)
+    cargo run -q -p xtask -- sparql-features > "$tmp"
+    python3 -I scripts/sparql_inventory.py --compare "$tmp"
+    rm -f "$tmp"
+  fi
 fi
