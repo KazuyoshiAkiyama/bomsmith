@@ -48,7 +48,7 @@
 - tag-value は JSON のモデルのすべては持てない。そこで2つを定義した。
   - `tvNorm d`：`d` を書いて読んだときに tag-value が持つもの。`documentDescribes` と `hasFiles` は関係になる（tag-value に項目が無い）。ファイルは書いた順（どのパッケージにも含まれないもの、次に各パッケージのもの）。パッケージの後に書いたファイルごとに `CONTAINS` の関係が加わる（2.3 の 5.2.3）。
   - `tvOk d`：往復が正確になる条件（判定できる）。1行に並べて書く項目（関係の両端と種類、チェックサム、外部参照、他の文書の参照など）が空白を含まない語であること、要素の SPDXID が重ならないこと（注釈は SPDXREF で相手を指す）、`<text>` で書く値が `</text>` を含まないこと、スニペットの範囲がバイトか行のどちらかで参照先がスニペットのファイルであること、`Reviewer` があること、など。
-- 定理の文面（レビュー待ち）：`formal/Drafts/TagValue.lean` の `readLines_writeLines`（`tvOk d = true → readLines (writeLines d) = (tvNorm d, [])`。警告も出ない）と、その字句の半分 `lexLines_renderLines`。
+- 定理の文面（**2026-12-05 に利用者が承認**。`tvNorm`・`tvOk` の定義を含む）：`formal/Drafts/TagValue.lean` の `readLines_writeLines`（`tvOk d = true → readLines (writeLines d) = (tvNorm d, [])`。警告も出ない）と、その字句の半分 `lexLines_renderLines`。
 - 証明の前の確認：
   - 実データ：公式の tag-value の例12件と、JSON の21件（計33件）で `tvOk` が成り立ち、往復が `tvNorm` と一致した（`oracle spdx2-tv`）。
   - 乱数の試験：`oracle spdx2-tv-fuzz`。構文に効く文字（空白、改行、`:`、`<text>`、`</text>`、`#`、`(`、`,` など）を混ぜた文書100万件のうち `tvOk` を満たした 181,046件で、反例は0件。条件を1つ緩める（SPDXID に空白を許す）と反例が出ることも確かめた（20万件で1,552件）。CI でも2万件を回す。
@@ -73,7 +73,7 @@
 - `ArtifactOfProjectName` などのタグと JSON の `artifactOfs`：0.1 は読んでロス（`spdx2-to-spdx3/deprecated-field`）にする。Lean のモデルにはまだ項目が無く、tag-value では「知らないタグ」の警告、JSON では無視になる。E3 でロスを宣言できるように、モデルに項目を加える。
 - 速さ：定義はリストで書いた仕様で、`ownerOf`（ファイルがどのパッケージの後に来るか）はファイル×パッケージ×関係の回数だけ比べる。大きな文書では遅い。速い版と、同じ結果になることの証明は第4段で行う。
 
-## 6. 2.3 → 3 の変換の型と、定理の文面のドラフト（レビュー待ち）
+## 6. 2.3 → 3 の変換の型と、定理の文面のドラフト（2026-12-05 に承認）
 
 `formal/Drafts/Stage1.lean`（ビルドの対象の外。`lake env lean Drafts/Stage1.lean` で型を検査）。
 
@@ -97,9 +97,11 @@
 - **T3 を変えた理由**：当初は「元の文書から宣言したロスを除いたものと等しい」としていた。実際には、ロスは「項目が消える」だけではない。`downloadLocation: NONE` は `NOASSERTION` になって戻り、`PATCH_APPLIED` は `PATCH_FOR` になり、`filesAnalyzed` は戻りで計算し直される（対応表 §8）。そこで、往復で文書がどうなるかを SPDX 2.3 の側だけで書いた関数 `norm23` を置き、「結果は `norm23 d` と等しい」「`norm23` が変えた所にはロスがある」の2つに分けた。tag-value の `tvNorm` と同じ形。弱めてはいない（等しさの相手がはっきりした）。
 - まだ中身の無い定義（`structural`・`rule`・`NoInformation`・`norm23`・`KnownValues`・`toSpdx2`）は、E3・E4 で中身を書いた時点で、もう一度レビューに出す。
 
-### 判断が要る点
+### 判断が要る点（2026-12-05 決定：Q1〜Q5 すべて推奨どおり）
 
-| # | 点 | 案 | 推奨 |
+T1〜T4・T6 の文面も同日に承認された。中身の無い定義（`structural`・`rule`・`NoInformation`・`norm23`・`KnownValues`・`toSpdx2`）は、E3・E4 で中身を書いた時点でもう一度レビューに出す。
+
+| # | 点 | 案 | 推奨（＝決定） |
 | --- | --- | --- | --- |
 | Q1 | T1・T2 の形 | (a) 変換を「項目ごとの規則の和」として定義する（T1 は定義から成り立ち、T2 は「黙って落とさない」が中身）、(b) 対応表を関係として別に書き、関数がそれを満たすことを証明する（同じ対応を2回書くことになる） | (a) |
 | Q2 | T3 の形 | `norm23` を使う上の形でよいか | よい（上の理由） |
