@@ -6,17 +6,18 @@
 
 - 利用者の指示（2026-12-03）：P0 を W0 → W2 → W3 → W5 → W5b → W4・W6 → W7 → W9 の順で進める。判断が要る分岐は選択肢として報告に残し、進められる部分は先に進める。
 - 成果物はバンドルで利用者の手元のリポジトリに取り込む（GitHub には上げていない）。
-- コミットの末尾：`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` と `Claude-Session: https://claude.ai/code/session_01VBWQgM46AgtqooFwEu6zhD`。
+- コミットの末尾：`Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`（2026-12-03 のモデルの切り替えより後。それより前は Opus 5.5）と `Claude-Session: https://claude.ai/code/session_01VBWQgM46AgtqooFwEu6zhD`。
 
 ## 環境メモ
 
 - Lean は elan で入れる（`~/.elan/bin`）。版は `formal/lean-toolchain`（v4.36.0）、Batteries は v4.36.0（`lake-manifest.json` で固定）。
-- `leanchecker` は既定の方式だとこの環境で落ちる（終了コード 139）。`--fresh` なら通る（約2分。Lean 本体の宣言も検査し直すため）。
+- `leanchecker` は既定の方式だとこの環境で落ちる（終了コード 139）。`--fresh` なら通る（約4分。Lean 本体の宣言も検査し直すため）。
 
 ## 進捗
 
 | 日付 | 内容 |
 | --- | --- |
+| 2026-12-05 | P1 E1：tag-value の往復 `readLines_writeLines` を証明した（`formal/Bomsmith/Proofs/TagValue/`、8ファイル・約2,700行。構成は `docs/p1/stage1.md` §5）。承認された文面と定義は変えていない。`Drafts/TagValue.lean` は削除し、CI の検査からも外した。`lake build --wfail`・`lake test`（公理の検査に追加）・`leanchecker --fresh`・乱数の試験2万件が通る。`tvOk` の条件はすべて証明で使った |
 | 2026-12-05 | 利用者の承認：Q1〜Q5 は推奨どおり（T1・T2 は「項目ごとの規則の和」の定義、T3 は `norm23` の形、相手のいない注釈は警告して読まない、他の文書のチェックサムが無いときは参照を書いてロスを宣言し I4 のその部分は条件付き、テキストを行に分ける部分は検証しない境界）。T1〜T4・T6 の文面と、`readLines_writeLines` の文面（`tvNorm`・`tvOk` を含む）も承認 |
 | 2026-12-03 | P1 第1段：2.3 → 3 の変換の型を決め、T1〜T4・T6 の文面のドラフトを `formal/Drafts/Stage1.lean` に置いた（レビュー待ち。`docs/p1/stage1.md` §6）。変換は「項目ごとの規則の和＋構造の三つ組」、T3 は `norm23`（往復で文書がどうなるかを 2.3 の側だけで書いた関数）との等しさに変えた。判断待ち Q1〜Q5 |
 | 2026-12-03 | P1 E1：tag-value の読み書き（`Spdx2/TagValue.lean`）。字句の層（`Tag: value` の行、`<text>`）と文書の層。`tvNorm`（tag-value が持てる形）と `tvOk`（往復が正確になる条件）を定義し、文面 `readLines_writeLines` を `formal/Drafts/TagValue.lean` に置いた（レビュー待ち）。実データ33件、乱数の文書100万件（`tvOk` は 181,046件）で反例なし。0.1 との差分テスト（`scripts/tv_difftest.py`）は、読み込み12件・0.1 が書いた tag-value の読み込み21件が一致、書き出しは21件のうち20件が一致（残りは CR の扱いの意図した違い）。0.1 との違いは `docs/p1/stage1.md` §5 |
@@ -38,8 +39,6 @@
 
 ## 次にやること
 
-1. 利用者の判断待ち：tag-value の文面（`readLines_writeLines`）、T1〜T4・T6 の文面、Q1〜Q5（`docs/p1/stage1.md` §5・§6）。
-2. 文面が承認されたら：tag-value の証明（字句の層 `lexLines_renderLines` から。文字列の補題が要る）。
-3. E3：`structural`・`rule`・`NoInformation`・`norm23`・`KnownValues` の中身（対応表 §1〜§7）。モデルに `artifactOfs` を加える。0.1 との要素レベルの差分テスト（E8）と一緒に進める。
-4. E4：`toSpdx2`（P0 の `project` を要素レベルに広げ、JSON のモデルに書く）。ハッシュの ID の衝突時の接尾辞は、三つ組の順序に依らない規則にする（T6）。
-5. 第2段の準備：断片の意味論の定義（I2）、空白ノードの置換の扱い（I3）。
+1. E3：`structural`・`rule`・`NoInformation`・`norm23`・`KnownValues` の中身（対応表 §1〜§7）。モデルに `artifactOfs` を加える。0.1 との要素レベルの差分テスト（E8）と一緒に進める。
+2. E4：`toSpdx2`（P0 の `project` を要素レベルに広げ、JSON のモデルに書く）。ハッシュの ID の衝突時の接尾辞は、三つ組の順序に依らない規則にする（T6）。
+3. 第2段の準備：断片の意味論の定義（I2）、空白ノードの置換の扱い（I3）。

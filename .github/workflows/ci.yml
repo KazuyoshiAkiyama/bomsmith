@@ -18,7 +18,7 @@ jobs:
       - run: lake exe oracle spdx2-tv-fuzz 20000 1
         working-directory: formal
       # The statements under review still type-check.
-      - run: lake env lean Drafts/TagValue.lean && lake env lean Drafts/Stage1.lean
+      - run: lake env lean Drafts/Stage1.lean
         working-directory: formal
   generated:
     runs-on: ubuntu-24.04

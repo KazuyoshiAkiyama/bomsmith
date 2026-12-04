@@ -21,6 +21,6 @@ open Bomsmith.Spdx2.Json in
 #assert_standard_axioms Doc.read_write
 
 open Bomsmith.Spdx2.TagValue in
-#assert_standard_axioms lexLines_renderLines
+#assert_standard_axioms lexLines_renderLines readLines_writeLines
 
 def main : IO UInt32 := pure 0

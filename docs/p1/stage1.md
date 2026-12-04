@@ -48,7 +48,15 @@
 - tag-value は JSON のモデルのすべては持てない。そこで2つを定義した。
   - `tvNorm d`：`d` を書いて読んだときに tag-value が持つもの。`documentDescribes` と `hasFiles` は関係になる（tag-value に項目が無い）。ファイルは書いた順（どのパッケージにも含まれないもの、次に各パッケージのもの）。パッケージの後に書いたファイルごとに `CONTAINS` の関係が加わる（2.3 の 5.2.3）。
   - `tvOk d`：往復が正確になる条件（判定できる）。1行に並べて書く項目（関係の両端と種類、チェックサム、外部参照、他の文書の参照など）が空白を含まない語であること、要素の SPDXID が重ならないこと（注釈は SPDXREF で相手を指す）、`<text>` で書く値が `</text>` を含まないこと、スニペットの範囲がバイトか行のどちらかで参照先がスニペットのファイルであること、`Reviewer` があること、など。
-- 定理の文面（**2026-12-05 に利用者が承認**。`tvNorm`・`tvOk` の定義を含む）：`formal/Drafts/TagValue.lean` の `readLines_writeLines`（`tvOk d = true → readLines (writeLines d) = (tvNorm d, [])`。警告も出ない）と、その字句の半分 `lexLines_renderLines`。
+- 定理（文面は **2026-12-05 に利用者が承認**。`tvNorm`・`tvOk` の定義を含む。**2026-12-05 に証明済み**）：`readLines_writeLines`（`tvOk d = true → readLines (writeLines d) = (tvNorm d, [])`。警告も出ない）。`formal/Bomsmith/Proofs/TagValue/RoundTrip.lean`。承認された文面と定義（`Spdx2/TagValue.lean`）は変えていない。公理は `propext`・`Classical.choice`・`Quot.sound` だけ（`lake test`、`leanchecker --fresh`）。
+- 証明の構成（`formal/Bomsmith/Proofs/TagValue/`、約2,700行）：
+  - `Chars.lean`・`Lex.lean`：字句の層。`lexLines_renderLines`（書いた行を読むと、警告なしで元の `Line` の並びに戻る）。
+  - `Fields.lean`：1行に並べて書く値（チェックサム、関係、外部参照、範囲、検証コードなど）が読み戻せること。
+  - `Reads.lean`・`Blocks.lean`：行番号に依らない「読む」の関係と、要素1つ分の行（パッケージ、ファイル、スニペット、ライセンス、注釈、レビュー、関係、ヘッダ）を読んだ後の状態。
+  - `Doc.lean`：`toLines d` は「ヘッダ＋要素の並び」であること、要素の並びを読んだ後の状態（各リストと、パッケージの後のファイルの組）。
+  - `Finish.lean`：`finish` が注釈を相手の要素に配ること。SPDXID が重ならなければ、各要素には自分の注釈だけが戻る。
+  - `RoundTrip.lean`：書くタグがすべて字句の層で読めること、`tvOk` から各条件を取り出すこと、全体の組み立て。
+- 証明で分かったこと：`tvOk` の条件はすべて証明のどこかで使った（余分な条件は無い）。文面と定義に直すところは無かった。
 - 証明の前の確認：
   - 実データ：公式の tag-value の例12件と、JSON の21件（計33件）で `tvOk` が成り立ち、往復が `tvNorm` と一致した（`oracle spdx2-tv`）。
   - 乱数の試験：`oracle spdx2-tv-fuzz`。構文に効く文字（空白、改行、`:`、`<text>`、`</text>`、`#`、`(`、`,` など）を混ぜた文書100万件のうち `tvOk` を満たした 181,046件で、反例は0件。条件を1つ緩める（SPDXID に空白を許す）と反例が出ることも確かめた（20万件で1,552件）。CI でも2万件を回す。
