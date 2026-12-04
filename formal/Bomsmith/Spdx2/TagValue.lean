@@ -18,7 +18,8 @@ Two layers:
 
 Tag-value cannot hold everything the JSON model does: `tvNorm` is what a
 document becomes when written and read back, and `tvOk` are the conditions
-under which that is exact (`Drafts/TagValue.lean`, statement for review).
+under which that is exact (`readLines_writeLines`, proved in
+`Proofs/TagValue/RoundTrip.lean`).
 
 Text is split into lines outside these definitions (`readText`, `writeText`),
 an unverified boundary. The functions work on lists and are meant to be the
