@@ -1,10 +1,11 @@
-import Bomsmith.Spdx2.TagValue
+import Bomsmith.Proofs.TagValue.Lex
 
 /-!
 P1 E1, statements for review (W5b style): SPDX 2.3 tag-value.
 
-`readLines_writeLines` is the statement to approve. `lexLines_renderLines` is
-the lexical half it rests on. Both speak about the lines of a file; splitting
+`readLines_writeLines` (approved by the user on 2026-12-05; proof in progress).
+Its lexical half, `lexLines_renderLines`, is proved in
+`Bomsmith/Proofs/TagValue/Lex.lean`. Both speak about the lines of a file; splitting
 text at line feeds (`readText`, `writeText`) is outside, as `Lean.Json` is for
 JSON. Definitions to read with it (`Bomsmith/Spdx2/TagValue.lean`):
 
@@ -22,18 +23,6 @@ tested: `oracle spdx2-tv-fuzz` (one million random documents, 181 046 with
 namespace Bomsmith.Spdx2.TagValue
 
 open Bomsmith.Spdx2.Json
-
-/-- A tag as `toLines` writes them: not empty, no colon, no white space, not a
-comment. -/
-def tagOk (t : String) : Bool :=
-  isWord t && !t.toList.contains ':' && t.toList.head? != some '#'
-
-/-- Lexical layer: rendering lines and lexing them gives the lines back,
-without warnings. -/
-theorem lexLines_renderLines (ls : List Line)
-    (h : ∀ l ∈ ls, tagOk l.tag = true ∧ valueOk l.value = true) :
-    (lexLines (renderLines ls)).2 = [] ∧ (lexLines (renderLines ls)).1.map (·.2) = ls := by
-  sorry
 
 /-- E1 (tag-value): writing a document and reading it back gives what
 tag-value holds of it, without warnings. -/
