@@ -1,33 +1,33 @@
 # CLAUDE.md
 
-このリポジトリは bomsmith の新しい実装である。SPDX 3 の読み込み、形式間の変換、SHACL による適合性チェックを、Lean 4 で正しさを証明しながら実装する。設計の方針と P0 の作業項目は設計文書「bomsmith 再設計の叩き台（Lean 形式モデル）」にある。
+This repository is the new bomsmith implementation. It reads SPDX 3, converts between formats, and checks SHACL conformance in Lean 4, together with a proof of correctness. The design and the P0 work items are in the design document "bomsmith redesign draft, Lean formal model".
 
-作業を始める前に読むもの：
+Read these before you start:
 
-0. `docs/worklog.md` — 作業記録（直近の状態と次にやること）
-1. `docs/spec.md` — 0.1 から引き継いだ要件（インターフェースの部分は新しい設計で書き直す）
-2. `docs/mapping/` — 形式間の対応表と不変条件（`spdx2-spdx3.md` §10）
-3. `docs/open-questions.md` — 0.1 からの未決事項と決定
-4. `docs/ambiguities.md` — 仕様の曖昧さの台帳
+0. `docs/worklog.md` is the work log. It records the current state and the next task.
+1. `docs/spec.md` holds the requirements carried over from 0.1. The interface part is rewritten in the new design.
+2. `docs/mapping/` holds the mappings between formats and the invariants (`spdx2-spdx3.md` section 10).
+3. `docs/open-questions.md` records the open questions carried over from 0.1, and the decisions.
+4. `docs/ambiguities.md` is the ambiguity ledger.
 
-## 絶対に守ること
+## Rules that always hold
 
-- 仕様書（`docs/spec.md`）を勝手に書き換えない。欠けや矛盾は `docs/open-questions.md` に書く。
-- 機能は、その正しさの証明と一緒に入れる。証明をやめて差分テストだけにはしない。
-- Lean で `sorry` の残る定理を「完成」と呼ばない。完成したモジュールは `lake build --wfail` で通す。
-- `native_decide`・`decide +native`・独自の `axiom` は使わない。主要な定理は `#print axioms` で `propext`・`Classical.choice`・`Quot.sound` だけであることを確かめる（`lake test`）。
-- 定理の文面、仕様（対応表）、公理は、利用者の承認なしに変えない。証明が通らないときに文面を弱めない。
-- Lean で証明できない箇所は SPDX 3 の曖昧さとして `docs/ambiguities.md` に記録し、解釈は証明できる側に寄せる。記録の前に、こちらの定義や文面の誤りでないことを確かめる。
-- SPDX・CycloneDX・SHACL の仕様は原典を参照し、URL と版を残す。標準の原文をリポジトリに転載しない。
-- Rust のライブラリのコードで `unwrap`・`expect`・`panic!` を使わない。`unsafe` は禁止。
+- Do not rewrite the specification (`docs/spec.md`) on your own. Record a gap or a contradiction in `docs/open-questions.md`.
+- Ship a feature together with a proof of its correctness. Do not stop at a differential test.
+- Do not call a Lean theorem that still contains `sorry` finished. A finished module passes `lake build --wfail`.
+- Do not use `native_decide`, `decide +native`, or a custom `axiom`. Check with `#print axioms` that each main theorem depends only on `propext`, `Classical.choice`, and `Quot.sound` (`lake test`).
+- Do not change a theorem statement, the mapping, or an axiom without the user's approval. Do not weaken a statement so that a proof goes through.
+- When Lean cannot prove a claim, record it as an SPDX 3 ambiguity in `docs/ambiguities.md`, and prefer the reading Lean can prove. Before the record, confirm that the failure is not a mistake in our definition or in the theorem statement.
+- Cite the SPDX, CycloneDX, and SHACL specifications from the source, and keep the URL and the version. Do not copy the text of a standard into this repository.
+- Do not use `unwrap`, `expect`, or `panic!` in Rust library code. `unsafe` is forbidden.
 
-## コマンド
+## Commands
 
 ```sh
 cd formal && lake build --wfail && lake test && lake env leanchecker --fresh Bomsmith
-cargo run -p xtask -- gen-lean      # 生成物を作り直す（差分が出たら CI で失敗）
+cargo run -p xtask -- gen-lean      # Regenerate the generated file. CI fails when the diff is not empty.
 ```
 
-## 言語
+## Language
 
-- 文書（`docs/`）は日本語。コード・コメント・コミットメッセージは英語。
+- Documents in `docs/`, code, comments, and commit messages are in English.
