@@ -52,6 +52,9 @@ def jsonReaderLosses (raw : JV) (d : Doc) : List ReportLoss :=
     { pattern := (if u.key == "artifactOfs" then LossKind.deprecatedField else LossKind.unreadInput).pattern,
       loc := .inputPath u.path, detail := (toLean u.value).compress }
 
+def readerDropsTrailingText (value : List Char) (r : ExternalDocumentRef) : Bool :=
+  r.checksum.isNone && (Spdx2.TagValue.words value).length > 2
+
 def tvLineKey (d : Doc) (tag v : String) : String × String :=
   open Spdx2.TagValue in
   let cs := v.toList
@@ -60,7 +63,7 @@ def tvLineKey (d : Doc) (tag v : String) : String × String :=
   | "ExternalDocumentRef" =>
     match externalDocumentRefOf cs with
     | some r =>
-      (tag, if r.checksum.isNone && (words cs).length > 2 then v else externalDocumentRefText r)
+      (tag, if readerDropsTrailingText cs r then v else externalDocumentRefText r)
     | none => (tag, v)
   | "ExternalRef" => (tag, ((externalRefOf cs).map externalRefText).getD v)
   | "Relationship" => (tag, ((relationshipOf cs).map relationshipText).getD v)
@@ -88,7 +91,8 @@ def tvReaderLosses (text : String) (d : Doc) (warnings : List Spdx2.TagValue.War
     let k := tvLineKey d l.tag l.value
     m.insert k (m.getD k 0 + 1)
   let lexed := (Spdx2.TagValue.lexLines lines).1.filter fun (n, _) => !warnings.any (·.1 == n)
-  let (_, dropped) := lexed.foldr (init := (written, ([] : List Nat))) fun (n, l) (left, dropped) =>
+  let fromLastLine := lexed.reverse
+  let (_, dropped) := fromLastLine.foldl (init := (written, ([] : List Nat))) fun (left, dropped) (n, l) =>
     let k := tvLineKey d l.tag l.value
     let c := left.getD k 0
     if c == 0 then (left, n :: dropped) else (left.insert k (c - 1), dropped)
