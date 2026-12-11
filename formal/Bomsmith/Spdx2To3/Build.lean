@@ -410,10 +410,12 @@ def snippetRanges (c : Ctx) (loc : Loc) (owner : String) (ranges : List Range) :
       | none => {}
     match r.startPointer.offset, r.endPointer.offset, r.startPointer.lineNumber, r.endPointer.lineNumber with
     | some b, some e, _, _ =>
-      if seenByte then (seenByte, seenLine, acc ++ note ++ LossKind.snippetRange.emit loc s!"byte {b}-{e}")
+      if b == 0 || e == 0 then (seenByte, seenLine, acc ++ note ++ LossKind.snippetRange.emit loc s!"byte {b}-{e}")
+      else if seenByte then (seenByte, seenLine, acc ++ note ++ LossKind.snippetRange.emit loc s!"byte {b}-{e}")
       else (true, seenLine, acc ++ note ++ { triples := range "byte" P.byteRange b e })
     | _, _, some b, some e =>
-      if seenLine then (seenByte, seenLine, acc ++ note ++ LossKind.snippetRange.emit loc s!"line {b}-{e}")
+      if b == 0 || e == 0 then (seenByte, seenLine, acc ++ note ++ LossKind.snippetRange.emit loc s!"line {b}-{e}")
+      else if seenLine then (seenByte, seenLine, acc ++ note ++ LossKind.snippetRange.emit loc s!"line {b}-{e}")
       else (seenByte, true, acc ++ note ++ { triples := range "line" P.lineRange b e })
     | _, _, _, _ => (seenByte, seenLine, acc ++ note ++ LossKind.snippetRange.emit loc "no offset or line number")
   (ranges.foldl step (false, false, {})).2.2
