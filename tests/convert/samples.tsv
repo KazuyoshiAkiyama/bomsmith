@@ -1,0 +1,7 @@
+yocto-recipe-zlib	tests/regression/files/tests-data/yocto/recipe-zlib.spdx.json
+yocto-zlib	tests/regression/files/tests-data/yocto/zlib.spdx.json
+merge-a	tests/regression/files/tests-data/merge/a.spdx.json
+document-ref-names	tests/regression/inline/crates_bomsmith-fmt-spdx2_tests_spdx2__document_ref_names_survive__L1259.spdx2.json
+demo	tests/regression/inline/crates_bomsmith-fmt-spdx2_tests_spdx2__top__L11.spdx2.json
+cli-convert	tests/regression/inline/crates_bomsmith_tests_cli__convert_cyclonedx__L258.spdx2.json
+cli-policy	tests/regression/inline/crates_bomsmith_tests_cli__convert_with_policy__L156.spdx2.json

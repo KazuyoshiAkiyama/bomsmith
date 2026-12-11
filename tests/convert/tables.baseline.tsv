@@ -1,0 +1,98 @@
+rel	AMENDS	amendedBy	true	-
+rel	ANCESTOR_OF	ancestorOf	false	-
+rel	BUILD_DEPENDENCY_OF	dependsOn	true	build
+rel	BUILD_TOOL_OF	usesTool	true	build
+rel	CONTAINED_BY	contains	true	-
+rel	CONTAINS	contains	false	-
+rel	COPY_OF	copiedTo	true	-
+rel	DATA_FILE_OF	hasDataFile	true	-
+rel	DEPENDENCY_MANIFEST_OF	hasDependencyManifest	true	-
+rel	DEPENDENCY_OF	dependsOn	true	-
+rel	DEPENDS_ON	dependsOn	false	-
+rel	DESCENDANT_OF	descendantOf	false	-
+rel	DESCRIBED_BY	describes	true	-
+rel	DESCRIBES	describes	false	-
+rel	DEV_DEPENDENCY_OF	dependsOn	true	development
+rel	DEV_TOOL_OF	usesTool	true	development
+rel	DISTRIBUTION_ARTIFACT	hasDistributionArtifact	false	-
+rel	DOCUMENTATION_OF	hasDocumentation	true	-
+rel	DYNAMIC_LINK	hasDynamicLink	true	-
+rel	EXAMPLE_OF	hasExample	true	-
+rel	EXPANDED_FROM_ARCHIVE	expandsTo	true	-
+rel	FILE_ADDED	hasAddedFile	true	-
+rel	FILE_DELETED	hasDeletedFile	true	-
+rel	FILE_MODIFIED	modifiedBy	false	-
+rel	GENERATED_FROM	generates	true	-
+rel	GENERATES	generates	false	-
+rel	HAS_PREREQUISITE	hasPrerequisite	false	-
+rel	METAFILE_OF	hasMetadata	true	-
+rel	OPTIONAL_COMPONENT_OF	hasOptionalComponent	true	-
+rel	OPTIONAL_DEPENDENCY_OF	hasOptionalDependency	true	-
+rel	OTHER	other	false	-
+rel	PACKAGE_OF	packagedBy	true	-
+rel	PATCH_FOR	patchedBy	true	-
+rel	PATCH_APPLIED	patchedBy	true	-
+rel	PREREQUISITE_FOR	hasPrerequisite	true	-
+rel	PROVIDED_DEPENDENCY_OF	hasProvidedDependency	true	-
+rel	REQUIREMENT_DESCRIPTION_FOR	hasRequirement	true	-
+rel	RUNTIME_DEPENDENCY_OF	dependsOn	true	runtime
+rel	SPECIFICATION_FOR	hasSpecification	true	-
+rel	STATIC_LINK	hasStaticLink	false	-
+rel	TEST_CASE_OF	hasTestCase	true	-
+rel	TEST_DEPENDENCY_OF	dependsOn	true	test
+rel	TEST_OF	hasTest	true	-
+rel	TEST_TOOL_OF	usesTool	true	test
+rel	VARIANT_OF	hasVariant	true	-
+purpose	APPLICATION	application
+purpose	FRAMEWORK	framework
+purpose	LIBRARY	library
+purpose	CONTAINER	container
+purpose	OPERATING-SYSTEM	operatingSystem
+purpose	DEVICE	device
+purpose	FIRMWARE	firmware
+purpose	SOURCE	source
+purpose	ARCHIVE	archive
+purpose	FILE	file
+purpose	INSTALL	install
+purpose	OTHER	other
+ref	purl	PACKAGE-MANAGER	identifier	packageUrl
+ref	cpe22Type	SECURITY	identifier	cpe22
+ref	cpe23Type	SECURITY	identifier	cpe23
+ref	swid	SECURITY	identifier	swid
+ref	gitoid	PERSISTENT-ID	content	gitoid
+ref	swh	PERSISTENT-ID	content	swhid
+ref	advisory	SECURITY	reference	securityAdvisory
+ref	fix	SECURITY	reference	securityFix
+ref	url	SECURITY	reference	securityOther
+ref	maven-central	PACKAGE-MANAGER	reference	mavenCentral
+ref	npm	PACKAGE-MANAGER	reference	npm
+ref	nuget	PACKAGE-MANAGER	reference	nuget
+ref	bower	PACKAGE-MANAGER	reference	bower
+file	SOURCE	purpose	source
+file	BINARY	content	application/octet-stream
+file	ARCHIVE	purpose	archive
+file	APPLICATION	purpose	application
+file	AUDIO	content	audio/*
+file	IMAGE	content	image/*
+file	TEXT	content	text/plain
+file	VIDEO	content	video/*
+file	DOCUMENTATION	purpose	documentation
+file	SPDX	content	text/spdx
+file	OTHER	purpose	other
+hash	ADLER32	adler32
+hash	BLAKE2b-256	blake2b256
+hash	BLAKE2b-384	blake2b384
+hash	BLAKE2b-512	blake2b512
+hash	BLAKE3	blake3
+hash	MD2	md2
+hash	MD4	md4
+hash	MD5	md5
+hash	MD6	md6
+hash	SHA1	sha1
+hash	SHA224	sha224
+hash	SHA256	sha256
+hash	SHA3-256	sha3_256
+hash	SHA3-384	sha3_384
+hash	SHA3-512	sha3_512
+hash	SHA384	sha384
+hash	SHA512	sha512
