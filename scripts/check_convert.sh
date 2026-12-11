@@ -12,7 +12,7 @@ expected_samples=7
 (cd formal && lake build oracle >/dev/null)
 oracle=$PWD/formal/.lake/build/bin/oracle
 validate() {
-	cargo run -q ${CARGO_FLAGS:-} -p xtask -- validate-spdx3 "$@"
+	cargo run -q ${CARGO_FLAGS:+"$CARGO_FLAGS"} -p xtask -- validate-spdx3 "$@"
 }
 
 rm -rf "$work"
@@ -23,11 +23,10 @@ if [ "$count" -ne "$expected_samples" ]; then
 	echo "expected $expected_samples samples, $samples lists $count" >&2
 	exit 1
 fi
-inputs=$(cut -f2 "$samples")
 
 "$oracle" tables | cmp - tests/convert/tables.baseline.tsv
-"$oracle" spdx2-json $inputs >"$work/spdx2-json.txt"
-"$oracle" spdx2-tv json $inputs >"$work/spdx2-tv.txt"
+cut -f2 "$samples" | xargs "$oracle" spdx2-json >"$work/spdx2-json.txt"
+cut -f2 "$samples" | xargs "$oracle" spdx2-tv json >"$work/spdx2-tv.txt"
 [ "$(grep -c '	OK	' "$work/spdx2-json.txt")" -eq "$expected_samples" ]
 [ "$(grep -c '	tvOk=true	roundtrip=true	text=true	' "$work/spdx2-tv.txt")" -eq "$expected_samples" ]
 "$oracle" spdx2-tv-fuzz 20000 1 >/dev/null
@@ -53,9 +52,13 @@ echo "C8 ok: $converted written documents read back as the converted triples"
 convert json tests/convert/full.spdx.json "$work/full"
 convert json tests/convert/lossy.spdx.json "$work/lossy"
 convert tv tests/convert/lossy.spdx "$work/lossy-tv"
+convert json tests/convert/nolicense.spdx.json "$work/nolicense"
 
-valid=$(while IFS='	' read -r name _; do printf '%s ' "$work/$name.nt" "$work/$name-tv.nt"; done <"$samples")
-validate $valid "$work/full.nt" >"$work/validate.txt" || {
+set --
+while IFS='	' read -r name _; do
+	set -- "$@" "$work/$name.nt" "$work/$name-tv.nt"
+done <"$samples"
+validate "$@" "$work/full.nt" >"$work/validate.txt" || {
 	grep '	violation	' "$work/validate.txt" >&2
 	exit 1
 }
@@ -67,6 +70,7 @@ echo "C7 note: the malformed fixture gives $(grep -c '	violation	' "$work/valida
 
 python3 scripts/check_convert.py losses "$work/lossy.report.json" tests/convert/lossy.losses.tsv
 python3 scripts/check_convert.py losses "$work/lossy-tv.report.json" tests/convert/lossy.spdx.losses.tsv
+python3 scripts/check_convert.py losses "$work/nolicense.report.json" tests/convert/nolicense.losses.tsv
 echo "C9 ok"
 
 python3 scripts/check_convert.py expect tests/convert/full.spdx.json "$work/full.json" "$work/full.report.json" tests/convert/full.expect.tsv

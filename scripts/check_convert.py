@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks C9 and C10 of docs/p1/e3-contract.md for the SPDX 2.3 to SPDX 3.0.1 conversion.
 
-  losses REPORT.json EXPECTED.tsv             C9: the (pattern, location) pairs of the report
+  losses REPORT.json EXPECTED.tsv             C9: the losses of the report, each with its count and detail
   expect INPUT.spdx.json OUTPUT.json REPORT.json EXPECT.tsv
                                               C10: every row holds, and every input field has a row
   predict OUTPUT.json                         C10: recompute the minted IRIs of the output
@@ -13,6 +13,7 @@ Each subcommand exits 0 or 1.
 import argparse
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 
 TERMS = "https://spdx.org/rdf/3.0.1/terms/"
@@ -56,6 +57,8 @@ def location_string(loc):
         return f"input-path:{loc['path']}"
     if kind == "input-line":
         return f"input-line:{loc['line']}"
+    if kind == "input":
+        return "input"
     if kind == "structure":
         return "structure"
     raise Failed(f"report has a location of unknown kind: {loc!r}")
@@ -64,7 +67,7 @@ def location_string(loc):
 def report_losses(report):
     if not isinstance(report, dict) or not isinstance(report.get("losses"), list):
         raise Failed("the report has no `losses` list")
-    return [(l["pattern"], location_string(l["location"])) for l in report["losses"]]
+    return [(l["pattern"], location_string(l["location"]), l["detail"]) for l in report["losses"]]
 
 
 def input_locations(doc):
@@ -87,21 +90,19 @@ def input_locations(doc):
 
 
 def cmd_losses(args):
-    got = set(report_losses(load_json(args.report)))
+    got = Counter(report_losses(load_json(args.report)))
     rows = load_tsv(args.expected)
-    bad = [r for r in rows if len(r) != 2]
+    bad = [r for r in rows if len(r) != 3]
     if bad:
-        raise Failed(f"{args.expected}: rows without exactly 2 columns: {bad[:3]}")
-    want = {(p, l) for p, l in rows}
-    extra, missing = sorted(got - want), sorted(want - got)
-    for p, l in extra:
-        print(f"only in the report: {p}\t{l}")
-    for p, l in missing:
-        print(f"only in {args.expected}: {p}\t{l}")
-    print(f"{len(got)} pairs in the report, {len(want)} in the expected file")
+        raise Failed(f"{args.expected}: rows without exactly 3 columns: {bad[:3]}")
+    want = Counter(tuple(r) for r in rows)
+    extra, missing = sorted((got - want).elements()), sorted((want - got).elements())
+    for row in extra:
+        print("only in the report: " + "\t".join(row))
+    for row in missing:
+        print(f"only in {args.expected}: " + "\t".join(row))
+    print(f"{sum(got.values())} losses in the report, {sum(want.values())} in the expected file")
     return not extra and not missing
-
-
 
 
 class Graph:
@@ -257,7 +258,7 @@ def check_row(g, losses, row):
 def cmd_expect(args):
     doc = load_json(args.input)
     g = Graph(load_json(args.output))
-    losses = set(report_losses(load_json(args.report)))
+    losses = {(pattern, location) for pattern, location, _ in report_losses(load_json(args.report))}
     rows = load_tsv(args.expect)
     bad = [r for r in rows if len(r) < 2]
     if bad:
