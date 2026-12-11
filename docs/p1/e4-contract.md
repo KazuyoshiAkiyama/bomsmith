@@ -216,3 +216,15 @@ The author of the third change of the rules took each repair of the guard `sealD
 | A document whose IRI is `#SPDXRef-DOCUMENT` has the namespace `#`. The conversion writes the namespace `https://spdx.org/spdxdocs/bomsmith-document` and lists it as synthesized. The report holds no `invalid-output`. | `oracle convert spdx3` on such a document | None. The namespace of a document is a rule of the P0 projection (D2). B30 of `docs/open-questions.md` records the case. |
 
 `scripts/test_convert_back.py` holds one test for each of the first three rows. The test builds the input and requires a report with no `invalid-output`. `scripts/check_back.sh` runs the file. The planted failure of each test is the conversion at the commit before its fix.
+
+## 15. The amendment after the generator wrote more spellings
+
+The generator of `oracle roundtrip-fuzz` writes more spellings since section 13, so each seed gives other documents than before. Seed 2 then gave one document with an undeclared difference. The finding was rerun in this tree at commit `2d36c0e`.
+
+| Finding | Evidence | Change |
+| --- | --- | --- |
+| The input holds a relationship of type `PATCH_FOR` with no comment and a relationship of type `PATCH_APPLIED` with a comment, both with the same two ends. The conversion to SPDX 3 writes both as one `patchedBy` relationship with the comment, and `A` holds `relationship-type` at the `PATCH_APPLIED` relationship. The conversion back writes one `PATCH_FOR` relationship with the comment. The comparison reported the `PATCH_FOR` relationship of the input as not in the result. | `oracle roundtrip-fuzz 2000 2` prints `undeclared=1` and the kind `input-only`, `relationship`, `PATCH_FOR`. `oracle roundtrip` on the two relationships alone prints `undeclared=1` | Section 4 accepts the case, as stated below. The result keeps the two ends and the type of the relationship, and the loss of `A` says where the comment comes from. |
+
+The fourth bullet of section 4 gains one sentence. For a relationship of `d` that has no comment and no equal in `e`, it is enough that `e` holds a relationship with the same two ends, in the same order, the same type, and a comment, and that `A` holds a loss at a relationship of `d` with the same two ends, in either order. A relationship of `d` with a comment gets no such rule. Its comment must come back, or `A` must hold a loss at its location.
+
+`scripts/test_roundtrip_compare.py` holds the case and three controls that the comparison must still report: the same documents when `A` holds no loss at those ends, a result whose relationship has another type, and an input relationship with a comment that the result does not hold.
