@@ -1,94 +1,94 @@
-# SPDX 3.0.1 ⇔ CSAF 2.0（VEX）の対応
+# Mapping between SPDX 3.0.1 and CSAF 2.0 (VEX)
 
-CSAF 2.0（OASIS 標準、2022-11）の JSON と、SPDX 3.0.1 の Security プロファイルの対応。実装は `crates/bomsmith-fmt-csaf`、判断は ADR 0008。参照した原典：CSAF 2.0 の仕様と JSON Schema（https://github.com/oasis-tcs/csaf 、コミット c8047c8、`csaf_2.0/prose/csaf-v2-editor-draft.md`・`csaf_2.0/json_schema/csaf_json_schema.json`）。章番号はその仕様のもの。要レビュー（open-questions B24）。
+Correspondence between CSAF 2.0 JSON (OASIS standard, 2022-11) and the SPDX 3.0.1 Security profile. The implementation is `crates/bomsmith-fmt-csaf`. The decision is ADR 0008. Sources. The CSAF 2.0 specification and JSON Schema (https://github.com/oasis-tcs/csaf, commit c8047c8, `csaf_2.0/prose/csaf-v2-editor-draft.md` and `csaf_2.0/json_schema/csaf_json_schema.json`). Section numbers are those of that specification. Needs review (open-questions B24).
 
-## 1. 文書
+## 1. Document
 
 | CSAF | SPDX 3.0.1 |
 | --- | --- |
-| `document` 全体 | `SpdxDocument` の拡張項目 `bomsmith:csaf:document`（JSON のまま。書き出しはこれを使い、`category` を `csaf_vex`、`csaf_version` を `2.0` にする） |
+| The whole `document` | An extension property of `SpdxDocument`, `bomsmith:csaf:document` (kept as JSON). Writing uses this value, sets `category` to `csaf_vex`, and sets `csaf_version` to `2.0`. |
 | `document.title` | `SpdxDocument.name` |
-| `document.publisher.name` | 作成情報の `createdBy`（Organization） |
-| `document.tracking.generator.engine` | 作成情報の `createdUsing`（Tool、名前と版） |
-| `document.tracking.current_release_date` | 作成情報の `created`（無ければ `initial_release_date`） |
-| 要素の IRI | `<publisher.namespace>/csaf/<tracking.id のファイル名（5.1）>#…`（`document`・`product-<ID>`・`vulnerability-<CVE>`・`statement-<n>-<リスト>-<ID>` など）。名前空間か ID が無ければ `urn:bomsmith:csaf:<ハッシュ>#` |
-| `product_tree.product_groups` | 文書の拡張項目 `bomsmith:csaf:product_groups`（読み込みでは各項目の `group_ids` を製品 ID に展開する） |
+| `document.publisher.name` | `createdBy` in the creation information (an Organization) |
+| `document.tracking.generator.engine` | `createdUsing` in the creation information (a Tool, name and version) |
+| `document.tracking.current_release_date` | `created` in the creation information. If it is absent, use `initial_release_date`. |
+| Element IRIs | `<publisher.namespace>/csaf/<file name of tracking.id (5.1)>#…` (`document`, `product-<ID>`, `vulnerability-<CVE>`, `statement-<n>-<list>-<ID>`, and similar). If the namespace or the id is absent, `urn:bomsmith:csaf:<hash>#`. |
+| `product_tree.product_groups` | A document extension property, `bomsmith:csaf:product_groups`. On read, each entry's `group_ids` are expanded to product ids. |
 
-SPDX 3 から書くとき（CSAF から読んだのでない文書）：`publisher` は作成者の名前と文書 IRI の `#` より前（`category` は `other`）、`title` は文書の名前、`tracking` は ID `BOMSMITH-<文書 IRI からの UUID>`・状態 `final`・版 `1`・日時は作成日時・改訂履歴1件。
+When writing from SPDX 3 a document that was not read from CSAF, `publisher` is the creator's name and the document IRI up to but not including `#` (`category` is `other`). `title` is the document name. `tracking` uses id `BOMSMITH-<UUID from the document IRI>`, status `final`, version `1`, the creation time as the dates, and one revision-history entry.
 
-## 2. 製品の木
+## 2. Product tree
 
 | CSAF | SPDX 3.0.1 |
 | --- | --- |
-| `branches[]`・`full_product_names[]` の `full_product_name` | `software_Package`（IRI は製品 ID から） |
-| 枝 `vendor` の名前 | `suppliedBy`（Organization） |
-| 枝 `product_name` の名前 | `name`（枝が無ければ purl の名前、それも無ければ `full_product_name.name`） |
-| 枝 `product_version` の名前 | `software_packageVersion`（枝が無ければ purl の版） |
-| 枝 `product_version_range` | 拡張項目 `bomsmith:csaf:product_version_range` |
-| その他の枝（`architecture` など） | 拡張項目 `bomsmith:csaf:branch:<カテゴリ>`（書き戻さない） |
-| `full_product_name.name`（`name` と違うとき） | 拡張項目 `bomsmith:csaf:full_product_name` |
-| `product_id` | 拡張項目 `bomsmith:csaf:product_id`（書き出しで、重ならなければ同じ ID を使う。それ以外は `CSAFPID-NNNN`） |
+| `full_product_name` of `branches[]` and of `full_product_names[]` | `software_Package` (the IRI comes from the product id) |
+| Name of a `vendor` branch | `suppliedBy` (an Organization) |
+| Name of a `product_name` branch | `name`. If there is no such branch, the purl name. If that is also absent, `full_product_name.name`. |
+| Name of a `product_version` branch | `software_packageVersion`. If there is no such branch, the purl version. |
+| A `product_version_range` branch | Extension property `bomsmith:csaf:product_version_range` |
+| Other branches, such as `architecture` | Extension property `bomsmith:csaf:branch:<category>`. These are not written back. |
+| `full_product_name.name`, when it differs from `name` | Extension property `bomsmith:csaf:full_product_name` |
+| `product_id` | Extension property `bomsmith:csaf:product_id`. On write, reuse the same id when it does not collide. Otherwise use `CSAFPID-NNNN`. |
 | `product_identification_helper.purl` | `software_packageUrl` |
-| `…cpe` | `externalIdentifier`（`cpe:2.3:` で始まれば cpe23、それ以外は cpe22） |
-| `…hashes[]` | `verifiedUsing` の `Hash`（`comment` はファイル名）。アルゴリズムは OpenSSL の名前（`sha256`・`sha3-256` など）と SPDX 3 の値を対応させ、対応の無いものは拡張項目 |
-| その他の識別の手がかり（`sbom_urls`・`serial_numbers` など） | 拡張項目 `bomsmith:csaf:helper`（JSON） |
-| `relationships[]`（X の `category` Y、製品 ID Z） | Z は「Y の中の X」：Z を名指す文は `to`＝Y、`security_assessedElement`＝X。Z の ID は X の拡張項目 `bomsmith:csaf:relationship_id`、`default_component_of` 以外のカテゴリは `bomsmith:csaf:relationship` に残す |
+| `…cpe` | `externalIdentifier` (`cpe23` when it starts with `cpe:2.3:`, otherwise `cpe22`) |
+| `…hashes[]` | A `Hash` in `verifiedUsing` (`comment` is the file name). Map OpenSSL algorithm names (`sha256`, `sha3-256`, and similar) to SPDX 3 values. An algorithm with no mapping stays in an extension property. |
+| Other identification helpers, such as `sbom_urls` and `serial_numbers` | Extension property `bomsmith:csaf:helper` (JSON) |
+| `relationships[]` (category Y of X, product id Z) | Z is "X inside Y". A statement that names Z has `to` = Y and `security_assessedElement` = X. Z's id is the extension property `bomsmith:csaf:relationship_id` on X. A category other than `default_component_of` is kept in `bomsmith:csaf:relationship`. |
 
-書き出し：文と点数が名指す製品だけを、供給者 → 製品名 → 版の枝にする（版の無いもの、同じ供給者・名前・版の2つ目以降は `full_product_names`）。`to` と評価対象の組は `relationships` の製品にする。
+On write, only products named by a statement or by a score become branches, in the order supplier, then product name, then version. A product with no version, and every product after the first with the same supplier, name, and version, goes in `full_product_names`. A pair of `to` and the assessed element becomes a product in `relationships`.
 
-## 3. 脆弱性
+## 3. Vulnerability
 
 | CSAF | SPDX 3.0.1 |
 | --- | --- |
-| 脆弱性 | `security_Vulnerability`（`name` は CVE、無ければ最初の `ids`、無ければ `title`） |
-| `cve` | `externalIdentifier`（cve） |
-| `ids[]` | `externalIdentifier`（CVE なら cve、それ以外は securityOther。`system_name` は `issuingAuthority`） |
-| `notes[]` の description・summary | `description`・`summary` |
+| A vulnerability | `security_Vulnerability`. `name` is the CVE, otherwise the first `ids` entry, otherwise `title`. |
+| `cve` | `externalIdentifier` (cve) |
+| `ids[]` | `externalIdentifier` (cve when it is a CVE, otherwise securityOther). `system_name` is `issuingAuthority`. |
+| description and summary in `notes[]` | `description` and `summary` |
 | `release_date` | `security_publishedTime` |
-| `references[]` | `externalRef`（`self` は securityAdvisory、それ以外は securityOther） |
-| 製品を名指す項目（`product_status`・`flags`・`scores`）と impact の `threats` を除いた全体 | 拡張項目 `bomsmith:csaf:vulnerability`（書き出しの土台。残った `threats`・`remediations` の製品 ID は、出力にある製品に絞り、グループは展開する） |
+| `references[]` | `externalRef` (`self` is securityAdvisory, anything else is securityOther) |
+| The vulnerability object, excluding entries that name a product (`product_status`, `flags`, and `scores`) and excluding impact `threats` | Extension property `bomsmith:csaf:vulnerability`. This is the base for writing. Product ids that remain in `threats` and `remediations` are limited to products present in the output, and groups are expanded. |
 
-SPDX 3 から書くとき：`cve`（cve の識別子か CVE 形式の名前）、`ids`（その他の識別子。`system_name` は `issuingAuthority`、無ければ GHSA などの接頭辞から、それも無ければ `Other`）、`notes`（description・summary。どちらも無ければ `spdx3-to-csaf/profile`）、`release_date`、`references`。
+When writing from SPDX 3, emit `cve` (a cve identifier, or a name in CVE form), `ids` (the other identifiers; `system_name` is `issuingAuthority`, otherwise a prefix such as GHSA, otherwise `Other`), `notes` (description and summary; if both are absent, `spdx3-to-csaf/profile`), `release_date`, and `references`.
 
-## 4. 製品の状態
+## 4. Product status
 
-製品の状態のリストの製品ごとに、VEX の関係を1つ作る（`from`＝脆弱性、`to`＝製品）。`security_vexVersion`＝`tracking.version`、`security_publishedTime`＝`initial_release_date`、`security_modifiedTime`＝`current_release_date`。
+For each product in a product-status list, create one VEX relationship (`from` = the vulnerability, `to` = the product). `security_vexVersion` = `tracking.version`. `security_publishedTime` = `initial_release_date`. `security_modifiedTime` = `current_release_date`.
 
-| リスト | SPDX 3.0.1 | 書き出し |
+| List | SPDX 3.0.1 | On write |
 | --- | --- | --- |
-| `known_not_affected` | `security_VexNotAffectedVulnAssessmentRelationship`（doesNotAffect） | `known_not_affected` |
-| `known_affected`・`first_affected`・`last_affected` | `…VexAffected…`（affects） | `known_affected` |
-| `fixed`・`first_fixed`・`recommended` | `…VexFixed…`（fixedIn） | `fixed` |
-| `under_investigation` | `…VexUnderInvestigation…`（underInvestigationFor） | `under_investigation` |
+| `known_not_affected` | `security_VexNotAffectedVulnAssessmentRelationship` (doesNotAffect) | `known_not_affected` |
+| `known_affected`, `first_affected`, and `last_affected` | `…VexAffected…` (affects) | `known_affected` |
+| `fixed`, `first_fixed`, and `recommended` | `…VexFixed…` (fixedIn) | `fixed` |
+| `under_investigation` | `…VexUnderInvestigation…` (underInvestigationFor) | `under_investigation` |
 
-`first_affected`・`last_affected`・`first_fixed`・`recommended` は `security_statusNotes` に「CSAF product status: <リスト>」と残し、書き出しでそのリストに戻す。同じ状態の2つのリストにある製品は1つの関係にする（先のリストが残る）。
-
-| CSAF | SPDX 3.0.1 |
-| --- | --- |
-| `flags[].label`（その製品に当たるもの） | `security_justificationType`（5つの値は OpenVEX と同じ1対1） |
-| `threats[]`（`category`＝impact）の `details`・`date` | `security_impactStatement`・`security_impactStatementTime`（複数は改行で結ぶ） |
-| `remediations[]` の `category`・`details`・`date` | known_affected の製品：`security_actionStatement`＝「<カテゴリ>: <詳細>」（複数は改行）、`security_actionStatementTime` |
-
-書き出し：フラグは justification ごと、impact は文ごと、対処は CSAF から読んだもの（その製品に当たるもの）を優先し、無い製品は action statement の各行を「カテゴリ: 詳細」として分ける（カテゴリが CSAF の値でなければ `mitigation`）。
-
-## 5. 点数と脅威
+`first_affected`, `last_affected`, `first_fixed`, and `recommended` are kept in `security_statusNotes` as `CSAF product status: <list>`, and writing returns the product to that list. A product that appears in two lists of the same status becomes one relationship. The earlier list is the one that remains.
 
 | CSAF | SPDX 3.0.1 |
 | --- | --- |
-| `scores[].cvss_v3` | 製品ごとの `security_CvssV3VulnAssessmentRelationship`（hasAssessmentFor。`security_score`＝`baseScore`、`security_severity`＝`baseSeverity`、`security_vectorString`） |
+| `flags[].label` that applies to that product | `security_justificationType`. The five values are the same one-to-one mapping as OpenVEX. |
+| `details` and `date` of a `threats[]` entry whose `category` is impact | `security_impactStatement` and `security_impactStatementTime`. Several values are joined with newlines. |
+| `category`, `details`, and `date` of `remediations[]` | For a product in known_affected, `security_actionStatement` is `<category>: <details>` (several values use newlines), and `security_actionStatementTime`. |
+
+On write, flags are grouped by justification, and impact statements are grouped by statement. For remediation, prefer what was read from CSAF and applies to that product. For a product that has none, split each line of the action statement into `category: details`. If the category is not a CSAF value, use `mitigation`.
+
+## 5. Scores and threats
+
+| CSAF | SPDX 3.0.1 |
+| --- | --- |
+| `scores[].cvss_v3` | One `security_CvssV3VulnAssessmentRelationship` per product (hasAssessmentFor). `security_score` = `baseScore`, `security_severity` = `baseSeverity`, and `security_vectorString`. |
 | `scores[].cvss_v2` | `security_CvssV2VulnAssessmentRelationship` |
-| （書き出しのみ）`security_ExploitCatalogVulnAssessmentRelationship` | `threats[]`（`category`＝exploit_status、「Listed in the <catalogType> exploit catalog: <locator>」） |
-| CVSS v4・EPSS・SSVC | 対応無し（`spdx3-to-csaf/unsupported`） |
+| `security_ExploitCatalogVulnAssessmentRelationship` (write only) | `threats[]` with `category` = exploit_status, and the text `Listed in the <catalogType> exploit catalog: <locator>`. |
+| CVSS v4, EPSS, and SSVC | No correspondence (`spdx3-to-csaf/unsupported`). |
 
-## 6. 読み込みの診断
+## 6. Read diagnostics
 
-| コード | 内容 |
+| Code | Meaning |
 | --- | --- |
-| `csaf/missing-field` | CSAF Base・VEX プロファイルが必須とする項目が無い（4.1・4.5）、製品に ID が無い、関係の項目が足りない |
-| `csaf/unknown-product` | 製品の木に無い製品 ID |
-| `csaf/duplicate-product-id` | 同じ製品 ID の2つ目以降（最初のものを使う） |
-| `csaf/not-affected-reason`・`csaf/affected-action` | VEX プロファイルで、known_not_affected の製品にフラグも impact の脅威も無い、known_affected の製品に対処が無い |
-| `csaf/invalid-value` | フラグのラベルが CSAF の値でない |
-| `csaf/unsupported-hash` | SPDX 3 に対応の無いハッシュのアルゴリズム（拡張項目に残す、警告） |
-| `csaf/version`・`csaf/unknown-field` | `csaf_version` が 2.0 でない、最上位に CSAF に無い項目（いずれも警告） |
-| `csaf/syntax` | JSON の誤り |
+| `csaf/missing-field` | A field required by the CSAF Base profile or the VEX profile is absent (4.1 and 4.5), a product has no id, or a relationship entry is missing a field. |
+| `csaf/unknown-product` | A product id that is not in the product tree. |
+| `csaf/duplicate-product-id` | A second or later occurrence of the same product id. The first one is used. |
+| `csaf/not-affected-reason` and `csaf/affected-action` | Under the VEX profile, a known_not_affected product has neither a flag nor an impact threat, or a known_affected product has no remediation. |
+| `csaf/invalid-value` | A flag label is not a CSAF value. |
+| `csaf/unsupported-hash` | A hash algorithm with no SPDX 3 correspondence. It is kept in an extension property. This is a warning. |
+| `csaf/version` and `csaf/unknown-field` | `csaf_version` is not 2.0, or a top-level field is not a CSAF field. Both are warnings. |
+| `csaf/syntax` | The JSON is not valid. |
