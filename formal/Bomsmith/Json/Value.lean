@@ -1,10 +1,8 @@
 import Lean.Data.Json
 
 /-!
-P1 E1: a JSON value with objects as association lists, so that reading and
-writing can be proved against each other with list lemmas. Text ↔ value goes
-through `Lean.Json` (`ofLean`, `toLean`), which is not verified: like the
-N-Triples parser of P0, it is a boundary.
+A JSON value with objects as association lists. Text ↔ value goes
+through `Lean.Json` (`ofLean`, `toLean`).
 
 Numbers are integers only; SPDX 2.3 has no other numbers.
 -/
@@ -25,8 +23,6 @@ abbrev Obj := List (String × JV)
 /-- The value of the first field `k` of an object. -/
 def Obj.get? (o : Obj) (k : String) : Option JV := (o.find? (·.1 == k)).map (·.2)
 
-/-! ### Writing: an object is the concatenation of its fields -/
-
 /-- The fields of an object, written one segment per field. -/
 def Obj.cat (ss : List Obj) : Obj := ss.flatten
 
@@ -41,8 +37,6 @@ def wOpt {α} (k : String) (f : α → JV) : Option α → Obj
 def wList {α} (k : String) (f : α → JV) : List α → Obj
   | [] => []
   | xs => [(k, .arr (xs.map f))]
-
-/-! ### Reading -/
 
 abbrev R := Except String
 
@@ -89,8 +83,6 @@ def rReq {α} (o : Obj) (k : String) (f : JV → R α) : R α := reqOf k (o.get?
 def rOpt {α} (o : Obj) (k : String) (f : JV → R α) : R (Option α) := optOf k (o.get? k) f
 
 def rList {α} (o : Obj) (k : String) (f : JV → R α) : R (List α) := listOf k (o.get? k) f
-
-/-! ### The text boundary (not verified) -/
 
 partial def ofLean : Lean.Json → R JV
   | .null => .ok .null

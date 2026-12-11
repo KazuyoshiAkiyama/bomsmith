@@ -1,7 +1,7 @@
 import Bomsmith.Rdf.Nodes
 
 /-!
-W5: the document-level part of an SPDX 2.3 document (SPDX 2.3, clauses 6,
+The document-level part of an SPDX 2.3 document (SPDX 2.3, clauses 6,
 7.2, 8.2, 9.1 and 11.1; https://github.com/spdx/spdx-spec tag `v2.3`).
 Only what the document-level mapping (`docs/mapping/spdx2-spdx3.md` §10)
 decides is modelled: the document, what it describes, the other documents

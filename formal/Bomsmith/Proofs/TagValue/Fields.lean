@@ -2,7 +2,7 @@ import Std.Data.String.ToNat
 import Bomsmith.Proofs.TagValue.Lex
 
 /-!
-P1 E1: the values of tag-value that hold several fields on one line
+The values of tag-value that hold several fields on one line
 (checksums, references, relationships, the verification code, snippet
 ranges) read back as written, under the conditions of `tvOk`.
 -/
@@ -65,8 +65,6 @@ theorem trim_append_ws {w : Chars} {c : Char} (hc : isWs c = true)
       simp only [List.dropWhile, hc, hy]
       rw [← hr]; simp
 
-/-! ### Checksums -/
-
 theorem checksumOf_checksumText (c : Checksum) (h : checksumOk c = true) :
     checksumOf (checksumText c).toList = some c := by
   simp only [checksumOk, Bool.and_eq_true, Bool.not_eq_true'] at h
@@ -82,8 +80,6 @@ theorem checksumOf_checksumText (c : Checksum) (h : checksumOk c = true) :
   simp [trim_of_no_ws haw, t2]
 
 theorem checksumOf_nil : checksumOf [] = none := rfl
-
-/-! ### References to other documents -/
 
 theorem externalDocumentRefOf_text (r : ExternalDocumentRef)
     (h : (isWord r.externalDocumentId && isWord r.spdxDocument && r.checksum.all checksumOk) = true) :
@@ -127,8 +123,6 @@ theorem externalDocumentRefOf_text (r : ExternalDocumentRef)
     simp only [hj, hck]
     simp
 
-/-! ### External references and relationships -/
-
 theorem externalRefOf_text (r : ExternalRef)
     (h : (isWord r.referenceCategory && isWord r.referenceType && isWord r.referenceLocator) = true) :
     externalRefOf (externalRefText r).toList = some { r with comment := none } := by
@@ -159,8 +153,6 @@ theorem relationshipOf_text (r : Relationship)
     words_word hbw hbne]
   simp
 
-/-! ### `FilesAnalyzed` -/
-
 theorem toLower_true : "true".toLower = "true" := by
   apply String.toList_inj.1
   rw [String.toLower, String.toList_map]
@@ -170,8 +162,6 @@ theorem toLower_false : "false".toLower = "false" := by
   apply String.toList_inj.1
   rw [String.toLower, String.toList_map]
   decide
-
-/-! ### Numbers -/
 
 theorem isWs_of_isDigit {c : Char} (h : c.isDigit = true) : isWs c = false := by
   cases hw : isWs c with
@@ -221,8 +211,6 @@ theorem rangeLine_rangeOf (file : String) (r : Range) (h : rangeOk file r = true
   rcases h with ⟨⟨rfl, ⟨a, rfl⟩, rfl⟩, ⟨rfl, ⟨b, rfl⟩, rfl⟩⟩ | ⟨⟨rfl, rfl, ⟨a, rfl⟩⟩, ⟨rfl, rfl, ⟨b, rfl⟩⟩⟩
   · exact ⟨true, s!"{a}:{b}", rfl, by rw [rangeOf_text]; rfl⟩
   · exact ⟨false, s!"{a}:{b}", rfl, by rw [rangeOf_text]; rfl⟩
-
-/-! ### The verification code -/
 
 theorem splitOn_append_cons {c : Char} {a : Chars} (b : Chars) (h : c ∉ a) :
     splitOn c (a ++ c :: b) = a :: splitOn c b := by

@@ -1,7 +1,7 @@
 import Bomsmith.Proofs.TagValue.Finish
 
 /-!
-P1 E1: `readLines_writeLines`. Writing an SPDX 2.3 document as tag-value and
+`readLines_writeLines`. Writing an SPDX 2.3 document as tag-value and
 reading it back gives what tag-value holds of it (`tvNorm`), without warnings,
 for the documents `tvOk` accepts.
 
@@ -12,8 +12,6 @@ The statement speaks about the lines of a file; splitting text at line feeds
 namespace Bomsmith.Spdx2.TagValue
 
 open Bomsmith.Spdx2.Json
-
-/-! ### The tags `toLines` writes -/
 
 /-- Every tag is one the lexer reads back. -/
 def Tags (ls : List Line) : Prop := ∀ l ∈ ls, tagOk l.tag = true
@@ -119,8 +117,6 @@ theorem tags_toLines (d : Doc) : Tags (toLines d) := by
   refine Tags.app ?_ (tags_blocks _)
   unfold headerLines
   tags
-
-/-! ### What `tvOk` gives -/
 
 theorem ne_empty_of_isWord {s : String} (h : isWord s = true) : s ≠ "" := by
   intro e
@@ -252,8 +248,6 @@ theorem blocks_ok (d : Doc) (h : Parts d) : ∀ b ∈ blocks d, b.Ok := by
     · trivial
   · trivial
   · exact hrel r (List.mem_append.2 hr)
-
-/-! ### The round trip -/
 
 theorem ofLines_toLines (d : Doc) (h : Parts d) (ns : List (Nat × Line))
     (hns : ns.map (·.2) = toLines d) : ofLines ns = (tvNorm d, []) := by

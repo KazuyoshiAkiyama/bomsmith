@@ -2,7 +2,7 @@ import Bomsmith.Rdf.Graph
 import Bomsmith.Model.Facts
 
 /-!
-The node view of a graph (task W3): one node per subject with its
+The node view of a graph: one node per subject with its
 predicate–object pairs. `decode` is partial (a triple whose subject is a
 literal has no node); `encode` is total.
 -/

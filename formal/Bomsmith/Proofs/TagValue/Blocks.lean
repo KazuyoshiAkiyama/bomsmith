@@ -1,7 +1,7 @@
 import Bomsmith.Proofs.TagValue.Reads
 
 /-!
-P1 E1: reading the lines `toLines` writes for one element (a package, a file,
+Reading the lines `toLines` writes for one element (a package, a file,
 a snippet, an extracted license, an annotation, a review, a relationship) and
 for the document's own fields gives the element back.
 -/
@@ -9,8 +9,6 @@ for the document's own fields gives the element back.
 namespace Bomsmith.Spdx2.TagValue
 
 open Bomsmith.Spdx2.Json
-
-/-! ### The reader's state while it reads an element -/
 
 def withPkg (st : St) (q : Package) : St := { st with cur := .package q }
 
@@ -37,8 +35,6 @@ local macro "rOpt(" mk:term "," t:term "," x:term "," f:ident "," a:term ")" : t
 local macro "rMany(" mk:term "," t:term "," x:term "," f:ident "," a:term ")" : term =>
   `(reads_manyS (mk := $mk) (a' := $a) $t (fun q => (q |>.$f:ident)) (fun y q => { q with $f:ident := y }) $x
       (fun _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl) rfl rfl)
-
-/-! ### Packages -/
 
 theorem step_FilesAnalyzed (st : St) (q : Package) (b : Bool) (n : Nat) :
     step (withPkg st q) n ⟨"FilesAnalyzed", if b then "true" else "false"⟩ =
@@ -224,8 +220,6 @@ theorem reads_pkgHead (st : St) (p : Package) (h : PkgOk p) :
     |>.app rOpt(withPkg, "ValidUntilDate", p.validUntilDate, validUntilDate, pkgUpTo 24 p)
     ).congr rfl
 
-/-! ### Files -/
-
 theorem step_FileChecksum (st : St) (q : File) (c : Checksum) (n : Nat) (h : checksumOk c = true) :
     step (withFile st q) n ⟨"FileChecksum", checksumText c⟩ =
       withFile st { q with checksums := q.checksums ++ [c] } := by
@@ -287,8 +281,6 @@ theorem reads_fileHead (st : St) (f : File) (h : ∀ c ∈ f.checksums, checksum
     |>.app rMany(withFile, "FileAttributionText", f.attributionTexts, attributionTexts, fileUpTo 10 f)
     |>.app rMany(withFile, "FileDependency", f.fileDependencies, fileDependencies, fileUpTo 11 f)
     ).congr rfl
-
-/-! ### Snippets -/
 
 theorem filterMap_eq_flatMap {α β : Type} (f : α → Option β) (l : List α) :
     l.filterMap f = l.flatMap fun x => (f x).toList := by
@@ -375,8 +367,6 @@ theorem reads_snippetHead (st : St) (s : Snippet)
         snippetUpTo 8 s)
     ).congr rfl
 
-/-! ### Extracted licenses -/
-
 def licenseUpTo (k : Nat) (l : ExtractedLicensingInfo) : ExtractedLicensingInfo :=
   { licenseId := l.licenseId,
     extractedText := if 1 ≤ k then l.extractedText else none,
@@ -394,8 +384,6 @@ theorem reads_license (st : St) (l : ExtractedLicensingInfo) :
     |>.app rMany(withLicense, "LicenseCrossReference", l.seeAlsos, seeAlsos, licenseUpTo 3 l)
     |>.app rOpt(withLicense, "LicenseComment", l.comment, comment, licenseUpTo 4 l)
     ).congr rfl
-
-/-! ### Annotations, reviews, relationships -/
 
 /-- The lines of one annotation of the element `target`. -/
 def annLines (target : String) (a : Annotation) : List Line :=
@@ -436,8 +424,6 @@ theorem reads_relationship (st : St) (r : Relationship)
     rw [e, relationshipOf_text r h]
     rfl
   exact (Reads.single e1).app rOpt(withRel, "RelationshipComment", r.comment, comment, r)
-
-/-! ### The document's own fields -/
 
 theorem step_ExternalDocumentRef (st : St) (d : Doc) (r : ExternalDocumentRef) (n : Nat)
     (h : (isWord r.externalDocumentId && isWord r.spdxDocument && r.checksum.all checksumOk) = true) :

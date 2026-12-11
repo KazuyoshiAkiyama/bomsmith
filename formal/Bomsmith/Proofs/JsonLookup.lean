@@ -2,7 +2,7 @@ import Bomsmith.Json.Value
 
 /-!
 Lemmas for proving that reading a written JSON object gives back what was
-written (P1 E1): looking a key up in a concatenation of fields, and reading
+written: looking a key up in a concatenation of fields, and reading
 a field whose value was written by the matching writer.
 -/
 

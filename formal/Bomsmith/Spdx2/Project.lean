@@ -1,18 +1,15 @@
 import Bomsmith.Spdx2.Document
 
 /-!
-W5: the document-level projection of an SPDX 3 graph to SPDX 2.3, following
+The document-level projection of an SPDX 3 graph to SPDX 2.3, following
 the decisions D1–D11 of `docs/mapping/spdx2-spdx3.md` §10.1. Element
 properties (names, versions, licenses, checksums) are not projected here.
 
-Deliberate simplifications against bomsmith 0.1 (they show up in the
-differential test, W7):
 - D6: the checksum of another document comes only from its own
-  `ExternalMap` (0.1 also takes one shared by all its elements' maps).
+  `ExternalMap`.
 - D7: only the classes of the Core, Software and SimpleLicensing profiles are
   known; AI and Dataset packages are unsupported elements here.
-- D10: a relationship whose `from` is NONE or NOASSERTION is a loss (0.1
-  writes it reversed).
+- D10: a relationship whose `from` is NONE or NOASSERTION is a loss.
 -/
 
 namespace Bomsmith.Spdx2
@@ -218,9 +215,6 @@ def context (m : Nodes) : Ctx :=
   let docIri := match docNode? with
     | some { subject := .iri s, .. } => some s
     | _ => none
-  -- D2: the document IRI up to its last `#`, or up to a `/` followed by
-  -- `SPDXRef-`; else the prefix most element IRIs share (the smallest on a
-  -- tie); else a name made from a hash of the subjects.
   let splitAt (s : String) : Option String :=
     let parts := s.splitOn "#"
     if parts.length ≥ 2 then some (String.intercalate "#" parts.dropLast ++ "#")

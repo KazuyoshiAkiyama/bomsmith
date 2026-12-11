@@ -1,10 +1,8 @@
 import Bomsmith.Rdf.Graph
 
 /-!
-Reading N-Triples (RDF 1.1 N-Triples, https://www.w3.org/TR/n-triples/), the
-form in which bomsmith 0.1 hands graphs to the Lean side. One triple per
-line; comments and blank lines are skipped. This reader is not verified: it
-is the boundary to the test inputs, not part of the proved core.
+Reading N-Triples (RDF 1.1 N-Triples, https://www.w3.org/TR/n-triples/).
+One triple per line; comments and blank lines are skipped.
 -/
 
 namespace Bomsmith.Rdf.NTriples

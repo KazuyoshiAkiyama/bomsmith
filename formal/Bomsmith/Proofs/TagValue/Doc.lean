@@ -1,7 +1,7 @@
 import Bomsmith.Proofs.TagValue.Blocks
 
 /-!
-P1 E1: the document layer of tag-value. The lines `toLines` writes are the
+The document layer of tag-value. The lines `toLines` writes are the
 document's own fields followed by blocks, one per element; reading a block
 adds its element to the reader's state (`absorb`), and `finish` puts the
 document together.
@@ -76,8 +76,6 @@ theorem reads_blocks (bs : List Block) (h : ∀ b ∈ bs, b.Ok) (st : St) :
   | cons b bs ih =>
     obtain ⟨st', hr, hf⟩ := ih (fun x hx => h x (List.mem_cons_of_mem _ hx)) (b.reading (flush st))
     exact ⟨st', (reads_block st b (h b (by simp))).app hr, hf⟩
-
-/-! ### The state after a list of blocks -/
 
 def pkgsOf (bs : List Block) : List Package :=
   bs.filterMap fun | .pkg p => some (pkgRead p) | _ => none
@@ -167,8 +165,6 @@ theorem foldl_absorb (bs : List Block) (s : St) (hs : s.cur = .header) :
       simp [absorb, Block.reading, withRel, flush, pkgsOf, filesOf, snippetsOf, licensesOf, annsOf,
         reviewsOf, relsOf, ownerAfter, impliedOf]
 
-/-! ### The blocks of a document -/
-
 def fileBlocks (f : File) : List Block := .file f :: f.annotations.map (.ann f.spdxId)
 
 def pkgBlocks (p : Package) : List Block := .pkg p :: p.annotations.map (.ann p.spdxId)
@@ -225,8 +221,6 @@ theorem toLines_eq (d : Doc) : toLines d = headerLines d ++ (blocks d).flatMap B
   simp only [blocks, List.flatMap_append, flatMap_map', flatMap_flatMap',
     lines_fileBlocks, lines_snippetBlocks, List.append_assoc]
   rfl
-
-/-! ### What the blocks of a document hold -/
 
 theorem zipIdx_flatMap_fst {α β : Type} (G : α → List β) (l : List α) (k : Nat) :
     (l.zipIdx k).flatMap (fun x => G x.1) = l.flatMap G := by
@@ -325,8 +319,6 @@ theorem annsOf_blocks (d : Doc) : annsOf (blocks d) = annsDoc d := by
     fileBlocks, snippetBlocks, List.filterMap_cons, filterMap_none', List.append_nil,
     filterMap_some']
   rfl
-
-/-! ### The files that follow a package -/
 
 theorem ownerAfter_append (o : Option String) (a b : List Block) :
     ownerAfter o (a ++ b) = ownerAfter (ownerAfter o a) b := by

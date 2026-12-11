@@ -1,7 +1,7 @@
 import Bomsmith.Rdf.Nodes
 
 /-!
-W4: decoding a graph into nodes and encoding the nodes again gives the same
+Decoding a graph into nodes and encoding the nodes again gives the same
 triples (`decode g = some m → encode m ≈ g`). Nothing said about a subject is
 lost or invented, including triples whose predicate or class the model does
 not know.

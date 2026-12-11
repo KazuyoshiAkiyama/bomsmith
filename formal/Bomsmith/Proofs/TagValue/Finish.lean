@@ -1,7 +1,7 @@
 import Bomsmith.Proofs.TagValue.Doc
 
 /-!
-P1 E1: putting the document together. `finish` gives each element the
+Putting the document together. `finish` gives each element the
 annotations whose `SPDXREF` names it; with distinct SPDX identifiers these are
 the element's own annotations. `readLines_writeLines` follows.
 -/
@@ -9,8 +9,6 @@ the element's own annotations. `readLines_writeLines` follows.
 namespace Bomsmith.Spdx2.TagValue
 
 open Bomsmith.Spdx2.Json
-
-/-! ### `eraseDups` -/
 
 theorem length_eraseDups_le (l : List String) : l.eraseDups.length ≤ l.length := by
   generalize hn : l.length = n
@@ -41,8 +39,6 @@ theorem nodup_of_length_eraseDups (l : List String) (h : l.eraseDups.length = l.
     refine List.nodup_cons.2 ⟨fun hm => ?_, ih h⟩
     have := hall a hm
     simp at this
-
-/-! ### Lists with distinct keys -/
 
 section keys
 
@@ -95,8 +91,6 @@ theorem flatMap_filter_key (key : α → κ) (g : α → List β) (xs : List α)
   exact flatMap_key_eq key (fun y => if P y then g y else []) xs x hn hx
 
 end keys
-
-/-! ### The annotations of one element -/
 
 /-- The annotations whose target is `k`. -/
 def sel (k : String) (l : List (String × Annotation)) : List Annotation :=
@@ -315,8 +309,6 @@ theorem filter_doc (an : List (String × Annotation)) (k : String) (h : ∀ ta �
     obtain ⟨t, a⟩ := x
     simp only [sel] at ih ⊢
     by_cases e : t = k <;> simp_all
-
-/-! ### `finish` -/
 
 /-- A pair of `implied` as a relationship. -/
 def containsRel : String × String → Relationship := fun (p, f) =>

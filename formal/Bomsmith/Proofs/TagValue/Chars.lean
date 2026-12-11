@@ -1,7 +1,7 @@
 import Bomsmith.Spdx2.TagValue
 
 /-!
-P1 E1: facts about the character-list functions of `Spdx2/TagValue.lean`
+Facts about the character-list functions of `Spdx2/TagValue.lean`
 (`stripPrefix`, `findSub`, `splitOn`, `joinWith`, `trim`, `splitOnce`,
 `words`), used by the proofs of the tag-value round trip.
 -/
@@ -11,8 +11,6 @@ namespace Bomsmith.Spdx2.TagValue
 @[simp] theorem toList_S (c : Chars) : (S c).toList = c := String.toList_ofList
 
 @[simp] theorem S_toList (s : String) : S s.toList = s := String.ofList_toList
-
-/-! ### `stripPrefix` -/
 
 theorem stripPrefix_eq_some {p s r : Chars} : stripPrefix p s = some r ↔ s = p ++ r := by
   induction p generalizing s with
@@ -46,8 +44,6 @@ theorem stripPrefix_of_append_cons {q s t r : Chars} {c : Char} (hc : c ∉ q)
         simp only [List.cons_append, stripPrefix, beq_self_eq_true, ite_true] at h ⊢
         exact ih (fun m => hc (List.mem_cons_of_mem _ m)) h
       · simp [stripPrefix, hz] at h
-
-/-! ### `findSub` -/
 
 theorem findSub_cons_eq_none {p : Chars} {x : Char} {xs : Chars} :
     findSub p (x :: xs) = none ↔ stripPrefix p (x :: xs) = none ∧ findSub p xs = none := by
@@ -126,8 +122,6 @@ theorem findSub_append_self {c : Char} {q : Chars} (hc : c ∉ q) {v : Chars} (r
     have ih' := ih h2
     show findSub (c :: q) (x :: (xs ++ (c :: q) ++ rest)) = some (x :: xs, rest)
     simp only [findSub, hnone, ih', Option.map_some]
-
-/-! ### `splitOn` and `joinWith` -/
 
 theorem splitOn_ne_nil (c : Char) (s : Chars) : splitOn c s ≠ [] := by
   cases s with
@@ -212,8 +206,6 @@ theorem findSub_none_of_joinWith {p : Chars} {c : Char} {segs : List Chars}
       · exact findSub_none_of_infix [] s (c :: joinWith c (y :: ys)) (by simpa using h)
       · exact ih (findSub_none_of_infix (x ++ [c]) (joinWith c (y :: ys)) [] (by simpa using h)) s hs
 
-/-! ### Trimming -/
-
 theorem trimLeft_cons_of_not_ws {x : Char} {s : Chars} (h : isWs x = false) :
     trimLeft (x :: s) = x :: s := by
   simp [trimLeft, List.dropWhile, h]
@@ -267,8 +259,6 @@ theorem trim_of_no_ws {s : Chars} (h : ∀ x ∈ s, isWs x = false) : trim s = s
   | none => rfl
   | some y => simpa using h y (List.mem_of_getLast? hl)
 
-/-! ### `splitOnce` -/
-
 theorem splitOnce_append {c : Char} {a : Chars} (b : Chars) (h : c ∉ a) :
     splitOnce c (a ++ c :: b) = some (a, b) := by
   induction a with
@@ -283,8 +273,6 @@ theorem splitOnce_eq_none {c : Char} {a : Chars} (h : c ∉ a) : splitOnce c a =
   | cons x a ih =>
     have hx : x ≠ c := fun e => h (by simp [e])
     simp [splitOnce, hx, ih (fun m => h (List.mem_cons_of_mem _ m))]
-
-/-! ### `words` -/
 
 theorem wordsAux_append_word {cur w rest : Chars} (hw : ∀ x ∈ w, isWs x = false) :
     wordsAux cur (w ++ rest) = wordsAux (w.reverse ++ cur) rest := by

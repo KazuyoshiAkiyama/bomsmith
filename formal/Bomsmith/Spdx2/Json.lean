@@ -1,16 +1,12 @@
 import Bomsmith.Json.Value
 
 /-!
-P1 E1: the SPDX 2.3 document as its JSON serialization holds it (SPDX 2.3
+The SPDX 2.3 document as its JSON serialization holds it (SPDX 2.3
 clauses 6–12 and the JSON schema, https://github.com/spdx/spdx-spec tag
-`v2.3`, `schemas/spdx-schema.json`), with the fields that bomsmith 0.1 reads
-(`crates/bomsmith-fmt-spdx2/src/model.rs`). Values are kept as written
+`v2.3`, `schemas/spdx-schema.json`). Values are kept as written
 (strings for enumerations and license expressions); the mapping
 (`Mapping/`) interprets them. Fields the model does not know are ignored when
-reading, as 0.1 does.
-
-`write` and `read` are meant to be inverse (`Drafts/Spdx2Json.lean`,
-statement for review).
+reading.
 -/
 
 namespace Bomsmith.Spdx2.Json
@@ -166,8 +162,6 @@ structure Doc where
   snippets : List Snippet := []
   relationships : List Relationship := []
   deriving DecidableEq, Repr, Inhabited
-
-/-! ### Writing -/
 
 def str (s : String) : JV := .str s
 
@@ -350,8 +344,6 @@ def Doc.fields (d : Doc) : Obj :=
    wList "relationships" Relationship.write d.relationships]
 
 def Doc.write (d : Doc) : JV := .obj d.fields
-
-/-! ### Reading -/
 
 /-- The fields of a `Checksum` object. -/
 def Checksum.readObj (o : Obj) : R Checksum := do

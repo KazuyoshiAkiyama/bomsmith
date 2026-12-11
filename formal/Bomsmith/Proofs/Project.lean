@@ -1,9 +1,8 @@
 import Bomsmith.Spdx2.Project
 
 /-!
-W5b / W6: the theorems about the document-level projection to SPDX 2.3
-(`docs/mapping/spdx2-spdx3.md` §10.2). The statements were approved by the user on 2026-12-03 (task W5b);
-proofs must not weaken them.
+The theorems about the document-level projection to SPDX 2.3
+(`docs/mapping/spdx2-spdx3.md` §10.2).
 
 - I2 `DescribesClosed`: `documentDescribes` names only elements written here
   or elements of a listed other document.
@@ -24,7 +23,6 @@ def LossComplete (m : Nodes) (o : Output) : Prop :=
       (∃ r ∈ o.doc.relationships, r.source = n.subject ∧ r.target = t) ∨
       ∃ l ∈ o.losses, l.subject = n.subject) ∧
   (∀ n ∈ m.nodes, (context m).unsupported n = true → ∃ l ∈ o.losses, l.subject = n.subject)
-
 
 /-- What `project` writes, by definition. -/
 theorem project_elements (m : Nodes) : (project m).doc.elements = (context m).elements := rfl
@@ -154,8 +152,6 @@ theorem project_refs_closed (m : Nodes) : (project m).doc.RefsClosed := by
 theorem relOut_complete (c : Ctx) (n : Node) {t : Term} (ht : t ∈ n.values (coreT "to")) :
     (∃ r ∈ (c.relOut n).1, r.source = n.subject ∧ r.target = t) ∨
       ∃ l ∈ (c.relOut n).2, l.subject = n.subject := by
-  -- The losses when the source cannot be written: one for the whole
-  -- relationship, or one per end.
   have hall : ∀ (msg : String),
       ∃ l ∈ (if (n.values (coreT "to")).length > 1 then
           [({ pattern := Ctx.lossPattern, subject := n.subject, detail := msg } : Loss)]

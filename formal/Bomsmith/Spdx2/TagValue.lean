@@ -1,11 +1,9 @@
 import Bomsmith.Spdx2.Json
 
 /-!
-P1 E1: SPDX 2.3 tag-value (SPDX 2.3 clauses 5–12; https://github.com/spdx/spdx-spec
+SPDX 2.3 tag-value (SPDX 2.3 clauses 5–12; https://github.com/spdx/spdx-spec
 tag `v2.3`), reading into and writing from the same document model as JSON
-(`Spdx2/Json.lean`). The behaviour follows bomsmith 0.1
-(`crates/bomsmith-fmt-spdx2/src/read_tv.rs`, `write.rs`); the differences are
-listed in `docs/p1/stage1.md` §5.
+(`Spdx2/Json.lean`).
 
 Two layers:
 
@@ -21,9 +19,7 @@ document becomes when written and read back, and `tvOk` are the conditions
 under which that is exact (`readLines_writeLines`, proved in
 `Proofs/TagValue/RoundTrip.lean`).
 
-Text is split into lines outside these definitions (`readText`, `writeText`),
-an unverified boundary. The functions work on lists and are meant to be the
-specification; they are quadratic in places (`ownerOf`).
+Text is split into lines outside these definitions (`readText`, `writeText`).
 -/
 
 namespace Bomsmith.Spdx2.TagValue
@@ -31,8 +27,6 @@ namespace Bomsmith.Spdx2.TagValue
 open Bomsmith.Spdx2.Json
 
 abbrev Chars := List Char
-
-/-! ### Characters -/
 
 /-- White space as tag-value lines are trimmed: space, tab, CR, LF. -/
 def isWs (c : Char) : Bool := c == ' ' || c == '\t' || c == '\r' || c == '\n'
@@ -89,8 +83,6 @@ def S (c : Chars) : String := String.ofList c
 
 /-- Non-empty and without white space: what a space-separated field can hold. -/
 def isWord (s : String) : Bool := !s.isEmpty && !s.toList.any isWs
-
-/-! ### Lines -/
 
 structure Line where
   tag : String
@@ -162,8 +154,6 @@ def lexLines (lines : List String) : List (Nat × Line) × List Warning :=
     | some (start, tag, _) => (start, s!"`{tag}`: <text> is not closed") :: st.warnings
     | none => st.warnings
   (st.out.reverse, warnings.reverse)
-
-/-! ### Values made of several fields -/
 
 def checksumText (c : Checksum) : String := c.algorithm ++ ": " ++ c.checksumValue
 
@@ -242,8 +232,6 @@ def rangeOf (byte : Bool) (file : String) (v : Chars) : Option Range :=
     | _, _ => none
   | none => none
 
-/-! ### Writing a document -/
-
 def ln (t v : String) : Line := ⟨t, v⟩
 
 def opt (t : String) : Option String → List Line
@@ -311,7 +299,7 @@ def licenseLines (l : ExtractedLicensingInfo) : List Line :=
   opt "LicenseComment" l.comment
 
 /-- Tag-value has no `documentDescribes`: the roots are `DESCRIBES`
-relationships, added unless the relationships already say so (as 0.1 does). -/
+relationships, added unless the relationships already say so. -/
 def describesRels (d : Doc) : List Relationship :=
   (d.documentDescribes.filter fun x =>
     !d.relationships.any fun r =>
@@ -319,7 +307,7 @@ def describesRels (d : Doc) : List Relationship :=
         r.relatedSpdxElement == x).map fun x =>
     { spdxElementId := d.spdxId, relatedSpdxElement := x, relationshipType := "DESCRIBES" }
 
-/-- Tag-value has no `hasFiles` (a JSON field of SPDX 2.2): written as
+/-- Tag-value has no `hasFiles`: written as
 `CONTAINS` relationships. -/
 def hasFilesRels (d : Doc) : List Relationship :=
   d.packages.flatMap fun p => p.hasFiles.map fun f =>
@@ -354,8 +342,6 @@ def toLines (d : Doc) : List Line :=
   d.snippets.flatMap snippetLines ++ d.hasExtractedLicensingInfos.flatMap licenseLines ++
   (d.relationships ++ hasFilesRels d).flatMap relationshipLines
 
-/-! ### Reading a document -/
-
 /-- The element being read. -/
 inductive Cur where
   | header
@@ -376,7 +362,6 @@ structure St where
   cur : Cur := .header
   /-- The package the following files belong to (5.2.3). -/
   owner : Option String := none
-  -- everything below: last first
   packages : List Package := []
   files : List File := []
   snippets : List Snippet := []
@@ -620,8 +605,6 @@ def readLines (lines : List String) : Doc × List Warning :=
 /-- Write a document as the lines of a tag-value file. -/
 def writeLines (d : Doc) : List String := renderLines (toLines d)
 
-/-! ### What tag-value holds -/
-
 /-- The files each package is followed by, as relationships. -/
 def impliedRels (d : Doc) : List Relationship :=
   d.packages.zipIdx.flatMap fun (p, i) =>
@@ -686,12 +669,9 @@ def tvOk (d : Doc) : Bool :=
   d.relationships.all fun r =>
     isWord r.spdxElementId && isWord r.relationshipType && isWord r.relatedSpdxElement
 
-/-! ### The text boundary (not verified) -/
-
 /-- The lines of a file: split at LF, without a byte order mark. A CR before
 the LF stays on the line: outside `<text>` it is trimmed as white space, inside
-it belongs to the value (so a value with CRLF line breaks is read back as
-written; 0.1 drops the CR). -/
+it belongs to the value. -/
 def readText (text : String) : Doc × List Warning :=
   let text := if text.startsWith "\uFEFF" then (text.drop 1).toString else text
   readLines (text.splitOn "\n")

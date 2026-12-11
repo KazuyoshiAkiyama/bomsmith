@@ -1,7 +1,7 @@
 import Bomsmith.Generated.Model
 
 /-!
-P1 E0: the relationship table of `docs/mapping/spdx2-spdx3.md` §6 as data.
+The relationship table of `docs/mapping/spdx2-spdx3.md` §6 as data.
 
 SPDX 2.3 relationship types are those of clause 11.1 (https://github.com/spdx/spdx-spec
 tag `v2.3`); the SPDX 3 side can only name members of the generated
@@ -84,8 +84,7 @@ def Rel2.toSpdx3 : Rel2 → RelRule
   | .«TEST_TOOL_OF» => ⟨.«usesTool», true, some .«test»⟩
   | .«VARIANT_OF» => ⟨.«hasVariant», true, none⟩
 
-/-- All types, in the order of the table. `PATCH_FOR` comes before
-`PATCH_APPLIED`, so `ofSpdx3` prefers it (as bomsmith 0.1 does). -/
+/-- All types, in the order of the table. -/
 def Rel2.all : List Rel2 :=
   [.«AMENDS», .«ANCESTOR_OF», .«BUILD_DEPENDENCY_OF», .«BUILD_TOOL_OF», .«CONTAINED_BY»,
    .«CONTAINS», .«COPY_OF», .«DATA_FILE_OF», .«DEPENDENCY_MANIFEST_OF», .«DEPENDENCY_OF»,
@@ -118,14 +117,13 @@ theorem Rel2.ofSpdx3_toSpdx3 (a : Rel2) :
   cases a <;> decide
 
 /-- The types read with a declared loss (`spdx2-to-spdx3/relationship-type`,
-§6; user decision 2026-12-03): SPDX 3 cannot tell `PATCH_APPLIED` from
+§6): SPDX 3 cannot tell `PATCH_APPLIED` from
 `PATCH_FOR`. -/
 def Rel2.lossOnRead : Rel2 → Bool
   | .«PATCH_APPLIED» => true
   | _ => false
 
-/-- Every type without a declared loss reads back as itself: the fact T3
-(`roundtrip_2_3_2`) needs from this table. -/
+/-- Every type without a declared loss reads back as itself. -/
 theorem Rel2.ofSpdx3_toSpdx3_of_not_loss (a : Rel2) (h : a.lossOnRead = false) :
     Rel2.ofSpdx3 a.toSpdx3 = some a := by
   revert h; cases a <;> decide

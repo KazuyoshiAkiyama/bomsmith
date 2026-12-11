@@ -3,11 +3,10 @@ import Std.Data.HashMap
 import Bomsmith.Rdf.Graph
 
 /-!
-W9: a minimal reader of SPDX 3.0.1 JSON-LD into RDF triples, written to
-measure how fast Lean code reads 100 MB-class inputs. It follows the SPDX
+A minimal reader of SPDX 3.0.1 JSON-LD into RDF triples. It follows the SPDX
 3.0.1 serialization (one `@graph`, the official context, `spdxId`/`@id` as
-subjects, `type` as `rdf:type`), not the general JSON-LD 1.1 algorithms.
-It is not verified and not yet complete: compact IRIs, `@language` and
+subjects, `type` as `rdf:type`).
+Not yet complete: compact IRIs, `@language` and
 nested contexts beyond the property-scoped `@vocab` are not handled.
 -/
 

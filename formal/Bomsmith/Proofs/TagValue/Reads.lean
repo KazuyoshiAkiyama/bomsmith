@@ -1,7 +1,7 @@
 import Bomsmith.Proofs.TagValue.Fields
 
 /-!
-P1 E1: reading the lines of one element. `Reads st ls st'` says that the
+Reading the lines of one element. `Reads st ls st'` says that the
 reader, started in `st`, is in `st'` after the lines `ls`, whatever their line
 numbers (so no warning is produced). The lemmas here read one field at a time;
 `Blocks.lean` puts them together per element.
@@ -66,9 +66,7 @@ theorem Reads.congr {st st' st'' : St} {ls : List Line} (h : Reads st ls st') (e
 theorem Reads.lines {st st' : St} {ls ls' : List Line} (h : Reads st ls st') (e : ls = ls') :
     Reads st ls' st' := e ▸ h
 
-/-! ### One field of an element
-
-`mk st a` is the reader's state while it reads the element `a`. -/
+/-! `mk st a` is the reader's state while it reads the element `a`. -/
 
 /-- An optional field: one line, or none. -/
 theorem reads_opt {α : Type} {mk : St → α → St} {st : St} {a a' : α} (t : String)

@@ -1,7 +1,7 @@
 import Bomsmith.Generated.Model
 
 /-!
-P1 E0: the enumeration tables of `docs/mapping/spdx2-spdx3.md` as data:
+The enumeration tables of `docs/mapping/spdx2-spdx3.md` as data:
 `primaryPackagePurpose` (§3), external reference types (§4) and file types
 (§5). SPDX 2.3 values are those of clauses 7.21, 7.24 and 8.3
 (https://github.com/spdx/spdx-spec tag `v2.3`); the SPDX 3 side names members
@@ -12,10 +12,7 @@ namespace Bomsmith.Mapping
 
 open Bomsmith.Model
 
-/-! ### `primaryPackagePurpose` (§3) -/
-
-/-- SPDX 2.3 `primaryPackagePurpose` (7.24). `OPERATING-SYSTEM` is the
-spelling written (open question B20); readers also accept `OPERATING_SYSTEM`. -/
+/-- SPDX 2.3 `primaryPackagePurpose` (7.24). -/
 inductive Purpose2 where
   | «APPLICATION» | «FRAMEWORK» | «LIBRARY» | «CONTAINER» | «OPERATING-SYSTEM» | «DEVICE»
   | «FIRMWARE» | «SOURCE» | «ARCHIVE» | «FILE» | «INSTALL» | «OTHER»
@@ -49,8 +46,6 @@ theorem Purpose2.mem_all (a : Purpose2) : a ∈ Purpose2.all := by cases a <;> d
 /-- Every purpose comes back as itself. -/
 theorem Purpose2.ofSpdx3_toSpdx3 (a : Purpose2) : Purpose2.ofSpdx3 a.toSpdx3 = some a := by
   cases a <;> decide
-
-/-! ### External reference types (§4) -/
 
 /-- SPDX 2.3 `referenceCategory` (7.21). -/
 inductive RefCategory where
@@ -99,8 +94,6 @@ theorem RefTarget.toType2_ofType2 :
     ∀ k ∈ RefTarget.known, (RefTarget.ofType2 k.1).toType2 = some (k.2.1, k.1) := by
   decide
 
-/-! ### File types (§5) -/
-
 /-- SPDX 2.3 `fileTypes` (8.3). -/
 inductive FileType2 where
   | «SOURCE» | «BINARY» | «ARCHIVE» | «APPLICATION» | «AUDIO» | «IMAGE» | «TEXT» | «VIDEO»
@@ -140,8 +133,6 @@ theorem FileType2.mem_all (a : FileType2) : a ∈ FileType2.all := by cases a <;
 /-- Every file type comes back as itself. -/
 theorem FileType2.ofSpdx3_toSpdx3 (a : FileType2) : FileType2.ofSpdx3 a.toSpdx3 = some a := by
   cases a <;> decide
-
-/-! ### Checksum algorithms (§5, added 2026-12-03) -/
 
 /-- SPDX 2.3 checksum algorithms (7.10). -/
 inductive Hash2 where

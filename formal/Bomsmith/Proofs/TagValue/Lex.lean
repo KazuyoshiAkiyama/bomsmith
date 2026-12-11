@@ -1,9 +1,8 @@
 import Bomsmith.Proofs.TagValue.Chars
 
 /-!
-P1 E1: the lexical layer of tag-value. `lexLines_renderLines`: rendering
-`Tag: value` lines and lexing them gives the lines back, without warnings
-(statement approved by the user on 2026-12-05).
+The lexical layer of tag-value. `lexLines_renderLines`: rendering
+`Tag: value` lines and lexing them gives the lines back, without warnings.
 -/
 
 namespace Bomsmith.Spdx2.TagValue
@@ -51,8 +50,6 @@ theorem tagChars_of_tagOk {t : String} (h : tagOk t = true) : TagChars t.toList 
   · intro hm
     have : t.toList.contains ':' = true := List.contains_iff_mem.2 hm
     rw [this] at hcol; exact absurd hcol (by decide)
-
-/-! ### One line -/
 
 /-- The first line of a `Tag: value`. -/
 theorem lexStep_tagged (st : LexSt) (n : Nat) {tg : Chars} (rest : Chars) (hp : st.pending = none)
@@ -115,8 +112,6 @@ theorem lexStep_pending (st : LexSt) (n start : Nat) (tag : String) (acc : List 
       | none => { st with pending := some (start, tag, line :: acc) } := by
   simp only [lexStep, hp, toList_S]
   cases findSub textClose line <;> rfl
-
-/-! ### Several lines -/
 
 /-- `lexLines`' fold, from any state. -/
 def lexFold (st : LexSt) (n : Nat) (lines : List String) : LexSt × Nat :=
