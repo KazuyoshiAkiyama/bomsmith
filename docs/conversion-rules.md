@@ -498,3 +498,393 @@ Any other field that would write nothing is declared as `unmapped-field`. That i
 - A reference `SPDXRef-x` that no element of the input has is written as `<base>SPDXRef-x` without a check. The output then points at a node that it does not describe.
 - A reference to an element of another document has no type in this output. A validator that requires a type on every `to` reports it, although SPDX 3 permits the reference through the `ExternalMap`.
 - The conversion to SPDX 2.3, and the proof that a round trip returns the declared part of the document, are later work.
+
+## 11. From SPDX 3.0.1 to SPDX 2.3
+
+### SpdxDocument
+
+<!-- generated: back props SpdxDocument -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `name` | name |  |
+| `comment` | comment |  |
+| `creationInfo` | creationInfo | `unsupported-property` |
+| `dataLicense` | dataLicense | `unsupported-property` |
+| `rootElement` | documentDescribes |  |
+| `element` | (none: the elements are written by their own rules) |  |
+| `namespaceMap` | externalDocumentRefs/externalDocumentId | `unsupported-property` |
+| `import` | externalDocumentRefs | `unsupported-property` |
+<!-- /generated -->
+
+### software_Sbom (root)
+
+<!-- generated: back props software_Sbom (root) -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `rootElement` | documentDescribes |  |
+| `element` | (none) |  |
+| `name` | (none: the name of the document) | `unsupported-property` |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### CreationInfo (document)
+
+<!-- generated: back props CreationInfo (document) -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `created` | creationInfo/created |  |
+| `createdBy` | creationInfo/creators | `unsupported-property` |
+| `createdUsing` | creationInfo/creators | `unsupported-property` |
+| `specVersion` | (none: 3.0.1) | `unsupported-property` |
+| `comment` | creationInfo/comment |  |
+<!-- /generated -->
+
+### CreationInfo (annotation)
+
+<!-- generated: back props CreationInfo (annotation) -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `created` | annotationDate |  |
+| `createdBy` | annotator | `unsupported-property` |
+| `createdUsing` | annotator | `unsupported-property` |
+| `specVersion` | (none: 3.0.1) | `unsupported-property` |
+<!-- /generated -->
+
+### NamespaceMap
+
+<!-- generated: back props NamespaceMap -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `prefix` | externalDocumentRefs/externalDocumentId |  |
+| `namespace` | externalDocumentRefs/spdxDocument |  |
+<!-- /generated -->
+
+### ExternalMap
+
+<!-- generated: back props ExternalMap -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `externalSpdxId` | externalDocumentRefs/spdxDocument |  |
+| `locationHint` | externalDocumentRefs/spdxDocument | `unsupported-property` |
+| `verifiedUsing` | externalDocumentRefs/checksum | `unsupported-property` |
+<!-- /generated -->
+
+### software_Package
+
+<!-- generated: back props software_Package -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `name` | name |  |
+| `software_packageVersion` | versionInfo |  |
+| `suppliedBy` | supplier | `unsupported-property` |
+| `originatedBy` | originator | `unsupported-property` |
+| `software_downloadLocation` | downloadLocation | `unsupported-property` |
+| `software_homePage` | homepage | `unsupported-property` |
+| `software_sourceInfo` | sourceInfo |  |
+| `software_copyrightText` | copyrightText |  |
+| `summary` | summary |  |
+| `description` | description |  |
+| `comment` | comment |  |
+| `software_attributionText` | attributionTexts |  |
+| `software_primaryPurpose` | primaryPackagePurpose | `unsupported-property` |
+| `releaseTime` | releaseDate |  |
+| `builtTime` | builtDate |  |
+| `validUntilTime` | validUntilDate |  |
+| `verifiedUsing` | checksums | `unsupported-property` |
+| `verifiedUsing` | packageVerificationCode | `unsupported-property` |
+| `software_packageUrl` | externalRefs (PACKAGE-MANAGER, purl) | `unsupported-property` |
+| `externalIdentifier` | externalRefs | `unsupported-property` |
+| `software_contentIdentifier` | externalRefs | `unsupported-property` |
+| `externalRef` | externalRefs | `unsupported-property` |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### software_File (written as a package)
+
+<!-- generated: back props software_File (written as a package) -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `name` | name |  |
+| `software_copyrightText` | copyrightText |  |
+| `comment` | comment |  |
+| `software_attributionText` | attributionTexts |  |
+| `verifiedUsing` | checksums | `unsupported-property` |
+| `software_fileKind` | primaryPackagePurpose |  |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### software_File (distribution file of a package)
+
+<!-- generated: back props software_File (distribution file of a package) -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `name` | packageFileName |  |
+| `software_fileKind` | (none: file) |  |
+| `verifiedUsing` | checksums |  |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### software_File
+
+<!-- generated: back props software_File -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `name` | fileName |  |
+| `software_primaryPurpose` | fileTypes | `unsupported-property` |
+| `software_additionalPurpose` | fileTypes | `unsupported-property` |
+| `contentType` | fileTypes | `unsupported-property` |
+| `verifiedUsing` | checksums | `unsupported-property` |
+| `software_copyrightText` | copyrightText |  |
+| `comment` | comment |  |
+| `software_attributionText` | attributionTexts |  |
+| `originatedBy` | fileContributors | `unsupported-property` |
+| `software_fileKind` | (none: file) | `unsupported-property` |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### software_Snippet
+
+<!-- generated: back props software_Snippet -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `name` | name |  |
+| `software_snippetFromFile` | snippetFromFile | `unsupported-property` |
+| `software_byteRange` | ranges | `unsupported-property` |
+| `software_lineRange` | ranges | `unsupported-property` |
+| `software_copyrightText` | copyrightText |  |
+| `comment` | comment |  |
+| `software_attributionText` | attributionTexts |  |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### PositiveIntegerRange
+
+<!-- generated: back props PositiveIntegerRange -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `beginIntegerRange` | ranges/startPointer |  |
+| `endIntegerRange` | ranges/endPointer |  |
+<!-- /generated -->
+
+### Hash
+
+<!-- generated: back props Hash -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `algorithm` | checksums/algorithm | `unsupported-property` |
+| `hashValue` | checksums/checksumValue |  |
+<!-- /generated -->
+
+### PackageVerificationCode
+
+<!-- generated: back props PackageVerificationCode -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `algorithm` | checksums/algorithm | `unsupported-property` |
+| `hashValue` | checksums/checksumValue |  |
+| `packageVerificationCodeExcludedFile` | packageVerificationCode/packageVerificationCodeExcludedFiles |  |
+<!-- /generated -->
+
+### ExternalIdentifier
+
+<!-- generated: back props ExternalIdentifier -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `externalIdentifierType` | externalRefs/referenceType |  |
+| `identifier` | externalRefs/referenceLocator |  |
+| `comment` | externalRefs/comment |  |
+<!-- /generated -->
+
+### ExternalRef
+
+<!-- generated: back props ExternalRef -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `externalRefType` | externalRefs/referenceType |  |
+| `locator` | externalRefs/referenceLocator |  |
+| `comment` | externalRefs/comment |  |
+<!-- /generated -->
+
+### software_ContentIdentifier
+
+<!-- generated: back props software_ContentIdentifier -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `software_contentIdentifierType` | externalRefs/referenceType |  |
+| `software_contentIdentifierValue` | externalRefs/referenceLocator |  |
+| `comment` | externalRefs/comment |  |
+<!-- /generated -->
+
+### Relationship
+
+<!-- generated: back props Relationship -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `from` | spdxElementId, relatedSpdxElement | `unsupported-property` |
+| `to` | relatedSpdxElement, spdxElementId |  |
+| `relationshipType` | relationshipType | `unsupported-property` |
+| `scope` | relationshipType | `unsupported-property` |
+| `comment` | comment |  |
+| `completeness` | (none: NONE or NOASSERTION) | `unsupported-property` |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### Relationship (field of its owner)
+
+<!-- generated: back props Relationship (field of its owner) -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `from` | (the owner of the field) | `unsupported-property` |
+| `to` | (the value of the field) |  |
+| `relationshipType` | (the field) | `unsupported-property` |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### Annotation
+
+<!-- generated: back props Annotation -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `subject` | (the owner of the annotation) | `unsupported-property` |
+| `annotationType` | annotationType | `unsupported-property` |
+| `statement` | comment |  |
+| `creationInfo` | annotationDate, annotator | `unsupported-property` |
+<!-- /generated -->
+
+### Person, Organization, Tool, SoftwareAgent
+
+<!-- generated: back props Person, Organization, Tool, SoftwareAgent -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `name` | (the name in the string) |  |
+| `externalIdentifier` | (the address in the string) | `unsupported-property` |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### ExternalIdentifier (of an agent)
+
+<!-- generated: back props ExternalIdentifier (of an agent) -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `externalIdentifierType` | (the type of the address) |  |
+| `identifier` | (the address in the string) |  |
+<!-- /generated -->
+
+### simplelicensing_LicenseExpression
+
+<!-- generated: back props simplelicensing_LicenseExpression -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `simplelicensing_licenseExpression` | the license expression |  |
+| `simplelicensing_licenseListVersion` | creationInfo/licenseListVersion |  |
+| `simplelicensing_customIdToUri` | (none: the definition of the license) | `unsupported-property` |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### DictionaryEntry
+
+<!-- generated: back props DictionaryEntry -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `key` | (none: the definition of the license) |  |
+| `value` | (none: the definition of the license) |  |
+<!-- /generated -->
+
+### expandedlicensing_ConjunctiveLicenseSet, expandedlicensing_DisjunctiveLicenseSet
+
+<!-- generated: back props expandedlicensing_ConjunctiveLicenseSet, expandedlicensing_DisjunctiveLicenseSet -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `expandedlicensing_member` | the members of the expression |  |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### expandedlicensing_OrLaterOperator
+
+<!-- generated: back props expandedlicensing_OrLaterOperator -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `expandedlicensing_subjectLicense` | the license of the expression |  |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### expandedlicensing_WithAdditionOperator
+
+<!-- generated: back props expandedlicensing_WithAdditionOperator -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `expandedlicensing_subjectExtendableLicense` | the license of the expression |  |
+| `expandedlicensing_subjectAddition` | the exception of the expression |  |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### expandedlicensing_CustomLicense
+
+<!-- generated: back props expandedlicensing_CustomLicense -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `simplelicensing_licenseText` | extractedText |  |
+| `name` | name |  |
+| `comment` | comment |  |
+| `expandedlicensing_seeAlso` | seeAlsos |  |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+### Relationship types
+
+<!-- generated: back rel -->
+| SPDX 3.0.1 type | Lifecycle scope | SPDX 2.3 type | Swap |
+| --- | --- | --- | --- |
+| `amendedBy` | `-` | `AMENDS` | `true` |
+| `ancestorOf` | `-` | `ANCESTOR_OF` | `false` |
+| `dependsOn` | `build` | `BUILD_DEPENDENCY_OF` | `true` |
+| `usesTool` | `build` | `BUILD_TOOL_OF` | `true` |
+| `contains` | `-` | `CONTAINS` | `false` |
+| `copiedTo` | `-` | `COPY_OF` | `true` |
+| `hasDataFile` | `-` | `DATA_FILE_OF` | `true` |
+| `hasDependencyManifest` | `-` | `DEPENDENCY_MANIFEST_OF` | `true` |
+| `dependsOn` | `-` | `DEPENDS_ON` | `false` |
+| `descendantOf` | `-` | `DESCENDANT_OF` | `false` |
+| `describes` | `-` | `DESCRIBES` | `false` |
+| `dependsOn` | `development` | `DEV_DEPENDENCY_OF` | `true` |
+| `usesTool` | `development` | `DEV_TOOL_OF` | `true` |
+| `hasDistributionArtifact` | `-` | `DISTRIBUTION_ARTIFACT` | `false` |
+| `hasDocumentation` | `-` | `DOCUMENTATION_OF` | `true` |
+| `hasDynamicLink` | `-` | `DYNAMIC_LINK` | `true` |
+| `hasExample` | `-` | `EXAMPLE_OF` | `true` |
+| `expandsTo` | `-` | `EXPANDED_FROM_ARCHIVE` | `true` |
+| `hasAddedFile` | `-` | `FILE_ADDED` | `true` |
+| `hasDeletedFile` | `-` | `FILE_DELETED` | `true` |
+| `modifiedBy` | `-` | `FILE_MODIFIED` | `false` |
+| `generates` | `-` | `GENERATES` | `false` |
+| `hasPrerequisite` | `-` | `HAS_PREREQUISITE` | `false` |
+| `hasMetadata` | `-` | `METAFILE_OF` | `true` |
+| `hasOptionalComponent` | `-` | `OPTIONAL_COMPONENT_OF` | `true` |
+| `hasOptionalDependency` | `-` | `OPTIONAL_DEPENDENCY_OF` | `true` |
+| `other` | `-` | `OTHER` | `false` |
+| `packagedBy` | `-` | `PACKAGE_OF` | `true` |
+| `patchedBy` | `-` | `PATCH_FOR` | `true` |
+| `hasProvidedDependency` | `-` | `PROVIDED_DEPENDENCY_OF` | `true` |
+| `hasRequirement` | `-` | `REQUIREMENT_DESCRIPTION_FOR` | `true` |
+| `dependsOn` | `runtime` | `RUNTIME_DEPENDENCY_OF` | `true` |
+| `hasSpecification` | `-` | `SPECIFICATION_FOR` | `true` |
+| `hasStaticLink` | `-` | `STATIC_LINK` | `false` |
+| `hasTestCase` | `-` | `TEST_CASE_OF` | `true` |
+| `dependsOn` | `test` | `TEST_DEPENDENCY_OF` | `true` |
+| `hasTest` | `-` | `TEST_OF` | `true` |
+| `usesTool` | `test` | `TEST_TOOL_OF` | `true` |
+| `hasVariant` | `-` | `VARIANT_OF` | `true` |
+<!-- /generated -->
+
+### Loss patterns
+
+<!-- generated: back patterns -->
+| Pattern | Meaning |
+| --- | --- |
+| `spdx3-to-spdx2/unsupported-element` | SPDX 2.3 cannot hold this element, or a relationship has such an element at one end, so it is not written. A file with no checksum that SPDX 2.3 can write is written as a package. |
+| `spdx3-to-spdx2/unsupported-property` | SPDX 2.3 has no field for this property or for this value, or the field holds one value and the node has more, so the value is not written. |
+| `spdx3-to-spdx2/relationship-type` | SPDX 2.3 has no relationship type for this SPDX 3 type and direction, so the relationship is not written. |
+| `spdx3-to-spdx2/element-id` | The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier made from a hash of the IRI. |
+| `spdx3-to-spdx2/external-document-checksum` | The input gives no checksum that SPDX 2.3 can write for another document, so the reference is written without the checksum that SPDX 2.3 requires. |
+| `spdx3-to-spdx2/invalid-output` | The conversion removed or replaced a part of its own output that would make the document invalid. This is a defect of the conversion. |
+<!-- /generated -->
