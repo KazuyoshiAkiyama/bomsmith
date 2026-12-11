@@ -1,0 +1,86 @@
+import Bomsmith.Spdx2.TagValue
+import Bomsmith.Spdx3.JsonLd
+import Bomsmith.Spdx3To2.Decide
+import Bomsmith.Spdx3To2.Report
+
+/-!
+`oracle convert spdx3`: read SPDX 3.0.1 JSON-LD, write SPDX 2.3 and the report.
+-/
+
+namespace Bomsmith.Spdx3To2.Cli
+
+open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Stage1
+
+structure Options where
+  tv : Option String := none
+  verify : Bool := false
+
+def Options.parse : List String → Option Options
+  | [] => some {}
+  | "--tv" :: f :: rest => (Options.parse rest).map ({ · with tv := some f })
+  | "--verify" :: rest => (Options.parse rest).map ({ · with verify := true })
+  | _ => none
+
+def usage : String :=
+  "usage: oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv FILE] [--verify]"
+
+/-- The top-level fields on which two documents differ. -/
+def differingFields (a b : Doc) : List String :=
+  let fa := a.fields
+  let fb := b.fields
+  ((fa ++ fb).map (·.1)).eraseDups.filter fun k =>
+    match Obj.get? fa k, Obj.get? fb k with
+    | some x, some y => !jvBeq x y
+    | none, none => false
+    | _, _ => true
+
+def writeWithParents (path text : String) : IO Unit := do
+  if let some dir := (System.FilePath.mk path).parent then IO.FS.createDirAll dir
+  IO.FS.writeFile path text
+
+def readInput (ctx : Spdx3.JsonLd.Context) (path : String) : IO (Except String Rdf.Graph) := do
+  try
+    let text ← IO.FS.readFile path
+    return (Lean.Json.parse text >>= Spdx3.JsonLd.read ctx).map (·.toList)
+  catch e => return .error (toString e)
+
+/-- With `--verify`, the problems with the written text, each named. -/
+def verifyProblems (doc : Doc) (jsonText tvText : String) : List String :=
+  let json :=
+    match Lean.Json.parse jsonText >>= ofLean >>= Doc.read with
+    | .error e => [s!"the written JSON does not read: {e}"]
+    | .ok back =>
+      if back == doc then []
+      else [s!"the written JSON does not read back as the document; fields that differ: {differingFields doc back}"]
+  let tv :=
+    if !Spdx2.TagValue.tvOk doc then []
+    else
+      let back := (Spdx2.TagValue.readText tvText).1
+      let want := Spdx2.TagValue.tvNorm doc
+      if back == want then []
+      else [s!"the written tag-value does not read back as tvNorm of the document; fields that differ: {differingFields want back}"]
+  json ++ tv
+
+/-- Exit 2 when the input does not read, and 1 when the document is not valid,
+when the graph has a literal subject, or when `--verify` finds a difference. -/
+def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt32 := do
+  let ctx ← IO.ofExcept
+    (Lean.Json.parse (← IO.FS.readFile ctxPath) >>= Spdx3.JsonLd.loadContext)
+  match ← readInput ctx inPath with
+  | .error e => IO.eprintln s!"{inPath}: {e}"; return 2
+  | .ok graph =>
+    match convertGraph graph with
+    | none => IO.eprintln s!"{inPath}: a subject is a literal"; return 1
+    | some r =>
+      let jsonText := (toLean r.doc.write).pretty ++ "\n"
+      let tvText := Spdx2.TagValue.writeText r.doc
+      writeWithParents outPath jsonText
+      writeWithParents reportPath r.reportText
+      if let some f := opts.tv then writeWithParents f tvText
+      let valid2 := decide (Valid2 r.doc)
+      IO.println s!"valid2={valid2}\ttvOk={Spdx2.TagValue.tvOk r.doc}\tlosses={r.reportLosses.length}\tsynthesized={r.reportSynthesized.length}"
+      let problems := if opts.verify then verifyProblems r.doc jsonText tvText else []
+      for p in problems do IO.eprintln s!"{outPath}: {p}"
+      return if valid2 && problems.isEmpty then 0 else 1
+
+end Bomsmith.Spdx3To2.Cli

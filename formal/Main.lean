@@ -477,6 +477,10 @@ def main (args : List String) : IO UInt32 := do
   | ["spdx2-tv-fuzz", n, seed] => TvFuzz.run n.toNat! seed.toNat!
   | ["rules"] => ConvertCmd.rules
   | ["convert-fuzz", n, seed] => ConvertCmd.fuzz n.toNat! seed.toNat!
+  | "convert" :: "spdx3" :: ctx :: input :: out :: report :: rest =>
+    match Bomsmith.Spdx3To2.Cli.Options.parse rest with
+    | some opts => Bomsmith.Spdx3To2.Cli.run ctx input out report opts
+    | none => IO.eprintln Bomsmith.Spdx3To2.Cli.usage; return 2
   | "convert" :: fmt :: ctx :: input :: out :: report :: rest =>
     match fmt == "json" || fmt == "tv", ConvertCmd.Options.parse rest with
     | true, some opts => ConvertCmd.convert (fmt == "tv") ctx input out report opts
