@@ -38,3 +38,4 @@ import Bomsmith.Proofs.Spdx3To2
 import Bomsmith.Spdx3To2.Report
 import Bomsmith.Spdx3To2.Decide
 import Bomsmith.Spdx3To2.Cli
+import Bomsmith.Spdx3To2.Read
