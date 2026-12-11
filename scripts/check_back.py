@@ -11,8 +11,9 @@ losses: the set of (pattern, node id, detail) rows of the report equals the rows
 synthesized: the set of synthesized (location, value) pairs of the report equals the lines of the file.
 A line is a location, a tab, and the value. A location is written `document:<field>` or
 `<kind>:<id>:<field>`, and a value that is not a string is written as JSON. The reason is not compared.
-document: the two JSON documents are equal when the order and the repetition of array members
-are ignored.
+document: the two JSON documents are equal when the order of array members is ignored. A member
+that is written twice is a member that the other document does not hold once more, and the mode
+prints it as `extra member` or `missing member`.
 
 markers (R12 of docs/p1/e4-contract.md): a marker is the value of a literal property of the input,
 either a string that starts with `mk` and three digits, or any other literal that the input gives
@@ -39,6 +40,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 
@@ -109,7 +111,7 @@ def freeze(value):
     if isinstance(value, dict):
         return ("object", frozenset((k, freeze(v)) for k, v in value.items()))
     if isinstance(value, list):
-        return ("array", frozenset(freeze(v) for v in value))
+        return ("array", tuple(sorted((freeze(v) for v in value), key=repr)))
     return ("scalar", type(value).__name__, value)
 
 
@@ -123,12 +125,13 @@ def thaw_path(want, got, path, out):
             else:
                 thaw_path(want[key], got[key], f"{path}/{key}", out)
     elif isinstance(want, list) and isinstance(got, list):
-        want_keys = {freeze(v): v for v in want}
-        got_keys = {freeze(v): v for v in got}
-        for k in sorted(set(want_keys) - set(got_keys), key=repr):
-            out.append((path, "missing member", json.dumps(want_keys[k], sort_keys=True)))
-        for k in sorted(set(got_keys) - set(want_keys), key=repr):
-            out.append((path, "extra member", json.dumps(got_keys[k], sort_keys=True)))
+        members = {freeze(v): v for v in want + got}
+        want_counts = Counter(freeze(v) for v in want)
+        got_counts = Counter(freeze(v) for v in got)
+        for k in sorted(members, key=repr):
+            text = json.dumps(members[k], sort_keys=True)
+            out.extend([(path, "missing member", text)] * max(want_counts[k] - got_counts[k], 0))
+            out.extend([(path, "extra member", text)] * max(got_counts[k] - want_counts[k], 0))
     elif freeze(want) != freeze(got):
         out.append((path, "different", f"want {json.dumps(want)} got {json.dumps(got)}"))
 

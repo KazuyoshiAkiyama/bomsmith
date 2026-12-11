@@ -154,6 +154,41 @@ class Document(Case):
         got = {"name": "a", "files": ["y", "x"], "packages": [{"n": 2}, {"n": 1}]}
         self.assertEqual(self.run_document(got), (0, ["document: 0 difference(s)"]))
 
+    def test_repeated_members_in_another_order_are_equal(self):
+        want = {"files": ["x", "y", "x"], "packages": [{"a": ["p", "q", "p"]}]}
+        got = {"files": ["x", "x", "y"], "packages": [{"a": ["p", "p", "q"]}]}
+        self.assertEqual(self.run_mode("document", self.write("got.json", got), self.write("want.json", want)), (0, ["document: 0 difference(s)"]))
+
+    def test_nested_repetition_is_a_difference(self):
+        want = {"packages": [{"a": ["p", "q"]}]}
+        got = {"packages": [{"a": ["p", "q", "q"]}]}
+        code, out = self.run_mode("document", self.write("got.json", got), self.write("want.json", want))
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            out,
+            ['missing member\t/packages\t{"a": ["p", "q"]}', 'extra member\t/packages\t{"a": ["p", "q", "q"]}', "document: 2 difference(s)"],
+        )
+
+    def test_repeated_member(self):
+        want = {"files": ["x", "y"]}
+        got = {"files": ["x", "y", "x"]}
+        code, out = self.run_mode("document", self.write("got.json", got), self.write("want.json", want))
+        self.assertEqual(code, 1)
+        self.assertEqual(out, ['extra member\t/files\t"x"', "document: 1 difference(s)"])
+
+    def test_every_member_written_twice(self):
+        got = {"name": "a", "files": ["x", "y", "x", "y"], "packages": [{"n": 1}, {"n": 2}, {"n": 2}, {"n": 1}]}
+        code, out = self.run_document(got)
+        self.assertEqual(code, 1)
+        self.assertEqual(sorted(line.split("\t")[:2] for line in out[:-1]), [["extra member", "/files"]] * 2 + [["extra member", "/packages"]] * 2)
+
+    def test_member_written_once_instead_of_twice(self):
+        want = {"files": ["x", "x", "y"]}
+        got = {"files": ["y", "x"]}
+        code, out = self.run_mode("document", self.write("got.json", got), self.write("want.json", want))
+        self.assertEqual(code, 1)
+        self.assertEqual(out, ['missing member\t/files\t"x"', "document: 1 difference(s)"])
+
     def test_extra_member(self):
         got = self.doc()
         got["files"].append("z")
