@@ -11,6 +11,7 @@ inductive ReportLoc where
   | loc (l : Loc)
   | inputPath (path : String)
   | inputLine (line : Nat)
+  | input
   | structural
   deriving DecidableEq
 
@@ -55,9 +56,11 @@ def tvReaderLosses (text : String) (warnings : List Spdx2.TagValue.Warning) : Li
   let text := if text.startsWith "﻿" then (text.drop 1).toString else text
   let lines := text.splitOn "\n"
   warnings.map fun (n, m) =>
-    let raw := (lines[n - 1]?).getD ""
-    { pattern := (if "ArtifactOf".isPrefixOf raw then LossKind.deprecatedField else LossKind.unreadInput).pattern,
-      loc := .inputLine n, detail := m }
+    if n == 0 then { pattern := LossKind.unreadInput.pattern, loc := .input, detail := m }
+    else
+      let raw := ((lines[n - 1]?).getD "").trimAscii.toString
+      { pattern := (if "ArtifactOf".isPrefixOf raw then LossKind.deprecatedField else LossKind.unreadInput).pattern,
+        loc := .inputLine n, detail := m ++ ": " ++ raw }
 
 def synthesizedNodes (d : Doc) (parts : List (ReportLoc × List Triple)) : List Synth :=
   let c := Ctx.ofDoc d
@@ -100,6 +103,7 @@ def ReportLoc.toJson : ReportLoc → Json
   | .loc l => locToJson l
   | .inputPath p => Json.mkObj [("kind", "input-path"), ("path", p)]
   | .inputLine n => Json.mkObj [("kind", "input-line"), ("line", n)]
+  | .input => Json.mkObj [("kind", "input")]
   | .structural => Json.mkObj [("kind", "structure")]
 
 def Report.keyOrder : List String :=
