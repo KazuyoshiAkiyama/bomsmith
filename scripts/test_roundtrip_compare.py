@@ -7,12 +7,13 @@ command as a user does, and asserts the exit code and the printed locations.
 
 import copy
 import json
+import os
 import pathlib
 import subprocess
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ORACLE = ROOT / "formal" / ".lake" / "build" / "bin" / "oracle"
+ORACLE = pathlib.Path(os.environ.get("ORACLE", ROOT / "formal" / ".lake" / "build" / "bin" / "oracle"))
 WORK = ROOT / "target" / "compare-tests"
 NS = "https://example.org/t"
 
@@ -143,7 +144,7 @@ class Basics(Same):
         e = doc(packages=[pkg(comment="made up")])
         where_ = field("package", "SPDXRef-p1", "comment")
         self.assertDiffers(d, e, [where_], side="result-only")
-        self.assertEqualDocs(d, e, b=report_b(synth=[synthesized(where_)]))
+        self.assertEqualDocs(d, e, b=report_b(synth=[synthesized(where_, "made up")]))
         self.assertEqualDocs(d, e, a=report_a(loss_a(where_)))
 
     def test_synthesized_location_of_another_field_does_not_declare(self):
@@ -531,6 +532,62 @@ class ReplacedByTheWayBack(Same):
         self.assertEqual(r.places("input-only") + r.places("result-only"), [])
         self.assertEqual(compare(d, e, b=report_b(synth=[synthesized(where_, "other")])).places("input-only"),
                          [where_])
+
+
+class SynthesizedValues(Same):
+    """The bullet of section 4 that defines a field that differs only in synthesized values."""
+    where_comment = field("package", "SPDXRef-p1", "comment")
+    where_version = field("package", "SPDXRef-p1", "versionInfo")
+    loss_at_package = report_a(loss_a(field("package", "SPDXRef-p1", "downloadLocation"), "spdx2-to-spdx3/no-assertion"))
+
+    def test_a_replaced_field_must_be_in_the_result(self):
+        d = doc(packages=[pkg(comment="an important comment", versionInfo="1.2.3")])
+        b = report_b([loss_b(node("SPDXRef-p1"))],
+                     [synthesized(self.where_comment, ""), synthesized(self.where_version, "")])
+        self.assertDiffers(d, doc(packages=[pkg()]), [self.where_comment, self.where_version],
+                           side="input-only", a=self.loss_at_package, b=b)
+        self.assertEqualDocs(d, doc(packages=[pkg(comment="", versionInfo="")]), a=self.loss_at_package, b=b)
+
+    def test_the_written_value_must_be_the_value_of_the_entry(self):
+        d = doc(packages=[pkg()])
+        e = doc(packages=[pkg(comment="INVENTED TEXT")])
+        self.assertDiffers(d, e, [self.where_comment], side="result-only", mode="r7",
+                           b=report_b(synth=[synthesized(self.where_comment, "something else")]))
+        self.assertEqualDocs(d, e, mode="r7", b=report_b(synth=[synthesized(self.where_comment, "INVENTED TEXT")]))
+
+    def test_a_member_of_an_array(self):
+        where_ = field("package", "SPDXRef-p1", "attributionTexts")
+        d = doc(packages=[pkg(attributionTexts=["kept"])])
+        e = doc(packages=[pkg(attributionTexts=["kept", "made up"])])
+        lost = [loss_b(node("SPDXRef-p1"))]
+        self.assertDiffers(d, e, [where_, where_], a=self.loss_at_package, b=report_b(lost, [synthesized(where_, "other")]))
+        self.assertEqualDocs(d, e, a=self.loss_at_package, b=report_b(lost, [synthesized(where_, "made up")]))
+        self.assertDiffers(d, e, [where_], side="input-only", a=self.loss_at_package,
+                           b=report_b(synth=[synthesized(where_, "made up")]))
+
+    def test_a_leaf_of_a_member_that_is_an_object(self):
+        where_ = field("package", "SPDXRef-p1", "annotations")
+        note = {"annotator": "Person: R", "annotationDate": "2026-02-01T00:00:00Z", "annotationType": "OTHER"}
+        d = doc(packages=[pkg(annotations=[dict(note, comment="c")])])
+        e = doc(packages=[pkg(annotations=[dict(note, comment="")])])
+        lost = [loss_b(node("SPDXRef-p1"))]
+        self.assertDiffers(d, e, [where_, where_], a=self.loss_at_package, b=report_b(lost, [synthesized(where_, "x")]))
+        self.assertEqualDocs(d, e, a=self.loss_at_package, b=report_b(lost, [synthesized(where_, "")]))
+
+    def test_a_value_that_is_not_a_string(self):
+        where_ = field("package", "SPDXRef-p1", "filesAnalyzed")
+        d = doc(packages=[pkg()])
+        e = doc(packages=[pkg(filesAnalyzed=False)])
+        self.assertDiffers(d, e, [where_], b=report_b(synth=[synthesized(where_, "true")]))
+        self.assertEqualDocs(d, e, b=report_b(synth=[synthesized(where_, "false")]))
+
+    def test_a_whole_field_as_json_text(self):
+        """`Repair.filled` names a value that is not a string by its JSON text."""
+        where_ = field("package", "SPDXRef-p1", "attributionTexts")
+        d = doc(packages=[pkg()])
+        e = doc(packages=[pkg(attributionTexts=["a", "b"])])
+        self.assertDiffers(d, e, [where_], b=report_b(synth=[synthesized(where_, '["a"]')]))
+        self.assertEqualDocs(d, e, b=report_b(synth=[synthesized(where_, '["b","a"]')]))
 
 
 class FollowsFromAnElementTheWayBackCouldNotWrite(Same):

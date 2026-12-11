@@ -108,6 +108,9 @@ as the input wrote it, declares the normalized relationship. -/
 structure Rel where
   rel : Relationship
   origins : List Loc
+  /-- The member of `documentDescribes` or `hasFiles` the relationship stands for,
+  with the location where a synthesized entry names it. -/
+  members : List (Loc × String) := []
 
 def relEnds (r : Relationship) : String × String × String :=
   (r.spdxElementId, r.relatedSpdxElement, r.relationshipType)
@@ -144,10 +147,10 @@ def relSources (d : Doc) : List Rel :=
   d.relationships.map (fun r => { rel := r, origins := [.relationship r] }) ++
   d.documentDescribes.map (fun x =>
     { rel := { spdxElementId := d.spdxId, relatedSpdxElement := x, relationshipType := "DESCRIBES" },
-      origins := [.document "documentDescribes"] }) ++
+      origins := [.document "documentDescribes"], members := [(.document "documentDescribes", x)] }) ++
   d.packages.flatMap fun p => p.hasFiles.map fun x =>
     { rel := { spdxElementId := p.spdxId, relatedSpdxElement := x, relationshipType := "CONTAINS" },
-      origins := [.package p.spdxId "hasFiles"] }
+      origins := [.package p.spdxId "hasFiles"], members := [(.package p.spdxId "hasFiles", x)] }
 
 /-- "A relationship of type `CONTAINS` with no comment, from the file that the
 `snippetFromFile` of a snippet names to that snippet, equals no relationship." -/
@@ -162,8 +165,9 @@ def mergeRels (rs : List Rel) : List Rel :=
   let key (x : Rel) := relEnds x.rel
   let kept := rs.filter fun x => x.rel.comment.isSome || !rs.any fun y => y.rel.comment.isSome && key y == key x
   let merged := kept.map fun x =>
-    { x with origins := (rs.filter fun y => y.rel == x.rel ||
-        (y.rel.comment.isNone && x.rel.comment.isSome && key y == key x)).flatMap (·.origins) }
+    let from_ := rs.filter fun y => y.rel == x.rel ||
+      (y.rel.comment.isNone && x.rel.comment.isSome && key y == key x)
+    { x with origins := from_.flatMap (·.origins), members := from_.flatMap (·.members) }
   merged.foldl (fun acc x => if acc.any (·.rel == x.rel) then acc else acc ++ [x]) []
 
 def normalRels (d : Doc) : List Rel :=
@@ -222,20 +226,27 @@ def normalDoc (d : Doc) (rels : List Rel) : Doc :=
       { s with ranges := s.ranges.flatMap splitRange, annotations := s.annotations.map spellAnnotation },
     relationships := rels.map (·.rel) }
 
-/-- A field of the normal form, with the locations of the input fields it comes from. -/
+/-- A field of the normal form, with the locations of the input fields it comes
+from. `members` is empty except for a relationship that stands for a member of
+`documentDescribes` or `hasFiles`. -/
 structure Field where
   loc : Loc
   value : JV
   origins : List Loc
+  members : List (Loc × String) := []
 
 def fields (d : Doc) : List Field :=
   let rels := normalRels d
   (items (normalDoc d rels)).map fun i =>
+    let rel : Option Rel := match i.loc with
+      | .relationship r => rels.find? (·.rel == r)
+      | _ => none
     { loc := i.loc, value := canon i.value,
-      origins := match i.loc with
-        | .relationship r => ((rels.find? (·.rel == r)).map (·.origins)).getD [i.loc]
-        | .document "annotations" => [i.loc, .document "revieweds"]
-        | l => [l] }
+      origins := match i.loc, rel with
+        | _, some x => x.origins
+        | .document "annotations", _ => [i.loc, .document "revieweds"]
+        | l, _ => [l],
+      members := (rel.map (·.members)).getD [] }
 
 def Field.same (x y : Field) : Bool := x.loc == y.loc && jvBeq x.value y.value
 
@@ -339,12 +350,55 @@ def nodeKind (d : Doc) (node : String) : String :=
     | some (_, k) => k
     | none => "node"
 
-/-- "`B` holds a loss at the node of the element of the field, and `B` lists the
-location of the field as synthesized." The node of a document field is the document node. -/
-def replacedByB (d : Doc) (b : Spdx3To2.Result) (x : Field) : Bool :=
-  let nodes := ((elementIris d).filter fun (_, l) => locEq l (owner x.loc)).map (·.1)
-  nodes.any (fun n => b.losses.any (·.subject.key == n)) &&
-    x.origins.any fun l => b.synthesized.any (locEq ·.loc l)
+/-! ### Synthesized values -/
+
+/-- The value of a synthesized entry names `v`: the text of a string, or the JSON
+text of any other value (`Repair.filled` writes such a value as JSON). -/
+def namesValue (s : String) (v : JV) : Bool :=
+  match v with
+  | .str t => t == s
+  | v => match Lean.Json.parse s >>= ofLean with
+    | .ok w => jvText (canon w) == jvText v
+    | .error _ => false
+
+def isLeaf : JV → Bool
+  | .arr _ | .obj _ => false
+  | _ => true
+
+/-- "A member that differs from one member of the field of `d` only in leaves
+that are synthesized values": `m` of `e` and `n` of `d`. A leaf of `n` that `m`
+lacks is no synthesized value. -/
+partial def leavesSynthesized (synth : List String) (m n : JV) : Bool :=
+  jvText m == jvText n ||
+  match m, n with
+  | .obj ms, .obj ns =>
+    ns.all (fun (k, _) => (ms.lookup k).isSome) &&
+    ms.all fun (k, x) => match ns.lookup k with
+      | some y => leavesSynthesized synth x y
+      | none => isLeaf x && synth.any (namesValue · x)
+  | m, _ => isLeaf m && synth.any (namesValue · m)
+
+/-- "A field of `e` differs from the field of `d` only in synthesized values when
+its value is a synthesized value of its location, or when each part of it that
+the field of `d` does not hold is one." `ev` is the value of the field of `e`,
+`dv` the value of the field of `d` if `d` holds one. A value that is an object
+is one member. -/
+def onlySynthesized (synth : List String) (ev : JV) (dv : Option JV) : Bool :=
+  synth.any (namesValue · ev) ||
+  match ev, dv with
+  | .arr ms, some (.arr ns) =>
+    ms.all fun m => ns.any (jvText · == jvText m) || ns.any (leavesSynthesized synth m)
+  | .arr ms, none => ms.all fun m => synth.any (namesValue · m)
+  | .obj _, some n => leavesSynthesized synth ev n
+  | _, _ => false
+
+/-- "In the case of a replaced value, each member of the field of `d` that `e`
+does not hold must have such a member in `e`." -/
+def replacedOnlySynthesized (synth : List String) (dv ev : JV) : Bool :=
+  onlySynthesized synth ev (some dv) &&
+  match dv, ev with
+  | .arr ns, .arr ms => ns.all fun n => ms.any fun m => leavesSynthesized synth m n
+  | _, _ => true
 
 /-! ### The comparison -/
 
@@ -367,21 +421,36 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     | l => !((elementId? l).any skipped.contains)
   let fd := (fields d).filter kept
   let fe := (fields e).filter kept
+  let synthAt (l : Loc) := (b.synthesized.filter (locEq ·.loc l)).map (·.value)
+  /- "A synthesized value of a location is the `value` of an entry of
+  `synthesized` in `B` at that location." A relationship that stands for a
+  member of `documentDescribes` or `hasFiles` is synthesized when that member is. -/
+  let synthesizedIn (x : Field) (other : Option Field) :=
+    (match x.loc with
+     | .relationship _ => x.members.any fun (l, m) => (synthAt l).contains m
+     | l => onlySynthesized (synthAt l) x.value (other.map (·.value)))
+  let elementNodes (l : Loc) := ((elementIris d).filter fun (_, k) => locEq k (owner l)).map (·.1)
+  /- "`B` holds a loss at the node of the element of the field, `e` holds a field
+  at the location, and that field differs from the field of `d` only in
+  synthesized values." The node of a document field is the document node. -/
+  let replacedByB (x : Field) :=
+    (elementNodes x.loc).any (fun n => b.losses.any (·.subject.key == n)) &&
+    (fe.find? (·.loc == x.loc)).any fun y => replacedOnlySynthesized (synthAt x.loc) x.value y.value
   /- "Each field of `d` must have an equal field in `e`. Otherwise `A` must hold a
   loss at the location of the field, or the field must be in the list of fields
   that carry no information, or `B` must declare that it replaced the value." The
   contract does not apply the list to `documentNamespace`. -/
   let inputOnly := fd.filter fun x =>
-    !fe.any x.same && !x.origins.any (holdsAt a) && !replacedByB d b x &&
+    !fe.any x.same && !x.origins.any (holdsAt a) && !replacedByB x &&
     (x.loc == .document "documentNamespace" || !Spdx2To3.noInformation ⟨x.loc, x.value⟩)
   /- "Each field of `e` must have an equal field in `d`. Otherwise `A` must hold a
-  loss at the location of the field, or `B` must list the location as
-  synthesized." A changed relationship has no location in `d`: "for a
-  relationship of `e` with no equal in `d`, `A` must hold a loss at a relationship
-  of `d` with the same two ends, in either order." -/
+  loss at the location of the field, or the field of `e` must differ from the
+  field of `d` only in synthesized values." A changed relationship has no
+  location in `d`: "for a relationship of `e` with no equal in `d`, `A` must hold a
+  loss at a relationship of `d` with the same two ends, in either order." -/
   let resultOnly := fe.filter fun x =>
     !fd.any x.same && !x.origins.any (holdsAt a) &&
-    !x.origins.any (fun l => b.synthesized.any (locEq ·.loc l)) &&
+    !synthesizedIn x (fd.find? (·.loc == x.loc)) &&
     !(match x.loc with
       | .relationship r => holdsAtEnds a r
       | _ => false)
