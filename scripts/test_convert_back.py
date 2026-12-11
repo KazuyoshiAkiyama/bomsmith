@@ -670,6 +670,38 @@ class BlankNodeOrder(LabelFree):
         self.assertEqual(o.doc()["creationInfo"]["created"], "2020-01-01T00:00:00Z")
 
 
+class IdentifierCollision(Case):
+    """D8 and contract R13: no two elements and no two license definitions get one identifier. An
+    element keeps its natural identifier, and an element whose made identifier is taken gets the
+    hash of its IRI and a counter, with the loss `element-id`."""
+
+    def test_made_identifier_that_is_taken(self):
+        other, other_lic = "https://other.example/x", "https://other.example/lic"
+        natural, natural_lic = NS + "SPDXRef-" + hash16(other), NS + "LicenseRef-" + hash16(other_lic)
+        concluded = []
+        for i, (owner, lic, text) in enumerate([(natural, natural_lic, "mkNaturalText"),
+                                                (other, other_lic, "mkHashedText")]):
+            concluded += [element("expandedlicensing_CustomLicense", lic, simplelicensing_licenseText=text),
+                          element("Relationship", NS + f"SPDXRef-h{i}", **{"from": owner},
+                                  relationshipType="hasConcludedLicense", to=[lic])]
+        value = graph(creation("_:ci", NS + "SPDXRef-acme"),
+                      element("Organization", NS + "SPDXRef-acme", name="acme"),
+                      element("software_Package", natural, name="natural", software_downloadLocation="NOASSERTION"),
+                      element("software_Package", other, name="hashed", software_downloadLocation="NOASSERTION"),
+                      *concluded, document(NS, natural, other))
+        o = convert("id-collision", value)
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(o.bytes(), convert("id-collision-reordered", reorder(value)).bytes())
+        self.assertEqual([l for l in o.losses() if l[0] == "invalid-output"], [])
+        made, made_lic = "SPDXRef-" + hash16(other, "1"), "LicenseRef-" + hash16(other_lic, "1")
+        packages = {p["name"]: (p["SPDXID"], p.get("licenseConcluded")) for p in o.doc()["packages"]}
+        self.assertEqual(packages, {"natural": ("SPDXRef-" + hash16(other), "LicenseRef-" + hash16(other_lic)),
+                                    "hashed": (made, made_lic)})
+        texts = {l["licenseId"]: l["extractedText"] for l in o.doc()["hasExtractedLicensingInfos"]}
+        self.assertEqual(texts, {"LicenseRef-" + hash16(other_lic): "mkNaturalText", made_lic: "mkHashedText"})
+        self.assertIn(("element-id", other, made), o.losses())
+
+
 class TextValue(LabelFree):
     """Section 3 of the spec: a field of text takes a literal only. Any other value is
     `unsupported-property` at the owner, and a blank node is then declared by the sweep."""

@@ -62,26 +62,37 @@ def naturalId? (ns pre iri : String) : Option String :=
     then some l else none
   else none
 
+/-- The identifier made for `iri` with the counter `k`: the hash of the IRI, and from the
+second on, of the IRI and the counter. -/
+def madeId (pre iri : String) : Nat → String
+  | 0 => pre ++ "-" ++ hash16 [iri]
+  | k => pre ++ "-" ++ hash16 [iri, toString k]
+
+/-- The first identifier made for `iri` that is not in `taken`. Of `fuel` counters at least one
+gives a free identifier when `fuel` is more than the size of `taken`. -/
+def freshId (taken : Std.HashSet String) (pre iri : String) : Nat → Nat → String
+  | 0, k => madeId pre iri k
+  | fuel + 1, k => if taken.contains (madeId pre iri k) then freshId taken pre iri fuel (k + 1)
+    else madeId pre iri k
+
 /-- D8: an identifier for each element, and the elements that got one made
-from a hash. The smallest IRI keeps a natural identifier that two elements
-would share. -/
+from a hash. Natural identifiers come first, and the smallest IRI keeps one that
+two elements would share. Then each other element, in the order of its IRI, gets
+the first identifier made for it that no element holds, so no two elements share
+one and the result does not depend on the order of the input. -/
 def assignIds (ns pre : String) (elems : List (Term × String)) :
     Std.HashMap Term String × List (Term × String) :=
   let sorted := sortOn (·.2) elems
-  let step := fun (st : Std.HashMap String Term × Std.HashMap Term String × List (Term × String))
-      (e : Term × String) =>
-    let (owners, ids, losses) := st
-    match naturalId? ns pre e.2 with
-    | some l =>
-      match owners.get? l with
-      | none => (owners.insert l e.1, ids.insert e.1 l, losses)
-      | some _ =>
-        let h := pre ++ "-" ++ hash16 [e.2]
-        (owners, ids.insert e.1 h, (e.1, h) :: losses)
-    | none =>
-      let h := pre ++ "-" ++ hash16 [e.2]
-      (owners, ids.insert e.1 h, (e.1, h) :: losses)
-  let (_, ids, losses) := sorted.foldl step (∅, ∅, [])
+  let (taken, ids, rest) := sorted.foldl
+    (init := ((∅ : Std.HashSet String), (∅ : Std.HashMap Term String), ([] : List (Term × String))))
+    fun (taken, ids, rest) e =>
+      match naturalId? ns pre e.2 with
+      | some l => if taken.contains l then (taken, ids, e :: rest) else (taken.insert l, ids.insert e.1 l, rest)
+      | none => (taken, ids, e :: rest)
+  let (_, ids, losses) := rest.reverse.foldl (init := (taken, ids, ([] : List (Term × String))))
+    fun (taken, ids, losses) (t, iri) =>
+      let h := freshId taken pre iri (taken.size + 1) 0
+      (taken.insert h, ids.insert t h, (t, h) :: losses)
   (ids, losses.reverse)
 
 end Bomsmith.Spdx3To2
