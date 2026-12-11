@@ -59,6 +59,7 @@
         "packageVerificationCodeExcludedFiles": ["./MARK-pkg-excluded.spdx"]
       },
       "checksums": [
+        { "algorithm": "SHA256", "checksumValue": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" },
         { "algorithm": "SHA256", "checksumValue": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" }
       ],
       "homepage": "https://example.org/MARK-pkg-homepage",
@@ -97,6 +98,12 @@
           "annotationType": "OTHER",
           "annotator": "Tool: MARK-pkg-annotator-tool",
           "comment": "MARK-pkg-annotation"
+        },
+        {
+          "annotationDate": "2026-02-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: MARK-pkg-annotator-tool",
+          "comment": "MARK-pkg-annotation-second"
         }
       ],
       "hasFiles": ["SPDXRef-File"]
@@ -133,12 +140,8 @@
       "snippetFromFile": "SPDXRef-File",
       "ranges": [
         {
-          "startPointer": { "reference": "SPDXRef-File", "offset": 310 },
-          "endPointer": { "reference": "SPDXRef-File", "offset": 420 }
-        },
-        {
-          "startPointer": { "reference": "SPDXRef-File", "lineNumber": 5 },
-          "endPointer": { "reference": "SPDXRef-File", "lineNumber": 23 }
+          "startPointer": { "reference": "SPDXRef-File", "offset": 310, "lineNumber": 5 },
+          "endPointer": { "reference": "SPDXRef-File", "offset": 420, "lineNumber": 23 }
         }
       ],
       "licenseConcluded": "LGPL-2.1-only",
@@ -171,6 +174,7 @@
       "spdxElementId": "SPDXRef-Pkg",
       "relationshipType": "GENERATED_FROM",
       "relatedSpdxElement": "DocumentRef-other:SPDXRef-Recipe"
-    }
+    },
+    { "spdxElementId": "SPDXRef-File", "relationshipType": "GENERATED_FROM", "relatedSpdxElement": "DocumentRef-other:SPDXRef-Recipe" }
   ]
 }

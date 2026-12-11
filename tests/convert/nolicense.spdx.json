@@ -1,0 +1,15 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "NOASSERTION",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "nolicense",
+  "documentNamespace": "https://example.org/spdx/nolicense",
+  "creationInfo": {
+    "created": "2026-12-01T00:00:00Z",
+    "creators": ["Organization: Example"],
+    "licenseListVersion": "3.21"
+  },
+  "packages": [
+    { "SPDXID": "SPDXRef-P", "name": "p", "downloadLocation": "https://example.org/p.tgz" }
+  ]
+}

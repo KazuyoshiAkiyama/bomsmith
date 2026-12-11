@@ -98,6 +98,20 @@
           "endPointer": { "reference": "SPDXRef-F1", "offset": 5 }
         }
       ]
+    },
+    {
+      "SPDXID": "SPDXRef-S4",
+      "snippetFromFile": "SPDXRef-F1",
+      "ranges": [
+        {
+          "startPointer": { "reference": "SPDXRef-F1", "lineNumber": 1 },
+          "endPointer": { "reference": "SPDXRef-F1", "lineNumber": 3 }
+        },
+        {
+          "startPointer": { "reference": "SPDXRef-F9", "lineNumber": 4 },
+          "endPointer": { "reference": "SPDXRef-F9", "lineNumber": 6 }
+        }
+      ]
     }
   ],
   "relationships": [

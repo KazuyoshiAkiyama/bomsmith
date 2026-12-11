@@ -68,6 +68,7 @@ package:SPDXRef-Pkg:releaseDate	prop	iri:https://example.org/spdx/full#SPDXRef-P
 package:SPDXRef-Pkg:builtDate	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	builtTime	lit:2026-01-03T03:04:05Z
 package:SPDXRef-Pkg:validUntilDate	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	validUntilTime	lit:2027-01-04T03:04:05Z
 package:SPDXRef-Pkg:annotations	prop	has:statement=MARK-pkg-annotation	subject	iri:https://example.org/spdx/full#SPDXRef-Pkg
+package:SPDXRef-Pkg:annotations	prop	has:statement=MARK-pkg-annotation-second	subject	iri:https://example.org/spdx/full#SPDXRef-Pkg
 package:SPDXRef-Pkg:annotations	prop	has:statement=MARK-pkg-annotation	annotationType	lit:other
 package:SPDXRef-Pkg:annotations	text	MARK-pkg-annotator-tool
 package:SPDXRef-Pkg:hasFiles	rel	iri:https://example.org/spdx/full#SPDXRef-Pkg	contains	iri:https://example.org/spdx/full#SPDXRef-File	-
@@ -115,3 +116,4 @@ relationship:SPDXRef-Pkg DEPENDS_ON NONE	prop	has:to=NoneElement	completeness	li
 relationship:SPDXRef-Pkg GENERATED_FROM DocumentRef-other:SPDXRef-Recipe	rel	iri:https://example.org/spdx/other#SPDXRef-Recipe	generates	iri:https://example.org/spdx/full#SPDXRef-Pkg	-
 relationship:SPDXRef-Pkg GENERATED_FROM DocumentRef-other:SPDXRef-Recipe	prop	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT	import	has:externalSpdxId=https://example.org/spdx/other#SPDXRef-Recipe
 relationship:SPDXRef-Pkg GENERATED_FROM DocumentRef-other:SPDXRef-Recipe	prop	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT	import	has:locationHint=https://example.org/spdx/other
+relationship:SPDXRef-File GENERATED_FROM DocumentRef-other:SPDXRef-Recipe	rel	iri:https://example.org/spdx/other#SPDXRef-Recipe	generates	iri:https://example.org/spdx/full#SPDXRef-File	-
