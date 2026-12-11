@@ -46,17 +46,13 @@ def absorbables (byKey : Std.HashMap Term Node) (nodes : List Node) (ns : String
   let rels := nodes.filter fun n =>
     isA n N.relationshipClasses && n.values P.relationshipType == [.iri hasDistribution]
   let from? (r : Node) : Option Term := if (r.values P.from).length == 1 then r.first? P.from else none
-  let countFrom : Std.HashMap Term Nat := rels.foldl (init := ∅) fun m x =>
-    match x.values P.from with
-    | [p] => m.alter p fun k => some (k.getD 0 + 1)
-    | _ => m
   rels.foldl (init := ∅) fun m r =>
     match from? r with
     | none => m
     | some p =>
       match kinds.get? p, ids.get? p, byKey.get? p, r.sorted P.to with
       | some .package, some pid, some pn, [f] =>
-        if countFrom.getD p 0 == 1 && onlyProps r [P.from, P.to, P.relationshipType, P.creationInfo]
+        if onlyProps r [P.from, P.to, P.relationshipType, P.creationInfo]
            && (pn.sorted P.verifiedUsing).all (fun h => !(byKey.get? h).any (isA · [C.hash])) then
           match byKey.get? f with
           | some fn =>
