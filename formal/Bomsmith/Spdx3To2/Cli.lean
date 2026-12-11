@@ -2,6 +2,7 @@ import Bomsmith.Spdx2.TagValue
 import Bomsmith.Spdx3.JsonLd
 import Bomsmith.Spdx3To2.Decide
 import Bomsmith.Spdx3To2.Report
+import Bomsmith.Spdx3To2.Rules
 
 /-!
 `oracle convert spdx3`: read SPDX 3.0.1 JSON-LD, write SPDX 2.3 and the report.
@@ -82,5 +83,10 @@ def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt3
       let problems := if opts.verify then verifyProblems r.doc jsonText tvText else []
       for p in problems do IO.eprintln s!"{outPath}: {p}"
       return if valid2 && problems.isEmpty then 0 else 1
+
+/-- `oracle rules-back`: the tables of the rules, as TSV. -/
+def rulesBack : IO UInt32 := do
+  for l in rulesBackLines do IO.println l
+  return 0
 
 end Bomsmith.Spdx3To2.Cli
