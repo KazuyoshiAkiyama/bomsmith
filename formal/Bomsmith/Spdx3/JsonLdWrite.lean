@@ -31,12 +31,14 @@ private def singleValued : Std.HashMap String Bool :=
     c.shapes.foldl (init := m) fun m s =>
       m.insert s.path (s.maxCount? == some 1 && m.getD s.path true)
 
-private def rooted (indeg : Std.HashMap String Nat) (parent : Std.HashMap String Term) :
+/-- Whether a blank node with one parent can be inlined: false only when the
+chain of one-parent blank nodes above it runs into a cycle (the fuel runs out). -/
+private def canInline (indeg : Std.HashMap String Nat) (parent : Std.HashMap String Term) :
     Nat → String → Bool
   | 0, _ => false
   | n + 1, b =>
     match parent.get? b with
-    | some (.bnode p) => if indeg.getD p 0 == 1 then rooted indeg parent n p else true
+    | some (.bnode p) => if indeg.getD p 0 == 1 then canInline indeg parent n p else true
     | _ => true
 
 private def mkEnv (ctx : Context) (ts : List Triple) : Env :=
@@ -49,7 +51,7 @@ private def mkEnv (ctx : Context) (ts : List Triple) : Env :=
     | .bnode b => m.insert b t.subject
     | _ => m
   let inline := indeg.fold (init := (∅ : Std.HashSet String)) fun s b n =>
-    if n == 1 && rooted indeg parent (indeg.size + 1) b then s.insert b else s
+    if n == 1 && canInline indeg parent (indeg.size + 1) b then s.insert b else s
   { ctx, names := termNames ctx, single := singleValued, inline,
     bySubject := ts.foldl (init := {}) fun m t => m.insert t.subject ((m.getD t.subject #[]).push t) }
 
