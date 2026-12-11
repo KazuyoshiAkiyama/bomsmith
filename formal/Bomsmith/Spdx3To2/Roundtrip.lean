@@ -38,10 +38,14 @@ inductive Place where
   | node (id : String)
   deriving DecidableEq, Repr
 
+/-- `element` is the kind of element the place belongs to. `what` is the field of
+a difference of the documents, or the pattern of a loss of the way back. -/
 structure Undeclared where
   side : Side
   place : Place
   detail : String
+  element : String
+  what : String
   deriving DecidableEq, Repr
 
 open Lean in
@@ -247,6 +251,18 @@ def elementId? : Loc → Option String
   | .package id _ | .file id _ | .snippet id _ | .license id _ => some id
   | _ => none
 
+def locKind : Loc → String
+  | .document _ => "document"
+  | .package .. => "package"
+  | .file .. => "file"
+  | .snippet .. => "snippet"
+  | .license .. => "license"
+  | .relationship _ => "relationship"
+
+def locField : Loc → String
+  | .document k | .package _ k | .file _ k | .snippet _ k | .license _ k => k
+  | .relationship r => r.relationshipType
+
 /-- The IRI of each element of `d`, built by the conversion to SPDX 3 from the
 namespace and the `SPDXID` (`docs/conversion-rules.md` section 1). -/
 def elementIris (d : Doc) : List (String × Loc) :=
@@ -299,6 +315,20 @@ def nodeAllowed (d : Doc) (a : List Loss23) (unsupported : List String) (node : 
         holdsAtEnds a r ||
         [r.spdxElementId, r.relatedSpdxElement].any fun s => (endIri c s).any unsupported.contains
       | l => holdsAtElement a l || (elementId? l).any unsupportedAt
+
+/-- The kind of a node of the SPDX 3 graph: the kind of the element of `d` it is, or
+the kind of element that the conversion to SPDX 3 mints from its hash
+(`docs/conversion-rules.md` section 1). -/
+def nodeKind (d : Doc) (node : String) : String :=
+  match (elementIris d).lookup node with
+  | some l => locKind l
+  | none =>
+    let tail := (node.splitOn "#").getLast!
+    match [("SPDXRef-Relationship-", "relationship"), ("SPDXRef-Annotation-", "annotation"),
+           ("SPDXRef-LicenseExpression-", "license-expression"), ("SPDXRef-Actor-", "actor"),
+           ("SPDXRef-File-", "file-from-packageFileName")].find? (fun (p, _) => tail.startsWith p) with
+    | some (_, k) => k
+    | none => "node"
 
 /-- "`B` holds a loss at the node of the element of the field, and `B` lists the
 location of the field as synthesized." The node of a document field is the document node. -/
@@ -359,9 +389,12 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   let backLosses := b.losses.filter fun l =>
     mode == .r7 || !nodeAllowed d a unsupported l.subject.key
   let undeclared : List Undeclared :=
-    inputOnly.map (fun x => Undeclared.mk .inputOnly (.loc x.loc) s!"not in the result: {jvText x.value}") ++
-    resultOnly.map (fun x => Undeclared.mk .resultOnly (.loc x.loc) s!"not in the input: {jvText x.value}") ++
-    backLosses.map (fun l => Undeclared.mk .backLoss (.node l.subject.key) (l.pattern ++ ": " ++ l.detail))
+    inputOnly.map (fun x => Undeclared.mk .inputOnly (.loc x.loc) s!"not in the result: {jvText x.value}"
+      (locKind x.loc) (locField x.loc)) ++
+    resultOnly.map (fun x => Undeclared.mk .resultOnly (.loc x.loc) s!"not in the input: {jvText x.value}"
+      (locKind x.loc) (locField x.loc)) ++
+    backLosses.map (fun l => Undeclared.mk .backLoss (.node l.subject.key) (l.pattern ++ ": " ++ l.detail)
+      (nodeKind d l.subject.key) l.pattern)
   undeclared.eraseDups
 
 end Bomsmith.Spdx3To2.Roundtrip

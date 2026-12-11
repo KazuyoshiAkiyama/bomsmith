@@ -149,17 +149,31 @@ def firstDifferences (a b : Doc) : List String :=
     | none, none => false
     | _, _ => true
 
-/-- `oracle roundtrip-fuzz N SEED [--identity]`: N random well-formed documents,
-each converted to SPDX 3 and back and compared in mode R8. With `--identity`
-the result is the input and no loss is declared, which checks the generator and
-the comparison, not the conversion. -/
-def roundtripFuzz (n seed : Nat) (identity : Bool) : IO UInt32 := do
+structure FuzzOptions where
+  identity : Bool := false
+  print : Nat := 5
+
+def FuzzOptions.parse : List String → FuzzOptions → Option FuzzOptions
+  | [], o => some o
+  | "--identity" :: rest, o => FuzzOptions.parse rest { o with identity := true }
+  | "--print" :: n :: rest, o => n.toNat?.bind fun k => FuzzOptions.parse rest { o with print := k }
+  | _, _ => none
+
+/-- `oracle roundtrip-fuzz N SEED [--identity] [--print P]`: N random well-formed
+documents, each converted to SPDX 3 and back and compared in mode R8. With
+`--identity` the result is the input and no loss is declared, which checks the
+generator and the comparison, not the conversion. The command prints the first
+`P` failing documents in full (5 by default), then a line `kind\tSIDE\tELEMENT\tFIELD
+OR PATTERN\tDOCUMENTS` for each kind of undeclared difference with the count of
+documents that hold it. -/
+def roundtripFuzz (n seed : Nat) (opts : FuzzOptions) : IO UInt32 := do
   IO.setRandSeed seed
   let mut skipped := 0
   let mut undeclared := 0
   let mut failing := 0
   let mut withBackLoss := 0
   let mut coverage : Std.HashMap String Nat := {}
+  let mut kinds : Std.HashMap String Nat := {}
   for i in [0:n] do
     let d ← Fuzz.genDoc i
     if !decide (Valid2 d) then
@@ -168,19 +182,23 @@ def roundtripFuzz (n seed : Nat) (identity : Bool) : IO UInt32 := do
     let out := toSpdx3 d
     for name in Fuzz.hardCases d out.losses do coverage := coverage.insert name (coverage.getD name 0 + 1)
     let (us, backLoss) :=
-      if identity then (compare .r8 d d out.losses { doc := d, losses := [], synthesized := [] }, false)
+      if opts.identity then (compare .r8 d d out.losses { doc := d, losses := [], synthesized := [] }, false)
       else match convertGraph out.graph with
-        | none => ([Undeclared.mk .resultOnly (.node "graph") "a subject of the graph is a literal"], false)
+        | none => ([Undeclared.mk .resultOnly (.node "graph") "a subject of the graph is a literal" "graph" "literal subject"], false)
         | some r => (compare .r8 d r.doc out.losses r, !r.losses.isEmpty)
     if backLoss then withBackLoss := withBackLoss + 1
     unless us.isEmpty do
       undeclared := undeclared + us.length
       failing := failing + 1
-      if failing ≤ 5 then
+      for k in (us.map fun u => s!"{u.side.name}\t{u.element}\t{u.what}").eraseDups do
+        kinds := kinds.insert k (kinds.getD k 0 + 1)
+      if failing ≤ opts.print then
         IO.println (Json.mkObj [("document", i), ("input", toLean d.write),
           ("differences", Json.arr ((us.take 20).map Undeclared.toJson).toArray),
           ("differences-total", us.length)]).compress
   IO.println ("coverage\t" ++ "\t".intercalate (Fuzz.hardCaseNames.map fun c => s!"{c}={coverage.getD c 0}"))
+  for (k, count) in kinds.toList.toArray.qsort (fun x y => x.2 > y.2 || (x.2 == y.2 && x.1 < y.1)) do
+    IO.println s!"kind\t{k}\t{count}"
   IO.println s!"documents={n}\tskipped={skipped}\tundeclared={undeclared}\twith-back-loss={withBackLoss}"
   let tooManySkipped := skipped * 10 > n
   if tooManySkipped then IO.eprintln s!"more than a tenth of the documents ({skipped} of {n}) were skipped"
