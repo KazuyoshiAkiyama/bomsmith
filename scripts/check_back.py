@@ -41,6 +41,7 @@ import json
 import re
 import sys
 from collections import Counter
+from typing import NamedTuple
 from pathlib import Path
 
 
@@ -107,15 +108,15 @@ def diff_sets(want, got, show):
     return problems
 
 
-def freeze(value):
+def order_free_key(value):
     if isinstance(value, dict):
-        return ("object", tuple(sorted(((k, freeze(v)) for k, v in value.items()), key=lambda item: item[0])))
+        return ("object", tuple(sorted(((k, order_free_key(v)) for k, v in value.items()), key=lambda item: item[0])))
     if isinstance(value, list):
-        return ("array", tuple(sorted((freeze(v) for v in value), key=repr)))
+        return ("array", tuple(sorted((order_free_key(v) for v in value), key=repr)))
     return ("scalar", type(value).__name__, value)
 
 
-def thaw_path(want, got, path, out):
+def collect_differences(want, got, path, out):
     if isinstance(want, dict) and isinstance(got, dict):
         for key in sorted(set(want) | set(got)):
             if key not in want:
@@ -123,16 +124,16 @@ def thaw_path(want, got, path, out):
             elif key not in got:
                 out.append((f"{path}/{key}", "missing", json.dumps(want[key], sort_keys=True)))
             else:
-                thaw_path(want[key], got[key], f"{path}/{key}", out)
+                collect_differences(want[key], got[key], f"{path}/{key}", out)
     elif isinstance(want, list) and isinstance(got, list):
-        members = {freeze(v): v for v in want + got}
-        want_counts = Counter(freeze(v) for v in want)
-        got_counts = Counter(freeze(v) for v in got)
+        members = {order_free_key(v): v for v in want + got}
+        want_counts = Counter(order_free_key(v) for v in want)
+        got_counts = Counter(order_free_key(v) for v in got)
         for k in sorted(members, key=repr):
             text = json.dumps(members[k], sort_keys=True)
             out.extend([(path, "missing member", text)] * max(want_counts[k] - got_counts[k], 0))
             out.extend([(path, "extra member", text)] * max(got_counts[k] - want_counts[k], 0))
-    elif freeze(want) != freeze(got):
+    elif order_free_key(want) != order_free_key(got):
         out.append((path, "different", f"want {json.dumps(want)} got {json.dumps(got)}"))
 
 
@@ -153,6 +154,19 @@ def literal_text(value):
     if isinstance(value, bool):
         return "true" if value else "false"
     return value if isinstance(value, str) else json.dumps(value)
+
+
+class Literal(NamedTuple):
+    text: str
+    key: str
+    node: int
+    exempt: str | None
+
+
+class GraphLiterals(NamedTuple):
+    literals: list[Literal]
+    parents: dict[int, set[int]]
+    iri_of: dict[int, str | None]
 
 
 def collect_literals(graph, context):
@@ -182,7 +196,7 @@ def collect_literals(graph, context):
                 else:
                     owner = obj.get("type")
                     exempt = EXEMPT.get((owner, key)) or EXEMPT.get(key)
-                    literals.append((literal_text(item), key, index, exempt))
+                    literals.append(Literal(literal_text(item), key, index, exempt))
         return index
 
     for obj in graph:
@@ -194,7 +208,7 @@ def collect_literals(graph, context):
     for i, obj in enumerate(objects):
         ident = obj.get("spdxId", obj.get("@id"))
         iri_of[i] = ident if isinstance(ident, str) and not ident.startswith("_:") else None
-    return literals, parents, iri_of
+    return GraphLiterals(literals, parents, iri_of)
 
 
 def owners(index, parents, iri_of):
@@ -229,9 +243,9 @@ def check_markers(input_path, output_path, report_path):
     losses = [loss for loss in load_json(report_path)["losses"] if "id" in loss["location"]]
     literals, parents, iri_of = collect_literals(graph, context)
     counts = {}
-    for text, _, _, exempt in literals:
-        if not exempt:
-            counts[text] = counts.get(text, 0) + 1
+    for lit in literals:
+        if not lit.exempt:
+            counts[lit.text] = counts.get(lit.text, 0) + 1
     markers = sorted(t for t, n in counts.items() if n == 1 or MARKER.match(t))
     problems = 0
     for a in markers:
@@ -244,7 +258,7 @@ def check_markers(input_path, output_path, report_path):
         if marker in output_text:
             in_output += 1
             continue
-        places = [(owners(i, parents, iri_of), key) for text, key, i, exempt in literals if text == marker and not exempt]
+        places = [(owners(lit.node, parents, iri_of), lit.key) for lit in literals if lit.text == marker and not lit.exempt]
         undeclared = [
             (nodes, key)
             for nodes, key in places
@@ -345,7 +359,7 @@ def main(argv):
             problems = diff_sets(want, got, lambda r: "\t".join(r))
         else:
             diffs = []
-            thaw_path(load_json(expected_path), load_json(actual_path), "", diffs)
+            collect_differences(load_json(expected_path), load_json(actual_path), "", diffs)
             for path, kind, text in diffs:
                 print(f"{kind}\t{path or '/'}\t{text}")
             problems = len(diffs)
