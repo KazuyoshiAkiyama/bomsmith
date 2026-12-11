@@ -9,8 +9,8 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("validate-spdx3") {
         return match validate::run(&args[1..]) {
-            Ok(false) => ExitCode::SUCCESS,
-            Ok(true) => ExitCode::from(1),
+            Ok(validate::Outcome::Clean) => ExitCode::SUCCESS,
+            Ok(validate::Outcome::Violations) => ExitCode::from(1),
             Err(e) => {
                 eprintln!("xtask: {e}");
                 ExitCode::from(2)

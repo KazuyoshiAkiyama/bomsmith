@@ -22,16 +22,24 @@ use crate::genlean::{self, Graph, MODEL, Node, NodeKind, OWL, RDF, RDFS, SH, Sha
 
 const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
 
-const LEXICAL: [(&str, Option<&str>); 7] = [
-    ("string", None),
-    ("anyURI", None),
-    ("positiveInteger", Some(r"^\+?0*[1-9][0-9]*$")),
-    ("nonNegativeInteger", Some(r"^(\+?[0-9]+|-0+)$")),
-    ("decimal", Some(r"^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)$")),
-    ("boolean", Some(r"^(true|false|1|0)$")),
+enum Lexical {
+    Any,
+    Pattern(&'static str),
+}
+
+const LEXICAL: [(&str, Lexical); 7] = [
+    ("string", Lexical::Any),
+    ("anyURI", Lexical::Any),
+    ("positiveInteger", Lexical::Pattern(r"^\+?0*[1-9][0-9]*$")),
+    ("nonNegativeInteger", Lexical::Pattern(r"^(\+?[0-9]+|-0+)$")),
+    (
+        "decimal",
+        Lexical::Pattern(r"^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)$"),
+    ),
+    ("boolean", Lexical::Pattern(r"^(true|false|1|0)$")),
     (
         "dateTimeStamp",
-        Some(
+        Lexical::Pattern(
             r"^-?([1-9][0-9]{3,}|0[0-9]{3})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T(([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?|24:00:00(\.0+)?)(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))$",
         ),
     ),
@@ -106,7 +114,7 @@ impl Model {
                                 .iter()
                                 .find(|(n, _)| *n == name)
                                 .ok_or_else(|| format!("{iri}: unsupported datatype {dt}"))?;
-                            if let Some(pat) = pat {
+                            if let Lexical::Pattern(pat) = pat {
                                 let re = Regex::new(pat).map_err(|e| format!("{dt}: {e}"))?;
                                 lexical.insert(dt.clone(), re);
                             }
@@ -551,7 +559,12 @@ pub fn validate(model: &Model, file: &str, bytes: &[u8]) -> Result<Report, Strin
     })
 }
 
-pub fn run(files: &[String]) -> Result<bool, String> {
+pub enum Outcome {
+    Clean,
+    Violations,
+}
+
+pub fn run(files: &[String]) -> Result<Outcome, String> {
     if files.is_empty() {
         return Err("usage: cargo xtask validate-spdx3 FILE.nt...".to_owned());
     }
@@ -560,14 +573,16 @@ pub fn run(files: &[String]) -> Result<bool, String> {
         .ok_or("no workspace root")?
         .to_path_buf();
     let model = Model::load(&root)?;
-    let mut failed = false;
+    let mut outcome = Outcome::Clean;
     for f in files {
         let bytes = fs::read(f).map_err(|e| format!("{f}: {e}"))?;
         let report = validate(&model, f, &bytes)?;
         println!("{}", report.render());
-        failed |= report.violations() > 0;
+        if report.violations() > 0 {
+            outcome = Outcome::Violations;
+        }
     }
-    Ok(failed)
+    Ok(outcome)
 }
 
 #[cfg(test)]
