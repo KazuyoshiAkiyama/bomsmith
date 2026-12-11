@@ -30,21 +30,26 @@ structure Report where
 
 def pointerEscape (k : String) : String := (k.replace "~" "~0").replace "/" "~1"
 
-partial def unreadKeys (path : String) (raw written : JV) : List (String × String) :=
+structure UnreadKey where
+  path : String
+  key : String
+  value : JV
+
+partial def unreadKeys (path : String) (raw written : JV) : List UnreadKey :=
   match raw, written with
   | .obj rs, .obj ws => rs.flatMap fun (k, rv) =>
     let p := path ++ "/" ++ pointerEscape k
     match Obj.get? ws k with
     | some wv => unreadKeys p rv wv
-    | none => match rv with | .arr [] => [] | _ => [(p, k)]
+    | none => match rv with | .arr [] => [] | _ => [{ path := p, key := k, value := rv }]
   | .arr rs, .arr ws => (rs.zip ws).zipIdx.flatMap fun ((r, w), i) =>
     unreadKeys (path ++ "/" ++ toString i) r w
   | _, _ => []
 
 def jsonReaderLosses (raw : JV) (d : Doc) : List ReportLoss :=
-  (unreadKeys "" raw d.write).map fun (p, k) =>
-    { pattern := (if k == "artifactOfs" then LossKind.deprecatedField else LossKind.unreadInput).pattern,
-      loc := .inputPath p, detail := k }
+  (unreadKeys "" raw d.write).map fun u =>
+    { pattern := (if u.key == "artifactOfs" then LossKind.deprecatedField else LossKind.unreadInput).pattern,
+      loc := .inputPath u.path, detail := (toLean u.value).compress }
 
 def tvReaderLosses (text : String) (warnings : List Spdx2.TagValue.Warning) : List ReportLoss :=
   let text := if text.startsWith "﻿" then (text.drop 1).toString else text
