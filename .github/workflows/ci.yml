@@ -20,6 +20,20 @@ jobs:
       # The statements under review still type-check.
       - run: lake env lean Drafts/Stage1.lean
         working-directory: formal
+  convert:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # check_approved_statements.py reads the approved text from an earlier commit.
+          fetch-depth: 0
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal
+          build-args: "--wfail"
+      - uses: dtolnay/rust-toolchain@stable
+      - run: python3 scripts/check_approved_statements.py
+      - run: scripts/check_convert.sh
   generated:
     runs-on: ubuntu-24.04
     steps:
