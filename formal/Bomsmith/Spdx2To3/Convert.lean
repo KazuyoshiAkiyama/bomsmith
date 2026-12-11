@@ -158,10 +158,7 @@ def rule (d : Doc) (i : Item) : Emit :=
     { losses := [LossKind.unmappedField.at i.loc] }
   else e
 
-/-- The fields that say nothing SPDX 3 has to hold, listed
-one by one: `SPDXID` and `spdxVersion` (they are in the IRIs and in
-`specVersion`), `filesAnalyzed: true` (the default, 7.8), `dataLicense:
-CC0-1.0` if it is not written. -/
+/-- The fields that say nothing SPDX 3 has to hold: exactly the rows of `noInfoRules`. -/
 def NoInformation (_d : Doc) (i : Item) : Prop := noInformation i = true
 
 /-- The conversion: what the rules make of the fields, and the structure.
