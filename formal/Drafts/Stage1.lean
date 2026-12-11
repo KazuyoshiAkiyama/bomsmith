@@ -1,7 +1,7 @@
 import Bomsmith.Spdx2.TagValue
 import Bomsmith.Spdx2.Document
 import Bomsmith.Proofs.Spdx2To3
-import Bomsmith.Spdx3To2.Types
+import Bomsmith.Spdx3To2.Convert
 
 /-!
 The element-level mapping
@@ -21,10 +21,6 @@ What is fixed here, for E3 and E4 to implement:
 namespace Bomsmith.Stage1
 
 open Bomsmith.Json Bomsmith.Spdx2.Json
-
-/-- The element-level extension of `Spdx2.project` (P0),
-written to the JSON model; `none` only when a subject is a literal. -/
-def toSpdx2 (g : Rdf.Graph) : Option Out2 := sorry
 
 /-- What a document becomes when it goes to SPDX 3 and
 back, said on the SPDX 2.3 side alone:

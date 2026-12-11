@@ -36,8 +36,8 @@ STATEMENTS = (
 # to review again when it is filled. Move a name from UNFILLED to
 # PENDING_REVIEW when you fill it, and to DEFINITIONS, with a new baseline,
 # when the user approves it.
-PENDING_REVIEW = ("structural", "rule", "NoInformation")
-UNFILLED = ("toSpdx2", "norm23", "KnownValues")
+PENDING_REVIEW = ("structural", "rule", "NoInformation", "toSpdx2")
+UNFILLED = ("norm23", "KnownValues")
 
 DOC_COMMENT = re.compile(r"/-[-!].*?-/", re.DOTALL)
 DECL = re.compile(
