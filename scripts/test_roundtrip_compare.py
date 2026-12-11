@@ -462,14 +462,146 @@ class LossesOfTheWayBack(Same):
         self.assertDiffers(d, e, [node("SPDXRef-p1")], side="back-loss", b=b)
 
 
-def relationship_iri(r):
-    """The IRI that `docs/conversion-rules.md` section 1 gives a relationship: the hash is FNV-1a, 64 bits."""
-    types = {"DEPENDS_ON": "dependsOn", "OTHER": "other", "CONTAINS": "contains"}
-    fields = [f"{NS}#{r['spdxElementId']}", types[r["relationshipType"]], "", f"{NS}#{r['relatedSpdxElement']}"]
+class ReplacedByTheWayBack(Same):
+    """The first bullet of section 4: a field that `B` declares as replaced."""
+    document = node("SPDXRef-DOCUMENT")
+    data_license = doc_field("dataLicense")
+
+    def replaced(self, b):
+        d = doc(dataLicense="NOASSERTION")
+        e = doc()
+        return compare(d, e, b=b)
+
+    def test_loss_at_the_element_and_a_synthesized_entry_declare_the_field(self):
+        b = report_b([loss_b(self.document)], [synthesized(self.data_license, "CC0-1.0")])
+        r = self.replaced(b)
+        self.assertEqual(r.places("input-only") + r.places("result-only"), [])
+        self.assertEqual([(s, loc) for s, loc, _ in r.diffs], [("back-loss", self.document)])
+
+    def test_a_synthesized_entry_without_a_loss_does_not_declare_the_field(self):
+        b = report_b(synth=[synthesized(self.data_license, "CC0-1.0")])
+        r = self.replaced(b)
+        self.assertEqual((r.code, r.places("input-only")), (1, [self.data_license]))
+        self.assertEqual(r.places("result-only"), [])
+
+    def test_a_loss_without_a_synthesized_entry_does_not_declare_the_field(self):
+        r = self.replaced(report_b([loss_b(self.document)]))
+        self.assertEqual(r.code, 1)
+        self.assertEqual(r.places("input-only"), [self.data_license])
+        self.assertEqual(r.places("result-only"), [self.data_license])
+
+    def test_a_loss_at_another_element_does_not_declare_the_field(self):
+        d = doc(dataLicense="NOASSERTION", packages=[pkg()])
+        e = doc(packages=[pkg()])
+        b = report_b([loss_b(node("SPDXRef-p1"))], [synthesized(self.data_license, "CC0-1.0")])
+        r = compare(d, e, b=b)
+        self.assertEqual(r.places("input-only"), [self.data_license])
+
+    def test_a_loss_at_the_element_declares_a_field_of_a_package(self):
+        d = doc(packages=[pkg(comment="c")])
+        e = doc(packages=[pkg(comment="other")])
+        where_ = field("package", "SPDXRef-p1", "comment")
+        b = report_b([loss_b(node("SPDXRef-p1"))], [synthesized(where_, "other")])
+        r = compare(d, e, b=b)
+        self.assertEqual(r.places("input-only") + r.places("result-only"), [])
+        self.assertEqual(compare(d, e, b=report_b(synth=[synthesized(where_, "other")])).places("input-only"),
+                         [where_])
+
+
+class FollowsFromAnElementTheWayBackCouldNotWrite(Same):
+    """The R8 bullet of section 4: a loss of `B` that follows from `unsupported-element`."""
+    unsupported = "spdx3-to-spdx2/unsupported-element"
+    note = {"annotator": "Person: R", "annotationDate": "2026-02-01T00:00:00Z",
+            "annotationType": "OTHER", "comment": "c"}
+
+    def package_nodes(self):
+        return [node("SPDXRef-p1"),
+                {"kind": "node", "id": license_relationship_iri("SPDXRef-p1", "hasDeclaredLicense", "MIT")},
+                {"kind": "node", "id": annotation_iri("SPDXRef-p1", self.note)}]
+
+    def package_doc(self):
+        return doc(packages=[pkg(licenseDeclared="MIT", annotations=[self.note])])
+
+    def test_nodes_made_from_fields_of_an_unwritten_element_are_allowed(self):
+        element, relationship, annotation = self.package_nodes()
+        b = report_b([loss_b(element, self.unsupported), loss_b(relationship), loss_b(annotation)])
+        r = compare(self.package_doc(), doc(), b=b)
+        self.assertEqual([(s, loc) for s, loc, _ in r.diffs], [("back-loss", element)])
+
+    def test_the_same_nodes_fail_without_unsupported_element_at_the_element(self):
+        _, relationship, annotation = self.package_nodes()
+        d = self.package_doc()
+        r = compare(d, copy.deepcopy(d), b=report_b([loss_b(relationship), loss_b(annotation)]))
+        self.assertEqual(sorted(map(canonical, r.places("back-loss"))),
+                         sorted(map(canonical, [relationship, annotation])))
+        element = node("SPDXRef-p1")
+        r = compare(d, copy.deepcopy(d), b=report_b([loss_b(element), loss_b(relationship), loss_b(annotation)]))
+        self.assertEqual(len(r.places("back-loss")), 3)
+
+    def test_unsupported_element_at_another_element_does_not_allow_the_nodes(self):
+        _, relationship, annotation = self.package_nodes()
+        d = doc(packages=[pkg(licenseDeclared="MIT", annotations=[self.note]), pkg("SPDXRef-p2")])
+        b = report_b([loss_b(node("SPDXRef-p2"), self.unsupported), loss_b(relationship), loss_b(annotation)])
+        r = compare(d, copy.deepcopy(d), a=report_a(loss_a(field("package", "SPDXRef-p2", "homepage"))), b=b)
+        self.assertEqual(sorted(map(canonical, r.places("back-loss"))),
+                         sorted(map(canonical, [relationship, annotation])))
+
+    files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]
+    snippet = {"SPDXID": "SPDXRef-s1", "snippetFromFile": "SPDXRef-f1", "licenseInfoInSnippets": ["MIT"],
+               "ranges": [{"startPointer": {"reference": "SPDXRef-f1", "offset": 1},
+                           "endPointer": {"reference": "SPDXRef-f1", "offset": 5}}]}
+
+    def snippet_nodes(self):
+        return [node("SPDXRef-s1"),
+                {"kind": "node", "id": license_relationship_iri("SPDXRef-s1", "hasDeclaredLicense", "MIT")},
+                {"kind": "node", "id": relationship_iri(rel("SPDXRef-f1", "CONTAINS", "SPDXRef-s1"))}]
+
+    def test_a_snippet_of_an_unwritten_file_is_allowed(self):
+        d = doc(files=self.files, snippets=[self.snippet])
+        a = report_a(loss_a(field("file", "SPDXRef-f1", "checksums")))
+        b = report_b([loss_b(node("SPDXRef-f1"), self.unsupported)] +
+                     [loss_b(n, self.unsupported) for n in self.snippet_nodes()])
+        r = compare(d, copy.deepcopy(d), a=a, b=b)
+        self.assertEqual((r.code, r.diffs), (0, []), r.lines)
+
+    def test_a_snippet_of_a_file_with_only_an_unsupported_property_fails(self):
+        d = doc(files=self.files, snippets=[self.snippet])
+        a = report_a(loss_a(field("file", "SPDXRef-f1", "checksums")))
+        b = report_b([loss_b(node("SPDXRef-f1")), loss_b(node("SPDXRef-s1"), self.unsupported)])
+        r = compare(d, copy.deepcopy(d), a=a, b=b)
+        self.assertEqual(r.places("back-loss"), [node("SPDXRef-s1")])
+
+    def test_a_snippet_of_a_file_without_a_loss_of_b_fails(self):
+        d = doc(files=self.files, snippets=[self.snippet])
+        a = report_a(loss_a(field("file", "SPDXRef-f1", "checksums")))
+        b = report_b([loss_b(node("SPDXRef-s1"), self.unsupported)])
+        r = compare(d, copy.deepcopy(d), a=a, b=b)
+        self.assertEqual(r.places("back-loss"), [node("SPDXRef-s1")])
+
+
+def fnv(*parts):
+    """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325
-    for byte in b"\x1f".join(f.encode() for f in fields):
+    for byte in b"\x1f".join(p.encode() for p in parts):
         h = ((h ^ byte) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
-    return f"{NS}#SPDXRef-Relationship-{h:016x}"
+    return f"{h:016x}"
+
+
+def relationship_iri(r):
+    types = {"DEPENDS_ON": "dependsOn", "OTHER": "other", "CONTAINS": "contains"}
+    return f"{NS}#SPDXRef-Relationship-" + fnv(
+        f"{NS}#{r['spdxElementId']}", types[r["relationshipType"]], "", f"{NS}#{r['relatedSpdxElement']}")
+
+
+def license_relationship_iri(owner, kind, expression):
+    return f"{NS}#SPDXRef-Relationship-" + fnv(
+        f"{NS}#{owner}", kind, "", f"{NS}#SPDXRef-LicenseExpression-" + fnv(expression))
+
+
+def annotation_iri(subject, annotation):
+    return f"{NS}#SPDXRef-Annotation-" + fnv(
+        f"{NS}#{subject}", annotation["annotationDate"], annotation["annotationType"],
+        annotation["annotator"], annotation["comment"])
 
 
 if __name__ == "__main__":
