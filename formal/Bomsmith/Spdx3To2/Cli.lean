@@ -62,8 +62,19 @@ def verifyProblems (doc : Doc) (jsonText tvText : String) : List String :=
       else [s!"the written tag-value does not read back as tvNorm of the document; fields that differ: {differingFields want back}"]
   json ++ tv
 
+/-- Write the tag-value text, or, when the document does not satisfy `tvOk`, remove any
+file at that path and say so: such a text does not read back as the document. -/
+def writeTagValue (path text : String) (ok : Bool) : IO Bool := do
+  if ok then
+    writeWithParents path text
+    return true
+  if ← System.FilePath.pathExists path then IO.FS.removeFile path
+  IO.eprintln s!"{path}: the document cannot be written as tag-value"
+  return false
+
 /-- Exit 2 when the input does not read, and 1 when the document is not valid,
-when the graph has a literal subject, or when `--verify` finds a difference. -/
+when the graph has a literal subject, when `--verify` finds a difference, or when
+`--tv` is given and the document does not satisfy `tvOk`. -/
 def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt32 := do
   let ctx ← IO.ofExcept
     (Lean.Json.parse (← IO.FS.readFile ctxPath) >>= Spdx3.JsonLd.loadContext)
@@ -77,12 +88,15 @@ def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt3
       let tvText := Spdx2.TagValue.writeText r.doc
       writeWithParents outPath jsonText
       writeWithParents reportPath r.reportText
-      if let some f := opts.tv then writeWithParents f tvText
+      let tvOk := Spdx2.TagValue.tvOk r.doc
+      let tvWritten ← match opts.tv with
+        | some f => writeTagValue f tvText tvOk
+        | none => pure true
       let valid2 := decide (Valid2 r.doc)
-      IO.println s!"valid2={valid2}\ttvOk={Spdx2.TagValue.tvOk r.doc}\tlosses={r.reportLosses.length}\tsynthesized={r.reportSynthesized.length}"
+      IO.println s!"valid2={valid2}\ttvOk={tvOk}\tlosses={r.reportLosses.length}\tsynthesized={r.reportSynthesized.length}"
       let problems := if opts.verify then verifyProblems r.doc jsonText tvText else []
       for p in problems do IO.eprintln s!"{outPath}: {p}"
-      return if valid2 && problems.isEmpty then 0 else 1
+      return if valid2 && problems.isEmpty && tvWritten then 0 else 1
 
 /-- `oracle rules-back`: the tables of the rules, as TSV. -/
 def rulesBack : IO UInt32 := do

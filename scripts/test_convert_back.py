@@ -149,5 +149,39 @@ class MadeUpNamespace(Case):
         self.assertNotIn("documentNamespace", [s["location"].get("field") for s in o.report()["synthesized"]])
 
 
+def licensed_package(expression):
+    return graph(creation("_:ci", NS + "SPDXRef-acme"),
+                 element("Organization", NS + "SPDXRef-acme", name="acme"),
+                 element("software_Package", NS + "SPDXRef-p1", name="p1"),
+                 element("simplelicensing_LicenseExpression", NS + "SPDXRef-L1",
+                         simplelicensing_licenseExpression=expression),
+                 element("Relationship", NS + "SPDXRef-h1", **{"from": NS + "SPDXRef-p1"},
+                         relationshipType="hasConcludedLicense", to=[NS + "SPDXRef-L1"]),
+                 document(NS, NS + "SPDXRef-p1"))
+
+
+class TagValueOption(Case):
+    """`--tv FILE` writes tag-value only for a document that tag-value can hold."""
+
+    def test_document_that_tag_value_cannot_hold(self):
+        d = WORK / "tv-bad"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "out.tv").write_text("left over\n")
+        o = convert("tv-bad", licensed_package("MIT AND\nApache-2.0 </text>"))
+        self.assertEqual(o.code, 1)
+        self.assertFalse(o.tv_path.exists())
+        lines = o.stderr.splitlines()
+        self.assertEqual(len(lines), 1, o.stderr)
+        self.assertIn(str(o.tv_path), lines[0])
+        self.assertIn("cannot be written as tag-value", lines[0])
+        self.assertEqual(o.doc()["packages"][0]["licenseConcluded"], "MIT AND\nApache-2.0 </text>")
+        self.assertIn("losses", o.report())
+
+    def test_document_that_tag_value_can_hold(self):
+        o = convert("tv-good", licensed_package("MIT AND Apache-2.0"))
+        self.assertEqual((o.code, o.stderr), (0, ""))
+        self.assertIn("LicenseConcluded: MIT AND Apache-2.0", o.tv_path.read_text())
+
+
 if __name__ == "__main__":
     unittest.main()
