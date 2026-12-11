@@ -218,26 +218,41 @@ def Failures.add (f : Failures) (kind detail : String) : Failures :=
 
 def backBytes (r : Result) : String × String := ((toLean r.doc.write).pretty, r.reportText)
 
+/-- The first line of each text where the two texts differ. -/
+def firstLineDifference (a b : String) : String :=
+  match ((a.splitOn "\n").zip (b.splitOn "\n")).find? (fun (x, y) => x != y) with
+  | some (x, y) => s!"{x.trimAscii} / {y.trimAscii}"
+  | none => "one text is longer"
+
 /-- `oracle back-fuzz N SEED`: N random graphs, each the conversion to SPDX 3 of a
-random document with a random part of its triples removed or repeated. -/
+random document with a random part of its triples removed or repeated. Each graph
+is also converted with its triples in another order and with its blank node
+labels in reverse order (R14). -/
 def backFuzz (n seed : Nat) : IO UInt32 := do
   IO.setRandSeed seed
-  let kinds := ["invalid-output", "order-document", "order-report", "seal-repairs", "no-result"]
+  let kinds := ["invalid-output", "order-document", "order-report", "label-document", "label-report",
+    "seal-repairs", "no-result"]
   let mut f : Failures := {}
   for i in [0:n] do
     let d ← if ← Fuzz.chance 1 2 then Fuzz.genDoc i else Fuzz.looseDoc i
     let g ← Fuzz.mutateGraph (toSpdx3 d).graph
     let describe (m : String) := s!"graph {i} ({g.length} triples): {m}"
     let nodes := Rdf.decode (Rdf.canon g)
-    match nodes.map convert, convertGraph g.reverse with
-    | some r, some r' =>
+    match nodes.map convert, convertGraph g.reverse, convertGraph (Fuzz.reverseLabels g) with
+    | some r, some r', some r'' =>
       for l in r.losses.filter (·.pattern == LossKind.invalidOutput.pattern) do
         f := f.add "invalid-output" (describe s!"{l.subject.key} {l.detail}")
       let (doc, report) := backBytes r
       let (doc', report') := backBytes r'
+      let (doc'', report'') := backBytes r''
       if doc != doc' then
         f := f.add "order-document" (describe s!"fields that differ: {firstDifferences r.doc r'.doc}")
-      if report != report' then f := f.add "order-report" (describe "the report text differs")
+      if report != report' then
+        f := f.add "order-report" (describe s!"first lines that differ: {firstLineDifference report report'}")
+      if doc != doc'' then
+        f := f.add "label-document" (describe s!"fields that differ: {firstDifferences r.doc r''.doc}")
+      if report != report'' then
+        f := f.add "label-report" (describe s!"first lines that differ: {firstLineDifference report report''}")
       for m in nodes.toList do
         let x := (build m).doc
         let sealed := sealDoc x
@@ -246,7 +261,7 @@ def backFuzz (n seed : Nat) : IO UInt32 := do
         if empty != same then
           f := f.add "seal-repairs" (describe
             s!"repairs are {if empty then "empty" else "not empty"}, and the sealed document {if same then "equals" else "differs from"} the built one")
-    | _, _ => f := f.add "no-result" (describe "a subject is a literal")
+    | _, _, _ => f := f.add "no-result" (describe "a subject is a literal")
   let total := kinds.foldl (fun acc k => acc + f.count.getD k 0) 0
   for k in kinds do
     for detail in f.first.getD k [] do IO.println s!"{k}\t{detail}"

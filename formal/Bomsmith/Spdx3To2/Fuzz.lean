@@ -404,4 +404,20 @@ def mutateGraph (g : Rdf.Graph) : IO Rdf.Graph := do
     if (← below 100) < repeating then out := out.push t
   return out.toList
 
+/-- The graph with each blank node label replaced by a new label, so that the new
+labels sort in the reverse order of the old ones (R14 of `docs/p1/e4-contract.md`). -/
+def reverseLabels (g : Rdf.Graph) : Rdf.Graph :=
+  let bnodes := (g.flatMap fun t => [t.subject, t.object]).filterMap fun
+    | .bnode b => some b
+    | _ => none
+  let labels := Roundtrip.sortUniqOn id bnodes
+  let width := (toString labels.length).length
+  let padded (i : Nat) := let s := toString i; String.ofList (List.replicate (width - s.length) '0') ++ s
+  let fresh : Std.HashMap String String :=
+    labels.zipIdx.foldl (fun m (b, i) => m.insert b ("r" ++ padded (labels.length - 1 - i))) {}
+  let relabel : Rdf.Term → Rdf.Term
+    | .bnode b => .bnode (fresh.getD b b)
+    | t => t
+  g.map fun t => { t with subject := relabel t.subject, object := relabel t.object }
+
 end Bomsmith.Spdx3To2.Fuzz
