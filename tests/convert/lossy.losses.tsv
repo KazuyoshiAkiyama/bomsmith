@@ -26,6 +26,7 @@ spdx2-to-spdx3/deprecated-field	file:SPDXRef-F1:fileDependencies
 spdx2-to-spdx3/snippet-range	snippet:SPDXRef-S1:ranges
 spdx2-to-spdx3/license-comments	snippet:SPDXRef-S1:licenseComments
 spdx2-to-spdx3/unresolved-reference	snippet:SPDXRef-S2:snippetFromFile
+spdx2-to-spdx3/snippet-range	snippet:SPDXRef-S3:ranges
 spdx2-to-spdx3/relationship-type	relationship:SPDXRef-P1 PATCH_APPLIED SPDXRef-P2
 spdx2-to-spdx3/relationship-type	relationship:SPDXRef-P1 FROBNICATES SPDXRef-P2
 spdx2-to-spdx3/unresolved-reference	relationship:SPDXRef-P1 DEPENDS_ON DocumentRef-missing:SPDXRef-Y

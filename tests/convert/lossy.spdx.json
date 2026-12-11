@@ -51,7 +51,8 @@
       "downloadLocation": "https://example.org/p2.tgz",
       "externalRefs": [
         { "referenceCategory": "SECURITY", "referenceType": "purl", "referenceLocator": "pkg:generic/p2@1" }
-      ]
+      ],
+      "annotations": []
     }
   ],
   "files": [
@@ -87,11 +88,22 @@
     {
       "SPDXID": "SPDXRef-S2",
       "snippetFromFile": "DocumentRef-missing:SPDXRef-F"
+    },
+    {
+      "SPDXID": "SPDXRef-S3",
+      "snippetFromFile": "SPDXRef-F1",
+      "ranges": [
+        {
+          "startPointer": { "reference": "SPDXRef-F1", "offset": 0 },
+          "endPointer": { "reference": "SPDXRef-F1", "offset": 5 }
+        }
+      ]
     }
   ],
   "relationships": [
     { "spdxElementId": "SPDXRef-P1", "relationshipType": "PATCH_APPLIED", "relatedSpdxElement": "SPDXRef-P2" },
     { "spdxElementId": "SPDXRef-P1", "relationshipType": "FROBNICATES", "relatedSpdxElement": "SPDXRef-P2" },
-    { "spdxElementId": "SPDXRef-P1", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "DocumentRef-missing:SPDXRef-Y" }
+    { "spdxElementId": "SPDXRef-P1", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "DocumentRef-missing:SPDXRef-Y" },
+    { "spdxElementId": "SPDXRef-P2", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "DocumentRef-ext:SPDXRef-Z" }
   ]
 }

@@ -17,6 +17,7 @@
     "creators": [
       "Person: MARK-creator-person (creator@example.org)",
       "Organization: MARK-creator-org",
+      "Person: MARK-creator-nested (x (y@z.example))",
       "Tool: MARK-creator-tool-1.0"
     ],
     "licenseListVersion": "3.25"

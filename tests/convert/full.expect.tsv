@@ -20,6 +20,7 @@ document:creationInfo/comment	prop	iri:_:creationinfo	comment	lit:MARK-ci-commen
 document:creationInfo/created	prop	iri:_:creationinfo	created	lit:2026-01-01T00:00:00Z
 document:creationInfo/creators	prop	iri:_:creationinfo	createdBy	name:MARK-creator-person
 document:creationInfo/creators	prop	iri:_:creationinfo	createdBy	name:MARK-creator-org
+document:creationInfo/creators	prop	iri:_:creationinfo	createdBy	name:MARK-creator-nested (x (y@z.example))
 document:creationInfo/creators	prop	iri:_:creationinfo	createdUsing	name:MARK-creator-tool-1.0
 document:creationInfo/creators	prop	name:MARK-creator-person	externalIdentifier	has:identifier=creator@example.org
 document:creationInfo/licenseListVersion	prop	expr:CC0-1.0	simplelicensing_licenseListVersion	lit:3.25.0
