@@ -1,0 +1,108 @@
+import Bomsmith.Spdx3To2.LicenseNodes
+import Bomsmith.Spdx3To2.Relationships
+import Bomsmith.Spdx3To2.Annotations
+
+/-!
+The document (D1 to D6, D9, sections 2 and 7 of the spec): the node that stands for
+the document, the Sbom that is its root, and the other documents it refers to.
+-/
+
+namespace Bomsmith.Spdx3To2
+
+open Bomsmith.Rdf Bomsmith.Model Bomsmith.Stage1 Bomsmith.Spdx2.Json
+open Bomsmith.Spdx2To3 (ctorName localName shortTerm)
+open Bomsmith.Spdx2To3.Terms
+
+structure DocAcc where
+  name : Option String := none
+  comment : Option String := none
+  ci : Option CiAcc := none
+  dataLicenseOk : Bool := false
+
+/-- D5: the data license is `CC0-1.0`; any other is a loss. -/
+def dataLicenseRule : PropRule DocAcc :=
+  { predicate := P.dataLicense, target := "dataLicense", losses := [.unsupportedProperty],
+    apply := fun c site _ vs a => do
+      let mut a := a
+      for v in vs do
+        if c.hasType v [C.licenseExpression] && (c.lic v).str == some "CC0-1.0" then
+          readLicense c v
+          a := { a with dataLicenseOk := true }
+        else propLoss c site P.dataLicense v
+      return a }
+
+/-- A prefix of `namespaceMap` that starts with `DocumentRef-` names another document. -/
+def namespaceMapRule : PropRule DocAcc :=
+  { predicate := P.namespaceMap, target := "externalDocumentRefs/externalDocumentId",
+    losses := [.unsupportedProperty],
+    apply := fun c site _ vs a => do
+      for v in vs do
+        let _ ← readChild [consumed P.prefix "externalDocumentRefs/externalDocumentId",
+                           consumed P.namespace "externalDocumentRefs/spdxDocument"]
+          c site P.namespaceMap v ()
+        let ok := match c.node? v with
+          | some n => ((n.text? P.prefix).any documentRefPrefix.isPrefixOf) && (n.text? P.namespace).isSome
+          | none => false
+        unless ok do propLoss c site P.namespaceMap v
+      return a }
+
+/-- The hash of an `ExternalMap` that is the checksum of its reference is consumed; any other
+is a loss. -/
+def mapHashRule (ext : Option ExtDoc) : PropRule Unit :=
+  { predicate := P.verifiedUsing, target := "externalDocumentRefs/checksum",
+    losses := [.unsupportedProperty],
+    apply := fun c site _ vs a => do
+      for v in vs do
+        let (_, _) ← readChild hashRules c site P.verifiedUsing v ((none, none) : HashAcc)
+        unless (checksumOf c.byKey v).isSome && (checksumOf c.byKey v) == ext.bind (·.checksum) do
+          propLoss c site P.verifiedUsing v
+      return a }
+
+def mapRules (n : Node) (ext : Option ExtDoc) : List (PropRule Unit) :=
+  [consumed P.externalSpdxId "externalDocumentRefs/spdxDocument",
+   { predicate := P.locationHint, target := "externalDocumentRefs/spdxDocument",
+     losses := [.unsupportedProperty],
+     apply := fun c site _ vs a => do
+       for v in vs do
+         unless (mapNamespace n).any fun ns => withoutHash ns == withoutHash v.text do
+           propLoss c site P.locationHint v
+       return a },
+   mapHashRule ext]
+
+def importRule : PropRule DocAcc :=
+  { predicate := P.import, target := "externalDocumentRefs", losses := [.unsupportedProperty],
+    apply := fun c site _ vs a => do
+      for v in vs do
+        match c.node? v with
+        | some n =>
+          if (mapNamespace n).isSome then
+            let ext := c.exts.find? (·.maps.contains v)
+            readChild (mapRules n ext) c site P.import v ()
+          else
+            visit v
+            propLoss c site P.import v
+        | none => pure ()
+      return a }
+
+def documentRules : List (PropRule DocAcc) :=
+  [textRule P.name "name" fun a v => { a with name := some v },
+   textRule P.comment "comment" fun a v => { a with comment := some v },
+   { predicate := P.creationInfo, target := "creationInfo", losses := [.unsupportedProperty],
+     apply := fun c site _ vs a => do return { a with ci := some (← readCreation c site true vs) } },
+   dataLicenseRule,
+   consumed P.rootElement "documentDescribes",
+   consumed P.element "(none: the elements are written by their own rules)",
+   namespaceMapRule, importRule]
+
+/-- The Sbom that is a root of the document is the document (D11). -/
+def sbomRules : List (PropRule Unit) :=
+  [consumed P.rootElement "documentDescribes",
+   consumed P.element "(none)",
+   { predicate := P.name, target := "(none: the name of the document)", losses := [.unsupportedProperty],
+     apply := fun c site _ vs a => do
+       for v in vs do
+         unless (c.docNode?.bind (·.text? P.name)) == some v.text do propLoss c site P.name v
+       return a },
+   creationRule]
+
+end Bomsmith.Spdx3To2

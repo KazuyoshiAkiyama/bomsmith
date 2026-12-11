@@ -1,0 +1,81 @@
+import Bomsmith.Spdx3To2.Document
+
+/-!
+What the nodes around an element add to it: licenses, annotations, the
+distribution file, and `filesAnalyzed` (sections 3, 5, and 8 of the spec).
+-/
+
+namespace Bomsmith.Spdx3To2
+
+open Bomsmith.Rdf Bomsmith.Model Bomsmith.Stage1 Bomsmith.Spdx2.Json
+open Bomsmith.Spdx2To3.Terms
+
+abbrev Annotated := Std.HashMap Term (List Annotation)
+
+def lookupLicensed (m : Std.HashMap Term Licensed) (t : Term) : Licensed := (m.get? t).getD {}
+
+/-- D7: a file that SPDX 2.3 cannot write as a file is a package. -/
+def readFilePackage (c : Ctx) (n : Node) (id : String) : M Package := do
+  let directory := (n.sorted P.fileKind).any (·.text == V.software_FileKindType.directory.iri)
+  let purpose := if directory then "OTHER" else "FILE"
+  lose .unsupportedElement n.subject "written as a package"
+  synthesize (.package id "primaryPackagePurpose") purpose
+    "SPDX 2.3 writes a file with no checksum it can hold as a package."
+  let p ← readNode filePackageRules c (Site.of n) n { spdxId := id, name := "" }
+  return { p with primaryPackagePurpose := some purpose }
+
+/-- The file that E3 made of `packageFileName` is taken back into the package. -/
+def absorbFile (c : Ctx) (p : Package) (ab : Absorbed) : M Package := do
+  match c.node? ab.file with
+  | some f =>
+    let _ ← readNode ([consumed P.name "packageFileName", consumed P.fileKind "(none)",
+                       consumed P.verifiedUsing "checksums", creationRule] : List (PropRule Unit))
+      c (Site.of f) f ()
+    for h in f.sorted P.verifiedUsing do
+      match (c.node? h).bind (·.text? P.hashValue) with
+      | some v =>
+        if v != v.toLower then
+          synthesize (.package p.spdxId "checksums") v.toLower
+            "SPDX 2.3 writes the value of a checksum in lowercase."
+        visit h
+      | none => pure ()
+  | none => pure ()
+  return { p with packageFileName := some ab.name,
+                  checksums := sortedChecksums (p.checksums ++ ab.checksums) }
+
+def finishPackage (c : Ctx) (n : Node) (p : Package) (lic : Licensed)
+    (filesIn : Std.HashSet String) (annots : Annotated) : M Package := do
+  let concluded ← chooseOne c lic.concluded
+  let declared ← chooseOne c lic.declared
+  let p ← match c.absorbed.get? n.subject with
+    | some ab => absorbFile c p ab
+    | none => pure p
+  let filesAnalyzed :=
+    if p.packageVerificationCode.isNone && !filesIn.contains p.spdxId then some false else none
+  if filesAnalyzed.isSome then
+    synthesize (.package p.spdxId "filesAnalyzed") "false"
+      "The package has no verification code and contains no file written here."
+  return { p with licenseConcluded := concluded, licenseDeclared := declared, filesAnalyzed,
+                  annotations := sortedAnnotations (annots.getD n.subject []) }
+
+def finishFile (c : Ctx) (n : Node) (f : File) (lic : Licensed) (annots : Annotated) : M File := do
+  let concluded ← chooseOne c lic.concluded
+  let declared ← chooseAll c lic.declared
+  return { f with licenseConcluded := concluded, licenseInfoInFiles := declared,
+                  annotations := sortedAnnotations (annots.getD n.subject []) }
+
+def finishSnippet (c : Ctx) (n : Node) (s : Snippet) (lic : Licensed) (annots : Annotated) :
+    M Snippet := do
+  let concluded ← chooseOne c lic.concluded
+  let declared ← chooseAll c lic.declared
+  return { s with licenseConcluded := concluded, licenseInfoInSnippets := declared,
+                  annotations := sortedAnnotations (annots.getD n.subject []) }
+
+/-- A snippet that lacks a part SPDX 2.3 requires is not written (D7). -/
+def skipSnippet (c : Ctx) (n : Node) : M Unit := do
+  visit n.subject
+  unless (n.first? P.snippetFromFile).any fun f => c.written.get? f == some .file do
+    lose .unsupportedElement n.subject "no software_snippetFromFile"
+  if (rangesOf c.byKey n).isEmpty then lose .unsupportedElement n.subject "no software_byteRange"
+
+end Bomsmith.Spdx3To2
