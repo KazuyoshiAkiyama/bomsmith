@@ -16,3 +16,4 @@ import Bomsmith.Proofs.Spdx2Json
 import Bomsmith.Spdx2.TagValue
 import Bomsmith.Proofs.TagValue.Lex
 import Bomsmith.Proofs.TagValue.RoundTrip
+import Bomsmith.Spdx2To3.Types
