@@ -1,170 +1,170 @@
-# Yocto の SPDX 3 SBOM の問題点と、スキャナ・SCA に入れるときの注意
+# Problems in the Yocto SPDX 3 SBOM, and cautions for a scanner or an SCA
 
-Yocto（Wrynose）が出す SPDX 3 の SBOM は、形式としては正しく読めるが、「出荷物の一覧」として使うには癖が強い。そのため、OSS のスキャナや商用 SCA にそのまま入れると、読めない・数え過ぎる・VEX が効かない、のどれかになりやすい。
+The SPDX 3 SBOM that Yocto (Wrynose) emits can be read correctly as a format, but it has strong quirks when used as a list of shipped items. If it is loaded unchanged into an open-source scanner or a commercial SCA, one of three results is likely. The tool cannot read it, the tool over-counts, or VEX has no effect.
 
-この文書は、それらの問題を**認識しておくための記録**である。データの意味に関わることなので、bomsmith では直さない（形式の変換と検査はするが、どれが出荷物か、どの識別子が正しいか、は決めない）。調べた日は 2026-10-23。ツールの対応状況はすぐ変わるので、使う前に各ツールの最新版で確かめること。
+This document records those problems so they stay visible. They concern the meaning of the data, so bomsmith does not fix them. bomsmith converts the format and checks it, but it does not decide which items were shipped or which identifier is correct. The survey date is 2026-10-23. Tool support changes quickly, so verify each tool on a current version before use.
 
-この後の各節は「データの事実 → なぜ問題か → スキャナ・SCA での影響」の順に書く。
+Each section below follows the same order. It states the facts of the data, then why that is a problem, then the effect on a scanner or an SCA.
 
-## 1. 調べたデータ
+## 1. Data examined
 
-- AGL Vibrant Vimba 22.0（Yocto Wrynose）、raspberrypi5 の `agl-ivi-demo-flutter-raspberrypi5.spdx.json`。利用者が添付したもの（リポジトリには置かない）。
-- 1ファイル 90MB の JSON-LD、`specVersion` 3.0.1。作成ツールは `oe-spdx-creator 1.0`、作成者は Organization「OpenEmbedded」だけ。作成日時 2026-09-15。
-- 集計は Python の小さなスクリプトで行った（scratchpad の `ana/`）。bomsmith の validate・check でも同じ傾向を確かめた。
+- AGL Vibrant Vimba 22.0 (Yocto Wrynose), the raspberrypi5 file `agl-ivi-demo-flutter-raspberrypi5.spdx.json`. The user attached it. It is not stored in the repository.
+- One JSON-LD file, 90 MB, `specVersion` 3.0.1. The creation tool is `oe-spdx-creator 1.0`. The only creator is the Organization "OpenEmbedded". The creation time is 2026-09-15.
+- The totals were counted with a small Python script (`ana/` on the scratchpad). bomsmith validate and check showed the same pattern.
 
-| 要素 | 数 | 内容 |
+| Element | Count | Contents |
 | --- | ---: | --- |
-| `software_File` | 80,614 | rootfs のファイル 78,586 と、パッチなどのビルド入力 |
-| `software_Package` | 7,704 | recipe 684、package 4,166、source 2,853、rootfs 1（spdxId のパスで区別） |
-| `build_Build` | 687 | タスク単位のビルド（`do_create_rootfs` など） |
-| Relationship ／ LifecycleScopedRelationship | 12,826 ／ 13,064 | |
-| `security_Vulnerability` | 174 | CVE の識別子だけ |
-| VEX の関係 | 174 | Fixed 107、NotAffected 66、Affected 1 |
-| `simplelicensing_LicenseExpression` ／ `SimpleLicensingText` | 301 ／ 178 | |
+| `software_File` | 80,614 | 78,586 rootfs files, and build inputs such as patches |
+| `software_Package` | 7,704 | 684 recipes, 4,166 packages, 2,853 sources, and 1 rootfs (distinguished by the path in the spdxId) |
+| `build_Build` | 687 | one build per task (`do_create_rootfs` and others) |
+| Relationship and LifecycleScopedRelationship | 12,826 and 13,064 | |
+| `security_Vulnerability` | 174 | CVE identifiers only |
+| VEX relationships | 174 | Fixed 107, NotAffected 66, Affected 1 |
+| `simplelicensing_LicenseExpression` and `SimpleLicensingText` | 301 and 178 | |
 
-パッケージは4種類が混ざっている。
+Four kinds of package are mixed together.
 
-- **recipe**（`software_primaryPurpose` = `specification`）：レシピ。脆弱性と VEX はここに付く。
-- **package**（`install`）：レシピが作るバイナリパッケージ（ipk など）。
-- **source**（`source`）：ダウンロードしたソース（tarball・git）。
-- **rootfs**：イメージの rootfs。名前だけで版が無い。
+- **recipe** (`software_primaryPurpose` = `specification`). A recipe. Vulnerabilities and VEX are attached here.
+- **package** (`install`). A binary package that the recipe builds, such as an ipk.
+- **source** (`source`). A downloaded source, a tarball or git.
+- **rootfs**. The rootfs of the image. It has a name and no version.
 
-## 2. データの問題点
+## 2. Problems in the data
 
-### 2.1 イメージに入っているパッケージが `contains` で表されていない
+### 2.1 Packages in the image are not expressed with `contains`
 
-- rootfs から package への `contains` が無い。入っているものは「Build（`do_create_rootfs`）が 4,147 個の package を `hasInput` にして、rootfs を `hasOutput` にした」という形でしか分からない。
-- package 4,166 個のうち rootfs の入力でないのは 19 個（`glibc-binary-localedata-*` 17個、設定の例 2個）。
-- Sbom の根は rootfs と 4つのイメージファイル。`SpdxDocument` と `software_Sbom` の `element` は空で、要素は `@graph` に並んでいるだけ。
-- **影響**：「Sbom の根から `contains` をたどって部品を集める」ツールでは、部品が 0 個になる。逆に「文書の全パッケージを部品とする」ツールでは、次の 2.2 のとおり数え過ぎになる。
+- There is no `contains` from the rootfs to a package. What is included can be seen only in this shape. A Build (`do_create_rootfs`) takes 4,147 packages as `hasInput` and takes the rootfs as `hasOutput`.
+- Of the 4,166 packages, 19 are not inputs of the rootfs (17 of `glibc-binary-localedata-*`, and 2 configuration examples).
+- The roots of the Sbom are the rootfs and 4 image files. `element` is empty on both `SpdxDocument` and `software_Sbom`. The elements are only listed in `@graph`.
+- **Effect.** A tool that collects components by following `contains` from the Sbom root gets 0 components. A tool that treats every package in the document as a component over-counts, as section 2.2 describes.
 
-### 2.2 出荷しないもの（ビルド時の要素）が同じ文書に入っている
+### 2.2 Unshipped build-time elements are in the same document
 
-- recipe 684 個のうち、イメージに入る package を作るのは 414 個。残りの 270 個はビルド用で、うち 227 個は `-native`（ホスト用のツール）。native の目印は OE 独自の拡張（`https://rdf.openembedded.org/spdx/3.0/recipe-extension` の `is-native`）だけで、SPDX の語彙には無い。
-- source は 2,853 個あり、同じ名前の source が 611 組ある（例：`abseil-cpp-20260107.1.tar.gz` が2つ）。主に target 用と native 用のレシピが同じ tarball を別の要素として持つため。
-- `sbomType` は `build`。つまり、出荷物の SBOM ではなくビルドの記録である。
-- **影響**：全パッケージを数えると、1つのコンポーネントが recipe・package・source の最大3通り（native も入れると6通り）で現れる。出荷しない native のツールにも脆弱性が報告される。
+- Of the 684 recipes, 414 produce a package that goes into the image. The other 270 are for the build, and 227 of those are `-native` (tools for the host). The only marker of native is an OE-specific extension, `is-native` at `https://rdf.openembedded.org/spdx/3.0/recipe-extension`. That marker is not in the SPDX vocabulary.
+- There are 2,853 sources, and 611 groups share a source name (for example, `abseil-cpp-20260107.1.tar.gz` appears twice). This is mainly because a recipe for the target and a recipe for native each hold the same tarball as a separate element.
+- `sbomType` is `build`. This is a record of the build, not an SBOM of shipped items.
+- **Effect.** If every package is counted, one component appears in up to 3 ways, as recipe, package, and source, or in up to 6 ways if native is included. Vulnerabilities are also reported for native tools that are not shipped.
 
-### 2.3 Package URL（purl）
+### 2.3 Package URL (purl)
 
-- package は自分の purl を持たず、作ったレシピの purl を持つ。package 4,166 個に対し、purl の種類は 411 しかない。例えば `pkg:yocto/raspberrypi/linux-raspberrypi@6.18.33%2Bgit` を 1,888 個（カーネルモジュールのパッケージ）が、`pkg:yocto/core/perl@5.42.0` を 810 個が共有している。
-- purl の型は `yocto` が 4,713 個（recipe と package）、`pypi` 121、`github` 112（source）、`cargo` 15、`cpan` 1。
-- `yocto` 型は purl-spec に登録された正式な型である（`types/yocto-definition.json`。名前空間はレイヤー名、名前は BPN、版は PV）。登録は 2026年7月（Black Duck のツールの説明による）。ただし、脆弱性データベースやスキャナの多くはまだこの型を扱わない（3節）。
-- `pkg:github` の 112 個は、版が `@<sha>@<sha>` と二重になっている（例：`pkg:github/asciidoc/asciidoc-py@21e3…@21e3…`）。purl として壊れている。ソースに版と purl を付ける OE-core のパッチ（2026年3月の v9、状態は「Changes Requested」）と関係する可能性があるが、未確認。
-- `pkg:cargo` の版は `1.0+git` のような PV で、crates.io の版ではない。
-- **影響**：purl で部品を見分けるツールでは、package 同士が同じ部品として1つにまとまるか、同じ purl の部品が何百個も並ぶ。`yocto` 型を知らないツールは purl で照合できない。
+- A package does not have a purl of its own. It has the purl of the recipe that built it. For 4,166 packages there are only 411 purls. For example, 1,888 packages (the kernel-module packages) share `pkg:yocto/raspberrypi/linux-raspberrypi@6.18.33%2Bgit`, and 810 packages share `pkg:yocto/core/perl@5.42.0`.
+- The purl types are `yocto` for 4,713 (recipes and packages), `pypi` for 121, `github` for 112 (sources), `cargo` for 15, and `cpan` for 1.
+- The `yocto` type is an official type registered in purl-spec (`types/yocto-definition.json`). The namespace is the layer name, the name is the BPN, and the version is the PV. The registration was in July 2026, according to the description of a Black Duck tool. Many vulnerability databases and scanners do not handle this type (section 3).
+- All 112 `pkg:github` values double the version, as `@<sha>@<sha>` (for example, `pkg:github/asciidoc/asciidoc-py@21e3…@21e3…`). They are broken as purls. This may be related to an OE-core patch that adds a version and a purl to a source (v9 of March 2026, status "Changes Requested"), but that was not confirmed.
+- A `pkg:cargo` version is a PV such as `1.0+git`, not a crates.io version.
+- **Effect.** In a tool that tells components apart by purl, the packages either collapse into one component, or hundreds of components with the same purl are listed side by side. A tool that does not know the `yocto` type cannot match by purl.
 
-### 2.4 版
+### 2.4 Versions
 
-- `+git` を含む版が 2,002 個ある（例：`0.0.24+git`）。コミットハッシュは版に入っていない（PV のまま）。
-- source 2,853 個のうち 2,656 個は版が無い。git の source では、コミットは `software_downloadLocation`（`git+https://…@<sha>`）にだけある。
-- **影響**：`+git` の版は上流のリリースと対応しないので、版の範囲による照合が当たらないか、外れる。
+- 2,002 versions contain `+git` (for example, `0.0.24+git`). The commit hash is not in the version. The value stays the PV.
+- Of the 2,853 sources, 2,656 have no version. For a git source, the commit is only in `software_downloadLocation` (`git+https://…@<sha>`).
+- **Effect.** A `+git` version does not correspond to an upstream release, so a match by version range either misses or matches the wrong item.
 
 ### 2.5 CPE
 
-- CPE 6,883 個のすべてで part が `*`（a・o・h のどれでもよい）。うち 4,402 個は vendor も `*`（例：`cpe:2.3:*:*:acl:2.3.2:…`）。カーネルは `cpe:2.3:*:*:linux_kernel:6.18.33:…` と `cpe:2.3:*:linux:linux:6.18.33:…` の2つで、後者は製品名が違う。
-- 1つの package に CPE が最大6個ある（curl は haxx・curl・libcurl・daniel_stenberg の組み合わせ）。CPE が無い package が 106 個ある。
-- これは Yocto の `CVE_PRODUCT`（vendor を省略できる）から作っているためと考えられる（推測。CPE の形がその書き方と一致するため）。
-- **影響**：vendor が `*` だと、同じ製品名の別のソフトウェアの CVE も候補になる（誤検知）。CPE が無い・違うと見落とす。
-- 実測（2026-11-02、Grype 0.121.0 と実際の DB）：カーネルモジュールのパッケージ 1,884 個がすべてカーネルの CPE を持ち、それぞれに約 1,000 件のカーネルの CVE が当たるため、イメージ全体では Grype がメモリ 8GB で止まる。CPE の part を `a` にするとカーネルの CVE（part `o`）は当たらない。sbom-cve-check はレシピ単位で照合するのでこの問題は出ない（`docs/notes/scanners.md` §8.3）。
+- In all 6,883 CPEs, part is `*` (any of `a`, `o`, or `h`). Of those, 4,402 also have vendor `*` (for example, `cpe:2.3:*:*:acl:2.3.2:…`). The kernel has two CPEs, `cpe:2.3:*:*:linux_kernel:6.18.33:…` and `cpe:2.3:*:linux:linux:6.18.33:…`, and the second names a different product.
+- One package has at most 6 CPEs (curl is combinations of haxx, curl, libcurl, and daniel_stenberg). 106 packages have no CPE.
+- This is a guess. The CPE shape matches the way Yocto writes `CVE_PRODUCT`, which may omit the vendor, so the CPEs are taken to come from that variable.
+- **Effect.** When vendor is `*`, a CVE for other software with the same product name also becomes a candidate (a false positive). When the CPE is absent or different, the match is missed.
+- Measured on 2026-11-02 with Grype 0.121.0 and its real database. All 1,884 kernel-module packages carry the kernel CPE, and about 1,000 kernel CVEs match each of them, so on the whole image Grype stops at 8 GB of memory. If the CPE part is set to `a`, kernel CVEs (part `o`) do not match. sbom-cve-check matches per recipe, so this problem does not appear there (`docs/notes/scanners.md` section 8.3).
 
-### 2.6 供給者と著作権
+### 2.6 Supplier and copyright
 
-- どのパッケージにも `suppliedBy`・`originatedBy` が無い。著作権表示（`software_copyrightText`）も無い。
-- **影響**：NTIA や CISA の最小要素（供給者名）を満たさない。SCA のポリシー検査で全件が不合格になる。
+- No package has `suppliedBy` or `originatedBy`. No package has a copyright notice (`software_copyrightText`) either.
+- **Effect.** The document does not meet the NTIA or CISA minimum elements (the supplier name). An SCA policy check fails every item.
 
-### 2.7 ライセンス
+### 2.7 Licenses
 
-- `hasDeclaredLicense` だけで、`hasConcludedLicense` は無い。ファイルは 80,614 個のうち 1,679 個だけに宣言ライセンスがある。
-- LicenseRef を含む式が 146 個ある。独自のライセンス本文は `simplelicensing_customIdToUri` で `SimpleLicensingText` に結ばれる。
-- LicenseRef の名前に `_` を含むものが 27 個ある（例：`LicenseRef-Firmware-amd_pmf`）。SPDX のライセンス式の idstring は英数字・`-`・`.` なので、検証器によっては不正になる。
-- **影響**：結論のライセンスを求める SCA では「未確定」になる。ライセンス式を厳しく検証する取り込み（Mend は検証に通らない SBOM を処理しない）で落ちる可能性がある。
+- The document has `hasDeclaredLicense` only. It has no `hasConcludedLicense`. Of the 80,614 files, only 1,679 have a declared license.
+- 146 expressions contain a LicenseRef. The text of a custom license is linked to `SimpleLicensingText` by `simplelicensing_customIdToUri`.
+- 27 LicenseRef names contain `_` (for example, `LicenseRef-Firmware-amd_pmf`). An idstring in an SPDX license expression allows only alphanumeric characters, `-`, and `.`, so some verifiers treat this name as invalid.
+- **Effect.** An SCA that requires a concluded license treats the license as "undetermined". An import that checks license expressions strictly may reject the document. Mend does not process an SBOM that fails validation.
 
-### 2.8 脆弱性と VEX
+### 2.8 Vulnerabilities and VEX
 
-- 脆弱性は 174 個で、すべてレシピの `CVE_STATUS` から来ている。深刻度・説明・CVSS は無い。
-- VEX の対象は**レシピ**で、バイナリパッケージではない。174 個のうち 64 個は、イメージに入らないレシピ（native など）が対象。
-- NotAffected 66 個のうち 42 個は `justificationType` が無く、`impactStatement` の自由文だけ。
-- `statusNotes` は Yocto 独自の値：NotAffected は `cpe-incorrect` 20、`not-applicable-config` 16、`disputed` 15、`not-applicable-platform` 8、`upstream-wontfix` 5 など。Fixed はすべて `fix-file-included`（パッチファイルへの `patchedBy`）。
-- カーネル（linux-raspberrypi）には VEX が1つも無い。
-- **影響**：VEX をレシピに付けたまま渡すと、package を部品とするツールでは VEX がどの部品にも当たらない。`cpe-incorrect`・`disputed` を NotAffected とするのは Yocto の運用上の判断で、SCA 側の方針（例：disputed は残す）と合わないことがある。カーネルの CVE は評価されないまま大量に出る（Yocto はパッチで直すので、版だけの照合では直したものも出る）。
+- There are 174 vulnerabilities, and every one comes from a recipe's `CVE_STATUS`. There is no severity, no description, and no CVSS.
+- The VEX subject is the **recipe**, not the binary package. Of the 174, 64 apply to a recipe that is not in the image (native, and others).
+- Of the 66 NotAffected entries, 42 have no `justificationType`. They have only free text in `impactStatement`.
+- `statusNotes` uses values that are specific to Yocto. For NotAffected the values are `cpe-incorrect` 20, `not-applicable-config` 16, `disputed` 15, `not-applicable-platform` 8, `upstream-wontfix` 5, and others. Every Fixed value is `fix-file-included` (a `patchedBy` to a patch file).
+- The kernel (linux-raspberrypi) has no VEX entry.
+- **Effect.** If the VEX is passed on while it is still attached to the recipe, a tool that takes packages as its components matches that VEX to no component. Treating `cpe-incorrect` and `disputed` as NotAffected is an operational choice on the Yocto side, and it can disagree with an SCA policy (for example, the SCA keeps a disputed item). Kernel CVEs are reported in large numbers with no assessment. Yocto fixes them by patch, so a match on version alone also reports items that were already fixed.
 
-### 2.9 識別子・大きさ・その他
+### 2.9 Identifiers, size, and other points
 
-- spdxId は `http://spdx.org/spdxdocs/<名前>-<UUID>/<ハッシュ>/…` の長い IRI で、解決できない。
-- `software_sourceInfo` に JSON の文字列（`{"FILENAME":…,"FILE_LAYERNAME":…}`）が入っている。
-- どの関係にも `completeness` が無い。`dependsOn` が全部なのか一部なのか分からない。
-- 1文書 90MB・要素約11万。全体をメモリに読むツールでは重い。
+- An spdxId is a long IRI, `http://spdx.org/spdxdocs/<name>-<UUID>/<hash>/…`, and it cannot be resolved.
+- `software_sourceInfo` holds a JSON string (`{"FILENAME":…,"FILE_LAYERNAME":…}`).
+- No relationship has `completeness`. It is not known whether a `dependsOn` is the whole set or only part of it.
+- The document is 90 MB and has about 110,000 elements. That is heavy for a tool that reads the whole document into memory.
 
-## 3. スキャナ・SCA に入れるときに問題になりそうな点
+## 3. Likely problems when loading a scanner or an SCA
 
-### 3.1 各ツールの対応状況（2026-10-23）
+### 3.1 Support in each tool (2026-10-23)
 
-| ツール | SPDX 3 の入力 | 調べた結果 |
+| Tool | SPDX 3 input | What was found |
 | --- | --- | --- |
-| Trivy | 読めない（推測） | SPDX の判定は `SPDXID` が `SPDXRef-DOCUMENT` かどうか（`pkg/sbom/sbom.go`）。SPDX のライブラリは tools-golang v0.5.7（SPDX 2）。ドキュメントにも SPDX 3 の記載が無い |
-| Syft ／ Grype | 読める | Syft v1.55.0（2026-10-19）に SPDX 3.0 の読み込みがあり、Grype v0.121.0 はその Syft を使う。中身は 3.2 |
-| OSV-Scanner（osv-scalibr） | 読めない（推測） | tools-golang v0.5.7（SPDX 2）。osv-scalibr のコードに `yocto` 型の扱いが無い |
-| Dependency-Track | 読めない | 取り込みは CycloneDX（5.1 で CycloneDX 1.7）。公開情報に SPDX の取り込みの記載が無い |
-| Snyk（`snyk sbom test`） | 読めない | SPDX 2.3 JSON と CycloneDX 1.4〜1.6。purl の型は一覧にあるものだけで、`yocto`・`github` は無い |
-| FOSSA | 読めない | SPDX 2.2・2.3（JSON）と CycloneDX 1.2〜1.6。purl で照合する |
-| Mend | 読めない | SPDX 2.2・2.3。`primaryPackagePurpose` が `LIBRARY` のパッケージだけを処理する。検証に通らない SBOM は処理しない |
-| Black Duck SCA | 読める（2025.7.0 から） | SPDX 3.0 の取り込み・書き出しに対応。ただし取り込み時に使うフィールドは公開文書から確かめられなかった。Black Duck は10年以上、Yocto のレシピに `openembedded` という origin を使っており、`pkg:yocto` とは違う |
-| bd-scan-yocto-via-sbom（Black Duck の Yocto 用ツール） | 使わない | 1.4.10（2026-10-19）は Yocto の SPDX ではなく `license.manifest` を読み、自分で SPDX を作る（Yocto の SPDX は空欄が多いため、と説明している）。Yocto 6 以降は `cve_check` が無くなり、`core/yocto/sbom-cve-check` フラグメントの出力を読む |
-| sbom-cve-check（Bootlin） | 読める | Yocto の SPDX 2.2 と 3.0 を読み、`CVE_STATUS` 由来の VEX も使う。Yocto の SBOM 専用。v1.2.0 の文書では Walnascar まで対応、Whinlatter は未検証 |
+| Trivy | cannot read it (guess) | Trivy decides that input is SPDX by whether `SPDXID` is `SPDXRef-DOCUMENT` (`pkg/sbom/sbom.go`). The SPDX library is tools-golang v0.5.7 (SPDX 2). The documentation does not mention SPDX 3 either |
+| Syft and Grype | can read it | Syft v1.55.0 (2026-10-19) reads SPDX 3.0, and Grype v0.121.0 uses that Syft. The behavior is in section 3.2 |
+| OSV-Scanner (osv-scalibr) | cannot read it (guess) | tools-golang v0.5.7 (SPDX 2). The osv-scalibr code has no handling of the `yocto` type |
+| Dependency-Track | cannot read it | Import is CycloneDX (CycloneDX 1.7 in 5.1). Published material does not mention an SPDX import |
+| Snyk (`snyk sbom test`) | cannot read it | SPDX 2.3 JSON and CycloneDX 1.4 to 1.6. purl types are only those on its list, and `yocto` and `github` are not on the list |
+| FOSSA | cannot read it | SPDX 2.2 and 2.3 (JSON), and CycloneDX 1.2 to 1.6. It matches by purl |
+| Mend | cannot read it | SPDX 2.2 and 2.3. It processes only a package whose `primaryPackagePurpose` is `LIBRARY`. It does not process an SBOM that fails validation |
+| Black Duck SCA | can read it (from 2025.7.0) | It supports import and export of SPDX 3.0. The fields used on import could not be checked from public documents. For more than 10 years, Black Duck has used an origin named `openembedded` on Yocto recipes, which is different from `pkg:yocto` |
+| bd-scan-yocto-via-sbom (Black Duck's tool for Yocto) | does not use it | 1.4.10 (2026-10-19) reads `license.manifest`, not Yocto's SPDX, and builds an SPDX document itself. The tool explains that it does this because Yocto's SPDX leaves many fields blank. From Yocto 6 on, `cve_check` is gone, and the tool reads the output of the `core/yocto/sbom-cve-check` fragment |
+| sbom-cve-check (Bootlin) | can read it | It reads Yocto SPDX 2.2 and 3.0, and it also uses VEX that comes from `CVE_STATUS`. It is only for Yocto SBOMs. The v1.2.0 documentation supports releases through Walnascar. Whinlatter is not verified |
 
-### 3.2 Syft ／ Grype で読んだときの動き（コードから）
+### 3.2 What Syft and Grype do on a read (from the code)
 
-Syft の `to_syft_model_v3.go`（v1.55.0）を読んで分かったこと。実際には動かしていない（この環境では Go のツールチェーンを取れなかった）。
+This is what reading Syft's `to_syft_model_v3.go` (v1.55.0) showed. The code was not actually run. The Go toolchain could not be obtained in this environment.
 
-- `generates` の起点を部品から外す。Yocto では recipe → package が `generates` なので、**recipe が全部外れる**。脆弱性と VEX はレシピに付いているので、それとの結び付きも消える。
-- package（4,166）・source（2,853）・rootfs は部品になる。source が部品になるので、2.2 のとおり同じものを数え過ぎる。
-- 関係は `contains`・`dependsOn`・`other` だけを使う。Build の `hasInput`・`hasOutput` は使わないので、「イメージに入っているか」の情報が消える。
-- 脆弱性と VEX は読まない。Grype が受け付ける VEX は OpenVEX と CSAF だけ。bomsmith で OpenVEX にして `--vex` で渡すと、Vimba 22.0.1 では 8,488 件中 4,254 件が抑止された（`scanners.md` §9、2026-11-03）。
-- `pkg:yocto` は Syft の型に無いので「不明な型」になる。Grype は不明な型を「stock」として CPE で照合する（既定で有効）。CPE の `*` は「何でもよい」として比べるので、vendor が `*` の CPE は製品名だけで当たる。
-- `pkg:pypi` の部品は Python の照合（GHSA、CPE は既定で使わない）になる。
+- Syft removes the from-end of `generates` from the components. In Yocto, the relationship from recipe to package is `generates`, so **every recipe is removed**. Vulnerabilities and VEX are attached to the recipe, so the link to them goes away as well.
+- package (4,166), source (2,853), and rootfs become components. Because source becomes a component, the same item is over-counted, as section 2.2 describes.
+- Relationships keep only `contains`, `dependsOn`, and `other`. Build `hasInput` and `hasOutput` are not used, so the fact of whether a component is in the image is lost.
+- Vulnerabilities and VEX are not read. The only VEX Grype accepts is OpenVEX and CSAF. When bomsmith converts the VEX to OpenVEX and passes it with `--vex`, 4,254 of 8,488 findings were suppressed on Vimba 22.0.1 (`scanners.md` section 9, 2026-11-03).
+- `pkg:yocto` is not a Syft type, so it becomes an "unknown type". Grype matches an unknown type as "stock", by CPE, and that match is enabled by default. It compares a CPE `*` as "anything", so a CPE whose vendor is `*` matches on the product name alone.
+- A `pkg:pypi` component is matched as Python (GHSA, and CPE is not used by default).
 
-### 3.3 共通して起きそうなこと
+### 3.3 What is likely to happen across tools
 
-1. **読めない**：SPDX 3 を読める主要ツールはまだ少ない（上の表では Syft・Grype・Black Duck・sbom-cve-check）。他のツールでは SPDX 2.3 か CycloneDX に変換する必要がある。変換では情報が落ちる（`docs/mapping/`）。SPDX 2.3 へは脆弱性・VEX・Build が落ちる。CycloneDX へは Build、ライフサイクルの範囲、2つ目以降の CPE などが落ちる（curl なら6個のうち5個）。
-2. **部品の数え方が合わない**：recipe・package・source・native が全部「パッケージ」なので、何を部品とするかがツールごとに違う。結果の件数がツール間で大きく食い違う。
-3. **出荷物の範囲が分からない**：入っているものは Build の `hasInput` でしか表せない。この関係を読まないツールでは、出荷する部品としない部品の区別がつかない。
-4. **識別子で照合できない**：`pkg:yocto` を照合に使う脆弱性データベースは、調べた範囲では無い。CPE に頼ると、part・vendor が `*` のため誤検知が増える。Black Duck の `openembedded` origin とも一致しない。
-5. **同じ purl の部品が大量にある**：purl で重複を除くツールでは数百の package が1つになり、除かないツールでは同じ指摘が数百回出る。
-6. **VEX が効かない**：VEX がレシピに付いているので、package を部品とするツールでは当たらない。SPDX の VEX を読まないツールも多い。Yocto 独自の `statusNotes` は機械的に解釈されない。
-7. **版の照合が外れる**：`+git` の版、パッチによる修正（版が変わらない）、版の無い source のため、版の範囲による照合は誤検知も見落としも起こす。カーネルは VEX が無いので、修正済みの CVE も多く出る。
-8. **ポリシー検査で全件が不合格になる**：供給者・著作権・結論のライセンスが無い。
-9. **取り込みで落ちる・重い**：不正な LicenseRef、壊れた `pkg:github` の purl、90MB・11万要素の1文書。
+1. **The tool cannot read the document.** Few major tools read SPDX 3. In the table above, the ones that do are Syft, Grype, Black Duck, and sbom-cve-check. The other tools need a conversion to SPDX 2.3 or to CycloneDX. Conversion drops information (`docs/mapping/`). To SPDX 2.3, vulnerabilities, VEX, and Build are dropped. To CycloneDX, Build, the lifecycle scope, CPEs after the first, and others are dropped (for curl, 5 of the 6 CPEs).
+2. **Tools do not agree on the component count.** recipe, package, source, and native are all "packages", so each tool chooses a different set to treat as components. The resulting counts differ widely between tools.
+3. **The shipped set is not visible.** Included items can be expressed only as Build `hasInput`. A tool that does not read that relationship cannot tell a shipped component from an unshipped one.
+4. **An identifier match does not work.** In the range that was checked, no vulnerability database uses `pkg:yocto` for matching. Relying on CPE increases false positives, because part and vendor are `*`. `pkg:yocto` also does not match Black Duck's `openembedded` origin.
+5. **Many components share one purl.** A tool that removes duplicates by purl collapses hundreds of packages into one. A tool that does not remove duplicates reports the same finding hundreds of times.
+6. **VEX has no effect.** The VEX is attached to the recipe, so a tool whose components are packages does not match it. Many tools also do not read SPDX VEX. Yocto's own `statusNotes` values are not interpreted automatically.
+7. **A version match misses.** Because of `+git` versions, fixes applied as patches (the version does not change), and sources with no version, a match by version range produces both false positives and misses. The kernel has no VEX, so many CVEs that were already fixed are reported as well.
+8. **A policy check fails every item.** Supplier, copyright, and concluded license are absent.
+9. **Import fails, or the document is heavy.** An invalid LicenseRef, a broken `pkg:github` purl, or one document of 90 MB with 110,000 elements.
 
-## 4. SPDX 2.2（Super Salmon）との違い
+## 4. Differences from SPDX 2.2 (Super Salmon)
 
-| | SPDX 2.2（create-spdx、Scarthgap） | SPDX 3（Wrynose） |
+| | SPDX 2.2 (create-spdx, Scarthgap) | SPDX 3 (Wrynose) |
 | --- | --- | --- |
-| 文書 | レシピ・パッケージごとの文書（Salmon で 8,756 個）と `index.json`。`externalDocumentRefs` で互いを参照する | 1文書（90MB） |
-| 読めるツール | SPDX 2 を読むツールは多いが、文書が数千個に分かれている。1文書ずつ読むツールでは参照が切れる | 少ない（3.1） |
-| VEX | ほとんど持てない（sbom-cve-check の文書による） | レシピに付く |
+| Document | One document per recipe and per package (8,756 on Salmon), plus `index.json`. The documents refer to each other with `externalDocumentRefs` | One document (90 MB) |
+| Tools that can read it | Many tools read SPDX 2, but the document is split into thousands of files. A tool that reads one document at a time breaks the references | Few (section 3.1) |
+| VEX | Almost none can be carried (according to the sbom-cve-check documentation) | Attached to the recipe |
 
-Wrynose では SPDX 2 の出力が無くなったので、SPDX 2 を読むツールに入れるには変換が必要になる。
+Wrynose no longer emits SPDX 2, so a tool that reads SPDX 2 needs a conversion before it can take this SBOM.
 
-## 5. bomsmith との関係
+## 5. Relation to bomsmith
 
-- bomsmith は SPDX 3 を読み、SPDX 2.3・CycloneDX に変換できる（落ちるものはロスとして報告する）。3.1 で読めないツールに入れるときの変換には使える。
-- check のパック（NTIA・CISA など）で、供給者の欠け、LicenseRef の不正、purl の形などを**検出する**ことはできる。
-- 直さないもの：どのパッケージが出荷物か（native・source を外す）、package に正しい purl を付ける、VEX をレシピから package へ移す、CPE を直す。これらは Yocto 側（`SPDX_PACKAGE_URLS`、`CVE_PRODUCT` など）か、利用者の後処理で扱う。
+- bomsmith can read SPDX 3 and convert it to SPDX 2.3 and to CycloneDX. What is dropped is reported as a loss. That conversion is usable when the document is loaded into a tool that cannot read it, as in section 3.1.
+- The check packs (NTIA, CISA, and others) can **detect** a missing supplier, an invalid LicenseRef, a malformed purl, and similar problems.
+- bomsmith does not fix which package was shipped (it does not drop native or source), does not give a package the correct purl, does not move VEX from the recipe to the package, and does not correct a CPE. Those are handled on the Yocto side (`SPDX_PACKAGE_URLS`, `CVE_PRODUCT`, and others) or in post-processing by the user.
 
-## 出典
+## Sources
 
-- [purl-spec `types/yocto-definition.json`](https://github.com/package-url/purl-spec)（main、2026-10-22 のコミット `c59d7a9` で確認）
-- [OE-core パッチ「spdx: Add yocto PURLs」（2026-01-08、Accepted）](https://patchwork.yoctoproject.org/comment/34406/)
-- [OE-core パッチ「spdx30: Include recipe base PURL in package external identifiers」（2026-02-21）](https://patchwork.yoctoproject.org/project/oe-core/patch/20260221042418.317535-9-stondo@gmail.com/)
-- [OE-core パッチ「spdx30: Enrich source downloads with version and PURL」（v9、2026-03-12、Changes Requested）](https://patchwork.yoctoproject.org/project/oe-core/patch/20260312153845.164369-5-stondo@gmail.com/)
-- [Trivy のドキュメント「SBOM」](https://trivy.dev/docs/latest/guide/target/sbom/)と、[aquasecurity/trivy](https://github.com/aquasecurity/trivy) のコード（2026-10-23 の main）
-- [anchore/syft](https://github.com/anchore/syft) v1.55.0 と、[anchore/grype](https://github.com/anchore/grype) v0.121.0 のコード。[Grype の SPDX 3.0 対応の issue #2752](https://github.com/anchore/grype/issues/2752)
-- [google/osv-scalibr](https://github.com/google/osv-scalibr) のコード（2026-10-22 の main）
-- [Dependency-Track 5.1 のお知らせ（2026-08-31）](https://dependencytrack.org/news/dependency-track-5-1)、[Dependency-Track の文書（Executive Order 14028）](https://docs.dependencytrack.org/usage/executive-order-14028/)
+- [purl-spec `types/yocto-definition.json`](https://github.com/package-url/purl-spec) (main, confirmed at commit `c59d7a9` on 2026-10-22)
+- [OE-core patch "spdx: Add yocto PURLs" (2026-01-08, Accepted)](https://patchwork.yoctoproject.org/comment/34406/)
+- [OE-core patch "spdx30: Include recipe base PURL in package external identifiers" (2026-02-21)](https://patchwork.yoctoproject.org/project/oe-core/patch/20260221042418.317535-9-stondo@gmail.com/)
+- [OE-core patch "spdx30: Enrich source downloads with version and PURL" (v9, 2026-03-12, Changes Requested)](https://patchwork.yoctoproject.org/project/oe-core/patch/20260312153845.164369-5-stondo@gmail.com/)
+- [Trivy documentation "SBOM"](https://trivy.dev/docs/latest/guide/target/sbom/) and the code of [aquasecurity/trivy](https://github.com/aquasecurity/trivy) (main on 2026-10-23)
+- [anchore/syft](https://github.com/anchore/syft) v1.55.0 and the code of [anchore/grype](https://github.com/anchore/grype) v0.121.0. [Grype issue #2752 on SPDX 3.0 support](https://github.com/anchore/grype/issues/2752)
+- Code of [google/osv-scalibr](https://github.com/google/osv-scalibr) (main on 2026-10-22)
+- [Dependency-Track 5.1 announcement (2026-08-31)](https://dependencytrack.org/news/dependency-track-5-1), [Dependency-Track documentation (Executive Order 14028)](https://docs.dependencytrack.org/usage/executive-order-14028/)
 - [Snyk CLI `sbom test`](https://docs.snyk.io/developer-tools/snyk-cli/commands/sbom-test)
-- [FOSSA「Importing SBOMs」](https://docs.fossa.com/docs/sbom/importing-sboms)
-- [Mend「SBOM schema import: SPDX」](https://docs.mend.io/platform/latest/sbom-schema-import-spdx)
-- [Black Duck SCA 2025.7.0 の新機能](https://abb.app.blackduck.com/2026_1_1/doc/static/en-us/help/ReleaseNotes/2025.7.x/newAndChangedFeatures_2025_7_0.html)、[Black Duck の SBOM レポート](https://abb.app.blackduck.com/2026_1_1/doc/static/en-us/help/Reporting/software_bill_of_materials_report.html)
-- [bd-scan-yocto-via-sbom（PyPI、1.4.10）](https://pypi.org/project/bd-scan-yocto-via-sbom/)
-- [sbom-cve-check の文書（v1.2.0、SBOM）](https://sbom-cve-check.readthedocs.io/en/v1.2.0/sbom.html)
+- [FOSSA "Importing SBOMs"](https://docs.fossa.com/docs/sbom/importing-sboms)
+- [Mend "SBOM schema import: SPDX"](https://docs.mend.io/platform/latest/sbom-schema-import-spdx)
+- [New features in Black Duck SCA 2025.7.0](https://abb.app.blackduck.com/2026_1_1/doc/static/en-us/help/ReleaseNotes/2025.7.x/newAndChangedFeatures_2025_7_0.html), [Black Duck's SBOM report](https://abb.app.blackduck.com/2026_1_1/doc/static/en-us/help/Reporting/software_bill_of_materials_report.html)
+- [bd-scan-yocto-via-sbom (PyPI, 1.4.10)](https://pypi.org/project/bd-scan-yocto-via-sbom/)
+- [sbom-cve-check documentation (v1.2.0, SBOM)](https://sbom-cve-check.readthedocs.io/en/v1.2.0/sbom.html)
