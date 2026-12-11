@@ -59,7 +59,7 @@ def readAnnotation (c : Ctx) (n : Node) : M (Option (Term × Annotation)) := do
   let missing : List String :=
     (match acc.subject, owner? with
      | none, _ => ["no subject"]
-     | some s, none => ["subject " ++ s.text]
+     | some s, none => ["subject " ++ c.unit s]
      | _, _ => []) ++
     (if ci.created.isNone then ["no created"] else []) ++
     (if !ci.creators.isEmpty then []

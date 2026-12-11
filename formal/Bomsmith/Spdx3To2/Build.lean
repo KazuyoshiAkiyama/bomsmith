@@ -8,6 +8,7 @@ What the rules make of the nodes of a graph, before the guard `sealDoc`
 namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Stage1 Bomsmith.Rdf Bomsmith.Spdx2.Json Bomsmith.Model
+open Bomsmith.Spdx2To3 (shortTerm)
 open Bomsmith.Spdx2To3.Terms
 
 structure Built where
@@ -44,6 +45,54 @@ def sweep (c : Ctx) : M Unit := do
       match n.subject with
       | .iri _ => lose .unsupportedElement n.subject n.typeTerms
       | _ => unless owned.contains n.subject do lose .unsupportedElement n.subject n.typeTerms
+
+/-- For each blank node that a node with an IRI reaches through blank nodes only: the nearest
+such node, and the properties that lead from it to the blank node. Of two at the same
+distance, the smaller IRI and then the smaller path is taken, so that the choice does not
+depend on blank node labels. -/
+def blankSites (c : Ctx) : Std.HashMap Term Site :=
+  let better (a b : Site) : Bool :=
+    a.owner.key < b.owner.key || (a.owner.key == b.owner.key && a.path < b.path)
+  let step (known : Std.HashMap Term Site) (frontier : List (Node × Site)) :
+      Std.HashMap Term Site :=
+    frontier.foldl (init := ∅) fun m (n, s) =>
+      n.props.foldl (init := m) fun m (p, o) =>
+        match o with
+        | .bnode _ =>
+          if p == rdfType || known.contains o then m
+          else
+            let cand : Site := { owner := s.owner, path := s.path ++ shortTerm p ++ "/" }
+            if (m.get? o).all (better cand ·) then m.insert o cand else m
+        | _ => m
+  let rec go : Nat → Std.HashMap Term Site → List (Node × Site) → Std.HashMap Term Site
+    | 0, known, _ => known
+    | fuel + 1, known, frontier =>
+      let layer := step known frontier
+      if layer.isEmpty then known
+      else
+        go fuel (layer.fold (init := known) fun k t s => k.insert t s)
+          (layer.toList.filterMap fun (t, s) => (c.node? t).map (·, s))
+  go (c.nodes.length + 1) ∅ (c.nodes.filterMap fun n => match n.subject with
+    | .iri _ => some (n, { owner := n.subject })
+    | _ => none)
+
+/-- Where the losses of the document are located: its node, or the IRI of D1 when that node
+is blank or missing. -/
+def Ctx.docLocation (c : Ctx) : Term :=
+  match c.docSubject with
+  | .iri _ => c.docSubject
+  | _ => .iri (c.ns ++ documentId)
+
+/-- A loss at a blank node is located at the node with an IRI that reaches it, with the path in
+front of the detail, or at the document when no such node exists, so that the report holds no
+blank node label (contract R14). -/
+def relocate (sites : Std.HashMap Term Site) (docAt : Term) (l : Spdx2.Loss) : Spdx2.Loss :=
+  match l.subject with
+  | .bnode _ =>
+    match sites.get? l.subject with
+    | some s => { l with subject := s.owner, detail := s.path ++ l.detail }
+    | none => { l with subject := docAt }
+  | _ => l
 
 /-- `3.25.0` is written `3.25` (E3 appends `.0`). -/
 def listVersion (v : String) : String :=
@@ -275,6 +324,8 @@ def buildM (c : Ctx) : M Doc := do
 def build (m : Nodes) : Built :=
   let c := Ctx.ofNodes m
   let (doc, st) := (buildM c).run {}
-  { doc, losses := st.losses.toList, synthesized := st.synthesized.toList, docSubject := c.docSubject }
+  let sites := blankSites c
+  { doc, losses := st.losses.toList.map (relocate sites c.docLocation),
+    synthesized := st.synthesized.toList, docSubject := c.docLocation }
 
 end Bomsmith.Spdx3To2

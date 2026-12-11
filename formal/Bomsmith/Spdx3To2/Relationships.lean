@@ -105,14 +105,14 @@ def Ctx.plan (c : Ctx) (p : RelParts) : Plan :=
       | none =>
         let n := p.tos.length
         { losses := scopeLoss ++ [(.unsupportedElement,
-            if n ≥ 2 then s!"from {f.text} ({n} targets)" else "from " ++ f.text)] }
+            if n ≥ 2 then s!"from {c.unit f} ({n} targets)" else "from " ++ c.unit f)] }
       | some ftext =>
         let comments : List (Option String) :=
           if p.comments.isEmpty then [none] else p.comments.map some
         let step (t : Term) : Plan :=
           let te := c.endOf t
           match te.text with
-          | none => { losses := [(.unsupportedElement, "to " ++ t.text)] }
+          | none => { losses := [(.unsupportedElement, "to " ++ c.unit t)] }
           | some ttext =>
             match pickRow rows ftext ttext with
             | none => { losses := [(.relationshipType, localName ty ++ scopeSuffix)] }
@@ -217,7 +217,7 @@ def readLicenseRelationship (c : Ctx) (n : Node) : M (List LicCand) := do
   for t in n.sorted P.to do
     match (c.lic t).str with
     | some s => out := { str := s, rel := n.subject, to := t } :: out
-    | none => lose .unsupportedProperty n.subject ("to " ++ t.text)
+    | none => lose .unsupportedProperty n.subject ("to " ++ c.unit t)
   let _ ← readNode foldedRules c (Site.of n) n ()
   return out
 
@@ -228,7 +228,7 @@ def chooseOne (c : Ctx) (cands : List LicCand) : M (Option String) := do
   | [] => return none
   | x :: rest =>
     readLicense c x.to
-    for y in rest do lose .unsupportedProperty y.rel ("to " ++ y.to.text)
+    for y in rest do lose .unsupportedProperty y.rel ("to " ++ c.unit y.to)
     return some x.str
 
 /-- Every license of the element, sorted. -/

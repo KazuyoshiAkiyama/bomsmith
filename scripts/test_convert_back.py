@@ -424,5 +424,51 @@ class ListedLicense(Case):
         self.assertIn(("unsupported-element", "https://ex.org/lic/AND", "expandedlicensing_ListedLicense"), o.losses())
 
 
+def base_nodes():
+    return [creation("_:ci", NS + "SPDXRef-acme"),
+            element("Organization", NS + "SPDXRef-acme", name="acme"),
+            element("software_Package", NS + "SPDXRef-p1", name="p1", software_downloadLocation="NOASSERTION")]
+
+
+class LabelFree(Case):
+    """Contract R14: no output names a blank node by its label, and two inputs that differ only
+    in blank node labels give the same bytes."""
+
+    def check(self, name, value, names):
+        outs = [convert(f"{name}-{i}", v) for i, v in enumerate([value, relabel(value, names)])]
+        for o in outs:
+            self.assertEqual(o.code, 0, o.stderr)
+            for b in o.bytes():
+                self.assertNotIn(b"_:", b)
+        self.assertEqual(outs[0].bytes(), outs[1].bytes())
+        return outs[0]
+
+
+class BlankNodeLabels(LabelFree):
+    """Section 1 of the spec: a blank node in a detail is its unit text, and a loss about a
+    blank node that no node with an IRI reaches is located at the document."""
+
+    def test_blank_license_in_a_detail(self):
+        value = graph(*base_nodes(),
+                      {"type": "expandedlicensing_CustomLicense", "@id": "_:lic1", "creationInfo": "_:ci",
+                       "name": "mkBlankCustomName", "expandedlicensing_licenseText": "mkBlankCustomText"},
+                      element("Relationship", NS + "SPDXRef-r", **{"from": NS + "SPDXRef-p1"},
+                              relationshipType="hasConcludedLicense", to=["_:lic1"]),
+                      document(NS, NS + "SPDXRef-p1"))
+        o = self.check("blank-license", value, {"_:lic1": "_:zzz", "_:ci": "_:c2"})
+        self.assertIn(("unsupported-property", NS + "SPDXRef-r", "to expandedlicensing_CustomLicense"), o.losses())
+
+    def test_blank_nodes_that_nothing_reaches(self):
+        value = graph(*base_nodes(),
+                      {"type": "software_Package", "@id": "_:bp", "creationInfo": "_:ci", "name": "mkOrphan"},
+                      {"type": "Relationship", "@id": "_:br", "creationInfo": "_:ci", "from": NS + "SPDXRef-p1",
+                       "relationshipType": "dependsOn", "to": ["https://unknown.example/x"]},
+                      document(NS, NS + "SPDXRef-p1"))
+        o = self.check("blank-orphans", value, {"_:bp": "_:q1", "_:br": "_:q2", "_:ci": "_:c2"})
+        doc = NS + "SPDXRef-DOCUMENT"
+        self.assertIn(("unsupported-element", doc, "software_Package"), o.losses())
+        self.assertIn(("unsupported-element", doc, "to https://unknown.example/x"), o.losses())
+
+
 if __name__ == "__main__":
     unittest.main()

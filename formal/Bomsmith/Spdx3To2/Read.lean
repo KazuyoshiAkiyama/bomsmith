@@ -47,6 +47,12 @@ def Site.under (s : Site) (p : String) (t : Term) : Site :=
   | .bnode _ => { owner := s.owner, path := s.path ++ shortTerm p ++ "/" }
   | _ => { owner := t }
 
+/-- A value inside the unit text of a blank node: a blank node is its types, never its label. -/
+def Ctx.inner (c : Ctx) (t : Term) : String :=
+  match t with
+  | .bnode _ => ((c.node? t).map (·.typeTerms)).getD ""
+  | _ => t.text
+
 /-- A value as a loss detail: a literal as its lexical form, an IRI as it is,
 and a blank node as its unit text (section 1 of the spec). -/
 def Ctx.unit (c : Ctx) (t : Term) : String :=
@@ -57,13 +63,16 @@ def Ctx.unit (c : Ctx) (t : Term) : String :=
     match c.node? t with
     | none => ""
     | some n =>
-      let v (p : String) : String := (n.text? p).getD ""
-      let name (p : String) : String := ((n.first? p).map (localName ·.text)).getD ""
+      let v (p : String) : String := ((n.first? p).map c.inner).getD ""
+      let name (p : String) : String := ((n.first? p).map fun o =>
+        match o with
+        | .bnode _ => c.inner o
+        | _ => localName o.text).getD ""
       if isA n [C.hash, C.packageVerificationCode] then name P.algorithm ++ ":" ++ v P.hashValue
       else if isA n [C.externalIdentifier] then
         name P.externalIdentifierType ++ " " ++ v P.identifier
       else if isA n [C.externalRef] then
-        name P.externalRefType ++ " " ++ " ".intercalate (n.texts P.locator)
+        name P.externalRefType ++ " " ++ " ".intercalate (sortedStrings ((n.values P.locator).map c.inner))
       else if isA n [C.contentIdentifier] then
         name P.contentIdentifierType ++ " " ++ v P.contentIdentifierValue
       else if isA n [C.externalMap] then v P.externalSpdxId
@@ -73,7 +82,7 @@ def Ctx.unit (c : Ctx) (t : Term) : String :=
         v P.beginIntegerRange ++ "-" ++ v P.endIntegerRange
       else if isA n [C.creationInfo] then
         v P.created ++ " " ++ " ".intercalate
-          (sortedStrings ((n.values P.createdBy ++ n.values P.createdUsing).map (·.text)))
+          (sortedStrings ((n.values P.createdBy ++ n.values P.createdUsing).map c.inner))
       else n.typeTerms
 
 def Ctx.detail (c : Ctx) (p : String) (o : Term) : String := shortTerm p ++ " " ++ c.unit o
