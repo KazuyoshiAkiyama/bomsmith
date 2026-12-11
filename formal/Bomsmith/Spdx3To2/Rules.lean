@@ -43,8 +43,8 @@ def backRegistries : List Registry :=
    ⟨"DictionaryEntry", dictionaryEntryRules.map PropRule.info⟩,
    ⟨"expandedlicensing_ConjunctiveLicenseSet, expandedlicensing_DisjunctiveLicenseSet",
      setRules.map PropRule.info⟩,
-   ⟨"expandedlicensing_OrLaterOperator, expandedlicensing_WithAdditionOperator",
-     operatorRules.map PropRule.info⟩,
+   ⟨"expandedlicensing_OrLaterOperator", orLaterRules.map PropRule.info⟩,
+   ⟨"expandedlicensing_WithAdditionOperator", withAdditionRules.map PropRule.info⟩,
    ⟨"expandedlicensing_CustomLicense", customLicenseRules.map PropRule.info⟩]
 
 def propRow (kind : String) (r : RuleInfo) : String :=

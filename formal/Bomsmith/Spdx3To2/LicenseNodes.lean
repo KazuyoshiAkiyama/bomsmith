@@ -43,9 +43,11 @@ def expressionRules : List (PropRule Unit) :=
 
 def setRules : List (PropRule Unit) := [consumed N.member "the members of the expression", creationRule]
 
-def operatorRules : List (PropRule Unit) :=
-  [consumed N.subjectLicense "the license of the expression",
-   consumed N.subjectExtendableLicense "the license of the expression",
+def orLaterRules : List (PropRule Unit) :=
+  [consumed N.subjectLicense "the license of the expression", creationRule]
+
+def withAdditionRules : List (PropRule Unit) :=
+  [consumed N.subjectExtendableLicense "the license of the expression",
    consumed N.subjectAddition "the exception of the expression", creationRule]
 
 /-- Read the nodes the string of a license is made of. A `CustomLicense` is read
@@ -57,7 +59,8 @@ def readLicense (c : Ctx) (t : Term) : M Unit := do
       else if isA n [N.listedLicense, N.listedLicenseException] then
         unless ← visited? r do readNode ([] : List (PropRule Unit)) c (Site.of n) n () (all := true)
       else if isA n [N.conjunctiveLicenseSet, N.disjunctiveLicenseSet] then readOnce setRules c n ()
-      else if isA n [N.orLaterOperator, N.withAdditionOperator] then readOnce operatorRules c n ()
+      else if isA n [N.orLaterOperator] then readOnce orLaterRules c n ()
+      else if isA n [N.withAdditionOperator] then readOnce withAdditionRules c n ()
 
 def customLicenseRules : List (PropRule ExtractedLicensingInfo) :=
   [textRule P.licenseText "extractedText" fun l v => { l with extractedText := some v },

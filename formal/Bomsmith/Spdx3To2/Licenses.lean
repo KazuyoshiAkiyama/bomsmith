@@ -63,7 +63,7 @@ def licBody (env : LicEnv) : Nat → List Term → Bool → Term → Option (Str
           guard (!hasSpace str)
           return (str ++ "+", t :: r)
         else if isA n [N.withAdditionOperator] then do
-          let s ← onlyValue n [N.subjectExtendableLicense, N.subjectLicense]
+          let s ← onlyValue n [N.subjectExtendableLicense]
           let a ← onlyValue n [N.subjectAddition]
           let (str, r) ← sub s
           guard (!hasSpace str)
