@@ -167,11 +167,34 @@ class Markers(Case):
         self.assertIn(f"missing\tmk001-name\t{PKG}\tname", out)
         self.assertIn("markers=2\tin-output=1\tdeclared=0\tmissing=1", out)
 
-    def test_marker_declared_by_a_loss(self):
+    def test_marker_declared_by_the_marker_in_the_detail(self):
         self.assertEqual(
-            self.run_markers([CI, package()], output(name="other"), [loss(PKG)]),
+            self.run_markers([CI, package()], output(name="other"), [loss(PKG, detail="dropped mk001-name")]),
             (0, ["markers=2\tin-output=1\tdeclared=1\tmissing=0"]),
         )
+
+    def test_marker_declared_by_the_property_name_in_the_detail(self):
+        self.assertEqual(
+            self.run_markers([CI, package()], output(name="other"), [loss(PKG, detail="name is not written")]),
+            (0, ["markers=2\tin-output=1\tdeclared=1\tmissing=0"]),
+        )
+
+    def test_marker_declared_by_a_loss_of_the_node(self):
+        for pattern in ("spdx3-to-spdx2/unsupported-element", "spdx3-to-spdx2/relationship-type"):
+            self.assertEqual(
+                self.run_markers([CI, package()], output(name="other"), [loss(PKG, pattern=pattern)]),
+                (0, ["markers=2\tin-output=1\tdeclared=1\tmissing=0"]),
+            )
+
+    def test_loss_about_another_property_does_not_declare(self):
+        code, out = self.run_markers([CI, package()], output(name="other"), [loss(PKG, detail="summary is not written")])
+        self.assertEqual(code, 1)
+        self.assertIn(f"missing\tmk001-name\t{PKG}\tname", out)
+        self.assertIn("markers=2\tin-output=1\tdeclared=0\tmissing=1", out)
+
+    def test_property_name_must_be_the_first_word(self):
+        code, _ = self.run_markers([CI, package()], output(name="other"), [loss(PKG, detail="the name is lost")])
+        self.assertEqual(code, 1)
 
     def test_loss_at_another_node_does_not_declare(self):
         code, out = self.run_markers([CI, package()], output(name="other"), [loss(NS + "other")])
@@ -213,7 +236,7 @@ class Markers(Case):
 
     def test_marker_of_a_blank_node_whose_owner_has_a_loss(self):
         self.assertEqual(
-            self.run_markers([CI, self.blank_node_property()], output(), [loss(PKG)]),
+            self.run_markers([CI, self.blank_node_property()], output(), [loss(PKG, detail="identifier dropped")]),
             (0, ["markers=3\tin-output=2\tdeclared=1\tmissing=0"]),
         )
 
@@ -224,14 +247,14 @@ class Markers(Case):
         code, out = self.run_markers([CI, node], output(x=1))
         self.assertEqual(code, 1)
         self.assertIn(f"missing\t31001\t{snippet}\tbeginIntegerRange", out)
-        self.assertEqual(self.run_markers([CI, node], output(x=1), [loss(snippet)])[0], 0)
+        self.assertEqual(self.run_markers([CI, node], output(x=1), [loss(snippet, detail="beginIntegerRange dropped"), loss(snippet, detail="endIntegerRange dropped")])[0], 0)
 
     def test_marker_of_a_named_blank_node(self):
         named = dict(CI, comment="mk004-ci-comment")
         code, out = self.run_markers([named, package()], output())
         self.assertEqual(code, 1)
         self.assertIn(f"missing\tmk004-ci-comment\t{PKG}\tcomment", out)
-        self.assertEqual(self.run_markers([named, package()], output(), [loss(PKG)])[0], 0)
+        self.assertEqual(self.run_markers([named, package()], output(), [loss(PKG, detail="comment dropped")])[0], 0)
 
     def test_unknown_property(self):
         code, _ = self.run_markers([CI, package(noSuchProperty="x")], output())

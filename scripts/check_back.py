@@ -17,8 +17,10 @@ markers (R12 of docs/p1/e4-contract.md): a marker is the value of a literal prop
 either a string that starts with `mk` and three digits, or any other literal that the input gives
 exactly once and that EXEMPT does not name. The mode fails when one marker is a part of another.
 Each marker must be a substring of the text of the output, or the report must hold a loss at the node
-of the property. The node of a property of a blank node is each node with an IRI that reaches the
-blank node through blank nodes only. A loss at any one of them declares the marker.
+of the property that declares the property. The node of a property of a blank node is each node with
+an IRI that reaches the blank node through blank nodes only. A loss declares the property when its
+detail holds the marker, when the first word of its detail is the name of the property, or when its
+pattern ends in `unsupported-element` or `relationship-type`.
 
 relabel (R14): write a copy of the input in which every blank node label is replaced by a new one and
 the members of `@graph` are in reverse order. A blank node label is a value that some node gives as
@@ -127,6 +129,7 @@ EXEMPT = {
     ("NamespaceMap", "namespace"): "it comes back as the DocumentRef- name and the spdxDocument of its namespace",
     "externalSpdxId": "it comes back as the DocumentRef- name and the spdxDocument of its namespace",
 }
+WHOLE_NODE_LOSSES = ("unsupported-element", "relationship-type")
 NOT_LITERAL_KEYS = ("type", "@type", "@id", "spdxId")
 
 
@@ -197,14 +200,22 @@ def owners(index, parents, iri_of):
     return found
 
 
+def declares(loss, marker, key):
+    detail = loss["detail"]
+    words = detail.split(None, 1)
+    return (
+        marker in detail
+        or (bool(words) and words[0] == key)
+        or loss["pattern"].endswith(WHOLE_NODE_LOSSES)
+    )
+
+
 def check_markers(input_path, output_path, report_path):
     context = load_json(CONTEXT)["@context"]
     graph = load_json(input_path)["@graph"]
     with open(output_path, encoding="utf-8") as f:
         output_text = f.read()
-    declared_nodes = {
-        loss["location"]["id"] for loss in load_json(report_path)["losses"] if "id" in loss["location"]
-    }
+    losses = [loss for loss in load_json(report_path)["losses"] if "id" in loss["location"]]
     literals, parents, iri_of = collect_literals(graph, context)
     counts = {}
     for text, _, _, exempt in literals:
@@ -223,13 +234,17 @@ def check_markers(input_path, output_path, report_path):
             in_output += 1
             continue
         places = [(owners(i, parents, iri_of), key) for text, key, i, exempt in literals if text == marker and not exempt]
-        if all(nodes & declared_nodes for nodes, _ in places):
+        undeclared = [
+            (nodes, key)
+            for nodes, key in places
+            if not any(loss["location"]["id"] in nodes and declares(loss, marker, key) for loss in losses)
+        ]
+        if not undeclared:
             declared += 1
             continue
         missing += 1
-        for nodes, key in places:
-            if not nodes & declared_nodes:
-                print(f"missing\t{marker}\t{','.join(sorted(nodes)) or '(no node)'}\t{key}")
+        for nodes, key in undeclared:
+            print(f"missing\t{marker}\t{','.join(sorted(nodes)) or '(no node)'}\t{key}")
     print(f"markers={len(markers)}\tin-output={in_output}\tdeclared={declared}\tmissing={missing}")
     return problems + missing
 
