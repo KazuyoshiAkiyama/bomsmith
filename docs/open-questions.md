@@ -263,9 +263,9 @@ Provisional answer. E3 chose one reading per case and declares a loss wherever i
 
 ## B27. Gaps in the SPDX 3.0.1 to SPDX 2.3 mapping that E4 found
 
-Problem. `docs/mapping/spdx2-spdx3.md` sections 6 to 8 and 10 give no rule for 19 cases that the conversion to SPDX 2.3 meets, or give a rule that loses a value without a loss.
+Problem. `docs/mapping/spdx2-spdx3.md` sections 6 to 8 and 10 give no rule for 22 cases that the conversion to SPDX 2.3 meets, or give a rule that loses a value without a loss.
 
-Provisional answer. E4 chose one reading per case. Each reading declares a loss or a synthesized value. The cases and the readings are rows G22 to G40 of `docs/ambiguities.md`. Row G28 adds the loss pattern `spdx3-to-spdx2/external-document-checksum`, which the loss list of 0.1 does not have. The mapping document itself is unchanged. Waiting for the user's decision on each row.
+Provisional answer. E4 chose one reading per case. Each reading declares a loss or a synthesized value. The cases and the readings are rows G22 to G43 of `docs/ambiguities.md`. Row G28 adds the loss pattern `spdx3-to-spdx2/external-document-checksum`, which the loss list of 0.1 does not have. The mapping document itself is unchanged. Waiting for the user's decision on each row.
 
 ## B28. A round trip changes fields without a declared loss
 
@@ -324,5 +324,7 @@ Problem. The adversarial review of the E4 implementation showed behavior that E4
 - The JSON-LD reader of `formal/Bomsmith/Spdx3/JsonLd.lean` reads a value object (`{"@value": …}`, with or without `@language`) as a blank node. The conversion then sees no literal.
 - `Spdx2.context` of the P0 projection hashes the labels of blank nodes into the namespace that it makes up for a graph with none. E4 no longer uses that value. The P0 projection still does.
 - A snippet with several byte ranges is written with all of them. SPDX 2.3 clause 9.3 gives the byte range the cardinality 1..1. The conversion to SPDX 3 writes each SPDX 2.3 range as one value, so one range in the output would break the round trip.
+- A document whose IRI is `#SPDXRef-DOCUMENT` has the namespace `#`. The conversion writes the namespace `https://spdx.org/spdxdocs/bomsmith-document` and lists it as synthesized. The rule for the namespace is D2 of the P0 projection, which E4 does not change (`docs/p1/e4-contract.md` section 14).
+- The conversion orders blank nodes by a label that it makes from their content and their owners (row G41 of `docs/ambiguities.md`). Two blank nodes with equal content and equal owners get labels that differ by a counter in input order. Check R14 and the tests found no output that depends on the counter. No proof says that none exists.
 
 Provisional answer. None. Each item is written as a limit in `docs/conversion-rules.md` section 11. Waiting for the user's decision.
