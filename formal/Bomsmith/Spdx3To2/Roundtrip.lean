@@ -214,14 +214,14 @@ def withReference (file : String) (r : Range) : Range :=
 `REVIEW`, the reviewer as annotator, the review date as date, and the same
 comment. The comparison keeps the annotations of type `REVIEW` apart from the
 other annotations of the document": they are entries of `revieweds` in the normal
-form. A review with no comment is a review with the comment `""`. -/
+form. -/
 def isReview (a : Annotation) : Bool := a.annotationType == "REVIEW"
 
 def annotationReview (a : Annotation) : Review :=
   { reviewer := some a.annotator, reviewDate := a.annotationDate, comment := some a.comment }
 
 def spellReview (r : Review) : Review :=
-  { r with reviewer := r.reviewer.map dropEmptyParens, comment := some (r.comment.getD "") }
+  { r with reviewer := r.reviewer.map dropEmptyParens }
 
 def normalDoc (d : Doc) (rels : List Rel) : Doc :=
   { d with
@@ -436,6 +436,23 @@ def replacedOnlySynthesized (synth : List String) (dv ev : JV) : Bool :=
   | .arr ns, .arr ms => ns.all fun n => ms.any fun m => leavesSynthesized synth m n
   | _, _ => true
 
+/-- "A member in `e` that holds every leaf of it with the same value": `m` of `e`
+holds every leaf of `n` of `d`. -/
+partial def holdsLeaves (m n : JV) : Bool :=
+  jvText m == jvText n ||
+  match m, n with
+  | .obj ms, .obj ns => ns.all fun (k, y) => (ms.lookup k).any (holdsLeaves · y)
+  | .arr ms, .arr ns => ns.all fun y => ms.any (holdsLeaves · y)
+  | _, _ => false
+
+/-- "A field of `e` keeps every part of the field of `d` when each member of the
+field of `d` has a member in `e` that holds every leaf of it with the same
+value." A value that is not an array is one member. -/
+def keepsEveryPart (dv ev : JV) : Bool :=
+  match dv, ev with
+  | .arr ns, .arr ms => ns.all fun n => ms.any (holdsLeaves · n)
+  | n, m => holdsLeaves m n
+
 /-! ### The comparison -/
 
 /-- `d` is the input, `e` the result, `a` the losses of the conversion to SPDX 3,
@@ -474,12 +491,18 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   let replacedByB (x : Field) :=
     (elementNodes x.loc).any (fun n => b.losses.any (·.subject.key == n)) &&
     (fe.find? (·.loc == x.loc)).any fun y => replacedOnlySynthesized (synthOf x) x.value y.value
+  /- "`e` must hold a field at the location that keeps every part of the field of
+  `d` and differs from it only in synthesized values." -/
+  let keptWithSynthesized (x : Field) :=
+    (fe.find? (·.loc == x.loc)).any fun y =>
+      keepsEveryPart x.value y.value && onlySynthesized (synthOf x) y.value (some x.value)
   /- "Each field of `d` must have an equal field in `e`. Otherwise `A` must hold a
   loss at the location of the field, or the field must be in the list of fields
-  that carry no information, or `B` must declare that it replaced the value." The
-  contract does not apply the list to `documentNamespace`. -/
+  that carry no information", or `e` keeps it with synthesized values only, "or `B`
+  must declare that it replaced the value." The contract does not apply the list
+  to `documentNamespace`. -/
   let inputOnly := fd.filter fun x =>
-    !fe.any x.same && !x.origins.any (holdsAt a) && !replacedByB x &&
+    !fe.any x.same && !x.origins.any (holdsAt a) && !keptWithSynthesized x && !replacedByB x &&
     (x.loc == .document "documentNamespace" || !Spdx2To3.noInformation ⟨x.loc, x.value⟩)
   /- "Each field of `e` must have an equal field in `d`. Otherwise `A` must hold a
   loss at the location of the field, or the field of `e` must differ from the

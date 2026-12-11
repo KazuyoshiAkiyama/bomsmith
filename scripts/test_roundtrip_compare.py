@@ -650,8 +650,34 @@ class SynthesizedValues(Same):
         lost = [loss_b(node("SPDXRef-p1"))]
         self.assertDiffers(d, e, [where_, where_], a=self.loss_at_package, b=report_b(lost, [synthesized(where_, "other")]))
         self.assertEqualDocs(d, e, a=self.loss_at_package, b=report_b(lost, [synthesized(where_, "made up")]))
-        self.assertDiffers(d, e, [where_], side="input-only", a=self.loss_at_package,
-                           b=report_b(synth=[synthesized(where_, "made up")]))
+        self.assertEqualDocs(d, e, a=self.loss_at_package, b=report_b(synth=[synthesized(where_, "made up")]))
+        self.assertDiffers(d, doc(packages=[pkg(attributionTexts=["made up"])]), [where_], side="input-only",
+                           a=self.loss_at_package, b=report_b(synth=[synthesized(where_, "made up")]))
+
+    def review_without_comment(self, reviewer="Person: R"):
+        d = doc(revieweds=[{"reviewer": "Person: R", "reviewDate": "2026-02-01T00:00:00Z"}])
+        e = doc(annotations=[{"annotator": reviewer, "annotationDate": "2026-02-01T00:00:00Z",
+                              "annotationType": "REVIEW", "comment": ""}])
+        return d, e
+
+    def test_a_review_without_comment_comes_back_with_a_synthesized_comment(self):
+        """Section 12: a field of `e` that keeps every part of the field of `d` and adds only synthesized values."""
+        d, e = self.review_without_comment()
+        self.assertEqualDocs(d, e, mode="r7", b=report_b(synth=[synthesized(doc_field("annotations"), "")]))
+
+    def test_a_review_without_comment_needs_the_synthesized_entry(self):
+        d, e = self.review_without_comment()
+        r = compare(d, e, mode="r7")
+        self.assertEqual(r.code, 1)
+        self.assertNotEqual(r.summary, "undeclared=0")
+        self.assertIn(doc_field("revieweds"), r.places())
+
+    def test_a_review_with_another_reviewer_is_not_kept(self):
+        d, e = self.review_without_comment(reviewer="Person: S")
+        r = compare(d, e, mode="r7", b=report_b(synth=[synthesized(doc_field("annotations"), "")]))
+        self.assertEqual(r.code, 1)
+        self.assertNotEqual(r.summary, "undeclared=0")
+        self.assertIn(doc_field("revieweds"), r.places("input-only"))
 
     def test_a_leaf_of_a_member_that_is_an_object(self):
         where_ = field("package", "SPDXRef-p1", "annotations")
