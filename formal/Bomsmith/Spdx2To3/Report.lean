@@ -20,14 +20,14 @@ structure ReportLoss where
   loc : ReportLoc
   detail : String
 
-structure Synth where
+structure SynthesizedNode where
   node : String
   types : List String
   origins : List ReportLoc
 
 structure Report where
   losses : List ReportLoss
-  synthesized : List Synth
+  synthesized : List SynthesizedNode
 
 def pointerEscape (k : String) : String := (k.replace "~" "~0").replace "/" "~1"
 
@@ -77,7 +77,7 @@ def tvReaderLosses (text : String) (d : Doc) (warnings : List Spdx2.TagValue.War
   warned ++ dropped.map fun n =>
     { pattern := LossKind.unreadInput.pattern, loc := .inputLine n, detail := rawLine n }
 
-def synthesizedNodes (d : Doc) (parts : List (ReportLoc × List Triple)) : List Synth :=
+def synthesizedNodes (d : Doc) (parts : List (ReportLoc × List Triple)) : List SynthesizedNode :=
   let c := Ctx.ofDoc d
   let own : Std.HashSet String := Std.HashSet.ofList
     ([c.docIri] ++ d.packages.map (c.iri ·.spdxId) ++ d.files.map (c.iri ·.spdxId) ++
