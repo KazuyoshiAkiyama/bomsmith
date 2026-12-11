@@ -85,7 +85,7 @@ def localName (iri : String) : String := (iri.splitOn "/").getLast!
 open Bomsmith.Spdx3 Lean in
 /-- `oracle jsonld-roundtrip CONTEXT FILE… [--write]`: read each SPDX 3 JSON-LD
 file, write it, render the text, parse it and read it again. The two triple
-lists must have the same `canonical` form, and writing the reversed list must
+lists must have the same `mergedByContent` form, and writing the reversed list must
 give the same JSON. With `--write`, print the written document of the first
 file. -/
 def jsonLdRoundtripCmd (ctxPath : String) (paths : List String) (printFirst : Bool) : IO UInt32 := do
@@ -109,8 +109,8 @@ def jsonLdRoundtripCmd (ctxPath : String) (paths : List String) (printFirst : Bo
       match Json.parse text >>= JsonLd.read ctx with
       | .error e => IO.println s!"{path}\tMISMATCH\tthe written text does not read: {e}"; bad := bad + 1
       | .ok back =>
-        let a := canonical ts.toList
-        let b := canonical back.toList
+        let a := mergedByContent ts.toList
+        let b := mergedByContent back.toList
         let inB : Std.HashSet Triple := b.foldl (·.insert ·) {}
         let inA : Std.HashSet Triple := a.foldl (·.insert ·) {}
         let missing := a.filter (!inB.contains ·)
@@ -377,8 +377,8 @@ def Options.parse : List String → Option Options
 def readBack (ctx : Bomsmith.Spdx3.JsonLd.Context) (graph : Bomsmith.Rdf.Graph) (text : String) :
     Except String (List Bomsmith.Rdf.Triple × List Bomsmith.Rdf.Triple) := do
   let back ← Lean.Json.parse text >>= Bomsmith.Spdx3.JsonLd.read ctx
-  let a := Bomsmith.Rdf.canonical graph
-  let b := Bomsmith.Rdf.canonical back.toList
+  let a := Bomsmith.Rdf.mergedByContent graph
+  let b := Bomsmith.Rdf.mergedByContent back.toList
   let inA : Std.HashSet Bomsmith.Rdf.Triple := Std.HashSet.ofList a
   let inB : Std.HashSet Bomsmith.Rdf.Triple := Std.HashSet.ofList b
   return (a.filter (!inB.contains ·), b.filter (!inA.contains ·))

@@ -1,15 +1,9 @@
 import Std.Data.HashMap
 import Std.Data.HashSet
 import Bomsmith.Rdf.Graph
+import Bomsmith.Convert.Hash
 
 namespace Bomsmith.Rdf
-
-private def fnv1a64 (s : String) : UInt64 :=
-  s.toUTF8.foldl (fun h b => (h ^^^ b.toUInt64) * 1099511628211) 14695981039346656037
-
-private def hex16 (n : UInt64) : String :=
-  let ds := Nat.toDigits 16 n.toNat
-  String.ofList (List.replicate (16 - ds.length) '0' ++ ds)
 
 def sortedUnique (g : Graph) : List Triple :=
   let sorted := g.toArray.qsort (fun a b => compare a b == .lt)
@@ -27,9 +21,9 @@ private def contentLabel (out : Std.HashMap String (List (String × Term))) :
   | 0, b => b
   | fuel + 1, b =>
     let pairs := (out.getD b []).map fun (p, o) => p ++ "\x1e" ++ encode (contentLabel out fuel) o
-    hex16 (fnv1a64 ("\x1f".intercalate (pairs.toArray.qsort (· < ·)).toList))
+    Convert.hash16 ["\x1f".intercalate (pairs.toArray.qsort (· < ·)).toList]
 
-def canonical (graph : Graph) : List Triple :=
+def mergedByContent (graph : Graph) : List Triple :=
   let g := sortedUnique graph
   let out := g.foldl (init := (∅ : Std.HashMap String (List (String × Term)))) fun m t =>
     match t.subject with
