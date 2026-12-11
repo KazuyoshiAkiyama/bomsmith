@@ -6,7 +6,7 @@
                                               C10: every row holds, and every input field has a row
   predict OUTPUT.json                         C10: recompute the minted IRIs of the output
 
-Report format: .audit/e3-rules-spec.md section 7. Hash and IRI rules: docs/conversion-rules.md section 1.
+Report format: docs/conversion-rules.md section 8. Hash and IRI rules: section 1 of the same page.
 Each subcommand exits 0 or 1.
 """
 
@@ -283,8 +283,9 @@ def cmd_expect(args):
         print(f"field without a row: {f}")
     ok &= not without
     unused = sorted(covered - set(fields))
-    if unused:
-        print(f"note: {len(unused)} row location(s) are not a field of the input, for example {unused[0]}")
+    for f in unused:
+        print(f"row for a location that is not a field of the input: {f}")
+    ok &= not unused
     print(
         f"{len(rows)} rows checked, {failed_rows} failed; "
         f"{len(fields)} input fields, {len(without)} without a row"
