@@ -30,10 +30,14 @@ def dedupSorted : List (String × Json) → List Json
 def sortedUnique (js : List Json) : List Json :=
   dedupSorted ((js.map fun j => (j.compress, j)).mergeSort fun a b => a.1 ≤ b.1)
 
+def Result.reportLosses (r : Result) : List Json := sortedUnique (r.losses.map lossJson)
+
+def Result.reportSynthesized (r : Result) : List Json :=
+  sortedUnique (r.synthesized.map synthesizedJson)
+
 def Result.reportJson (r : Result) : Json :=
-  Json.mkObj [
-    ("losses", Json.arr (sortedUnique (r.losses.map lossJson)).toArray),
-    ("synthesized", Json.arr (sortedUnique (r.synthesized.map synthesizedJson)).toArray)]
+  Json.mkObj [("losses", Json.arr r.reportLosses.toArray),
+    ("synthesized", Json.arr r.reportSynthesized.toArray)]
 
 def reportKeyOrder : List String :=
   ["losses", "synthesized", "pattern", "location", "detail", "value", "reason", "kind", "id", "field"]

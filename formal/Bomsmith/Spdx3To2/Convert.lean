@@ -38,6 +38,9 @@ def convert (m : Nodes) : Result :=
     losses := b.losses ++ rs.filterMap (Repair.loss b.docSubject),
     synthesized := b.synthesized ++ rs.filterMap Repair.synthesized }
 
+def convertGraph (g : Rdf.Graph) : Option Result :=
+  (Rdf.decode (Rdf.canon g)).map convert
+
 end Bomsmith.Spdx3To2
 
 namespace Bomsmith.Stage1
@@ -45,8 +48,6 @@ namespace Bomsmith.Stage1
 /-- The element-level extension of `Spdx2.project` (P0),
 written to the JSON model; `none` only when a subject is a literal. -/
 def toSpdx2 (g : Rdf.Graph) : Option Out2 :=
-  (Rdf.decode (Rdf.canon g)).map fun m =>
-    let r := Spdx3To2.convert m
-    { doc := r.doc, losses := r.losses }
+  (Spdx3To2.convertGraph g).map fun r => { doc := r.doc, losses := r.losses }
 
 end Bomsmith.Stage1

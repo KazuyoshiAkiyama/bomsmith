@@ -41,7 +41,7 @@ theorem DocEquiv.refl (d : Doc) : d ≅ d := Equiv.refl d.write
 /-- T4 (valid): whatever the SPDX 3 input, the SPDX 2.3 document written
 satisfies I1–I5 and I7 (I6, the completeness of the losses, stays as in P0). -/
 theorem toSpdx2_valid (g : Rdf.Graph) (o : Out2) (h : toSpdx2 g = some o) : Valid2 o.doc := by
-  unfold toSpdx2 at h
+  unfold toSpdx2 Spdx3To2.convertGraph at h
   cases hd : Rdf.decode (Rdf.canon g) with
   | none => simp [hd] at h
   | some m =>
@@ -54,7 +54,7 @@ theorem toSpdx2_respects_equiv (g g' : Rdf.Graph) (h : Rdf.Graph.Equiv g g') :
     (toSpdx2 g = none ↔ toSpdx2 g' = none) ∧
     ∀ o o', toSpdx2 g = some o → toSpdx2 g' = some o' → o.doc ≅ o'.doc := by
   have e : toSpdx2 g = toSpdx2 g' := by
-    unfold toSpdx2
+    unfold toSpdx2 Spdx3To2.convertGraph
     rw [Rdf.canon_eq_of_equiv h]
   refine ⟨by rw [e], fun o o' ho ho' => ?_⟩
   rw [e, ho'] at ho
