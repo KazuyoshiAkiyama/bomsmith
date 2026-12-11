@@ -3,56 +3,65 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use oxrdf::{NamedOrBlankNode, Term};
+use oxrdf::{NamedOrBlankNode, Term, Triple};
 use oxttl::TurtleParser;
 use sha2::{Digest, Sha256};
 
-const MODEL: &str = "spec-sources/spdx-model.ttl";
+pub(crate) const MODEL: &str = "spec-sources/spdx-model.ttl";
 const OUT: &str = "formal/Bomsmith/Generated/Model.lean";
-const TERMS: &str = "https://spdx.org/rdf/3.0.1/terms/";
+pub(crate) const TERMS: &str = "https://spdx.org/rdf/3.0.1/terms/";
 const PROFILES: &[(&str, &str)] = &[
     ("Core", ""),
     ("Software", "software_"),
     ("SimpleLicensing", "simplelicensing_"),
 ];
 
-const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
-const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
-const OWL: &str = "http://www.w3.org/2002/07/owl#";
-const SH: &str = "http://www.w3.org/ns/shacl#";
+pub(crate) const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+pub(crate) const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
+pub(crate) const OWL: &str = "http://www.w3.org/2002/07/owl#";
+pub(crate) const SH: &str = "http://www.w3.org/ns/shacl#";
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Node {
+pub(crate) enum Node {
     Iri(String),
     Blank(String),
-    Literal(String),
+    Literal(String, String),
 }
 
 impl Node {
-    fn iri(&self) -> Option<&str> {
+    pub(crate) fn iri(&self) -> Option<&str> {
         match self {
             Node::Iri(s) => Some(s),
             _ => None,
         }
     }
-    fn literal(&self) -> Option<&str> {
+    pub(crate) fn literal(&self) -> Option<&str> {
         match self {
-            Node::Literal(s) => Some(s),
+            Node::Literal(s, _) => Some(s),
             _ => None,
         }
     }
 }
 
-struct Graph {
-    edges: BTreeMap<Node, BTreeMap<String, Vec<Node>>>,
+pub(crate) struct Graph {
+    pub(crate) edges: BTreeMap<Node, BTreeMap<String, Vec<Node>>>,
 }
 
 impl Graph {
-    fn load(path: &Path) -> Result<(Graph, Vec<u8>), String> {
+    pub(crate) fn load(path: &Path) -> Result<(Graph, Vec<u8>), String> {
         let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let g = Graph::from_triples(TurtleParser::new().for_slice(&bytes), &path.display())?;
+        Ok((g, bytes))
+    }
+
+    /// Builds the graph of a set of triples; a repeated triple counts once.
+    pub(crate) fn from_triples<E: std::fmt::Display>(
+        triples: impl IntoIterator<Item = Result<Triple, E>>,
+        what: &dyn std::fmt::Display,
+    ) -> Result<Graph, String> {
         let mut edges: BTreeMap<Node, BTreeMap<String, Vec<Node>>> = BTreeMap::new();
-        for t in TurtleParser::new().for_slice(&bytes) {
-            let t = t.map_err(|e| format!("{}: {e}", path.display()))?;
+        for t in triples {
+            let t = t.map_err(|e| format!("{what}: {e}"))?;
             let s = match t.subject {
                 NamedOrBlankNode::NamedNode(n) => Node::Iri(n.into_string()),
                 NamedOrBlankNode::BlankNode(b) => Node::Blank(b.into_string()),
@@ -60,19 +69,23 @@ impl Graph {
             let o = match t.object {
                 Term::NamedNode(n) => Node::Iri(n.into_string()),
                 Term::BlankNode(b) => Node::Blank(b.into_string()),
-                Term::Literal(l) => Node::Literal(l.value().to_owned()),
+                Term::Literal(l) => {
+                    Node::Literal(l.value().to_owned(), l.datatype().as_str().to_owned())
+                }
             };
-            edges
+            let objects = edges
                 .entry(s)
                 .or_default()
                 .entry(t.predicate.into_string())
-                .or_default()
-                .push(o);
+                .or_default();
+            if !objects.contains(&o) {
+                objects.push(o);
+            }
         }
-        Ok((Graph { edges }, bytes))
+        Ok(Graph { edges })
     }
 
-    fn objects(&self, s: &Node, p: &str) -> &[Node] {
+    pub(crate) fn objects(&self, s: &Node, p: &str) -> &[Node] {
         self.edges
             .get(s)
             .and_then(|m| m.get(p))
@@ -80,15 +93,15 @@ impl Graph {
             .unwrap_or(&[])
     }
 
-    fn one(&self, s: &Node, p: &str) -> Option<&Node> {
+    pub(crate) fn one(&self, s: &Node, p: &str) -> Option<&Node> {
         self.objects(s, p).first()
     }
 
-    fn predicates(&self, s: &Node) -> impl Iterator<Item = &String> {
+    pub(crate) fn predicates(&self, s: &Node) -> impl Iterator<Item = &String> {
         self.edges.get(s).into_iter().flat_map(|m| m.keys())
     }
 
-    fn subjects_of_type(&self, ty: &str) -> Vec<Node> {
+    pub(crate) fn subjects_of_type(&self, ty: &str) -> Vec<Node> {
         let rdf_type = format!("{RDF}type");
         self.edges
             .iter()
@@ -100,7 +113,7 @@ impl Graph {
             .collect()
     }
 
-    fn list(&self, head: &Node) -> Result<Vec<Node>, String> {
+    pub(crate) fn list(&self, head: &Node) -> Result<Vec<Node>, String> {
         let mut out = Vec::new();
         let mut cur = head.clone();
         let nil = Node::Iri(format!("{RDF}nil"));
@@ -143,36 +156,76 @@ fn lean_str(s: &str) -> String {
     out
 }
 
-fn node_kind(iri: &str) -> Result<&'static str, String> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NodeKind {
+    Iri,
+    BlankNode,
+    Literal,
+    BlankNodeOrIri,
+    IriOrLiteral,
+    BlankNodeOrLiteral,
+}
+
+impl NodeKind {
+    fn lean(self) -> &'static str {
+        match self {
+            NodeKind::Iri => ".iri",
+            NodeKind::BlankNode => ".blankNode",
+            NodeKind::Literal => ".literal",
+            NodeKind::BlankNodeOrIri => ".blankNodeOrIri",
+            NodeKind::IriOrLiteral => ".iriOrLiteral",
+            NodeKind::BlankNodeOrLiteral => ".blankNodeOrLiteral",
+        }
+    }
+
+    pub(crate) fn allows(self, n: &Node) -> bool {
+        match n {
+            Node::Iri(_) => matches!(
+                self,
+                NodeKind::Iri | NodeKind::BlankNodeOrIri | NodeKind::IriOrLiteral
+            ),
+            Node::Blank(_) => matches!(
+                self,
+                NodeKind::BlankNode | NodeKind::BlankNodeOrIri | NodeKind::BlankNodeOrLiteral
+            ),
+            Node::Literal(..) => matches!(
+                self,
+                NodeKind::Literal | NodeKind::IriOrLiteral | NodeKind::BlankNodeOrLiteral
+            ),
+        }
+    }
+}
+
+pub(crate) fn node_kind(iri: &str) -> Result<NodeKind, String> {
     Ok(match iri.strip_prefix(SH) {
-        Some("IRI") => ".iri",
-        Some("BlankNode") => ".blankNode",
-        Some("Literal") => ".literal",
-        Some("BlankNodeOrIRI") => ".blankNodeOrIri",
-        Some("IRIOrLiteral") => ".iriOrLiteral",
-        Some("BlankNodeOrLiteral") => ".blankNodeOrLiteral",
+        Some("IRI") => NodeKind::Iri,
+        Some("BlankNode") => NodeKind::BlankNode,
+        Some("Literal") => NodeKind::Literal,
+        Some("BlankNodeOrIRI") => NodeKind::BlankNodeOrIri,
+        Some("IRIOrLiteral") => NodeKind::IriOrLiteral,
+        Some("BlankNodeOrLiteral") => NodeKind::BlankNodeOrLiteral,
         _ => return Err(format!("unknown sh:nodeKind {iri}")),
     })
 }
 
 #[derive(Default)]
-struct Shape {
-    path: String,
-    class: Option<String>,
-    datatype: Option<String>,
-    min_count: u64,
-    max_count: Option<u64>,
-    node_kind: Option<&'static str>,
-    allowed: Vec<String>,
-    pattern: Option<String>,
-    not_classes: Vec<String>,
+pub(crate) struct Shape {
+    pub(crate) path: String,
+    pub(crate) class: Option<String>,
+    pub(crate) datatype: Option<String>,
+    pub(crate) min_count: u64,
+    pub(crate) max_count: Option<u64>,
+    pub(crate) node_kind: Option<NodeKind>,
+    pub(crate) allowed: Vec<String>,
+    pub(crate) pattern: Option<String>,
+    pub(crate) not_classes: Vec<String>,
 }
 
 struct Class {
     iri: String,
     name: String,
     parent: Option<String>,
-    node_kind: Option<&'static str>,
+    node_kind: Option<NodeKind>,
     is_abstract: bool,
     shapes: Vec<Shape>,
 }
@@ -187,7 +240,7 @@ fn count(g: &Graph, s: &Node, p: &str) -> Result<Option<u64>, String> {
         .transpose()
 }
 
-fn read_shape(g: &Graph, class_iri: &str, ps: &Node) -> Result<Option<Shape>, String> {
+pub(crate) fn read_shape(g: &Graph, class_iri: &str, ps: &Node) -> Result<Option<Shape>, String> {
     let known = [
         "path", "class", "datatype", "minCount", "maxCount", "nodeKind", "in", "pattern",
         "message", "not",
@@ -460,7 +513,7 @@ pub fn run() -> Result<(), String> {
     for c in &classes {
         let k = c
             .node_kind
-            .map_or("none".to_owned(), |k| format!("some {k}"));
+            .map_or("none".to_owned(), |k| format!("some {}", k.lean()));
         w(&mut o, &format!("  | .«{}» => {k}", c.name));
     }
     w(&mut o, "");
@@ -487,7 +540,7 @@ pub fn run() -> Result<(), String> {
                 s.max_count
                     .map_or("none".to_owned(), |m| format!("some {m}")),
                 s.node_kind
-                    .map_or("none".to_owned(), |k| format!("some {k}")),
+                    .map_or("none".to_owned(), |k| format!("some {}", k.lean())),
                 str_list(&s.allowed),
                 opt_str(&s.pattern),
                 str_list(&s.not_classes),

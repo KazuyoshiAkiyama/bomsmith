@@ -1,16 +1,29 @@
 mod difftest;
 mod genlean;
 mod sparqlfeat;
+mod validate;
 
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("validate-spdx3") {
+        return match validate::run(&args[1..]) {
+            Ok(false) => ExitCode::SUCCESS,
+            Ok(true) => ExitCode::from(1),
+            Err(e) => {
+                eprintln!("xtask: {e}");
+                ExitCode::from(2)
+            }
+        };
+    }
     let result = match args.first().map(String::as_str) {
         Some("gen-lean") => genlean::run(),
         Some("diff-test") => difftest::run_all(),
         Some("sparql-features") => sparqlfeat::run(),
-        _ => Err("usage: cargo xtask gen-lean | diff-test | sparql-features".to_owned()),
+        _ => Err(
+            "usage: cargo xtask gen-lean | diff-test | sparql-features | validate-spdx3".to_owned(),
+        ),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
