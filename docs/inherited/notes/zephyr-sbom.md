@@ -1,93 +1,93 @@
-# Zephyr の SBOM の特徴と問題点
+# Features and problems of the Zephyr SBOM
 
-Zephyr の `west spdx` が出す SBOM は、今回見た組込み系の SBOM の中で識別子が最もよく整っている。Zephyr 本体に purl・CPE・版・供給者があり、ファイルにはハッシュ3種とライセンスがある。弱いのは、フォークしたモジュールの識別と、ビルドのターゲットのパッケージ（版・供給者が無い）である。
+The SBOM that Zephyr's `west spdx` emits has the most complete identifiers of the embedded SBOMs examined in this survey. Zephyr itself has a purl, a CPE, a version, and a supplier, and each file has three hashes and a license. The weak points are the identity of a forked module, and the package for a build target (no version and no supplier).
 
-この文書は、問題を**認識しておくための記録**である。bomsmith では直さない。調べた日は 2026-10-24。入手の経緯は `docs/notes/public-sboms.md`。
+This document records the problems so they stay visible. bomsmith does not fix them. The survey date is 2026-10-24. How the files were obtained is in `docs/notes/public-sboms.md`.
 
-## 1. 調べたデータ
+## 1. Data surveyed
 
-- Zephyr main（4.5.0-rc3、コミット `2a9e8ac`）を取得した。`native_sim/native/64`（ホストの gcc）向けに2つのサンプルをビルドし、`west spdx --analyze-includes` で SPDX 2.3（tag-value）と 3.0（JSON-LD）を作った。
-  - `samples/hello_world`：カーネルだけ。
-  - `samples/subsys/fs/littlefs`：littlefs モジュールを使う。数字は特に断らない限りこちら。
-- 公開済みの SBOM ファイルは見つからなかった。Zephyr は SBOM をビルドの成果物として作る方針で、FOSDEM 2026 でも CMake のビルドに組み込んだ生成として紹介されている。
-- 3.1 は、Zephyr が使う `spdx-python-model`（PyPI の最新 0.0.6）に 3.1 のモデルが無く、作れなかった。
-- 文書は4つで、`externalDocumentRefs`（2.3）・`import`（3.0）で結ばれている。
+- Zephyr main (4.5.0-rc3, commit `2a9e8ac`) was fetched. Two samples were built for `native_sim/native/64` (the host gcc), and `west spdx --analyze-includes` produced SPDX 2.3 (tag-value) and 3.0 (JSON-LD).
+  - `samples/hello_world`, the kernel only.
+  - `samples/subsys/fs/littlefs`, which uses the littlefs module. Figures are for this sample unless noted.
+- No published SBOM file was found. Zephyr's policy is to build the SBOM as a build artifact, and FOSDEM 2026 also presented it as generation built into the CMake build.
+- 3.1 could not be produced. The `spdx-python-model` that Zephyr uses (0.0.6, the newest release on PyPI at the survey date) has no 3.1 model.
+- There are four documents, linked by `externalDocumentRefs` (2.3) and `import` (3.0).
 
-| 文書 | 内容 |
+| Document | Contents |
 | --- | --- |
-| `app` | アプリのソース |
-| `zephyr` | Zephyr と各モジュールのソースのうち、ビルドで使ったファイル（314 個） |
-| `build` | CMake のターゲットごとのパッケージ（16）と、ビルド（3.0 では `build_Build` 15 個） |
-| `modules-deps` | west のマニフェストのモジュールごとの参照用パッケージ |
+| `app` | the application's sources |
+| `zephyr` | files from Zephyr and from each module that the build used (314) |
+| `build` | one package per CMake target (16), and the builds (in 3.0, 15 `build_Build` elements) |
+| `modules-deps` | a reference package for each module in the west manifest |
 
-## 2. 特徴（扱いやすい点）
+## 2. Features that are easy to use
 
-- **Zephyr 本体の識別子**：
-  - purl `pkg:github/zephyrproject-rtos/zephyr@<コミット>`
-  - CPE `cpe:2.3:o:zephyrproject:zephyr:4.5.0:rc3:…`（NVD の Zephyr の CPE と同じ vendor・product）
-  - 版 `4.5.0-rc3`、供給者「The Zephyr Project」
-- **上流の識別子がある場合がある**：mbedTLS の参照用パッケージには、上流の purl（`pkg:github/Mbed-TLS/mbedtls@v4.1.1`）と CPE（`trustedfirmware:mbed_tls:4.1.1`）がある。
-- **ファイル**：ビルドで使ったファイルだけが並び、SHA1・SHA256・SHA512 と、`SPDX-License-Identifier` から読んだライセンスを持つ（littlefs の例で `Apache-2.0` 307、`BSD-3-Clause` 7、`NOASSERTION` 35）。
-- **ビルドとのつながり**：`build` 文書が、CMake のターゲットとファイルを `GENERATED_FROM`・`STATIC_LINK`・`HAS_PREREQUISITE` で結ぶ。
+- **Identifiers for Zephyr itself:**
+  - purl `pkg:github/zephyrproject-rtos/zephyr@<commit>`
+  - CPE `cpe:2.3:o:zephyrproject:zephyr:4.5.0:rc3:…` (the same vendor and product as NVD's CPE for Zephyr)
+  - version `4.5.0-rc3`, supplier "The Zephyr Project"
+- **An upstream identifier is sometimes present.** The mbedTLS reference package has an upstream purl (`pkg:github/Mbed-TLS/mbedtls@v4.1.1`) and a CPE (`trustedfirmware:mbed_tls:4.1.1`).
+- **Files.** Only files the build used are listed. Each has SHA1, SHA256, and SHA512, and a license read from `SPDX-License-Identifier` (in the littlefs example, 307 `Apache-2.0`, 7 `BSD-3-Clause`, and 35 `NOASSERTION`).
+- **The link to the build.** The `build` document links CMake targets and files with `GENERATED_FROM`, `STATIC_LINK`, and `HAS_PREREQUISITE`.
 
-## 3. データの問題点
+## 3. Problems in the data
 
-### 3.1 フォークしたモジュールの識別
+### 3.1 Identity of a forked module
 
-- Zephyr はモジュールを自分のフォークで持つことが多い。littlefs のソースのパッケージは、フォークの purl（`pkg:github/zephyrproject-rtos/littlefs@<コミット>`）だけで、版はコミットハッシュ、CPE は無い。
-- mbedTLS は、ソースのパッケージがフォークの purl（`pkg:github/zephyrproject-rtos/mbedtls@<コミット>`）、参照用パッケージが上流の purl と CPE、と二重になっている。Zephyr 側の変更（`[zep noup]` のコミット）は、どちらの識別子にも表れない。
-- **影響**：フォークの purl やコミットハッシュの版では、上流の脆弱性情報と照合できない。上流の識別子があるモジュールでも、フォークでの修正やずれは分からない。
+- Zephyr often keeps a module as its own fork. The littlefs source package has only the fork's purl (`pkg:github/zephyrproject-rtos/littlefs@<commit>`). The version is a commit hash, and there is no CPE.
+- mbedTLS is recorded as two packages. The source package has the fork's purl (`pkg:github/zephyrproject-rtos/mbedtls@<commit>`), and the reference package has the upstream purl and CPE. A change on the Zephyr side (a commit marked `[zep noup]`) appears in neither identifier.
+- **Effect.** A fork purl, or a version that is a commit hash, cannot be matched to upstream vulnerability data. Even for a module that has an upstream identifier, a fix or a divergence on the fork is not visible.
 
-### 3.2 ビルドのターゲットのパッケージ
+### 3.2 Packages for build targets
 
-- `build` 文書のパッケージ（CMake のターゲット、`kernel`・`drivers__flash`・`modules__littlefs` など 16 個）には、版・供給者・識別子・ライセンスの結論が無い。
-- **影響**：check の NTIA・CISA の指摘（littlefs の例で、版・識別子・供給者が 17 件ずつ）は、ほぼこれらのパッケージによる。部品の一覧として数えると、識別できない部品が増える。
+- A package in the `build` document (a CMake target, 16 of them, such as `kernel`, `drivers__flash`, and `modules__littlefs`) has no version, no supplier, no identifier, and no concluded license.
+- **Effect.** The NTIA and CISA findings from check (in the littlefs example, 17 each for version, identifier, and supplier) come from these packages almost entirely. Counted as a component list, the number of components that cannot be identified goes up.
 
-### 3.3 マニフェストに依存する参照用パッケージ
+### 3.3 Reference packages that follow the manifest
 
-- `modules-deps` の参照用パッケージは、west のマニフェストにあるモジュールすべてについて作られる（ビルドで使ったかどうかによらない）。この調査ではマニフェストを絞ったので3個だが、通常のワークスペースではモジュールの数（数十）だけ並ぶ（推測。生成器のコメントに「マニフェストのモジュールごとに1つ」とあるため）。
-- 使っていない mbedTLS も、ソースのパッケージ（ファイル 0 個）として `zephyr` 文書に現れる。
-- **影響**：使っていないモジュールの脆弱性まで報告される（誤検知）。使ったかどうかは、ファイルがあるかどうかで見分けるしかない。
+- A reference package in `modules-deps` is created for every module in the west manifest, whether or not the build used it. This survey narrowed the manifest, so there are 3, but a normal workspace lists as many as it has modules (several dozen). The count for a normal workspace is inferred, because a comment in the generator says "one per module in the manifest".
+- mbedTLS, which this build did not use, also appears in the `zephyr` document as a source package (0 files).
+- **Effect.** Vulnerabilities are reported for unused modules as well (false positives). Whether a module was used can be told only from whether it has files.
 
-### 3.4 SPDX 3.0 の出力
+### 3.4 SPDX 3.0 output
 
-- purl は `externalIdentifier` にだけあり、`software_packageUrl` は使っていない。
-- `software_Sbom` は無く、`SpdxDocument` だけ。`software_sbomType` も無い（CISA の「生成の文脈」を満たさない）。
-- 4文書がそれぞれ、作成者・ツール・ライセンスの要素を同じ IRI で書いている。
-- `CreationInfo` に IRI を付けている（`"@id": "https://…/creationinfo"`）。SPDX 3.0.1 では許されるが、多くの例は空白ノードを使う。
-- **影響**：`software_packageUrl` だけを見るツールは purl を見落とす（Syft は両方を見る）。IRI の `CreationInfo` や文書間の同じ要素の扱いは、ツールによって誤りになりうる（bomsmith でも直した、5 節）。
+- The purl is only on `externalIdentifier`. `software_packageUrl` is not used.
+- There is no `software_Sbom`, only `SpdxDocument`. There is also no `software_sbomType`. That does not meet CISA's "SBOM generation context".
+- Each of the four documents writes the creator, the tool, and the license elements under the same IRIs.
+- `CreationInfo` is given an IRI (`"@id": "https://…/creationinfo"`). SPDX 3.0.1 allows that, but many examples use a blank node.
+- **Effect.** A tool that looks only at `software_packageUrl` misses the purl (Syft looks at both). An IRI on `CreationInfo`, and the same element shared across documents, can be an error depending on the tool (also fixed in bomsmith, section 5).
 
-### 3.5 その他
+### 3.5 Other
 
-- ツールチェーン（この調査ではホストの gcc）は、`--include-sdk` を付けない限り入らない。
-- SPDX 2.3 の `build.spdx` には `DESCRIBES` が無い（パッケージ 13 個）。2.3 の 11.1 はパッケージが2つ以上あれば `DESCRIBES` を必須とするので、spdx-tools はこの文書を誤りとする。
-- ファイルの所属は tag-value の並び順（パッケージの後に並ぶファイルはそのパッケージに含まれる、2.3 の 5.2.3）だけで表し、`CONTAINS` の関係は書かない（`zephyr.spdx` の 283 ファイルなど）。並び順を解釈しないツールでは、パッケージとファイルのつながりが失われる。
-- 文書の名前空間は、指定しなければ実行ごとの UUID になる（`http://spdx.org/spdxdocs/zephyr-<UUID>`）。同じビルドでも実行ごとに IRI が変わる。
-- bom-shelter には古い Zephyr の SBOM（v3.0.0-rc3）がある。そこでは `Apache-2.0 AND tag.` という不正なライセンス式が1つあった（ライセンスの行の読み取りの誤りと思われる）。今の版では起きていない。
+- The toolchain (the host gcc in this survey) is left out unless `--include-sdk` is passed.
+- SPDX 2.3 `build.spdx` has no `DESCRIBES` (13 packages). SPDX 2.3 section 11.1 requires `DESCRIBES` when there are two or more packages, so spdx-tools treats this document as an error.
+- Which file belongs to which package is expressed only by tag-value order. A file listed after a package belongs to that package (SPDX 2.3 section 5.2.3). No `CONTAINS` relationship is written (for example the 283 files in `zephyr.spdx`). A tool that does not interpret that order loses the link between package and file.
+- If the document namespace is not specified, it is a new UUID on every run (`http://spdx.org/spdxdocs/zephyr-<UUID>`). The IRI changes on every run, even for the same build.
+- bom-shelter has an older Zephyr SBOM (v3.0.0-rc3). That file contained one invalid license expression, `Apache-2.0 AND tag.` (likely a misread of a license line). The 4.5.0-rc3 output surveyed here does not produce it.
 
-## 4. スキャナ・SCA に入れるときに問題になりそうな点
+## 4. Likely problems in a scanner or an SCA
 
-| 項目 | 予想される影響 |
+| Item | Expected effect |
 | --- | --- |
-| 形式 | SPDX 2.3 は tag-value（`.spdx`）。JSON だけを読むツールでは変換が要る。SPDX 3.0 は読めるツールが少ない |
-| Zephyr 本体 | purl（`pkg:github`）と CPE があるので照合しやすい。CPE で照合するツールでは Zephyr の CVE が出る |
-| フォークのモジュール | フォークの purl とコミットハッシュの版では照合できない。上流の識別子は参照用パッケージにしかない |
-| 使っていないモジュール | 参照用パッケージがマニフェスト全体を並べるので、誤検知が出る |
-| 部品の数 | ビルドのターゲットのパッケージが識別子の無い部品として数えられる |
-| 文書の分割 | 4文書を一緒に読む必要がある |
+| Format | SPDX 2.3 is tag-value (`.spdx`). A tool that reads only JSON needs a conversion. Few tools can read SPDX 3.0 |
+| Zephyr itself | A purl (`pkg:github`) and a CPE are present, so it can be matched. A tool that matches on CPE reports Zephyr's CVEs |
+| Forked modules | A fork purl and a commit-hash version cannot be matched. The upstream identifier is only on the reference package |
+| Unused modules | Reference packages list the whole manifest, so false positives show up |
+| Component count | A build-target package is counted as a component with no identifier |
+| Split across documents | The four documents have to be read together |
 
-## 5. bomsmith での結果
+## 5. Results in bomsmith
 
-- validate・check・convert（spdx3・cdx・spdx2-json・spdx2-tv）は、どれも 0.5 秒以内に終わり、変換の出力はすべて validate を通る（直した後）。
-- この入力で見つかった bomsmith の問題（直した）：
-  - SPDX 3.0 の4文書を一緒に読むと、共有する要素の繰り返しで `spdx3/duplicate-id` の警告が 16 件出た。同じファイルの中の繰り返しだけを報告するようにした。
-  - IRI の `CreationInfo` を `spdxId` で書き出し、JSON Schema の誤りになっていた。要素でないクラスは IRI でも `@id` で書くようにした。
-  - tag-value の並び順によるファイルの所属を読んでいなかった（パッケージとファイルのつながりが落ちていた）。読むようにし、書き出しもこの規則に合わせた（既存ツールとの突き合わせで発見、`docs/testing.md`）。
-  - `build.spdx` の `DESCRIBES` の欠落を報告していなかった。警告 `spdx2/no-describes` を出す。SPDX 3.0 の4文書を SPDX 2.3 にまとめると、SPDX 2.3 に書けない根（ビルド）が `documentDescribes` に残っていた。
-- 直さないもの：フォークのモジュールへの上流の識別子の付与、使っていないモジュールの除去、ビルドのターゲットへの版の付与。
+- validate, check, and convert (spdx3, cdx, spdx2-json, and spdx2-tv) each finish within 0.5 seconds, and every conversion output passes validate (after the fixes).
+- bomsmith defects that this input found (fixed):
+  - Reading the four SPDX 3.0 documents together produced 16 `spdx3/duplicate-id` warnings, because shared elements were repeated. Only a repeat inside the same file is now reported.
+  - An IRI `CreationInfo` was written out with `spdxId`, which failed JSON Schema. A class that is not an element is now written with `@id` even when it has an IRI.
+  - File membership expressed by tag-value order was not read, so the link between package and file was dropped. It is now read, and the writer follows the same rule (found in the comparison with existing tools, `docs/testing.md`).
+  - A missing `DESCRIBES` on `build.spdx` was not reported. The warning `spdx2/no-describes` is now emitted. When the four SPDX 3.0 documents were combined into SPDX 2.3, a root that SPDX 2.3 cannot write (a build) stayed in `documentDescribes`.
+- Not fixed: attaching an upstream identifier to a forked module, removing unused modules, and attaching a version to a build target.
 
-## 出典
+## Sources
 
-- [zephyrproject-rtos/zephyr](https://github.com/zephyrproject-rtos/zephyr)（`scripts/west_commands/spdx.py`、`scripts/pylib/zspdx`、main のコミット `2a9e8ac`）
-- [FOSDEM 2026「SBOMs for Embedded Firmware: The Zephyr RTOS Case Study」](https://fosdem.org/schedule/event/ZXJD8E-sboms_for_embedded_firmware_the_zephyr_rtos_case_study)
-- [chainguard-dev/bom-shelter](https://github.com/chainguard-dev/bom-shelter)（`in-the-wild/spdx/zephyr-v3.0.0-rc3.spdx`）
+- [zephyrproject-rtos/zephyr](https://github.com/zephyrproject-rtos/zephyr) (`scripts/west_commands/spdx.py`, `scripts/pylib/zspdx`, main commit `2a9e8ac`)
+- [FOSDEM 2026, "SBOMs for Embedded Firmware: The Zephyr RTOS Case Study"](https://fosdem.org/schedule/event/ZXJD8E-sboms_for_embedded_firmware_the_zephyr_rtos_case_study)
+- [chainguard-dev/bom-shelter](https://github.com/chainguard-dev/bom-shelter) (`in-the-wild/spdx/zephyr-v3.0.0-rc3.spdx`)
