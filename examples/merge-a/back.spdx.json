@@ -1,0 +1,48 @@
+{"spdxVersion": "SPDX-2.3",
+ "relationships":
+ [{"spdxElementId": "SPDXRef-DOCUMENT",
+   "relationshipType": "DESCRIBES",
+   "relatedSpdxElement": "SPDXRef-app"},
+  {"spdxElementId": "SPDXRef-app",
+   "relationshipType": "DEPENDS_ON",
+   "relatedSpdxElement": "SPDXRef-zlib"}],
+ "packages":
+ [{"versionInfo": "1.0",
+   "supplier": "Organization: Acme",
+   "name": "app",
+   "licenseDeclared": "MIT",
+   "licenseConcluded": "MIT",
+   "filesAnalyzed": false,
+   "externalRefs":
+   [{"referenceType": "purl",
+     "referenceLocator": "pkg:generic/app@1.0",
+     "referenceCategory": "PACKAGE-MANAGER"}],
+   "downloadLocation": "NOASSERTION",
+   "description": "The application, as seen by build A",
+   "copyrightText": "NOASSERTION",
+   "SPDXID": "SPDXRef-app"},
+  {"versionInfo": "1.3.1",
+   "supplier": "Organization: zlib",
+   "name": "zlib",
+   "licenseDeclared": "Zlib",
+   "licenseConcluded": "Zlib",
+   "filesAnalyzed": false,
+   "externalRefs":
+   [{"referenceType": "purl",
+     "referenceLocator": "pkg:generic/zlib@1.3.1",
+     "referenceCategory": "PACKAGE-MANAGER"}],
+   "downloadLocation": "https://zlib.net/zlib-1.3.1.tar.gz",
+   "copyrightText": "NOASSERTION",
+   "checksums":
+   [{"checksumValue":
+     "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23",
+     "algorithm": "SHA256"}],
+   "SPDXID": "SPDXRef-zlib"}],
+ "name": "app-a",
+ "documentNamespace": "https://example.org/merge/a",
+ "documentDescribes": ["SPDXRef-app"],
+ "dataLicense": "CC0-1.0",
+ "creationInfo":
+ {"creators": ["Organization: Acme", "Tool: build-a-1.0"],
+  "created": "2026-11-01T00:00:00Z"},
+ "SPDXID": "SPDXRef-DOCUMENT"}

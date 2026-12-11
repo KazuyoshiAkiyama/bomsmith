@@ -1,0 +1,121 @@
+{
+  "losses": [
+    {
+      "pattern": "spdx3-to-spdx2/external-document-checksum",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/spdx/lossy#SPDXRef-DOCUMENT"
+      },
+      "detail": "DocumentRef-ext https://example.org/spdx/ext"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-property",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/spdx/lossy#SPDXRef-DOCUMENT"
+      },
+      "detail": "dataLicense https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-property",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/spdx/lossy#SPDXRef-DOCUMENT"
+      },
+      "detail": "import/verifiedUsing other:0f0f"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-element",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/spdx/lossy#SPDXRef-Annotation-b4e9abc623003246"
+      },
+      "detail": "no createdBy"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-element",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/spdx/lossy#SPDXRef-S2"
+      },
+      "detail": "no software_byteRange"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-element",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/spdx/lossy#SPDXRef-S3"
+      },
+      "detail": "no software_byteRange"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-element",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/spdx/lossy#SPDXRef-S2"
+      },
+      "detail": "no software_snippetFromFile"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-element",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/spdx/lossy#SPDXRef-Relationship-d1615ced037e09ea"
+      },
+      "detail": "to https://example.org/spdx/lossy#SPDXRef-S3"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-property",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/spdx/lossy#SPDXRef-P1"
+      },
+      "detail": "verifiedUsing other:abcd"
+    }
+  ],
+  "synthesized": [
+    {
+      "location": {
+        "kind": "document",
+        "field": "dataLicense"
+      },
+      "value": "CC0-1.0",
+      "reason": "SPDX 2.3 requires the data license CC0-1.0."
+    },
+    {
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-P1",
+        "field": "downloadLocation"
+      },
+      "value": "NOASSERTION",
+      "reason": "SPDX 2.3 requires this field, and the node has no value for it."
+    },
+    {
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-P1",
+        "field": "filesAnalyzed"
+      },
+      "value": "false",
+      "reason": "The package has no verification code and contains no file written here."
+    },
+    {
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-P2",
+        "field": "filesAnalyzed"
+      },
+      "value": "false",
+      "reason": "The package has no verification code and contains no file written here."
+    },
+    {
+      "location": {
+        "kind": "document",
+        "field": "spdxVersion"
+      },
+      "value": "SPDX-2.3",
+      "reason": "SPDX 2.3 requires the version."
+    }
+  ]
+}

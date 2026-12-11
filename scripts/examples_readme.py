@@ -13,25 +13,28 @@ from collections import Counter
 from pathlib import Path
 
 PREFIX = "spdx2-to-spdx3/"
+PREFIX_BACK = "spdx3-to-spdx2/"
 
-HEAD = """# Conversion examples: SPDX 2.3 to SPDX 3.0.1
+HEAD = """# Conversion examples: SPDX 2.3 to SPDX 3.0.1 and back
 
-Each directory holds one conversion by bomsmith.
+Each directory holds one conversion by bomsmith, and the conversion of its output back to SPDX 2.3.
 
 - `input.spdx.json` is the SPDX 2.3 input.
 - `output.spdx3.json` is the SPDX 3.0.1 JSON-LD output.
 - `report.json` is the loss report. It lists every field that is not in the output, and every node that the conversion made.
+- `back.spdx.json` is the SPDX 2.3 JSON document that the conversion of `output.spdx3.json` back to SPDX 2.3 gives.
+- `back.report.json` is the report of that conversion back. It lists every part of `output.spdx3.json` that SPDX 2.3 cannot hold, and every value of `back.spdx.json` that is not in `output.spdx3.json`.
 
 [The conversion rules](../docs/conversion-rules.md) explain each line of an output and each entry of a report.
 
 ## Where the inputs come from
 
-The bomsmith project wrote every input. No input comes from a third party. The first seven are test inputs of bomsmith 0.1, kept under `tests/regression/`. The last two are test inputs of the conversion. `lossy` is malformed on purpose, so its output is not valid SPDX 3.0.1. The inputs, the outputs, and the reports are under the license of this repository, Apache-2.0.
+The bomsmith project wrote every input. No input comes from a third party. The first seven are test inputs of bomsmith 0.1, kept under `tests/regression/`. The last two are test inputs of the conversion. `lossy` is malformed on purpose, so its output is not valid SPDX 3.0.1. bomsmith produced `back.spdx.json` and `back.report.json` from the outputs. The inputs, the outputs, the reports, and the conversions back are under the license of this repository, Apache-2.0.
 
 ## The examples
 
-| Example | Input | Elements in the output | Losses | Loss patterns |
-| --- | --- | --- | --- | --- |
+| Example | Input | Elements in the output | Losses | Loss patterns | Losses back | Loss patterns back | Synthesized back |
+| --- | --- | --- | --- | --- | --- | --- | --- |
 """
 
 TAIL = """
@@ -45,13 +48,20 @@ scripts/gen_examples.sh
 """
 
 
+def patterns(report: dict, prefix: str) -> str:
+    counts = Counter(loss["pattern"].removeprefix(prefix) for loss in report["losses"])
+    return ", ".join(f"`{p}` {n}" for p, n in sorted(counts.items())) or "none"
+
+
 def row(root: Path, name: str, source: str) -> str:
     output = json.loads((root / name / "output.spdx3.json").read_text(encoding="utf-8"))
     report = json.loads((root / name / "report.json").read_text(encoding="utf-8"))
     elements = sum(1 for node in output["@graph"] if "spdxId" in node)
-    counts = Counter(loss["pattern"].removeprefix(PREFIX) for loss in report["losses"])
-    patterns = ", ".join(f"`{p}` {n}" for p, n in sorted(counts.items())) or "none"
-    return f"| [`{name}`]({name}/) | `{source}` | {elements} | {len(report['losses'])} | {patterns} |\n"
+    back = json.loads((root / name / "back.report.json").read_text(encoding="utf-8"))
+    return (
+        f"| [`{name}`]({name}/) | `{source}` | {elements} | {len(report['losses'])} | {patterns(report, PREFIX)} "
+        f"| {len(back['losses'])} | {patterns(back, PREFIX_BACK)} | {len(back['synthesized'])} |\n"
+    )
 
 
 def main() -> int:

@@ -1,0 +1,14 @@
+{"spdxVersion": "SPDX-2.3",
+ "packages":
+ [{"summary": "a summary",
+   "name": "p",
+   "licenseConcluded": "MIT",
+   "filesAnalyzed": false,
+   "downloadLocation": "NOASSERTION",
+   "SPDXID": "SPDXRef-p"}],
+ "name": "d",
+ "documentNamespace": "https://example.org/d",
+ "documentDescribes": ["SPDXRef-p"],
+ "dataLicense": "CC0-1.0",
+ "creationInfo": {"creators": ["Tool: t"], "created": "2026-10-18T00:00:00Z"},
+ "SPDXID": "SPDXRef-DOCUMENT"}

@@ -1,0 +1,13 @@
+{
+  "losses": [],
+  "synthesized": [
+    {
+      "location": {
+        "kind": "document",
+        "field": "spdxVersion"
+      },
+      "value": "SPDX-2.3",
+      "reason": "SPDX 2.3 requires the version."
+    }
+  ]
+}
