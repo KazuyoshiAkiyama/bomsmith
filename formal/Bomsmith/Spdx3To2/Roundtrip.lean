@@ -423,7 +423,7 @@ def onlySynthesized (synth : List String) (ev : JV) (dv : Option JV) : Bool :=
   synth.any (namesValue · ev) ||
   match ev, dv with
   | .arr ms, some (.arr ns) =>
-    ms.all fun m => ns.any (jvText · == jvText m) || ns.any (leavesSynthesized synth m)
+    ms.all fun m => synth.any (namesValue · m) || ns.any (leavesSynthesized synth m)
   | .arr ms, none => ms.all fun m => synth.any (namesValue · m)
   | .obj _, some n => leavesSynthesized synth ev n
   | _, _ => false
@@ -464,9 +464,9 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   `synthesized` in `B` at that location." A relationship that stands for a
   member of `documentDescribes` or `hasFiles` is synthesized when that member is. -/
   let synthesizedIn (x : Field) (other : Option Field) :=
-    (match x.loc with
-     | .relationship _ => x.members.any fun (l, m) => (synthAt l).contains m
-     | _ => onlySynthesized (synthOf x) x.value (other.map (·.value)))
+    match x.loc with
+    | .relationship _ => x.members.any fun (l, m) => (synthAt l).contains m
+    | _ => onlySynthesized (synthOf x) x.value (other.map (·.value))
   let elementNodes (l : Loc) := ((elementIris d).filter fun (_, k) => locEq k (owner l)).map (·.1)
   /- "`B` holds a loss at the node of the element of the field, `e` holds a field
   at the location, and that field differs from the field of `d` only in
