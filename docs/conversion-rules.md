@@ -682,7 +682,7 @@ Any other field that would write nothing is declared as `unmapped-field`. That i
 | --- | --- | --- |
 | `algorithm` | checksums/algorithm | `unsupported-property` |
 | `hashValue` | checksums/checksumValue |  |
-| `packageVerificationCodeExcludedFile` | packageVerificationCode/packageVerificationCodeExcludedFiles |  |
+| `packageVerificationCodeExcludedFile` | packageVerificationCode/packageVerificationCodeExcludedFiles | `unsupported-property` |
 <!-- /generated -->
 
 ### ExternalIdentifier
@@ -724,7 +724,7 @@ Any other field that would write nothing is declared as `unmapped-field`. That i
 | `to` | relatedSpdxElement, spdxElementId |  |
 | `relationshipType` | relationshipType | `unsupported-property` |
 | `scope` | relationshipType | `unsupported-property` |
-| `comment` | comment |  |
+| `comment` | comment | `unsupported-property` |
 | `completeness` | (none: NONE or NOASSERTION) | `unsupported-property` |
 | `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
 <!-- /generated -->
@@ -776,7 +776,7 @@ Any other field that would write nothing is declared as `unmapped-field`. That i
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |
 | --- | --- | --- |
 | `simplelicensing_licenseExpression` | the license expression |  |
-| `simplelicensing_licenseListVersion` | creationInfo/licenseListVersion |  |
+| `simplelicensing_licenseListVersion` | creationInfo/licenseListVersion | `unsupported-property` |
 | `simplelicensing_customIdToUri` | (none: the definition of the license) | `unsupported-property` |
 | `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
 <!-- /generated -->

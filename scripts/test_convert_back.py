@@ -504,5 +504,65 @@ class BlankElement(LabelFree):
                                               ("unsupported-element", NS + "SPDXRef-r1", "to/software_Package")])
 
 
+class TextValue(LabelFree):
+    """Section 3 of the spec: a field of text takes a literal only. Any other value is
+    `unsupported-property` at the owner, and a blank node is then declared by the sweep."""
+
+    def test_values_that_are_not_literals(self):
+        p1 = element("software_Package", NS + "SPDXRef-p1", name="p1", software_downloadLocation="NOASSERTION",
+                     comment={"@id": "_:hidden"}, summary={"@value": "mkPlainValueObj"},
+                     description={"@value": "mkLang", "@language": "fr"},
+                     software_packageVersion={"@id": "https://ex.org/v1"},
+                     software_copyrightText=["mkCopy", {"@id": "_:hidden"}])
+        hidden = {"@id": "_:hidden", "type": "ExternalRef", "locator": "mkHiddenLoc", "comment": "mkHiddenComment"}
+        value = graph(*base_nodes()[:2], p1, hidden, document(NS, NS + "SPDXRef-p1"))
+        o = self.check("text-values", value, {"_:hidden": "_:relabelled", "_:ci": "_:c2"})
+        p = o.doc()["packages"][0]
+        for field in ("comment", "summary", "description", "versionInfo"):
+            self.assertNotIn(field, p)
+        self.assertEqual(p["copyrightText"], "mkCopy")
+        at_p1 = sorted((k, d) for k, at, d in o.losses() if at == NS + "SPDXRef-p1")
+        self.assertEqual(at_p1, [
+            ("unsupported-element", "comment/ExternalRef"),
+            ("unsupported-element", "description/fr mkLang"),
+            ("unsupported-element", "summary/mkPlainValueObj"),
+            ("unsupported-property", "comment  mkHiddenLoc"),
+            ("unsupported-property", "description fr mkLang"),
+            ("unsupported-property", "software_copyrightText  mkHiddenLoc"),
+            ("unsupported-property", "software_packageVersion https://ex.org/v1"),
+            ("unsupported-property", "summary mkPlainValueObj"),
+        ])
+
+    def test_other_readers(self):
+        """A blank node where a date, a number, a checksum, a locator, a version, an expression,
+        a name, a comment, or a namespace is expected."""
+        x = {"@id": "_:x"}
+        ci = creation("_:ci", NS + "SPDXRef-acme", created=[x, "2026-01-01T00:00:00Z"])
+        p1 = element("software_Package", NS + "SPDXRef-p1", name="p1", software_downloadLocation=x,
+                     software_releaseTime=x, software_packageUrl=x,
+                     verifiedUsing=[{"type": "Hash", "algorithm": "sha1", "hashValue": x}],
+                     externalRef=[{"type": "ExternalRef", "externalRefType": x, "locator": [x, "mkLoc"]}])
+        doc = document(NS, NS + "SPDXRef-p1")
+        doc["namespaceMap"] = [{"type": "NamespaceMap", "prefix": "DocumentRef-o", "namespace": x}]
+        value = graph(ci, element("Organization", NS + "SPDXRef-acme", name=[x]), p1,
+                      element("simplelicensing_LicenseExpression", NS + "SPDXRef-L1",
+                              simplelicensing_licenseExpression=x, simplelicensing_licenseListVersion=x),
+                      element("Relationship", NS + "SPDXRef-h1", **{"from": NS + "SPDXRef-p1"},
+                              relationshipType="hasConcludedLicense", to=[NS + "SPDXRef-L1"]),
+                      element("Relationship", NS + "SPDXRef-r1", **{"from": NS + "SPDXRef-p1"},
+                              relationshipType="dependsOn", to=[NS + "SPDXRef-p1"], comment=x),
+                      {"@id": "_:x", "type": "ExternalRef", "locator": "mkX"},
+                      doc)
+        o = self.check("other-readers", value, {"_:x": "_:y", "_:ci": "_:c2"})
+        d = o.doc()
+        p = d["packages"][0]
+        for field in ("releaseDate", "checksums", "licenseConcluded", "externalRefs"):
+            self.assertNotIn(field, p)
+        self.assertEqual(p["downloadLocation"], "NOASSERTION")
+        self.assertEqual(d["creationInfo"]["created"], "2026-01-01T00:00:00Z")
+        self.assertNotIn("externalDocumentRefs", d)
+        self.assertNotIn("comment", d["relationships"][0])
+
+
 if __name__ == "__main__":
     unittest.main()

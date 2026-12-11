@@ -20,7 +20,7 @@ def checksumOf (byKey : Std.HashMap Term Node) (t : Term) : Option Checksum := d
   let n ← byKey.get? t
   guard (isA n [C.hash])
   let a ← (n.first? P.algorithm).bind Term.iri?
-  let v ← n.text? P.hashValue
+  let v ← n.lit? P.hashValue
   let h ← Hash2.ofIri? a
   return { algorithm := ctorName h, checksumValue := v.toLower }
 

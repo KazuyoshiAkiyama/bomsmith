@@ -67,7 +67,7 @@ def creatorsRule (p target : String) : PropRule CiAcc :=
 def specVersionRule : PropRule CiAcc :=
   { predicate := P.specVersion, target := "(none: 3.0.1)", losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
-      for v in vs do unless v.text == "3.0.1" do propLoss c site P.specVersion v
+      for v in vs do unless v.lit? == some "3.0.1" do propLoss c site P.specVersion v
       return a }
 
 /-- The rules for the creation information of the document (`doc`), where SPDX 2.3 keeps the

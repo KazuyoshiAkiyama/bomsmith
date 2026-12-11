@@ -40,7 +40,7 @@ def plainFile (byKey : Std.HashMap Term Node) (n : Node) (iri : String) : Option
   guard (onlyProps n [P.creationInfo, P.name, P.fileKind, P.verifiedUsing])
   guard (n.sorted P.fileKind |>.all (· == .iri V.software_FileKindType.file.iri))
   guard ((n.sorted P.verifiedUsing).all fun h => (byKey.get? h).any plainHash)
-  let name ← n.text? P.name
+  let name ← n.lit? P.name
   guard ((n.values P.name).length == 1)
   guard (n.subject == .iri iri)
   return name

@@ -64,7 +64,7 @@ structure RelParts where
 
 def RelParts.of (n : Node) : RelParts :=
   { frm := n.first? P.from, tos := n.sorted P.to, type := n.text? P.relationshipType,
-    scope := n.text? P.scope, comments := n.texts P.comment }
+    scope := n.text? P.scope, comments := n.lits P.comment }
 
 /-- What a relationship node gives: relationships, losses, and identifiers made from hashes. -/
 structure Plan where
@@ -177,7 +177,7 @@ def relRules : List (PropRule Plan) :=
      apply := fun c site _ vs a => do let _ ← one c site P.relationshipType vs; pure a },
    { predicate := P.scope, target := "relationshipType", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do let _ ← one c site P.scope vs; pure a },
-   consumed P.comment "comment",
+   consumedLiterals P.comment "comment",
    { predicate := P.completeness, target := "(none: NONE or NOASSERTION)",
      losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do

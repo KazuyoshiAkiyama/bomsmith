@@ -44,8 +44,8 @@ def namespaceMapRule : PropRule DocAcc :=
         let _ ← readChild namespaceEntryRules c site P.namespaceMap v ()
         let ok := match c.node? v with
           | some n =>
-            ((n.text? P.prefix).any documentRefPrefix.isPrefixOf) &&
-              (n.text? P.namespace).any namedDocument &&
+            ((n.lit? P.prefix).any documentRefPrefix.isPrefixOf) &&
+              (n.lit? P.namespace).any namedDocument &&
               (n.values P.prefix).length == 1 && (n.values P.namespace).length == 1
           | none => false
         unless ok do propLoss c site P.namespaceMap v
@@ -70,7 +70,7 @@ def mapRules : List (PropRule Unit) :=
      losses := [.unsupportedProperty],
      apply := fun c site n vs a => do
        for v in vs do
-         unless (mapNamespace n).any fun ns => withoutHash ns == withoutHash v.text do
+         unless (mapNamespace n).any fun ns => v.lit?.any (withoutHash ns == withoutHash ·) do
            propLoss c site P.locationHint v
        return a },
    mapHashRule]
@@ -106,7 +106,7 @@ def sbomRules : List (PropRule Unit) :=
    { predicate := P.name, target := "(none: the name of the document)", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do
        for v in vs do
-         unless (c.docNode?.bind (·.text? P.name)) == some v.text do propLoss c site P.name v
+         unless v.lit?.isSome && (c.docNode?.bind (·.lit? P.name)) == v.lit? do propLoss c site P.name v
        return a },
    creationRule]
 

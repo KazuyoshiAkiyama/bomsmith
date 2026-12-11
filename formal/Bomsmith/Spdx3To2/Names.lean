@@ -83,6 +83,15 @@ def hasSpace (s : String) : Bool := s.any Char.isWhitespace
 
 end Bomsmith.Spdx3To2
 
+namespace Bomsmith.Rdf.Term
+
+/-- The lexical form of a literal; an IRI and a blank node have none. -/
+def lit? : Term → Option String
+  | .literal l _ _ => some l
+  | _ => none
+
+end Bomsmith.Rdf.Term
+
 namespace Bomsmith.Rdf.Node
 
 open Bomsmith.Spdx3To2
@@ -97,6 +106,12 @@ def first? (n : Node) (p : String) : Option Term := (n.sorted p).head?
 def text? (n : Node) (p : String) : Option String := (n.first? p).map (·.text)
 
 def texts (n : Node) (p : String) : List String := sortedStrings ((n.values p).map (·.text))
+
+/-- The smallest literal value of a property. -/
+def lit? (n : Node) (p : String) : Option String := (n.sorted p).findSome? Term.lit?
+
+/-- The literal values of a property, sorted. -/
+def lits (n : Node) (p : String) : List String := sortedStrings ((n.values p).filterMap Term.lit?)
 
 /-- The type terms of a node, sorted and joined by a comma (the detail of
 `unsupported-element`). -/

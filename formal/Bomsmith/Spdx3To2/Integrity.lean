@@ -22,7 +22,7 @@ def hashRules : List (PropRule HashAcc) :=
        return ((← one c site P.algorithm vs).map (·.text), a.2) },
    { predicate := P.hashValue, target := "checksums/checksumValue",
      apply := fun c site _ vs a => do
-       return (a.1, (← one c site P.hashValue vs).map (·.text)) }]
+       return (a.1, (← one c site P.hashValue (← literals c site P.hashValue vs)).map (·.text)) }]
 
 /-- A hash SPDX 2.3 can write, or the loss `unsupported-property`. The value is
 written in lowercase; a value that changes is synthesized. -/
@@ -49,7 +49,7 @@ def hashRule {α : Type} (loc : α → String → Loc) (add : α → Checksum �
 
 /-- Children of a verification code: the excluded files go with the value. -/
 def pvcChildRules : List (PropRule HashAcc) :=
-  hashRules ++ [consumed P.packageVerificationCodeExcludedFile "packageVerificationCode/packageVerificationCodeExcludedFiles"]
+  hashRules ++ [consumedLiterals P.packageVerificationCodeExcludedFile "packageVerificationCode/packageVerificationCodeExcludedFiles"]
 
 /-- The verification code of a package (7.9): one value, with SHA1. -/
 def pvcRule {α : Type} (set : α → PackageVerificationCode → α) : PropRule α :=
@@ -60,7 +60,7 @@ def pvcRule {α : Type} (set : α → PackageVerificationCode → α) : PropRule
       for v in vs do
         if c.hasType v [C.packageVerificationCode] then
           let (alg, value) ← readChild pvcChildRules c site P.verifiedUsing v (none, none)
-          let excluded := ((c.node? v).map (·.texts P.packageVerificationCodeExcludedFile)).getD []
+          let excluded := ((c.node? v).map (·.lits P.packageVerificationCodeExcludedFile)).getD []
           match alg, value with
           | some a, some x =>
             if a == V.HashAlgorithm.sha1.iri then found := (v, { value := x, excludedFiles := excluded }) :: found
@@ -81,13 +81,18 @@ structure RefAcc where
   values : List String := []
   comments : List String := []
 
+/-- The type is a term of the vocabulary: an IRI. -/
 def refTypeRule (p : String) : PropRule RefAcc :=
   { predicate := p, target := "externalRefs/referenceType",
-    apply := fun c site _ vs a => do return { a with type := (← one c site p vs).map (·.text) } }
+    apply := fun c site _ vs a => do
+      for v in vs do
+        if v.iri?.isNone then propLoss c site p v
+      return { a with type := (← one c site p (vs.filter (·.iri?.isSome))).map (·.text) } }
 
 def refValuesRule (p : String) : PropRule RefAcc :=
   { predicate := p, target := "externalRefs/referenceLocator",
-    apply := fun _ _ _ vs a => pure { a with values := sortedStrings (vs.map (·.text)) } }
+    apply := fun c site _ vs a => do
+      return { a with values := sortedStrings ((← literals c site p vs).map (·.text)) } }
 
 def refCommentRule : PropRule RefAcc :=
   textsRule P.comment "externalRefs/comment" fun a v => { a with comments := v }
@@ -155,7 +160,7 @@ def purlRule {α : Type} (add : α → ExternalRef → α) : PropRule α :=
     apply := fun c site _ vs a => do
       let mut a := a
       for v in vs do
-        if locatorOk v.text then
+        if v.lit?.any locatorOk then
           a := add a { referenceCategory := "PACKAGE-MANAGER", referenceType := "purl",
                        referenceLocator := v.text }
         else propLoss c site P.packageUrl v

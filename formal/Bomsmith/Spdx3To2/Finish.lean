@@ -36,7 +36,7 @@ def absorbFile (c : Ctx) (n : Node) (p : Package) (ab : Absorbed) : M Package :=
     let _ ← readNode distributionFileRules c (Site.of f) f ()
     for h in f.sorted P.verifiedUsing do
       visit h
-      match checksumOf c.byKey h, (c.node? h).bind (·.text? P.hashValue) with
+      match checksumOf c.byKey h, (c.node? h).bind (·.lit? P.hashValue) with
       | some _, some v =>
         if v != v.toLower then
           synthesize (.package p.spdxId "checksums") v.toLower

@@ -24,7 +24,7 @@ def customIdRule : PropRule Unit :=
         let n? := c.node? v
         readChild dictionaryEntryRules c site P.customIdToUri v ()
         let single (p : String) : Option String :=
-          n?.bind fun e => if (e.values p).length == 1 then e.text? p else none
+          n?.bind fun e => if (e.values p).length == 1 then e.lit? p else none
         let ok : Bool := match single P.key, single P.value with
           | some k, some val =>
             if "LicenseRef-".isPrefixOf k then val == c.ns ++ k
@@ -38,7 +38,7 @@ def customIdRule : PropRule Unit :=
 
 def expressionRules : List (PropRule Unit) :=
   [consumed P.licenseExpression "the license expression",
-   consumed P.licenseListVersion "creationInfo/licenseListVersion",
+   consumedLiterals P.licenseListVersion "creationInfo/licenseListVersion",
    customIdRule, creationRule]
 
 def setRules : List (PropRule Unit) := [consumed N.member "the members of the expression", creationRule]

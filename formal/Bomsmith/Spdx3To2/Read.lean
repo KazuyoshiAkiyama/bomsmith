@@ -83,6 +83,7 @@ def Ctx.unit (c : Ctx) (t : Term) : String :=
       else if isA n [C.creationInfo] then
         v P.created ++ " " ++ " ".intercalate
           (sortedStrings ((n.values P.createdBy ++ n.values P.createdUsing).map c.inner))
+      else if n.types.isEmpty then " ".intercalate (sortedStrings (n.props.map (c.inner ·.2)))
       else n.typeTerms
 
 def Ctx.detail (c : Ctx) (p : String) (o : Term) : String := shortTerm p ++ " " ++ c.unit o
@@ -173,13 +174,27 @@ def one (c : Ctx) (site : Site) (p : String) (vs : List Term) : M (Option Term) 
 def consumed {α : Type} (p target : String) : PropRule α :=
   { predicate := p, target, apply := fun _ _ _ _ a => pure a }
 
+/-- The literals among the values. A field of text takes a literal only, so each other value
+is `unsupported-property`, and a blank node among them is not read. -/
+def literals (c : Ctx) (site : Site) (p : String) (vs : List Term) : M (List Term) := do
+  for v in vs do
+    if v.lit?.isNone then propLoss c site p v
+  return vs.filter (·.lit?.isSome)
+
+/-- A property whose literal values are consumed with the node. -/
+def consumedLiterals {α : Type} (p target : String) : PropRule α :=
+  { predicate := p, target, losses := [.unsupportedProperty],
+    apply := fun c site _ vs a => do let _ ← literals c site p vs; pure a }
+
 def textRule {α : Type} (p target : String) (set : α → String → α) : PropRule α :=
   { predicate := p, target,
     apply := fun c site _ vs a => do
-      return ((← one c site p vs).map fun v => set a v.text).getD a }
+      return ((← one c site p (← literals c site p vs)).map fun v => set a v.text).getD a }
 
 def textsRule {α : Type} (p target : String) (set : α → List String → α) : PropRule α :=
-  { predicate := p, target, apply := fun _ _ _ vs a => pure (set a (sortedStrings (vs.map (·.text)))) }
+  { predicate := p, target,
+    apply := fun c site _ vs a => do
+      return set a (sortedStrings ((← literals c site p vs).map (·.text))) }
 
 /-- The element says who created it and when in the same words as the document. -/
 def sameCreation (c : Ctx) (t : Term) : Bool :=

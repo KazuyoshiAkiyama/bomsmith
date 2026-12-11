@@ -59,8 +59,8 @@ def licBody (env : LicEnv) : Nat → List Term → Bool → Term → Option (Str
             let many := strs.length > 1
             return (sep.intercalate (strs.map (wrapIfCompound many)), t :: parts.flatMap (·.2))
         if isA n [C.licenseExpression] then
-          (onlyValue n [P.licenseExpression]).bind fun v =>
-            if v.text.all Char.isWhitespace then none else some (v.text, [t])
+          (onlyValue n [P.licenseExpression]).bind fun v => v.lit?.bind fun s =>
+            if s.all Char.isWhitespace then none else some (s, [t])
         else if isA n [N.listedLicense, N.listedLicenseException] then
           (t.iri?.bind listedId?).map fun i => (i, [t])
         else if isA n [C.customLicense] then (env.customIds.get? t).map fun i => (i, [t])

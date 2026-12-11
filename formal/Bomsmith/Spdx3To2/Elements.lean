@@ -39,7 +39,7 @@ def hasScheme (s : String) : Bool :=
 def urlOk (s : String) : Bool := hasScheme s || s == "NONE" || s == "NOASSERTION"
 
 def urlRule {α : Type} (p target : String) (set : α → String → α) : PropRule α :=
-  validRule p target (fun v => if urlOk v.text then some v.text else none) set
+  validRule p target (fun v => v.lit?.filter urlOk) set
 
 /-- A field that holds one agent string. -/
 def agentFieldRule {α : Type} (p target : String) (kinds : List AgentKind) (set : α → String → α) :
@@ -100,7 +100,7 @@ def fileTypeOf (purpose : Bool) (v : Term) : Option String :=
   (FileType2.all.find? fun t =>
     match t.toSpdx3 with
     | .purpose p => purpose && p.iri == v.text
-    | .contentType m => !purpose && m == v.text).map ctorName
+    | .contentType m => !purpose && v.lit? == some m).map ctorName
 
 def fileTypeRule (p : String) (purpose : Bool) : PropRule File :=
   { predicate := p, target := "fileTypes", losses := [.unsupportedProperty],
@@ -144,9 +144,11 @@ def fileRules : List (PropRule File) :=
 
 def rangeChildRules : List (PropRule HashAcc) :=
   [{ predicate := P.beginIntegerRange, target := "ranges/startPointer",
-     apply := fun c site _ vs a => do return ((← one c site P.beginIntegerRange vs).map (·.text), a.2) },
+     apply := fun c site _ vs a => do
+       return ((← one c site P.beginIntegerRange (← literals c site P.beginIntegerRange vs)).map (·.text), a.2) },
    { predicate := P.endIntegerRange, target := "ranges/endPointer",
-     apply := fun c site _ vs a => do return (a.1, (← one c site P.endIntegerRange vs).map (·.text)) }]
+     apply := fun c site _ vs a => do
+       return (a.1, (← one c site P.endIntegerRange (← literals c site P.endIntegerRange vs)).map (·.text)) }]
 
 /-- One range of a snippet: both pointers hold `offset` (byte range) or
 `lineNumber` (line range) and the identifier of the file. -/

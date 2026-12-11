@@ -27,11 +27,11 @@ def emailOf (byKey : Std.HashMap Term Node) (n : Node) : Option String :=
   let ids := (n.sorted P.externalIdentifier).filterMap fun t => do
     let e ← byKey.get? t
     guard ((e.first? P.externalIdentifierType) == some (.iri V.ExternalIdentifierType.email.iri))
-    e.text? P.identifier
+    e.lit? P.identifier
   (sortedStrings (ids.filter validEmail)).head?
 
 def agentInfo (byKey : Std.HashMap Term Node) (n : Node) : Option AgentInfo :=
-  (agentKind? n).map fun kind => { kind, name := n.text? P.name, email := emailOf byKey n }
+  (agentKind? n).map fun kind => { kind, name := n.lit? P.name, email := emailOf byKey n }
 
 def agentInfos (byKey : Std.HashMap Term Node) (nodes : List Node) :
     Std.HashMap Term AgentInfo :=

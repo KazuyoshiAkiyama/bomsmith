@@ -18,13 +18,13 @@ open Bomsmith.Spdx2 (trimEnd)
 when the IRI has the shape `<namespace>#SPDXRef-…` or `<namespace>/SPDXRef-…`,
 and otherwise `locationHint`. -/
 def mapNamespace (n : Node) : Option String :=
-  let shaped := (n.text? P.externalSpdxId).bind fun i =>
+  let shaped := (n.lit? P.externalSpdxId).bind fun i =>
     match i.splitOn "SPDXRef-" with
     | head :: _ :: _ => if head.endsWith "#" || head.endsWith "/" then some head else none
     | _ => none
-  shaped.orElse fun _ => n.text? P.locationHint
+  shaped.orElse fun _ => n.lit? P.locationHint
 
-def isDocumentMap (n : Node) : Bool := ((n.text? P.externalSpdxId).getD "").endsWith "SPDXRef-DOCUMENT"
+def isDocumentMap (n : Node) : Bool := ((n.lit? P.externalSpdxId).getD "").endsWith "SPDXRef-DOCUMENT"
 
 def withoutHash (s : String) : String := trimEnd s (· == '#')
 
@@ -47,8 +47,8 @@ def extDocs (byKey : Std.HashMap Term Node) (doc : Node) : List ExtDoc :=
     return (t, n, ns)
   let named := (doc.sorted P.namespaceMap).filterMap fun t => do
     let n ← byKey.get? t
-    let p ← n.text? P.prefix
-    let ns ← n.text? P.namespace
+    let p ← n.lit? P.prefix
+    let ns ← n.lit? P.namespace
     guard (documentRefPrefix.isPrefixOf p && namedDocument ns)
     return (p, ns)
   let keys := sortedStrings ((maps.map (withoutHash ·.2.2)) ++ (named.map (withoutHash ·.2)))
@@ -69,7 +69,7 @@ def extDocs (byKey : Std.HashMap Term Node) (doc : Node) : List ExtDoc :=
     { base, hashed := given.isEmpty,
       names := if given.isEmpty then [documentRefPrefix ++ hash16 [base]] else given,
       maps := mine.map (·.1),
-      elementIds := sortedStrings (mine.filterMap fun m => m.2.1.text? P.externalSpdxId),
+      elementIds := sortedStrings (mine.filterMap fun m => m.2.1.lit? P.externalSpdxId),
       checksum }
 
 end Bomsmith.Spdx3To2

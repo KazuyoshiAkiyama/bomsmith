@@ -39,7 +39,10 @@ def sweep (c : Ctx) : M Unit := do
   let covered := ownedBlanks c fun n => !read.contains n.subject
   for n in c.nodes do
     unless read.contains n.subject || covered.contains n.subject do
-      lose .unsupportedElement n.subject n.typeTerms
+      let untypedBlank := match n.subject with
+        | .bnode _ => n.types.isEmpty
+        | _ => false
+      lose .unsupportedElement n.subject (if untypedBlank then c.unit n.subject else n.typeTerms)
 
 /-- For each blank node that a node with an IRI reaches through blank nodes only: the nearest
 such node, and the properties that lead from it to the blank node. Of two at the same
@@ -102,7 +105,7 @@ def licenseListVersionOf (c : Ctx) : M (Option String) := do
   for n in c.nodes do
     if isA n [C.licenseExpression] then
       if ← visited? n.subject then
-        for v in n.texts P.licenseListVersion do found := (n.subject, v) :: found
+        for v in n.lits P.licenseListVersion do found := (n.subject, v) :: found
   match (sortOn (·.2) found).head? with
   | none => return none
   | some (_, chosen) =>
@@ -116,7 +119,7 @@ def Ctx.lastSegment (c : Ctx) : String :=
 
 def earliestCreated (c : Ctx) : Option String :=
   (sortedStrings (c.nodes.flatMap fun n =>
-    if isA n [C.creationInfo] then n.texts P.created else [])).head?
+    if isA n [C.creationInfo] then n.lits P.created else [])).head?
 
 /-- The SPDX 2.3 reference of an element that the document describes. -/
 def Ctx.describable (c : Ctx) (r : Term) : Option String :=
@@ -236,7 +239,7 @@ def documentName (c : Ctx) (acc : DocAcc) : M String := do
   match acc.name with
   | some n => return n
   | none =>
-    match (c.roots.head?.bind c.node?).bind (·.text? P.name) with
+    match (c.roots.head?.bind c.node?).bind (·.lit? P.name) with
     | some n =>
       synthesize (.document "name") n "The document has no name, so it takes the name of its first root."
       return n
