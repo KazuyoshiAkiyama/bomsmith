@@ -56,8 +56,10 @@ def elementOf : Loc → Option Loc
   | .license id _ => some (.license id "")
   | .relationship r => some (.relationship r)
 
-def isEmptyText : JV → Bool
+/-- A value that SPDX 2.3 reads as absent. -/
+def isBlank : JV → Bool
   | .str "" => true
+  | .arr [] => true
   | _ => false
 
 structure Acc where
@@ -71,7 +73,7 @@ def Acc.step (kept : List Loc) (a : Acc) (b : Item) : Acc :=
   match a.unmatched.find? (·.loc == b.loc) with
   | some g =>
     let unmatched := a.unmatched.eraseP (·.loc == b.loc)
-    if isEmptyText b.value then
+    if isBlank b.value then
       { a with unmatched, repairs := .filled g.loc (valueText g.value) :: a.repairs }
     else
       let detail := s!"value changed from {valueText b.value} to {valueText g.value}"
@@ -87,7 +89,7 @@ def Acc.step (kept : List Loc) (a : Acc) (b : Item) : Acc :=
 
 /-- `built` is the document before the guard and `guarded` the one after it.
 A field that only the guarded document has, or that the built document holds as
-the empty string, is `filled`. Any other difference is `dropped`; an element
+the empty string or the empty array, is `filled`. Any other difference is `dropped`; an element
 that is gone gives one `dropped`. -/
 def repairs (built guarded : Doc) : List Repair :=
   let (builtOnly, guardedOnly) := cancel (items built) (items guarded)
