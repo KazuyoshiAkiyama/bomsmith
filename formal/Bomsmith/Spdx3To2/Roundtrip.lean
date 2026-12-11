@@ -1,0 +1,348 @@
+import Std.Data.HashMap
+import Bomsmith.Spdx3To2.Convert
+
+/-!
+The comparison of a round trip: `docs/p1/e4-contract.md` section 4. A document
+goes to SPDX 3 and back, and every difference between the input `d` and the
+result `e` must be declared by the report `A` of the way there or by the report
+`B` of the way back. The comparison reads the reports and the two documents. It
+does not run a conversion.
+-/
+
+namespace Bomsmith.Spdx3To2.Roundtrip
+
+open Bomsmith.Stage1 Bomsmith.Json Bomsmith.Spdx2.Json
+
+/-- R7 allows no loss of the way back. R8 allows one where `A` holds a loss. -/
+inductive Mode where
+  | r7
+  | r8
+  deriving DecidableEq, Repr
+
+/-- The field is in the input only, or in the result only, or it is a loss of the
+way back that the mode does not allow. -/
+inductive Side where
+  | inputOnly
+  | resultOnly
+  | backLoss
+  deriving DecidableEq, Repr
+
+def Side.name : Side → String
+  | .inputOnly => "input-only"
+  | .resultOnly => "result-only"
+  | .backLoss => "back-loss"
+
+/-- A field, or a node of the SPDX 3 graph (the place of a loss of the way back). -/
+inductive Place where
+  | loc (l : Loc)
+  | node (id : String)
+  deriving DecidableEq, Repr
+
+structure Undeclared where
+  side : Side
+  place : Place
+  detail : String
+  deriving DecidableEq, Repr
+
+open Lean in
+def Place.toJson : Place → Json
+  | .loc l => Spdx2To3.locToJson l
+  | .node id => Json.mkObj [("kind", "node"), ("id", id)]
+
+open Lean in
+def Undeclared.toJson (u : Undeclared) : Json :=
+  Json.mkObj [("side", u.side.name), ("location", u.place.toJson), ("detail", u.detail)]
+
+def Undeclared.render (u : Undeclared) : String :=
+  s!"{u.side.name}\t{u.place.toJson.compress}\t{u.detail}"
+
+/-! ### The canonical form of a value
+
+`Stage1.Equiv` ignores the order and the repetition of array members and the
+order of object members. Two values are equal by it exactly when their
+canonical forms are the same text. -/
+
+def jvText (v : JV) : String := (toLean v).compress
+
+def sortUniqOn {α : Type} (key : α → String) (l : List α) : List α :=
+  let rec go : List α → List α
+    | x :: y :: rest => if key x == key y then go (y :: rest) else x :: go (y :: rest)
+    | l => l
+  go (l.mergeSort fun a b => key a ≤ key b)
+
+partial def canon : JV → JV
+  | .arr xs => .arr (sortUniqOn jvText (xs.map canon))
+  | .obj kvs =>
+    .obj (sortUniqOn (fun (k, v) => k ++ "\u0000" ++ jvText v) (kvs.map fun (k, v) => (k, canon v)))
+  | v => v
+
+/-! ### The spellings of one value (the eighth equivalence) -/
+
+def dropEmptyParens (s : String) : String :=
+  if s.endsWith "()" then
+    let cs := s.toList.dropLast.dropLast
+    String.ofList (match cs.reverse with | ' ' :: r => r.reverse | _ => cs)
+  else s
+
+def withPatchVersion (s : String) : String :=
+  if (s.toList.filter (· == '.')).length == 1 then s ++ ".0" else s
+
+def dropFinalHash (s : String) : String :=
+  if s.endsWith "#" then String.ofList s.toList.dropLast else s
+
+def categorySpelling (s : String) : String := s.toUpper.map fun c => if c == '_' then '-' else c
+
+def spellAnnotation (a : Annotation) : Annotation :=
+  { a with annotator := dropEmptyParens a.annotator }
+
+/-! ### The relationships of a document (equivalences 1, 2, 3, 5 and 7)
+
+A relationship carries the locations of the fields it comes from, so that a loss
+of `A` at a member of `documentDescribes` or `hasFiles`, or at the relationship
+as the input wrote it, declares the normalized relationship. -/
+
+structure Rel where
+  rel : Relationship
+  origins : List Loc
+
+def relEnds (r : Relationship) : String × String × String :=
+  (r.spdxElementId, r.relatedSpdxElement, r.relationshipType)
+
+def sameEnds (r s : Relationship) : Bool :=
+  (r.spdxElementId == s.spdxElementId && r.relatedSpdxElement == s.relatedSpdxElement) ||
+  (r.spdxElementId == s.relatedSpdxElement && r.relatedSpdxElement == s.spdxElementId)
+
+/-- "A relationship of type `CONTAINED_BY`, `DEPENDENCY_OF`, `DESCRIBED_BY`,
+`GENERATED_FROM`, or `PREREQUISITE_FOR` equals the relationship of type
+`CONTAINS`, `DEPENDS_ON`, `DESCRIBES`, `GENERATES`, or `HAS_PREREQUISITE` with the two ends
+exchanged." -/
+def inverseType : String → Option String
+  | "CONTAINED_BY" => some "CONTAINS"
+  | "DEPENDENCY_OF" => some "DEPENDS_ON"
+  | "DESCRIBED_BY" => some "DESCRIBES"
+  | "GENERATED_FROM" => some "GENERATES"
+  | "PREREQUISITE_FOR" => some "HAS_PREREQUISITE"
+  | _ => none
+
+def Rel.exchange (x : Rel) : Rel :=
+  match inverseType x.rel.relationshipType with
+  | some t =>
+    let r := x.rel
+    { x with rel :=
+      { r with spdxElementId := r.relatedSpdxElement, relatedSpdxElement := r.spdxElementId,
+               relationshipType := t } }
+  | none => x
+
+/-- "A member `x` of `documentDescribes` equals the relationship from the document
+to `x` of type `DESCRIBES`", and "a member `x` of the `hasFiles` of package `p`
+equals the relationship from `p` to `x` of type `CONTAINS`". -/
+def relSources (d : Doc) : List Rel :=
+  d.relationships.map (fun r => { rel := r, origins := [.relationship r] }) ++
+  d.documentDescribes.map (fun x =>
+    { rel := { spdxElementId := d.spdxId, relatedSpdxElement := x, relationshipType := "DESCRIBES" },
+      origins := [.document "documentDescribes"] }) ++
+  d.packages.flatMap fun p => p.hasFiles.map fun x =>
+    { rel := { spdxElementId := p.spdxId, relatedSpdxElement := x, relationshipType := "CONTAINS" },
+      origins := [.package p.spdxId "hasFiles"] }
+
+/-- "A relationship of type `CONTAINS` with no comment, from the file that the
+`snippetFromFile` of a snippet names to that snippet, equals no relationship." -/
+def fromSnippetFile (d : Doc) (r : Relationship) : Bool :=
+  r.relationshipType == "CONTAINS" && r.comment.isNone &&
+  d.snippets.any fun s => s.snippetFromFile == r.spdxElementId && s.spdxId == r.relatedSpdxElement
+
+/-- "A relationship with no comment equals no relationship when the document holds
+a relationship with the same two ends, the same type, and a comment." The
+locations of the dropped relationship go to the one that stays. -/
+def mergeRels (rs : List Rel) : List Rel :=
+  let key (x : Rel) := relEnds x.rel
+  let kept := rs.filter fun x => x.rel.comment.isSome || !rs.any fun y => y.rel.comment.isSome && key y == key x
+  let merged := kept.map fun x =>
+    { x with origins := (rs.filter fun y => y.rel == x.rel ||
+        (y.rel.comment.isNone && x.rel.comment.isSome && key y == key x)).flatMap (·.origins) }
+  merged.foldl (fun acc x => if acc.any (·.rel == x.rel) then acc else acc ++ [x]) []
+
+def normalRels (d : Doc) : List Rel :=
+  mergeRels (((relSources d).map Rel.exchange).filter fun x => !fromSnippetFile d x.rel)
+
+/-! ### The ranges of a snippet (the sixth equivalence) -/
+
+/-- "A range whose pointers hold both an `offset` and a `lineNumber` equals two
+ranges, one with the offsets and one with the line numbers." -/
+def splitRange (r : Range) : List Range :=
+  let s := r.startPointer
+  let e := r.endPointer
+  if s.offset.isSome && s.lineNumber.isSome && e.offset.isSome && e.lineNumber.isSome then
+    [{ startPointer := { s with lineNumber := none }, endPointer := { e with lineNumber := none } },
+     { startPointer := { s with offset := none }, endPointer := { e with offset := none } }]
+  else [r]
+
+/-! ### The normal form of a document -/
+
+/-- "An entry of `revieweds` equals an annotation of the document with the type
+`REVIEW`, the reviewer as annotator, the review date as date, and the same comment." -/
+def reviewAnnotation (r : Review) : Annotation :=
+  { annotationDate := r.reviewDate, annotationType := "REVIEW",
+    annotator := r.reviewer.getD "", comment := r.comment.getD "" }
+
+def normalDoc (d : Doc) (rels : List Rel) : Doc :=
+  { d with
+    documentNamespace := dropFinalHash d.documentNamespace,
+    creationInfo := { d.creationInfo with
+      creators := d.creationInfo.creators.map dropEmptyParens,
+      licenseListVersion := d.creationInfo.licenseListVersion.map withPatchVersion },
+    documentDescribes := [],
+    annotations := (d.annotations ++ d.revieweds.map reviewAnnotation).map spellAnnotation,
+    revieweds := [],
+    packages := d.packages.map fun p =>
+      { p with
+        supplier := p.supplier.map dropEmptyParens,
+        originator := p.originator.map dropEmptyParens,
+        primaryPackagePurpose := p.primaryPackagePurpose.map String.toUpper,
+        externalRefs := p.externalRefs.map fun r =>
+          { r with referenceCategory := categorySpelling r.referenceCategory },
+        annotations := p.annotations.map spellAnnotation,
+        hasFiles := [] },
+    files := d.files.map fun f =>
+      { f with fileTypes := f.fileTypes.map String.toUpper, annotations := f.annotations.map spellAnnotation },
+    snippets := d.snippets.map fun s =>
+      { s with ranges := s.ranges.flatMap splitRange, annotations := s.annotations.map spellAnnotation },
+    relationships := rels.map (·.rel) }
+
+/-- A field of the normal form, with the locations of the input fields it comes from. -/
+structure Field where
+  loc : Loc
+  value : JV
+  origins : List Loc
+
+def fields (d : Doc) : List Field :=
+  let rels := normalRels d
+  (items (normalDoc d rels)).map fun i =>
+    { loc := i.loc, value := canon i.value,
+      origins := match i.loc with
+        | .relationship r => ((rels.find? (·.rel == r)).map (·.origins)).getD [i.loc]
+        | .document "annotations" => [i.loc, .document "revieweds"]
+        | l => [l] }
+
+def Field.same (x y : Field) : Bool := x.loc == y.loc && jvBeq x.value y.value
+
+/-- A report writes the location of a relationship by its ends and type, without
+the comment, so two relationships that differ in the comment alone have one location there. -/
+def locEq : Loc → Loc → Bool
+  | .relationship r, .relationship s => relEnds r == relEnds s
+  | a, b => a == b
+
+/-! ### Where a loss sits -/
+
+/-- The element a location belongs to, as the location of the element. -/
+def owner : Loc → Loc
+  | .document _ => .document ""
+  | .package id _ => .package id ""
+  | .file id _ => .file id ""
+  | .snippet id _ => .snippet id ""
+  | .license id _ => .license id ""
+  | .relationship r => .relationship r
+
+def elementId? : Loc → Option String
+  | .package id _ | .file id _ | .snippet id _ | .license id _ => some id
+  | _ => none
+
+/-- The IRI of each element of `d`, built by the conversion to SPDX 3 from the
+namespace and the `SPDXID` (`docs/conversion-rules.md` section 1). -/
+def elementIris (d : Doc) : List (String × Loc) :=
+  let c := Spdx2To3.Ctx.ofDoc d
+  [(c.docIri, .document ""), (c.sbomIri, .document "")] ++
+  d.packages.map (fun p => (c.iri p.spdxId, .package p.spdxId "")) ++
+  d.files.map (fun f => (c.iri f.spdxId, .file f.spdxId "")) ++
+  d.snippets.map (fun s => (c.iri s.spdxId, .snippet s.spdxId "")) ++
+  d.hasExtractedLicensingInfos.map (fun l => (c.iri l.licenseId, .license l.licenseId ""))
+
+/-- The fields of `d` whose rule writes a triple with the node as subject. The
+nodes of the fixed structure belong to the document. -/
+def nodeOrigins (d : Doc) : Std.HashMap String (List Loc) :=
+  let add (m : Std.HashMap String (List Loc)) (l : Loc) (ts : List Rdf.Triple) :=
+    ts.foldl (fun m t => m.alter t.subject.key fun o => some (l :: o.getD [])) m
+  (items d).foldl (fun m i => add m i.loc (rule d i).triples)
+    (add {} (.document "") (structural d))
+
+def holdsAt (a : List Loss23) (l : Loc) : Bool := a.any (locEq ·.loc l)
+
+def holdsAtElement (a : List Loss23) (l : Loc) : Bool := a.any fun x => locEq (owner x.loc) (owner l)
+
+def holdsAtEnds (a : List Loss23) (r : Relationship) : Bool :=
+  a.any fun x => match x.loc with
+    | .relationship s => sameEnds r s
+    | _ => false
+
+def endIri (c : Spdx2To3.Ctx) (s : String) : Option String :=
+  match c.resolve s with
+  | .here i => some i
+  | .external i _ => some i
+  | .unresolved => none
+
+/-- The node of the SPDX 3 graph is a loss of `B` that the contract allows in R8. -/
+def nodeAllowed (d : Doc) (a : List Loss23) (unsupported : List String) (node : String) : Bool :=
+  let c := Spdx2To3.Ctx.ofDoc d
+  let origins := match (elementIris d).lookup node with
+    | some l => [l]
+    | none => ((nodeOrigins d)[node]?).getD []
+  origins.any fun l => match l with
+    | .relationship r =>
+      holdsAtEnds a r ||
+      [r.spdxElementId, r.relatedSpdxElement].any fun s =>
+        (endIri c s).any unsupported.contains
+    | l => holdsAtElement a l
+
+/-! ### The comparison -/
+
+/-- `d` is the input, `e` the result, `a` the losses of the conversion to SPDX 3,
+and `b` the result of the conversion back with its losses and its synthesized
+locations. -/
+def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : List Undeclared :=
+  let c := Spdx2To3.Ctx.ofDoc d
+  let unsupported := (b.losses.filter (·.pattern == LossKind.unsupportedElement.pattern)).map
+    (·.subject.key)
+  /- "When `B` holds the loss `unsupported-element` at an element, the comparison
+  leaves out the fields of that element, and the relationships and the members of
+  `documentDescribes` and `hasFiles` that name it." -/
+  let skipped := ((elementIris d).filterMap fun (iri, l) =>
+    if unsupported.contains iri then elementId? l else none)
+  let endSkipped (s : String) := skipped.contains s || (endIri c s).any unsupported.contains
+  let kept (x : Field) :=
+    match x.loc with
+    | .relationship r => !(endSkipped r.spdxElementId || endSkipped r.relatedSpdxElement)
+    | l => !((elementId? l).any skipped.contains)
+  let fd := (fields d).filter kept
+  let fe := (fields e).filter kept
+  /- "Each field of `d` must have an equal field in `e`. Otherwise `A` must hold a
+  loss at the location of the field, or the field must be in the list of fields
+  that carry no information." The contract does not apply the list to
+  `documentNamespace`. -/
+  let inputOnly := fd.filter fun x =>
+    !fe.any x.same && !x.origins.any (holdsAt a) &&
+    (x.loc == .document "documentNamespace" || !Spdx2To3.noInformation ⟨x.loc, x.value⟩)
+  /- "Each field of `e` must have an equal field in `d`. Otherwise `A` must hold a
+  loss at the location of the field, or `B` must list the location as
+  synthesized." A changed relationship has no location in `d`: "for a
+  relationship of `e` with no equal in `d`, `A` must hold a loss at a relationship
+  of `d` with the same two ends, in either order." -/
+  let resultOnly := fe.filter fun x =>
+    !fd.any x.same && !x.origins.any (holdsAt a) &&
+    !x.origins.any (fun l => b.synthesized.any (locEq ·.loc l)) &&
+    !(match x.loc with
+      | .relationship r => holdsAtEnds a r
+      | _ => false)
+  /- "In R7, `B` must hold no loss", and "in R8, `B` may hold a loss at a node only
+  when `A` holds a loss at the element of `d` that the node is. `B` may hold a
+  loss at a relationship node only when `A` holds a loss at a relationship of `d`
+  with the same two ends, or when `B` holds the loss `unsupported-element` at one
+  end." -/
+  let backLosses := b.losses.filter fun l =>
+    mode == .r7 || !nodeAllowed d a unsupported l.subject.key
+  let undeclared : List Undeclared :=
+    inputOnly.map (fun x => Undeclared.mk .inputOnly (.loc x.loc) s!"not in the result: {jvText x.value}") ++
+    resultOnly.map (fun x => Undeclared.mk .resultOnly (.loc x.loc) s!"not in the input: {jvText x.value}") ++
+    backLosses.map (fun l => Undeclared.mk .backLoss (.node l.subject.key) (l.pattern ++ ": " ++ l.detail))
+  undeclared.eraseDups
+
+end Bomsmith.Spdx3To2.Roundtrip

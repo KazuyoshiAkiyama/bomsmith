@@ -1,4 +1,5 @@
 import Bomsmith
+import Bomsmith.Spdx3To2.RoundtripCli
 import Lean.Data.Json
 
 open Bomsmith.Rdf
@@ -487,4 +488,8 @@ def main (args : List String) : IO UInt32 := do
     | _, _ =>
       IO.eprintln "usage: oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify]"
       return 2
+  | ["compare-docs", d, e, a, b, mode] => Bomsmith.Spdx3To2.RoundtripCli.compareDocs d e a b mode
+  | ["roundtrip", input] => Bomsmith.Spdx3To2.RoundtripCli.roundtrip input false
+  | ["roundtrip", input, "--allow-back-loss"] => Bomsmith.Spdx3To2.RoundtripCli.roundtrip input true
+  | ["back-orders", ctx, input, output] => Bomsmith.Spdx3To2.RoundtripCli.backOrders ctx input output
   | _ => IO.eprintln "usage: oracle decode|project FILE.nt"; return 2
