@@ -1,158 +1,158 @@
-# bomsmith 仕様書
+# bomsmith specification
 
-- 版：0.2（実装前）
-- 状態：要件確定。未決事項は [open-questions.md](open-questions.md) に暫定案付きで記載する。
-- 0.2の変更：適合性チェックのルール言語を独自言語 VRON から W3C SHACL に変更した。メモリの要件を「定数メモリ」から「ストリーミングで読み込む」に緩めた（[ADR 0001](adr/0001-shacl.md)）。
-- 2026-11-04 の追記：§2 の形式に OpenVEX 0.2.0 と CSAF 2.0 を加えた（利用者の承認、open-questions B23・B24、[ADR 0007](adr/0007-openvex.md)・[ADR 0008](adr/0008-csaf-vex.md)）。
+- Version: 0.2 (before implementation).
+- Status: the requirements are fixed. Open items, with provisional answers, are in [open-questions.md](open-questions.md).
+- Change in 0.2: the rule language for conformance checks changed from the private language VRON to W3C SHACL. The memory requirement was relaxed from "constant memory" to "read by streaming" ([ADR 0001](adr/0001-shacl.md)).
+- Addendum of 2026-11-04: OpenVEX 0.2.0 and CSAF 2.0 were added to the formats in section 2 (user approval, open-questions B23 and B24, [ADR 0007](adr/0007-openvex.md) and [ADR 0008](adr/0008-csaf-vex.md)).
 
-## 1. 概要と目的
+## 1. Overview and purpose
 
-bomsmithは、SPDX 2.3・SPDX 3.0.1・CycloneDXの相互変換、検証、適合性チェックを、Rust製のCLIとライブラリとして1つにまとめる。既存のspdx/tools-javaには実装の欠けや機能不足があり、GB級のSBOMも扱いにくい。たとえば、SPDX 2からSPDX 3への変換結果がSHACL検証に失敗する事例が報告されている（[tools-java #290](https://github.com/spdx/tools-java/issues/290)）。
+bomsmith puts conversion among SPDX 2.3, SPDX 3.0.1, and CycloneDX, validation, and conformance checking into one Rust CLI and library. The existing spdx/tools-java has missing implementation and missing features, and it is hard to use on an SBOM at GB scale. For example, a conversion from SPDX 2 to SPDX 3 has been reported to fail SHACL validation ([tools-java #290](https://github.com/spdx/tools-java/issues/290)).
 
-適合性の基準はツール本体に内蔵しない。基準は W3C の SHACL（Shapes Constraint Language）で書いたルールパックとして外部から与える。SPDX 3.0.1 の公式モデル（`spdx-model.ttl`）自体がSHACLの形で書かれているため、構造の検証と適合性チェックを同じ仕組みで行える。bomsmithはCISA・BSI・NTIAのリファレンスパックを同梱し、各社はそれを継承して自社の拡張定義を保守する。
+Conformance criteria are not built into the tool. A criterion is supplied from outside as a rule pack written in W3C SHACL (Shapes Constraint Language). The official SPDX 3.0.1 model (`spdx-model.ttl`) is itself written as SHACL shapes, so structural validation and the conformance check use the same mechanism. bomsmith ships the CISA, BSI, and NTIA reference packs. Each organization extends them and maintains its own additions.
 
-## 2. スコープ
+## 2. Scope
 
-初期リリースは、下表の形式と7つの機能を対象とする。入出力はいずれもJSON系とSPDX 2.3 tag-valueに限定する。
+The initial release covers the formats in the table below and seven functions. Input and output are limited to JSON-family serializations and to SPDX 2.3 tag-value.
 
-| 形式 | 版 | シリアライズ形式 |
+| Format | Version | Serialization |
 | --- | --- | --- |
-| SPDX | 2.3 | JSON、tag-value |
+| SPDX | 2.3 | JSON, tag-value |
 | SPDX | 3.0.1 | JSON-LD |
-| CycloneDX | 1.6以降 | JSON |
-| OpenVEX | 0.2.0 | JSON（VEX の文だけ。SBOM ではない） |
-| CSAF | 2.0 | JSON（製品の状態。書き出しは VEX プロファイル。SBOM ではない） |
+| CycloneDX | 1.6 or later | JSON |
+| OpenVEX | 0.2.0 | JSON (VEX statements only. Not an SBOM.) |
+| CSAF | 2.0 | JSON (product status. Writing emits the VEX profile. Not an SBOM.) |
 
-| 機能 | 内容 |
+| Function | What it does |
 | --- | --- |
-| convert | 上記の形式間の相互変換 |
-| validate | スキーマ適合と意味的整合性の検査 |
-| check | SHACLルールパックによる適合性チェック |
-| merge | 複数SBOMの統合 |
-| diff | 版間・形式間の意味的な差分 |
-| query | 部分グラフの抽出とフィルタ |
-| normalize | 決定的な順序とハッシュによる正規化 |
+| convert | Convert among the formats above |
+| validate | Check schema conformance and semantic consistency |
+| check | Check conformance with a SHACL rule pack |
+| merge | Combine several SBOMs |
+| diff | A semantic diff across versions or across formats |
+| query | Extract and filter a subgraph |
+| normalize | Canonicalize with a deterministic order and a hash |
 
-**対象外**：XMLやprotobufなどJSON以外のシリアライズ形式、Turtle・RDF/XMLなどJSON-LD以外のRDF形式での入出力（ルールパックの記述は除く）、成果物の実物との照合、PURLの存在確認などのオンライン照会、SBOMやルールパックへの署名と検証。
+Out of scope: serializations other than JSON, such as XML and protobuf. Input and output of RDF serializations other than JSON-LD, such as Turtle and RDF/XML (writing a rule pack is the exception). Comparing an artifact with the real object. Online lookup, such as checking that a PURL exists. Signing an SBOM or a rule pack, and verifying such a signature.
 
-## 3. アーキテクチャ
+## 3. Architecture
 
-Cargo workspaceで機能単位のcrateに分け、CLIはそれらを組み合わせる薄い層にする。ライブラリは対話せず、プロンプトはCLIだけが持つ。上の層は下の層だけに依存する。
+Split the Cargo workspace into one crate per function. The CLI is a thin layer that combines them. Libraries do not prompt. Only the CLI holds a prompt. An upper layer depends only on a lower layer.
 
 ```
-cli（bomsmith）           対話プロンプト（Resolver実装）・設定TOML
+cli (bomsmith)            interactive prompt (a Resolver implementation) and configuration TOML
   ├─ convert / validate / check / ops / report
-  ├─ shacl                SHACLエンジンの組み込み・ホスト関数・派生辺・パック読み込み
-  ├─ resolve              ロス・競合のパターンとポリシー
+  ├─ shacl                embed the SHACL engine, host functions, derived edges, and pack loading
+  ├─ resolve              loss and conflict patterns, and policy
   ├─ fmt-spdx2 / fmt-spdx3 / fmt-cdx / fmt-openvex / fmt-csaf
-  ├─ store                RDFグラフの格納・元の位置の索引・キャッシュ
-  └─ model                SPDX 3.0.1ハブ型・ID・Diagnostic
+  ├─ store                RDF graph storage, an index of original positions, and a cache
+  └─ model                SPDX 3.0.1 hub types, ids, and Diagnostic
 ```
 
-処理は2フェーズで行う。入力の解析は1回で済み、各機能はRDFグラフという同じ抽象の上で動く。
+Processing has two phases. The input is parsed once. Each function runs on the same abstraction, an RDF graph.
 
-1. **取り込み**：`fmt-*`が入力をストリーミングで読み、要素単位のイベント列にする。各要素をハブ型へ変換し、SPDX 3.0.1 のRDFとして`store`に書き込む。同時に、各要素とその入れ子のノード（空白ノードを含む）について、元ファイル上の位置（JSON Pointer、行・列）を索引に残す。ロスのパターンと診断もここで集める。
-2. **処理と出力**：validate・check・query・convertの出力は、すべて`store`のグラフから読む。出力は決定的な順序で行う。
+1. Ingest. `fmt-*` reads the input as a stream and turns it into a sequence of per-element events. Each element is converted to a hub type and written into `store` as SPDX 3.0.1 RDF. At the same time, the index records the position in the original file (a JSON Pointer, and a line and column) for each element and for its nested nodes, including blank nodes. Loss patterns and diagnostics are collected here.
+2. Process and write. The output of validate, check, query, and convert is read from the graph in `store`. Output uses a deterministic order.
 
-## 4. 内部モデル
+## 4. Internal model
 
-内部モデルはSPDX 3.0.1をハブにする。ハブの実体は、SPDX 3.0.1 の語彙で表したRDFグラフである（[ADR 0003](adr/0003-rdf-hub.md)）。版は3.0.1に固定し、公式のJSON-LDコンテキストと公式モデルを同梱する。
+The internal model uses SPDX 3.0.1 as the hub. The hub is an RDF graph written in the SPDX 3.0.1 vocabulary ([ADR 0003](adr/0003-rdf-hub.md)). The version is fixed at 3.0.1. The official JSON-LD context and the official model are shipped in the tree.
 
-- **対応プロファイル**：Core、Software、Security、Licensing、Build、AI、Dataset。
-- **CycloneDX固有の概念**：services、formulation、compositionsなどの退避先として、拡張用の領域を最初から設計しておく（open-questions B2）。
-- **ID対応**：SPDXRef、SPDX 3のIRI、bom-refの元IDを保持し、外部識別子として記録する。保持できない場合だけ、名前空間と内容のハッシュから決定的に生成する。
-- **同一性キー**：PURLを優先し、なければname＋versionを使う。それでも衝突する場合（Yoctoの`-dev`・`-dbg`サブパッケージやアーキテクチャ違い）は、パッケージ種別・アーキテクチャ・供給元を加えた複合キーで自動判別する。
+- Profiles covered: Core, Software, Security, Licensing, Build, AI, and Dataset.
+- CycloneDX-only concepts: design an extension area from the start as the place to park services, formulation, compositions, and similar concepts (open-questions B2).
+- Ids: keep the original SPDXRef, the SPDX 3 IRI, and the bom-ref, and record them as external identifiers. Generate an id from the namespace and a hash of the contents only when it cannot be kept.
+- Identity key: prefer a PURL. Otherwise use name plus version. When that still collides (a Yocto `-dev` or `-dbg` subpackage, or a different architecture), tell the components apart with a composite key that adds package type, architecture, and supplier.
 
-## 5. 入力
+## 5. Input
 
-仕様違反のある入力も可能な限り読み取り、違反は診断として返す。現実のツールが出力するSBOMは崩れていることが多く、厳格に拒否すると実用にならないためである。
+Read input that violates the specification as far as possible, and return the violations as diagnostics. SBOMs that real tools emit are often broken, and a strict rejection is not usable.
 
-- **複数ファイル**：SPDX 3の`externalMap`とSPDX 2の`externalDocumentRefs`は、ディレクトリまたはマニフェストを渡して一括で解決する。Yoctoのdeploy配下を丸ごと渡す使い方を想定する。
-- **SPDX 2.3 tag-value**：JSONと同じく、要素単位のイベント列として読み取る。
-- **入力元**：入力を1回のストリーミングで読み切るため、stdinからの入力も扱える。
+- Several files. Resolve SPDX 3 `externalMap` and SPDX 2 `externalDocumentRefs` together by passing a directory or a manifest. The intended use is to pass the whole of a Yocto deploy directory.
+- SPDX 2.3 tag-value. Read it as a sequence of per-element events, the same way as JSON.
+- Input source. The input is read once, as a stream, so stdin is accepted.
 
-## 6. 変換
+## 6. Conversion
 
-変換は常にSPDX 3.0.1を経由する。SPDX 2.3とCycloneDXの間でも直接変換の経路は持たない。マッピングは形式ごとにハブとの往復の2本で済み、ロスの判定も1か所に集まる。
+Conversion always goes through SPDX 3.0.1. There is no direct path between SPDX 2.3 and CycloneDX. Each format needs only two mappings, one in each direction, against the hub. Loss is judged in one place.
 
-変換で情報が落ちる箇所は、「ロスのパターン」として目録化する。解決は個々の要素ではなく、パターン単位で選ぶ。
+A place where conversion drops information is catalogued as a loss pattern. The resolution is chosen per pattern, not per element.
 
-1. 取り込みの際に、発生したロスのパターンを集める。
-2. ポリシーファイルに定義済みのパターンは、その定義に従う。
-3. 未定義のパターンが残った場合、TTYがあれば逐次プロンプトで尋ね、回答をポリシーファイルに保存する。
-4. TTYがない場合（CI）は失敗させ、未解決のパターン一覧とポリシーの雛形を出力する。
-5. すべて解決したら、格納したグラフから出力を生成する。
+1. During ingest, collect the loss patterns that occurred.
+2. A pattern defined in the policy file follows that definition.
+3. If an undefined pattern remains and a TTY is present, ask with a prompt, one pattern at a time, and save the answer in the policy file.
+4. If there is no TTY (CI), fail, and write the list of unresolved patterns and a policy template.
+5. When every pattern is resolved, generate the output from the stored graph.
 
-merge時の属性の競合も、同じ仕組み（パターン目録、ポリシー、対話、非対話時の失敗）で扱う。ライブラリ側は対話せず、`Resolver` traitにのみ依存する。対話する実装はCLIが注入する。
+An attribute conflict during merge uses the same mechanism (a pattern catalog, a policy, a dialogue, and a failure when there is no dialogue). The library does not prompt. It depends only on the `Resolver` trait. The CLI injects the implementation that prompts.
 
-## 7. 検証
+## 7. Validation
 
-検証は、スキーマ適合と意味的整合性の2段で行う。
+Validation has two stages, schema conformance and semantic consistency.
 
-- **スキーマ適合**：公式のJSON Schemaへの適合を検査する。SPDX 3.0.1の適合条件は、JSON Schemaによる構造検証と、SHACL制約を含むOWLオントロジーによる意味検証の2段である（[SPDX 3.0.1 Model and serializations](https://spdx.github.io/spdx-spec/v3.0.1/serializations/)）。
-- **SHACL制約**：公式モデル `spdx-model.ttl` のSHACLの形を、組み込んだSHACLエンジンでそのまま評価する。移植はしない。モデルのファイルはビルド時の版を同梱する。結果はテストでpyshaclの結果と突き合わせる。
-- **意味的整合性**：参照先が実在するか、ライセンス式とPURL・CPEの構文が正しいか、IDが重複していないかを検査する。これらも、ホスト関数を使うSHACLの形として同梱パック（`packs/core/`）に書く。
+- Schema conformance. Check conformance to the official JSON Schema. The SPDX 3.0.1 conformance conditions are two stages: structural validation by JSON Schema, and semantic validation by an OWL ontology that includes SHACL constraints ([SPDX 3.0.1 Model and serializations](https://spdx.github.io/spdx-spec/v3.0.1/serializations/)).
+- SHACL constraints. Evaluate the SHACL shapes in the official model `spdx-model.ttl` with the embedded SHACL engine, as they are. Do not port them. Ship the model file at the version used by the build. Tests compare the results with pyshacl.
+- Semantic consistency. Check that a reference target exists, that a license expression and a PURL or CPE are syntactically valid, and that ids are not duplicated. Write these checks as SHACL shapes that use host functions, in the shipped pack `packs/core/`.
 
-## 8. 適合性チェック
+## 8. Conformance check
 
-適合性チェックは、SHACLで書いたルールパックを、`store`のグラフに対して組み込みのSHACLエンジンで評価して行う。対象はSHACL Core と SHACL-SPARQL（SPARQLによる制約と制約部品）である。
+A conformance check evaluates a rule pack written in SHACL against the graph in `store`, using the embedded SHACL engine. The scope is SHACL Core and SHACL-SPARQL (constraints and constraint components written in SPARQL).
 
-- **パックの構成**：パックは1つのディレクトリで、SHACLの形を書いたTurtleファイルと、パックの設定 `pack.toml` からなる。`pack.toml` には、パックのIDと版、親パック、上書き、集合、合否条件、使うホスト関数を書く（形式は `docs/formats.md`）。
-- **ルールID**：SHACLの形（`sh:NodeShape`）のIRIをルールIDとする。条項の参照は `rdfs:seeAlso` などの注釈で書く。
-- **ホスト関数**：purlの妥当性、ライセンス式の解析など、SPARQLで書けない検査は、bomsmithがSPARQLの拡張関数として提供する。パックはSHACLの制約部品（`sh:ConstraintComponent`）でそれを包み、名前付きの検査として使う。ホスト関数は「純粋な計算」と「外部アクセス」に分けて宣言する。初期リリースは純粋な計算だけを提供する（オンライン照会は2章で対象外）。外部アクセスの関数を加えるときは、既定で無効にし、パックが使う外部アクセスの関数を一覧で示す。
-- **派生辺**：SPDX 3 の関係は独立したノード（`Relationship`）で表されるため、SPARQLの経路式では関係の種類を絞れない。bomsmithは評価の前に、関係を種類ごとの直接の辺（例：`dependsOn` を表す述語）としてグラフに展開する。
-- **リファレンスパック**：CISA・BSI・NTIAのパックを同梱する。パックの版は対応する標準の改訂に合わせ、ツール本体とは別に管理する。メッセージには標準の原文を転載せず、条項番号の参照と要約にとどめる。
-- **各社の拡張**：リファレンスパックを継承し、上書きを宣言して作る。合成は単一継承の連鎖で表す。ルールの無効化は `sh:deactivated` で書ける。重大度の変更と集合の差し替えは、SHACLの三つ組を足すだけでは上書きにならないため、`pack.toml` に書き、読み込み時に置き換える。
-- **併用**：独立したパックは、実行時に並べて適用する（例：`--pack bsi-acme --pack cisa-acme`）。結果と合否はパックごとに独立して出力する。
-- **重大度と合否**：重大度はSHACLの `sh:Violation`・`sh:Warning`・`sh:Info` を、error・warning・infoとして扱う。SHACLの `sh:conforms` は重大度を区別しないため使わない。合否条件は `pack.toml` に書き、終了コードに反映する。
-- **除外**：ルールIDと要素の組を列挙する単純な除外を、プロジェクト設定に書けるようにする。
-- **標準の集合**：SPDXライセンスリストなどはビルド時の版を同梱し、ファイル指定で新しい版に差し替えられる。
-- **パックの検査**：読み込み時に、パックが参照するクラスとプロパティのIRIが公式モデルに存在するか、SPARQLが構文として正しいか、重大度がプロパティの形に付いているか（ノードの形に付けた重大度は配下のプロパティの形に効かない）を検査する。
+- Pack layout. A pack is one directory. It holds Turtle files that contain the SHACL shapes, and the pack configuration `pack.toml`. `pack.toml` records the pack id and version, the parent pack, overrides, sets, the pass condition, and the host functions used. The format is `docs/formats.md`.
+- Rule id. The IRI of a SHACL shape (`sh:NodeShape`) is the rule id. A reference to a clause is written as an annotation such as `rdfs:seeAlso`.
+- Host functions. A check that cannot be written in SPARQL, such as purl validity or parsing a license expression, is provided by bomsmith as a SPARQL extension function. A pack wraps it in a SHACL constraint component (`sh:ConstraintComponent`) and uses it as a named check. Host functions are declared as either a pure computation or an external access. The initial release provides only pure computation. Online lookup is out of scope in section 2. When an external-access function is added, it is off by default, and the pack shows the external-access functions it uses in a list.
+- Derived edges. An SPDX 3 relationship is an independent node (`Relationship`), so a SPARQL path expression cannot restrict the relationship kind. Before evaluation, bomsmith expands each relationship into a direct edge per kind (for example, a predicate that means `dependsOn`).
+- Reference packs. Ship the CISA, BSI, and NTIA packs. A pack's version follows the revision of the standard it corresponds to, and it is managed separately from the tool. A message does not copy the text of the standard. It keeps a clause number and a summary.
+- An organization's extension. Extend a reference pack and declare overrides. Composition is a chain of single inheritance. A rule can be disabled with `sh:deactivated`. Changing a severity, or replacing a set, is not an override that can be done by adding SHACL triples, so write it in `pack.toml` and replace it at load time.
+- Using packs together. Apply independent packs side by side at run time (for example `--pack bsi-acme --pack cisa-acme`). Results and the pass or fail verdict are reported independently per pack.
+- Severity and the pass condition. Treat the SHACL severities `sh:Violation`, `sh:Warning`, and `sh:Info` as error, warning, and info. Do not use SHACL `sh:conforms`, because it does not distinguish severity. Write the pass condition in `pack.toml`, and reflect it in the exit code.
+- Exclusions. Allow the project configuration to list simple exclusions, each a pair of a rule id and an element.
+- Standard sets. Ship a build-time version of sets such as the SPDX license list, and allow a file path to replace it with a newer version.
+- Checking a pack. At load time, check that every class IRI and property IRI the pack refers to exists in the official model, that the SPARQL is syntactically valid, and that a severity is attached to a property shape. A severity attached to a node shape does not apply to the property shapes under it.
 
-## 9. merge / diff / query / 正規化
+## 9. merge, diff, query, and normalization
 
-4機能はいずれも、取り込み済みのグラフの上で動く。当面は1つのcrateにまとめ、必要になってから分割する。
+All four functions run on a graph that has already been ingested. For now they share one crate. Split them when a split is needed.
 
-- **merge**：同一性キーで同じコンポーネントを判定し、属性の競合は変換ロスと同じ仕組みで解決する。spdx3mergeの置き換えを想定する。
-- **diff**：同一性キーで要素を対応づけ、版間や形式間の意味的な差分を出す。
-- **query**：SPARQLで部分グラフを切り出し、フィルタする。ホスト関数と派生辺も使える。
-- **normalize**：決定的な順序とハッシュで出力し、同じ入力から常に同じバイト列が得られるようにする。
+- merge. Judge that two components are the same by the identity key. Resolve an attribute conflict with the same mechanism as a conversion loss. The intended replacement is spdx3merge.
+- diff. Match elements by the identity key, and report a semantic difference across versions or across formats.
+- query. Cut out a subgraph with SPARQL, and filter it. Host functions and derived edges are available.
+- normalize. Write output with a deterministic order and a hash, so the same input always produces the same bytes.
 
-## 10. 出力とレポート
+## 10. Output and reports
 
-検査結果はSARIFと独自JSONの2形式で出力する。全crateが共通の`Diagnostic`型を出し、レポート形式への変換は`report` crateだけが担う。
+Inspection results are written in two forms, SARIF and a private JSON format. Every crate emits the shared `Diagnostic` type. Only the `report` crate converts that type into a report format.
 
-- **SARIF**：GitHub Code Scanningなどとの連携に使う。
-- **独自JSON**：ルールID、対象の位置、重大度を含む。
-- **位置情報**：JSON Pointerに加えて行・列も持つ。SARIFのregionにそのまま載せられる。SHACLの検証結果は対象ノードのIRIか空白ノードを返すので、取り込み時に残した位置の索引で元ファイルの位置に戻す。
+- SARIF. Used for integration with systems such as GitHub Code Scanning.
+- Private JSON. Includes the rule id, the position of the subject, and the severity.
+- Position. Carry a line and column in addition to a JSON Pointer. The pair can be placed directly in a SARIF region. A SHACL validation result returns the IRI or the blank node of the focus node, so the position index kept at ingest maps it back to the position in the original file.
 
-## 11. 性能と資源
+## 11. Performance and resources
 
-入力はストリーミングで読み、ファイル全体をバッファやDOMに載せない。ファイル全体を一度に読み込む実装は、GB級の入力でメモリ不足により異常終了しやすいためである。取り込んだグラフがメモリを使うことは許容し、メモリ使用量を入力サイズから独立させることは要件にしない。目標は、1GBのSBOMを数分以内に処理することとする。
+Read input as a stream. Do not put the whole file in a buffer or a DOM. An implementation that reads the whole file at once tends to exit abnormally from lack of memory on a GB-scale input. The ingested graph may use memory. Making memory use independent of the input size is not a requirement. The target is to process a 1 GB SBOM within a few minutes.
 
-- **グラフの格納**：グラフの格納先はSHACLエンジンの選定と合わせて決める（open-questions B5・B13）。
-- **一時ファイル**：ディスクに置く場合は、異常終了時にも一時ファイルが残らないようにする。
-- **キャッシュ**：取り込み済みのグラフは`$XDG_CACHE_HOME`に置いて再利用できる。キーは入力の内容ハッシュ（複数ファイルならマニフェスト全体のハッシュ）、ツールの版、格納形式の版の組とする。キャッシュは作成したマシンの上だけで使う。
+- Graph storage. Choose the graph store together with the choice of SHACL engine (open-questions B5 and B13).
+- Temporary files. When data is placed on disk, a temporary file must not remain after an abnormal exit.
+- Cache. An ingested graph may be stored under `$XDG_CACHE_HOME` and reused. The key is the triple of a hash of the input contents (for several files, a hash of the whole manifest), the tool version, and the store-format version. Use a cache only on the machine that created it.
 
-## 12. 運用と配布
+## 12. Operation and distribution
 
-対応環境はLinuxのx86_64のみとする。WSL2もLinuxとして扱う。
+The supported environment is Linux x86_64 only. Treat WSL2 as Linux.
 
-| 項目 | 決定 |
+| Item | Decision |
 | --- | --- |
-| 提供形態 | CLI＋ライブラリ（CLIはライブラリの薄いラッパー） |
-| 設定 | リポジトリに置くTOMLのプロジェクト設定。CLI引数で上書きできる |
-| 配布 | Linux x86_64（glibc）のバイナリ（GitHub Releases）、cargo install、コンテナイメージ（musl の静的バイナリは利用者の判断で要件から外した。open-questions B22） |
-| crates.ioへの公開 | 初期は`bomsmith-model`・`bomsmith-fmt-*`・CLIのみ。その他は`publish = false` |
-| ライセンス | MIT |
-| 依存 | Cライブラリへの依存は可。任意の機能はfeatureで切り離す |
+| What is shipped | A CLI and a library. The CLI is a thin wrapper over the library. |
+| Configuration | TOML project configuration kept in the repository. A CLI argument can override it. |
+| Distribution | A Linux x86_64 (glibc) binary (GitHub Releases), cargo install, and a container image. A musl static binary was dropped from the requirements by the user's decision (open-questions B22). |
+| Publication on crates.io | At first, only `bomsmith-model`, `bomsmith-fmt-*`, and the CLI. The others have `publish = false`. |
+| License | MIT |
+| Dependencies | A dependency on a C library is allowed. An optional function is split off by a feature. |
 
-## 13. 品質保証
+## 13. Quality assurance
 
-正しさは、次の3つの基準で保証する。
+Correctness is assured by the following three criteria.
 
-- **公式サンプルでの往復変換**：合格基準は「宣言したロス以外に差分がない」こと。ロスのパターン目録をテストの期待値として使い、変換仕様とテストを一元管理する。
-- **既存ツールとの差分**：tools-java、cyclonedx-cli、spdx3-validate、pyshaclの結果と突き合わせる。
-- **Yoctoの実データ**：実際のイメージSBOMを回帰テストに使う。
+- Round trip on official samples. The pass condition is that there is no difference other than a declared loss. Use the loss-pattern catalog as the test expectation, so the conversion specification and the tests are managed in one place.
+- Difference from existing tools. Compare results with tools-java, cyclonedx-cli, spdx3-validate, and pyshacl.
+- Real Yocto data. Use a real image SBOM as a regression test.
 
-GB級の合成データによるベンチマークと、処理時間・ピークメモリの計測をCIに入れることを推奨する（open-questions B7）。ピークメモリは上限の要件ではなく、退行を見つけるための記録とする。
+Putting a benchmark on GB-scale synthetic data, and a measurement of processing time and peak memory, into CI is recommended (open-questions B7). Peak memory is a record used to find a regression. It is not a maximum-memory requirement.
