@@ -137,18 +137,16 @@
       "type": "Annotation",
       "spdxId": "https://example.org/spdx/full#SPDXRef-Annotation-61828d2671655271",
       "annotationType": "other",
-      "creationInfo": {
-        "type": "CreationInfo",
-        "created": "2026-02-01T00:00:00Z",
-        "createdBy": [
-          "https://example.org/spdx/full#SPDXRef-Actor-SoftwareAgent-6425c766"
-        ],
-        "createdUsing": [
-          "https://example.org/spdx/full#SPDXRef-Actor-Tool-6425c766"
-        ],
-        "specVersion": "3.0.1"
-      },
+      "creationInfo": "_:creationinfo-d5c6b17abe0e6b51",
       "statement": "MARK-pkg-annotation",
+      "subject": "https://example.org/spdx/full#SPDXRef-Pkg"
+    },
+    {
+      "type": "Annotation",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Annotation-6ce4bdf4a50b6320",
+      "annotationType": "other",
+      "creationInfo": "_:creationinfo-d5c6b17abe0e6b51",
+      "statement": "MARK-pkg-annotation-second",
       "subject": "https://example.org/spdx/full#SPDXRef-Pkg"
     },
     {
@@ -219,6 +217,7 @@
         "https://example.org/spdx/full#SPDXRef-Actor-Tool-bfe3b9af",
         "https://example.org/spdx/full#SPDXRef-Annotation-2301998ad8682b80",
         "https://example.org/spdx/full#SPDXRef-Annotation-61828d2671655271",
+        "https://example.org/spdx/full#SPDXRef-Annotation-6ce4bdf4a50b6320",
         "https://example.org/spdx/full#SPDXRef-Annotation-b024dfe916a85c02",
         "https://example.org/spdx/full#SPDXRef-Annotation-c785cae98dc12c5c",
         "https://example.org/spdx/full#SPDXRef-Annotation-f833bd2560637691",
@@ -236,6 +235,7 @@
         "https://example.org/spdx/full#SPDXRef-Relationship-3c8eca6ed2291a54",
         "https://example.org/spdx/full#SPDXRef-Relationship-4c8338e97272f669",
         "https://example.org/spdx/full#SPDXRef-Relationship-6b514de83b2c44cf",
+        "https://example.org/spdx/full#SPDXRef-Relationship-70579427c54a6453",
         "https://example.org/spdx/full#SPDXRef-Relationship-7b1ac0fc77874ec1",
         "https://example.org/spdx/full#SPDXRef-Relationship-859801e112afa4e9",
         "https://example.org/spdx/full#SPDXRef-Relationship-a216605d75207c0f",
@@ -485,6 +485,16 @@
     },
     {
       "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-70579427c54a6453",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/other#SPDXRef-Recipe",
+      "relationshipType": "generates",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-File"
+      ]
+    },
+    {
+      "type": "Relationship",
       "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-7b1ac0fc77874ec1",
       "creationInfo": "_:creationinfo",
       "from": "https://example.org/spdx/full#SPDXRef-File",
@@ -616,6 +626,18 @@
       ],
       "createdUsing": [
         "https://example.org/spdx/full#SPDXRef-Actor-Tool-bfe3b9af"
+      ],
+      "specVersion": "3.0.1"
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo-d5c6b17abe0e6b51",
+      "created": "2026-02-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/spdx/full#SPDXRef-Actor-SoftwareAgent-6425c766"
+      ],
+      "createdUsing": [
+        "https://example.org/spdx/full#SPDXRef-Actor-Tool-6425c766"
       ],
       "specVersion": "3.0.1"
     }

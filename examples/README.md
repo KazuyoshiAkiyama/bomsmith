@@ -23,8 +23,8 @@ The bomsmith project wrote every input. No input comes from a third party. The f
 | [`demo`](demo/) | `tests/regression/inline/crates_bomsmith-fmt-spdx2_tests_spdx2__top__L11.spdx2.json` | 25 | 2 | `files-analyzed` 1, `no-assertion` 1 |
 | [`cli-convert`](cli-convert/) | `tests/regression/inline/crates_bomsmith_tests_cli__convert_cyclonedx__L258.spdx2.json` | 8 | 1 | `no-assertion` 1 |
 | [`cli-policy`](cli-policy/) | `tests/regression/inline/crates_bomsmith_tests_cli__convert_with_policy__L156.spdx2.json` | 8 | 2 | `files-analyzed` 1, `no-assertion` 1 |
-| [`lossy`](lossy/) | `tests/convert/lossy.spdx.json` | 19 | 35 | `actor` 3, `deprecated-field` 2, `external-ref-type` 2, `file-content-type` 1, `files-analyzed` 1, `license-comments` 3, `license-info-from-files` 1, `license-info-joined` 1, `no-assertion` 4, `notice-text` 1, `relationship-type` 2, `snippet-range` 2, `unknown-value` 5, `unmapped-field` 1, `unread-input` 2, `unresolved-reference` 4 |
-| [`full`](full/) | `tests/convert/full.spdx.json` | 45 | 7 | `deprecated-field` 1, `license-comments` 3, `license-info-from-files` 1, `license-info-joined` 1, `notice-text` 1 |
+| [`lossy`](lossy/) | `tests/convert/lossy.spdx.json` | 21 | 35 | `actor` 3, `deprecated-field` 2, `external-ref-type` 2, `file-content-type` 1, `files-analyzed` 1, `license-comments` 3, `license-info-from-files` 1, `license-info-joined` 1, `no-assertion` 4, `notice-text` 1, `relationship-type` 2, `snippet-range` 3, `unknown-value` 5, `unread-input` 2, `unresolved-reference` 4 |
+| [`full`](full/) | `tests/convert/full.spdx.json` | 47 | 7 | `deprecated-field` 1, `license-comments` 3, `license-info-from-files` 1, `license-info-joined` 1, `notice-text` 1 |
 
 ## How to regenerate
 

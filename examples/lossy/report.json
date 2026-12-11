@@ -25,14 +25,6 @@
       "detail": "Robot: x"
     },
     {
-      "pattern": "spdx2-to-spdx3/unmapped-field",
-      "location": {
-        "kind": "document",
-        "field": "creationInfo/licenseListVersion"
-      },
-      "detail": ""
-    },
-    {
       "pattern": "spdx2-to-spdx3/no-assertion",
       "location": {
         "kind": "package",
@@ -174,7 +166,7 @@
         "id": "SPDXRef-F1",
         "field": "fileTypes"
       },
-      "detail": "application/octet-stream"
+      "detail": "BINARY"
     },
     {
       "pattern": "spdx2-to-spdx3/no-assertion",
@@ -258,6 +250,15 @@
       "detail": "byte 0-5"
     },
     {
+      "pattern": "spdx2-to-spdx3/snippet-range",
+      "location": {
+        "kind": "snippet",
+        "id": "SPDXRef-S4",
+        "field": "ranges"
+      },
+      "detail": "line 4-6"
+    },
+    {
       "pattern": "spdx2-to-spdx3/relationship-type",
       "location": {
         "kind": "relationship",
@@ -293,7 +294,7 @@
         "kind": "input-path",
         "path": "/extraTopLevel"
       },
-      "detail": "extraTopLevel"
+      "detail": "1"
     },
     {
       "pattern": "spdx2-to-spdx3/deprecated-field",
@@ -301,7 +302,7 @@
         "kind": "input-path",
         "path": "/files/0/artifactOfs"
       },
-      "detail": "artifactOfs"
+      "detail": "[{\"name\":\"proj\"}]"
     },
     {
       "pattern": "spdx2-to-spdx3/unread-input",
@@ -309,7 +310,7 @@
         "kind": "input-path",
         "path": "/packages/0/packageExtra"
       },
-      "detail": "packageExtra"
+      "detail": "\"x\""
     }
   ],
   "synthesized": [
@@ -449,6 +450,19 @@
       ]
     },
     {
+      "node": "_:range-531ae4d115804bad",
+      "type": [
+        "PositiveIntegerRange"
+      ],
+      "from": [
+        {
+          "kind": "snippet",
+          "id": "SPDXRef-S4",
+          "field": "ranges"
+        }
+      ]
+    },
+    {
       "node": "_:range-fbf77455e8526736",
       "type": [
         "PositiveIntegerRange"
@@ -504,6 +518,10 @@
         "simplelicensing_LicenseExpression"
       ],
       "from": [
+        {
+          "kind": "document",
+          "field": "creationInfo/licenseListVersion"
+        },
         {
           "kind": "file",
           "id": "SPDXRef-F1",
@@ -574,6 +592,19 @@
           "relatedSpdxElement": "DocumentRef-ext:SPDXRef-Z",
           "relationshipType": "DEPENDS_ON",
           "spdxElementId": "SPDXRef-P2"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/spdx/lossy#SPDXRef-Relationship-d16157ed037e016b",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "snippet",
+          "id": "SPDXRef-S4",
+          "field": "snippetFromFile"
         }
       ]
     },

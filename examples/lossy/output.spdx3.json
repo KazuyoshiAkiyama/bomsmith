@@ -43,11 +43,13 @@
         "https://example.org/spdx/lossy#SPDXRef-Relationship-2c3db53f3b0976f4",
         "https://example.org/spdx/lossy#SPDXRef-Relationship-97118129d4436067",
         "https://example.org/spdx/lossy#SPDXRef-Relationship-bd4dd2f6e4c45339",
+        "https://example.org/spdx/lossy#SPDXRef-Relationship-d16157ed037e016b",
         "https://example.org/spdx/lossy#SPDXRef-Relationship-d1615aed037e0684",
         "https://example.org/spdx/lossy#SPDXRef-Relationship-d1615ced037e09ea",
         "https://example.org/spdx/lossy#SPDXRef-S1",
         "https://example.org/spdx/lossy#SPDXRef-S2",
         "https://example.org/spdx/lossy#SPDXRef-S3",
+        "https://example.org/spdx/lossy#SPDXRef-S4",
         "https://example.org/spdx/lossy#sbom"
       ],
       "import": [
@@ -191,6 +193,16 @@
     },
     {
       "type": "Relationship",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-Relationship-d16157ed037e016b",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/lossy#SPDXRef-F1",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/lossy#SPDXRef-S4"
+      ]
+    },
+    {
+      "type": "Relationship",
       "spdxId": "https://example.org/spdx/lossy#SPDXRef-Relationship-d1615aed037e0684",
       "creationInfo": "_:creationinfo",
       "from": "https://example.org/spdx/lossy#SPDXRef-F1",
@@ -229,6 +241,17 @@
       "type": "software_Snippet",
       "spdxId": "https://example.org/spdx/lossy#SPDXRef-S3",
       "creationInfo": "_:creationinfo",
+      "software_snippetFromFile": "https://example.org/spdx/lossy#SPDXRef-F1"
+    },
+    {
+      "type": "software_Snippet",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-S4",
+      "creationInfo": "_:creationinfo",
+      "software_lineRange": {
+        "type": "PositiveIntegerRange",
+        "beginIntegerRange": 1,
+        "endIntegerRange": 3
+      },
       "software_snippetFromFile": "https://example.org/spdx/lossy#SPDXRef-F1"
     },
     {
