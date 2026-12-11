@@ -47,7 +47,7 @@ partial def unreadKeys (path : String) (raw written : JV) : List (String × Stri
     let p := path ++ "/" ++ pointerEscape k
     match Obj.get? ws k with
     | some wv => unreadKeys p rv wv
-    | none => [(p, k)]
+    | none => match rv with | .arr [] => [] | _ => [(p, k)]
   | .arr rs, .arr ws => (rs.zip ws).zipIdx.flatMap fun ((r, w), i) =>
     unreadKeys (path ++ "/" ++ toString i) r w
   | _, _ => []
