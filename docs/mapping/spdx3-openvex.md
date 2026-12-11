@@ -1,25 +1,25 @@
-# SPDX 3.0.1 ⇔ OpenVEX 0.2.0 のマッピング
+# Mapping between SPDX 3.0.1 and OpenVEX 0.2.0
 
-OpenVEX は VEX の文（statement）だけを持つ形式で、SBOM ではない。bomsmith は OpenVEX を読んで SPDX 3 の Security プロファイルの要素（脆弱性と VEX の関係）にし、SPDX 3 のグラフ（SPDX 2.3・CycloneDX から読んだものを含む）の VEX の関係を OpenVEX に書く（ADR 0007）。
+OpenVEX holds only VEX statements. It is not an SBOM. bomsmith reads OpenVEX into elements of the SPDX 3 Security profile (a vulnerability and VEX relationships). It writes the VEX relationships of an SPDX 3 graph, including a graph read from SPDX 2.3 or from CycloneDX, out as OpenVEX (ADR 0007).
 
-参照した原典：OpenVEX Specification v0.2.0（https://github.com/openvex/spec の `OPENVEX-SPEC.md`、コミット `93139bd`、2026-10-30）と同じリポジトリの JSON Schema（`openvex_json_schema.json`、同梱）。SPDX 3.0.1 の Security プロファイル（https://spdx.github.io/spdx-spec/v3.0.1/model/Security/）。VEX の最小要件は CISA の Minimum Requirements for VEX（2023-04）。
+Sources. OpenVEX Specification v0.2.0 (`OPENVEX-SPEC.md` in https://github.com/openvex/spec, commit `93139bd`, 2026-10-30) and the JSON Schema in the same repository (`openvex_json_schema.json`, shipped in this tree). The SPDX 3.0.1 Security profile (https://spdx.github.io/spdx-spec/v3.0.1/model/Security/). The minimum requirements for VEX are CISA's Minimum Requirements for VEX (2023-04).
 
-## 1. 文書
+## 1. Document
 
 | OpenVEX | SPDX 3.0.1 |
 | --- | --- |
-| 文書 | `SpdxDocument`（spdxId は `@id`）。`rootElement` は VEX の関係（文）、`element` は作った要素すべて |
-| `@id` | 文書の IRI。bomsmith が作る IRI（脆弱性・部品・文・作成者）はこの下に置く（`<@id>#statement-<番号>` など）。IRI でなければ誤り `openvex/missing-field` にし、ファイル名のハッシュから作る |
-| `author` | `CreationInfo.createdBy` の `Agent`（`名前 <メール>` ならメールを `externalIdentifier` の email に） |
-| `timestamp` | `CreationInfo.created`（UTC・秒までに直す） |
-| `tooling` | `CreationInfo.createdUsing` の `Tool` |
-| `role`・`last_updated`・`version` | 文書の拡張項目 `bomsmith:openvex:role` など（SPDX 3 に場所が無い。書き戻す） |
+| Document | `SpdxDocument` (the spdxId is `@id`). `rootElement` holds the VEX relationships, which are the statements. `element` holds every element that was created. |
+| `@id` | The document IRI. IRIs that bomsmith creates, for a vulnerability, a component, a statement, or an author, are placed under it, for example `<@id>#statement-<number>`. If the value is not an IRI, the error is `openvex/missing-field`, and the IRI is built from a hash of the file name. |
+| `author` | An `Agent` in `CreationInfo.createdBy`. When the value is `name <email>`, the email goes in an `externalIdentifier` of type email. |
+| `timestamp` | `CreationInfo.created`, normalized to UTC and to the second. |
+| `tooling` | A `Tool` in `CreationInfo.createdUsing`. |
+| `role`, `last_updated`, and `version` | Document extension properties such as `bomsmith:openvex:role`. SPDX 3 has no place for them. They are written back. |
 
-## 2. 文
+## 2. Statement
 
-1つの文を1つの VEX の関係にする。
+One statement becomes one VEX relationship.
 
-| OpenVEX の `status` | SPDX 3.0.1 の型 | `relationshipType` |
+| OpenVEX `status` | SPDX 3.0.1 type | `relationshipType` |
 | --- | --- | --- |
 | `not_affected` | `security_VexNotAffectedVulnAssessmentRelationship` | `doesNotAffect` |
 | `affected` | `security_VexAffectedVulnAssessmentRelationship` | `affects` |
@@ -28,19 +28,19 @@ OpenVEX は VEX の文（statement）だけを持つ形式で、SBOM ではな�
 
 | OpenVEX | SPDX 3.0.1 |
 | --- | --- |
-| `@id` | 関係の spdxId（無ければ `<文書>#statement-<番号>`） |
-| `vulnerability` | `from` の `security_Vulnerability`（下記） |
-| `products` | `to`（下記） |
-| `products[].subcomponents` | `security_assessedElement`。SPDX 3 は関係ごとに1つなので、部品が複数あれば部品ごとに関係を分ける（`<文の IRI>-<番号>`） |
-| `timestamp`・`last_updated` | `security_publishedTime`・`security_modifiedTime`（UTC・秒まで） |
+| `@id` | The relationship spdxId. If it is absent, `<document>#statement-<number>`. |
+| `vulnerability` | `from`, a `security_Vulnerability` (see below). |
+| `products` | `to` (see below). |
+| `products[].subcomponents` | `security_assessedElement`. SPDX 3 allows one per relationship, so several components split the relationship, one per component (`<statement IRI>-<number>`). |
+| `timestamp` and `last_updated` | `security_publishedTime` and `security_modifiedTime` (UTC, to the second). |
 | `version` | `security_vexVersion` |
 | `status_notes` | `security_statusNotes` |
-| `justification` | `security_justificationType`（下表。5つとも一対一） |
+| `justification` | `security_justificationType` (the table below). All five values are one-to-one. |
 | `impact_statement` | `security_impactStatement` |
-| `action_statement`・`action_statement_timestamp` | `security_actionStatement`・`security_actionStatementTime` |
-| `supplier` | `suppliedBy` の `Agent` |
+| `action_statement` and `action_statement_timestamp` | `security_actionStatement` and `security_actionStatementTime` |
+| `supplier` | An `Agent` in `suppliedBy`. |
 
-| OpenVEX の `justification` | SPDX 3.0.1 の `VexJustificationType` |
+| OpenVEX `justification` | SPDX 3.0.1 `VexJustificationType` |
 | --- | --- |
 | `component_not_present` | `componentNotPresent` |
 | `vulnerable_code_not_present` | `vulnerableCodeNotPresent` |
@@ -48,52 +48,52 @@ OpenVEX は VEX の文（statement）だけを持つ形式で、SBOM ではな�
 | `vulnerable_code_cannot_be_controlled_by_adversary` | `vulnerableCodeCannotBeControlledByAdversary` |
 | `inline_mitigations_already_exist` | `inlineMitigationsAlreadyExist` |
 
-文の製品を文書から受け継ぐ書き方（OpenVEX の Inheritance、in-toto などの包む文書の主題）は読まない。製品の無い文は誤り `openvex/missing-field` にして読まない。
+OpenVEX Inheritance, where a statement takes its products from the document (the subject of a wrapping document such as in-toto), is not read. A statement with no products is the error `openvex/missing-field` and is not read.
 
-## 3. 脆弱性
+## 3. Vulnerability
 
 | OpenVEX | SPDX 3.0.1 |
 | --- | --- |
-| `vulnerability.@id` | 脆弱性の spdxId（無ければ `<文書>#vulnerability-<名前のハッシュ>`。同じ名前は文書の中で1つの要素） |
-| `name` | `name` と、`externalIdentifier`（CVE の形なら `cve`、それ以外は `securityOther`） |
+| `vulnerability.@id` | The vulnerability spdxId. If it is absent, `<document>#vulnerability-<hash of the name>`. The same name is one element inside the document. |
+| `name` | `name`, and an `externalIdentifier` (`cve` when the name has CVE form, otherwise `securityOther`). |
 | `description` | `description` |
-| `aliases` | `externalIdentifier`（同じく `cve` か `securityOther`） |
+| `aliases` | `externalIdentifier`, again `cve` or `securityOther`. |
 
-## 4. 製品と部品
+## 4. Product and component
 
 | OpenVEX | SPDX 3.0.1 |
 | --- | --- |
-| 識別子・ハッシュを持つもの、`@id` が purl のもの | `software_Package`。spdxId は `@id`（purl でない IRI のとき）、そうでなければ `<文書>#component-<内容のハッシュ>` |
-| `identifiers.purl`（または purl の `@id`） | `software_packageUrl` |
-| `identifiers.cpe23`・`cpe22` | `externalIdentifier` の `cpe23`・`cpe22` |
-| `hashes` | `verifiedUsing` の `Hash`（`sha-256`→`sha256` など）。`blake2s-256` は SPDX 3 に無いので警告 `openvex/unsupported-hash` にし、拡張項目に残す |
-| `@id` だけ（purl でない IRI） | 他の文書の要素への参照：その IRI をそのまま `to` などに使い、文書の `import` の `ExternalMap` で宣言する。SBOM と merge すると、同じ IRI の要素に VEX が付く |
+| A value that has an identifier or a hash, or whose `@id` is a purl | `software_Package`. The spdxId is `@id` when that `@id` is an IRI and not a purl. Otherwise it is `<document>#component-<hash of the contents>`. |
+| `identifiers.purl`, or an `@id` that is a purl | `software_packageUrl` |
+| `identifiers.cpe23` and `cpe22` | `externalIdentifier` of type `cpe23` or `cpe22`. |
+| `hashes` | A `Hash` in `verifiedUsing` (`sha-256` becomes `sha256`, and the same for the other algorithms). `blake2s-256` is not in SPDX 3, so it is the warning `openvex/unsupported-hash` and is kept in an extension property. |
+| `@id` only, an IRI that is not a purl | A reference to an element in another document. That IRI is used as-is for `to` and for the other ends, and it is declared in the document `import` as an `ExternalMap`. After a merge with an SBOM, the VEX attaches to the element with the same IRI. |
 
-## 5. SPDX 3.0.1 → OpenVEX
+## 5. SPDX 3.0.1 to OpenVEX
 
-上の対応を逆にたどる。加えて次を決める。
+Follow the correspondence above in reverse. Also apply the following.
 
-- 書くのは4つの VEX の関係だけ。パッケージやファイルなど VEX でない要素は書かず、ロスにもしない（OpenVEX は SBOM ではない）。VEX の関係が1つも無ければ、OpenVEX は文を1つ以上要求するので、変換は誤りで終わる。
-- 文書の `@id` は `SpdxDocument` の IRI（無ければ文の IRI から作った決定的な `urn:uuid:`）。`author` は作成者（`名前 <メール>`）、無ければ `NOASSERTION`。`version` は拡張項目、無ければ 1。
-- 製品の `@id` は purl があれば purl、無ければ要素の IRI。`identifiers` に purl・cpe23・cpe22（各1つ）、`hashes` に対応するハッシュ。`security_assessedElement` は各製品の `subcomponents` にする。
-- 脆弱性の `name` は `name`、無ければ cve の識別子、無ければ最初の識別子。他の `cve`・`securityOther` の識別子は `aliases`。
-- 文は IRI の順に並べる（出力は決定的）。
-- ロス（`spdx3-to-openvex/unsupported`。OpenVEX の JSON Schema が他のフィールドを許さないので、選べるのは drop か fail だけ）：VEX でない評価（CVSS v2・v3・v4、EPSS、SSVC、悪用カタログ）、VEX の文が無い脆弱性（状態が無い。CycloneDX の `analysis` の無い脆弱性など）、`security_withdrawnTime`、`security_impactStatementTime`、整数でない `security_vexVersion`、OpenVEX に無い理由。
+- Write only the four VEX relationships. An element that is not a VEX relationship, such as a package or a file, is not written, and it is not recorded as a loss. OpenVEX is not an SBOM. If there is no VEX relationship, conversion ends in an error, because OpenVEX requires one or more statements.
+- The document `@id` is the IRI of the `SpdxDocument`. If that IRI is absent, use a deterministic `urn:uuid:` built from the statement IRIs. `author` is the creator, written as `name <email>`. If there is no creator, use `NOASSERTION`. `version` is the extension property, or 1 when that property is absent.
+- A product `@id` is the purl when there is one, and otherwise the element IRI. `identifiers` holds one purl, one cpe23, and one cpe22. `hashes` holds the hashes that have a correspondence. Each `security_assessedElement` becomes `subcomponents` of that product.
+- A vulnerability `name` is `name`, otherwise the cve identifier, otherwise the first identifier. The other `cve` and `securityOther` identifiers become `aliases`.
+- Sort the statements by IRI. The output is deterministic.
+- Losses, code `spdx3-to-openvex/unsupported`. The OpenVEX JSON Schema allows no extra fields, so the only choices are drop or fail. The losses are an assessment that is not VEX (CVSS v2, v3, and v4, EPSS, SSVC, and the exploit catalog), a vulnerability with no VEX statement (no status, for example a CycloneDX vulnerability with no `analysis`), `security_withdrawnTime`, `security_impactStatementTime`, a `security_vexVersion` that is not an integer, and a justification that OpenVEX does not have.
 
-## 6. 検査
+## 6. Checks
 
-読み込みでは、OpenVEX の JSON Schema（文ごとと、文以外の文書のフィールド）で検査し（`openvex/schema`）、加えて次を報告する。
+On read, check against the OpenVEX JSON Schema, per statement and for the document fields other than the statements (`openvex/schema`). Also report the following.
 
-| コード | 内容 |
+| Code | Meaning |
 | --- | --- |
-| `openvex/not-affected-reason` | `not_affected` の文に `justification` も `impact_statement` も無い（誤り。OpenVEX と CISA の最小要件で必須） |
-| `openvex/affected-action` | `affected` の文に `action_statement` が無い（誤り。同） |
-| `openvex/missing-field` | 文書の `@id`、文の `status`・製品、脆弱性の `name`、部品の `@id`・`identifiers` が無い |
-| `openvex/invalid-value` | `status`・`justification` が OpenVEX の値でない |
-| `openvex/invalid-iri` | 部品の `@id` が IRI でない（識別子から IRI を作る） |
-| `openvex/unsupported-hash` | SPDX 3 に無いハッシュ（`blake2s-256`） |
-| `openvex/syntax` | JSON の構文誤り |
+| `openvex/not-affected-reason` | A `not_affected` statement has neither `justification` nor `impact_statement`. This is an error. OpenVEX and the CISA minimum requirements require one of them. |
+| `openvex/affected-action` | An `affected` statement has no `action_statement`. This is an error. The same requirements apply. |
+| `openvex/missing-field` | The document has no `@id`, a statement has no `status` or no product, a vulnerability has no `name`, or a component has no `@id` and no `identifiers`. |
+| `openvex/invalid-value` | `status` or `justification` is not an OpenVEX value. |
+| `openvex/invalid-iri` | A component `@id` is not an IRI. An IRI is built from the identifiers. |
+| `openvex/unsupported-hash` | A hash that SPDX 3 does not have (`blake2s-256`). |
+| `openvex/syntax` | The JSON is not syntactically valid. |
 
-## 7. 確認
+## 7. What was checked
 
-- AGL Vimba 22.0.1 の SPDX 3（Yocto の VEX を持つ）を OpenVEX にすると 391 文（fixed 285、not_affected 105、affected 1）になり、OpenVEX の JSON Schema に合う。同じ SBOM の CycloneDX（カーネルモジュールを除く 5,631 部品）を Grype 0.121.0 にかけると、OpenVEX を `--vex` で渡したときに 8,488 件のうち 4,254 件が抑止された（fixed 3,208、not_affected 1,046）。Yocto のバイナリパッケージはレシピと同じ purl を持つので、レシピに付いた VEX がバイナリパッケージの検出に当たる（2026-11-03）。
+AGL Vimba 22.0.1 SPDX 3, which carries Yocto's VEX, becomes 391 OpenVEX statements (fixed 285, not_affected 105, affected 1), and the result matches the OpenVEX JSON Schema. The CycloneDX of the same SBOM (5,631 components, excluding kernel modules) was scanned with Grype 0.121.0. Passing that OpenVEX as `--vex` suppressed 4,254 of 8,488 findings (fixed 3,208, not_affected 1,046). A Yocto binary package has the same purl as its recipe, so a VEX attached to the recipe matches a finding on the binary package (2026-11-03).
