@@ -349,6 +349,90 @@ def run (n seed : Nat) : IO UInt32 := do
 
 end TvFuzz
 
+namespace ConvertCmd
+
+open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Stage1
+open Bomsmith.Spdx2To3 (Report ReportLoss jsonReaderLosses tvReaderLosses registries noInfoRules
+  lossPatterns ruleFor? relationshipRow shortName)
+
+/-- The document and the losses of the reader boundary. -/
+def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss)) := do
+  let text ← IO.FS.readFile path
+  if tv then
+    let (d, warnings) := Bomsmith.Spdx2.TagValue.readText text
+    return .ok (d, tvReaderLosses text warnings)
+  else
+    return Lean.Json.parse text >>= ofLean >>= fun raw =>
+      (Doc.read raw).map fun d => (d, jsonReaderLosses raw d)
+
+/-- The SPDX 3 JSON-LD of the conversion; it is not written yet. -/
+def writeOutput (_ctxPath _outPath : String) (_graph : Bomsmith.Rdf.Graph) : IO Unit := pure ()
+
+/-- `oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE]` (P1 E3). -/
+def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (nt : Option String) :
+    IO UInt32 := do
+  match ← load tv inPath with
+  | .error e => IO.eprintln s!"{inPath}: {e}"; return 2
+  | .ok (d, reader) =>
+    let graph := (toSpdx3 d).graph
+    writeOutput ctxPath outPath graph
+    IO.FS.writeFile reportPath ((Report.build d reader).toJson.pretty ++ "\n")
+    if let some f := nt then IO.FS.writeFile f (Bomsmith.Rdf.NTriples.renderSorted graph)
+    return 0
+
+def lossesText (losses : List String) : String :=
+  if losses.isEmpty then "-" else ",".intercalate losses
+
+/-- `oracle rules`: the field tables, the fields that carry no information, and the loss patterns, as TSV. -/
+def rules : IO UInt32 := do
+  for (owner, rs) in registries do
+    for r in rs do
+      IO.println s!"field\t{owner}\t{r.key}\t{r.target}\t{lossesText r.losses}"
+  IO.println s!"field\trelationship\t*\t{relationshipRow.1}\t{lossesText relationshipRow.2}"
+  for r in noInfoRules do
+    IO.println s!"noinfo\t{r.owner}\t{r.key}\t{r.condition}\t{r.reason}"
+  for (n, m) in lossPatterns do
+    IO.println s!"pattern\tspdx2-to-spdx3/{n}\t{m}"
+  return 0
+
+/-- `oracle convert-fuzz N SEED`: N random documents. Fails when a rule forgets a
+field (`unmapped-field`), when a loss has a pattern that is not in `lossPatterns` or that
+its table row does not list, or when a triple has a predicate the conversion does not know. -/
+def fuzz (n seed : Nat) : IO UInt32 := do
+  IO.setRandSeed seed
+  let known := lossPatterns.map (·.1)
+  let predicates : Std.HashSet String := Std.HashSet.ofList
+    (Bomsmith.Spdx2To3.Terms.P.all ++ [Bomsmith.Spdx2To3.Terms.P.seeAlso, Bomsmith.Rdf.rdfType])
+  let mut unmapped := 0
+  let mut unlisted := 0
+  let mut badPredicate := 0
+  let mut losses := 0
+  for k in [0:n] do
+    let d ← TvFuzz.doc
+    for i in items d do
+      let e := Bomsmith.Stage1.rule d i
+      for l in e.losses do
+        losses := losses + 1
+        let name := shortName l.pattern
+        let declared := match i.loc with
+          | .relationship _ => relationshipRow.2
+          | loc => ((ruleFor? loc).map fun (r : Bomsmith.Spdx2To3.FieldRule) => r.losses).getD []
+        if name == "unmapped-field" then
+          unless i.loc == .document "creationInfo/licenseListVersion" do
+            unmapped := unmapped + 1
+            if unmapped ≤ 3 then IO.println s!"document {k}: unmapped-field at {repr i.loc}"
+        else if l.pattern != "spdx2-to-spdx3/" ++ name || !known.contains name || !declared.contains name then
+          unlisted := unlisted + 1
+          if unlisted ≤ 3 then IO.println s!"document {k}: loss {l.pattern} at {repr i.loc} is not listed by its row"
+      for t in e.triples do
+        unless predicates.contains t.predicate do
+          badPredicate := badPredicate + 1
+          if badPredicate ≤ 3 then IO.println s!"document {k}: unknown predicate {t.predicate} at {repr i.loc}"
+  IO.println s!"{n} documents, {losses} losses, unmapped-field {unmapped}, unlisted {unlisted}, unknown predicates {badPredicate}"
+  return if unmapped + unlisted + badPredicate == 0 then 0 else 1
+
+end ConvertCmd
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["decode", path] => decodeCmd path
@@ -365,4 +449,13 @@ def main (args : List String) : IO UInt32 := do
   | "spdx2-tv" :: "tv" :: paths => spdx2TvCmd true paths
   | ["spdx2-convert", f, t, path] => spdx2ConvertCmd (f == "tv") (t == "tv") path
   | ["spdx2-tv-fuzz", n, seed] => TvFuzz.run n.toNat! seed.toNat!
+  | ["rules"] => ConvertCmd.rules
+  | ["convert-fuzz", n, seed] => ConvertCmd.fuzz n.toNat! seed.toNat!
+  | "convert" :: fmt :: ctx :: input :: out :: report :: rest =>
+    match fmt, rest with
+    | "json", [] => ConvertCmd.convert false ctx input out report none
+    | "tv", [] => ConvertCmd.convert true ctx input out report none
+    | "json", ["--nt", f] => ConvertCmd.convert false ctx input out report (some f)
+    | "tv", ["--nt", f] => ConvertCmd.convert true ctx input out report (some f)
+    | _, _ => IO.eprintln "usage: oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE]"; return 2
   | _ => IO.eprintln "usage: oracle decode|project FILE.nt"; return 2

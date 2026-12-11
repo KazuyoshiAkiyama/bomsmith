@@ -91,6 +91,11 @@ def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
            then [link (.iri c.sbomIri) P.rootElement to] else []) } ++
       (if r.relationshipType == "PATCH_APPLIED" then LossKind.relationshipType.emit loc "PATCH_APPLIED" else {})
 
+/-- The row of the relationship table of `oracle tables`: its target and the losses it can declare. -/
+def relationshipRow : String × List String :=
+  ("Relationship or LifecycleScopedRelationship, by the relationship table",
+   [LossKind.relationshipType.name, LossKind.unresolvedReference.name])
+
 /-- What the table row of a field makes of it. -/
 def fieldRule (d : Doc) (i : Item) : Emit :=
   let c := Ctx.ofDoc d
@@ -172,6 +177,9 @@ namespace Bomsmith.Spdx2To3
 /-- Every loss a table row names is a pattern of `lossPatterns`. -/
 theorem rule_losses_known :
     ∀ p ∈ registries, ∀ r ∈ p.2, ∀ n ∈ r.losses, n ∈ lossPatterns.map (·.1) := by
+  decide +kernel
+
+theorem relationship_losses_known : ∀ n ∈ relationshipRow.2, n ∈ lossPatterns.map (·.1) := by
   decide +kernel
 
 /-- A key has one row in its table. -/
