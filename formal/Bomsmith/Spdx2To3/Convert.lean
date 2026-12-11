@@ -140,7 +140,7 @@ context (a package's `checksums` go to its file when it has a
 def rule (d : Doc) (i : Item) : Emit :=
   let e := fieldRule d i
   if e.triples.isEmpty && e.losses.isEmpty && !noInformation i then
-    { losses := [LossKind.unmappedField.at i.loc] }
+    { losses := [LossKind.unmappedField.at i.loc (Bomsmith.Json.toLean i.value).compress] }
   else e
 
 /-- The fields that say nothing SPDX 3 has to hold: exactly the rows of `noInfoRules`. -/
