@@ -433,6 +433,49 @@ class Equivalences(Same):
                 self.assertEqualDocs(creators(spelled), creators(plain))
 
 
+    def spellings(self):
+        """(name, a spelling, the spelling the way back writes, another value) for the spellings of commit d264071."""
+        f = "SPDXRef-f1"
+        upper, lower, other = "AB" * 20, "ab" * 20, "ac" * 20
+
+        def file_sum(v):
+            return doc(files=[{"SPDXID": f, "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": v}]}])
+
+        def package_sum(v):
+            return doc(packages=[pkg(checksums=[{"algorithm": "SHA1", "checksumValue": v}])])
+
+        def external(v, ns="https://example.org/other"):
+            return doc(externalDocumentRefs=[{"externalDocumentId": "DocumentRef-x", "spdxDocument": ns,
+                                              "checksum": {"algorithm": "SHA1", "checksumValue": v}}])
+
+        def ranges(start, end):
+            files = [{"SPDXID": n, "fileName": n, "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}
+                     for n in [f, "SPDXRef-f2"]]
+            return doc(files=files, snippets=[{"SPDXID": "SPDXRef-s1", "snippetFromFile": f,
+                                               "ranges": [{"startPointer": dict(start, offset=1),
+                                                           "endPointer": dict(end, offset=5)}]}])
+
+        return [
+            ("purpose", doc(packages=[pkg(primaryPackagePurpose="OPERATING_SYSTEM")]),
+             doc(packages=[pkg(primaryPackagePurpose="OPERATING-SYSTEM")]),
+             doc(packages=[pkg(primaryPackagePurpose="APPLICATION")])),
+            ("file checksum", file_sum(upper), file_sum(lower), file_sum(other)),
+            ("package checksum", package_sum(upper), package_sum(lower), package_sum(other)),
+            ("external checksum", external(upper), external(lower), external(other)),
+            ("spdxDocument", external(lower, "https://example.org/other#"), external(lower),
+             external(lower, "https://example.org/other/")),
+            ("reference", ranges({}, {}), ranges({"reference": f}, {"reference": f}),
+             ranges({"reference": "SPDXRef-f2"}, {})),
+        ]
+
+    def test_8_and_10_spellings_the_way_back_changes(self):
+        for name, spelled, written, other in self.spellings():
+            with self.subTest(name):
+                self.assertEqualDocs(spelled, written, mode="r7")
+                self.assertEqualDocs(written, spelled, mode="r7")
+                self.assertEqual(compare(spelled, other, mode="r7").code, 1)
+
+
 class ChangedRelationship(Same):
     packages = [pkg(), pkg("SPDXRef-p2"), pkg("SPDXRef-p3")]
     original = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")

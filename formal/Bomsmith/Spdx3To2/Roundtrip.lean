@@ -97,7 +97,11 @@ def withPatchVersion (s : String) : String :=
 def dropFinalHash (s : String) : String :=
   if s.endsWith "#" then String.ofList s.toList.dropLast else s
 
+/-- "`primaryPackagePurpose` and `referenceCategory` with `_` or `-`", in either letter case. -/
 def categorySpelling (s : String) : String := s.toUpper.map fun c => if c == '_' then '-' else c
+
+/-- "A `checksumValue` in either letter case." -/
+def spellChecksum (c : Checksum) : Checksum := { c with checksumValue := c.checksumValue.toLower }
 
 def spellAnnotation (a : Annotation) : Annotation :=
   { a with annotator := dropEmptyParens a.annotator }
@@ -198,6 +202,12 @@ def splitRange (r : Range) : List Range :=
      { startPointer := { s with offset := none }, endPointer := { e with offset := none } }]
   else [r]
 
+/-- "A range pointer with no `reference` equals the pointer whose `reference` is
+the `snippetFromFile` of the snippet." -/
+def withReference (file : String) (r : Range) : Range :=
+  let fill (p : Pointer) : Pointer := { p with reference := some (p.reference.getD file) }
+  { startPointer := fill r.startPointer, endPointer := fill r.endPointer }
+
 /-! ### The normal form of a document -/
 
 /-- "An entry of `revieweds` equals an annotation of the document with the type
@@ -216,6 +226,8 @@ def spellReview (r : Review) : Review :=
 def normalDoc (d : Doc) (rels : List Rel) : Doc :=
   { d with
     documentNamespace := dropFinalHash d.documentNamespace,
+    externalDocumentRefs := d.externalDocumentRefs.map fun r =>
+      { r with spdxDocument := dropFinalHash r.spdxDocument, checksum := r.checksum.map spellChecksum },
     creationInfo := { d.creationInfo with
       creators := d.creationInfo.creators.map dropEmptyParens,
       licenseListVersion := d.creationInfo.licenseListVersion.map withPatchVersion },
@@ -226,15 +238,18 @@ def normalDoc (d : Doc) (rels : List Rel) : Doc :=
       { p with
         supplier := p.supplier.map dropEmptyParens,
         originator := p.originator.map dropEmptyParens,
-        primaryPackagePurpose := p.primaryPackagePurpose.map String.toUpper,
+        primaryPackagePurpose := p.primaryPackagePurpose.map categorySpelling,
+        checksums := p.checksums.map spellChecksum,
         externalRefs := mergeRefs (p.externalRefs.map fun r =>
           { r with referenceCategory := categorySpelling r.referenceCategory }),
         annotations := p.annotations.map spellAnnotation,
         hasFiles := [] },
     files := d.files.map fun f =>
-      { f with fileTypes := f.fileTypes.map String.toUpper, annotations := f.annotations.map spellAnnotation },
+      { f with fileTypes := f.fileTypes.map String.toUpper, checksums := f.checksums.map spellChecksum,
+               annotations := f.annotations.map spellAnnotation },
     snippets := d.snippets.map fun s =>
-      { s with ranges := s.ranges.flatMap splitRange, annotations := s.annotations.map spellAnnotation },
+      { s with ranges := (s.ranges.map (withReference s.snippetFromFile)).flatMap splitRange,
+               annotations := s.annotations.map spellAnnotation },
     relationships := rels.map (·.rel) }
 
 /-- A field of the normal form, with the locations of the input fields it comes
