@@ -279,6 +279,10 @@ The design review of E4 found three more cases in E3, each reproduced with `orac
 - A `licenseInfoInFiles` list that holds both `NOASSERTION` and `NONE` gives two relationships, and neither says which members the list had. No loss is declared.
 - Two relationships that differ only in the comment share one node (G17).
 
+The generator of check R8 found one more case after it wrote more spellings.
+
+- A `PATCH_APPLIED` relationship with a comment and a `PATCH_FOR` relationship with no comment, at the same two ends, give one `patchedBy` relationship with the comment. The conversion to SPDX 3 declares `relationship-type` at the `PATCH_APPLIED` relationship. Nothing says that the `PATCH_FOR` relationship had no comment. Section 15 of the contract makes the comparison accept the case.
+
 Possible answers.
 
 - (a) E3 declares a loss at each of these fields. The round trip then needs no rewrite, and `norm23_losses` can hold. The loss reports of ordinary documents get longer: every `documentDescribes` member and every inverse relationship type gives an entry.
