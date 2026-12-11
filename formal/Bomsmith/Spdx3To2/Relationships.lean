@@ -183,10 +183,9 @@ def relRules : List (PropRule Plan) :=
      apply := fun c site _ vs a => do
        unless a.written.isEmpty do
          for v in vs do
-           let ok := match a.written with
-             | [r] => (v.text == V.RelationshipCompleteness.complete.iri && r.relatedSpdxElement == "NONE") ||
-                      (v.text == V.RelationshipCompleteness.noAssertion.iri && r.relatedSpdxElement == "NOASSERTION")
-             | _ => false
+           let ok := a.written.all fun r =>
+             (v.text == V.RelationshipCompleteness.complete.iri && r.relatedSpdxElement == "NONE") ||
+             (v.text == V.RelationshipCompleteness.noAssertion.iri && r.relatedSpdxElement == "NOASSERTION")
            unless ok do propLoss c site P.completeness v
        return a },
    creationRule]
