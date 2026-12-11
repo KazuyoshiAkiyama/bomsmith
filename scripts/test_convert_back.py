@@ -624,6 +624,52 @@ class BlankElement(LabelFree):
                                               ("unsupported-element", NS + "SPDXRef-r1", "to/software_Package")])
 
 
+class BlankNodeOrder(LabelFree):
+    """Contract R14: where the conversion orders blank nodes, or takes one of several, it goes by
+    their content, so swapping two labels changes no byte of the outputs."""
+
+    def test_ranges_of_a_snippet(self):
+        f = element("software_File", NS + "SPDXRef-f", name="f",
+                    verifiedUsing=[{"type": "Hash", "algorithm": "sha1", "hashValue": "ab" * 20}])
+        s = element("software_Snippet", NS + "SPDXRef-s", software_snippetFromFile=NS + "SPDXRef-f",
+                    software_byteRange=[
+                        {"@id": "_:a", "type": "PositiveIntegerRange", "beginIntegerRange": 1, "endIntegerRange": 10},
+                        {"@id": "_:b", "type": "PositiveIntegerRange", "beginIntegerRange": 20, "endIntegerRange": 30}])
+        o = self.check("order-ranges", graph(*base_nodes(), f, s, document(NS, NS + "SPDXRef-p1")),
+                       {"_:a": "_:z2", "_:b": "_:z1"})
+        self.assertEqual([r["startPointer"]["offset"] for r in o.doc()["snippets"][0]["ranges"]], [1, 20])
+
+    def test_creation_information_of_the_document(self):
+        doc = document(NS, NS + "SPDXRef-p1")
+        doc["creationInfo"] = [creation("_:a", NS + "SPDXRef-acme", created="2020-01-01T00:00:00Z"),
+                               creation("_:b", NS + "SPDXRef-acme", created="2021-01-01T00:00:00Z")]
+        o = self.check("order-creation", graph(*base_nodes(), doc), {"_:a": "_:z2", "_:b": "_:z1"})
+        self.assertIn(o.doc()["creationInfo"]["created"], ("2020-01-01T00:00:00Z", "2021-01-01T00:00:00Z"))
+
+    def test_two_blank_documents(self):
+        docs = []
+        for label, name in (("_:a", "first"), ("_:b", "second")):
+            d = document(NS, NS + "SPDXRef-p1")
+            del d["spdxId"]
+            d.update({"@id": label, "name": name})
+            docs.append(d)
+        o = self.check("order-documents", graph(*base_nodes(), *docs), {"_:a": "_:z2", "_:b": "_:z1"})
+        self.assertIn(o.doc()["name"], ("first", "second"))
+
+    def test_exact_copy_with_a_nested_blank_node(self):
+        docs = []
+        for label, ci in (("_:a", "_:x"), ("_:b", "_:y")):
+            d = document(NS, NS + "SPDXRef-p1", ci=ci)
+            del d["spdxId"]
+            d["@id"] = label
+            docs.append(d)
+        cis = [creation(ci, NS + "SPDXRef-acme", created="2020-01-01T00:00:00Z") for ci in ("_:x", "_:y")]
+        value = graph(*base_nodes(), *docs, *cis)
+        o = self.check("order-copies-inner", value, {"_:x": "_:z2", "_:y": "_:z1"})
+        self.check("order-copies-outer", value, {"_:a": "_:z2", "_:b": "_:z1"})
+        self.assertEqual(o.doc()["creationInfo"]["created"], "2020-01-01T00:00:00Z")
+
+
 class TextValue(LabelFree):
     """Section 3 of the spec: a field of text takes a literal only. Any other value is
     `unsupported-property` at the owner, and a blank node is then declared by the sweep."""
