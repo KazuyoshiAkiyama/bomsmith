@@ -1,0 +1,116 @@
+# P1 E4: verification contract for the SPDX 3.0.1 to SPDX 2.3 conversion
+
+- Status: written on 2026-12-11, before any conversion code. The baseline is commit `22c1fb1`.
+- Scope: work item E4 of `docs/p1/stage1.md`. The conversion reads SPDX 3.0.1 JSON-LD with the reader of `formal/Bomsmith/Spdx3/JsonLd.lean`. It writes SPDX 2.3 JSON with the E1 writer, tag-value with the E1 tag-value writer, and a loss report.
+- Mapping source: `docs/mapping/spdx2-spdx3.md` sections 8 and 10, and `docs/conversion-rules.md` for the rules that E4 inverts.
+- Approved statements: T4 `toSpdx2_valid` and T6 `toSpdx2_respects_equiv` in `formal/Drafts/Stage1.lean` (approved 2026-12-05), with the approved definitions `Out2`, `DocEquiv`, and `Valid2`.
+
+## 1. Done predicate
+
+E4 is done when every check in section 2 exits 0 at one commit, and every check in section 3 has turned red on its planted failure.
+
+A check that did not run is not a pass. A check whose input count differs from the expected count in section 2 is a failure.
+
+## 2. Checks
+
+`scripts/check_back.sh` runs R5 to R15. `scripts/check.sh` runs all of them.
+
+| ID | What it proves | Command | Pass condition |
+| --- | --- | --- | --- |
+| R1 | The model and the proofs build. | `cd formal && lake build --wfail` | Exit 0. No `sorry` and no warning. |
+| R2 | T4 and T6 depend only on the standard axioms. | `cd formal && lake test` | Exit 0. `formal/Test.lean` names `toSpdx2_valid` and `toSpdx2_respects_equiv`. |
+| R3 | The kernel accepts every declaration again. | `cd formal && lake env leanchecker --fresh Bomsmith` | Exit 0. |
+| R4 | The approved definitions and statements did not change. | `python3 scripts/check_approved_statements.py` | The text of every approved declaration equals the text at `aa2fb3b`. `toSpdx2` is listed as filled and awaiting review. `lake env lean Drafts/Stage1.lean` exits 0. |
+| R5 | The E3 contract still holds. | `scripts/check_convert.sh` | Exit 0. Checks C5 to C13 of `docs/p1/e3-contract.md` pass. |
+| R6 | Every input converts. | `oracle convert spdx3` on each input | 15 conversions exit 0: the 9 files `examples/*/output.spdx3.json`, the fixture `tests/convert/rich.spdx3.json`, and the 5 regression inputs below. |
+| R7 | A round trip changes only what a report declares. | `oracle roundtrip` on each input | For each of the 9 inputs `examples/*/input.spdx.json`, the check converts the document to SPDX 3 and back, and compares the result with the input by the rule of section 4. No difference is undeclared. For the 8 inputs other than `lossy`, the conversion back declares no loss. |
+| R8 | The same holds on random well-formed documents. | `oracle roundtrip-fuzz 2000 1` | On 2,000 random documents that satisfy `Valid2`, no difference is undeclared and the conversion back declares no loss. |
+| R9 | The output is valid SPDX 2.3. | `python3 scripts/check_spdx2_schema.py` on each output | Each of the 15 outputs of R6 has 0 violations of the SPDX 2.3 JSON Schema. Each output also satisfies `Valid2`, which `oracle convert spdx3` evaluates and prints. Two waivers exist (section 5). The check prints the count of waived results. |
+| R10 | The writers write the document that the conversion produced. | `oracle convert spdx3 --verify` | For each of the 15 outputs, `Doc.read` of the written JSON text equals the document of `toSpdx2`. For each output that satisfies `tvOk`, reading the written tag-value text gives `tvNorm` of that document. The 7 round-trip outputs of the samples in `tests/convert/samples.tsv` satisfy `tvOk`. |
+| R11 | The loss report declares every loss the mapping names. | `scripts/check_back.sh` | For `tests/convert/rich.spdx3.json`, the set of (pattern, node, detail) rows in the report equals `tests/convert/rich.losses.tsv`, and the set of synthesized locations equals `tests/convert/rich.synthesized.tsv`. Both files are written by hand from the mapping document. The same comparison holds for the round trip of `lossy` against `tests/convert/lossy.back.losses.tsv`. |
+| R12 | No property is dropped without a declaration. | `scripts/check_back.sh` | `tests/convert/rich.spdx3.json` gives every literal property a distinct marker value. Each marker appears in the SPDX 2.3 output, or the report holds a loss whose node is the node of that property. |
+| R13 | The guard of T4 never changes a document. | `oracle back-fuzz 20000 1` | On 20,000 random graphs, the report holds no loss with the pattern `spdx3-to-spdx2/invalid-output`. A random graph is the conversion of a random SPDX 2.3 document with a random part of its triples removed or repeated. |
+| R14 | The conversion is deterministic, and it does not depend on triple order or on blank node labels. | `scripts/check_back.sh` | Two runs give the same bytes. For each of the 9 examples, the triples of `toSpdx3` in memory, the same triples in reverse order, and the triples read from `output.spdx3.json` give the same SPDX 2.3 bytes. |
+| R15 | `docs/conversion-rules.md` and `examples/` match the code. | `python3 scripts/check_conversion_rules.py`, and a regeneration of `examples/` | Each generated table of the reverse rules equals the table that `oracle rules-back` prints. Regenerating `examples/` leaves `git status --porcelain examples` empty. |
+| R16 | The text checks pass. | `python3 scripts/check_english.py && python3 scripts/check_sources.py` | Exit 0. |
+
+The 5 regression inputs are SPDX 3.0.1 JSON-LD documents under `tests/regression/files/`.
+
+- `b25-untyped-end.spdx3.json`
+- `tests-data/expanded-licensing.spdx3.json`
+- `bomsmith-fmt-spdx3/small.spdx3.json`
+- `tests-data/yocto-spdx3/image.spdx.json`
+- `bomsmith-check/complete.spdx3.json`
+
+`tests-data/model-violations.spdx3.json` is not in the list. It repeats an object key, and the JSON parser rejects it before the reader runs.
+
+## 3. Planted failures
+
+A check counts only after it has failed on a planted defect. The failure text must name the defect.
+
+| Check | Planted defect | Expected failure |
+| --- | --- | --- |
+| R2 | A `sorry` in the proof of `toSpdx2_valid`. | `lake build --wfail` fails, and `#assert_standard_axioms` names `sorryAx`. |
+| R4 | One changed word in the statement of `toSpdx2_valid`. | The script prints the changed declaration. |
+| R7 | A conversion that does not write `versionInfo`. | The check prints the location of each `versionInfo` field that did not come back. |
+| R7 | A conversion that writes a `comment` the input does not have. | The check prints the location of that field in the result. |
+| R9 | Two outputs edited by hand: a package with no `name`, and a relationship type outside the enumeration. | One violation per edit, each with the JSON path. |
+| R10 | A JSON text with one changed value. | The check prints that the text does not read back as the document. |
+| R11 | One row removed from `rich.losses.tsv`. | The check prints the extra (pattern, node, detail) row. |
+| R12 | A property rule that reads a value and writes nothing. | The check prints the marker of that property. |
+| R13 | A conversion that writes a relationship without resolving its ends. | The count of `invalid-output` losses is not 0. |
+| R14 | A conversion that keeps the input order of `checksums`. | The check prints the example whose bytes differ. |
+| R15 | One changed cell in a reverse-rule table of `docs/conversion-rules.md`. | The script prints the row. |
+
+## 4. The comparison of R7 and R8
+
+The input is the document `d`. The result is the document `e` that the conversion back returns. `A` is the report of the conversion to SPDX 3, and `B` is the report of the conversion back.
+
+A field is one entry of `items`, the function that `toSpdx3_complete` uses: a field of the document, a field of one element, or one relationship. Two fields are equal when they have the same location and their values are equal by `Stage1.Equiv`, which ignores the order and the repetition of array members.
+
+- Each field of `d` must have an equal field in `e`. Otherwise `A` must hold a loss at the location of the field, or the field must be in the list of fields that carry no information (`docs/conversion-rules.md` section 9).
+- Each field of `e` must have an equal field in `d`. Otherwise `A` must hold a loss at the location of the field, or `B` must list the location as synthesized.
+- `B` must hold no loss, except for the input `lossy`.
+
+The comparison first rewrites both documents by three equivalences of SPDX 2.3. Each one is a place where the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion back cannot return both.
+
+| Equivalence | Source |
+| --- | --- |
+| A member `x` of `documentDescribes` equals the relationship from the document to `x` of type `DESCRIBES`. | SPDX 2.3 clause 11.1, and `tvNorm` of E1 |
+| A member `x` of the `hasFiles` of package `p` equals the relationship from `p` to `x` of type `CONTAINS`. | `tvNorm` of E1 |
+| A relationship of type `CONTAINED_BY`, `DEPENDENCY_OF`, `DESCRIBED_BY`, `GENERATED_FROM`, or `PREREQUISITE_FOR` equals the relationship of type `CONTAINS`, `DEPENDS_ON`, `DESCRIBES`, `GENERATES`, or `HAS_PREREQUISITE` with the two ends exchanged. | SPDX 2.3 clause 11.1, and the Swap column of `docs/mapping/spdx2-spdx3.md` section 6 |
+
+The approved statement `norm23_losses` has no such rewrite. It requires a loss at each of these fields. That difference is a point for the user's review, and this contract does not settle it.
+
+## 5. The waivers in R9
+
+The SPDX 2.3 JSON Schema is `schemas/spdx-schema.json` of https://github.com/spdx/spdx-spec at commit `aadf3b0b8dbbabdb4d880b0fc714255fea436ff7` (tag `v2.3`). The check downloads the file into `target/` and compares its SHA-256 with `239208b7ac287b3cf5d9a9af23f9d69863971102a5e1587a27a398b43490b89b`. The repository does not hold a copy. When the download fails and `target/` holds no copy, R9 fails.
+
+| Waived result | Reason |
+| --- | --- |
+| `primaryPackagePurpose` is `OPERATING-SYSTEM`, and the schema lists `OPERATING_SYSTEM`. | Clause 7.24 of the specification writes `OPERATING-SYSTEM`. The decision is `docs/open-questions.md` B20. |
+| A snippet has no `name`, and the schema requires one. | Clause 9.9 of the specification gives `name` the cardinality 0..1. The conversion does not invent a name. |
+
+R9 prints each waived result.
+
+## 6. Loss patterns the mapping names
+
+R11 covers each of these at least once.
+
+| Pattern | Section of the mapping | Trigger |
+| --- | --- | --- |
+| `spdx3-to-spdx2/unsupported-element` | 8, 10.1 D10 and D11 | An element that SPDX 2.3 cannot hold: a vulnerability, a VEX relationship, a build. A relationship with such an element at one end. A file with no checksum that SPDX 2.3 can write, which becomes a package. |
+| `spdx3-to-spdx2/unsupported-property` | 8, 10.1 D5 | A property with no SPDX 2.3 field: a property of the AI profile on a package, a `dataLicense` other than `CC0-1.0`, a checksum algorithm that SPDX 2.3 does not have, an external reference with an empty locator, a license structure that holds a `CustomLicenseAddition`. |
+| `spdx3-to-spdx2/relationship-type` | 8 | A relationship type that SPDX 2.3 does not have. |
+| `spdx3-to-spdx2/element-id` | 8, 10.1 D8 | An element whose IRI is outside the document namespace, or whose local part is not an SPDX 2.3 identifier. |
+
+Where the mapping gives no rule for a case, the conversion declares a loss and `docs/ambiguities.md` records the choice. R11 covers those patterns too. The pattern `spdx3-to-spdx2/invalid-output` is the guard of T4: the conversion declares it when it removes a part of its own output that would break `Valid2`. R13 requires that the guard never fires.
+
+## 7. What this contract does not cover
+
+- T3, the statements `roundtrip_2_3_2` and `norm23_losses`, stays in `formal/Drafts/Stage1.lean` without a proof. R7 and R8 test the round trip. They do not prove it.
+- `norm23` and `KnownValues` get no body under this contract.
+- The element-level differential test against bomsmith 0.1 is work item E8. The 0.1 binary is not on this machine.
+- The annotate, drop, and fail policies of the mapping are a later layer. The conversion returns losses and does not act on them.
+- The definition `toSpdx2` gets a body in E4. The decision of 2026-12-05 sends that body back to review. Passing this contract does not approve it.
+- The open points of the E3 review stay open: the definitions `structural`, `rule`, and `NoInformation`, rows G1 to G21 of `docs/ambiguities.md`, and the deletion of `rule_losses_known` and `relationship_losses_known`. E4 does not change them and does not use the deleted theorems.
