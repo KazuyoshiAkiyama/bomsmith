@@ -1,19 +1,19 @@
-# 0.1 から引き継いだもの
+# Material copied from 0.1
 
-bomsmith 0.1（凍結。将来 GitHub に上げるときは `bomsmith-0.1` としてアーカイブ）のコミット `49ddfcd710b56c5804c5d77314ff4168816d1f75` から、試験と機能仕様を写した。コードとインターフェース（CLI、設定、パックの形式、ポリシーとレポートのファイル形式）は引き継がない。
+bomsmith 0.1 is frozen. When it is published on GitHub later, archive it as `bomsmith-0.1`. This tree copies the tests and the functional specification from commit `49ddfcd710b56c5804c5d77314ff4168816d1f75`. It does not copy the code or the interface. The interface covers the CLI, configuration, the pack format, and the file formats of policies and reports.
 
-| ここ | 0.1 での場所 | 中身 |
+| Here | Place in 0.1 | Contents |
 | --- | --- | --- |
-| `docs/spec.md` | `docs/spec.md` | 要件（版 0.2、2026-11-04 の追記を含む）。インターフェースを決めている節は新しい設計で書き直す |
-| `docs/mapping/` | `docs/mapping/` | 形式間の対応表。`spdx2-spdx3.md` §10 は文書単位の対応（D1〜D11）と不変条件（I1〜I7） |
-| `docs/open-questions.md` | `docs/open-questions.md` | B1〜B25 の未決事項と決定 |
-| `docs/inherited/notes/` | `docs/notes/` | 実データ（Yocto、AGL、Zephyr、Linux、AOSP など）で見つけたデータの問題と、ツールの振る舞いの記録 |
-| `docs/inherited/testing.md` | `docs/testing.md` | 0.1 の試験の方法と結果 |
-| `spec-sources/spdx-model.ttl`・`spdx-context.jsonld` | `crates/bomsmith-model/data/` | SPDX 3.0.1 の公式モデルと JSON-LD コンテキスト（0.1 に同梱していたもの） |
-| `spec-sources/packs/` | `packs/` | 適合性のルールパック（SHACL）。規則の中身を機能仕様として引き継ぐ。`pack.toml` の形式は引き継がない。引き継いだ後の書き換えは `docs/p1/sparql-inventory.md` §7 に記録する |
-| `tests/regression/files/` | `tests/data/`、`crates/*/tests/data/` | 回帰の入力ファイル |
-| `tests/regression/inline/` | テストのコードに埋め込まれた入力 | 0.1 のテストの中の文字列から抜き出した入力（`INDEX.tsv` に元の場所）。`format!` で組み立てる入力は含まれない |
-| `tests/regression/TESTS.tsv` | 各 crate のテスト | 0.1 のテストの一覧（182件、説明のコメント付き）。機能仕様を抜き出すときの索引 |
-| `tests/regression/sources.toml` | `xtask` | 取得して使う外部の入力（公式の例、W3C の試験、AGL の実データ、合成の入力） |
+| `docs/spec.md` | `docs/spec.md` | Requirements, version 0.2, including the 2026-11-04 addendum. Sections that fix the interface are rewritten in the new design. |
+| `docs/mapping/` | `docs/mapping/` | Correspondence tables between formats. `spdx2-spdx3.md` section 10 is the document-level correspondence (D1 to D11) and the invariants (I1 to I7). |
+| `docs/open-questions.md` | `docs/open-questions.md` | Open items B1 to B25, and the decisions. |
+| `docs/inherited/notes/` | `docs/notes/` | Records of data problems found in real data (Yocto, AGL, Zephyr, Linux, AOSP, and others) and of how tools behave. |
+| `docs/inherited/testing.md` | `docs/testing.md` | How 0.1 was tested, and the results. |
+| `spec-sources/spdx-model.ttl` and `spdx-context.jsonld` | `crates/bomsmith-model/data/` | The official SPDX 3.0.1 model and JSON-LD context that 0.1 shipped. |
+| `spec-sources/packs/` | `packs/` | Conformance rule packs (SHACL). The rules themselves carry over as the functional specification. The `pack.toml` format does not. Rewrites after the copy are recorded in `docs/p1/sparql-inventory.md` section 7. |
+| `tests/regression/files/` | `tests/data/` and `crates/*/tests/data/` | Regression input files. |
+| `tests/regression/inline/` | Inputs embedded in test code | Inputs extracted from string literals in 0.1 tests. `INDEX.tsv` records the original place. Inputs built with `format!` are not included. |
+| `tests/regression/TESTS.tsv` | Tests in each crate | Index of the 0.1 tests (182 entries, with description comments). Use it as the index when extracting the functional specification. |
+| `tests/regression/sources.toml` | `xtask` | External inputs that tests fetch and use: official examples, W3C tests, real AGL data, and synthetic inputs. |
 
-0.1 の ADR は引き継いでいない。仕様の水準の決定（SHACL で規則を書く、ハブを RDF グラフにする）は Doc の決定事項にある。
+The 0.1 ADRs were not copied. Decisions at the level of the specification (write the rules in SHACL, make the hub an RDF graph) are in the decision list of the design document.
