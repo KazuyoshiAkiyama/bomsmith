@@ -345,23 +345,31 @@ def snippetRanges (c : Ctx) (loc : Loc) (owner : String) (ranges : List Range) :
      lit n P.endIntegerRange (toString e) Xsd.positiveInteger]
   let foreignReference (r : Range) : Option String :=
     [r.startPointer, r.endPointer].findSome? fun p => match p.reference, file with
-      | some f, some g => if f != g then some f else none
+      | some f, some g => if f != "" && f != g then some f else none
       | _, _ => none
+  let part (kind : String) (prop : String) (pair : Option (Nat × Nat)) (seen : Bool) :
+      Bool × Bool × Emit :=
+    match pair with
+    | none => (seen, false, {})
+    | some (b, e) =>
+      if b == 0 || e == 0 || seen then (seen, false, LossKind.snippetRange.emit loc s!"{kind} {b}-{e}")
+      else (true, true, { triples := range kind prop b e })
   let step (st : Bool × Bool × Emit) (r : Range) : Bool × Bool × Emit :=
     let (seenByte, seenLine, acc) := st
+    let bytes := match r.startPointer.offset, r.endPointer.offset with
+      | some b, some e => some (b, e)
+      | _, _ => none
+    let lines := match r.startPointer.lineNumber, r.endPointer.lineNumber with
+      | some b, some e => some (b, e)
+      | _, _ => none
+    let (seenByte', wroteByte, byteEmit) := part "byte" P.byteRange bytes seenByte
+    let (seenLine', wroteLine, lineEmit) := part "line" P.lineRange lines seenLine
     let note := match foreignReference r with
-      | some f => LossKind.snippetRange.emit loc f
+      | some f => if wroteByte || wroteLine then LossKind.snippetRange.emit loc f else {}
       | none => {}
-    match r.startPointer.offset, r.endPointer.offset, r.startPointer.lineNumber, r.endPointer.lineNumber with
-    | some b, some e, _, _ =>
-      if b == 0 || e == 0 then (seenByte, seenLine, acc ++ note ++ LossKind.snippetRange.emit loc s!"byte {b}-{e}")
-      else if seenByte then (seenByte, seenLine, acc ++ note ++ LossKind.snippetRange.emit loc s!"byte {b}-{e}")
-      else (true, seenLine, acc ++ note ++ { triples := range "byte" P.byteRange b e })
-    | _, _, some b, some e =>
-      if b == 0 || e == 0 then (seenByte, seenLine, acc ++ note ++ LossKind.snippetRange.emit loc s!"line {b}-{e}")
-      else if seenLine then (seenByte, seenLine, acc ++ note ++ LossKind.snippetRange.emit loc s!"line {b}-{e}")
-      else (seenByte, true, acc ++ note ++ { triples := range "line" P.lineRange b e })
-    | _, _, _, _ => (seenByte, seenLine, acc ++ note ++ LossKind.snippetRange.emit loc "no offset or line number")
+    let missing := if bytes.isNone && lines.isNone
+      then LossKind.snippetRange.emit loc "no offset or line number" else {}
+    (seenByte', seenLine', acc ++ note ++ byteEmit ++ lineEmit ++ missing)
   (ranges.foldl step (false, false, {})).2.2
 
 end Bomsmith.Spdx2To3
