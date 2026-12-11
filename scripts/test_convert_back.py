@@ -609,9 +609,9 @@ class BlankElement(LabelFree):
         doc = document(NS, "_:bp")
         o = self.check("blank-root", graph(*base_nodes(), self.BLANK, doc), {"_:bp": "_:zz", "_:ci": "_:c2"})
         self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
-        reasons = [s["reason"] for s in o.report()["synthesized"] if s["location"].get("field") == "documentDescribes"]
-        self.assertEqual(reasons, ["No root element of the document is written here, "
-                                   "so it describes each element no other contains."])
+        entries = [(s["location"]["kind"], s["value"]) for s in o.report()["synthesized"]
+                   if s["location"].get("field") == "documentDescribes"]
+        self.assertEqual(entries, [("document", "SPDXRef-p1")])
         self.assertIn(("unsupported-element", NS + "SPDXRef-DOCUMENT", "element/software_Package"), o.losses())
 
     def test_end_of_a_relationship(self):
