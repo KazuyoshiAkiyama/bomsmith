@@ -353,6 +353,17 @@ class Relabel(Case):
         self.assertFalse(ids & {"_:ci", "_:b"})
         self.assertEqual({n["creationInfo"] for n in graph[:2]}, ids)
 
+    def test_new_labels_sort_in_the_reverse_of_the_old_order(self):
+        second = dict(CI, **{"@id": "_:b"})
+        other = package(spdxId=NS + "SPDXRef-other", creationInfo="_:b", name="mk002-name")
+        code, graph = self.run_relabel([CI, second, package(), other])
+        self.assertEqual(code, 0)
+        new = {"_:b": graph[0]["creationInfo"], "_:ci": graph[1]["creationInfo"]}
+        self.assertEqual(graph[0]["spdxId"], NS + "SPDXRef-other")
+        self.assertEqual(graph[1]["spdxId"], PKG)
+        self.assertLess("_:b", "_:ci")
+        self.assertGreater(new["_:b"], new["_:ci"])
+
     def test_a_literal_that_looks_like_a_label_is_kept(self):
         code, graph = self.run_relabel([CI, package(comment="_:ci")])
         self.assertEqual(code, 0)
