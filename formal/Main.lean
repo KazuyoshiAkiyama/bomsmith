@@ -82,6 +82,47 @@ def ctorName {α} [Repr α] (a : α) : String :=
 /-- The local name of a vocabulary member's IRI. -/
 def localName (iri : String) : String := (iri.splitOn "/").getLast!
 
+open Bomsmith.Spdx3 Lean in
+/-- `oracle jsonld-roundtrip CONTEXT FILE… [--write]`: read each SPDX 3 JSON-LD
+file, write it, render the text, parse it and read it again. The two triple
+lists must have the same `canonical` form, and writing the reversed list must
+give the same JSON. With `--write`, print the written document of the first
+file. -/
+def jsonLdRoundtripCmd (ctxPath : String) (paths : List String) (printFirst : Bool) : IO UInt32 := do
+  let ctx ← IO.ofExcept (JsonLd.loadContext (← IO.ofExcept (Json.parse (← IO.FS.readFile ctxPath))))
+  let render (t : Triple) : String :=
+    let o := match t.object with
+      | .literal l d _ => s!"\"{l}\"^^{d}"
+      | o => o.key
+    s!"{t.subject.key}\t{t.predicate}\t{o}"
+  let mut bad := 0
+  let mut first := true
+  for path in paths do
+    let json ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+    match JsonLd.read ctx json with
+    | .error e => IO.println s!"{path}\tREJECTED\t{e}"
+    | .ok ts =>
+      let written := JsonLd.write ctx ts.toList
+      let text := written.pretty
+      if printFirst && first then IO.println text
+      first := false
+      let ordered := (JsonLd.write ctx ts.toList.reverse).pretty == text
+      match Json.parse text >>= JsonLd.read ctx with
+      | .error e => IO.println s!"{path}\tMISMATCH\tthe written text does not read: {e}"; bad := bad + 1
+      | .ok back =>
+        let a := canonical ts.toList
+        let b := canonical back.toList
+        let inB : Std.HashSet Triple := b.foldl (·.insert ·) {}
+        let inA : Std.HashSet Triple := a.foldl (·.insert ·) {}
+        let missing := a.filter (!inB.contains ·)
+        let extra := b.filter (!inA.contains ·)
+        let ok := missing.isEmpty && extra.isEmpty && ordered
+        unless ok do bad := bad + 1
+        IO.println s!"{path}\t{if ok then "OK" else "MISMATCH"}\tread={ts.size}\tcanonical={a.length}\tback={b.length}\torder-independent={ordered}"
+        for t in missing.take 10 do IO.println s!"  - {render t}"
+        for t in extra.take 10 do IO.println s!"  + {render t}"
+  return if bad == 0 then 0 else 1
+
 open Bomsmith.Mapping in
 /-- `oracle tables`: the enumeration tables of the mapping (P1 E0) as TSV,
 for comparison with bomsmith 0.1 (`scripts/compare_tables.py`). -/
@@ -316,6 +357,10 @@ def main (args : List String) : IO UInt32 := do
   | ["read-jsonld", ctx, path] => readJsonLdCmd ctx path false
   | ["read-jsonld", ctx, path, "--nt"] => readJsonLdCmd ctx path true
   | ["tables"] => tablesCmd
+  | "jsonld-roundtrip" :: ctx :: rest =>
+    match rest.reverse with
+    | "--write" :: files => jsonLdRoundtripCmd ctx files.reverse true
+    | _ => jsonLdRoundtripCmd ctx rest false
   | "spdx2-json" :: paths => spdx2JsonCmd paths
   | "spdx2-tv" :: "json" :: paths => spdx2TvCmd false paths
   | "spdx2-tv" :: "tv" :: paths => spdx2TvCmd true paths
