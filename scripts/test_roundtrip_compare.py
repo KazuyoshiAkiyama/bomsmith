@@ -248,6 +248,15 @@ class Equivalences(Same):
                 e = doc(annotations=[{**base, **change}])
                 self.assertEqual(compare(d, e).code, 1)
 
+    def test_4_a_loss_at_reviews_declares_no_other_annotation(self):
+        keep = {"annotator": "Person: P", "annotationDate": "2026-02-01T00:00:00Z", "annotationType": "OTHER",
+                "comment": "keep me"}
+        invented = dict(keep, annotator="Person: EVIL", comment="invented annotation")
+        d = doc(annotations=[keep], revieweds=[{"reviewer": "Bogus", "reviewDate": "2026-03-01T00:00:00Z", "comment": "r"}])
+        a = report_a(loss_a(doc_field("revieweds"), "spdx2-to-spdx3/actor"))
+        self.assertDiffers(d, doc(annotations=[invented]), [doc_field("annotations")] * 2, a=a, mode="r7")
+        self.assertEqualDocs(d, doc(annotations=[keep]), a=a, mode="r7")
+
     def test_5_snippet_contains_relationship_equals_none(self):
         files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]
         snippet = {"SPDXID": "SPDXRef-s1", "snippetFromFile": "SPDXRef-f1",
@@ -611,7 +620,7 @@ class SynthesizedValues(Same):
 
     def test_a_lost_review_on_the_real_round_trip(self):
         d, e, creators, b, annotation = self.review_pair()
-        self.assertDiffers(d, e, [doc_field("annotations"), annotation], a=report_a(creators), b=b)
+        self.assertDiffers(d, e, [doc_field("revieweds"), annotation], a=report_a(creators), b=b)
         self.assertEqualDocs(d, e, a=report_a(creators, loss_a(doc_field("revieweds"), "spdx2-to-spdx3/actor")), b=b)
 
 

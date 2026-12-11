@@ -197,10 +197,17 @@ def splitRange (r : Range) : List Range :=
 /-! ### The normal form of a document -/
 
 /-- "An entry of `revieweds` equals an annotation of the document with the type
-`REVIEW`, the reviewer as annotator, the review date as date, and the same comment." -/
-def reviewAnnotation (r : Review) : Annotation :=
-  { annotationDate := r.reviewDate, annotationType := "REVIEW",
-    annotator := r.reviewer.getD "", comment := r.comment.getD "" }
+`REVIEW`, the reviewer as annotator, the review date as date, and the same
+comment. The comparison keeps the annotations of type `REVIEW` apart from the
+other annotations of the document": they are entries of `revieweds` in the normal
+form. A review with no comment is a review with the comment `""`. -/
+def isReview (a : Annotation) : Bool := a.annotationType == "REVIEW"
+
+def annotationReview (a : Annotation) : Review :=
+  { reviewer := some a.annotator, reviewDate := a.annotationDate, comment := some a.comment }
+
+def spellReview (r : Review) : Review :=
+  { r with reviewer := r.reviewer.map dropEmptyParens, comment := some (r.comment.getD "") }
 
 def normalDoc (d : Doc) (rels : List Rel) : Doc :=
   { d with
@@ -209,8 +216,8 @@ def normalDoc (d : Doc) (rels : List Rel) : Doc :=
       creators := d.creationInfo.creators.map dropEmptyParens,
       licenseListVersion := d.creationInfo.licenseListVersion.map withPatchVersion },
     documentDescribes := [],
-    annotations := (d.annotations ++ d.revieweds.map reviewAnnotation).map spellAnnotation,
-    revieweds := [],
+    annotations := (d.annotations.filter (!isReview ·)).map spellAnnotation,
+    revieweds := (d.revieweds ++ (d.annotations.filter isReview).map annotationReview).map spellReview,
     packages := d.packages.map fun p =>
       { p with
         supplier := p.supplier.map dropEmptyParens,
@@ -227,12 +234,14 @@ def normalDoc (d : Doc) (rels : List Rel) : Doc :=
     relationships := rels.map (·.rel) }
 
 /-- A field of the normal form, with the locations of the input fields it comes
-from. `members` is empty except for a relationship that stands for a member of
-`documentDescribes` or `hasFiles`. -/
+from, and the locations where `B` lists its synthesized values. `members` is
+empty except for a relationship that stands for a member of `documentDescribes`
+or `hasFiles`. -/
 structure Field where
   loc : Loc
   value : JV
   origins : List Loc
+  synthesizedAt : List Loc
   members : List (Loc × String) := []
 
 def fields (d : Doc) : List Field :=
@@ -244,8 +253,13 @@ def fields (d : Doc) : List Field :=
     { loc := i.loc, value := canon i.value,
       origins := match i.loc, rel with
         | _, some x => x.origins
-        | .document "annotations", _ => [i.loc, .document "revieweds"]
+        | .document "revieweds", _ =>
+          [i.loc] ++ (if d.annotations.any isReview then [.document "annotations"] else [])
         | l, _ => [l],
+      /- The way back writes a review as an annotation of the document. -/
+      synthesizedAt := match i.loc with
+        | .document "revieweds" => [i.loc, .document "annotations"]
+        | l => [l],
       members := (rel.map (·.members)).getD [] }
 
 def Field.same (x y : Field) : Bool := x.loc == y.loc && jvBeq x.value y.value
@@ -426,20 +440,21 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   let fd := (fields d).filter kept
   let fe := (fields e).filter kept
   let synthAt (l : Loc) := (b.synthesized.filter (locEq ·.loc l)).map (·.value)
+  let synthOf (x : Field) := x.synthesizedAt.flatMap synthAt
   /- "A synthesized value of a location is the `value` of an entry of
   `synthesized` in `B` at that location." A relationship that stands for a
   member of `documentDescribes` or `hasFiles` is synthesized when that member is. -/
   let synthesizedIn (x : Field) (other : Option Field) :=
     (match x.loc with
      | .relationship _ => x.members.any fun (l, m) => (synthAt l).contains m
-     | l => onlySynthesized (synthAt l) x.value (other.map (·.value)))
+     | _ => onlySynthesized (synthOf x) x.value (other.map (·.value)))
   let elementNodes (l : Loc) := ((elementIris d).filter fun (_, k) => locEq k (owner l)).map (·.1)
   /- "`B` holds a loss at the node of the element of the field, `e` holds a field
   at the location, and that field differs from the field of `d` only in
   synthesized values." The node of a document field is the document node. -/
   let replacedByB (x : Field) :=
     (elementNodes x.loc).any (fun n => b.losses.any (·.subject.key == n)) &&
-    (fe.find? (·.loc == x.loc)).any fun y => replacedOnlySynthesized (synthAt x.loc) x.value y.value
+    (fe.find? (·.loc == x.loc)).any fun y => replacedOnlySynthesized (synthOf x) x.value y.value
   /- "Each field of `d` must have an equal field in `e`. Otherwise `A` must hold a
   loss at the location of the field, or the field must be in the list of fields
   that carry no information, or `B` must declare that it replaced the value." The
