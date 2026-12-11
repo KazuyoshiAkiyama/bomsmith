@@ -102,10 +102,10 @@ def jsonLdRoundtripCmd (ctxPath : String) (paths : List String) (printFirst : Bo
     | .error e => IO.println s!"{path}\tREJECTED\t{e}"
     | .ok ts =>
       let written := JsonLd.write ctx ts.toList
-      let text := written.pretty
+      let text := JsonLd.render written
       if printFirst && first then IO.println text
       first := false
-      let ordered := (JsonLd.write ctx ts.toList.reverse).pretty == text
+      let ordered := JsonLd.render (JsonLd.write ctx ts.toList.reverse) == text
       match Json.parse text >>= JsonLd.read ctx with
       | .error e => IO.println s!"{path}\tMISMATCH\tthe written text does not read: {e}"; bad := bad + 1
       | .ok back =>

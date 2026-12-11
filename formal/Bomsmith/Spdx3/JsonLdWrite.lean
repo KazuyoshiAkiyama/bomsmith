@@ -161,4 +161,28 @@ def write (ctx : Context) (g : Graph) : Json :=
   Json.mkObj [("@context", Json.str "https://spdx.org/rdf/3.0.1/spdx-context.jsonld"),
               ("@graph", Json.arr nodes.toArray)]
 
+private def keyRank : String → Nat
+  | "@context" => 0
+  | "type" => 1
+  | "spdxId" => 2
+  | "@id" => 3
+  | "@graph" => 5
+  | _ => 4
+
+/-- The text of a written document. Each object has `type` and its identifier
+first and the other keys in alphabetical order, so that two documents can be
+compared line by line. -/
+partial def render (j : Json) (indent : String := "") : String :=
+  let inner := indent ++ "  "
+  let block (open_ close : String) (items : List String) : String :=
+    if items.isEmpty then open_ ++ close
+    else open_ ++ "\n" ++ ",\n".intercalate (items.map (inner ++ ·)) ++ "\n" ++ indent ++ close
+  match j with
+  | .arr xs => block "[" "]" (xs.toList.map (render · inner))
+  | .obj kvs =>
+    let fields := kvs.toArray.qsort fun a b =>
+      keyRank a.1 < keyRank b.1 || (keyRank a.1 == keyRank b.1 && a.1 < b.1)
+    block "{" "}" (fields.toList.map fun (k, v) => (Json.str k).compress ++ ": " ++ render v inner)
+  | scalar => scalar.compress
+
 end Bomsmith.Spdx3.JsonLd
