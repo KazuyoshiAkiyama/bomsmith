@@ -91,7 +91,7 @@ class Case(unittest.TestCase):
         return document(externalDocumentRefs=[ref])
 
     def test_waiver_external_document_checksum(self):
-        report = {"losses": [{"pattern": "spdx3-to-spdx2/external-document-checksum", "detail": "DocumentRef-a: none"}]}
+        report = {"losses": [{"pattern": "spdx3-to-spdx2/external-document-checksum", "detail": "DocumentRef-a https://example.com/a"}]}
         code, out, _ = self.run_check(self.ref_document(), report)
         self.assertEqual(code, 0)
         self.assertTrue(out[0].startswith("waived\t/externalDocumentRefs/0\t"))
@@ -105,6 +105,11 @@ class Case(unittest.TestCase):
 
     def test_external_document_checksum_report_for_another_reference(self):
         report = {"losses": [{"pattern": "spdx3-to-spdx2/external-document-checksum", "detail": "DocumentRef-b"}]}
+        code, out, _ = self.run_check(self.ref_document(), report)
+        self.assertEqual((code, out[-1]), (1, "violations=1\twaived=0"))
+
+    def test_external_document_checksum_report_for_a_longer_name(self):
+        report = {"losses": [{"pattern": "spdx3-to-spdx2/external-document-checksum", "detail": "DocumentRef-ab https://example.com/ab"}]}
         code, out, _ = self.run_check(self.ref_document(), report)
         self.assertEqual((code, out[-1]), (1, "violations=1\twaived=0"))
 

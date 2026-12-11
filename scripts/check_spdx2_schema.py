@@ -66,8 +66,6 @@ def load_schema(path, expected_sha, downloadable):
 
 
 def check_keywords(schema, where=""):
-    if schema is True or schema is False:
-        return
     if not isinstance(schema, dict):
         raise Failed(f"schema {where or '/'} is not an object")
     for k, v in schema.items():
@@ -147,7 +145,7 @@ def waiver(doc, path, kind, value_losses):
         return REASON_SNIPPET
     if kind == "required:checksum" and len(path) == 2 and path[0] == "externalDocumentRefs":
         ref_id = lookup(doc, path).get("externalDocumentId")
-        if isinstance(ref_id, str) and any(d.startswith(ref_id) for d in value_losses):
+        if isinstance(ref_id, str) and any(d.split(" ")[0] == ref_id for d in value_losses):
             return REASON_CHECKSUM
     return None
 
