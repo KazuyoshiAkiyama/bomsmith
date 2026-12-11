@@ -62,6 +62,38 @@ class Case(unittest.TestCase):
         self.assertTrue(out[0].startswith("/packages/0\t"))
         self.assertEqual(out[1], "violations=1\twaived=0")
 
+    def test_unknown_property(self):
+        doc = document()
+        doc["packages"][0]["x"] = 1
+        code, out, _ = self.run_check(doc)
+        self.assertEqual(code, 1)
+        self.assertEqual(len(out), 2)
+        self.assertTrue(out[0].startswith("/packages/0/x\t"))
+        self.assertEqual(out[1], "violations=1\twaived=0")
+
+    def test_value_of_the_wrong_type(self):
+        doc = document()
+        doc["packages"][0]["filesAnalyzed"] = "false"
+        code, out, _ = self.run_check(doc)
+        self.assertEqual(code, 1)
+        self.assertEqual(len(out), 2)
+        self.assertTrue(out[0].startswith("/packages/0/filesAnalyzed\t"))
+        self.assertEqual(out[1], "violations=1\twaived=0")
+
+    def test_value_of_the_right_type(self):
+        doc = document()
+        doc["packages"][0]["filesAnalyzed"] = False
+        self.assertEqual(self.run_check(doc)[:2], (0, ["violations=0\twaived=0"]))
+
+    def test_empty_array_that_needs_a_member(self):
+        doc = document()
+        doc["creationInfo"]["creators"] = []
+        code, out, _ = self.run_check(doc)
+        self.assertEqual(code, 1)
+        self.assertEqual(len(out), 2)
+        self.assertTrue(out[0].startswith("/creationInfo/creators\t"))
+        self.assertEqual(out[1], "violations=1\twaived=0")
+
     def test_relationship_type_outside_enumeration(self):
         doc = document()
         doc["relationships"][0]["relationshipType"] = "FROBNICATES"
