@@ -336,5 +336,41 @@ class DistributionFile(Case):
                               [{"type": "Hash", "algorithm": "other", "hashValue": "cd" * 16}], None)
 
 
+class OtherDocumentChecksum(Case):
+    """Section 7 and `docs/mapping/spdx2-spdx3.md` section 8: the checksum of an other-document
+    entry is written in lowercase, and a value that changes is listed as synthesized."""
+
+    OTHER = "https://other.example/doc#"
+
+    def referring(self, value):
+        doc = document(NS, NS + "SPDXRef-p1")
+        doc["import"] = [{"type": "ExternalMap", "externalSpdxId": self.OTHER + "SPDXRef-DOCUMENT",
+                          "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": value}]}]
+        doc["namespaceMap"] = [{"type": "NamespaceMap", "prefix": "DocumentRef-other", "namespace": self.OTHER}]
+        return graph(creation("_:ci", NS + "SPDXRef-acme"),
+                     element("Organization", NS + "SPDXRef-acme", name="acme"),
+                     element("software_Package", NS + "SPDXRef-p1", name="p1", software_downloadLocation="NOASSERTION"),
+                     doc)
+
+    def synthesized_refs(self, o):
+        return [s["value"] for s in o.report()["synthesized"]
+                if s["location"] == {"kind": "document", "field": "externalDocumentRefs"}]
+
+    def test_uppercase_value(self):
+        o = convert("ext-upper", self.referring("AB" * 20))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(o.doc()["externalDocumentRefs"],
+                         [{"externalDocumentId": "DocumentRef-other", "spdxDocument": self.OTHER.rstrip("#"),
+                           "checksum": {"algorithm": "SHA1", "checksumValue": "ab" * 20}}])
+        self.assertEqual(self.synthesized_refs(o), ["SHA1:" + "ab" * 20])
+        self.assertEqual(o.losses(), [])
+
+    def test_lowercase_value(self):
+        o = convert("ext-lower", self.referring("ab" * 20))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(self.synthesized_refs(o), [])
+        self.assertEqual(o.losses(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

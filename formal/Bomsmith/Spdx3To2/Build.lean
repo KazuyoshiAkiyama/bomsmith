@@ -200,9 +200,21 @@ def documentName (c : Ctx) (acc : DocAcc) : M String := do
         synthesize (.document "name") seg "The document and its first root have no name."
       return seg
 
+/-- The checksum of a reference is written in lowercase; a value that no hash of the input
+holds as written is synthesized. -/
+def lowercasedChecksum (c : Ctx) (e : ExtDoc) : M Unit := do
+  if let some sum := e.checksum then
+    let hashes := e.maps.flatMap fun m => ((c.node? m).map (·.sorted P.verifiedUsing)).getD []
+    let given := hashes.filterMap fun h =>
+      if checksumOf c.byKey h == some sum then (c.node? h).bind (·.text? P.hashValue) else none
+    unless given.contains sum.checksumValue do
+      synthesize (.document "externalDocumentRefs") (checksumKey sum)
+        "SPDX 2.3 writes the value of a checksum in lowercase."
+
 def externalRefsOf (c : Ctx) : M (List ExternalDocumentRef) := do
   let mut refs : List ExternalDocumentRef := []
   for e in c.exts do
+    lowercasedChecksum c e
     for name in e.names do
       let spdxDocument := withoutHash e.base
       refs := { externalDocumentId := name, spdxDocument, checksum := e.checksum } :: refs
