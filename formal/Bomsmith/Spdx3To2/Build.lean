@@ -1,14 +1,14 @@
-import Bomsmith.Rdf.Nodes
-import Bomsmith.Spdx2.Json
-import Bomsmith.Spdx3To2.Losses
+import Bomsmith.Spdx3To2.Finish
 
 /-!
-What the rules make of the nodes of a graph, before the guard `sealDoc`.
+What the rules make of the nodes of a graph, before the guard `sealDoc`
+(`docs/mapping/spdx2-spdx3.md` §8 and §10, and the spec of the conversion).
 -/
 
 namespace Bomsmith.Spdx3To2
 
-open Bomsmith.Stage1 Bomsmith.Rdf Bomsmith.Spdx2.Json
+open Bomsmith.Stage1 Bomsmith.Rdf Bomsmith.Spdx2.Json Bomsmith.Model
+open Bomsmith.Spdx2To3.Terms
 
 structure Built where
   doc : Doc
@@ -17,15 +17,252 @@ structure Built where
   /-- Where a loss of the guard is located. -/
   docSubject : Term
 
-def emptyDoc : Doc :=
-  { spdxVersion := "SPDX-2.3", dataLicense := "CC0-1.0", spdxId := "SPDXRef-DOCUMENT",
-    name := "", documentNamespace := "", creationInfo := {} }
+/-- The blank nodes that a node with an IRI owns, through other blank nodes. -/
+def ownedBlanks (c : Ctx) : Std.HashSet Term :=
+  let children (n : Node) : List Term :=
+    n.props.filterMap fun (p, o) => match o with
+      | .bnode _ => if p == rdfType then none else some o
+      | _ => none
+  let start := c.nodes.flatMap fun n => match n.subject with
+    | .iri _ => children n
+    | _ => []
+  let fuel := c.nodes.foldl (fun k n => k + n.props.length) 1
+  let rec go : Nat → Std.HashSet Term → List Term → Std.HashSet Term
+    | 0, seen, _ => seen
+    | _, seen, [] => seen
+    | fuel + 1, seen, t :: rest =>
+      if seen.contains t then go fuel seen rest
+      else go fuel (seen.insert t) (((c.node? t).map children).getD [] ++ rest)
+  go fuel {} start
 
-/-- No rule reads a node yet, so each node is `unsupported-element`. -/
+/-- Every node that no rule read is a loss, except a blank node that a node with an IRI owns
+(section 1 of the spec). -/
+def sweep (c : Ctx) : M Unit := do
+  let owned := ownedBlanks c
+  for n in c.nodes do
+    unless ← visited? n.subject do
+      match n.subject with
+      | .iri _ => lose .unsupportedElement n.subject n.typeTerms
+      | _ => unless owned.contains n.subject do lose .unsupportedElement n.subject n.typeTerms
+
+/-- `3.25.0` is written `3.25` (E3 appends `.0`). -/
+def listVersion (v : String) : String :=
+  match v.splitOn "." with
+  | [a, b, "0"] => a ++ "." ++ b
+  | _ => v
+
+/-- The version of the License List, from the expressions that a written field uses. The
+smallest value wins; a node with another value is a loss. -/
+def licenseListVersionOf (c : Ctx) : M (Option String) := do
+  let mut found : List (Term × String) := []
+  for n in c.nodes do
+    if isA n [C.licenseExpression] then
+      if ← visited? n.subject then
+        for v in n.texts P.licenseListVersion do found := (n.subject, v) :: found
+  match (sortOn (·.2) found).head? with
+  | none => return none
+  | some (_, chosen) =>
+    for (t, v) in found do
+      unless v == chosen do
+        lose .unsupportedProperty t ("simplelicensing_licenseListVersion " ++ v)
+    return some (listVersion chosen)
+
+def Ctx.lastSegment (c : Ctx) : String :=
+  ((Spdx2.trimEnd c.ns (fun ch => ch == '#' || ch == '/')).splitOn "/").getLast?.getD ""
+
+def earliestCreated (c : Ctx) : Option String :=
+  (sortedStrings (c.nodes.flatMap fun n =>
+    if isA n [C.creationInfo] then n.texts P.created else [])).head?
+
+/-- The SPDX 2.3 reference of an element that the document describes. -/
+def Ctx.describable (c : Ctx) (r : Term) : Option String :=
+  match (c.endOf r).text with
+  | some s => if s == documentId || keyword s then none else some s
+  | none => none
+
+/-- D9. A member that no `describes` relationship from the document names is synthesized. -/
+def describesOf (c : Ctx) (rels : List Relationship) : M (List String) := do
+  let rooted := sortedStrings (c.roots.filterMap c.describable)
+  let named := rels.filterMap fun r =>
+    if r.relationshipType == "DESCRIBES" && r.spdxElementId == documentId then
+      some r.relatedSpdxElement
+    else if r.relationshipType == "DESCRIBED_BY" && r.relatedSpdxElement == documentId then
+      some r.spdxElementId
+    else none
+  let members ←
+    if rooted.isEmpty then
+      let contained := rels.filterMap fun r =>
+        if r.relationshipType == "CONTAINS" then some r.relatedSpdxElement
+        else if r.relationshipType == "CONTAINED_BY" then some r.spdxElementId
+        else none
+      let everything := c.nodes.filterMap fun n =>
+        match c.written.get? n.subject with
+        | some .snippet | none => none
+        | some _ => c.ids.get? n.subject
+      let members := sortedStrings (everything.filter (!contained.contains ·))
+      for m in members do
+        synthesize (.document "documentDescribes") m
+          "The document names no root element, so it describes each element no other contains."
+      pure members
+    else
+      for m in rooted do
+        unless named.contains m do
+          synthesize (.document "documentDescribes") m
+            "No describes relationship from the document names this root element."
+      pure rooted
+  return members
+
+def relationshipSorted (l : List Relationship) : List Relationship := (sortOn relKey l).eraseDups
+
+/-- The packages that contain a file written here. -/
+def containers (c : Ctx) (rels : List Relationship) : Std.HashSet String :=
+  let files : Std.HashSet String := c.nodes.foldl (init := {}) fun s n =>
+    if c.written.get? n.subject == some .file then
+      match c.ids.get? n.subject with
+      | some id => s.insert id
+      | none => s
+    else s
+  rels.foldl (init := {}) fun s r =>
+    if r.relationshipType == "CONTAINS" && files.contains r.relatedSpdxElement then
+      s.insert r.spdxElementId
+    else s
+
+structure Elems where
+  packages : List Package := []
+  files : List File := []
+  snippets : List Snippet := []
+
+def readElements (c : Ctx) (rels : List Relationship) (licensed : Std.HashMap Term Licensed)
+    (annots : Annotated) : M Elems := do
+  let filesIn := containers c rels
+  let mut out : Elems := {}
+  for n in c.nodes do
+    let lic := lookupLicensed licensed n.subject
+    match c.written.get? n.subject, c.ids.get? n.subject with
+    | some .package, some id =>
+      let p ← readNode packageRules c (Site.of n) n { spdxId := id, name := "" }
+      out := { out with packages := (← finishPackage c n p lic filesIn annots) :: out.packages }
+    | some .filePackage, some id =>
+      let p ← readFilePackage c n id
+      out := { out with packages := (← finishPackage c n p lic filesIn annots) :: out.packages }
+    | some .file, some id =>
+      let f ← readNode fileRules c (Site.of n) n { spdxId := id, fileName := "" }
+      out := { out with files := (← finishFile c n f lic annots) :: out.files }
+    | some .snippet, some id =>
+      let file := ((n.first? P.snippetFromFile).bind c.ids.get?).getD ""
+      let s ← readNode snippetRules c (Site.of n) n { spdxId := id, snippetFromFile := file }
+      out := { out with snippets := (← finishSnippet c n s lic annots) :: out.snippets }
+    | _, _ =>
+      if isA n [C.snippet] then
+        match n.subject with
+        | .iri _ => skipSnippet c n
+        | _ => pure ()
+  return { packages := sortOn (·.spdxId) out.packages, files := sortOn (·.spdxId) out.files,
+           snippets := sortOn (·.spdxId) out.snippets }
+
+/-- What the relationship nodes give: relationships, and the licenses of each owner. -/
+def readRelationships (c : Ctx) : M (List Relationship × Std.HashMap Term Licensed) := do
+  let mut rels : List Relationship := []
+  let mut licensed : Std.HashMap Term Licensed := {}
+  for n in c.nodes do
+    if isA n N.relationshipClasses then
+      match c.relKind n with
+      | .absorbed | .snippetContains => discard <| readNode foldedRules c (Site.of n) n ()
+      | .license concluded owner =>
+        let cands ← readLicenseRelationship c n
+        let l := lookupLicensed licensed owner
+        licensed := licensed.insert owner
+          (if concluded then { l with concluded := l.concluded ++ cands }
+           else { l with declared := l.declared ++ cands })
+      | .general => rels := (← readRelationship c n).written ++ rels
+  return (relationshipSorted rels, licensed)
+
+def readAnnotations (c : Ctx) : M Annotated := do
+  let mut annots : Annotated := {}
+  for n in c.nodes do
+    if isA n [C.annotation] then
+      if let some (owner, a) ← readAnnotation c n then
+        annots := annots.insert owner (a :: annots.getD owner [])
+  return annots
+
+/-- D3. -/
+def documentName (c : Ctx) (acc : DocAcc) : M String := do
+  match acc.name with
+  | some n => return n
+  | none =>
+    match (c.roots.head?.bind c.node?).bind (·.text? P.name) with
+    | some n =>
+      synthesize (.document "name") n "The document has no name, so it takes the name of its first root."
+      return n
+    | none =>
+      let seg := c.lastSegment
+      unless seg.isEmpty do
+        synthesize (.document "name") seg "The document and its first root have no name."
+      return seg
+
+def externalRefsOf (c : Ctx) : M (List ExternalDocumentRef) := do
+  let mut refs : List ExternalDocumentRef := []
+  for e in c.exts do
+    for name in e.names do
+      let spdxDocument := withoutHash e.base
+      refs := { externalDocumentId := name, spdxDocument, checksum := e.checksum } :: refs
+      if e.hashed then
+        synthesize (.document "externalDocumentRefs") name
+          "No namespaceMap prefix of this namespace starts with DocumentRef-, so the name is made from a hash."
+      if e.checksum.isNone then
+        lose .externalDocumentChecksum c.docSubject (name ++ " " ++ spdxDocument)
+  return sortOn (·.externalDocumentId) refs
+
+def buildM (c : Ctx) : M Doc := do
+  let annots ← readAnnotations c
+  let (rels, licensed) ← readRelationships c
+  let elems ← readElements c rels licensed annots
+  let customs ← readCustomLicenses c
+  let acc ← match c.docNode? with
+    | some d => readNode documentRules c (Site.of d) d {}
+    | none => pure {}
+  if let some n := c.rootSbom?.bind c.node? then discard <| readOnce sbomRules c n ()
+  let ci := acc.ci.getD {}
+  for (_, agent, _) in ci.creators do readAgent c agent
+  let name ← documentName c acc
+  let created ← match ci.created with
+    | some t => pure (some t)
+    | none =>
+      match earliestCreated c with
+      | some t =>
+        synthesize (.document "creationInfo/created") t
+          "The document has no creation time, so it takes the earliest of the graph."
+        pure (some t)
+      | none => pure none
+  let describes ← describesOf c rels
+  let refs ← externalRefsOf c
+  let version ← licenseListVersionOf c
+  synthesize (.document "spdxVersion") "SPDX-2.3" "SPDX 2.3 requires the version."
+  unless acc.dataLicenseOk do
+    synthesize (.document "dataLicense") "CC0-1.0" "SPDX 2.3 requires the data license CC0-1.0."
+  unless c.docNode?.any (·.subject == .iri (c.ns ++ documentId)) do
+    synthesize (.document "SPDXID") documentId "The document has no identifier SPDXRef-DOCUMENT."
+  unless c.nsGiven do
+    synthesize (.document "documentNamespace") (Spdx2.trimEnd c.ns (· == '#'))
+      "No document gave the namespace."
+  for (t, h) in c.idLosses do
+    if c.ids.contains t then lose .elementId t h
+  for (t, h) in c.licenseIdLosses do lose .elementId t h
+  sweep c
+  return { spdxVersion := "SPDX-2.3", dataLicense := "CC0-1.0", spdxId := documentId, name,
+           documentNamespace := Spdx2.trimEnd c.ns (· == '#'),
+           externalDocumentRefs := refs,
+           creationInfo := { comment := ci.comment, created, creators := ci.strings,
+                             licenseListVersion := version },
+           comment := acc.comment, documentDescribes := describes,
+           annotations := sortedAnnotations (annots.getD c.docSubject []),
+           hasExtractedLicensingInfos := customs,
+           packages := elems.packages, files := elems.files, snippets := elems.snippets,
+           relationships := rels }
+
 def build (m : Nodes) : Built :=
-  { doc := emptyDoc,
-    losses := m.nodes.map fun n =>
-      LossKind.unsupportedElement.at n.subject (", ".intercalate n.types),
-    docSubject := (m.nodes.head?.map (·.subject)).getD (.iri "") }
+  let c := Ctx.ofNodes m
+  let (doc, st) := (buildM c).run {}
+  { doc, losses := st.losses.toList, synthesized := st.synthesized.toList, docSubject := c.docSubject }
 
 end Bomsmith.Spdx3To2
