@@ -33,9 +33,12 @@ private def termNames (ctx : Context) : Std.HashMap String String :=
       | none => m.insert d.iri k
 
 /-- A property is single-valued when every shape that names its path has
-`maxCount 1`. Paths outside the generated model are absent. -/
+`maxCount 1`. Paths outside the generated model are absent, except `seeAlso`:
+the conversion writes it, and the model gives it no `maxCount`. -/
 private def singleValued : Std.HashMap String Bool :=
-  Model.Class.all.foldl (init := {}) fun m c =>
+  Model.Class.all.foldl
+    (init := ({} : Std.HashMap String Bool).insert
+      "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/seeAlso" false) fun m c =>
     c.shapes.foldl (init := m) fun m s =>
       m.insert s.path (s.maxCount? == some 1 && m.getD s.path true)
 
