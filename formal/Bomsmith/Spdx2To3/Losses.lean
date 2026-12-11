@@ -46,7 +46,7 @@ def LossKind.meaning : LossKind → String
   | .filesAnalyzed => "SPDX 3 has no property for filesAnalyzed, so the value false is dropped."
   | .licenseInfoFromFiles => "SPDX 3 has no property for licenseInfoFromFiles, so the list is dropped."
   | .licenseComments => "SPDX 3 has no property for licenseComments, so the text is dropped."
-  | .externalRefType => "The external reference type is outside the mapping table or its category is not kept, so it is written as a plain external reference of type other."
+  | .externalRefType => "The external reference type is outside the mapping table, so it is written as a plain external reference of type other, or it is in the table under another category, so it is written by its type and only the category is dropped."
   | .fileContentType => "A file has more than one content type and SPDX 3 keeps only the first."
   | .noticeText => "SPDX 3 has no property for noticeText, so the text is dropped."
   | .deprecatedField => "A deprecated SPDX 2.3 field has no SPDX 3 counterpart, so it is dropped."
