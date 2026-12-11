@@ -39,6 +39,8 @@ Status legend.
 | B24 | Whether to add CSAF 2.0 to the formats in spec section 2, and its correspondence table | The format is decided (add it). The correspondence table, and not shipping the schema, still need review |
 | B25 | How to write, into SPDX 2.3, a relationship whose end is an untyped element outside the document | Decided (do not write it. Record a loss) |
 | B26 | Gaps in the SPDX 2.3 to SPDX 3.0.1 mapping that E3 found, and the readings it chose | Needs review |
+| B27 | Gaps in the SPDX 3.0.1 to SPDX 2.3 mapping that E4 found, and the readings it chose | Needs review |
+| B28 | A round trip from SPDX 2.3 changes fields for which the conversion to SPDX 3 declares no loss | Needs review |
 
 ## B1. Mapping between SPDX 3.0.1 and CycloneDX 1.6
 
@@ -256,3 +258,29 @@ Decided on 2026-12-02. The user's decision was to fix B25 now, as a 0.1 defect, 
 Problem. `docs/mapping/spdx2-spdx3.md` sections 1 to 7 give no rule for 21 cases that the conversion meets. Without a rule the field is dropped silently, and the approved statement `toSpdx3_complete` is false.
 
 Provisional answer. E3 chose one reading per case and declares a loss wherever information does not reach the output. The cases, the readings, and the new loss patterns are rows G1 to G21 of `docs/ambiguities.md`. The mapping document itself is unchanged. Waiting for the user's decision on each row, and on whether the chosen readings move into the mapping.
+
+## B27. Gaps in the SPDX 3.0.1 to SPDX 2.3 mapping that E4 found
+
+Problem. `docs/mapping/spdx2-spdx3.md` sections 6 to 8 and 10 give no rule for 13 cases that the conversion to SPDX 2.3 meets, or give a rule that loses a value without a loss.
+
+Provisional answer. E4 chose one reading per case. Each reading declares a loss or a synthesized value. The cases and the readings are rows G22 to G34 of `docs/ambiguities.md`. Row G28 adds the loss pattern `spdx3-to-spdx2/external-document-checksum`, which the loss list of 0.1 does not have. The mapping document itself is unchanged. Waiting for the user's decision on each row.
+
+## B28. A round trip changes fields without a declared loss
+
+Problem. The approved statement `norm23_losses` requires a loss of the conversion to SPDX 3 at every field that a round trip from SPDX 2.3 changes. The conversion to SPDX 3 (E3) gives one output for two inputs in eight places and declares no loss there. The conversion back cannot return both inputs, so `norm23_losses` is false as it stands. E4 did not change E3, the statement, or the definitions under review.
+
+The eight places are the rows of the table in `docs/p1/e4-contract.md` section 4. Examples: `A DEPENDENCY_OF B` and `B DEPENDS_ON A` give one relationship; an entry of `revieweds` and an annotation of type `REVIEW` give one annotation; `OPERATING_SYSTEM` and `OPERATING-SYSTEM` give one purpose (B20).
+
+The design review of E4 found three more cases in E3, each reproduced with `oracle convert json`.
+
+- The IRI of an actor holds 8 hexadecimal digits of the hash. `Person: Contributor 109534` and `Person: Contributor 384830` get one IRI, so the node holds two names. No loss is declared.
+- A `licenseInfoInFiles` list that holds both `NOASSERTION` and `NONE` gives two relationships, and neither says which members the list had. No loss is declared.
+- Two relationships that differ only in the comment share one node (G17).
+
+Possible answers.
+
+- (a) E3 declares a loss at each of these fields. The round trip then needs no rewrite, and `norm23_losses` can hold. The loss reports of ordinary documents get longer: every `documentDescribes` member and every inverse relationship type gives an entry.
+- (b) `norm23` rewrites both documents by the equivalences, and `norm23_losses` is stated on the rewritten documents. The statement changes, which needs the user's approval.
+- (c) E3 keeps the spelling of the input in an extension property, so that the conversion back returns it.
+
+Provisional answer. None. The checks R7 and R8 of the E4 contract compare after the rewrite of (b), and say so. The theorems `roundtrip_2_3_2` and `norm23_losses`, and the definitions `norm23` and `KnownValues`, stay unproved and unfilled in `formal/Drafts/Stage1.lean`. Waiting for the user's decision.
