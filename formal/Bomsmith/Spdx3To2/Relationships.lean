@@ -195,7 +195,9 @@ def readRelationship (c : Ctx) (n : Node) : M Plan := do
   let plan := c.plan (RelParts.of n)
   for (k, d) in plan.losses do lose k n.subject d
   for i in plan.idLosses do lose .elementId n.subject i
-  readNode relRules c (Site.of n) n plan (all := plan.written.isEmpty)
+  let plan ← readNode relRules c (Site.of n) n plan (all := plan.written.isEmpty)
+  if plan.written.isEmpty then visitWhole c n.subject
+  return plan
 
 /-- A license that a relationship names for an element. -/
 structure LicCand where

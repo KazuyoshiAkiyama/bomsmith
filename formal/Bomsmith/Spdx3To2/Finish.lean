@@ -76,7 +76,7 @@ def finishSnippet (c : Ctx) (n : Node) (s : Snippet) (lic : Licensed) (annots : 
 
 /-- A snippet that lacks a part SPDX 2.3 requires is not written (D7). -/
 def skipSnippet (c : Ctx) (n : Node) : M Unit := do
-  visit n.subject
+  visitWhole c n.subject
   unless (n.first? P.snippetFromFile).any fun f => c.written.get? f == some .file do
     lose .unsupportedElement n.subject "no software_snippetFromFile"
   if (rangesOf c.byKey n).isEmpty then lose .unsupportedElement n.subject "no software_byteRange"

@@ -470,5 +470,39 @@ class BlankNodeLabels(LabelFree):
         self.assertIn(("unsupported-element", doc, "to https://unknown.example/x"), o.losses())
 
 
+class BlankElement(LabelFree):
+    """Section 1 of the spec: a blank node that no rule read is `unsupported-element`, also
+    when the document lists it in `element` or `rootElement`."""
+
+    BLANK = {"type": "software_Package", "@id": "_:bp", "creationInfo": "_:ci", "name": "mkBlankPkgName",
+             "software_packageVersion": "mkBlankPkgVer", "software_downloadLocation": "https://ex.org/mkBlankDL"}
+
+    def test_listed_in_element(self):
+        doc = document(NS, NS + "SPDXRef-p1")
+        doc["element"].append("_:bp")
+        o = self.check("blank-element", graph(*base_nodes(), self.BLANK, doc), {"_:bp": "_:zz", "_:ci": "_:c2"})
+        self.assertNotIn(b"mkBlank", o.bytes()[0])
+        self.assertEqual([p["SPDXID"] for p in o.doc()["packages"]], ["SPDXRef-p1"])
+        self.assertIn(("unsupported-element", NS + "SPDXRef-DOCUMENT", "element/software_Package"), o.losses())
+
+    def test_root(self):
+        doc = document(NS, "_:bp")
+        o = self.check("blank-root", graph(*base_nodes(), self.BLANK, doc), {"_:bp": "_:zz", "_:ci": "_:c2"})
+        self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
+        reasons = [s["reason"] for s in o.report()["synthesized"] if s["location"].get("field") == "documentDescribes"]
+        self.assertEqual(reasons, ["No root element of the document is written here, "
+                                   "so it describes each element no other contains."])
+        self.assertIn(("unsupported-element", NS + "SPDXRef-DOCUMENT", "element/software_Package"), o.losses())
+
+    def test_end_of_a_relationship(self):
+        rel = element("Relationship", NS + "SPDXRef-r1", **{"from": NS + "SPDXRef-p1"},
+                      relationshipType="dependsOn", to=["_:bp"])
+        value = graph(*base_nodes(), self.BLANK, rel, document(NS, NS + "SPDXRef-p1"))
+        o = self.check("blank-end", value, {"_:bp": "_:zz", "_:ci": "_:c2"})
+        self.assertNotIn(b"mkBlank", o.bytes()[0])
+        self.assertEqual(sorted(o.losses()), [("unsupported-element", NS + "SPDXRef-r1", "to software_Package"),
+                                              ("unsupported-element", NS + "SPDXRef-r1", "to/software_Package")])
+
+
 if __name__ == "__main__":
     unittest.main()

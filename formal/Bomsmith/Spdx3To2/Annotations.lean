@@ -78,7 +78,7 @@ def readAnnotation (c : Ctx) (n : Node) : M (Option (Term × Annotation)) := do
                           comment := acc.statement.getD "" })
   | _, _, _, _ =>
     set st0
-    visit n.subject
+    visitWhole c n.subject
     for d in missing do lose .unsupportedElement n.subject d
     return none
 

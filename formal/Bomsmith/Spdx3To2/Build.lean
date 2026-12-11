@@ -18,14 +18,10 @@ structure Built where
   /-- Where a loss of the guard is located. -/
   docSubject : Term
 
-/-- The blank nodes that a node with an IRI owns, through other blank nodes. -/
-def ownedBlanks (c : Ctx) : Std.HashSet Term :=
-  let children (n : Node) : List Term :=
-    n.props.filterMap fun (p, o) => match o with
-      | .bnode _ => if p == rdfType then none else some o
-      | _ => none
+/-- The blank nodes that a node with an IRI for which `owner` holds reaches through its parts. -/
+def ownedBlanks (c : Ctx) (owner : Node → Bool) : Std.HashSet Term :=
   let start := c.nodes.flatMap fun n => match n.subject with
-    | .iri _ => children n
+    | .iri _ => if owner n then c.blankParts n.subject else []
     | _ => []
   let fuel := c.nodes.foldl (fun k n => k + n.props.length) 1
   let rec go : Nat → Std.HashSet Term → List Term → Std.HashSet Term
@@ -33,18 +29,17 @@ def ownedBlanks (c : Ctx) : Std.HashSet Term :=
     | _, seen, [] => seen
     | fuel + 1, seen, t :: rest =>
       if seen.contains t then go fuel seen rest
-      else go fuel (seen.insert t) (((c.node? t).map children).getD [] ++ rest)
+      else go fuel (seen.insert t) (c.blankParts t ++ rest)
   go fuel {} start
 
-/-- Every node that no rule read is a loss, except a blank node that a node with an IRI owns
-(section 1 of the spec). -/
+/-- Every node that no rule read is a loss (section 1 of the spec), except a blank node that a
+node with an IRI that no rule read reaches: the loss of that node declares it. -/
 def sweep (c : Ctx) : M Unit := do
-  let owned := ownedBlanks c
+  let read := (← get).visited
+  let covered := ownedBlanks c fun n => !read.contains n.subject
   for n in c.nodes do
-    unless ← visited? n.subject do
-      match n.subject with
-      | .iri _ => lose .unsupportedElement n.subject n.typeTerms
-      | _ => unless owned.contains n.subject do lose .unsupportedElement n.subject n.typeTerms
+    unless read.contains n.subject || covered.contains n.subject do
+      lose .unsupportedElement n.subject n.typeTerms
 
 /-- For each blank node that a node with an IRI reaches through blank nodes only: the nearest
 such node, and the properties that lead from it to the blank node. Of two at the same
@@ -149,9 +144,11 @@ def describesOf (c : Ctx) (rels : List Relationship) : M (List String) := do
         | some .snippet | none => none
         | some _ => c.ids.get? n.subject
       let members := sortedStrings (everything.filter (!contained.contains ·))
+      let reason := if c.roots.isEmpty then "The document names no root element"
+        else "No root element of the document is written here"
       for m in members do
         synthesize (.document "documentDescribes") m
-          "The document names no root element, so it describes each element no other contains."
+          (reason ++ ", so it describes each element no other contains.")
       pure members
     else
       for m in rooted do

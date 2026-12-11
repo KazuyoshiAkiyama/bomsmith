@@ -121,6 +121,34 @@ def readNode {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (n
       unless p == rdfType || rules.any (·.predicate == p) do propLoss c site p o
   return a
 
+/-- Properties whose value is an element of its own: a loss of the node that holds the
+property does not declare that element. -/
+def elementRefs : List String :=
+  [P.from, P.to, P.subject, P.snippetFromFile, P.element, P.rootElement, P.createdBy, P.createdUsing,
+   P.suppliedBy, P.originatedBy]
+
+/-- The blank nodes that are parts of a node: its blank values, other than types and elements. -/
+def Ctx.blankParts (c : Ctx) (t : Term) : List Term :=
+  ((c.node? t).map fun n => n.props.filterMap fun (p, o) =>
+    match o with
+    | .bnode _ => if p == rdfType || elementRefs.contains p then none else some o
+    | _ => none).getD []
+
+/-- Mark as read a node that one loss declares whole, and the blank nodes it reaches through
+its parts. -/
+def visitWhole (c : Ctx) (t : Term) : M Unit := do
+  let blanks := c.blankParts
+  let rec go : Nat → List Term → M Unit
+    | 0, _ => pure ()
+    | _, [] => pure ()
+    | fuel + 1, u :: rest => do
+      if ← visited? u then go fuel rest
+      else
+        visit u
+        go fuel (blanks u ++ rest)
+  visit t
+  go (c.nodes.foldl (fun k n => k + n.props.length) 1) (blanks t)
+
 /-- Read the node of `t` below a property of the owner (a blank node keeps the
 owner's location). A term with no node reads nothing. -/
 def readChild {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (p : String)
