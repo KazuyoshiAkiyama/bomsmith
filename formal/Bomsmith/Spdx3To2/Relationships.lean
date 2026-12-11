@@ -26,8 +26,7 @@ def keyword (s : String) : Bool := s == "NONE" || s == "NOASSERTION"
 
 /-- The element of another document (D6, D8). -/
 def Ctx.extEnd (c : Ctx) (s : String) : EndRes :=
-  let sorted := (c.exts.mergeSort fun a b => a.base.length > b.base.length)
-  match sorted.find? (fun e => s.startsWith e.base) with
+  match c.extsLongestFirst.find? (fun e => s.startsWith e.base) with
   | some e =>
     let l := (s.drop e.base.length).toString
     let name := e.names.headD ""
@@ -36,7 +35,7 @@ def Ctx.extEnd (c : Ctx) (s : String) : EndRes :=
       let h := "SPDXRef-" ++ hash16 [s]
       ⟨some (name ++ ":" ++ h), some h⟩
   | none =>
-    match c.exts.find? (·.elementIds.contains s) with
+    match c.extByElement.get? s with
     | some e =>
       let h := "SPDXRef-" ++ hash16 [s]
       ⟨some (e.names.headD "" ++ ":" ++ h), some h⟩
@@ -110,18 +109,20 @@ def Ctx.plan (c : Ctx) (p : RelParts) : Plan :=
       | some ftext =>
         let comments : List (Option String) :=
           if p.comments.isEmpty then [none] else p.comments.map some
-        p.tos.foldl (init := { losses := scopeLoss }) fun (acc : Plan) t =>
+        let step (t : Term) : Plan :=
           let te := c.endOf t
           match te.text with
-          | none => { acc with losses := acc.losses ++ [(.unsupportedElement, "to " ++ t.text)] }
+          | none => { losses := [(.unsupportedElement, "to " ++ t.text)] }
           | some ttext =>
             match pickRow rows ftext ttext with
-            | none => { acc with losses := acc.losses ++ [(.relationshipType, localName ty ++ scopeSuffix)] }
+            | none => { losses := [(.relationshipType, localName ty ++ scopeSuffix)] }
             | some (r, a, b) =>
-              { acc with
-                written := acc.written ++ comments.map fun comment =>
+              { written := comments.map fun comment =>
                   { spdxElementId := a, relationshipType := ctorName r, relatedSpdxElement := b, comment },
-                idLosses := acc.idLosses ++ fe.idLoss.toList ++ te.idLoss.toList }
+                idLosses := fe.idLoss.toList ++ te.idLoss.toList }
+        let plans := p.tos.map step
+        { written := plans.flatMap (·.written), losses := scopeLoss ++ plans.flatMap (·.losses),
+          idLosses := plans.flatMap (·.idLosses) }
   | _, _ => { losses := missing }
 
 def hasConcluded : String := V.RelationshipType.hasConcludedLicense.iri

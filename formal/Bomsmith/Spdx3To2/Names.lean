@@ -19,9 +19,21 @@ open Bomsmith.Spdx2To3.Terms (core software simpleLicensing expandedLicensing te
 def sortOn {α : Type} (key : α → String) (l : List α) : List α :=
   l.mergeSort fun a b => key a ≤ key b
 
-def sortedStrings (l : List String) : List String := (sortOn id l).eraseDups
+/-- The list with each run of equal members cut to one member. -/
+def dedupAdjacent {α : Type} [BEq α] (l : List α) : List α :=
+  let rec go : List α → List α → List α
+    | acc, [] => acc.reverse
+    | [], a :: rest => go [a] rest
+    | b :: acc, a :: rest => if a == b then go (b :: acc) rest else go (a :: b :: acc) rest
+  go [] l
 
-def sortedTerms (l : List Term) : List Term := (sortOn Term.key l).eraseDups
+/-- Sorted by `key`, with no repeated member. -/
+def sortedOn {α : Type} [BEq α] (key : α → String) (l : List α) : List α :=
+  dedupAdjacent (sortOn key l)
+
+def sortedStrings (l : List String) : List String := sortedOn id l
+
+def sortedTerms (l : List Term) : List Term := sortedOn Term.key l
 
 namespace N
 

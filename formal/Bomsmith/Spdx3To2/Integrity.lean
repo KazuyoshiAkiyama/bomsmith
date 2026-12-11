@@ -167,6 +167,6 @@ def refKey (r : ExternalRef) : String :=
   r.referenceCategory ++ "\x1f" ++ r.referenceType ++ "\x1f" ++ r.referenceLocator ++ "\x1f" ++
     r.comment.getD ""
 
-def sortedRefs (l : List ExternalRef) : List ExternalRef := (sortOn refKey l).eraseDups
+def sortedRefs (l : List ExternalRef) : List ExternalRef := sortedOn refKey l
 
 end Bomsmith.Spdx3To2

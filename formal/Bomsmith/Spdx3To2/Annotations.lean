@@ -83,6 +83,6 @@ def readAnnotation (c : Ctx) (n : Node) : M (Option (Term × Annotation)) := do
 def annotationKey (a : Annotation) : String :=
   a.annotationDate ++ "\x1f" ++ a.annotationType ++ "\x1f" ++ a.annotator ++ "\x1f" ++ a.comment
 
-def sortedAnnotations (l : List Annotation) : List Annotation := (sortOn annotationKey l).eraseDups
+def sortedAnnotations (l : List Annotation) : List Annotation := sortedOn annotationKey l
 
 end Bomsmith.Spdx3To2

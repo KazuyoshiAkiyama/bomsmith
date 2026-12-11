@@ -49,6 +49,8 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
     creation? := docNode?.bind (·.first? P.creationInfo),
     roots := (docNode?.map (rootsOf byKey)).getD [],
     exts,
+    extsLongestFirst := exts.mergeSort fun a b => a.base.length ≥ b.base.length,
+    extByElement := exts.foldl (init := ∅) fun m e => e.elementIds.foldl (fun m i => m.insert i e) m,
     written := kinds.fold (init := kinds) fun k t _ => if absorbedFiles.contains t then k.erase t else k,
     ids := ids.fold (init := ids) fun i t _ => if absorbedFiles.contains t then i.erase t else i,
     idLosses, licenseIds, licenseIdLosses,

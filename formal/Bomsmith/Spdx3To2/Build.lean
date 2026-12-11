@@ -83,18 +83,18 @@ def Ctx.describable (c : Ctx) (r : Term) : Option String :=
 /-- D9. A member that no `describes` relationship from the document names is synthesized. -/
 def describesOf (c : Ctx) (rels : List Relationship) : M (List String) := do
   let rooted := sortedStrings (c.roots.filterMap c.describable)
-  let named := rels.filterMap fun r =>
+  let named : Std.HashSet String := rels.foldl (init := {}) fun s r =>
     if r.relationshipType == "DESCRIBES" && r.spdxElementId == documentId then
-      some r.relatedSpdxElement
+      s.insert r.relatedSpdxElement
     else if r.relationshipType == "DESCRIBED_BY" && r.relatedSpdxElement == documentId then
-      some r.spdxElementId
-    else none
+      s.insert r.spdxElementId
+    else s
   let members ←
     if rooted.isEmpty then
-      let contained := rels.filterMap fun r =>
-        if r.relationshipType == "CONTAINS" then some r.relatedSpdxElement
-        else if r.relationshipType == "CONTAINED_BY" then some r.spdxElementId
-        else none
+      let contained : Std.HashSet String := rels.foldl (init := {}) fun s r =>
+        if r.relationshipType == "CONTAINS" then s.insert r.relatedSpdxElement
+        else if r.relationshipType == "CONTAINED_BY" then s.insert r.spdxElementId
+        else s
       let everything := c.nodes.filterMap fun n =>
         match c.written.get? n.subject with
         | some .snippet | none => none
@@ -112,7 +112,7 @@ def describesOf (c : Ctx) (rels : List Relationship) : M (List String) := do
       pure rooted
   return members
 
-def relationshipSorted (l : List Relationship) : List Relationship := (sortOn relKey l).eraseDups
+def relationshipSorted (l : List Relationship) : List Relationship := sortedOn relKey l
 
 /-- The packages that contain a file written here. -/
 def containers (c : Ctx) (rels : List Relationship) : Std.HashSet String :=
