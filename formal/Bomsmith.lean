@@ -17,3 +17,9 @@ import Bomsmith.Spdx2.TagValue
 import Bomsmith.Proofs.TagValue.Lex
 import Bomsmith.Proofs.TagValue.RoundTrip
 import Bomsmith.Spdx2To3.Types
+import Bomsmith.Convert.Hash
+import Bomsmith.Spdx2To3.Terms
+import Bomsmith.Spdx2To3.Losses
+import Bomsmith.Spdx2To3.Build
+import Bomsmith.Spdx2To3.Fields
+import Bomsmith.Spdx2To3.Convert

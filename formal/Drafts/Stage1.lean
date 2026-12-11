@@ -1,6 +1,6 @@
 import Bomsmith.Spdx2.TagValue
 import Bomsmith.Spdx2.Document
-import Bomsmith.Spdx2To3.Types
+import Bomsmith.Spdx2To3.Convert
 
 /-!
 The element-level mapping
@@ -24,30 +24,6 @@ open Bomsmith.Json Bomsmith.Spdx2.Json
 structure Out2 where
   doc : Doc
   losses : List Spdx2.Loss
-
-/-- The triples that are of no single field: the types and
-IRIs of the elements (from `SPDXID` and the namespace, §1), the one
-`CreationInfo` and its links (§2), the Sbom and the default roots (§1). -/
-def structural (d : Doc) : List Rdf.Triple := sorry
-
-/-- The mapping tables §1–§7 of
-`docs/mapping/spdx2-spdx3.md`, one case per row; the enumerations are
-`Mapping/Relationship.lean` and `Mapping/Enums.lean`. The document is the
-context (a package's `checksums` go to its file when it has a
-`packageFileName`). -/
-def rule (d : Doc) (i : Item) : Emit := sorry
-
-/-- The fields that say nothing SPDX 3 has to hold, listed
-one by one: `SPDXID` and `spdxVersion` (they are in the IRIs and in
-`specVersion`), `filesAnalyzed: true` (the default, 7.8), `dataLicense:
-CC0-1.0` if it is not written. -/
-def NoInformation (d : Doc) (i : Item) : Prop := sorry
-
-/-- The conversion: what the rules make of the fields, and the structure.
-Losses are returned, not acted on: annotate/drop/fail is a later layer. -/
-def toSpdx3 (d : Doc) : Out3 :=
-  { graph := structural d ++ (items d).flatMap fun i => (rule d i).triples,
-    losses := (items d).flatMap fun i => (rule d i).losses }
 
 /-- T1 (sound): every triple is of the structure or what a rule makes of a
 field of the input. -/
