@@ -1,85 +1,85 @@
-# P0 の G0 報告（W8）
+# P0 G0 report (W8)
 
-- 日付：2026-12-03
-- 対象：P0 の作業項目 W0〜W9（Claude Docs「bomsmith 再設計の叩き台（Lean 形式モデル）」の「P0 スパイクの作業項目」）
-- 状態：G0 の判定済み（2026-12-03）。実装の検証方式は A、定理の文面は承認、代役の Sbom は Lean に合わせる。SHACL-SPARQL の扱いと P1 で範囲を広げる順序は未決。
+- Date: 2026-12-03.
+- Scope: P0 work items W0 to W9 (the "P0 spike work items" in the Claude Doc "bomsmith redesign draft, Lean formal model").
+- Status: the G0 verdict is in (2026-12-03). The verification method for the implementation is A. The theorem statements are approved. The stand-in Sbom follows Lean. How to treat SHACL-SPARQL, and the order in which P1 widens the scope, are still open.
 
-## 1. 項目ごとの結果
+## 1. Result of each item
 
-実績は、コミットの時刻から見た Claude の作業時間（目安）。見積もりは人の作業日を前提にしたもので、そのまま比べられない。利用者のレビューの時間は含まない。
+The actual time is Claude's working time read from commit timestamps. It is a rough figure. The estimates assume a person's working days, so the two columns cannot be compared as they stand. The user's review time is not included.
 
-| # | 作業 | 結果 | 見積もり | 実績（目安） | コミット |
+| # | Work | Result | Estimate | Actual (rough) | Commit |
 | --- | --- | --- | --- | --- | --- |
-| W0 | 足場 | 完了。Lean 4.36.0、Batteries v4.36.0 だけ。公理の検査（`#assert_standard_axioms`、`lake test`）、CI、0.1 から試験と仕様を写した | 1日 | 30分 | 5ba9c15 |
-| W1 | 文書単位の対応表 | 完了（0.1 の `docs/mapping/spdx2-spdx3.md` §10 として 12-02 に作成し、写した） | 2日 | — | — |
-| W2 | 生成器 | 完了。34クラス、14の語彙、77のプロパティ。扱えない構成で失敗する。G0 の条件1を満たす | 5日 | 30分 | d560cd3 |
-| W3 | グラフ層 | 完了。spdx-examples の SPDX 3 の例25件をすべて decode。G0 の条件2を満たす | 3日 | 15分 | 8a6fe26 |
-| W4 | 往復の定理 | 完了（`decode_encode`、34行） | 3日 | 10分 | 8a6fe26 |
-| W5 | 2.3 の最小モデルと射影 | 完了（`Spdx2/Document.lean`、`Spdx2/Project.lean`） | 2日 | 20分 | 24c04e4 |
-| W5b | 定理の文面 | 文面を `sorry` 付きで先にコミットした。**利用者のレビュー待ち** | 0.5日 | 5分 | 24c04e4 |
-| W6 | 写像の定理 | 完了（I2・I3・I6、`project_sound`） | 5日 | 15分 | 956d81c |
-| W7 | 差分テスト | 完了。32件で一致20件、違い12件、失敗0件（§3） | 2日 | 30分 | 5940ca5 |
-| W8 | G0 報告 | この文書 | 0.5日 | — | — |
-| W9 | Lean の速度 | 完了（§4） | 2日 | 30分 | — |
+| W0 | Scaffold | Done. Lean 4.36.0, and only Batteries v4.36.0. Axiom check (`#assert_standard_axioms`, `lake test`), CI, and a copy of the tests and the specification from 0.1. | 1 day | 30 minutes | 5ba9c15 |
+| W1 | Document-level correspondence table | Done. Written on 12-02 as section 10 of 0.1 `docs/mapping/spdx2-spdx3.md`, then copied. | 2 days | not recorded | none |
+| W2 | Generator | Done. 34 classes, 14 vocabularies, 77 properties. It fails on a construct it does not handle. Meets G0 condition 1. | 5 days | 30 minutes | d560cd3 |
+| W3 | Graph layer | Done. All 25 SPDX 3 examples from spdx-examples decode. Meets G0 condition 2. | 3 days | 15 minutes | 8a6fe26 |
+| W4 | Round-trip theorem | Done (`decode_encode`, 34 lines). | 3 days | 10 minutes | 8a6fe26 |
+| W5 | Minimal 2.3 model and the projection | Done (`Spdx2/Document.lean`, `Spdx2/Project.lean`). | 2 days | 20 minutes | 24c04e4 |
+| W5b | Theorem statements | The statements were committed first, with `sorry`. Awaiting the user's review. | 0.5 day | 5 minutes | 24c04e4 |
+| W6 | Mapping theorems | Done (I2, I3, and I6, `project_sound`). | 5 days | 15 minutes | 956d81c |
+| W7 | Differential test | Done. Of 32 inputs, 20 agree, 12 differ, and 0 fail (section 3). | 2 days | 30 minutes | 5940ca5 |
+| W8 | G0 report | This document. | 0.5 day | not recorded | none |
+| W9 | Lean speed | Done (section 4). | 2 days | 30 minutes | none |
 
-## 2. 定理と公理
+## 2. Theorems and axioms
 
-| 定理 | 内容 | 公理 |
+| Theorem | What it says | Axioms |
 | --- | --- | --- |
-| `Class.mem_all`、`Class.ofIri?_iri` | 生成したクラスの列挙が漏れなく、IRI から元のクラスに戻る | 標準のみ |
-| `decode_encode`（W4） | `decode g = some m → encode m ≈ g`（同じ三つ組を持つ） | 標準のみ |
-| `ref_resolves` | 射影が作る参照は、文書の中で解決するか NONE・NOASSERTION | 標準のみ |
-| `project_describes_closed`（I2） | `documentDescribes` は書いた要素か、列挙した他の文書の要素だけを指す | 標準のみ |
-| `project_refs_closed`（I3） | 関係の両端が解決する（相手側は NONE・NOASSERTION も可） | 標準のみ |
-| `project_loss_complete`（I6） | SPDX 3 の関係の端はすべて書いたか、その関係のロスがある。SPDX 2.3 に書けない型のノードはすべてロスがある | 標準のみ |
-| `project_sound` | I2・I3・I6 をまとめたもの | 標準のみ |
+| `Class.mem_all`, `Class.ofIri?_iri` | The enumeration of generated classes misses none, and an IRI maps back to the original class. | Standard only |
+| `decode_encode` (W4) | `decode g = some m → encode m ≈ g` (the same triples). | Standard only |
+| `ref_resolves` | A reference the projection creates resolves inside the document, or it is NONE or NOASSERTION. | Standard only |
+| `project_describes_closed` (I2) | `documentDescribes` points only at an element that was written, or at an element of another document that was enumerated. | Standard only |
+| `project_refs_closed` (I3) | Both ends of a relationship resolve. The other end may be NONE or NOASSERTION. | Standard only |
+| `project_loss_complete` (I6) | Every end of an SPDX 3 relationship was written, or that relationship has a loss. Every node whose type cannot be written in SPDX 2.3 has a loss. | Standard only |
+| `project_sound` | I2, I3, and I6 together. | Standard only |
 
-- 「標準のみ」は `propext`・`Classical.choice`・`Quot.sound` だけ。`lake test` で検査している。`sorry`・`decide +native` を入れると検査が失敗することも確かめた。
-- `lake build --wfail` と `leanchecker --fresh` も通る。`leanchecker` は既定の方式だとこの環境で落ちる（終了コード 139）ので、CI では `--fresh` を使う。
-- 行数：証明 223 行（W4 の 34 行を含む）、モデル 429 行（RDF、ノード、SPDX 2.3 の文書、射影）。証明とモデルの比は約 0.5:1（Cedar は約 3.4:1）。
+- "Standard only" means only `propext`, `Classical.choice`, and `Quot.sound`. `lake test` checks this. It was also checked that inserting `sorry` or `decide +native` makes the check fail.
+- `lake build --wfail` and `leanchecker --fresh` also pass. `leanchecker` crashes in the default mode in this environment (exit code 139), so CI uses `--fresh`.
+- Line counts. The proof is 223 lines, including the 34 lines of W4. The model is 429 lines (RDF, nodes, the SPDX 2.3 document, and the projection). The proof-to-model ratio is about 0.5 to 1. Cedar is about 3.4 to 1.
 
-## 3. 差分テスト（W7）
+## 3. Differential test (W7)
 
-`BOMSMITH_01=<0.1 の bomsmith> cargo run -p xtask -- diff-test`。結果の全文は `tests/difftest/last-report.txt`。
+`BOMSMITH_01=<path to the 0.1 bomsmith> cargo run -p xtask -- diff-test`. The full result is `tests/difftest/last-report.txt`.
 
-- 一致 20件、違い 12件、失敗 0件。0.1 の出力の I1・I4・I5・I7 の違反は 0件。
-- **差分テストが見つけた Lean 側の誤り（直した）**：
-  - D2：文書の IRI に `#` も `/SPDXRef-` も無いとき、0.1 は要素の IRI に最も多い接頭辞を名前空間にする。Lean はこれを省いていた。
-  - D6：`namespaceMap` の名前空間を、末尾の `#` を付けたまま他の文書の基底と比べていたため、`DocumentRef-main-src` のような名前を拾えていなかった。
-- **残る違い（3種類）**：
-  1. AI・Dataset・ExpandedLicensing のクラス（5件）：P0 の範囲（Core・Software・SimpleLicensing）の外なので、Lean ではロスになる。0.1 は AIPackage・DatasetPackage をパッケージとして書き、ExpandedLicensing のライセンスを式に組み込む。範囲を広げれば消える。
-  2. 要素の数（6件）：0.1 は `hasDistributionArtifact` で結ばれた1つのファイルを `packageFileName` にまとめる。要素単位の対応で、文書単位の対応の外。
-  3. 代役の Sbom（1件）：判断が要る（§5）。
-- 0.1 の `query --format nt` は、元の入力に無い派生の辺（`urn:bomsmith:rel:…`）を出力に含める。差分テストではこれを除いて N-Triples にしている。
+- 20 agree, 12 differ, and 0 fail. Violations of I1, I4, I5, and I7 in the 0.1 output: 0.
+- Lean errors the differential test found, both fixed.
+  - D2. When the document IRI has neither `#` nor `/SPDXRef-`, 0.1 uses the most frequent prefix of the element IRIs as the namespace. Lean had omitted this.
+  - D6. The `namespaceMap` namespace was compared with the base of the other document while the trailing `#` was still attached, so a name such as `DocumentRef-main-src` was not picked up.
+- Differences that remain, three kinds.
+  1. AI, Dataset, and ExpandedLicensing classes (5 inputs). They are outside the P0 scope (Core, Software, and SimpleLicensing), so Lean records a loss. 0.1 writes AIPackage and DatasetPackage as packages, and it folds an ExpandedLicensing license into an expression. Widening the scope removes this difference.
+  2. Element count (6 inputs). 0.1 folds one file linked by `hasDistributionArtifact` into `packageFileName`. That is element-level correspondence, outside document-level correspondence.
+  3. The stand-in Sbom (1 input). This needs a decision (section 5).
+- 0.1 `query --format nt` includes derived edges that are not in the original input (`urn:bomsmith:rel:…`). The differential test removes them before comparing N-Triples.
 
-## 4. Lean の速度（W9）
+## 4. Lean speed (W9)
 
-入力は AGL Vibrant Vimba 22.0.1 のイメージ SBOM（SPDX 3.0.1、84MB、`tests/regression/sources.toml` の `agl-vimba-image-spdx3`）。この環境は2コア、メモリ 7GB。
+The input is the image SBOM of AGL Vibrant Vimba 22.0.1 (SPDX 3.0.1, 84 MB, `agl-vimba-image-spdx3` in `tests/regression/sources.toml`). This environment has 2 cores and 7 GB of memory.
 
-| 処理 | 時間（壁時計） | CPU 時間 | ピークメモリ | 三つ組 |
+| Process | Time (wall clock) | CPU time | Peak memory | Triples |
 | --- | --- | --- | --- | --- |
-| Lean：`oracle read-jsonld`（JSON の解析、三つ組、主語ごとにまとめる） | 1.35〜1.45秒 | 1.2秒 | 429MB | 944,863 |
-| 0.1：`bomsmith query --no-cache`（読み込みとグラフの格納） | 0.8〜1.2秒 | 1.0〜1.5秒 | 160〜179MB | 944,863（派生の辺を除く） |
+| Lean, `oracle read-jsonld` (parse JSON, build triples, group by subject) | 1.35 to 1.45 seconds | 1.2 seconds | 429 MB | 944,863 |
+| 0.1, `bomsmith query --no-cache` (read and store the graph) | 0.8 to 1.2 seconds | 1.0 to 1.5 seconds | 160 to 179 MB | 944,863 (derived edges excluded) |
 
-- 三つ組の数は一致した。小さな例3件では、空白ノードを含まない三つ組が完全に一致した。
-- Lean は1スレッドで、0.1 は解析と格納を2スレッドで並べる（ADR 0006）。CPU 時間はほぼ同じ。Lean の内訳は、ファイルの読み込み 0.24秒、JSON の解析 0.48〜0.50秒、三つ組 0.25秒、主語ごとのまとめ 0.23〜0.25秒。
-- メモリは Lean が約2.5倍。JSON 全体を `Lean.Json` の木として持ち、三つ組の文字列を共有していないため（推測：0.1 は辞書化した四つ組で文字列を1回だけ持つ）。ストリーミングの解析と文字列の共有で下げられる見込み（推測）。
-- 比べられないところ：Lean の読み込みは最小限で、0.1 の読み込みが行う元の位置の索引、入力の検査、診断を持たない。
+- The triple counts agree. On three small examples, triples that contain no blank node agree completely.
+- Lean uses 1 thread. 0.1 runs parsing and storage side by side on 2 threads (ADR 0006). CPU time is almost the same. Lean's breakdown is 0.24 seconds to read the file, 0.48 to 0.50 seconds to parse JSON, 0.25 seconds for triples, and 0.23 to 0.25 seconds to group by subject.
+- Lean uses about 2.5 times the memory. It holds the whole JSON as a `Lean.Json` tree, and it does not share triple strings. This is a guess. 0.1 holds each string once, in dictionary-coded quads. Streaming parse and string sharing should bring the memory down. This is also a guess.
+- What cannot be compared. The Lean reader is minimal. It does not have the original-position index, the input checks, or the diagnostics that the 0.1 reader performs.
 
-**推奨：A（全部 Lean）**。同じ CPU 時間で読めており、利用者の優先順位（性能優先、メモリは二の次）でも、メモリの差は致命的ではない。C（Lean の中核＋Rust の殻）にすると、Lean と Rust の境界（FFI は公式文書が不安定としている）と2つの言語を保守することになる。ただし、P1 の最初にストリーミングの読み込みでメモリを測り直し、1GB 級（0.1 の性能の目標）でも確かめてから確定することを勧める。
+Recommendation: A, everything in Lean. The reader finishes in the same CPU time. Under the user's priority (performance first, memory second), the memory difference is not fatal. Choice C, a Lean core with a Rust shell, would mean maintaining the Lean and Rust boundary (the official documentation treats FFI as unstable) and two languages. Still, measure memory again with a streaming read at the start of P1, and confirm it on a 1 GB input (0.1's performance target), before treating the choice as final.
 
-## 5. 判断が要ること
+## 5. What needs a decision
 
-1. **定理の文面の承認（W5b）**：**決定（2026-12-03）：現状の文面で承認**（`≈` は「同じ三つ組を持つ」、I6 の要素の部分も現状のまま）。対象は I2・I3・I6 と `LossComplete` の定義（`Proofs/Project.lean`）。あわせて次の2点。
-   - W4 の `≈` を「同じ三つ組を持つ（順序と重複を無視）」と定義した。Doc の W3 は「正規形どうしの等しさ」としている。意味は同じで、証明が短く済む。正規形の等しさに合わせるなら、整列の補題を足す。
-   - I6 の要素の部分は、ロスを作る定義（`Ctx.unsupported`）に沿うため、ほぼ定義から従う。より強くするなら、「SPDX 2.3 に書けない型」を射影と独立に定義する。
-2. **代役の Sbom をロスにするか**：`SpdxDocument` の無い入力では、Sbom が文書の代わりになる（D1）。0.1 はその Sbom もロスにし、Lean はロスにしない。(a) Lean に合わせる（文書として書くので失われない）、(b) 0.1 に合わせる。推奨は (a)。**決定（2026-12-03）：(a) Lean に合わせる**（`docs/mapping/spdx2-spdx3.md` §10.1 の D11 に記録）。差分テストのこの1件の違いは、0.1 との意図した違いになる。
-3. **実装の検証方式**：**決定（2026-12-03、G0 の判定）：A（全部 Lean）**。メモリの差は P1 の最初にストリーミングの読み込みで測り直す。
-4. **SHACL-SPARQL の扱い**：未決のまま（Doc の決定事項）。
-5. **P1 で範囲を広げる順序**：AI・Dataset・ExpandedLicensing のクラス（差分テストの違い1）と、要素単位の対応（違い2）。
+1. Approval of the theorem statements (W5b). Decided on 2026-12-03: approved as they stand (`≈` means "has the same triples", and the element part of I6 stays as it is). The subjects are I2, I3, I6, and the definition of `LossComplete` (`Proofs/Project.lean`). Two further points.
+   - W4 defines `≈` as "has the same triples (order and duplicates ignored)". W3 in the Doc says "equality of normal forms". The meaning is the same, and the proof stays short. To match equality of normal forms, add a sorting lemma.
+   - The element part of I6 follows the definition that creates the loss (`Ctx.unsupported`), so it follows almost from the definition. To make it stronger, define "a type that cannot be written in SPDX 2.3" independently of the projection.
+2. Whether the stand-in Sbom is a loss. On input that has no `SpdxDocument`, an Sbom stands in for the document (D1). 0.1 also records that Sbom as a loss. Lean does not. (a) Follow Lean. It is written as the document, so it is not lost. (b) Follow 0.1. The recommendation is (a). Decided on 2026-12-03: (a), follow Lean (recorded as D11 in `docs/mapping/spdx2-spdx3.md` section 10.1). This one difference in the differential test is an intended difference from 0.1.
+3. The verification method for the implementation. Decided on 2026-12-03, the G0 verdict: A, everything in Lean. Measure the memory difference again with a streaming read at the start of P1.
+4. How to treat SHACL-SPARQL. Still open (a decision item in the Doc).
+5. The order in which P1 widens the scope. The AI, Dataset, and ExpandedLicensing classes (difference 1 in the differential test), and element-level correspondence (difference 2).
 
-## 6. 次に要ること（P1 に向けて）
+## 6. What P1 needs next
 
-- `decode` は主語ごとにグラフ全体を走査するので、入力の大きさの2乗で遅くなる。100MB 級では使えない。ハッシュ表でまとめる版を作り、仕様の `decode` と同じ結果になることを証明する。
-- SPDX 3 の JSON-LD の読み込み（W9 で書いたもの）は検証していない。読み込みを証明の対象にする（Doc の決定事項）には、JSON の構文と SPDX 3 の直列化の規則を Lean で定義し、読み込みがそれに合うことを証明する。
-- 差分テストで不一致を起こした入力を縮めてコーパスに残す仕組みはまだ無い（W7 の完了の条件の一部）。
+- `decode` scans the whole graph per subject, so it slows with the square of the input size. It is not usable at about 100 MB. Build a version that groups with a hash table, and prove that it returns the same result as the specified `decode`.
+- The SPDX 3 JSON-LD reader written in W9 is not verified. To make the reader a subject of proof (a decision item in the Doc), define JSON syntax and the SPDX 3 serialization rules in Lean, and prove that the reader agrees with them.
+- There is not yet a way to shrink an input that disagreed in the differential test and keep it in the corpus. That was part of the completion condition for W7.
