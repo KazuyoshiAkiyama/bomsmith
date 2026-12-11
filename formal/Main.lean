@@ -2,6 +2,7 @@ import Bomsmith
 import Lean.Data.Json
 
 open Bomsmith.Rdf
+open Bomsmith.Spdx2To3 (ctorName localName)
 
 /-- `oracle decode FILE.nt`: read N-Triples, decode them into nodes and print
 the counts (W3 / G0 condition 2). -/
@@ -74,13 +75,6 @@ def readJsonLdCmd (ctxPath path : String) (nt : Bool) : IO UInt32 := do
   else
     IO.println s!"triples={triples.size} subjects={groups.size} context_ms={t1-t0} read_ms={t2-t1} json_ms={t3-t2} triples_ms={t4-t3} group_ms={t5-t4} total_ms={t5-t0}"
   return 0
-
-def ctorName {α} [Repr α] (a : α) : String :=
-  let s := (reprStr a).splitOn "." |>.getLast!
-  (s.replace "«" "").replace "»" ""
-
-/-- The local name of a vocabulary member's IRI. -/
-def localName (iri : String) : String := (iri.splitOn "/").getLast!
 
 open Bomsmith.Spdx3 Lean in
 /-- `oracle jsonld-roundtrip CONTEXT FILE… [--write]`: read each SPDX 3 JSON-LD
