@@ -1,20 +1,10 @@
 import Bomsmith.Spdx2To3.Fields
 
-/-!
-The conversion from SPDX 2.3 to SPDX 3.0.1 (`docs/mapping/spdx2-spdx3.md` §1 to
-§7). `toSpdx3` is the approved shape: the union of what the rule of each field
-makes (`rule`) and the triples of no single field (`structural`). `rule` looks
-the field up in the tables of `Fields.lean`; a field that no table row
-handles, or whose value has an unexpected type, becomes the loss
-`spdx2-to-spdx3/unmapped-field`, so no field is dropped silently.
--/
-
 namespace Bomsmith.Spdx2To3
 
 open Bomsmith.Stage1 Bomsmith.Json Bomsmith.Spdx2.Json
 open Bomsmith.Model Bomsmith.Rdf Terms
 
-/-- A field that carries nothing SPDX 3 has to hold. -/
 structure NoInfoRule where
   owner : String
   key : String
@@ -37,7 +27,6 @@ def noInfoRules : List NoInfoRule :=
    ⟨"package", "filesAnalyzed", "the value is true",
     "true is the default (SPDX 2.3 clause 7.8).", fun v => match v with | .bool true => true | _ => false⟩]
 
-/-- The kind of owner, the identifier and the key of a field. -/
 def locParts : Loc → String × String × String
   | .document k => ("document", "", k)
   | .package id k => ("package", id, k)
@@ -50,7 +39,6 @@ def locSite (c : Ctx) (l : Loc) : Site :=
   let (kind, id, _) := locParts l
   { loc := l, id, iri := if kind == "document" then c.docIri else c.iri id }
 
-/-- Every field table, by the kind of owner. -/
 def registries : List (String × List FieldRule) :=
   [("document", documentFields ++ creationInfoFields), ("license", licenseFields),
    ("package", packageFields), ("file", fileFields), ("snippet", snippetFields)]
@@ -59,7 +47,6 @@ def ruleFor? (l : Loc) : Option FieldRule :=
   let (kind, _, key) := locParts l
   ((registries.find? (·.1 == kind)).bind fun (_, rs) => rs.find? (·.key == key))
 
-/-- §6: a relationship of the document. -/
 def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
   match (rel2Table.find? (·.1 == r.relationshipType)) with
   | none => LossKind.relationshipType.emit loc r.relationshipType
@@ -91,12 +78,10 @@ def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
            then [link (.iri c.sbomIri) P.rootElement to] else []) } ++
       (if r.relationshipType == "PATCH_APPLIED" then LossKind.relationshipType.emit loc "PATCH_APPLIED" else {})
 
-/-- The row of the relationship table of `oracle tables`: its target and the losses it can declare. -/
 def relationshipRow : String × List String :=
   ("Relationship or LifecycleScopedRelationship, by the relationship table",
    [LossKind.relationshipType.name, LossKind.unresolvedReference.name])
 
-/-- What the table row of a field makes of it. -/
 def fieldRule (d : Doc) (i : Item) : Emit :=
   let c := Ctx.ofDoc d
   match i.loc with
@@ -171,7 +156,6 @@ end Bomsmith.Stage1
 
 namespace Bomsmith.Spdx2To3
 
-/-- Every loss a table row names is a pattern of `lossPatterns`. -/
 theorem rule_losses_known :
     ∀ p ∈ registries, ∀ r ∈ p.2, ∀ n ∈ r.losses, n ∈ lossPatterns.map (·.1) := by
   decide +kernel
@@ -179,7 +163,6 @@ theorem rule_losses_known :
 theorem relationship_losses_known : ∀ n ∈ relationshipRow.2, n ∈ lossPatterns.map (·.1) := by
   decide +kernel
 
-/-- A key has one row in its table. -/
 theorem registry_keys_nodup : ∀ p ∈ registries, (p.2.map (·.key)).Nodup := by
   decide +kernel
 

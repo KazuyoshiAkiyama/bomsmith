@@ -68,7 +68,6 @@ def report_losses(report):
 
 
 def input_locations(doc):
-    """The location string of every field of the SPDX 2.3 input (contract C10)."""
     locs = []
     for key, value in doc.items():
         if key == "creationInfo" and isinstance(value, dict):
@@ -150,7 +149,6 @@ def local(term):
 
 
 def same_term(v, term):
-    """A named individual written as its context term or as its full IRI."""
     if not isinstance(v, str):
         return False
     return v == term or (v.startswith(TERMS) and v.rsplit("/", 1)[-1] == local(term))
@@ -171,7 +169,6 @@ def split_has(rest):
 
 
 def resolve_ref(g, v):
-    """The node a value stands for: the value itself when it is an object, else the node it names."""
     if isinstance(v, dict):
         return v
     if isinstance(v, str):
@@ -317,7 +314,6 @@ def email_of(node):
 
 
 def predicted_iri(node):
-    """(marker, expected IRI, digits, fields) for a node whose IRI the conversion mints, else None."""
     types = types_of(node)
     if "Relationship" in types or "LifecycleScopedRelationship" in types:
         to = members(node.get("to"))

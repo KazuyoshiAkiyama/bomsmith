@@ -38,16 +38,13 @@ def renderTerm : Term → String
 def renderTriple (t : Triple) : String :=
   renderTerm t.subject ++ " <" ++ escapeIri t.predicate ++ "> " ++ renderTerm t.object ++ " ."
 
-/-- One line per triple, in the order of the graph. -/
 def render (g : Graph) : String :=
   String.join (g.map fun t => renderTriple t ++ "\n")
 
-/-- The lines of a graph, sorted and without duplicates. -/
 def sortedLines (g : Graph) : Array String :=
   let lines := (g.map renderTriple).toArray.qsort (· < ·)
   lines.foldl (init := #[]) fun acc l => if acc.back? == some l then acc else acc.push l
 
-/-- `render` of the sorted, duplicate-free lines. -/
 def renderSorted (g : Graph) : String :=
   String.join ((sortedLines g).toList.map (· ++ "\n"))
 

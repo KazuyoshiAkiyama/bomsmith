@@ -1,11 +1,5 @@
 import Bomsmith.Spdx2To3.Types
 
-/-!
-The loss patterns of the conversion (`docs/mapping/spdx2-spdx3.md` §3 to §7 and
-`docs/p1/e3-contract.md` §5). A loss is built from a `LossKind`, so a pattern
-outside this list cannot be written.
--/
-
 namespace Bomsmith.Spdx2To3
 
 open Bomsmith.Stage1
@@ -72,7 +66,6 @@ def LossKind.all : List LossKind :=
 
 theorem LossKind.mem_all (k : LossKind) : k ∈ LossKind.all := by cases k <;> decide
 
-/-- Every loss pattern, by its short name, with its meaning. -/
 def lossPatterns : List (String × String) := LossKind.all.map fun k => (k.name, k.meaning)
 
 def LossKind.pattern (k : LossKind) : String := "spdx2-to-spdx3/" ++ k.name
@@ -80,7 +73,6 @@ def LossKind.pattern (k : LossKind) : String := "spdx2-to-spdx3/" ++ k.name
 def LossKind.at (k : LossKind) (loc : Loc) (detail : String := "") : Loss23 :=
   { pattern := k.pattern, loc, detail }
 
-/-- The short name of a pattern written by `LossKind.pattern`. -/
 def shortName (pattern : String) : String :=
   match pattern.splitOn "/" with
   | [_, n] => n

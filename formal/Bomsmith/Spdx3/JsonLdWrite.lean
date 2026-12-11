@@ -5,13 +5,6 @@ import Bomsmith.Rdf.Canonical
 import Bomsmith.Spdx3.JsonLd
 import Bomsmith.Generated.Model
 
-/-!
-A writer of RDF triples as SPDX 3.0.1 JSON-LD with the official context. It is
-the inverse of the reader in `Bomsmith.Spdx3.JsonLd`. It is an unverified
-boundary: `oracle jsonld-roundtrip` checks that the text it writes reads back
-as the same triples up to blank node labels.
--/
-
 namespace Bomsmith.Spdx3.JsonLd
 
 open Lean (Json)
@@ -24,7 +17,6 @@ private structure Env where
   bySubject : Std.HashMap Term (Array Triple)
   inline : Std.HashSet String
 
-/-- The context term of each IRI (the least name when several share an IRI). -/
 private def termNames (ctx : Context) : Std.HashMap String String :=
   ctx.fold (init := {}) fun m k d =>
     if d.iri.startsWith "@" then m
@@ -32,9 +24,6 @@ private def termNames (ctx : Context) : Std.HashMap String String :=
       | some k' => if k < k' then m.insert d.iri k else m
       | none => m.insert d.iri k
 
-/-- A property is single-valued when every shape that names its path has
-`maxCount 1`. Paths outside the generated model are absent, except `seeAlso`:
-the conversion writes it, and the model gives it no `maxCount`. -/
 private def singleValued : Std.HashMap String Bool :=
   Model.Class.all.foldl
     (init := ({} : Std.HashMap String Bool).insert
@@ -42,8 +31,6 @@ private def singleValued : Std.HashMap String Bool :=
     c.shapes.foldl (init := m) fun m s =>
       m.insert s.path (s.maxCount? == some 1 && m.getD s.path true)
 
-/-- A blank node is written inline when exactly one triple has it as object and
-the chain of such parents ends at a node that is written in the graph. -/
 private def rooted (indeg : Std.HashMap String Nat) (parent : Std.HashMap String Term) :
     Nat → String → Bool
   | 0, _ => false
@@ -73,8 +60,6 @@ private def isDatatypeTerm : Coercion → Bool
   | .datatype _ => true
   | _ => false
 
-/-- A decimal is a JSON number only under a term that does not fix the
-datatype, where the reader takes a number with a fraction as `xsd:decimal`. -/
 private def literalJson (c : Coercion) (lexical datatype : String) : Json :=
   if isIntegerType datatype then
     match lexical.toInt? with
@@ -90,7 +75,6 @@ private def literalJson (c : Coercion) (lexical datatype : String) : Json :=
     | _ => Json.str lexical
   else Json.str lexical
 
-/-- The string the reader maps back to `iri` under the term's coercion. -/
 private def iriString (e : Env) (d : TermDef) (iri : String) : String :=
   let viaName := (e.names.get? iri).getD iri
   match d.coercion with
@@ -115,7 +99,6 @@ private def groupByPredicate (ts : Array Triple) : List (String × List Term) :=
                          else (t.predicate, [t.object]) :: acc
     | [] => [(t.predicate, [t.object])]
 
-/-- The fields of a node object other than its identifier. -/
 private def nodeFields (e : Env) : Nat → Term → List (String × Json)
   | 0, _ => []
   | fuel + 1, s =>
@@ -161,12 +144,10 @@ def write (ctx : Context) (g : Graph) : Json :=
   Json.mkObj [("@context", Json.str "https://spdx.org/rdf/3.0.1/spdx-context.jsonld"),
               ("@graph", Json.arr nodes.toArray)]
 
-/-- The keys that come first in a node object of a written document. -/
 def keyOrder : List String := ["@context", "type", "spdxId", "@id"]
 
 /-- JSON text with a fixed key order: the keys of `first` in that order, then
-the other keys in alphabetical order. Two documents can then be compared line
-by line. -/
+the other keys in alphabetical order. -/
 partial def render (first : List String) (j : Json) (indent : String := "") : String :=
   let inner := indent ++ "  "
   let block (open_ close : String) (items : List String) : String :=

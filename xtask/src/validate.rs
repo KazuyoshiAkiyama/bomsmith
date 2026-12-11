@@ -22,7 +22,6 @@ use crate::genlean::{self, Graph, MODEL, Node, NodeKind, OWL, RDF, RDFS, SH, Sha
 
 const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
 
-/// Lexical space of each datatype the model uses, as a regex; `None` accepts every form.
 const LEXICAL: [(&str, Option<&str>); 7] = [
     ("string", None),
     ("anyURI", None),
@@ -552,7 +551,6 @@ pub fn validate(model: &Model, file: &str, bytes: &[u8]) -> Result<Report, Strin
     })
 }
 
-/// Prints one report per file; returns whether any file has a violation.
 pub fn run(files: &[String]) -> Result<bool, String> {
     if files.is_empty() {
         return Err("usage: cargo xtask validate-spdx3 FILE.nt...".to_owned());

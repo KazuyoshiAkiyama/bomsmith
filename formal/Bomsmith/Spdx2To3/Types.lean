@@ -2,12 +2,6 @@ import Bomsmith.Spdx2.Json
 import Bomsmith.Spdx2.TagValue
 import Bomsmith.Rdf.Graph
 
-/-!
-The vocabulary of the SPDX 2.3 to SPDX 3.0.1 conversion: where a loss is
-located (`Loc`), the fields of a document as the unit a mapping rule applies to
-(`Item`, `items`), and what a rule makes of a field (`Emit`).
--/
-
 namespace Bomsmith.Stage1
 
 open Bomsmith.Json Bomsmith.Spdx2.Json

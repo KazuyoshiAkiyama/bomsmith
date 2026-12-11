@@ -1,15 +1,9 @@
 import Bomsmith.Spdx2To3.Convert
 
-/-!
-T1 and T2 of the SPDX 2.3 to SPDX 3.0.1 conversion (approved on 2026-12-05).
--/
-
 namespace Bomsmith.Stage1
 
 open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Spdx2To3
 
-/-- The guard of `rule`: what a rule makes of a field is a triple or a loss, or
-the field carries no information. -/
 theorem rule_informative (d : Doc) (i : Item) :
     (rule d i).triples ≠ [] ∨ (rule d i).losses ≠ [] ∨ NoInformation d i := by
   dsimp only [rule, NoInformation]

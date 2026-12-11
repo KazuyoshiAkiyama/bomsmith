@@ -1,8 +1,7 @@
 #!/bin/sh
 # Regenerate examples/: convert each sample of tests/convert/samples.tsv and
 # the two conversion fixtures to SPDX 3.0.1 JSON-LD with a loss report, and
-# rewrite examples/README.md. scripts/check_convert.sh fails when the result
-# differs from the committed files.
+# rewrite examples/README.md.
 set -eu
 cd "$(dirname "$0")/.."
 

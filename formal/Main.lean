@@ -355,7 +355,6 @@ open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Stage1
 open Bomsmith.Spdx2To3 (Report ReportLoss jsonReaderLosses tvReaderLosses registries noInfoRules
   lossPatterns ruleFor? relationshipRow shortName)
 
-/-- The document and the losses of the reader boundary. -/
 def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss)) := do
   let text ← IO.FS.readFile path
   if tv then
@@ -375,8 +374,6 @@ def Options.parse : List String → Option Options
   | "--verify" :: rest => (Options.parse rest).map ({ · with verify := true })
   | _ => none
 
-/-- The triples of `graph` that the written text does not give back, and the
-triples it adds, after blank nodes are renamed by content. -/
 def readBack (ctx : Bomsmith.Spdx3.JsonLd.Context) (graph : Bomsmith.Rdf.Graph) (text : String) :
     Except String (List Bomsmith.Rdf.Triple × List Bomsmith.Rdf.Triple) := do
   let back ← Lean.Json.parse text >>= Bomsmith.Spdx3.JsonLd.read ctx

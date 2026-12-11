@@ -54,7 +54,6 @@ impl Graph {
         Ok((g, bytes))
     }
 
-    /// Builds the graph of a set of triples; a repeated triple counts once.
     pub(crate) fn from_triples<E: std::fmt::Display>(
         triples: impl IntoIterator<Item = Result<Triple, E>>,
         what: &dyn std::fmt::Display,

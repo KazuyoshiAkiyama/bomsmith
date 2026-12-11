@@ -1,12 +1,5 @@
 import Bomsmith.Spdx2To3.Build
 
-/-!
-The field rules of `docs/mapping/spdx2-spdx3.md` §1 to §7: one `FieldRule` per
-field of the document, of an extracted license, of a package, of a file and of
-a snippet. `Convert.lean` finds the rule of an `Item` by its key; the report,
-`oracle rules` and the rules document read the same tables.
--/
-
 namespace Bomsmith.Spdx2To3
 
 open Bomsmith.Stage1 Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Mapping Bomsmith.Convert
@@ -14,12 +7,8 @@ open Bomsmith.Model Bomsmith.Rdf Terms
 
 structure FieldRule where
   key : String
-  /-- The SPDX 3 side as the rules document prints it. -/
   target : String
-  /-- The short names of the loss patterns this rule can declare. -/
   losses : List String := []
-  /-- The context, where the rule applies, and the value of the field. A value
-  of an unexpected type gives no triple and no loss, so the guard in `rule` declares it. -/
   apply : Ctx → Site → JV → Emit
 
 /-- `software_packageVersion`: the term of the official JSON-LD context. -/
@@ -68,7 +57,6 @@ def litListRule (key : String) (p : String) (dt : String := Xsd.string) : FieldR
   { key, target := shortTerm p,
     apply := onStrs fun _ s xs => { triples := xs.map (lit (owner s) p · dt) } }
 
-/-- The text a loss of a whole field carries. -/
 def detailOf (v : JV) : Option String :=
   match v with
   | .str s => some s
@@ -80,7 +68,6 @@ def lossRule (key : String) (k : LossKind) : FieldRule :=
       | some d => k.emit s.loc d
       | none => {} }
 
-/-- A keyword that SPDX 3 holds as an element and not as a value. -/
 def isKeyword (s : String) : Bool := s == "NONE" || s == "NOASSERTION"
 
 def keywordLitRule (key : String) (p : String) (dt : String) : FieldRule :=
@@ -106,8 +93,6 @@ def annotationsRule : FieldRule :=
 def checksumsRule (target : Ctx → Site → Term) : FieldRule :=
   { key := "checksums", target := "verifiedUsing (Hash)", losses := [LossKind.unknownValue.name],
     apply := onList Checksum.read fun c s xs => Emit.cat (xs.map (hashOn s.loc (target c s))) }
-
-/-! ## Document -/
 
 def externalDocumentRefsRule : FieldRule :=
   { key := "externalDocumentRefs", target := "import (ExternalMap), namespaceMap (NamespaceMap)",
@@ -165,16 +150,12 @@ def creationInfoFields : List FieldRule :=
          let (e, _) := licenseTarget c c.doc.dataLicense
          { triples := [lit (.iri e) P.licenseListVersion (patchVersion v)] } }]
 
-/-! ## Extracted license -/
-
 def licenseFields : List FieldRule :=
   [noInfo "licenseId",
    litRule "extractedText" P.licenseText,
    litRule "name" P.name,
    litRule "comment" P.comment,
    litListRule "seeAlsos" P.seeAlso Xsd.anyURI]
-
-/-! ## Package -/
 
 def packageFileIri (c : Ctx) (id : String) (fileName : String) : String :=
   c.iri ("SPDXRef-File-" ++ hash16 [id, fileName])
@@ -242,8 +223,6 @@ def packageFields : List FieldRule :=
        withRef s.loc c member fun t =>
          { triples := relationship c s.iri V.RelationshipType.contains none t } }]
 
-/-! ## File -/
-
 def fileFields : List FieldRule :=
   [noInfo "SPDXID",
    { key := "fileName", target := "name, software_fileKind",
@@ -266,8 +245,6 @@ def fileFields : List FieldRule :=
    litListRule "attributionTexts" P.attributionText,
    annotationsRule,
    lossRule "fileDependencies" .deprecatedField]
-
-/-! ## Snippet -/
 
 def snippetFields : List FieldRule :=
   [noInfo "SPDXID",

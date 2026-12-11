@@ -12,7 +12,6 @@ expected_samples=7
 (cd formal && lake build oracle >/dev/null)
 oracle=$PWD/formal/.lake/build/bin/oracle
 validate() {
-	# shellcheck disable=SC2086
 	cargo run -q ${CARGO_FLAGS:-} -p xtask -- validate-spdx3 "$@"
 }
 
@@ -27,9 +26,7 @@ fi
 inputs=$(cut -f2 "$samples")
 
 "$oracle" tables | cmp - tests/convert/tables.baseline.tsv
-# shellcheck disable=SC2086
 "$oracle" spdx2-json $inputs >"$work/spdx2-json.txt"
-# shellcheck disable=SC2086
 "$oracle" spdx2-tv json $inputs >"$work/spdx2-tv.txt"
 [ "$(grep -c '	OK	' "$work/spdx2-json.txt")" -eq "$expected_samples" ]
 [ "$(grep -c '	tvOk=true	roundtrip=true	text=true	' "$work/spdx2-tv.txt")" -eq "$expected_samples" ]
@@ -58,7 +55,6 @@ convert json tests/convert/lossy.spdx.json "$work/lossy"
 convert tv tests/convert/lossy.spdx "$work/lossy-tv"
 
 valid=$(while IFS='	' read -r name _; do printf '%s ' "$work/$name.nt" "$work/$name-tv.nt"; done <"$samples")
-# shellcheck disable=SC2086
 validate $valid "$work/full.nt" >"$work/validate.txt" || {
 	grep '	violation	' "$work/validate.txt" >&2
 	exit 1

@@ -3,10 +3,7 @@ import Bomsmith.Rdf.Nodes
 
 /-!
 The IRIs the SPDX 2.3 to SPDX 3.0.1 conversion writes (SPDX 3.0.1 model,
-https://spdx.org/rdf/3.0.1/terms/). Classes come from the generated model,
-so a class outside the Core, Software and SimpleLicensing profiles does not
-compile. `P.all_known` is a kernel-checked proof that the generated model defines each
-property of the Core, Software and SimpleLicensing profiles written here.
+https://spdx.org/rdf/3.0.1/terms/).
 -/
 
 namespace Bomsmith.Spdx2To3.Terms

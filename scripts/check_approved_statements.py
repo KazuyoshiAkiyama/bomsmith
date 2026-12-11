@@ -61,7 +61,6 @@ def normalize(text: str) -> str:
 
 
 def chunks(source: str) -> list[str]:
-    """Split a file into commands: a command starts at a line in column 0."""
     out: list[list[str]] = []
     for line in DOC_COMMENT.sub("", source).splitlines():
         if line.strip() == "":
@@ -84,7 +83,6 @@ def chunks(source: str) -> list[str]:
 
 
 def declarations(path: str, source: str) -> dict[str, list[Found]]:
-    """Map the full name of each declaration to where it is written."""
     found: dict[str, list[Found]] = {}
     scopes: list[tuple[str, str]] = []
     for c in chunks(source):

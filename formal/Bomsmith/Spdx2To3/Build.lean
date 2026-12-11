@@ -5,14 +5,6 @@ import Bomsmith.Convert.Hash
 import Bomsmith.Mapping.Relationship
 import Bomsmith.Mapping.Enums
 
-/-!
-The builders of the SPDX 2.3 to SPDX 3.0.1 conversion: identifiers (§1 of
-`docs/mapping/spdx2-spdx3.md`), actors (§2), license targets (§3, §7),
-relationships (§6), annotations (§7), external references (§4), file types
-(§5) and snippet ranges (§5). Each returns an `Emit`, so a builder that cannot
-write something says so with a loss.
--/
-
 namespace Bomsmith.Stage1.Emit
 
 def cat (es : List Emit) : Emit :=
@@ -29,9 +21,6 @@ namespace Bomsmith.Spdx2To3
 open Bomsmith.Stage1 Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Mapping Bomsmith.Convert
 open Bomsmith.Model Bomsmith.Rdf Terms
 
-/-! ## Names -/
-
-/-- The constructor name of an enumeration member, as the SPDX 2.3 JSON spells it. -/
 def ctorName {α : Type} [Repr α] (a : α) : String :=
   (((reprStr a).splitOn ".").getLastD "").replace "«" "" |>.replace "»" ""
 
@@ -48,15 +37,12 @@ def fileType2Table : List (String × FileType2) := FileType2.all.map fun a => (c
 /-- Upper case, with `_` read as `-` (SPDX 2.3 clauses 7.21 and 7.24 write both). -/
 def normEnum (s : String) : String := s.toUpper.map fun c => if c == '_' then '-' else c
 
-/-! ## Context -/
-
 structure Ctx where
   doc : Doc
   nsBase : String
   docIri : String
   sbomIri : String
 
-/-- A namespace as the prefix of an IRI: it ends in `#` or `/`. -/
 def base (ns : String) : String := if ns.endsWith "#" || ns.endsWith "/" then ns else ns ++ "#"
 
 def Ctx.ofDoc (d : Doc) : Ctx :=
@@ -65,23 +51,16 @@ def Ctx.ofDoc (d : Doc) : Ctx :=
 
 def Ctx.iri (c : Ctx) (id : String) : String := c.nsBase ++ id
 
-/-- The one `CreationInfo` of the output. -/
 def creationInfoNode : Term := .bnode "creationinfo"
 
-/-- Where a field rule applies: the location, the identifier of the element
-(`""` for the document) and its IRI. -/
 structure Site where
   loc : Loc
   id : String
   iri : String
 
-/-- The first package of the document with this identifier: a later one is
-converted from its own fields, but the document has one element of that IRI. -/
 def Ctx.package? (c : Ctx) (id : String) : Option Package := c.doc.packages.find? (·.spdxId == id)
 
 def Ctx.snippet? (c : Ctx) (id : String) : Option Snippet := c.doc.snippets.find? (·.spdxId == id)
-
-/-! ## Triples -/
 
 def isA (s : Term) (cls : String) : Triple := ⟨s, Rdf.rdfType, .iri cls⟩
 def lit (s : Term) (p : String) (v : String) (dt : String := Xsd.string) : Triple :=
@@ -89,7 +68,6 @@ def lit (s : Term) (p : String) (v : String) (dt : String := Xsd.string) : Tripl
 def link (s : Term) (p : String) (o : String) : Triple := ⟨s, p, .iri o⟩
 def linkN (s : Term) (p : String) (o : Term) : Triple := ⟨s, p, o⟩
 
-/-- `e` is an element of the document: its type, its `CreationInfo`, and the document's `element`. -/
 def element (c : Ctx) (e : String) (cls : String) : List Triple :=
   [isA (.iri e) cls, linkN (.iri e) P.creationInfo creationInfoNode, link (.iri c.docIri) P.element e]
 
@@ -99,20 +77,16 @@ def optLit (s : Term) (p : String) (v : Option String) : List Triple :=
 def LossKind.emit (k : LossKind) (loc : Loc) (detail : String := "") : Emit :=
   { losses := [k.at loc detail] }
 
-/-! ## References -/
-
 inductive Ref where
   | here (iri : String)
   | external (iri : String) (entry : ExternalDocumentRef)
   | unresolved
 
-/-- The part before the first `:` and the rest. -/
 def splitColon (s : String) : Option (String × String) :=
   match s.toList.span (· != ':') with
   | (a, _ :: b) => some (String.ofList a, String.ofList b)
   | _ => none
 
-/-- §1: `NONE`, `NOASSERTION`, `DocumentRef-x:rest`, or an identifier of the document. -/
 def Ctx.resolve (c : Ctx) (r : String) : Ref :=
   if r == "NONE" then .here I.noneElement
   else if r == "NOASSERTION" then .here I.noAssertionElement
@@ -125,9 +99,6 @@ def Ctx.resolve (c : Ctx) (r : String) : Ref :=
     | none => .here (c.iri r)
   else .here (c.iri r)
 
-/-! ## Hashes and external maps -/
-
-/-- §5: a checksum of `owner`. An algorithm outside the table is `other`. -/
 def hashOn (loc : Loc) (owner : Term) (cs : Checksum) : Emit :=
   let known := (lookupCI hash2Table cs.algorithm).map (·.toSpdx3)
   let h : Term := .bnode ("hash-" ++ hash16 [owner.key, cs.algorithm, cs.checksumValue])
@@ -135,7 +106,6 @@ def hashOn (loc : Loc) (owner : Term) (cs : Checksum) : Emit :=
                 link h P.algorithm (known.getD .other).iri, lit h P.hashValue cs.checksumValue],
     losses := if known.isNone then [LossKind.unknownValue.at loc cs.algorithm] else [] }
 
-/-- §1: the `ExternalMap` of an element of another document, found through `e`. -/
 def externalMap (loc : Loc) (c : Ctx) (elementIri : String) (e : ExternalDocumentRef) : Emit :=
   let m : Term := .bnode ("extmap-" ++ hash16 [elementIri])
   { triples := [linkN (.iri c.docIri) P.«import» m, isA m C.externalMap,
@@ -145,15 +115,11 @@ def externalMap (loc : Loc) (c : Ctx) (elementIri : String) (e : ExternalDocumen
    | some cs => { hashOn loc m cs with losses := [] }
    | none => {})
 
-/-- What an end of a relationship, or any other reference, becomes: the
-`ExternalMap` when it is external, the loss when it names nothing. -/
 def withRef (loc : Loc) (c : Ctx) (r : String) (k : String → Emit) : Emit :=
   match c.resolve r with
   | .here i => k i
   | .external i e => externalMap loc c i e ++ k i
   | .unresolved => LossKind.unresolvedReference.emit loc r
-
-/-! ## Actors (§2) -/
 
 inductive ActorKind where
   | person | organization | tool
@@ -172,8 +138,6 @@ def dropLastSpace (s : String) : String :=
   | ' ' :: r => String.ofList r.reverse
   | _ => s
 
-/-- `name (email)`: the text inside the last parentheses is the email when it
-holds an `@` and no space, tab, `<`, `>`, `,`, `(` or `)`; empty parentheses are dropped. -/
 def splitEmail (rest : String) : String × Option String :=
   match rest.toList.reverse with
   | ')' :: r =>
@@ -197,7 +161,6 @@ def parseActor (s : String) : Option Actor :=
   | _, _, some r => some ⟨.tool, r, none⟩
   | _, _, _ => none
 
-/-- §2: the element of an actor, and the triples that write it. -/
 def actor (c : Ctx) (kind : String) (cls : String) (name : String) (email : Option String) :
     String × List Triple :=
   let a := c.iri ("SPDXRef-Actor-" ++ kind ++ "-" ++ hash8 [name, email.getD ""])
@@ -216,7 +179,6 @@ def Actor.element (c : Ctx) (a : Actor) : String × List Triple :=
   | .organization => actor c "Organization" C.organization a.name a.email
   | .tool => actor c "Tool" C.tool a.name none
 
-/-- §2: the creators of a `CreationInfo` node. -/
 def creators (c : Ctx) (loc : Loc) (info : Term) (list : List String) : Emit :=
   let parsed := list.map fun s => (s, parseActor s)
   let hasAgent := parsed.any fun (_, a) => match a with
@@ -235,13 +197,9 @@ def creators (c : Ctx) (loc : Loc) (info : Term) (list : List String) : Emit :=
             (if hasAgent then [] else sts ++ [link info P.createdBy sa]) }
       | _ => { triples := ts ++ [link info P.createdBy iri] }
 
-/-! ## Licenses (§3, §7) -/
-
-/-- `3.x` becomes `3.x.0`. -/
 def patchVersion (v : String) : String :=
   if (v.toList.filter (· == '.')).length == 1 then v ++ ".0" else v
 
-/-- The element a license string names, and the triples that write it. -/
 def licenseTarget (c : Ctx) (s : String) : String × List Triple :=
   if s == "NOASSERTION" then (I.noAssertionLicense, [])
   else if s == "NONE" then (I.noneLicense, [])
@@ -264,7 +222,6 @@ def licenseTarget (c : Ctx) (s : String) : String × List Triple :=
       | none => []
     (e, element c e C.licenseExpression ++ [lit node P.licenseExpression s] ++ version ++ custom)
 
-/-- §6: `from type to`, with an optional scope, completeness and comment. -/
 def relationship (c : Ctx) (frm : String) (type : V.RelationshipType)
     (scope : Option V.LifecycleScopeType) (to : String)
     (completeness : Option V.RelationshipCompleteness := none) (comment : Option String := none) :
@@ -278,12 +235,10 @@ def relationship (c : Ctx) (frm : String) (type : V.RelationshipType)
   (completeness.toList.map (link node P.completeness ·.iri)) ++
   optLit node P.comment comment
 
-/-- §3: the license of `owner` as a relationship to the license element. -/
 def licenseRel (c : Ctx) (owner : String) (type : V.RelationshipType) (s : String) : List Triple :=
   let (target, ts) := licenseTarget c s
   ts ++ relationship c owner type none target
 
-/-- §5: `licenseInfoInFiles` and `licenseInfoInSnippets`. -/
 def licenseList (c : Ctx) (loc : Loc) (owner : String) (list : List String) : Emit :=
   let isKeyword (m : String) := m == "NONE" || m == "NOASSERTION"
   let removed := list.filter isKeyword
@@ -295,9 +250,6 @@ def licenseList (c : Ctx) (loc : Loc) (owner : String) (list : List String) : Em
   (if !removed.isEmpty && !rest.isEmpty then LossKind.noAssertion.emit loc (", ".intercalate removed) else {}) ++
   (if rest.length ≥ 2 then LossKind.licenseInfoJoined.emit loc (", ".intercalate rest) else {})
 
-/-! ## Annotations (§7) -/
-
-/-- An annotation of `subject`, with the creation information it makes. -/
 def annotate (c : Ctx) (loc : Loc) (subject : String) (date : String) (annotator : Option String)
     (type : V.AnnotationType) (statement : Option String) (key : List String) : Emit :=
   let a := c.iri ("SPDXRef-Annotation-" ++ hash16 key)
@@ -325,9 +277,6 @@ def review (c : Ctx) (loc : Loc) (rv : Review) : Emit :=
   annotate c loc c.docIri rv.reviewDate rv.reviewer V.AnnotationType.review rv.comment
     [c.docIri, rv.reviewDate, "REVIEW", rv.reviewer.getD "", rv.comment.getD ""]
 
-/-! ## External references (§4) -/
-
-/-- The external references of one package. -/
 def externalRefs (loc : Loc) (p : String) (refs : List ExternalRef) : Emit :=
   let owner : Term := .iri p
   let purls := refs.filter (·.referenceType == "purl")
@@ -365,8 +314,6 @@ def externalRefs (loc : Loc) (p : String) (refs : List ExternalRef) : Emit :=
       | none => false
     body ++ (if categoryDiffers then LossKind.externalRefType.emit loc detail else {})
 
-/-! ## File types (§5) and purposes (§3) -/
-
 def fileTypes (loc : Loc) (owner : String) (types : List String) : Emit :=
   let s : Term := .iri owner
   let targets := types.map fun t => (t, (lookupCI fileType2Table t).map (·.toSpdx3))
@@ -383,13 +330,10 @@ def fileTypes (loc : Loc) (owner : String) (types : List String) : Emit :=
         if r.isNone then some (LossKind.unknownValue.at loc t) else none) ++
       (contents.drop 1).map (LossKind.fileContentType.at loc ·) }
 
-/-- §3: `primaryPackagePurpose`. -/
 def primaryPurpose (loc : Loc) (owner : String) (v : String) : Emit :=
   match lookupCI purpose2Table (normEnum v) with
   | some p => { triples := [link (.iri owner) P.primaryPurpose p.toSpdx3.iri] }
   | none => LossKind.unknownValue.emit loc v
-
-/-! ## Snippet ranges (§5) -/
 
 def snippetRanges (c : Ctx) (loc : Loc) (owner : String) (ranges : List Range) : Emit :=
   let s : Term := .iri owner

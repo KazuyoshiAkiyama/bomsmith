@@ -19,7 +19,6 @@ OWNERS = ("document", "creationInfo", "license", "package", "file", "snippet", "
 
 BLOCK_RE = re.compile(r"<!-- generated: (.+?) -->\n(.*?)<!-- /generated -->\n", re.S)
 
-# kind of an `oracle tables` row -> (columns after the kind, header)
 TABLES = {
     "rel": (4, ["SPDX 2.3", "SPDX 3.0.1", "Swap", "Lifecycle scope"]),
     "purpose": (2, ["SPDX 2.3", "SPDX 3.0.1"]),
@@ -90,7 +89,6 @@ def parse_tables(text):
 
 
 def render_all(rules_text, tables_text):
-    """Return {block name: list of lines}, and the names of all row kinds that need a block."""
     fields, noinfo, patterns = parse_rules(rules_text)
     tables = parse_tables(tables_text)
     out = {}
