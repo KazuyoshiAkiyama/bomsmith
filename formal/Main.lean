@@ -359,7 +359,7 @@ def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss
   let text ← IO.FS.readFile path
   if tv then
     let (d, warnings) := Bomsmith.Spdx2.TagValue.readText text
-    return .ok (d, tvReaderLosses text warnings)
+    return .ok (d, tvReaderLosses text d warnings)
   else
     return Lean.Json.parse text >>= ofLean >>= fun raw =>
       (Doc.read raw).map fun d => (d, jsonReaderLosses raw d)

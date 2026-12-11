@@ -52,15 +52,30 @@ def jsonReaderLosses (raw : JV) (d : Doc) : List ReportLoss :=
     { pattern := (if u.key == "artifactOfs" then LossKind.deprecatedField else LossKind.unreadInput).pattern,
       loc := .inputPath u.path, detail := (toLean u.value).compress }
 
-def tvReaderLosses (text : String) (warnings : List Spdx2.TagValue.Warning) : List ReportLoss :=
+/-- The reader's warnings, and the lexed input lines that have no partner among
+`toLines d` as a multiset of (tag, value) and no warning of their own. Among equal
+lines the earlier ones are the dropped ones, since a repeated single-valued tag
+keeps its last value. -/
+def tvReaderLosses (text : String) (d : Doc) (warnings : List Spdx2.TagValue.Warning) :
+    List ReportLoss :=
   let text := if text.startsWith "﻿" then (text.drop 1).toString else text
   let lines := text.splitOn "\n"
-  warnings.map fun (n, m) =>
+  let rawLine (n : Nat) : String := ((lines[n - 1]?).getD "").trimAscii.toString
+  let warned := warnings.map fun (n, m) =>
     if n == 0 then { pattern := LossKind.unreadInput.pattern, loc := .input, detail := m }
     else
-      let raw := ((lines[n - 1]?).getD "").trimAscii.toString
+      let raw := rawLine n
       { pattern := (if "ArtifactOf".isPrefixOf raw then LossKind.deprecatedField else LossKind.unreadInput).pattern,
         loc := .inputLine n, detail := m ++ ": " ++ raw }
+  let written := (Spdx2.TagValue.toLines d).foldl
+    (init := (∅ : Std.HashMap (String × String) Nat)) fun m l =>
+    m.insert (l.tag, l.value) (m.getD (l.tag, l.value) 0 + 1)
+  let lexed := (Spdx2.TagValue.lexLines lines).1.filter fun (n, _) => !warnings.any (·.1 == n)
+  let (_, dropped) := lexed.foldr (init := (written, ([] : List Nat))) fun (n, l) (left, dropped) =>
+    let c := left.getD (l.tag, l.value) 0
+    if c == 0 then (left, n :: dropped) else (left.insert (l.tag, l.value) (c - 1), dropped)
+  warned ++ dropped.map fun n =>
+    { pattern := LossKind.unreadInput.pattern, loc := .inputLine n, detail := rawLine n }
 
 def synthesizedNodes (d : Doc) (parts : List (ReportLoc × List Triple)) : List Synth :=
   let c := Ctx.ofDoc d
