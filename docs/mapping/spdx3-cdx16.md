@@ -1,119 +1,119 @@
-# SPDX 3.0.1 ⇔ CycloneDX 1.6 のマッピング
+# Mapping between SPDX 3.0.1 and CycloneDX 1.6
 
-- 状態：**要レビュー**（open-questions B1・B2）。人間の確認前の草案として実装している。
-- 原典：CycloneDX 1.6 JSON Schema（`schema/bom-1.6.schema.json`、https://github.com/CycloneDX/specification コミット `ad83dae`、Apache-2.0）、SPDX 3.0.1 公式モデル。両者の公式の対応表は無いため、すべて bomsmith の判断である。
-- 読み込みは 1.6 と 1.7 を受け付け（1.5 以前は 1.6 として読み、警告）、書き出しは 1.6。ただし元が CycloneDX 1.7 の文書は 1.7 として書き戻す（1.7 にしかないフィールドが 1.6 のスキーマに通らないため）。
-- 検証：CycloneDX 公式サンプル（https://github.com/CycloneDX/bom-examples コミット `7d9172d`、CC0-1.0、`cargo xtask fetch-testdata` で取得）のうち 1.4〜1.7 の52件で、CycloneDX → SPDX 3 → CycloneDX がフィールド単位で元と一致する（違いは UTC への時刻の正規化と `specVersion` だけ。`crates/bomsmith-fmt-cdx/tests/cdx.rs`）。spdx-examples の SPDX 2/3 文書56件の CycloneDX 出力は、すべて CycloneDX 1.6 の JSON Schema と bomsmith の検証を通り、2回目の変換で同じバイト列になる。
+- Status: needs review (open-questions B1 and B2). It is implemented as a draft, before a person has checked it.
+- Sources. The CycloneDX 1.6 JSON Schema (`schema/bom-1.6.schema.json`, https://github.com/CycloneDX/specification commit `ad83dae`, Apache-2.0) and the official SPDX 3.0.1 model. There is no official correspondence table between the two, so every row is a bomsmith judgment.
+- Read accepts 1.6 and 1.7. A document of 1.5 or earlier is read as 1.6, with a warning. Write emits 1.6. A document whose source was CycloneDX 1.7 is written back as 1.7, because a field that exists only in 1.7 does not pass the 1.6 schema.
+- Check. Of the official CycloneDX samples (https://github.com/CycloneDX/bom-examples commit `7d9172d`, CC0-1.0, fetched by `cargo xtask fetch-testdata`), the 52 documents of versions 1.4 to 1.7 round-trip CycloneDX to SPDX 3 to CycloneDX and agree field by field. The only differences are normalization of the time to UTC and `specVersion` (`crates/bomsmith-fmt-cdx/tests/cdx.rs`). The CycloneDX output of 56 SPDX 2 and SPDX 3 documents from spdx-examples all pass the CycloneDX 1.6 JSON Schema and bomsmith's validation, and a second conversion produces the same bytes.
 
-## 1. 方針
+## 1. Policy
 
-1. **CycloneDX → SPDX 3 はロスを出さない**。対応の無いフィールドは、SPDX 3 の Extension プロファイルの `extension_CdxPropertiesExtension` に入れる（B2）。CycloneDX の `properties` は元の名前の項目に、それ以外のフィールドは名前 `bomsmith:cdx:<フィールド名>`、値は元の JSON（文字列化）の項目にする。
-2. **CycloneDX に書き戻すとき、`bomsmith:cdx:*` の項目は元のフィールドに戻す**。これで CycloneDX → SPDX 3 → CycloneDX は元の情報を保つ。
-3. **SPDX 3 → CycloneDX で表せない情報はロス**（`spdx3-to-cdx/unsupported`）。annotate を選ぶと、コンポーネント（または `metadata`）の `properties` に `bomsmith:spdx3:<プロパティ>` として残す。
+1. CycloneDX to SPDX 3 emits no loss. A field with no correspondence goes into `extension_CdxPropertiesExtension` of the SPDX 3 Extension profile (B2). A CycloneDX `properties` entry keeps its original name. Every other field becomes an entry named `bomsmith:cdx:<field name>`, whose value is the original JSON, stringified.
+2. When writing back to CycloneDX, a `bomsmith:cdx:*` entry returns to the original field. CycloneDX to SPDX 3 to CycloneDX therefore keeps the original information.
+3. Information that SPDX 3 to CycloneDX cannot express is a loss (`spdx3-to-cdx/unsupported`). If annotate is chosen, it is kept on the component (or on `metadata`) as a property `bomsmith:spdx3:<property>`.
 
-## 2. 文書
+## 2. Document
 
 | CycloneDX | SPDX 3.0.1 |
 | --- | --- |
-| `serialNumber`（`urn:uuid:…`） | 名前空間 `<serialNumber>#`。無ければ `urn:bomsmith:cdx:<ファイル名のハッシュ>#` |
-| BOM 全体 | `SpdxDocument`（`<名前空間>SPDXRef-DOCUMENT`）と `software_Sbom`（`<名前空間>SPDXRef-Sbom`、`rootElement`＝`metadata.component`）。文書の `rootElement` はその Sbom 1つ（Yocto の SPDX 3 と同じ形。利用者の判断、`docs/open-questions.md` B21） |
+| `serialNumber` (`urn:uuid:…`) | Namespace `<serialNumber>#`. If it is absent, `urn:bomsmith:cdx:<hash of the file name>#`. |
+| The whole BOM | An `SpdxDocument` (`<namespace>SPDXRef-DOCUMENT`) and a `software_Sbom` (`<namespace>SPDXRef-Sbom`, `rootElement` = `metadata.component`). The document `rootElement` is that one Sbom (the same shape as Yocto's SPDX 3. The user's decision, `docs/open-questions.md` B21). |
 | `metadata.timestamp` | `CreationInfo.created` |
-| `metadata.authors[]` | `Person`（`name`、`email` は `externalIdentifier`）を `createdBy` |
-| `metadata.manufacturer.name`（1.6、BOM を作った組織） | `Organization` を `createdBy`（元の JSON は拡張項目にも残す）。逆向きでは、`createdBy` の最初の `Organization` を `metadata.manufacturer` にし、2つ目以降はロス（SPDX 2 の `Creator: Organization:` が CycloneDX で落ちていた） |
-| `metadata.tools.components[]`（1.4 形式の `tools[]` も） | `Tool` を `createdUsing`（名前は `name-version`）。著者が無ければ同名の `SoftwareAgent` を `createdBy`。逆向きでは、`name-版`（最後の `-` の後が数字か `v`＋数字。SPDX 2 の 6.8 の書き方）を `name` と `version` に分ける |
-| `metadata.lifecycles[].phase` | `software_sbomType`：design→design、pre-build→source、build→build、post-build→deployed、operations→runtime、discovery→analyzed、decommission→（拡張） |
-| `metadata.component` | パッケージ（3章）。Sbom の `rootElement`。無いときは最上位の部品とサービスを Sbom の `rootElement` にし、そのことを `SpdxDocument` の拡張の印（`bomsmith:cdx-roots`）で残す（書き戻すとき `metadata.component` を作らない）。部品もサービスも無い BOM は Sbom が空になる |
-| `metadata.licenses` | `SpdxDocument.dataLicense`。項目が複数、または `license.id` でも `expression` でもない項目があるときは、元の JSON を拡張項目 `bomsmith:cdx:metadata.licenses` にも残す |
-| `version`、`specVersion`、`metadata.supplier`・`manufacturer`（上の対応に加えて）・`manufacture`、`compositions`（4章で使う分以外）、`formulation`、`declarations`、`definitions`、`signature`、文書の `properties` | `SpdxDocument` の拡張項目 |
-| 文書の `externalReferences` | `SpdxDocument` の `externalRef` |
-| `services[]` | `software_Package`（`name`・`software_packageVersion`・`description`、`provider` は `suppliedBy`）。`comment` にサービスである旨を書き、元の JSON は拡張項目 `bomsmith:cdx:service` に残す。入れ子の `services` も同じく要素にし、拡張項目 `bomsmith:cdx:nestedService` で印を付ける。他のツールと違う扱いで、理由は ADR 0004 |
-| 無い `metadata.timestamp`・`serialNumber`、空の `components` などの配列 | 拡張項目に `null`／`[]` として記録し、書き戻すときに補わない |
+| `metadata.authors[]` | A `Person` (`name`, and `email` as an `externalIdentifier`) in `createdBy`. |
+| `metadata.manufacturer.name` (1.6, the organization that built the BOM) | An `Organization` in `createdBy`. The original JSON is also kept in an extension property. In the reverse direction, the first `Organization` in `createdBy` becomes `metadata.manufacturer`, and every later one is a loss. SPDX 2 `Creator: Organization:` was being dropped on the way to CycloneDX. |
+| `metadata.tools.components[]` (and the 1.4 form `tools[]`) | A `Tool` in `createdUsing` (the name is `name-version`). If there is no author, a `SoftwareAgent` of the same name goes in `createdBy`. In the reverse direction, split `name-version` into `name` and `version` when the part after the last `-` is digits, or `v` plus digits. That is the SPDX 2 section 6.8 spelling. |
+| `metadata.lifecycles[].phase` | `software_sbomType`. design to design, pre-build to source, build to build, post-build to deployed, operations to runtime, discovery to analyzed, decommission to an extension. |
+| `metadata.component` | A package (section 3). It is the Sbom `rootElement`. When it is absent, the top-level components and services become the Sbom `rootElement`, and that fact is kept as an extension mark on `SpdxDocument` (`bomsmith:cdx-roots`), so writing back does not create `metadata.component`. A BOM with neither components nor services has an empty Sbom. |
+| `metadata.licenses` | `SpdxDocument.dataLicense`. When there is more than one entry, or an entry that is neither `license.id` nor `expression`, the original JSON is also kept in the extension property `bomsmith:cdx:metadata.licenses`. |
+| `version`, `specVersion`, `metadata.supplier`, `manufacturer` (in addition to the row above), `manufacture`, `compositions` (the part not used in section 4), `formulation`, `declarations`, `definitions`, `signature`, and the document `properties` | Extension properties of `SpdxDocument`. |
+| Document `externalReferences` | `externalRef` of `SpdxDocument`. |
+| `services[]` | A `software_Package` (`name`, `software_packageVersion`, `description`, and `provider` as `suppliedBy`). `comment` says that it is a service, and the original JSON is kept in the extension property `bomsmith:cdx:service`. A nested `services` entry is also an element, marked by the extension property `bomsmith:cdx:nestedService`. This treatment differs from other tools. The reason is ADR 0004. |
+| A missing `metadata.timestamp` or `serialNumber`, and an empty array such as `components` | Recorded in an extension property as `null` or `[]`, and not filled in when writing back. |
 
-## 3. コンポーネント
+## 3. Component
 
 | CycloneDX | SPDX 3.0.1 |
 | --- | --- |
-| `type` が `file` | `software_File`（`software_fileKind`＝`file`） |
-| その他の `type` | `software_Package`。`software_primaryPurpose`：application・framework・library・container・platform・firmware・device はそのまま、operating-system→operatingSystem、device-driver→deviceDriver、machine-learning-model→model、data→data、cryptographic-asset→other（＋拡張） |
-| `bom-ref` | IRI `<名前空間><bom-ref をパーセント符号化>`。無ければ `<名前空間>bomsmith-<位置のハッシュ>` |
-| `name`・`version`・`description` | `name`・`software_packageVersion`・`description`。`purl` が npm・Composer で `group` があるときは、名前を `group/name`（`@babel/core`）にする（SPDX のツールの名前の付け方。名前で照合するスキャナが `core` では見つけられない：Grype で脆弱性が4件減っていた）。書き戻すときは `group/` を除く（判断）。`software_packageVersion` は SPDX 3 ではパッケージにしか無いので、`type` が `file` の `version` は元の JSON を拡張項目 `bomsmith:cdx:version` に残す |
-| `supplier.name` | `suppliedBy`（`Organization`） |
-| `manufacturer.name`（1.6）、`authors[]` | `originatedBy`（`Organization`／`Person`） |
-| `hashes[]` | `verifiedUsing`（`Hash`。MD5→md5、SHA-1→sha1、SHA-256→sha256、SHA-384、SHA-512、SHA3-256→sha3_256、SHA3-384、SHA3-512、BLAKE2b-256→blake2b256、BLAKE2b-384、BLAKE2b-512、BLAKE3→blake3） |
-| `licenses`（`acknowledgement` が concluded のもの） | `hasConcludedLicense` 関係 |
-| `licenses`（それ以外） | `hasDeclaredLicense` 関係。`expression` はそのまま、`license.id` の列は `AND` でつなぐ、`license.name` は `LicenseRef-<名前>` の `CustomLicense` |
-| `licenses` の対応が正確でないとき（同じ種類の項目が複数、`acknowledgement` が無い、`text`・`url` などがある、空の配列） | 上の関係に加えて、元の JSON を拡張項目 `bomsmith:cdx:licenses` に残す |
+| `type` is `file` | `software_File` (`software_fileKind` = `file`) |
+| Any other `type` | `software_Package`. `software_primaryPurpose` keeps application, framework, library, container, platform, firmware, and device as they are. operating-system to operatingSystem, device-driver to deviceDriver, machine-learning-model to model, data to data, cryptographic-asset to other (plus an extension). |
+| `bom-ref` | IRI `<namespace><percent-encoded bom-ref>`. If it is absent, `<namespace>bomsmith-<hash of the position>`. |
+| `name`, `version`, and `description` | `name`, `software_packageVersion`, and `description`. When `purl` is npm or Composer and `group` is present, the name becomes `group/name` (`@babel/core`). That is how SPDX tools name them. A scanner that matches on the name cannot find `core`. Grype was missing 4 vulnerabilities. On write-back, drop the `group/` prefix. This is a judgment. `software_packageVersion` exists only on a package in SPDX 3, so a `version` whose `type` is `file` keeps the original JSON in the extension property `bomsmith:cdx:version`. |
+| `supplier.name` | `suppliedBy` (an `Organization`) |
+| `manufacturer.name` (1.6) and `authors[]` | `originatedBy` (an `Organization` or a `Person`) |
+| `hashes[]` | `verifiedUsing` (a `Hash`). MD5 to md5, SHA-1 to sha1, SHA-256 to sha256, SHA-384, SHA-512, SHA3-256 to sha3_256, SHA3-384, SHA3-512, BLAKE2b-256 to blake2b256, BLAKE2b-384, BLAKE2b-512, BLAKE3 to blake3. |
+| `licenses` whose `acknowledgement` is concluded | A `hasConcludedLicense` relationship |
+| Other `licenses` | A `hasDeclaredLicense` relationship. `expression` is kept as it is. A list of `license.id` is joined with `AND`. `license.name` becomes a `CustomLicense` of `LicenseRef-<name>`. |
+| When the license correspondence is not exact (several entries of the same kind, no `acknowledgement`, a `text` or a `url` or similar, or an empty array) | In addition to the relationship above, keep the original JSON in the extension property `bomsmith:cdx:licenses`. |
 | `copyright` | `software_copyrightText` |
-| `purl` | `software_packageUrl`（`file` では拡張項目 `bomsmith:cdx:purl`） |
-| `cpe` | `externalIdentifier`（`cpe:2.3:` なら cpe23、`cpe:/` なら cpe22）。逆向きで CPE が複数あるときは、文書に現れた順で最初のものを `cpe` にする（Yocto は NVD に合う CPE を先頭に並べ、スキャナは `cpe` しか読まないため。辞書順で選ぶと curl が `curl:curl` になり、Grype の検出が 40 件から 0 件に落ちた）。2つ目以降の CPE 2.3 はプロパティ `syft:cpe23` にする（Syft が書き、Syft・Grype が CPE として読む形。読み込みでも `syft:cpe23` を CPE にする）。2つ目以降の CPE 2.2 はロス |
-| `omniborId[]`・`swhid[]` | `software_contentIdentifier`（gitoid・swhid） |
-| `externalReferences[]` | 下表の `externalRef`。最初の `website` は `software_homePage`、最初の `distribution` は `software_downloadLocation` にも入れる（パッケージだけ）。`url`・`type`・`comment` 以外の項目（`hashes`、1.7 の `properties` など）がある、または型が他の型と同じ SPDX 3 の型になる（`exploitability-statement` など）ときは、元の JSON を拡張項目 `bomsmith:cdx:externalReferences` にも残す |
-| `mime-type` | `contentType`（SPDX 3 ではファイルにしか無いので、`file` 以外では拡張項目 `bomsmith:cdx:mime-type`） |
-| `components[]`（入れ子） | 親からの `contains` 関係 |
-| `properties[]` | 拡張項目（元の名前） |
-| `group`・`scope`・`publisher`・`swid`・`pedigree`・`evidence`・`releaseNotes`・`modelCard`・`data`・`cryptoProperties`・`tags`・`modified`・`author`・`signature` | 拡張項目 `bomsmith:cdx:<名前>` |
+| `purl` | `software_packageUrl` (on a `file`, the extension property `bomsmith:cdx:purl`) |
+| `cpe` | `externalIdentifier` (cpe23 when it starts with `cpe:2.3:`, cpe22 when it starts with `cpe:/`). In the reverse direction, when there are several CPEs, the first in document order becomes `cpe`. Yocto puts the CPE that matches NVD first, and a scanner reads only `cpe`. Choosing by dictionary order turned curl into `curl:curl`, and Grype's findings fell from 40 to 0. A second or later CPE 2.3 becomes the property `syft:cpe23` (the form Syft writes, and that Syft and Grype read as a CPE. On read, `syft:cpe23` is also a CPE). A second or later CPE 2.2 is a loss. |
+| `omniborId[]` and `swhid[]` | `software_contentIdentifier` (gitoid and swhid) |
+| `externalReferences[]` | `externalRef` from the table below. The first `website` also goes in `software_homePage`, and the first `distribution` also goes in `software_downloadLocation` (packages only). When there is a field other than `url`, `type`, and `comment` (for example `hashes`, or 1.7 `properties`), or when the type maps to the same SPDX 3 type as another type (for example `exploitability-statement`), the original JSON is also kept in the extension property `bomsmith:cdx:externalReferences`. |
+| `mime-type` | `contentType`. SPDX 3 has this only on a file, so anything other than `file` uses the extension property `bomsmith:cdx:mime-type`. |
+| Nested `components[]` | A `contains` relationship from the parent |
+| `properties[]` | An extension property, under the original name |
+| `group`, `scope`, `publisher`, `swid`, `pedigree`, `evidence`, `releaseNotes`, `modelCard`, `data`, `cryptoProperties`, `tags`, `modified`, `author`, and `signature` | Extension property `bomsmith:cdx:<name>` |
 
-外部参照の型：vcs→vcs、issue-tracker→issueTracker、website→altWebPage、advisories→securityAdvisory、mailing-list→mailingList、social→socialMedia、chat→chat、documentation→documentation、support→support、source-distribution→sourceArtifact、distribution→altDownloadLocation、license→license、build-meta→buildMeta、build-system→buildSystem、release-notes→releaseNotes、security-contact→securityPolicy、attestation→secureSoftwareAttestation、threat-model→securityThreatModel、adversary-model→securityAdversaryModel、risk-assessment→riskAssessment、vulnerability-assertion・exploitability-statement→vulnerabilityExploitabilityAssessment、pentest-report→securityPenTestReport、static-analysis-report→staticAnalysisReport、dynamic-analysis-report→dynamicAnalysisReport、runtime-analysis-report→runtimeAnalysisReport、component-analysis-report→componentAnalysisReport、certification-report→certificationReport、quality-metrics→qualityAssessmentReport、rfc-9116→securityPolicy、その他→other（元の型は `comment` の先頭に `cdx:<型>` として残す）。
+External-reference types. vcs to vcs, issue-tracker to issueTracker, website to altWebPage, advisories to securityAdvisory, mailing-list to mailingList, social to socialMedia, chat to chat, documentation to documentation, support to support, source-distribution to sourceArtifact, distribution to altDownloadLocation, license to license, build-meta to buildMeta, build-system to buildSystem, release-notes to releaseNotes, security-contact to securityPolicy, attestation to secureSoftwareAttestation, threat-model to securityThreatModel, adversary-model to securityAdversaryModel, risk-assessment to riskAssessment, vulnerability-assertion and exploitability-statement to vulnerabilityExploitabilityAssessment, pentest-report to securityPenTestReport, static-analysis-report to staticAnalysisReport, dynamic-analysis-report to dynamicAnalysisReport, runtime-analysis-report to runtimeAnalysisReport, component-analysis-report to componentAnalysisReport, certification-report to certificationReport, quality-metrics to qualityAssessmentReport, rfc-9116 to securityPolicy, and anything else to other (the original type is kept at the start of `comment` as `cdx:<type>`).
 
-## 4. 依存関係・構成・脆弱性・注釈
+## 4. Dependencies, composition, vulnerabilities, and annotations
 
 | CycloneDX | SPDX 3.0.1 |
 | --- | --- |
-| `dependencies[]` の `ref`→`dependsOn[]` | `dependsOn` 関係（`ref` から各 `dependsOn` へ、1つの関係に `to` を並べる） |
-| `dependsOn` が空 | `to`＝`NoneElement`、`completeness`＝`complete`（CycloneDX は依存の無いものを空で書く）。キーそのものが無いときも同じに読み、拡張項目 `bomsmith:cdx:dependency.dependsOn` で印を付ける |
-| `dependencies[].provides` | `ref` の要素の拡張項目 `bomsmith:cdx:dependency.provides` |
-| BOM-Link（`urn:cdx:<serialNumber>/<version>#<bom-ref>`）への参照 | その URN を IRI のまま使い（`#` の後はパーセント符号化）、`SpdxDocument.import` の `ExternalMap`（`externalSpdxId`）で他の文書の要素として宣言する。指す先の BOM と一緒に merge すると、その要素になる（formats.md §11） |
-| `metadata.component` もコンポーネントも無い BOM（CycloneDX VEX） | `software_Sbom` の `rootElement` は脆弱性 |
-| `compositions[]` の `dependencies` と `aggregate` | その要素の `dependsOn` 関係の `completeness`：complete→complete、incomplete・incomplete_*・partial→incomplete、unknown・not_specified→noAssertion |
-| `vulnerabilities[]` | `security_Vulnerability`（`name`＝`id`、`id` を `externalIdentifier`（CVE なら cve、それ以外は securityOther。`source.url` は `identifierLocator`）、`description`、`security_publishedTime`・`security_modifiedTime`）。元の JSON は拡張項目にも残し、書き出しではそれを使う（`bom-ref` と `affects[].ref` は、まとめや BOM-Link の解決で要素の名前が変わっていれば今の名前に直し、元の JSON に無い対象は足す）。IRI は `bom-ref` から、無ければ内容のハッシュから作る（同じ `id` の項目が分析ごとに並ぶことがあるため、`id` は使わない） |
-| `affects[]` と `analysis.state` | exploitable→`security_VexAffectedVulnAssessmentRelationship`（`affects`、`security_actionStatement`＝`analysis.detail`、無ければ `response` を並べた文字列）、not_affected・false_positive→`…VexNotAffected…`（`doesNotAffect`、`security_impactStatement`＝`detail`。`analysis.justification` は下の表で `security_justificationType` に、対応の無い値は `impactStatement` に「CycloneDX justification: <値>」として残す。`detail` も `justification` も無いときは「CycloneDX analysis state: <値>」）、resolved・resolved_with_pedigree→`…VexFixed…`（`fixedIn`）、in_triage→`…VexUnderInvestigation…`（`underInvestigationFor`）、`analysis` 無し→`hasAssociatedVulnerability`（要素から脆弱性へ） |
-| `annotations[]` | `Annotation`（`subject`＝各 `subjects`、`statement`＝`text`、作成情報は `timestamp` と `annotator`）。`annotator` が種類と名前だけで表せない（連絡先、コンポーネントの版、サービスなど）ときは、元の JSON を拡張項目 `bomsmith:cdx:annotator` にも残す |
+| `ref` to `dependsOn[]` in `dependencies[]` | A `dependsOn` relationship (from `ref` to each `dependsOn`, with the targets listed in `to` of one relationship). |
+| An empty `dependsOn` | `to` = `NoneElement`, `completeness` = `complete`. CycloneDX writes a component with no dependencies as empty. A missing key is read the same way, and marked by the extension property `bomsmith:cdx:dependency.dependsOn`. |
+| `dependencies[].provides` | Extension property `bomsmith:cdx:dependency.provides` on the `ref` element. |
+| A reference to a BOM-Link (`urn:cdx:<serialNumber>/<version>#<bom-ref>`) | Use that URN as an IRI as it is (the part after `#` is percent-encoded), and declare it as an element of another document in an `ExternalMap` (`externalSpdxId`) of `SpdxDocument.import`. Merging it with the BOM it points at turns it into that element (formats.md section 11). |
+| A BOM with neither `metadata.component` nor components (CycloneDX VEX) | The `rootElement` of `software_Sbom` is the vulnerabilities. |
+| `dependencies` and `aggregate` of `compositions[]` | `completeness` of that element's `dependsOn` relationship. complete to complete, incomplete and incomplete_* and partial to incomplete, unknown and not_specified to noAssertion. |
+| `vulnerabilities[]` | A `security_Vulnerability` (`name` = `id`, `id` as an `externalIdentifier` (cve when it is a CVE, otherwise securityOther, and `source.url` is `identifierLocator`), `description`, `security_publishedTime`, and `security_modifiedTime`). The original JSON is also kept in an extension property, and writing uses it. `bom-ref` and `affects[].ref` are updated to the current name when summarization or BOM-Link resolution changed the element name, and a target that is not in the original JSON is added. The IRI is built from `bom-ref`, or from a hash of the contents when that is absent. `id` is not used, because entries with the same `id` can be listed once per analysis. |
+| `affects[]` and `analysis.state` | exploitable becomes `security_VexAffectedVulnAssessmentRelationship` (`affects`, `security_actionStatement` = `analysis.detail`, or a string that lists `response` when detail is absent). not_affected and false_positive become `…VexNotAffected…` (`doesNotAffect`, `security_impactStatement` = `detail`. `analysis.justification` maps to `security_justificationType` by the table below. A value with no mapping is kept in `impactStatement` as `CycloneDX justification: <value>`. When both `detail` and `justification` are absent, the text is `CycloneDX analysis state: <value>`). resolved and resolved_with_pedigree become `…VexFixed…` (`fixedIn`). in_triage becomes `…VexUnderInvestigation…` (`underInvestigationFor`). No `analysis` becomes `hasAssociatedVulnerability` (from the element to the vulnerability). |
+| `annotations[]` | An `Annotation` (`subject` = each of `subjects`, `statement` = `text`, and creation information from `timestamp` and `annotator`). When `annotator` cannot be expressed as a kind and a name (a contact, a component version, a service, and similar), the original JSON is also kept in the extension property `bomsmith:cdx:annotator`. |
 
-VEX の理由（`analysis.justification` ↔ `security_justificationType`）：
+VEX reasons (`analysis.justification` and `security_justificationType`).
 
 | CycloneDX | SPDX 3.0.1 |
 | --- | --- |
 | `code_not_present` | `vulnerableCodeNotPresent` |
 | `code_not_reachable` | `vulnerableCodeNotInExecutePath` |
 | `protected_by_mitigating_control` | `inlineMitigationsAlreadyExist` |
-| `requires_configuration`・`requires_dependency`・`requires_environment`・`protected_by_compiler`・`protected_at_runtime`・`protected_at_perimeter` | 対応無し（`impactStatement` に残す） |
-| 対応無し（ロス） | `componentNotPresent`・`vulnerableCodeCannotBeControlledByAdversary` |
+| `requires_configuration`, `requires_dependency`, `requires_environment`, `protected_by_compiler`, `protected_at_runtime`, and `protected_at_perimeter` | No correspondence. Kept in `impactStatement`. |
+| No correspondence (a loss) | `componentNotPresent` and `vulnerableCodeCannotBeControlledByAdversary` |
 
-`componentNotPresent` は CycloneDX では部品を `affects` に挙げないことで表すため、対応させない（判断）。
+`componentNotPresent` is not mapped. CycloneDX expresses it by not listing the component in `affects`. This is a judgment.
 
-## 5. SPDX 3.0.1 → CycloneDX 1.6
+## 5. SPDX 3.0.1 to CycloneDX 1.6
 
-上の対応を逆にたどる。加えて次を決める。
+Follow the correspondence above in reverse. Also apply the following.
 
-- `serialNumber` は、名前空間が `urn:uuid:` ならそれ、そうでなければ文書の IRI のハッシュから作った UUID（決定的）。`version` は 1。
-- `metadata.component` は `SpdxDocument`（無ければ `Sbom`）の最初の `rootElement`。文書の根が Sbom なら、その Sbom の `rootElement` も候補にする（Yocto の SPDX 3）。
-- 脆弱性の `id` は `name`、無ければ `externalIdentifier` の識別子（cve を優先）。`analysis.detail` は VEX の関係の `security_impactStatement`・`security_actionStatement`・`security_statusNotes` の最初にあるもの。
-- パッケージとファイルをコンポーネントにする。`contains` の子が親を1つだけ持つときは入れ子にし、そうでなければ平らに並べる。ただし `metadata.component`（根）の子は入れ子にせず最上位の `components` に置き、プロパティ `bomsmith:cdx-contained-by`（値は根の `bom-ref`）で `contains` を残す（読み戻すと `contains` に戻る）。スキャナは `metadata.component` の下を読まないため（OSV-Scanner は syft のディレクトリの根の下に入れたパッケージを1つも見つけなかった。`docs/notes/scanners.md`）。CycloneDX から読んだ BOM で元から `metadata.component` の下に部品があったもの（cdxgen の Go のワークスペース）は、その印（`bomsmith:cdx-nested-in-metadata`）を残して元どおり入れ子にする。
-- 作成者などの `email` は、メールアドレスの形（`ローカル部@ドメイン`、空白・`<>`・`,` を含まない）のときだけ書く。そうでない値（syft の `名前 (A <a@x>, B <b@y>)` から読んだもの）は名前の後に括弧で付ける（スキーマの `idn-email` に合わないため）。
-- `bom-ref` は、IRI が名前空間の下にあれば残りの部分（パーセント符号化を戻す）、そうでなければ IRI そのもの。
-- `dependsOn` 関係を `dependencies` に、`completeness` を `compositions` に戻す。`NoneElement` への関係は空の `dependsOn`。
-- 宣言・結論のライセンスは `licenses` に `acknowledgement` 付きで書く（式が1つなら `expression`）。1.7 で書くときは、ライセンスと式を1つの `licenses` に並べられるので、すべて書く（1.6 ではどちらか一方で、合わないものはロス）。
-- この文書の独自ライセンス（`CustomLicense`）1つだけを指す式（`LicenseRef-…`）は、`license.name`（と `text`）で書く。
-- ライセンスの構造（ExpandedLicensing の集合と演算子）は、SPDX 2.3 と同じ規則で1つの式にする（`docs/mapping/spdx2-spdx3.md` の 8 節）。式の中の `CustomLicense`・`CustomLicenseAddition` は `LicenseRef-`・`AdditionRef-` の識別子だけになるので、本文はロス（`simplelicensing_licenseText`）。
-- 文書の `dataLicense` は、単純な ID なら `metadata.licenses` の `license.id`、それ以外は `expression` にする。
-- 値の無い CycloneDX のプロパティ（`value` は省略できる）は、拡張項目でも値を持たず、書き戻すときも `value` を書かない。
-- `metadata.timestamp` は UTC（`Z`）で書く（`+00:00` などの時差付きの表記は同じ時刻の `Z` になる）。
-- `summary`・`comment`・`software_sourceInfo`・`software_attributionText`・`releaseTime`・`builtTime`・`validUntilTime`・`supportLevel` など、CycloneDX に場所の無いプロパティはロス（`spdx3-to-cdx/unsupported`）。値が入れ子のノード（例：`ai_hyperparameter` の `DictionaryEntry`）は `key=… value=…` の形で記す。
-- `dependsOn`・`contains`・ライセンス・`describes`・VEX 以外の関係、ライフサイクルの範囲、対応の無い要素（ビルドなど）、`PackageVerificationCode` などハッシュでない `verifiedUsing`、2つ目以降の CPE 2.2 もロス（2.3 は `syft:cpe23`、`cpe` の行）。annotate は `bomsmith:spdx3:relationship` などのプロパティ（名前と値で並べる）。
-- `bomsmith:cdx:*` の拡張項目は、ハブから組み立てた値より優先して元のフィールドに戻す（CycloneDX → SPDX 3 → CycloneDX で元を保つため）。
-- ライセンス：CycloneDX は「ライセンスの列」か「式1つ」のどちらかしか持てない。宣言されたライセンス（無ければ最初のもの）が License List の識別子か `CustomLicense` なら列にし、識別子でない式は落とす。そうでなければその式1つにし、残りを落とす（どちらもロス）。`NOASSERTION` は書かない。`NONE` はロス。
-- `externalReferences` の `url` は、空白と制御文字をパーセント符号化する（CycloneDX の `iri-reference` が許さないため。Yocto の `downloadLocation` に空白を含む URL がある）。他の文字は書かれたまま。
-- `contentType` は `type/subtype` だけを `mime-type` に書く（CycloneDX の形式はパラメータを許さない）。パラメータがあればロス。
-- `dependsOn` の端が書き出せる要素（コンポーネント、サービス、BOM-Link、名前空間の下の型の無い参照）でなければ、その端をロスにする（他の文書の要素を指す依存など）。
-- 読み込みで作った `bom-ref`（`bomsmith-` と16桁の16進）は、他から参照されていなければ書かない。
-- 並びは決定的：コンポーネント・依存・脆弱性は `bom-ref`（または IRI）の順。元の配列の順は保たない。
+- `serialNumber` is the namespace when that namespace is a `urn:uuid:`. Otherwise it is a UUID built from a hash of the document IRI. It is deterministic. `version` is 1.
+- `metadata.component` is the first `rootElement` of the `SpdxDocument`, or of the `Sbom` when there is no document. When the document root is an Sbom, that Sbom's `rootElement` is also a candidate (Yocto's SPDX 3).
+- A vulnerability `id` is `name`, otherwise the identifier of an `externalIdentifier` (cve first). `analysis.detail` is the first of `security_impactStatement`, `security_actionStatement`, and `security_statusNotes` on the VEX relationship.
+- Packages and files become components. When a `contains` child has only one parent, nest it. Otherwise lay the components out flat. A child of `metadata.component` (the root) is not nested. It is placed in the top-level `components`, and the property `bomsmith:cdx-contained-by` (the value is the root `bom-ref`) keeps the `contains`. Reading it back restores `contains`. Scanners do not read under `metadata.component`. OSV-Scanner found none of the packages syft had placed under a directory root (`docs/notes/scanners.md`). A BOM read from CycloneDX that already had components under `metadata.component` (cdxgen's Go workspace) keeps that mark (`bomsmith:cdx-nested-in-metadata`) and is nested as before.
+- An `email` of a creator or similar is written only when it has the shape of an email address (a local part, `@`, and a domain, with no whitespace, `<>`, or `,`). Any other value, such as one read from syft's `name (A <a@x>, B <b@y>)`, is appended to the name in parentheses, because it does not match the schema's `idn-email`.
+- A `bom-ref` is the remainder of the IRI when the IRI is under the namespace, with percent-encoding reversed. Otherwise it is the IRI itself.
+- A `dependsOn` relationship returns to `dependencies`, and `completeness` returns to `compositions`. A relationship to `NoneElement` is an empty `dependsOn`.
+- A declared license and a concluded license are written in `licenses` with `acknowledgement` (an `expression` when there is one expression). When writing 1.7, a license and an expression can sit in one `licenses` array, so all of them are written. In 1.6 only one of the two forms is allowed, and the one that does not fit is a loss.
+- An expression that points at only one private license of this document (`CustomLicense`, `LicenseRef-…`) is written as `license.name` (and `text`).
+- A license structure (an ExpandedLicensing set and its operators) becomes one expression by the same rule as SPDX 2.3 (section 8 of `docs/mapping/spdx2-spdx3.md`). A `CustomLicense` or `CustomLicenseAddition` inside the expression becomes only a `LicenseRef-` or `AdditionRef-` identifier, so the text is a loss (`simplelicensing_licenseText`).
+- A document `dataLicense` becomes `license.id` of `metadata.licenses` when it is a simple id, and `expression` otherwise.
+- A CycloneDX property with no value (`value` may be omitted) also has no value in the extension property, and writing back does not write `value`.
+- `metadata.timestamp` is written in UTC (`Z`). A form with an offset, such as `+00:00`, becomes `Z` for the same instant.
+- A property with no place in CycloneDX, such as `summary`, `comment`, `software_sourceInfo`, `software_attributionText`, `releaseTime`, `builtTime`, `validUntilTime`, and `supportLevel`, is a loss (`spdx3-to-cdx/unsupported`). A value that is a nested node (for example a `DictionaryEntry` of `ai_hyperparameter`) is written as `key=… value=…`.
+- A relationship other than `dependsOn`, `contains`, a license relationship, `describes`, and VEX is a loss. So is a lifecycle scope, an element with no correspondence (a build, and similar), a `verifiedUsing` that is not a hash such as `PackageVerificationCode`, and a second or later CPE 2.2. CPE 2.3 uses `syft:cpe23`, on the `cpe` row. annotate writes a property such as `bomsmith:spdx3:relationship` (listed by name and value).
+- A `bomsmith:cdx:*` extension property is written back to the original field in preference to the value assembled from the hub, so that CycloneDX to SPDX 3 to CycloneDX keeps the original.
+- Licenses. CycloneDX can hold either a list of licenses or one expression, not both. If the declared license (or the first license, when none is declared) is a License List identifier or a `CustomLicense`, use the list, and drop an expression that is not an identifier. Otherwise use that one expression, and drop the rest. Both drops are losses. `NOASSERTION` is not written. `NONE` is a loss.
+- `url` of `externalReferences` percent-encodes whitespace and control characters, because CycloneDX `iri-reference` does not allow them. A Yocto `downloadLocation` can contain a URL with a space. Other characters are written as they were.
+- `contentType` writes only `type/subtype` into `mime-type`. The CycloneDX form does not allow parameters. A parameter is a loss.
+- If an end of `dependsOn` is not an element that can be written (a component, a service, a BOM-Link, or an untyped reference under the namespace), that end is a loss. An example is a dependency that points at an element of another document.
+- A `bom-ref` created on read (`bomsmith-` plus 16 hex digits) is not written when nothing else refers to it.
+- Order is deterministic. Components, dependencies, and vulnerabilities are ordered by `bom-ref` (or by IRI). The original array order is not kept.
 
-## 6. 未確定の点（レビューで決めること）
+## 6. Points not yet fixed (for the review to decide)
 
-1. `license.id` が複数並ぶときの結合（現状：`AND`）。
-2. ~~`SpdxDocument` と `Sbom` の両方を作ること~~ → 利用者の判断で決定：文書の根を Sbom にする（B21）。
-3. 拡張項目の名前空間 `bomsmith:cdx:` と、値を JSON 文字列で持つこと。
-4. VEX の `actionStatement` が無いときの補い方。
-5. ~~サービスを `software_Package` として表すこと~~ → 利用者の判断で決定（ADR 0004）。
-6. 元が 1.7 の文書を 1.7 で書き戻すこと（spec は「1.6 以上」）。
-7. 拡張項目による書き戻しを、ハブの値より優先すること（ハブを編集した後に CycloneDX へ書くと、古い拡張項目の値が勝つ）。
+1. How to join several `license.id` values. Today the join is `AND`.
+2. ~~Creating both an `SpdxDocument` and an `Sbom`~~. Decided by the user. The document root is an Sbom (B21).
+3. The extension namespace `bomsmith:cdx:`, and holding the value as a JSON string.
+4. How to fill in a VEX `actionStatement` when there is none.
+5. ~~Representing a service as a `software_Package`~~. Decided by the user (ADR 0004).
+6. Writing a document whose source was 1.7 back as 1.7 (the spec says "1.6 or later").
+7. Preferring write-back from an extension property over the hub value. After the hub is edited, a write to CycloneDX lets the old extension value win.
