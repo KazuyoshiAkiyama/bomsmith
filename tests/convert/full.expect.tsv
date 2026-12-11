@@ -1,0 +1,116 @@
+document:spdxVersion	noinfo
+document:dataLicense	prop	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT	dataLicense	expr:CC0-1.0
+document:SPDXID	noinfo
+document:name	prop	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT	name	lit:MARK-doc-name
+document:documentNamespace	noinfo
+document:externalDocumentRefs	prop	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT	import	has:externalSpdxId=https://example.org/spdx/other#SPDXRef-DOCUMENT
+document:externalDocumentRefs	prop	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT	namespaceMap	has:prefix=DocumentRef-other
+document:externalDocumentRefs	prop	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT	namespaceMap	has:namespace=https://example.org/spdx/other#
+document:externalDocumentRefs	text	e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1
+document:comment	prop	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT	comment	lit:MARK-doc-comment
+document:documentDescribes	rel	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT	describes	iri:https://example.org/spdx/full#SPDXRef-Pkg	-
+document:documentDescribes	prop	iri:https://example.org/spdx/full#sbom	rootElement	iri:https://example.org/spdx/full#SPDXRef-Pkg
+document:annotations	prop	has:statement=MARK-doc-annotation	subject	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT
+document:annotations	prop	has:statement=MARK-doc-annotation	annotationType	lit:review
+document:annotations	prop	name:MARK-doc-annotator	externalIdentifier	has:identifier=annotator@example.org
+document:revieweds	prop	has:statement=MARK-doc-review	subject	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT
+document:revieweds	prop	has:statement=MARK-doc-review	annotationType	lit:review
+document:revieweds	text	MARK-doc-reviewer
+document:creationInfo/comment	prop	iri:_:creationinfo	comment	lit:MARK-ci-comment
+document:creationInfo/created	prop	iri:_:creationinfo	created	lit:2026-01-01T00:00:00Z
+document:creationInfo/creators	prop	iri:_:creationinfo	createdBy	name:MARK-creator-person
+document:creationInfo/creators	prop	iri:_:creationinfo	createdBy	name:MARK-creator-org
+document:creationInfo/creators	prop	iri:_:creationinfo	createdUsing	name:MARK-creator-tool-1.0
+document:creationInfo/creators	prop	name:MARK-creator-person	externalIdentifier	has:identifier=creator@example.org
+document:creationInfo/licenseListVersion	prop	expr:CC0-1.0	simplelicensing_licenseListVersion	lit:3.25.0
+license:LicenseRef-Mark:licenseId	noinfo
+license:LicenseRef-Mark:extractedText	prop	iri:https://example.org/spdx/full#LicenseRef-Mark	simplelicensing_licenseText	lit:MARK-lic-text
+license:LicenseRef-Mark:name	prop	iri:https://example.org/spdx/full#LicenseRef-Mark	name	lit:MARK-lic-name
+license:LicenseRef-Mark:comment	prop	iri:https://example.org/spdx/full#LicenseRef-Mark	comment	lit:MARK-lic-comment
+license:LicenseRef-Mark:seeAlsos	prop	iri:https://example.org/spdx/full#LicenseRef-Mark	expandedlicensing_seeAlso	lit:https://example.org/MARK-lic-seeAlso
+package:SPDXRef-Pkg:SPDXID	noinfo
+package:SPDXRef-Pkg:name	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	name	lit:MARK-pkg-name
+package:SPDXRef-Pkg:versionInfo	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	software_packageVersion	lit:MARK-pkg-versionInfo
+package:SPDXRef-Pkg:packageFileName	rel	iri:https://example.org/spdx/full#SPDXRef-Pkg	hasDistributionArtifact	name:MARK-pkg-file.tgz	-
+package:SPDXRef-Pkg:supplier	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	suppliedBy	name:MARK-pkg-supplier
+package:SPDXRef-Pkg:supplier	prop	name:MARK-pkg-supplier	externalIdentifier	has:identifier=supplier@example.org
+package:SPDXRef-Pkg:originator	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	originatedBy	name:MARK-pkg-originator
+package:SPDXRef-Pkg:originator	prop	name:MARK-pkg-originator	externalIdentifier	has:identifier=originator@example.org
+package:SPDXRef-Pkg:downloadLocation	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	software_downloadLocation	lit:https://example.org/MARK-pkg-download
+package:SPDXRef-Pkg:filesAnalyzed	noinfo
+package:SPDXRef-Pkg:packageVerificationCode	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	verifiedUsing	has:hashValue=d6a770ba38583ed4bb4525bd96e50461655d2758
+package:SPDXRef-Pkg:packageVerificationCode	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	verifiedUsing	has:packageVerificationCodeExcludedFile=./MARK-pkg-excluded.spdx
+package:SPDXRef-Pkg:checksums	prop	name:MARK-pkg-file.tgz	verifiedUsing	has:hashValue=a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+package:SPDXRef-Pkg:homepage	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	software_homePage	lit:https://example.org/MARK-pkg-homepage
+package:SPDXRef-Pkg:sourceInfo	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	software_sourceInfo	lit:MARK-pkg-sourceInfo
+package:SPDXRef-Pkg:licenseConcluded	rel	iri:https://example.org/spdx/full#SPDXRef-Pkg	hasConcludedLicense	expr:MIT AND LicenseRef-Mark	-
+package:SPDXRef-Pkg:licenseConcluded	prop	expr:MIT AND LicenseRef-Mark	simplelicensing_customIdToUri	has:key=LicenseRef-Mark
+package:SPDXRef-Pkg:licenseConcluded	prop	expr:MIT AND LicenseRef-Mark	simplelicensing_customIdToUri	has:value=https://example.org/spdx/full#LicenseRef-Mark
+package:SPDXRef-Pkg:licenseInfoFromFiles	loss	spdx2-to-spdx3/license-info-from-files
+package:SPDXRef-Pkg:licenseDeclared	rel	iri:https://example.org/spdx/full#SPDXRef-Pkg	hasDeclaredLicense	expr:Apache-2.0 OR MIT	-
+package:SPDXRef-Pkg:licenseComments	loss	spdx2-to-spdx3/license-comments
+package:SPDXRef-Pkg:copyrightText	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	software_copyrightText	lit:MARK-pkg-copyright
+package:SPDXRef-Pkg:summary	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	summary	lit:MARK-pkg-summary
+package:SPDXRef-Pkg:description	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	description	lit:MARK-pkg-description
+package:SPDXRef-Pkg:comment	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	comment	lit:MARK-pkg-comment
+package:SPDXRef-Pkg:externalRefs	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	software_packageUrl	lit:pkg:generic/MARK-pkg@1.0
+package:SPDXRef-Pkg:externalRefs	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	externalIdentifier	has:identifier=cpe:2.3:a:mark:pkg:1.0:*:*:*:*:*:*:*
+package:SPDXRef-Pkg:externalRefs	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	externalIdentifier	has:externalIdentifierType=cpe23
+package:SPDXRef-Pkg:externalRefs	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	externalIdentifier	has:comment=MARK-pkg-ref-comment
+package:SPDXRef-Pkg:externalRefs	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	software_contentIdentifier	has:software_contentIdentifierValue=swh:1:cnt:94a9ed024d3859793618152ea559a168bbcbb5e2
+package:SPDXRef-Pkg:externalRefs	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	software_contentIdentifier	has:software_contentIdentifierType=swhid
+package:SPDXRef-Pkg:externalRefs	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	externalRef	has:locator=https://example.org/MARK-pkg-advisory
+package:SPDXRef-Pkg:externalRefs	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	externalRef	has:externalRefType=securityAdvisory
+package:SPDXRef-Pkg:attributionTexts	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	software_attributionText	lit:MARK-pkg-attribution
+package:SPDXRef-Pkg:primaryPackagePurpose	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	software_primaryPurpose	lit:library
+package:SPDXRef-Pkg:releaseDate	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	releaseTime	lit:2026-01-02T03:04:05Z
+package:SPDXRef-Pkg:builtDate	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	builtTime	lit:2026-01-03T03:04:05Z
+package:SPDXRef-Pkg:validUntilDate	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	validUntilTime	lit:2027-01-04T03:04:05Z
+package:SPDXRef-Pkg:annotations	prop	has:statement=MARK-pkg-annotation	subject	iri:https://example.org/spdx/full#SPDXRef-Pkg
+package:SPDXRef-Pkg:annotations	prop	has:statement=MARK-pkg-annotation	annotationType	lit:other
+package:SPDXRef-Pkg:annotations	text	MARK-pkg-annotator-tool
+package:SPDXRef-Pkg:hasFiles	rel	iri:https://example.org/spdx/full#SPDXRef-Pkg	contains	iri:https://example.org/spdx/full#SPDXRef-File	-
+file:SPDXRef-File:SPDXID	noinfo
+file:SPDXRef-File:fileName	prop	iri:https://example.org/spdx/full#SPDXRef-File	name	lit:./MARK-file-name.c
+file:SPDXRef-File:fileName	prop	iri:https://example.org/spdx/full#SPDXRef-File	software_fileKind	lit:file
+file:SPDXRef-File:fileTypes	prop	iri:https://example.org/spdx/full#SPDXRef-File	software_primaryPurpose	lit:source
+file:SPDXRef-File:fileTypes	prop	iri:https://example.org/spdx/full#SPDXRef-File	software_additionalPurpose	lit:documentation
+file:SPDXRef-File:fileTypes	prop	iri:https://example.org/spdx/full#SPDXRef-File	contentType	lit:text/plain
+file:SPDXRef-File:checksums	prop	iri:https://example.org/spdx/full#SPDXRef-File	verifiedUsing	has:hashValue=f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1
+file:SPDXRef-File:checksums	prop	iri:https://example.org/spdx/full#SPDXRef-File	verifiedUsing	has:algorithm=sha1
+file:SPDXRef-File:licenseConcluded	rel	iri:https://example.org/spdx/full#SPDXRef-File	hasConcludedLicense	expr:GPL-2.0-only	-
+file:SPDXRef-File:licenseInfoInFiles	rel	iri:https://example.org/spdx/full#SPDXRef-File	hasDeclaredLicense	expr:BSD-3-Clause	-
+file:SPDXRef-File:licenseComments	loss	spdx2-to-spdx3/license-comments
+file:SPDXRef-File:copyrightText	prop	iri:https://example.org/spdx/full#SPDXRef-File	software_copyrightText	lit:MARK-file-copyright
+file:SPDXRef-File:comment	prop	iri:https://example.org/spdx/full#SPDXRef-File	comment	lit:MARK-file-comment
+file:SPDXRef-File:noticeText	loss	spdx2-to-spdx3/notice-text
+file:SPDXRef-File:fileContributors	prop	iri:https://example.org/spdx/full#SPDXRef-File	originatedBy	name:MARK-file-contributor
+file:SPDXRef-File:attributionTexts	prop	iri:https://example.org/spdx/full#SPDXRef-File	software_attributionText	lit:MARK-file-attribution
+file:SPDXRef-File:annotations	prop	has:statement=MARK-file-annotation	subject	iri:https://example.org/spdx/full#SPDXRef-File
+file:SPDXRef-File:annotations	text	MARK-file-annotator
+file:SPDXRef-File:fileDependencies	loss	spdx2-to-spdx3/deprecated-field
+snippet:SPDXRef-Snip:SPDXID	noinfo
+snippet:SPDXRef-Snip:snippetFromFile	prop	iri:https://example.org/spdx/full#SPDXRef-Snip	software_snippetFromFile	iri:https://example.org/spdx/full#SPDXRef-File
+snippet:SPDXRef-Snip:snippetFromFile	rel	iri:https://example.org/spdx/full#SPDXRef-File	contains	iri:https://example.org/spdx/full#SPDXRef-Snip	-
+snippet:SPDXRef-Snip:ranges	prop	iri:https://example.org/spdx/full#SPDXRef-Snip	software_byteRange	has:beginIntegerRange=310
+snippet:SPDXRef-Snip:ranges	prop	iri:https://example.org/spdx/full#SPDXRef-Snip	software_byteRange	has:endIntegerRange=420
+snippet:SPDXRef-Snip:ranges	prop	iri:https://example.org/spdx/full#SPDXRef-Snip	software_lineRange	has:beginIntegerRange=5
+snippet:SPDXRef-Snip:ranges	prop	iri:https://example.org/spdx/full#SPDXRef-Snip	software_lineRange	has:endIntegerRange=23
+snippet:SPDXRef-Snip:licenseConcluded	rel	iri:https://example.org/spdx/full#SPDXRef-Snip	hasConcludedLicense	expr:LGPL-2.1-only	-
+snippet:SPDXRef-Snip:licenseInfoInSnippets	rel	iri:https://example.org/spdx/full#SPDXRef-Snip	hasDeclaredLicense	expr:LGPL-2.1-only AND MPL-2.0	-
+snippet:SPDXRef-Snip:licenseInfoInSnippets	loss	spdx2-to-spdx3/license-info-joined
+snippet:SPDXRef-Snip:licenseComments	loss	spdx2-to-spdx3/license-comments
+snippet:SPDXRef-Snip:copyrightText	prop	iri:https://example.org/spdx/full#SPDXRef-Snip	software_copyrightText	lit:MARK-snip-copyright
+snippet:SPDXRef-Snip:comment	prop	iri:https://example.org/spdx/full#SPDXRef-Snip	comment	lit:MARK-snip-comment
+snippet:SPDXRef-Snip:name	prop	iri:https://example.org/spdx/full#SPDXRef-Snip	name	lit:MARK-snip-name
+snippet:SPDXRef-Snip:attributionTexts	prop	iri:https://example.org/spdx/full#SPDXRef-Snip	software_attributionText	lit:MARK-snip-attribution
+snippet:SPDXRef-Snip:annotations	prop	has:statement=MARK-snip-annotation	subject	iri:https://example.org/spdx/full#SPDXRef-Snip
+snippet:SPDXRef-Snip:annotations	text	MARK-snip-annotator
+relationship:SPDXRef-DOCUMENT DESCRIBES SPDXRef-Pkg	rel	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT	describes	iri:https://example.org/spdx/full#SPDXRef-Pkg	-
+relationship:SPDXRef-File BUILD_DEPENDENCY_OF SPDXRef-Pkg	rel	iri:https://example.org/spdx/full#SPDXRef-Pkg	dependsOn	iri:https://example.org/spdx/full#SPDXRef-File	build
+relationship:SPDXRef-File BUILD_DEPENDENCY_OF SPDXRef-Pkg	text	MARK-rel-comment
+relationship:SPDXRef-Pkg DEPENDS_ON NONE	rel	iri:https://example.org/spdx/full#SPDXRef-Pkg	dependsOn	term:NoneElement	-
+relationship:SPDXRef-Pkg DEPENDS_ON NONE	prop	has:to=NoneElement	completeness	lit:complete
+relationship:SPDXRef-Pkg GENERATED_FROM DocumentRef-other:SPDXRef-Recipe	rel	iri:https://example.org/spdx/other#SPDXRef-Recipe	generates	iri:https://example.org/spdx/full#SPDXRef-Pkg	-
+relationship:SPDXRef-Pkg GENERATED_FROM DocumentRef-other:SPDXRef-Recipe	prop	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT	import	has:externalSpdxId=https://example.org/spdx/other#SPDXRef-Recipe
+relationship:SPDXRef-Pkg GENERATED_FROM DocumentRef-other:SPDXRef-Recipe	prop	iri:https://example.org/spdx/full#SPDXRef-DOCUMENT	import	has:locationHint=https://example.org/spdx/other
