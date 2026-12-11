@@ -48,3 +48,5 @@ import Bomsmith.Spdx3To2.Ext
 import Bomsmith.Spdx3To2.Licenses
 import Bomsmith.Spdx3To2.Absorb
 import Bomsmith.Spdx3To2.Context
+import Bomsmith.Spdx3To2.Creation
+import Bomsmith.Spdx3To2.LicenseNodes

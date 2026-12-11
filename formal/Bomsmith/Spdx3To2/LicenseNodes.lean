@@ -1,0 +1,72 @@
+import Bomsmith.Spdx3To2.Creation
+import Bomsmith.Spdx3To2.Licenses
+
+/-!
+Reading the license nodes (section 5 of the spec): the node of an expression
+that a written field uses, and the definitions of `CustomLicense` nodes.
+-/
+
+namespace Bomsmith.Spdx3To2
+
+open Bomsmith.Rdf Bomsmith.Spdx2.Json Bomsmith.Spdx2To3.Terms
+
+/-- An entry that `LicenseRef-x` and `DocumentRef-d:LicenseRef-x` of the
+expression get from E3 is read; any other entry is a loss. -/
+def customIdRule : PropRule Unit :=
+  { predicate := P.customIdToUri, target := "(none: the definition of the license)",
+    losses := [.unsupportedProperty],
+    apply := fun c site _ vs a => do
+      for v in vs do
+        let n? := c.node? v
+        readChild [consumed P.key "(none)", consumed P.value "(none)"] c site P.customIdToUri v ()
+        let ok : Bool := match n?.bind (·.text? P.key), n?.bind (·.text? P.value) with
+          | some k, some val =>
+            if "LicenseRef-".isPrefixOf k then val == c.ns ++ k
+            else match k.splitOn ":" with
+              | [d, l] => "LicenseRef-".isPrefixOf l &&
+                  c.exts.any fun e => e.names.contains d && val.startsWith e.base
+              | _ => false
+          | _, _ => false
+        unless ok do propLoss c site P.customIdToUri v
+      return a }
+
+def expressionRules : List (PropRule Unit) :=
+  [consumed P.licenseExpression "the license expression",
+   consumed P.licenseListVersion "creationInfo/licenseListVersion",
+   customIdRule, creationRule]
+
+def setRules : List (PropRule Unit) := [consumed N.member "the members of the expression", creationRule]
+
+def operatorRules : List (PropRule Unit) :=
+  [consumed N.subjectLicense "the license of the expression",
+   consumed N.subjectAddition "the exception of the expression", creationRule]
+
+/-- Read the nodes the string of a license is made of. A `CustomLicense` is read
+with the definitions. -/
+def readLicense (c : Ctx) (t : Term) : M Unit := do
+  for r in (c.lic t).reached do
+    if let some n := c.node? r then
+      if isA n [C.licenseExpression] then readOnce expressionRules c n ()
+      else if isA n [N.listedLicense, N.listedLicenseException] then
+        unless ← visited? r do readNode ([] : List (PropRule Unit)) c (Site.of n) n () (all := true)
+      else if isA n [N.conjunctiveLicenseSet, N.disjunctiveLicenseSet] then readOnce setRules c n ()
+      else if isA n [N.orLaterOperator, N.withAdditionOperator] then readOnce operatorRules c n ()
+
+def customLicenseRules : List (PropRule ExtractedLicensingInfo) :=
+  [textRule P.licenseText "extractedText" fun l v => { l with extractedText := some v },
+   textRule P.name "name" fun l v => { l with name := some v },
+   textRule P.comment "comment" fun l v => { l with comment := some v },
+   textsRule P.seeAlso "seeAlsos" fun l v => { l with seeAlsos := v },
+   creationRule]
+
+/-- The definitions of the `CustomLicense` nodes, which SPDX 2.3 writes whether a field
+uses them or not. -/
+def readCustomLicenses (c : Ctx) : M (List ExtractedLicensingInfo) := do
+  let mut out := []
+  for n in c.nodes do
+    if isA n [C.customLicense] then
+      if let some id := c.licenseIds.get? n.subject then
+        out := (← readNode customLicenseRules c (Site.of n) n { licenseId := id }) :: out
+  return sortOn (·.licenseId) out
+
+end Bomsmith.Spdx3To2

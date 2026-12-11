@@ -43,7 +43,8 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
   let absorbedRels := absorbed.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.rel
   let exts := (docNode?.map (extDocs byKey)).getD []
   { nodes, byKey, docNode?, docSubject := sc.docSubject, ns,
-    nsGiven := docNode?.any (·.subject.key.startsWith ns),
+    nsGiven := docNode?.any fun d =>
+      d.subject.key.startsWith ns && (ns.endsWith "#" || (d.subject.key.drop ns.length).startsWith "SPDXRef-"),
     rootSbom?,
     creation? := docNode?.bind (·.first? P.creationInfo),
     roots := (docNode?.map (rootsOf byKey)).getD [],
