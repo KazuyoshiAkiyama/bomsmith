@@ -357,7 +357,7 @@
 			"type": "expandedlicensing_WithAdditionOperator",
 			"spdxId": "https://example.org/spdx/rich#SPDXRef-with",
 			"creationInfo": "_:ci",
-			"expandedlicensing_subjectLicense": "http://spdx.org/licenses/Apache-2.0",
+			"expandedlicensing_subjectExtendableLicense": "http://spdx.org/licenses/Apache-2.0",
 			"expandedlicensing_subjectAddition": "http://spdx.org/licenses/LLVM-exception"
 		},
 		{
@@ -416,7 +416,7 @@
 			"type": "expandedlicensing_WithAdditionOperator",
 			"spdxId": "https://example.org/spdx/rich#SPDXRef-with-custom",
 			"creationInfo": "_:ci",
-			"expandedlicensing_subjectLicense": "http://spdx.org/licenses/MIT",
+			"expandedlicensing_subjectExtendableLicense": "http://spdx.org/licenses/MIT",
 			"expandedlicensing_subjectAddition": "https://example.org/spdx/rich#AdditionRef-mk051"
 		},
 		{
