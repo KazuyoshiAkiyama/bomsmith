@@ -267,9 +267,9 @@ Provisional answer. E4 chose one reading per case. Each reading declares a loss 
 
 ## B28. A round trip changes fields without a declared loss
 
-Problem. The approved statement `norm23_losses` requires a loss of the conversion to SPDX 3 at every field that a round trip from SPDX 2.3 changes. The conversion to SPDX 3 (E3) gives one output for two inputs in eight places and declares no loss there. The conversion back cannot return both inputs, so `norm23_losses` is false as it stands. E4 did not change E3, the statement, or the definitions under review.
+Problem. The approved statement `norm23_losses` requires a loss of the conversion to SPDX 3 at every field that a round trip from SPDX 2.3 changes. The conversion to SPDX 3 (E3) gives one output for two inputs in nine places and declares no loss there. The conversion back cannot return both inputs, so `norm23_losses` is false as it stands. E4 did not change E3, the statement, or the definitions under review.
 
-The eight places are the rows of the table in `docs/p1/e4-contract.md` section 4. Examples: `A DEPENDENCY_OF B` and `B DEPENDS_ON A` give one relationship; an entry of `revieweds` and an annotation of type `REVIEW` give one annotation; `OPERATING_SYSTEM` and `OPERATING-SYSTEM` give one purpose (B20).
+The nine places are the rows of the table in `docs/p1/e4-contract.md` section 4. Examples: `A DEPENDENCY_OF B` and `B DEPENDS_ON A` give one relationship; an entry of `revieweds` and an annotation of type `REVIEW` give one annotation; `OPERATING_SYSTEM` and `OPERATING-SYSTEM` give one purpose (B20).
 
 The design review of E4 found three more cases in E3, each reproduced with `oracle convert json`.
 

@@ -76,7 +76,7 @@ A field is one entry of `items`, the function that `toSpdx3_complete` uses: a fi
 - When `B` holds the loss `unsupported-element` at an element, the comparison leaves out the fields of that element, and the relationships and the members of `documentDescribes` and `hasFiles` that name it.
 - The comparison does not use the list of fields that carry no information for `documentNamespace`. The namespace must come back.
 
-The comparison first rewrites both documents by eight equivalences of SPDX 2.3. Each one is a place where the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion back cannot return both.
+The comparison first rewrites both documents by nine equivalences of SPDX 2.3. Each one is a place where the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion back cannot return both.
 
 | Equivalence | Source |
 | --- | --- |
@@ -88,6 +88,7 @@ The comparison first rewrites both documents by eight equivalences of SPDX 2.3. 
 | A range whose pointers hold both an `offset` and a `lineNumber` equals two ranges, one with the offsets and one with the line numbers. | SPDX 2.3 clauses 9.3 and 9.4 |
 | A relationship with no comment equals no relationship when the document holds a relationship with the same two ends, the same type, and a comment. | The relationship rule of `docs/conversion-rules.md` section 4: the IRI of a relationship does not depend on its comment |
 | Two spellings of one value are equal: `fileTypes`, `primaryPackagePurpose`, and `referenceCategory` in either letter case, `referenceCategory` with `_` or `-`, `licenseListVersion` with or without a final `.0`, a creator, supplier, originator, or annotator with or without an empty `()`, and `documentNamespace` with or without a final `#`. | `docs/conversion-rules.md` sections 1 to 3: the conversion to SPDX 3 reads both spellings and declares no loss |
+| An external reference of a package with no comment equals no reference when the package holds a reference with the same category, type, and locator, and a comment. | The external reference rule of `docs/conversion-rules.md` section 3: the blank node of a reference does not depend on its comment |
 
 The approved statement `norm23_losses` has no such rewrite. It requires a loss at each of these fields. That difference is a point for the user's review, and this contract does not settle it.
 
@@ -145,3 +146,4 @@ The first run of R7 and R8 on the conversion rules failed. Most failures were de
 | --- | --- | --- |
 | The input `lossy` has the `dataLicense` `NOASSERTION`. The conversion to SPDX 3 writes it and declares no loss. The conversion back writes `CC0-1.0` (decision D5 of the mapping), declares `unsupported-property` at the document, and lists `dataLicense` as synthesized. The comparison reported the field of the input as undeclared. | `oracle roundtrip examples/lossy/input.spdx.json --allow-back-loss` printed one line, `input-only` at `dataLicense` | The first bullet of section 4 accepts a field that `B` declares as replaced. |
 | A file whose one checksum has an unknown algorithm is written as a package, with the loss `unsupported-element`, and `A` holds a loss at that file. A snippet of that file can then not be written, and neither can its license relationship, its annotations, and the agents that only those annotations name. `A` holds no loss at the snippet. The comparison reported each of those losses of `B`. | `oracle roundtrip-fuzz 12 SEED` for the seeds 100 to 160: 23 of 151 failing documents | The R8 bullet of section 4 accepts a loss of `B` that follows from an `unsupported-element` loss of `B` at the element the node was made for, or at the file of a snippet. |
+| A package holds one external reference twice, once with a comment and once without. The conversion to SPDX 3 writes one blank node with the comment and declares no loss, so the conversion back cannot return the reference without a comment. | `oracle convert json` on a package with the two references: the output holds one `ExternalRef` with the comment `c1`, and the report holds no loss at `externalRefs` | The ninth equivalence of section 4. |
