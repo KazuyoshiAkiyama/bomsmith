@@ -8,8 +8,9 @@
   check_back.py relabel INPUT.spdx3.json OUTPUT.spdx3.json
 
 losses: the set of (pattern, node id, detail) rows of the report equals the rows of the TSV file.
-synthesized: the set of synthesized locations of the report, written `document:<field>` or
-`<kind>:<id>:<field>`, equals the lines of the file.
+synthesized: the set of synthesized (location, value) pairs of the report equals the lines of the file.
+A line is a location, a tab, and the value. A location is written `document:<field>` or
+`<kind>:<id>:<field>`, and a value that is not a string is written as JSON. The reason is not compared.
 document: the two JSON documents are equal when the order and the repetition of array members
 are ignored.
 
@@ -74,6 +75,23 @@ def location_text(loc):
     if loc["kind"] == "document":
         return f"document:{loc['field']}"
     return f"{loc['kind']}:{loc['id']}:{loc['field']}"
+
+
+def synthesized_pairs(report):
+    pairs = set()
+    for entry in report["synthesized"]:
+        pairs.add((location_text(entry["location"]), literal_text(entry["value"])))
+    return pairs
+
+
+def expected_synthesized_pairs(lines):
+    pairs = set()
+    for line in lines:
+        parts = line.split("\t", 1)
+        if len(parts) != 2:
+            raise ValueError(f"not a (location, value) row: {line!r}")
+        pairs.add(tuple(parts))
+    return pairs
 
 
 def diff_sets(want, got, show):
@@ -319,9 +337,9 @@ def main(argv):
             got = loss_rows(load_json(actual_path))
             problems = diff_sets(want, got, lambda r: "\t".join(r))
         elif mode == "synthesized":
-            want = set(load_lines(expected_path))
-            got = {location_text(s["location"]) for s in load_json(actual_path)["synthesized"]}
-            problems = diff_sets(want, got, lambda r: r)
+            want = expected_synthesized_pairs(load_lines(expected_path))
+            got = synthesized_pairs(load_json(actual_path))
+            problems = diff_sets(want, got, lambda r: "\t".join(r))
         else:
             diffs = []
             thaw_path(load_json(expected_path), load_json(actual_path), "", diffs)

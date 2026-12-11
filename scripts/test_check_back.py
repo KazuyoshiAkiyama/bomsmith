@@ -83,30 +83,54 @@ class Losses(Case):
 
 
 class Synthesized(Case):
-    WANT = "document:dataLicense\nsoftware_Package:n1:name\n"
+    WANT = "document:dataLicense\tCC0-1.0\nsoftware_Package:n1:name\tfirst\tsecond\n"
 
-    def run_synthesized(self, locations):
-        return self.run_mode("synthesized", self.write("r.json", report(synthesized=locations)), self.write("e.txt", self.WANT))
+    def run_synthesized(self, entries):
+        return self.run_mode("synthesized", self.write("r.json", report(synthesized=entries)), self.write("e.tsv", self.WANT))
 
-    def locations(self):
+    def entries(self):
         return [
-            {"location": {"kind": "document", "field": "dataLicense"}},
-            {"location": {"kind": "software_Package", "id": "n1", "field": "name"}},
+            {"location": {"kind": "document", "field": "dataLicense"}, "value": "CC0-1.0", "reason": "r"},
+            {"location": {"kind": "software_Package", "id": "n1", "field": "name"}, "value": "first\tsecond", "reason": "r"},
         ]
 
     def test_equal(self):
-        self.assertEqual(self.run_synthesized(self.locations()), (0, ["synthesized: 0 difference(s)"]))
+        self.assertEqual(self.run_synthesized(self.entries()), (0, ["synthesized: 0 difference(s)"]))
+
+    def test_reason_is_not_compared(self):
+        entries = self.entries()
+        entries[0]["reason"] = "another text"
+        self.assertEqual(self.run_synthesized(entries), (0, ["synthesized: 0 difference(s)"]))
 
     def test_extra_location(self):
-        extra = {"location": {"kind": "software_Package", "id": "n1", "field": "comment"}}
-        code, out = self.run_synthesized(self.locations() + [extra])
+        extra = {"location": {"kind": "software_Package", "id": "n1", "field": "comment"}, "value": "c", "reason": "r"}
+        code, out = self.run_synthesized(self.entries() + [extra])
         self.assertEqual(code, 1)
-        self.assertIn("extra\tsoftware_Package:n1:comment", out)
+        self.assertEqual(out, ["extra\tsoftware_Package:n1:comment\tc", "synthesized: 1 difference(s)"])
 
     def test_missing_location(self):
-        code, out = self.run_synthesized(self.locations()[:1])
+        code, out = self.run_synthesized(self.entries()[:1])
         self.assertEqual(code, 1)
-        self.assertIn("missing\tsoftware_Package:n1:name", out)
+        self.assertEqual(out, ["missing\tsoftware_Package:n1:name\tfirst\tsecond", "synthesized: 1 difference(s)"])
+
+    def test_wrong_value(self):
+        entries = self.entries()
+        entries[0]["value"] = "WRONG"
+        code, out = self.run_synthesized(entries)
+        self.assertEqual(code, 1)
+        self.assertEqual(out, ["missing\tdocument:dataLicense\tCC0-1.0", "extra\tdocument:dataLicense\tWRONG", "synthesized: 2 difference(s)"])
+
+    def test_value_that_is_not_a_string(self):
+        entry = {"location": {"kind": "document", "field": "filesAnalyzed"}, "value": False, "reason": "r"}
+        want = self.write("e.tsv", "document:filesAnalyzed\tfalse\n")
+        self.assertEqual(
+            self.run_mode("synthesized", self.write("r.json", report(synthesized=[entry])), want),
+            (0, ["synthesized: 0 difference(s)"]),
+        )
+
+    def test_row_with_no_value(self):
+        code, _ = self.run_mode("synthesized", self.write("r.json", report()), self.write("e.tsv", "document:dataLicense\n"))
+        self.assertEqual(code, 2)
 
 
 class Document(Case):
