@@ -260,7 +260,7 @@ class LicenseListVersion(Case):
         o = convert("llv-same", self.versions("3.22.0", "3.22"))
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(o.doc()["creationInfo"]["licenseListVersion"], "3.22")
-        self.assertEqual(self.version_losses(o), [])
+        self.assertEqual(o.losses(), [])
 
     def test_other_version(self):
         o = convert("llv-other", self.versions("3.22.0", "3.23"))
