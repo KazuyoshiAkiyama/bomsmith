@@ -82,10 +82,13 @@ partial def canon : JV → JV
 
 /-! ### The spellings of one value (the eighth equivalence) -/
 
+/-- "A `Person` or an `Organization` with or without a final empty `()` when the
+text before it does not end in `)`." -/
 def dropEmptyParens (s : String) : String :=
-  if s.endsWith "()" then
-    let cs := s.toList.dropLast.dropLast
-    String.ofList (match cs.reverse with | ' ' :: r => r.reverse | _ => cs)
+  let cs := s.toList.dropLast.dropLast
+  let before := match cs.reverse with | ' ' :: r => r.reverse | _ => cs
+  if (s.startsWith "Person:" || s.startsWith "Organization:") && s.endsWith "()" &&
+      before.getLast? != some ')' then String.ofList before
   else s
 
 def withPatchVersion (s : String) : String :=

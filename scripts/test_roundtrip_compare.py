@@ -418,6 +418,21 @@ class Equivalences(Same):
                 self.assertEqual(compare(d, e).code, 1)
 
 
+    def test_8_empty_parentheses_of_a_person_or_an_organization_only(self):
+        def creators(*names):
+            return doc(creationInfo={"created": "2026-01-01T00:00:00Z", "creators": list(names)})
+        where_ = doc_field("creationInfo/creators")
+        for spelled, plain in [("Tool: x()", "Tool: x"), ("Tool: scanner ()", "Tool: scanner"),
+                               ("Person: J (j@x.example) ()", "Person: J (j@x.example)"),
+                               ("Organization: Acme (EU) ()", "Organization: Acme (EU)")]:
+            with self.subTest(spelled):
+                self.assertDiffers(creators(spelled), creators(plain), [where_] * 2)
+        for spelled, plain in [("Person: J ()", "Person: J"), ("Organization: Acme (EU) x ()", "Organization: Acme (EU) x"),
+                               ("Organization: Acme()", "Organization: Acme")]:
+            with self.subTest(spelled):
+                self.assertEqualDocs(creators(spelled), creators(plain))
+
+
 class ChangedRelationship(Same):
     packages = [pkg(), pkg("SPDXRef-p2"), pkg("SPDXRef-p3")]
     original = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")
