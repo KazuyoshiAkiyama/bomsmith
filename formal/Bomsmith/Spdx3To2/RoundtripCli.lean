@@ -163,9 +163,9 @@ def FuzzOptions.parse : List String → FuzzOptions → Option FuzzOptions
 documents, each converted to SPDX 3 and back and compared in mode R8. With
 `--identity` the result is the input and no loss is declared, which checks the
 generator and the comparison, not the conversion. The command prints the first
-`P` failing documents in full (5 by default), then a line `kind\tSIDE\tELEMENT\tFIELD
-OR PATTERN\tDOCUMENTS` for each kind of undeclared difference with the count of
-documents that hold it. -/
+`P` failing documents in full (5 by default), then one line for each kind of
+undeclared difference: `kind`, the side, the element kind, the field (or the loss
+pattern of a back-loss), and the count of documents that hold it, tab separated. -/
 def roundtripFuzz (n seed : Nat) (opts : FuzzOptions) : IO UInt32 := do
   IO.setRandSeed seed
   let mut skipped := 0
