@@ -265,6 +265,11 @@
 					"type": "Hash",
 					"algorithm": "sha1",
 					"hashValue": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"
+				},
+				{
+					"type": "Hash",
+					"algorithm": "md5",
+					"hashValue": "98989898989898989898989898989898"
 				}
 			],
 			"software_primaryPurpose": "source",

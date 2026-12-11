@@ -130,7 +130,10 @@
 			"SPDXID": "SPDXRef-file-a",
 			"fileName": "./mk035-file-a.c",
 			"fileTypes": ["SOURCE"],
-			"checksums": [{"algorithm": "SHA1", "checksumValue": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"}],
+			"checksums": [
+				{"algorithm": "MD5", "checksumValue": "98989898989898989898989898989898"},
+				{"algorithm": "SHA1", "checksumValue": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"}
+			],
 			"licenseConcluded": "((Apache-2.0 WITH LLVM-exception) OR MIT) AND GPL-2.0-only+ AND LicenseRef-mk044",
 			"licenseInfoInFiles": ["BSD-3-Clause AND LicenseRef-mk044", "Zlib"],
 			"copyrightText": "mk037-file-copyright",
