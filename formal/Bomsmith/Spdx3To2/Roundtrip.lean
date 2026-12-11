@@ -280,18 +280,32 @@ def endIri (c : Spdx2To3.Ctx) (s : String) : Option String :=
   | .external i _ => some i
   | .unresolved => none
 
-/-- The node of the SPDX 3 graph is a loss of `B` that the contract allows in R8. -/
+/-- The node of the SPDX 3 graph is a loss of `B` that the contract allows in R8.
+"`B` may hold a loss at a node that the conversion to SPDX 3 made from a field of an
+element (a license relationship, a license expression, an annotation, an agent)
+when `B` holds `unsupported-element` at that element, and at a snippet when `B`
+holds `unsupported-element` at the file that the `snippetFromFile` of the snippet
+names." A node of an element itself is allowed through a loss of `A` alone. -/
 def nodeAllowed (d : Doc) (a : List Loss23) (unsupported : List String) (node : String) : Bool :=
   let c := Spdx2To3.Ctx.ofDoc d
-  let origins := match (elementIris d).lookup node with
-    | some l => [l]
-    | none => ((nodeOrigins d)[node]?).getD []
-  origins.any fun l => match l with
-    | .relationship r =>
-      holdsAtEnds a r ||
-      [r.spdxElementId, r.relatedSpdxElement].any fun s =>
-        (endIri c s).any unsupported.contains
-    | l => holdsAtElement a l
+  let unsupportedAt (id : String) := unsupported.contains (c.iri id)
+  let fileUnsupported (id : String) :=
+    d.snippets.any fun s => s.spdxId == id && (endIri c s.snippetFromFile).any unsupported.contains
+  match (elementIris d).lookup node with
+  | some l => holdsAtElement a l || (match l with | .snippet id _ => fileUnsupported id | _ => false)
+  | none =>
+    ((nodeOrigins d)[node]?).getD [] |>.any fun l => match l with
+      | .relationship r =>
+        holdsAtEnds a r ||
+        [r.spdxElementId, r.relatedSpdxElement].any fun s => (endIri c s).any unsupported.contains
+      | l => holdsAtElement a l || (elementId? l).any unsupportedAt
+
+/-- "`B` holds a loss at the node of the element of the field, and `B` lists the
+location of the field as synthesized." The node of a document field is the document node. -/
+def replacedByB (d : Doc) (b : Spdx3To2.Result) (x : Field) : Bool :=
+  let nodes := ((elementIris d).filter fun (_, l) => locEq l (owner x.loc)).map (·.1)
+  nodes.any (fun n => b.losses.any (·.subject.key == n)) &&
+    x.origins.any fun l => b.synthesized.any (locEq ·.loc l)
 
 /-! ### The comparison -/
 
@@ -316,10 +330,10 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   let fe := (fields e).filter kept
   /- "Each field of `d` must have an equal field in `e`. Otherwise `A` must hold a
   loss at the location of the field, or the field must be in the list of fields
-  that carry no information." The contract does not apply the list to
-  `documentNamespace`. -/
+  that carry no information, or `B` must declare that it replaced the value." The
+  contract does not apply the list to `documentNamespace`. -/
   let inputOnly := fd.filter fun x =>
-    !fe.any x.same && !x.origins.any (holdsAt a) &&
+    !fe.any x.same && !x.origins.any (holdsAt a) && !replacedByB d b x &&
     (x.loc == .document "documentNamespace" || !Spdx2To3.noInformation ⟨x.loc, x.value⟩)
   /- "Each field of `e` must have an equal field in `d`. Otherwise `A` must hold a
   loss at the location of the field, or `B` must list the location as
@@ -336,7 +350,12 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   when `A` holds a loss at the element of `d` that the node is. `B` may hold a
   loss at a relationship node only when `A` holds a loss at a relationship of `d`
   with the same two ends, or when `B` holds the loss `unsupported-element` at one
-  end." -/
+  end. A loss of `B` may also follow from an element that `B` could not write: `B`
+  may hold a loss at a node that the conversion to SPDX 3 made from a field of an
+  element (a license relationship, a license expression, an annotation, an agent)
+  when `B` holds `unsupported-element` at that element, and at a snippet when `B`
+  holds `unsupported-element` at the file that the `snippetFromFile` of the snippet
+  names." -/
   let backLosses := b.losses.filter fun l =>
     mode == .r7 || !nodeAllowed d a unsupported l.subject.key
   let undeclared : List Undeclared :=
