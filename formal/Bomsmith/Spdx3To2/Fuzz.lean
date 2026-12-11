@@ -116,9 +116,15 @@ def licenseList (refs docRefs : List String) : IO (List String) := do
 def algorithms : List (String × Nat) :=
   [("SHA1", 40), ("SHA256", 64), ("MD5", 32), ("SHA512", 128), ("SHA384", 96), ("BLAKE3", 64)]
 
+/-- A hex value, now and then in upper case (the eighth equivalence of
+`docs/p1/e4-contract.md` section 4: a `checksumValue` in either letter case). -/
+def hexValue (n : Nat) : IO String := do
+  let v ← hex n
+  if ← chance 1 20 then return v.toUpper else return v
+
 def checksum : IO Checksum := do
   let (a, n) ← pick algorithms
-  return { algorithm := a, checksumValue := ← hex n }
+  return { algorithm := a, checksumValue := ← hexValue n }
 
 /-- Distinct algorithms, so that two checksums are never the same field. -/
 def checksums (lo hi : Nat) : IO (List Checksum) := do
@@ -131,6 +137,12 @@ def annotation (n : Nat) : IO Annotation := do
 
 def pointer (file : String) (offset line : Option Nat) : Pointer :=
   { reference := some file, offset, lineNumber := line }
+
+/-- Now and then a pointer with no `reference` (the tenth equivalence). -/
+def dropReferences (r : Range) : IO Range := do
+  let drop (p : Pointer) : IO Pointer := do
+    if ← chance 1 8 then return { p with reference := none } else return p
+  return { startPointer := ← drop r.startPointer, endPointer := ← drop r.endPointer }
 
 /-- One or two ranges. Some are the hard ones: both kinds in one range, a range
 that starts at 0, a second range of one kind. -/
@@ -191,7 +203,8 @@ def package (id : String) (n : Nat) (fileIds refs docRefs : List String) : IO Pa
     summary := ← maybe 1 4 text, description := ← maybe 1 4 text, comment := ← maybe 1 4 text,
     externalRefs := ← times 0 3 fun _ => externalRef,
     attributionTexts := ← times 0 2 fun _ => text,
-    primaryPackagePurpose := ← maybe 1 2 (do return Spdx2To3.ctorName (← pick Purpose2.all)),
+    primaryPackagePurpose := ← maybe 1 2 (do
+      if ← chance 1 10 then return "OPERATING_SYSTEM" else return Spdx2To3.ctorName (← pick Purpose2.all)),
     releaseDate := ← maybe 1 4 date, builtDate := ← maybe 1 4 date, validUntilDate := ← maybe 1 4 date,
     annotations := ← times 0 1 fun i => annotation (n * 10 + i), hasFiles }
 
@@ -215,7 +228,7 @@ def file (id : String) (n : Nat) (refs docRefs : List String) : IO File := do
 def snippet (id : String) (n : Nat) (fileIds refs docRefs : List String) : IO Snippet := do
   let from_ ← pick fileIds
   return {
-    spdxId := id, snippetFromFile := from_, ranges := ← snippetRanges from_,
+    spdxId := id, snippetFromFile := from_, ranges := ← (← snippetRanges from_).mapM dropReferences,
     licenseConcluded := ← maybe 2 3 (licenseField refs docRefs),
     licenseInfoInSnippets := ← licenseList refs docRefs,
     licenseComments := ← maybe 1 6 text, copyrightText := ← maybe 1 2 (pick ["NOASSERTION", "Copyright Acme"]),
@@ -249,8 +262,9 @@ def genDoc (serial : Nat) : IO Doc := do
   let nSnippets ← below 3
   let snipIds := if fileIds.isEmpty then [] else (List.range nSnippets).map fun i => s!"SPDXRef-snip{i}"
   let externalDocumentRefs ← extNames.zipIdx.mapM fun (x, i) => do
-    return { externalDocumentId := x, spdxDocument := s!"https://example.org/other-{i}",
-             checksum := some { algorithm := "SHA1", checksumValue := ← hex 40 } : ExternalDocumentRef }
+    return { externalDocumentId := x,
+             spdxDocument := s!"https://example.org/other-{i}" ++ (if ← chance 1 4 then "#" else ""),
+             checksum := some { algorithm := "SHA1", checksumValue := ← hexValue 40 } : ExternalDocumentRef }
   let packages ← pkgIds.zipIdx.mapM fun (id, i) => package id i fileIds licNames extNames
   let files ← fileIds.zipIdx.mapM fun (id, i) => file id i licNames extNames
   let snippets ← snipIds.zipIdx.mapM fun (id, i) => snippet id i fileIds licNames extNames
@@ -296,7 +310,8 @@ def hardCaseNames : List String :=
    "snippet-one-range", "snippet-two-ranges", "range-with-offset-and-line", "annotations", "reviews",
    "actor-with-email", "actor-without-email", "actor-with-parentheses-in-name",
    "package-with-file-name", "package-without-file-name", "distribution-artifact-file",
-   "file-with-unknown-checksum", "declared-loss"]
+   "file-with-unknown-checksum", "purpose-with-underscore", "checksum-in-upper-case",
+   "external-document-with-hash", "pointer-without-reference", "declared-loss"]
 
 def actors (d : Doc) : List String :=
   d.creationInfo.creators ++ d.packages.flatMap (fun p => p.supplier.toList ++ p.originator.toList) ++
@@ -343,6 +358,12 @@ def hardCases (d : Doc) (a : List Loss23) : List String :=
         d.files.any (·.spdxId == r.relatedSpdxElement)),
      ("file-with-unknown-checksum", d.files.any fun f => f.checksums.all fun c =>
         !Hash2.all.any (Spdx2To3.ctorName · == c.algorithm)),
+     ("purpose-with-underscore", d.packages.any fun p => p.primaryPackagePurpose.any (·.contains '_')),
+     ("checksum-in-upper-case", (d.packages.flatMap (·.checksums) ++ d.files.flatMap (·.checksums) ++
+        d.externalDocumentRefs.filterMap (·.checksum)).any fun c => c.checksumValue != c.checksumValue.toLower),
+     ("external-document-with-hash", d.externalDocumentRefs.any (·.spdxDocument.endsWith "#")),
+     ("pointer-without-reference", ranges.any fun rs => rs.any fun r =>
+        r.startPointer.reference.isNone || r.endPointer.reference.isNone),
      ("declared-loss", !a.isEmpty)]
   (checks.filter (·.2)).map (·.1)
 
