@@ -169,6 +169,15 @@ def mergeRels (rs : List Rel) : List Rel :=
 def normalRels (d : Doc) : List Rel :=
   mergeRels (((relSources d).map Rel.exchange).filter fun x => !fromSnippetFile d x.rel)
 
+/-! ### The external references of a package (the ninth equivalence) -/
+
+/-- "An external reference of a package with no comment equals no reference when the
+package holds a reference with the same category, type, and locator, and a comment." -/
+def mergeRefs (rs : List ExternalRef) : List ExternalRef :=
+  rs.filter fun x => x.comment.isSome ||
+    !rs.any fun y => y.comment.isSome && y.referenceCategory == x.referenceCategory &&
+      y.referenceType == x.referenceType && y.referenceLocator == x.referenceLocator
+
 /-! ### The ranges of a snippet (the sixth equivalence) -/
 
 /-- "A range whose pointers hold both an `offset` and a `lineNumber` equals two
@@ -203,8 +212,8 @@ def normalDoc (d : Doc) (rels : List Rel) : Doc :=
         supplier := p.supplier.map dropEmptyParens,
         originator := p.originator.map dropEmptyParens,
         primaryPackagePurpose := p.primaryPackagePurpose.map String.toUpper,
-        externalRefs := p.externalRefs.map fun r =>
-          { r with referenceCategory := categorySpelling r.referenceCategory },
+        externalRefs := mergeRefs (p.externalRefs.map fun r =>
+          { r with referenceCategory := categorySpelling r.referenceCategory }),
         annotations := p.annotations.map spellAnnotation,
         hasFiles := [] },
     files := d.files.map fun f =>

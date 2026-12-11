@@ -314,6 +314,31 @@ class Equivalences(Same):
         lone = doc(packages=packages, relationships=[plain])
         self.assertEqual(compare(lone, doc(packages=packages)).code, 1)
 
+    def test_9_external_reference_without_comment_equals_none_beside_one_with(self):
+        plain = {"referenceCategory": "SECURITY", "referenceType": "url", "referenceLocator": "https://example.org/a"}
+        noted = dict(plain, comment="c1")
+        spelled = dict(noted, referenceCategory="security")
+        self.assertEqualDocs(doc(packages=[pkg(externalRefs=[plain, noted])]), doc(packages=[pkg(externalRefs=[noted])]))
+        self.assertEqualDocs(doc(packages=[pkg(externalRefs=[noted])]), doc(packages=[pkg(externalRefs=[plain, noted])]))
+        self.assertEqualDocs(doc(packages=[pkg(externalRefs=[plain, spelled])]), doc(packages=[pkg(externalRefs=[noted])]))
+
+    def test_9_near_misses(self):
+        plain = {"referenceCategory": "SECURITY", "referenceType": "url", "referenceLocator": "https://example.org/a"}
+        noted = dict(plain, comment="c1")
+        other = "https://example.org/b"
+        cases = [
+            ("locator", [plain, dict(noted, referenceLocator=other)], [dict(noted, referenceLocator=other)]),
+            ("type", [plain, dict(noted, referenceType="advisory")], [dict(noted, referenceType="advisory")]),
+            ("category", [plain, dict(noted, referenceCategory="OTHER")], [dict(noted, referenceCategory="OTHER")]),
+            ("alone", [plain], []),
+            ("two comments", [noted, dict(plain, comment="c2")], [noted]),
+        ]
+        for name, before, after in cases:
+            with self.subTest(name):
+                d = doc(packages=[pkg(externalRefs=before)])
+                e = doc(packages=[pkg(externalRefs=after)])
+                self.assertEqual(compare(d, e).code, 1)
+
     def test_8_spellings_of_one_value(self):
         cases = [
             ("fileTypes", doc(files=[{"SPDXID": "SPDXRef-f1", "fileName": "a", "fileTypes": ["source"],
