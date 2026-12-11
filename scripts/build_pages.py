@@ -162,8 +162,17 @@ title: "Example: {name}"
 SPDX 2.3 in, SPDX 3.0.1 out. {len(doc_out.get("@graph", []))} elements
 in the output, {len(losses)} losses, {len(synthesized)} synthesized
 nodes. The [conversion rules](../conversion-rules.html) explain each
-row. A read-only [spdx3tohtml viewer]({name}-viewer.html) shows the
-same output as tables and a graph.
+row.
+
+## The output, embedded
+
+The SPDX 3.0.1 output rendered by
+[spdx3tohtml](https://github.com/KazuyoshiAkiyama/spdx3tohtml) with
+`--edit off --view table`, embedded as generated. Open the
+[standalone page]({name}-viewer.html) for the full size.
+
+<iframe src="{name}-viewer.html" title="spdx3tohtml: {name}"
+  style="width:100%;height:640px;border:1px solid #ccc"></iframe>
 
 ## Input (SPDX 2.3)
 
@@ -229,7 +238,10 @@ def main() -> int:
             tool
             + [
                 str(EXAMPLES / name / "output.spdx3.json"),
-                "--no-edit",
+                "--edit",
+                "off",
+                "--view",
+                "table",
                 "--title",
                 f"bomsmith example: {name}",
                 "-o",
