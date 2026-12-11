@@ -117,7 +117,7 @@ run python3 scripts/check_back.py markers tests/convert/rich.spdx3.json "$rich.s
 echo "R12 ok $(grep '^markers=' "$log")"
 
 run "$oracle" back-fuzz 20000 1
-echo "R13 ok $(cat "$log")"
+echo "R13 ok $(tail -n 1 "$log")"
 
 same_bytes() {
 	for ext in spdx.json report.json spdx; do
