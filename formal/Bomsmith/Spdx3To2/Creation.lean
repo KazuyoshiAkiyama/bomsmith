@@ -15,13 +15,14 @@ def agentIdentifierRules : List (PropRule Unit) :=
    consumed P.identifier "(the address in the string)"]
 
 /-- An agent that a written string holds is read: its name and address are in
-the string. -/
-def agentRules : List (PropRule Unit) :=
-  [consumed P.name "(the name in the string)",
+the string. A `Tool` or a `SoftwareAgent` has no address in its string, unless the string is
+that of a file contributor (`emailKept`). -/
+def agentRules (emailKept : Bool) : List (PropRule Unit) :=
+  [textRule P.name "(the name in the string)" fun a _ => a,
    { predicate := P.externalIdentifier, target := "(the address in the string)",
      losses := [.unsupportedProperty],
      apply := fun c site n vs a => do
-       let address := (c.agents.get? n.subject).bind (·.email)
+       let address := if emailKept then (c.agents.get? n.subject).bind (·.email) else none
        for v in vs do
          readChild agentIdentifierRules c site P.externalIdentifier v ()
          let ok : Bool := match c.node? v with
@@ -34,10 +35,11 @@ def agentRules : List (PropRule Unit) :=
        return a },
    creationRule]
 
-def readAgent (c : Ctx) (t : Term) : M Unit :=
-  match c.node? t with
-  | some n => if c.agents.contains t then readOnce agentRules c n () else pure ()
-  | none => pure ()
+def readAgent (c : Ctx) (t : Term) (contributor : Bool := false) : M Unit :=
+  match c.node? t, c.agents.get? t with
+  | some n, some a =>
+    readOnce (agentRules (contributor || a.kind == .person || a.kind == .organization)) c n ()
+  | _, _ => pure ()
 
 structure CiAcc where
   created : Option String := none

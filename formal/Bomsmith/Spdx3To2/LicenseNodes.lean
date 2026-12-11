@@ -23,7 +23,9 @@ def customIdRule : PropRule Unit :=
       for v in vs do
         let n? := c.node? v
         readChild dictionaryEntryRules c site P.customIdToUri v ()
-        let ok : Bool := match n?.bind (·.text? P.key), n?.bind (·.text? P.value) with
+        let single (p : String) : Option String :=
+          n?.bind fun e => if (e.values p).length == 1 then e.text? p else none
+        let ok : Bool := match single P.key, single P.value with
           | some k, some val =>
             if "LicenseRef-".isPrefixOf k then val == c.ns ++ k
             else match k.splitOn ":" with

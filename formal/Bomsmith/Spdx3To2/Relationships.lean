@@ -161,8 +161,12 @@ def Ctx.relKind (c : Ctx) (n : Node) : RelKind :=
 
 /-- A relationship that a field of its owner holds, or that is not written. -/
 def foldedRules : List (PropRule Unit) :=
-  [consumed P.from "(the owner of the field)", consumed P.to "(the value of the field)",
-   consumed P.relationshipType "(the field)", creationRule]
+  [{ predicate := P.from, target := "(the owner of the field)", losses := [.unsupportedProperty],
+     apply := fun c site _ vs a => do let _ ← one c site P.from vs; pure a },
+   consumed P.to "(the value of the field)",
+   { predicate := P.relationshipType, target := "(the field)", losses := [.unsupportedProperty],
+     apply := fun c site _ vs a => do let _ ← one c site P.relationshipType vs; pure a },
+   creationRule]
 
 def relRules : List (PropRule Plan) :=
   [{ predicate := P.from, target := "spdxElementId, relatedSpdxElement", losses := [.unsupportedProperty],

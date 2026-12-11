@@ -37,7 +37,7 @@ def backRegistries : List Registry :=
    ⟨"Relationship", relRules.map PropRule.info⟩,
    ⟨"Relationship (field of its owner)", foldedRules.map PropRule.info⟩,
    ⟨"Annotation", annRules.map PropRule.info⟩,
-   ⟨"Person, Organization, Tool, SoftwareAgent", agentRules.map PropRule.info⟩,
+   ⟨"Person, Organization, Tool, SoftwareAgent", (agentRules true).map PropRule.info⟩,
    ⟨"ExternalIdentifier (of an agent)", agentIdentifierRules.map PropRule.info⟩,
    ⟨"simplelicensing_LicenseExpression", expressionRules.map PropRule.info⟩,
    ⟨"DictionaryEntry", dictionaryEntryRules.map PropRule.info⟩,

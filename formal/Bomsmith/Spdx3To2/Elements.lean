@@ -119,7 +119,7 @@ def contributorRule : PropRule File :=
       for v in vs do
         match (c.agents.get? v).bind (·.contributor?) with
         | some s =>
-          readAgent c v
+          readAgent c v (contributor := true)
           a := { a with fileContributors := sortedStrings (s :: a.fileContributors) }
           unless (c.agents.get? v).any (·.kind == .person) do propLoss c site P.originatedBy v
         | none => propLoss c site P.originatedBy v
