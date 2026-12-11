@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Tests of `oracle convert spdx3`, the conversion from SPDX 3.0.1 to SPDX 2.3 (`docs/p1/e4-contract.md`).
+
+Each test writes a small SPDX 3 JSON-LD input under `target/convert-back-tests/`,
+runs the command as a user does, and asserts the written document, the report,
+the exit code, and which files exist. `ORACLE` in the environment names another
+binary to test. Usage: python3 scripts/test_convert_back.py
+"""
+
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ORACLE = pathlib.Path(os.environ.get("ORACLE", ROOT / "formal" / ".lake" / "build" / "bin" / "oracle"))
+CONTEXT = ROOT / "spec-sources" / "spdx-context.jsonld"
+WORK = ROOT / "target" / "convert-back-tests"
+NS = "https://example.org/t#"
+
+
+def creation(label, *creators, created="2026-01-01T00:00:00Z"):
+    return {"type": "CreationInfo", "@id": label, "created": created,
+            "createdBy": list(creators), "specVersion": "3.0.1"}
+
+
+def element(kind, iri, ci="_:ci", **fields):
+    node = {"type": kind, "spdxId": iri, "creationInfo": ci}
+    node.update(fields)
+    return node
+
+
+def graph(*nodes):
+    return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": list(nodes)}
+
+
+def document(ns=NS, *roots, ci="_:ci"):
+    return element("SpdxDocument", ns + "SPDXRef-DOCUMENT", ci, name="d",
+                   rootElement=list(roots), element=list(roots))
+
+
+class Output:
+    def __init__(self, run, out, report, tv):
+        self.code = run.returncode
+        self.stdout = run.stdout
+        self.stderr = run.stderr
+        self.out_path, self.report_path, self.tv_path = out, report, tv
+
+    def doc(self):
+        return json.loads(self.out_path.read_text())
+
+    def report(self):
+        return json.loads(self.report_path.read_text())
+
+    def losses(self):
+        return [(l["pattern"].split("/", 1)[1], l["location"]["id"], l["detail"])
+                for l in self.report()["losses"]]
+
+    def bytes(self):
+        return tuple(p.read_bytes() for p in (self.out_path, self.report_path, self.tv_path))
+
+
+def convert(name, value, tv=True):
+    """Write `value` as `<name>.spdx3.json` and convert it; return the outputs."""
+    d = WORK / name
+    d.mkdir(parents=True, exist_ok=True)
+    src = d / "in.spdx3.json"
+    src.write_text(json.dumps(value, indent=1))
+    out, report, tvp = d / "out.spdx.json", d / "report.json", d / "out.tv"
+    cmd = [str(ORACLE), "convert", "spdx3", str(CONTEXT), str(src), str(out), str(report)]
+    if tv:
+        cmd += ["--tv", str(tvp)]
+    return Output(subprocess.run(cmd, capture_output=True, text=True), out, report, tvp)
+
+
+def relabel(value, names):
+    """The same graph with each blank node label `a` renamed to `names[a]`."""
+    text = json.dumps(value)
+    for old, new in names.items():
+        text = text.replace(f'"{old}"', f'"{new}"')
+    return json.loads(text)
+
+
+def reorder(value):
+    return dict(value, **{"@graph": list(reversed(value["@graph"]))})
+
+
+class Case(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        shutil.rmtree(WORK, ignore_errors=True)
+
+
+class MadeUpNamespace(Case):
+    """D2: with no namespace in the input, the conversion makes one up. It must not
+    depend on blank node labels or on the order of the triples (contract R14)."""
+
+    IRIS = "https://example.org/pkg/"
+
+    def without_namespace(self, with_document):
+        b = self.IRIS
+        nodes = [
+            creation("_:ci", b + "acme"),
+            element("Organization", b + "acme", name="acme"),
+            element("software_Package", b + "p1", name="p1", software_downloadLocation="NOASSERTION",
+                    verifiedUsing=[{"type": "Hash", "@id": "_:h1", "algorithm": "sha256",
+                                    "hashValue": "ab" * 32}],
+                    externalIdentifier=[{"type": "ExternalIdentifier", "@id": "_:x1",
+                                         "externalIdentifierType": "cpe23",
+                                         "identifier": "cpe:2.3:a:acme:p1:1:*:*:*:*:*:*:*"}]),
+            element("software_Package", b + "p2", name="p2", software_downloadLocation="NOASSERTION"),
+            element("Relationship", b + "r1", **{"from": b + "p1"}, relationshipType="dependsOn", to=[b + "p2"]),
+        ]
+        if with_document:
+            nodes.append(element("SpdxDocument", b + "doc", name="d", rootElement=[b + "p1"], element=[b + "p1"]))
+        return graph(*nodes)
+
+    def check_invariant(self, name, value):
+        renamed = relabel(value, {"_:ci": "_:zz", "_:h1": "_:aa", "_:x1": "_:mm"})
+        variants = [value, renamed, reorder(value), reorder(renamed)]
+        outs = [convert(f"{name}-{i}", v) for i, v in enumerate(variants)]
+        for o in outs:
+            self.assertEqual(o.code, 0, o.stderr)
+        first = outs[0]
+        ns = first.doc()["documentNamespace"]
+        self.assertTrue(ns.startswith("https://spdx.org/spdxdocs/bomsmith-"), ns)
+        synth = {(s["location"]["kind"], s["location"].get("field")): s["value"] for s in first.report()["synthesized"]}
+        self.assertEqual(synth.get(("document", "documentNamespace")), ns)
+        for o in outs[1:]:
+            self.assertEqual(o.bytes(), first.bytes())
+
+    def test_document_node_without_namespace(self):
+        self.check_invariant("ns-doc", self.without_namespace(with_document=True))
+
+    def test_no_document_node(self):
+        self.check_invariant("ns-nodoc", self.without_namespace(with_document=False))
+
+    def test_given_namespace_with_the_made_up_prefix_is_kept(self):
+        ns = "https://spdx.org/spdxdocs/bomsmith-0123456789abcdef#"
+        value = graph(creation("_:ci", ns + "SPDXRef-acme"),
+                      element("Organization", ns + "SPDXRef-acme", name="acme"),
+                      element("software_Package", ns + "SPDXRef-p1", name="p1"),
+                      document(ns, ns + "SPDXRef-p1"))
+        o = convert("ns-given", value)
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(o.doc()["documentNamespace"], ns.rstrip("#"))
+        self.assertNotIn("documentNamespace", [s["location"].get("field") for s in o.report()["synthesized"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

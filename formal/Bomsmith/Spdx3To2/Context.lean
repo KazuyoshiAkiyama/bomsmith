@@ -1,3 +1,4 @@
+import Bomsmith.Rdf.NTriplesWrite
 import Bomsmith.Spdx2.Project
 import Bomsmith.Spdx3To2.Absorb
 import Bomsmith.Spdx3To2.Agents
@@ -21,12 +22,34 @@ def rootsOf (byKey : Std.HashMap Term Node) (doc : Node) : List Term :=
     | some n => if isA n N.collectionClasses then n.values P.rootElement else [r]
     | none => [r])
 
+/-- D2: `Spdx2.context` makes up the namespace when no subject IRI holds `#` or
+`/SPDXRef-`. -/
+def namespaceMadeUp (m : Nodes) : Bool :=
+  !m.nodes.any fun n => match n.subject with
+    | .iri s => (s.splitOn "#").length ≥ 2 || (s.splitOn "/SPDXRef-").length ≥ 2
+    | _ => false
+
+/-- The sorted N-Triples lines of the graph, with every blank node written `_:b`. The
+made-up namespace is a hash over this text, so that it does not depend on blank node
+labels (contract R14), which the hash of `Spdx2.context` does. -/
+def labelFreeText (m : Nodes) : String :=
+  let blank : Term → Term
+    | .bnode _ => .bnode "b"
+    | t => t
+  String.intercalate "\n" (sortOn id ((encode m).map fun t =>
+    NTriples.renderTriple { t with subject := blank t.subject, object := blank t.object }))
+
 def Ctx.ofNodes (m : Nodes) : Ctx :=
   let nodes := sortOn (·.subject.key) m.nodes
   let byKey := nodes.foldl (init := (∅ : Std.HashMap Term Node)) fun b n => b.insert n.subject n
   let sc := Spdx2.context m
   let docNode? := sc.docNode?
-  let ns := sc.ns
+  let ns := if namespaceMadeUp m
+    then "https://spdx.org/spdxdocs/bomsmith-" ++ Spdx2.hashId (labelFreeText m) ++ "#"
+    else sc.ns
+  let docSubject := match docNode? with
+    | some d => d.subject
+    | none => .iri (ns ++ "SPDXRef-DOCUMENT")
   let rootSbom? := docNode?.bind fun d =>
     (d.sorted P.rootElement).find? fun t =>
       t != d.subject && (byKey.get? t).any (isA · [C.sbom])
@@ -42,7 +65,7 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
   let absorbedFiles := absorbed.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.file
   let absorbedRels := absorbed.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.rel
   let exts := (docNode?.map (extDocs byKey)).getD []
-  { nodes, byKey, docNode?, docSubject := sc.docSubject, ns,
+  { nodes, byKey, docNode?, docSubject, ns,
     nsGiven := docNode?.any fun d =>
       d.subject.key.startsWith ns && (ns.endsWith "#" || (d.subject.key.drop ns.length).startsWith "SPDXRef-"),
     rootSbom?,
