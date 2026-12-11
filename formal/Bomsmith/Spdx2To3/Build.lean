@@ -325,15 +325,15 @@ def fileTypes (loc : Loc) (owner : String) (types : List String) : Emit :=
   let purposes := targets.filterMap fun (_, t) => match t with
     | some (.purpose p) => some p
     | _ => none
-  let contents := targets.filterMap fun (_, t) => match t with
-    | some (.contentType m) => some m
+  let contents := targets.filterMap fun (n, t) => match t with
+    | some (.contentType m) => some (n, m)
     | _ => none
   { triples := (purposes.zipIdx.map fun (p, i) =>
         link s (if i == 0 then P.primaryPurpose else P.additionalPurpose) p.iri) ++
-      (contents.take 1).map (lit s P.contentType ·),
+      (contents.take 1).map (lit s P.contentType ·.2),
     losses := (targets.filterMap fun (t, r) =>
         if r.isNone then some (LossKind.unknownValue.at loc t) else none) ++
-      (contents.drop 1).map (LossKind.fileContentType.at loc ·) }
+      (contents.drop 1).map (LossKind.fileContentType.at loc ·.1) }
 
 def primaryPurpose (loc : Loc) (owner : String) (v : String) : Emit :=
   match lookupCI purpose2Table (normEnum v) with
