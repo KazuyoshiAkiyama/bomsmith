@@ -1,10 +1,10 @@
-document:spdxVersion
-document:dataLicense
-document:documentDescribes
-document:externalDocumentRefs
-package:SPDXRef-model:downloadLocation
-package:SPDXRef-model:filesAnalyzed
-package:SPDXRef-data:filesAnalyzed
-package:SPDXRef-dir:primaryPackagePurpose
-package:SPDXRef-dir:downloadLocation
-package:SPDXRef-dir:filesAnalyzed
+document:spdxVersion	SPDX-2.3
+document:dataLicense	CC0-1.0
+document:documentDescribes	SPDXRef-pkg
+document:externalDocumentRefs	DocumentRef-d5b3cded4c21dcd9
+package:SPDXRef-model:downloadLocation	NOASSERTION
+package:SPDXRef-model:filesAnalyzed	false
+package:SPDXRef-data:filesAnalyzed	false
+package:SPDXRef-dir:primaryPackagePurpose	OTHER
+package:SPDXRef-dir:downloadLocation	NOASSERTION
+package:SPDXRef-dir:filesAnalyzed	false
