@@ -1,0 +1,34 @@
+spdx2-to-spdx3/unknown-value	document:externalDocumentRefs
+spdx2-to-spdx3/actor	document:creationInfo/creators
+spdx2-to-spdx3/unmapped-field	document:creationInfo/licenseListVersion
+spdx2-to-spdx3/unresolved-reference	document:documentDescribes
+spdx2-to-spdx3/no-assertion	package:SPDXRef-P1:supplier
+spdx2-to-spdx3/actor	package:SPDXRef-P1:originator
+spdx2-to-spdx3/no-assertion	package:SPDXRef-P1:downloadLocation
+spdx2-to-spdx3/files-analyzed	package:SPDXRef-P1:filesAnalyzed
+spdx2-to-spdx3/unknown-value	package:SPDXRef-P1:checksums
+spdx2-to-spdx3/no-assertion	package:SPDXRef-P1:homepage
+spdx2-to-spdx3/license-info-from-files	package:SPDXRef-P1:licenseInfoFromFiles
+spdx2-to-spdx3/license-comments	package:SPDXRef-P1:licenseComments
+spdx2-to-spdx3/external-ref-type	package:SPDXRef-P1:externalRefs
+spdx2-to-spdx3/unknown-value	package:SPDXRef-P1:primaryPackagePurpose
+spdx2-to-spdx3/unknown-value	package:SPDXRef-P1:annotations
+spdx2-to-spdx3/actor	package:SPDXRef-P1:annotations
+spdx2-to-spdx3/unresolved-reference	package:SPDXRef-P1:hasFiles
+spdx2-to-spdx3/external-ref-type	package:SPDXRef-P2:externalRefs
+spdx2-to-spdx3/file-content-type	file:SPDXRef-F1:fileTypes
+spdx2-to-spdx3/unknown-value	file:SPDXRef-F1:fileTypes
+spdx2-to-spdx3/no-assertion	file:SPDXRef-F1:licenseInfoInFiles
+spdx2-to-spdx3/license-info-joined	file:SPDXRef-F1:licenseInfoInFiles
+spdx2-to-spdx3/license-comments	file:SPDXRef-F1:licenseComments
+spdx2-to-spdx3/notice-text	file:SPDXRef-F1:noticeText
+spdx2-to-spdx3/deprecated-field	file:SPDXRef-F1:fileDependencies
+spdx2-to-spdx3/snippet-range	snippet:SPDXRef-S1:ranges
+spdx2-to-spdx3/license-comments	snippet:SPDXRef-S1:licenseComments
+spdx2-to-spdx3/unresolved-reference	snippet:SPDXRef-S2:snippetFromFile
+spdx2-to-spdx3/relationship-type	relationship:SPDXRef-P1 PATCH_APPLIED SPDXRef-P2
+spdx2-to-spdx3/relationship-type	relationship:SPDXRef-P1 FROBNICATES SPDXRef-P2
+spdx2-to-spdx3/unresolved-reference	relationship:SPDXRef-P1 DEPENDS_ON DocumentRef-missing:SPDXRef-Y
+spdx2-to-spdx3/deprecated-field	input-path:/files/0/artifactOfs
+spdx2-to-spdx3/unread-input	input-path:/extraTopLevel
+spdx2-to-spdx3/unread-input	input-path:/packages/0/packageExtra

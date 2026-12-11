@@ -1,0 +1,97 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "NOASSERTION",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "lossy",
+  "documentNamespace": "https://example.org/spdx/lossy",
+  "extraTopLevel": 1,
+  "externalDocumentRefs": [
+    {
+      "externalDocumentId": "DocumentRef-ext",
+      "spdxDocument": "https://example.org/spdx/ext",
+      "checksum": { "algorithm": "WHIRLPOOL", "checksumValue": "0f0f" }
+    }
+  ],
+  "creationInfo": {
+    "created": "2026-12-01T00:00:00Z",
+    "creators": ["Tool: lossy-maker-1.0", "Robot: x"],
+    "licenseListVersion": "3.21"
+  },
+  "documentDescribes": ["SPDXRef-P1", "DocumentRef-missing:SPDXRef-X"],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-P1",
+      "name": "p1",
+      "packageExtra": "x",
+      "supplier": "NOASSERTION",
+      "originator": "Tool: maker",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [{ "algorithm": "CRC32", "checksumValue": "abcd" }],
+      "homepage": "NONE",
+      "licenseInfoFromFiles": ["MIT"],
+      "licenseComments": "package license comment",
+      "externalRefs": [
+        { "referenceCategory": "OTHER", "referenceType": "custom-type", "referenceLocator": "x" }
+      ],
+      "primaryPackagePurpose": "GADGET",
+      "annotations": [
+        {
+          "annotationDate": "2026-12-02T00:00:00Z",
+          "annotationType": "AUDIT",
+          "annotator": "Nobody",
+          "comment": "an annotation with an unknown type and an unparsed annotator"
+        }
+      ],
+      "hasFiles": ["DocumentRef-missing:SPDXRef-F"]
+    },
+    {
+      "SPDXID": "SPDXRef-P2",
+      "name": "p2",
+      "downloadLocation": "https://example.org/p2.tgz",
+      "externalRefs": [
+        { "referenceCategory": "SECURITY", "referenceType": "purl", "referenceLocator": "pkg:generic/p2@1" }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "SPDXID": "SPDXRef-F1",
+      "fileName": "./f1.txt",
+      "fileTypes": ["TEXT", "BINARY", "GIZMO"],
+      "checksums": [{ "algorithm": "SHA1", "checksumValue": "2fd4e1c67a2d28fced849ee1bb76e7391b93eb12" }],
+      "licenseInfoInFiles": ["MIT", "NOASSERTION", "GPL-2.0-only"],
+      "licenseComments": "file license comment",
+      "noticeText": "a notice",
+      "fileDependencies": ["SPDXRef-F2"],
+      "artifactOfs": [{ "name": "proj" }]
+    }
+  ],
+  "snippets": [
+    {
+      "SPDXID": "SPDXRef-S1",
+      "snippetFromFile": "SPDXRef-F1",
+      "ranges": [
+        {
+          "startPointer": { "reference": "SPDXRef-F1", "offset": 1 },
+          "endPointer": { "reference": "SPDXRef-F1", "offset": 10 }
+        },
+        {
+          "startPointer": { "reference": "SPDXRef-F1", "offset": 20 },
+          "endPointer": { "reference": "SPDXRef-F1", "offset": 30 }
+        }
+      ],
+      "licenseInfoInSnippets": ["NONE"],
+      "licenseComments": "snippet license comment"
+    },
+    {
+      "SPDXID": "SPDXRef-S2",
+      "snippetFromFile": "DocumentRef-missing:SPDXRef-F"
+    }
+  ],
+  "relationships": [
+    { "spdxElementId": "SPDXRef-P1", "relationshipType": "PATCH_APPLIED", "relatedSpdxElement": "SPDXRef-P2" },
+    { "spdxElementId": "SPDXRef-P1", "relationshipType": "FROBNICATES", "relatedSpdxElement": "SPDXRef-P2" },
+    { "spdxElementId": "SPDXRef-P1", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "DocumentRef-missing:SPDXRef-Y" }
+  ]
+}
