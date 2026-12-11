@@ -68,12 +68,10 @@ def lossRule (key : String) (k : LossKind) : FieldRule :=
       | some d => k.emit s.loc d
       | none => {} }
 
-def isKeyword (s : String) : Bool := s == "NONE" || s == "NOASSERTION"
-
 def keywordLitRule (key : String) (p : String) (dt : String) : FieldRule :=
   { key, target := shortTerm p, losses := [LossKind.noAssertion],
     apply := onStr fun _ s v =>
-      if isKeyword v then LossKind.noAssertion.emit s.loc v
+      if isNoneOrNoAssertion v then LossKind.noAssertion.emit s.loc v
       else { triples := [lit (owner s) p v dt] } }
 
 def licenseRelRule (key : String) (type : V.RelationshipType) : FieldRule :=
