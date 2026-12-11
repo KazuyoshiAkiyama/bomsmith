@@ -1,10 +1,10 @@
 spdx2-to-spdx3/no-assertion	package:SPDXRef-P:downloadLocation	NOASSERTION
 spdx2-to-spdx3/files-analyzed	package:SPDXRef-P:filesAnalyzed	false
 spdx2-to-spdx3/unread-input	input-line:12	PackageVersion: FIRST-VERSION
-spdx2-to-spdx3/deprecated-field	input-line:21	unexpected tag `ArtifactOfProjectName` here; ignored: ArtifactOfProjectName: proj
-spdx2-to-spdx3/unread-input	input-line:25	Annotator: Person: Jo
-spdx2-to-spdx3/unread-input	input-line:26	AnnotationDate: 2024-01-02T00:00:00Z
-spdx2-to-spdx3/unread-input	input-line:27	AnnotationType: OTHER
-spdx2-to-spdx3/unread-input	input-line:28	SPDXREF: SPDXRef-Missing
-spdx2-to-spdx3/unread-input	input-line:29	AnnotationComment: DANGLING-ANNOTATION
+spdx2-to-spdx3/deprecated-field	input-line:22	unexpected tag `ArtifactOfProjectName` here; ignored: ArtifactOfProjectName: proj
+spdx2-to-spdx3/unread-input	input-line:27	Annotator: Person: Jo
+spdx2-to-spdx3/unread-input	input-line:28	AnnotationDate: 2024-01-02T00:00:00Z
+spdx2-to-spdx3/unread-input	input-line:29	AnnotationType: OTHER
+spdx2-to-spdx3/unread-input	input-line:30	SPDXREF: SPDXRef-Missing
+spdx2-to-spdx3/unread-input	input-line:31	AnnotationComment: DANGLING-ANNOTATION
 spdx2-to-spdx3/unread-input	input	annotation of `SPDXRef-Missing`, which is not an element of this document; it is not read
