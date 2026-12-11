@@ -38,8 +38,8 @@ structure Undeclared where
   side : Side
   place : Place
   detail : String
-  element : String
-  what : String
+  elementKind : String
+  fieldOrLossPattern : String
   deriving DecidableEq, Repr
 
 open Lean in
@@ -95,7 +95,7 @@ def spellAnnotation (a : Annotation) : Annotation :=
 structure Rel where
   rel : Relationship
   origins : List Loc
-  members : List (Loc × String) := []
+  standsForMembers : List (Loc × String) := []
 
 def relEnds (r : Relationship) : String × String × String :=
   (r.spdxElementId, r.relatedSpdxElement, r.relationshipType)
@@ -132,10 +132,10 @@ def relSources (d : Doc) : List Rel :=
   d.relationships.map (fun r => { rel := r, origins := [.relationship r] }) ++
   d.documentDescribes.map (fun x =>
     { rel := { spdxElementId := d.spdxId, relatedSpdxElement := x, relationshipType := "DESCRIBES" },
-      origins := [.document "documentDescribes"], members := [(.document "documentDescribes", x)] }) ++
+      origins := [.document "documentDescribes"], standsForMembers := [(.document "documentDescribes", x)] }) ++
   d.packages.flatMap fun p => p.hasFiles.map fun x =>
     { rel := { spdxElementId := p.spdxId, relatedSpdxElement := x, relationshipType := "CONTAINS" },
-      origins := [.package p.spdxId "hasFiles"], members := [(.package p.spdxId "hasFiles", x)] }
+      origins := [.package p.spdxId "hasFiles"], standsForMembers := [(.package p.spdxId "hasFiles", x)] }
 
 /-- "A relationship of type `CONTAINS` with no comment, from the file that the
 `snippetFromFile` of a snippet names to that snippet, equals no relationship." -/
@@ -151,7 +151,7 @@ def mergeRels (rs : List Rel) : List Rel :=
   let kept := rs.filter fun x => x.rel.comment.isSome || !rs.any fun y => y.rel.comment.isSome && key y == key x
   let merged := kept.map fun x =>
     let same := rs.filter (·.rel == x.rel)
-    { x with origins := same.flatMap (·.origins), members := same.flatMap (·.members) }
+    { x with origins := same.flatMap (·.origins), standsForMembers := same.flatMap (·.standsForMembers) }
   merged.foldl (fun acc x => if acc.any (·.rel == x.rel) then acc else acc ++ [x]) []
 
 def normalRels (d : Doc) : List Rel :=
@@ -221,12 +221,17 @@ def normalDoc (d : Doc) (rels : List Rel) : Doc :=
                annotations := s.annotations.map spellAnnotation },
     relationships := rels.map (·.rel) }
 
+/-- `normalDoc` reads each `REVIEW` annotation of the document as an entry of `revieweds`,
+so a synthesized value that the conversion back reports at `annotations` belongs to the
+entries of `revieweds` too. -/
+def reviewSynthesizedAt : List Loc := [.document "revieweds", .document "annotations"]
+
 structure Field where
   loc : Loc
   value : JV
   origins : List Loc
   synthesizedAt : List Loc
-  members : List (Loc × String) := []
+  standsForMembers : List (Loc × String) := []
 
 def fields (d : Doc) : List Field :=
   let rels := normalRels d
@@ -241,13 +246,13 @@ def fields (d : Doc) : List Field :=
           [i.loc] ++ (if d.annotations.any isReview then [.document "annotations"] else [])
         | l, _ => [l],
       synthesizedAt := match i.loc with
-        | .document "revieweds" => [i.loc, .document "annotations"]
+        | .document "revieweds" => reviewSynthesizedAt
         | l => [l],
-      members := (rel.map (·.members)).getD [] }
+      standsForMembers := (rel.map (·.standsForMembers)).getD [] }
 
 def Field.same (x y : Field) : Bool := x.loc == y.loc && jvBeq x.value y.value
 
-def locEq : Loc → Loc → Bool
+def sameReportedLoc : Loc → Loc → Bool
   | .relationship r, .relationship s => relEnds r == relEnds s
   | a, b => a == b
 
@@ -289,9 +294,9 @@ def nodeOrigins (d : Doc) : Std.HashMap String (List Loc) :=
   (items d).foldl (fun m i => add m i.loc (rule d i).triples)
     (add {} (.document "") (structural d))
 
-def holdsAt (a : List Loss23) (l : Loc) : Bool := a.any (locEq ·.loc l)
+def holdsAt (a : List Loss23) (l : Loc) : Bool := a.any (sameReportedLoc ·.loc l)
 
-def holdsAtElement (a : List Loss23) (l : Loc) : Bool := a.any fun x => locEq (owner x.loc) (owner l)
+def holdsAtElement (a : List Loss23) (l : Loc) : Bool := a.any fun x => sameReportedLoc (owner x.loc) (owner l)
 
 def holdsAtEnds (a : List Loss23) (r : Relationship) : Bool :=
   a.any fun x => match x.loc with
@@ -405,15 +410,15 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     | l => !((elementId? l).any skipped.contains)
   let fd := (fields d).filter kept
   let fe := (fields e).filter kept
-  let synthAt (l : Loc) := (b.synthesized.filter (locEq ·.loc l)).map (·.value)
+  let synthAt (l : Loc) := (b.synthesized.filter (sameReportedLoc ·.loc l)).map (·.value)
   let synthOf (x : Field) := x.synthesizedAt.flatMap synthAt
   /- "A synthesized value of a location is the `value` of an entry of
   `synthesized` in `B` at that location." -/
   let synthesizedIn (x : Field) (other : Option Field) :=
     match x.loc with
-    | .relationship _ => x.members.any fun (l, m) => (synthAt l).contains m
+    | .relationship _ => x.standsForMembers.any fun (l, m) => (synthAt l).contains m
     | _ => onlySynthesized (synthOf x) x.value (other.map (·.value))
-  let elementNodes (l : Loc) := ((elementIris d).filter fun (_, k) => locEq k (owner l)).map (·.1)
+  let elementNodes (l : Loc) := ((elementIris d).filter fun (_, k) => sameReportedLoc k (owner l)).map (·.1)
   /- "`B` holds a loss at the node of the element of the field, `e` holds a field
   at the location, and that field differs from the field of `d` only in
   synthesized values." -/

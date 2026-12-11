@@ -180,7 +180,7 @@ def roundtripFuzz (n seed : Nat) (opts : FuzzOptions) : IO UInt32 := do
     unless us.isEmpty do
       undeclared := undeclared + us.length
       failing := failing + 1
-      for k in (us.map fun u => s!"{u.side.name}\t{u.element}\t{u.what}").eraseDups do
+      for k in (us.map fun u => s!"{u.side.name}\t{u.elementKind}\t{u.fieldOrLossPattern}").eraseDups do
         kinds := kinds.insert k (kinds.getD k 0 + 1)
       if failing ≤ opts.print then
         IO.println (Json.mkObj [("document", i), ("input", toLean d.write),
