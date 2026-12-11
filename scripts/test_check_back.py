@@ -238,5 +238,39 @@ class Markers(Case):
         self.assertEqual(code, 2)
 
 
+class Relabel(Case):
+    def run_relabel(self, graph):
+        out = self.dir / "copy.json"
+        code, _ = self.run_mode("relabel", self.write("in.json", spdx3(*graph)), str(out))
+        return code, json.loads(out.read_text())["@graph"] if code == 0 else None
+
+    def test_labels_and_order(self):
+        second = dict(CI, **{"@id": "_:b"})
+        other = package(spdxId=NS + "SPDXRef-other", creationInfo="_:b", name="mk002-name")
+        code, graph = self.run_relabel([CI, second, package(), other])
+        self.assertEqual(code, 0)
+        self.assertEqual([n["type"] for n in graph], ["software_Package", "software_Package", "CreationInfo", "CreationInfo"])
+        self.assertEqual([n["spdxId"] for n in graph[:2]], [NS + "SPDXRef-other", PKG])
+        ids = {n["@id"] for n in graph[2:]}
+        self.assertEqual(len(ids), 2)
+        self.assertFalse(ids & {"_:ci", "_:b"})
+        self.assertEqual({n["creationInfo"] for n in graph[:2]}, ids)
+
+    def test_a_literal_that_looks_like_a_label_is_kept(self):
+        code, graph = self.run_relabel([CI, package(comment="_:ci")])
+        self.assertEqual(code, 0)
+        self.assertEqual(graph[0]["comment"], "_:ci")
+        self.assertNotEqual(graph[0]["creationInfo"], "_:ci")
+
+    def test_a_blank_node_inside_a_node(self):
+        inner = {"type": "software_ContentIdentifier", "@id": "_:inner", "software_contentIdentifierType": "gitoid", "software_contentIdentifierValue": "v"}
+        code, graph = self.run_relabel([CI, package(software_contentIdentifier=inner)])
+        self.assertEqual(code, 0)
+        self.assertNotEqual(graph[0]["software_contentIdentifier"]["@id"], "_:inner")
+
+    def test_unknown_property(self):
+        self.assertEqual(self.run_relabel([CI, package(noSuchProperty="x")])[0], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

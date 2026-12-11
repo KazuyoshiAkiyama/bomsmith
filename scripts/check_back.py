@@ -5,6 +5,7 @@
   check_back.py synthesized REPORT.json EXPECTED.tsv
   check_back.py document OUTPUT.spdx.json EXPECTED.spdx.json
   check_back.py markers INPUT.spdx3.json OUTPUT.spdx.json REPORT.json
+  check_back.py relabel INPUT.spdx3.json OUTPUT.spdx3.json
 
 losses: the set of (pattern, node id, detail) rows of the report equals the rows of the TSV file.
 synthesized: the set of synthesized locations of the report, written `document:<field>` or
@@ -18,6 +19,13 @@ exactly once and that EXEMPT does not name. The mode fails when one marker is a 
 Each marker must be a substring of the text of the output, or the report must hold a loss at the node
 of the property. The node of a property of a blank node is each node with an IRI that reaches the
 blank node through blank nodes only. A loss at any one of them declares the marker.
+
+relabel (R14): write a copy of the input in which every blank node label is replaced by a new one and
+the members of `@graph` are in reverse order. A blank node label is a value that some node gives as
+its identifier (`spdxId` or `@id`) and that starts with `_:`. The copy renames that value where a node
+gives it as an identifier and where a property whose context entry has the type @id or @vocab names it.
+It renames no literal. The new labels reverse the order of the old labels, so a conversion that sorts
+by label sees another order.
 
 Each mode prints every difference and exits 1 when there is one. Exit 2: a file cannot be read.
 """
@@ -226,7 +234,70 @@ def check_markers(input_path, output_path, report_path):
     return problems + missing
 
 
+def relabel_graph(graph, context):
+    labels = set()
+
+    def find(obj):
+        ident = obj.get("spdxId", obj.get("@id"))
+        if isinstance(ident, str) and ident.startswith("_:"):
+            labels.add(ident)
+        for value in obj.values():
+            for item in value if isinstance(value, list) else [value]:
+                if isinstance(item, dict):
+                    find(item)
+
+    for obj in graph:
+        find(obj)
+    ordered = sorted(labels)
+    new = {old: f"_:relabelled{len(ordered) - i:04d}" for i, old in enumerate(ordered)}
+    clash = [label for label in new.values() if label in labels]
+    if clash:
+        raise ValueError(f"the input already holds the label {clash[0]!r}")
+
+    def rename(obj):
+        out = {}
+        for key, value in obj.items():
+            if key in ("spdxId", "@id"):
+                out[key] = new.get(value, value) if isinstance(value, str) else value
+                continue
+            if key in NOT_LITERAL_KEYS:
+                out[key] = value
+                continue
+            entry = context.get(key)
+            if entry is None:
+                raise ValueError(f"property {key!r} is not in the context")
+            kind = entry.get("@type") if isinstance(entry, dict) else None
+
+            def item_of(item):
+                if isinstance(item, dict):
+                    return rename(item)
+                if kind in REFERENCE_TYPES and isinstance(item, str):
+                    return new.get(item, item)
+                return item
+
+            out[key] = [item_of(i) for i in value] if isinstance(value, list) else item_of(value)
+        return out
+
+    return [rename(obj) for obj in reversed(graph)]
+
+
+def relabel(input_path, output_path):
+    context = load_json(CONTEXT)["@context"]
+    document = load_json(input_path)
+    document["@graph"] = relabel_graph(document["@graph"], context)
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(document, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+
+
 def main(argv):
+    if len(argv) == 4 and argv[1] == "relabel":
+        try:
+            relabel(*argv[2:])
+            return 0
+        except (OSError, ValueError, KeyError) as e:
+            print(f"check_back.py: {e}", file=sys.stderr)
+            return 2
     if len(argv) == 5 and argv[1] == "markers":
         try:
             return 1 if check_markers(*argv[2:]) else 0
