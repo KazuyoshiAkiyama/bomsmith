@@ -227,16 +227,22 @@ def firstLineDifference (a b : String) : String :=
 /-- `oracle back-fuzz N SEED`: N random graphs, each the conversion to SPDX 3 of a
 random document with a random part of its triples removed or repeated. Each graph
 is also converted with its triples in another order and with its blank node
-labels in reverse order (R14). -/
+labels in reverse order (R14). In a part of the graphs one blank node has a copy
+beside it under the same property (R13); the command prints how many graphs got
+one, by property and type of the owner. -/
 def backFuzz (n seed : Nat) : IO UInt32 := do
   IO.setRandSeed seed
   let kinds := ["invalid-output", "order-document", "order-report", "label-document", "label-report",
     "seal-repairs", "no-result"]
   let mut f : Failures := {}
+  let mut copies : Std.HashMap String Nat := {}
+  let mut labelByCopy : Std.HashMap String Nat := {}
   for i in [0:n] do
     let d ← if ← Fuzz.chance 1 2 then Fuzz.genDoc i else Fuzz.looseDoc i
-    let g ← Fuzz.mutateGraph (toSpdx3 d).graph
-    let describe (m : String) := s!"graph {i} ({g.length} triples): {m}"
+    let (g, copied) ← Fuzz.copyBlankNode (← Fuzz.mutateGraph (toSpdx3 d).graph)
+    if let some k := copied then copies := copies.insert k (copies.getD k 0 + 1)
+    let copyText := (copied.map (s!", a copy under {·}")).getD ""
+    let describe (m : String) := s!"graph {i} ({g.length} triples{copyText}): {m}"
     let nodes := Rdf.decode (Rdf.canon g)
     match nodes.map convert, convertGraph g.reverse, convertGraph (Fuzz.reverseLabels g) with
     | some r, some r', some r'' =>
@@ -250,6 +256,8 @@ def backFuzz (n seed : Nat) : IO UInt32 := do
       if report != report' then
         f := f.add "order-report" (describe s!"first lines that differ: {firstLineDifference report report'}")
       if doc != doc'' then
+        let k := copied.getD "no copy"
+        labelByCopy := labelByCopy.insert k (labelByCopy.getD k 0 + 1)
         f := f.add "label-document" (describe s!"fields that differ: {firstDifferences r.doc r''.doc}")
       if report != report'' then
         f := f.add "label-report" (describe s!"first lines that differ: {firstLineDifference report report''}")
@@ -265,7 +273,13 @@ def backFuzz (n seed : Nat) : IO UInt32 := do
   let total := kinds.foldl (fun acc k => acc + f.count.getD k 0) 0
   for k in kinds do
     for detail in f.first.getD k [] do IO.println s!"{k}\t{detail}"
-  IO.println (s!"graphs={n}\t" ++ "\t".intercalate (kinds.map fun k => s!"{k}={f.count.getD k 0}"))
+  let copyCount := copies.fold (fun acc _ c => acc + c) 0
+  let line (m : Std.HashMap String Nat) :=
+    "\t".intercalate ((m.toList.toArray.qsort (fun x y => x.1 < y.1)).toList.map fun (k, c) => s!"{k}={c}")
+  IO.println ("copies\t" ++ line copies)
+  IO.println ("label-document-by-copy\t" ++ line labelByCopy)
+  IO.println (s!"graphs={n}\tcopies={copyCount}\t" ++
+    "\t".intercalate (kinds.map fun k => s!"{k}={f.count.getD k 0}"))
   return if total == 0 then 0 else 1
 
 end Bomsmith.Spdx3To2.RoundtripCli

@@ -404,6 +404,47 @@ def mutateGraph (g : Rdf.Graph) : IO Rdf.Graph := do
     if (← below 100) < repeating then out := out.push t
   return out.toList
 
+/-- The literal with its last digit changed, so that a number, a date, or a hex
+value keeps its form. -/
+def changeLexical (s : String) : String :=
+  let cs := s.toList
+  match (cs.zipIdx.filter (·.1.isDigit)).getLast? with
+  | some (c, i) => String.ofList (cs.set i (Char.ofNat ((c.toNat - '0'.toNat + 1) % 10 + '0'.toNat)))
+  | none => s ++ "-copy"
+
+def isLiteral : Rdf.Term → Bool
+  | .literal .. => true
+  | _ => false
+
+/-- Now and then a second blank node under one property (R13 of
+`docs/p1/e4-contract.md`): the triples of one blank node with an owner and a
+literal, copied under a fresh label with one literal changed, and the triple by
+which that owner names the copy with the same property. The second value is the
+property and the type of the owner. -/
+def copyBlankNode (g : Rdf.Graph) : IO (Rdf.Graph × Option String) := do
+  unless ← chance 1 4 do return (g, none)
+  let withLiteral := Roundtrip.sortUniqOn id (g.filterMap fun t => match t.subject with
+    | .bnode b => if isLiteral t.object then some b else none
+    | _ => none)
+  let owned := withLiteral.filter fun b => g.any (·.object == .bnode b)
+  if owned.isEmpty then return (g, none)
+  let b ← pick owned
+  let copy := b ++ "-copy"
+  if g.any fun t => t.subject == .bnode copy || t.object == .bnode copy then return (g, none)
+  let owner ← pick (g.filter (·.object == .bnode b))
+  let own := g.filter (·.subject == .bnode b)
+  let changed ← pick (own.filter (isLiteral ·.object))
+  let copied := own.map fun t =>
+    { t with subject := .bnode copy,
+             object := match t.object with
+               | .literal l dt lang => if t == changed then .literal (changeLexical l) dt lang else t.object
+               | o => o }
+  let ownerType := ((g.find? fun t => t.subject == owner.subject && t.predicate == Rdf.rdfType).map
+    (·.object.key)).getD "untyped"
+  let last (s : String) := ((s.splitOn "/").getLast!.splitOn "#").getLast!
+  return (g ++ copied ++ [{ owner with object := .bnode copy }],
+    some s!"{last owner.predicate} of {last ownerType}")
+
 /-- The graph with each blank node label replaced by a new label, so that the new
 labels sort in the reverse order of the old ones (R14 of `docs/p1/e4-contract.md`). -/
 def reverseLabels (g : Rdf.Graph) : Rdf.Graph :=
