@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOC = ROOT / "docs" / "conversion-rules.md"
 
-OWNERS = ("document", "creationInfo", "license", "package", "file", "snippet")
+OWNERS = ("document", "creationInfo", "license", "package", "file", "snippet", "relationship")
 
 BLOCK_RE = re.compile(r"<!-- generated: (.+?) -->\n(.*?)<!-- /generated -->\n", re.S)
 
@@ -68,7 +68,8 @@ def parse_rules(text):
         if kind == "field" and len(row) == 5:
             if row[1] not in OWNERS:
                 sys.exit(f"error: oracle rules line {n}: unknown owner {row[1]!r}")
-            fields.setdefault(row[1], []).append(row[2:])
+            owner = "creationInfo" if row[1] == "document" and row[2].startswith("creationInfo/") else row[1]
+            fields.setdefault(owner, []).append(row[2:])
         elif kind == "noinfo" and len(row) == 5:
             noinfo.append(row[1:])
         elif kind == "pattern" and len(row) == 3:
@@ -96,7 +97,7 @@ def render_all(rules_text, tables_text):
     for owner, rows in fields.items():
         body = []
         for key, target, losses in rows:
-            names = ", ".join(cell(x, True) for x in losses.split(",") if x)
+            names = ", ".join(cell(x, True) for x in losses.split(",") if x not in ("", "-"))
             body.append([cell(key, True), cell(target), names])
         out[f"fields {owner}"] = table(["SPDX 2.3 field", "SPDX 3.0.1 output", "Losses"], body)
     out["noinfo"] = table(

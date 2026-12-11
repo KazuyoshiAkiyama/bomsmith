@@ -103,7 +103,6 @@ def cmd_losses(args):
     return not extra and not missing
 
 
-# --- expect -----------------------------------------------------------------
 
 
 class Graph:
@@ -293,7 +292,6 @@ def cmd_expect(args):
     return ok
 
 
-# --- predict ----------------------------------------------------------------
 
 
 def fnv1a64(fields):
