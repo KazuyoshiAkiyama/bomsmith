@@ -186,6 +186,27 @@ class Equivalences(Same):
         e = doc(packages=[pkg()], relationships=[r])
         self.assertEqualDocs(d, e)
 
+    def test_1_a_synthesized_member_covers_no_relationship_with_a_comment(self):
+        member = doc_field("documentDescribes")
+        noted = rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1", comment="INVENTED COMMENT")
+        d = doc(packages=[pkg()])
+        b = report_b(synth=[synthesized(member, "SPDXRef-p1")])
+        e = doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"], relationships=[noted])
+        location = where("relationship", spdxElementId="SPDXRef-DOCUMENT", relationshipType="DESCRIBES",
+                         relatedSpdxElement="SPDXRef-p1")
+        self.assertDiffers(d, e, [location], side="result-only", b=b, mode="r7")
+        self.assertEqualDocs(d, doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"]), b=b, mode="r7")
+
+    def test_1_a_loss_at_a_member_covers_no_relationship_with_a_comment(self):
+        noted = rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1", comment="c")
+        plain = rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1")
+        d = doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"], relationships=[noted])
+        a = report_a(loss_a(doc_field("documentDescribes")))
+        location = where("relationship", spdxElementId="SPDXRef-DOCUMENT", relationshipType="DESCRIBES",
+                         relatedSpdxElement="SPDXRef-p1")
+        self.assertDiffers(d, doc(packages=[pkg()], relationships=[plain]), [location] * 2, a=a, mode="r7")
+        self.assertEqualDocs(d, doc(packages=[pkg()], relationships=[noted]), a=a, mode="r7")
+
     def test_1_near_miss_other_type_or_other_end(self):
         d = doc(packages=[pkg(), pkg("SPDXRef-p2")], documentDescribes=["SPDXRef-p1"])
         other_type = doc(packages=[pkg(), pkg("SPDXRef-p2")],

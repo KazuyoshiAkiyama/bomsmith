@@ -159,15 +159,16 @@ def fromSnippetFile (d : Doc) (r : Relationship) : Bool :=
   d.snippets.any fun s => s.snippetFromFile == r.spdxElementId && s.spdxId == r.relatedSpdxElement
 
 /-- "A relationship with no comment equals no relationship when the document holds
-a relationship with the same two ends, the same type, and a comment." The
-locations of the dropped relationship go to the one that stays. -/
+a relationship with the same two ends, the same type, and a comment." "A rewrite
+moves no declaration to another value": the relationship that stays keeps only
+the locations of the relationships equal to it, so a loss of `A` or a synthesized
+entry at a member of `documentDescribes` declares no relationship with a comment. -/
 def mergeRels (rs : List Rel) : List Rel :=
   let key (x : Rel) := relEnds x.rel
   let kept := rs.filter fun x => x.rel.comment.isSome || !rs.any fun y => y.rel.comment.isSome && key y == key x
   let merged := kept.map fun x =>
-    let from_ := rs.filter fun y => y.rel == x.rel ||
-      (y.rel.comment.isNone && x.rel.comment.isSome && key y == key x)
-    { x with origins := from_.flatMap (·.origins), members := from_.flatMap (·.members) }
+    let same := rs.filter (·.rel == x.rel)
+    { x with origins := same.flatMap (·.origins), members := same.flatMap (·.members) }
   merged.foldl (fun acc x => if acc.any (·.rel == x.rel) then acc else acc ++ [x]) []
 
 def normalRels (d : Doc) : List Rel :=
