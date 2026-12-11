@@ -5,7 +5,7 @@ This page states what bomsmith writes when it converts an SPDX 2.3 document to S
 - The input is SPDX 2.3 JSON or tag-value. SPDX 2.2 documents are read the same way.
 - The output is one SPDX 3.0.1 JSON-LD document and one loss report in JSON.
 - The implementation is `formal/Bomsmith/Spdx2To3/`, in Lean 4. The commands `oracle rules` and `oracle tables` print the tables of this page from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
-- The rules follow `docs/mapping/spdx2-spdx3.md`. That mapping still needs review. 20 rules on this page fill gaps in it, and rows G1 to G20 of `docs/ambiguities.md` list them. Those rules can change after review.
+- The rules follow `docs/mapping/spdx2-spdx3.md`. That mapping still needs review. 21 rules on this page fill gaps in it, and rows G1 to G21 of `docs/ambiguities.md` list them. Those rules can change after review.
 
 ## What is proved and what is checked
 
@@ -172,12 +172,12 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `annotations` | Annotation | `unknown-value`, `actor` |
 <!-- /generated -->
 
-SPDX 3.0.1 allows one byte range and one line range for each snippet, and both count from 1. The conversion writes the first byte range and the first line range of `ranges`. Each of these cases declares `snippet-range`.
+SPDX 3.0.1 allows one byte range and one line range for each snippet, and both count from 1. One entry of `ranges` gives a byte range from its two `offset` values and a line range from its two `lineNumber` values. An entry can hold both. The conversion writes the first byte range and the first line range. Each of these cases declares `snippet-range`.
 
-- A later range of a kind that is already written is not written.
-- A range that starts or ends at 0 is not written.
-- A range with neither byte offsets nor line numbers is not written.
-- A pointer whose `reference` is not the file of `snippetFromFile` is declared. The range itself is still written.
+- A later range of a kind that is already written is not written. The detail is `byte B-E` or `line B-E`.
+- A range that starts or ends at 0 is not written. The detail has the same form.
+- An entry with no complete pair of offsets and no complete pair of line numbers is not written. The detail is `no offset or line number`.
+- A pointer of a written range whose `reference` is not the file of `snippetFromFile` is declared, and the range is still written. The detail is that reference. A pointer with no reference is not declared.
 
 ### Enumerated values
 
@@ -294,7 +294,7 @@ A license field holds an SPDX license expression as a string. The conversion kee
 - `licenseConcluded` and `licenseDeclared` become a `hasConcludedLicense` or `hasDeclaredLicense` relationship from the owner to that element.
 - `NOASSERTION` and `NONE` are not expressions. The relationship points at `expandedlicensing_NoAssertionLicense` or `expandedlicensing_NoneLicense`.
 - For each operand of the expression that starts with `LicenseRef-`, and each operand `DocumentRef-d:LicenseRef-x` whose document is declared, the element gets a `simplelicensing_customIdToUri` entry from the operand to its IRI.
-- `licenseListVersion` is written on every license expression element. A value with one `.`, such as `3.21`, gets `.0` appended, because SPDX 3.0.1 requires three parts.
+- `licenseListVersion` is written on every license expression element. A value with one `.`, such as `3.21`, gets `.0` appended, because SPDX 3.0.1 requires three parts. A document with no license expression element has no place for the version, and section 9 gives the result.
 - `dataLicense` becomes a license expression element, and the document points at it with `dataLicense`.
 
 `licenseInfoInFiles` and `licenseInfoInSnippets` are lists, and SPDX 3 has one declared license. The conversion removes `NONE` and `NOASSERTION` from the list and joins the remaining members with ` AND `. When it joins two or more members, it first wraps a member that holds a space in parentheses.
@@ -413,7 +413,14 @@ The report is a JSON object with two lists.
 
 ### Losses
 
-A loss says that information in the input is not in the output, or is there in a form that does not convert back. Each loss has a pattern, the location of the field, and the lost value as `detail`.
+A loss says that information in the input is not in the output, or is there in a form that does not convert back. Each loss has a pattern, the location of the field, and a `detail`.
+
+The detail is the lost value as the input wrote it. Four patterns have their own form.
+
+- A field that is dropped as a list gives its members joined by `, `.
+- `external-ref-type` gives `referenceCategory`, a space, and `referenceType`.
+- `snippet-range` gives one of the forms of section 3.
+- `unmapped-field`, and a loss at an `input-path` location, give the value as compact JSON text with the keys of each object in alphabetical order. A string keeps its quotes.
 
 <!-- generated: patterns -->
 | Pattern | Meaning |
@@ -446,8 +453,14 @@ A location has one of these forms.
 | `relationship` | `spdxElementId`, `relationshipType`, `relatedSpdxElement` | One relationship. |
 | `input-path` | `path` | A JSON Pointer to a key of the JSON input that the reader did not read. |
 | `input-line` | `line` | A line of the tag-value input that the reader did not read. |
+| `input` | none | The tag-value input as a whole, for a reader message that names no line. |
 
-The last two kinds come from the readers, before the conversion. A JSON key that the SPDX 2.3 model does not have is `unread-input`. A key whose value is an empty array is not reported, because an empty array and an absent key mean the same. The deprecated `artifactOfs` field, and the tag-value tags that start with `ArtifactOf`, are `deprecated-field`.
+The last three kinds come from the readers, before the conversion.
+
+- A JSON key that the SPDX 2.3 model does not have is `unread-input` at its JSON Pointer. A key whose value is an empty array is not reported, because an empty array and an absent key mean the same.
+- A tag-value line that the reader rejects is `unread-input` at its line. The detail is the message of the reader, then `: `, then the line.
+- A tag-value line that the reader accepts but does not keep is `unread-input` at its line, with the line as detail. The conversion finds these lines by comparing the tags of the input with the tags of the document that was read. The common case is a repeated tag that can occur once. The reader keeps the last value of such a tag.
+- The deprecated `artifactOfs` field, and the tag-value tags that start with `ArtifactOf`, are `deprecated-field` in place of `unread-input`.
 
 The conversion returns losses and does not act on them. It applies no policy, such as failing on a pattern or keeping the lost value in an annotation.
 
@@ -473,11 +486,13 @@ These fields write nothing and declare nothing. This is the complete list.
 | `package:filesAnalyzed` | the value is true | true is the default (SPDX 2.3 clause 7.8). |
 <!-- /generated -->
 
-Any other field that would write nothing is declared as `unmapped-field`. That is how the conversion keeps the guarantee of `toSpdx3_complete`. On a well-formed input it happens in one case: `licenseListVersion` beside a `dataLicense` of `NONE` or `NOASSERTION`, where no license expression element exists to carry the version.
+Any other field that would write nothing is declared as `unmapped-field`. That is how the conversion keeps the guarantee of `toSpdx3_complete`. On a well-formed input it happens in one case: `licenseListVersion` in a document for which the conversion writes no license expression element. Such a document has a `dataLicense` of `NONE` or `NOASSERTION` and no license field that holds an expression.
 
 ## 10. Limits
 
 - The output is valid SPDX 3.0.1 when the input is valid SPDX 2.3. The conversion keeps a malformed date, an empty creator list, or a repeated `SPDXID` as it is, and the output is then invalid in the matching place.
+- An annotation or a review with no annotator gives a `CreationInfo` with no `createdBy`, which SPDX 3.0.1 validation rejects. SPDX 2.3 requires the annotator.
+- A tag-value `<text>` that is not closed runs to the end of the input. The report names the line where it opens, and every later line is part of that one loss.
 - Two relationships with the same ends and type but different comments share one IRI and get both comments. SPDX 3.0.1 allows one comment.
 - A reference `SPDXRef-x` that no element of the input has is written as `<base>SPDXRef-x` without a check. The output then points at a node that it does not describe.
 - A reference to an element of another document has no type in this output. A validator that requires a type on every `to` reports it, although SPDX 3 permits the reference through the `ExternalMap`.

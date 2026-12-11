@@ -253,6 +253,6 @@ Decided on 2026-12-02. The user's decision was to fix B25 now, as a 0.1 defect, 
 
 ## B26. Gaps in the SPDX 2.3 to SPDX 3.0.1 mapping that E3 found
 
-Problem. `docs/mapping/spdx2-spdx3.md` sections 1 to 7 give no rule for 20 cases that the conversion meets. Without a rule the field is dropped silently, and the approved statement `toSpdx3_complete` is false.
+Problem. `docs/mapping/spdx2-spdx3.md` sections 1 to 7 give no rule for 21 cases that the conversion meets. Without a rule the field is dropped silently, and the approved statement `toSpdx3_complete` is false.
 
-Provisional answer. E3 chose one reading per case and declares a loss wherever information does not reach the output. The cases, the readings, and the new loss patterns are rows G1 to G20 of `docs/ambiguities.md`. The mapping document itself is unchanged. Waiting for the user's decision on each row, and on whether the chosen readings move into the mapping.
+Provisional answer. E3 chose one reading per case and declares a loss wherever information does not reach the output. The cases, the readings, and the new loss patterns are rows G1 to G21 of `docs/ambiguities.md`. The mapping document itself is unchanged. Waiting for the user's decision on each row, and on whether the chosen readings move into the mapping.
