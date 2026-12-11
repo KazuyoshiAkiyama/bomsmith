@@ -592,7 +592,7 @@ The `software_Sbom` that comes first in text order among the members of the `roo
 <!-- generated: back props SpdxDocument -->
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |
 | --- | --- | --- |
-| `name` | name |  |
+| `name` | name | `unsupported-property` |
 | `comment` | comment |  |
 | `creationInfo` | creationInfo | `unsupported-property` |
 | `dataLicense` | dataLicense | `unsupported-property` |
@@ -667,7 +667,7 @@ A text field of a package is a copy of its property: `name`, `versionInfo`, `sou
 <!-- generated: back props software_Package -->
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |
 | --- | --- | --- |
-| `name` | name |  |
+| `name` | name | `unsupported-property` |
 | `software_packageVersion` | versionInfo |  |
 | `suppliedBy` | supplier | `unsupported-property` |
 | `originatedBy` | originator | `unsupported-property` |
@@ -699,7 +699,7 @@ A file with no checksum that SPDX 2.3 can write becomes a package with the field
 <!-- generated: back props software_File (written as a package) -->
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |
 | --- | --- | --- |
-| `name` | name |  |
+| `name` | name | `unsupported-property` |
 | `software_copyrightText` | copyrightText |  |
 | `comment` | comment |  |
 | `software_attributionText` | attributionTexts |  |
@@ -807,7 +807,7 @@ A file has these fields.
 <!-- generated: back props software_File -->
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |
 | --- | --- | --- |
-| `name` | fileName |  |
+| `name` | fileName | `unsupported-property` |
 | `software_primaryPurpose` | fileTypes | `unsupported-property` |
 | `software_additionalPurpose` | fileTypes | `unsupported-property` |
 | `contentType` | fileTypes | `unsupported-property` |

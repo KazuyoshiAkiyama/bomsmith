@@ -62,7 +62,7 @@ def purposeOf (v : Term) : Option String :=
   (Purpose2.all.find? (·.toSpdx3.iri == v.text)).map ctorName
 
 def packageRules : List (PropRule Package) :=
-  [textRule P.name "name" fun p v => { p with name := v },
+  [textRuleExcept P.name "name" [""] fun p v => { p with name := v },
    textRule P.packageVersion "versionInfo" fun p v => { p with versionInfo := some v },
    agentFieldRule P.suppliedBy "supplier" [.person, .organization] fun p v => { p with supplier := some v },
    agentFieldRule P.originatedBy "originator" [.person, .organization] fun p v => { p with originator := some v },
@@ -87,7 +87,7 @@ def packageRules : List (PropRule Package) :=
 /-- A file that SPDX 2.3 cannot write as a file is a package with the fields a package and a
 file share. -/
 def filePackageRules : List (PropRule Package) :=
-  [textRule P.name "name" fun p v => { p with name := v },
+  [textRuleExcept P.name "name" [""] fun p v => { p with name := v },
    textRule P.copyrightText "copyrightText" fun p v => { p with copyrightText := some v },
    textRule P.comment "comment" fun p v => { p with comment := some v },
    textsRule P.attributionText "attributionTexts" fun p v => { p with attributionTexts := v },
@@ -132,7 +132,7 @@ def fileKindRule : PropRule File :=
       return a }
 
 def fileRules : List (PropRule File) :=
-  [textRule P.name "fileName" fun f v => { f with fileName := v },
+  [textRuleExcept P.name "fileName" [""] fun f v => { f with fileName := v },
    fileTypeRule P.primaryPurpose true, fileTypeRule P.additionalPurpose true,
    fileTypeRule P.contentType false,
    hashRule (fun (f : File) k => .file f.spdxId k)

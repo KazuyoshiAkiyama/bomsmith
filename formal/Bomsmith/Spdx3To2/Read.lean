@@ -191,6 +191,18 @@ def textRule {α : Type} (p target : String) (set : α → String → α) : Prop
     apply := fun c site _ vs a => do
       return ((← one c site p (← literals c site p vs)).map fun v => set a v.text).getD a }
 
+/-- A field of text whose value SPDX 2.3 forbids to be one of `forbidden`
+(`docs/mapping/spdx2-spdx3.md` §10.2, I1 and I7): each such value is `unsupported-property`,
+and the field is then read as if the node had no such value. -/
+def textRuleExcept {α : Type} (p target : String) (forbidden : List String) (set : α → String → α) :
+    PropRule α :=
+  { predicate := p, target, losses := [.unsupportedProperty],
+    apply := fun c site _ vs a => do
+      let mut kept := []
+      for v in ← literals c site p vs do
+        if forbidden.contains v.text then propLoss c site p v else kept := kept ++ [v]
+      return ((← one c site p kept).map fun v => set a v.text).getD a }
+
 def textsRule {α : Type} (p target : String) (set : α → List String → α) : PropRule α :=
   { predicate := p, target,
     apply := fun c site _ vs a => do

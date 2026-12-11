@@ -239,12 +239,12 @@ def documentName (c : Ctx) (acc : DocAcc) : M String := do
   match acc.name with
   | some n => return n
   | none =>
-    match (c.roots.head?.bind c.node?).bind (·.lit? P.name) with
+    match ((c.roots.head?.bind c.node?).bind (·.lit? P.name)).filter (!["", noAssertion].contains ·) with
     | some n =>
       synthesize (.document "name") n "The document has no name, so it takes the name of its first root."
       return n
     | none =>
-      let seg := c.lastSegment
+      let seg := if c.lastSegment == noAssertion then "" else c.lastSegment
       unless seg.isEmpty do
         synthesize (.document "name") seg "The document and its first root have no name."
       return seg

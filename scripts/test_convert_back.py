@@ -373,6 +373,53 @@ class OtherDocumentChecksum(Case):
         self.assertEqual(o.losses(), [])
 
 
+class DocumentName(Case):
+    """D3 and `Valid2`: SPDX 2.3 forbids the document name `NOASSERTION` and an empty name, so such
+    a value is `unsupported-property` at the document, and the document is named as one with no
+    name. An element name may not be empty either."""
+
+    def named(self, name, package_name="p1"):
+        doc = document(NS, NS + "SPDXRef-p1")
+        if name is None:
+            del doc["name"]
+        else:
+            doc["name"] = name
+        return graph(creation("_:ci", NS + "SPDXRef-acme"),
+                     element("Organization", NS + "SPDXRef-acme", name="acme"),
+                     element("software_Package", NS + "SPDXRef-p1", name=package_name,
+                             software_downloadLocation="NOASSERTION"),
+                     doc)
+
+    def test_name_that_spdx_2_3_forbids(self):
+        unnamed = convert("doc-unnamed", self.named(None))
+        for i, (name, detail) in enumerate([("NOASSERTION", "name NOASSERTION"), ("", "name ")]):
+            with self.subTest(name=name):
+                o = convert(f"doc-name-{i}", self.named(name))
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual(o.doc()["name"], "p1")
+                self.assertEqual(o.bytes()[0], unnamed.bytes()[0])
+                self.assertEqual(o.report()["synthesized"], unnamed.report()["synthesized"])
+                self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-DOCUMENT", detail)])
+
+    def test_other_name_is_kept(self):
+        o = convert("doc-name-two", self.named(["NOASSERTION", "x"]))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(o.doc()["name"], "x")
+        self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-DOCUMENT", "name NOASSERTION")])
+
+    def test_root_named_noassertion(self):
+        o = convert("doc-root-noassertion", self.named(None, package_name="NOASSERTION"))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(o.doc()["name"], "t")
+        self.assertEqual(o.losses(), [])
+
+    def test_empty_name_of_an_element(self):
+        o = convert("pkg-name-empty", self.named("d", package_name=""))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(o.doc()["packages"][0]["name"], "NOASSERTION")
+        self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-p1", "name ")])
+
+
 class LowercasedChecksum(Case):
     """Sections 3 and 7: a checksum is written in lowercase, and a value that changes is listed as
     synthesized in one form, the value as the output holds it."""

@@ -90,7 +90,7 @@ def importRule : PropRule DocAcc :=
       return a }
 
 def documentRules : List (PropRule DocAcc) :=
-  [textRule P.name "name" fun a v => { a with name := some v },
+  [textRuleExcept P.name "name" ["", noAssertion] fun a v => { a with name := some v },
    textRule P.comment "comment" fun a v => { a with comment := some v },
    { predicate := P.creationInfo, target := "creationInfo", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do return { a with ci := some (← readCreation c site true vs) } },
