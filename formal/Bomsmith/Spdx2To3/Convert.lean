@@ -6,42 +6,34 @@ open Bomsmith.Stage1 Bomsmith.Json Bomsmith.Spdx2.Json
 open Bomsmith.Model Bomsmith.Rdf Terms
 
 structure NoInfoRule where
-  owner : String
+  owner : OwnerKind
   key : String
   condition : String
   reason : String
   holds : JV → Bool
 
 def noInfoRules : List NoInfoRule :=
-  [⟨"document", "SPDXID", "always", "It is the local part of the document IRI.", fun _ => true⟩,
-   ⟨"document", "spdxVersion", "always",
+  [⟨.document, "SPDXID", "always", "It is the local part of the document IRI.", fun _ => true⟩,
+   ⟨.document, "spdxVersion", "always",
     "The output is SPDX 3.0.1 and says so in specVersion.", fun _ => true⟩,
-   ⟨"document", "documentNamespace", "always",
+   ⟨.document, "documentNamespace", "always",
     "It is the prefix of every IRI of the document.", fun _ => true⟩,
-   ⟨"document", "creationInfo/creators", "the value is the empty array",
+   ⟨.document, "creationInfo/creators", "the value is the empty array",
     "An empty list names no creator.", fun v => match v with | .arr [] => true | _ => false⟩,
-   ⟨"package", "SPDXID", "always", "It is the local part of the element IRI.", fun _ => true⟩,
-   ⟨"file", "SPDXID", "always", "It is the local part of the element IRI.", fun _ => true⟩,
-   ⟨"snippet", "SPDXID", "always", "It is the local part of the element IRI.", fun _ => true⟩,
-   ⟨"license", "licenseId", "always", "It is the local part of the license IRI.", fun _ => true⟩,
-   ⟨"package", "filesAnalyzed", "the value is true",
+   ⟨.package, "SPDXID", "always", "It is the local part of the element IRI.", fun _ => true⟩,
+   ⟨.file, "SPDXID", "always", "It is the local part of the element IRI.", fun _ => true⟩,
+   ⟨.snippet, "SPDXID", "always", "It is the local part of the element IRI.", fun _ => true⟩,
+   ⟨.license, "licenseId", "always", "It is the local part of the license IRI.", fun _ => true⟩,
+   ⟨.package, "filesAnalyzed", "the value is true",
     "true is the default (SPDX 2.3 clause 7.8).", fun v => match v with | .bool true => true | _ => false⟩]
-
-def locParts : Loc → String × String × String
-  | .document k => ("document", "", k)
-  | .package id k => ("package", id, k)
-  | .file id k => ("file", id, k)
-  | .snippet id k => ("snippet", id, k)
-  | .license id k => ("license", id, k)
-  | .relationship _ => ("relationship", "", "")
 
 def locSite (c : Ctx) (l : Loc) : Site :=
   let (kind, id, _) := locParts l
-  { loc := l, id, iri := if kind == "document" then c.docIri else c.iri id }
+  { loc := l, id, iri := if kind == .document then c.docIri else c.iri id }
 
-def registries : List (String × List FieldRule) :=
-  [("document", documentFields ++ creationInfoFields), ("license", licenseFields),
-   ("package", packageFields), ("file", fileFields), ("snippet", snippetFields)]
+def registries : List (OwnerKind × List FieldRule) :=
+  [(.document, documentFields ++ creationInfoFields), (.license, licenseFields),
+   (.package, packageFields), (.file, fileFields), (.snippet, snippetFields)]
 
 def ruleFor? (l : Loc) : Option FieldRule :=
   let (kind, _, key) := locParts l

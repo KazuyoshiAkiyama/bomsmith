@@ -413,10 +413,10 @@ def lossesText (losses : List Bomsmith.Spdx2To3.LossKind) : String :=
 def rules : IO UInt32 := do
   for (owner, rs) in registries do
     for r in rs do
-      IO.println s!"field\t{owner}\t{r.key}\t{r.target}\t{lossesText r.losses}"
+      IO.println s!"field\t{owner.name}\t{r.key}\t{r.target}\t{lossesText r.losses}"
   IO.println s!"field\trelationship\t*\t{relationshipRow.1}\t{lossesText relationshipRow.2}"
   for r in noInfoRules do
-    IO.println s!"noinfo\t{r.owner}\t{r.key}\t{r.condition}\t{r.reason}"
+    IO.println s!"noinfo\t{r.owner.name}\t{r.key}\t{r.condition}\t{r.reason}"
   for (n, m) in lossPatterns do
     IO.println s!"pattern\tspdx2-to-spdx3/{n}\t{m}"
   return 0

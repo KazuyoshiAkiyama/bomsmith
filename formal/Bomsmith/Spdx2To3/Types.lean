@@ -17,6 +17,33 @@ inductive Loc where
   | relationship (r : Relationship)
   deriving DecidableEq, Repr
 
+/-- What owns a field: the document, an extracted license, an element, or a
+relationship. -/
+inductive OwnerKind where
+  | document
+  | license
+  | package
+  | file
+  | snippet
+  | relationship
+  deriving DecidableEq, Repr
+
+def OwnerKind.name : OwnerKind → String
+  | .document => "document"
+  | .license => "license"
+  | .package => "package"
+  | .file => "file"
+  | .snippet => "snippet"
+  | .relationship => "relationship"
+
+def locParts : Loc → OwnerKind × String × String
+  | .document k => (.document, "", k)
+  | .package id k => (.package, id, k)
+  | .file id k => (.file, id, k)
+  | .snippet id k => (.snippet, id, k)
+  | .license id k => (.license, id, k)
+  | .relationship _ => (.relationship, "", "")
+
 /-- A loss of the conversion to SPDX 3: a pattern of the catalog
 (`spdx2-to-spdx3/…`, `docs/mapping/spdx2-spdx3.md`) at a place. -/
 structure Loss23 where
