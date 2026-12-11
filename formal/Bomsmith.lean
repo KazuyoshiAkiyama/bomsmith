@@ -52,3 +52,5 @@ import Bomsmith.Spdx3To2.Creation
 import Bomsmith.Spdx3To2.LicenseNodes
 import Bomsmith.Spdx3To2.Integrity
 import Bomsmith.Spdx3To2.Elements
+import Bomsmith.Spdx3To2.Relationships
+import Bomsmith.Spdx3To2.Annotations

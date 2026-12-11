@@ -1,0 +1,235 @@
+import Bomsmith.Spdx3To2.LicenseNodes
+import Bomsmith.Spdx3To2.Elements
+import Bomsmith.Mapping.Relationship
+
+/-!
+Relationships (D10, sections 4 and 5 of the spec): the SPDX 2.3 type is the row
+of the table of `Mapping/Relationship.lean` that reads back to the SPDX 3 type,
+one relationship is written for each `to` and each comment, and the licenses
+of an element come from the relationships `hasConcludedLicense` and
+`hasDeclaredLicense`.
+-/
+
+namespace Bomsmith.Spdx3To2
+
+open Bomsmith.Rdf Bomsmith.Model Bomsmith.Mapping Bomsmith.Stage1 Bomsmith.Spdx2.Json Bomsmith.Convert
+open Bomsmith.Spdx2To3 (ctorName localName shortTerm)
+open Bomsmith.Spdx2To3.Terms
+
+/-- The reference of a relationship end, and the identifier made from a hash
+when an element of another document has no SPDX 2.3 identifier. -/
+structure EndRes where
+  text : Option String
+  idLoss : Option String := none
+
+def keyword (s : String) : Bool := s == "NONE" || s == "NOASSERTION"
+
+/-- The element of another document (D6, D8). -/
+def Ctx.extEnd (c : Ctx) (s : String) : EndRes :=
+  let sorted := (c.exts.mergeSort fun a b => a.base.length > b.base.length)
+  match sorted.find? (fun e => s.startsWith e.base) with
+  | some e =>
+    let l := (s.drop e.base.length).toString
+    let name := e.names.headD ""
+    if (naturalId? e.base "SPDXRef" s).isSome || l == "SPDXRef-DOCUMENT" then ⟨some (name ++ ":" ++ l), none⟩
+    else
+      let h := "SPDXRef-" ++ hash16 [s]
+      ⟨some (name ++ ":" ++ h), some h⟩
+  | none =>
+    match c.exts.find? (·.elementIds.contains s) with
+    | some e =>
+      let h := "SPDXRef-" ++ hash16 [s]
+      ⟨some (e.names.headD "" ++ ":" ++ h), some h⟩
+    | none => ⟨none, none⟩
+
+/-- D8 and D10: the reference SPDX 2.3 writes for an end. An element with a type that is
+not written here, and a term with no node that is not another document's, cannot be written. -/
+def Ctx.endOf (c : Ctx) (t : Term) : EndRes :=
+  if c.isDocument t then ⟨some "SPDXRef-DOCUMENT", none⟩
+  else match c.ids.get? t with
+    | some id => ⟨some id, none⟩
+    | none =>
+      if t == .iri I.noneElement then ⟨some "NONE", none⟩
+      else if t == .iri I.noAssertionElement then ⟨some "NOASSERTION", none⟩
+      else if (c.node? t).any (!·.types.isEmpty) then ⟨none, none⟩
+      else match t with
+        | .iri s => c.extEnd s
+        | _ => ⟨none, none⟩
+
+structure RelParts where
+  frm : Option Term
+  tos : List Term
+  type : Option String
+  scope : Option String
+  comments : List String
+
+def RelParts.of (n : Node) : RelParts :=
+  { frm := n.first? P.from, tos := n.sorted P.to, type := n.text? P.relationshipType,
+    scope := n.text? P.scope, comments := n.texts P.comment }
+
+/-- What a relationship node gives: relationships, losses, and identifiers made from hashes. -/
+structure Plan where
+  written : List Relationship := []
+  losses : List (LossKind × String) := []
+  idLosses : List String := []
+
+/-- The rows of the table for the type and the scope. A scope with no row for the type is
+dropped when the type has a row without one (spec 4, rule 4). -/
+def relRows (type : String) (scope : Option String) : List Rel2 × Bool :=
+  let base := Rel2.all.filter fun r => r != .«PATCH_APPLIED» && r.toSpdx3.type.iri == type
+  let exact := base.filter fun r => (r.toSpdx3.scope.map (·.iri)) == scope
+  if exact.isEmpty && scope.isSome then (base.filter (·.toSpdx3.scope.isNone), true)
+  else (exact, false)
+
+/-- Rule 1 to 3 of spec 4: the row whose `spdxElementId` is not a keyword. -/
+def pickRow (rows : List Rel2) (frm to : String) : Option (Rel2 × String × String) :=
+  ((rows.filter (!·.toSpdx3.swap)) ++ (rows.filter (·.toSpdx3.swap))).findSome? fun r =>
+    let (a, b) := if r.toSpdx3.swap then (to, frm) else (frm, to)
+    if keyword a then none else some (r, a, b)
+
+def Ctx.plan (c : Ctx) (p : RelParts) : Plan :=
+  let missing : List (LossKind × String) :=
+    (if p.frm.isNone then [(.unsupportedElement, "no from")] else []) ++
+    (if p.tos.isEmpty then [(.unsupportedElement, "no to")] else []) ++
+    (if p.type.isNone then [(.unsupportedElement, "no relationshipType")] else [])
+  match p.frm, p.type with
+  | some f, some ty =>
+    if !missing.isEmpty then { losses := missing } else
+    let (rows, dropped) := relRows ty p.scope
+    let scopeSuffix := (p.scope.map (" " ++ localName ·)).getD ""
+    let scopeLoss : List (LossKind × String) :=
+      if dropped && !rows.isEmpty then [(.unsupportedProperty, "scope " ++ p.scope.getD "")] else []
+    if rows.isEmpty then { losses := [(.relationshipType, localName ty ++ scopeSuffix)] }
+    else
+      let fe := c.endOf f
+      match fe.text with
+      | none =>
+        let n := p.tos.length
+        { losses := scopeLoss ++ [(.unsupportedElement,
+            if n ≥ 2 then s!"from {f.text} ({n} targets)" else "from " ++ f.text)] }
+      | some ftext =>
+        let comments : List (Option String) :=
+          if p.comments.isEmpty then [none] else p.comments.map some
+        p.tos.foldl (init := { losses := scopeLoss }) fun (acc : Plan) t =>
+          let te := c.endOf t
+          match te.text with
+          | none => { acc with losses := acc.losses ++ [(.unsupportedElement, "to " ++ t.text)] }
+          | some ttext =>
+            match pickRow rows ftext ttext with
+            | none => { acc with losses := acc.losses ++ [(.relationshipType, localName ty ++ scopeSuffix)] }
+            | some (r, a, b) =>
+              { acc with
+                written := acc.written ++ comments.map fun comment =>
+                  { spdxElementId := a, relationshipType := ctorName r, relatedSpdxElement := b, comment },
+                idLosses := acc.idLosses ++ fe.idLoss.toList ++ te.idLoss.toList }
+  | _, _ => { losses := missing }
+
+def hasConcluded : String := V.RelationshipType.hasConcludedLicense.iri
+def hasDeclared : String := V.RelationshipType.hasDeclaredLicense.iri
+def containsType : String := V.RelationshipType.contains.iri
+
+def relKey (r : Relationship) : String :=
+  r.spdxElementId ++ "\x1f" ++ r.relationshipType ++ "\x1f" ++ r.relatedSpdxElement ++ "\x1f" ++
+    r.comment.getD ""
+
+/-- A relationship that only repeats `snippetFromFile` (spec 4, last rule). -/
+def isSnippetContains (c : Ctx) (n : Node) : Bool :=
+  isA n N.relationshipClasses && n.values P.relationshipType == [.iri containsType] &&
+  onlyProps n [P.from, P.to, P.relationshipType, P.creationInfo] &&
+  match n.sorted P.from, n.sorted P.to with
+  | [f], [s] =>
+    c.written.get? s == some .snippet && (c.node? s).any (·.first? P.snippetFromFile == some f)
+  | _, _ => false
+
+inductive RelKind where
+  | absorbed
+  | license (concluded : Bool) (owner : Term)
+  | snippetContains
+  | general
+
+def Ctx.relKind (c : Ctx) (n : Node) : RelKind :=
+  if c.absorbedRels.contains n.subject then .absorbed
+  else if isSnippetContains c n then .snippetContains
+  else
+    match n.text? P.relationshipType, n.first? P.from with
+    | some ty, some f =>
+      if (ty == hasConcluded || ty == hasDeclared) && c.written.contains f then
+        .license (ty == hasConcluded) f
+      else .general
+    | _, _ => .general
+
+/-- A relationship that a field of its owner holds, or that is not written. -/
+def foldedRules : List (PropRule Unit) :=
+  [consumed P.from "(the owner of the field)", consumed P.to "(the value of the field)",
+   consumed P.relationshipType "(the field)", creationRule]
+
+def relRules : List (PropRule Plan) :=
+  [{ predicate := P.from, target := "spdxElementId, relatedSpdxElement", losses := [.unsupportedProperty],
+     apply := fun c site _ vs a => do let _ ← one c site P.from vs; pure a },
+   consumed P.to "relatedSpdxElement, spdxElementId",
+   { predicate := P.relationshipType, target := "relationshipType",
+     losses := [.unsupportedProperty],
+     apply := fun c site _ vs a => do let _ ← one c site P.relationshipType vs; pure a },
+   { predicate := P.scope, target := "relationshipType", losses := [.unsupportedProperty],
+     apply := fun c site _ vs a => do let _ ← one c site P.scope vs; pure a },
+   consumed P.comment "comment",
+   { predicate := P.completeness, target := "(none: NONE or NOASSERTION)",
+     losses := [.unsupportedProperty],
+     apply := fun c site _ vs a => do
+       unless a.written.isEmpty do
+         for v in vs do
+           let ok := match a.written with
+             | [r] => (v.text == V.RelationshipCompleteness.complete.iri && r.relatedSpdxElement == "NONE") ||
+                      (v.text == V.RelationshipCompleteness.noAssertion.iri && r.relatedSpdxElement == "NOASSERTION")
+             | _ => false
+           unless ok do propLoss c site P.completeness v
+       return a },
+   creationRule]
+
+/-- What the relationship node gives, with its losses declared. -/
+def readRelationship (c : Ctx) (n : Node) : M Plan := do
+  let plan := c.plan (RelParts.of n)
+  for (k, d) in plan.losses do lose k n.subject d
+  for i in plan.idLosses do lose .elementId n.subject i
+  readNode relRules c (Site.of n) n plan (all := plan.written.isEmpty)
+
+/-- A license that a relationship names for an element. -/
+structure LicCand where
+  str : String
+  rel : Term
+  to : Term
+
+/-- The licenses of a node, from the relationships that are fields of it. -/
+structure Licensed where
+  concluded : List LicCand := []
+  declared : List LicCand := []
+
+/-- A relationship `hasConcludedLicense` or `hasDeclaredLicense` from an element written here.
+Each `to` is one license, or a loss. -/
+def readLicenseRelationship (c : Ctx) (n : Node) : M (List LicCand) := do
+  visit n.subject
+  let mut out := []
+  if n.sorted P.to |>.isEmpty then lose .unsupportedElement n.subject "no to"
+  for t in n.sorted P.to do
+    match (c.lic t).str with
+    | some s => out := { str := s, rel := n.subject, to := t } :: out
+    | none => lose .unsupportedProperty n.subject ("to " ++ t.text)
+  let _ ← readNode foldedRules c (Site.of n) n ()
+  return out
+
+/-- The smallest license of an element; each other relationship is a loss. -/
+def chooseOne (c : Ctx) (cands : List LicCand) : M (Option String) := do
+  let sorted := sortOn (fun x => x.str ++ "\x1f" ++ x.rel.key ++ "\x1f" ++ x.to.key) cands
+  match sorted with
+  | [] => return none
+  | x :: rest =>
+    readLicense c x.to
+    for y in rest do lose .unsupportedProperty y.rel ("to " ++ y.to.text)
+    return some x.str
+
+/-- Every license of the element, sorted. -/
+def chooseAll (c : Ctx) (cands : List LicCand) : M (List String) := do
+  for x in cands do readLicense c x.to
+  return sortedStrings (cands.map (·.str))
+
+end Bomsmith.Spdx3To2
