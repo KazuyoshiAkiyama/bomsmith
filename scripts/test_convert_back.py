@@ -676,6 +676,24 @@ class TextValue(LabelFree):
         self.assertEqual(d["creationInfo"]["created"], "2026-01-01T00:00:00Z")
         self.assertNotIn("externalDocumentRefs", d)
         self.assertNotIn("comment", d["relationships"][0])
+        found = {(pattern, node, detail.split(" ")[0]) for pattern, node, detail in o.losses()}
+        doc_iri, p1_iri = NS + "SPDXRef-DOCUMENT", NS + "SPDXRef-p1"
+        for pattern, node, words in [
+            ("unsupported-property", p1_iri, {"software_downloadLocation"}),
+            ("unsupported-property", p1_iri, {"software_releaseTime"}),
+            ("unsupported-property", p1_iri, {"software_packageUrl"}),
+            ("unsupported-property", p1_iri, {"verifiedUsing/hashValue"}),
+            ("unsupported-property", p1_iri, {"externalRef/externalRefType"}),
+            ("unsupported-property", p1_iri, {"externalRef/locator"}),
+            ("unsupported-property", NS + "SPDXRef-r1", {"comment"}),
+            ("unsupported-property", doc_iri, {"creationInfo/created"}),
+            ("unsupported-property", doc_iri, {"namespaceMap", "namespaceMap/namespace"}),
+            ("unsupported-element", NS + "SPDXRef-L1", {"simplelicensing_LicenseExpression"}),
+            ("unsupported-element", NS + "SPDXRef-acme", {"Organization"}),
+        ]:
+            self.assertTrue({(pattern, node, w) for w in words} & found, (pattern, node, words, sorted(found)))
+        self.assertIn(("document", "creationInfo/creators"),
+                      [(s["location"]["kind"], s["location"].get("field")) for s in o.report()["synthesized"]])
 
 
 if __name__ == "__main__":
