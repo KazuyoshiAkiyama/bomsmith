@@ -27,3 +27,6 @@ import Bomsmith.Proofs.Spdx2To3
 import Bomsmith.Rdf.NTriplesWrite
 import Bomsmith.Spdx2To3.Report
 import Bomsmith.Spdx3To2.Types
+import Bomsmith.Rdf.Canon
+import Bomsmith.Spdx3To2.Seal
+import Bomsmith.Proofs.Seal
