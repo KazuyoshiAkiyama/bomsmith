@@ -32,12 +32,20 @@ STATEMENTS = (
     "toSpdx2_valid", "toSpdx2_respects_equiv",
 )
 
+# Recorded decision (2026-12-05): a definition that was empty at approval goes
+# to review again when it is filled. Move a name from UNFILLED to
+# PENDING_REVIEW when you fill it, and to DEFINITIONS, with a new baseline,
+# when the user approves it.
+PENDING_REVIEW = ("structural", "rule", "NoInformation")
+UNFILLED = ("toSpdx2", "norm23", "KnownValues")
+
 DOC_COMMENT = re.compile(r"/-[-!].*?-/", re.DOTALL)
 DECL = re.compile(
     r"(?:@\[[^\]]*\]\s*)?"
     r"(?:(?:private|protected|noncomputable|partial|unsafe|nonrec)\s+)*"
     r"(def|theorem|structure|inductive|abbrev|instance|class|lemma)\s+([^\s(:{\[]+)"
 )
+ATTRIBUTES_ONLY = re.compile(r"\s*(?:@\[[^\]]*\]\s*)+$")
 SCOPE = re.compile(r"(namespace|section|mutual|end)(?:\s+(\S+))?\s*$")
 
 
@@ -67,7 +75,7 @@ def chunks(source: str) -> list[str]:
     merged: list[str] = []
     pending = ""
     for c in joined:
-        if c.lstrip().startswith("@[") and not DECL.match(c):
+        if ATTRIBUTES_ONLY.match(c):
             pending += c + "\n"
         else:
             merged.append(pending + c)
@@ -161,6 +169,22 @@ def main() -> int:
             print(f"{name}: {what} differs ({hits[0].path})")
             print(diff(want, got))
             failures += 1
+    for short in PENDING_REVIEW + UNFILLED:
+        name = f"{NAMESPACE}.{short}"
+        hits = current.get(name, [])
+        if len(hits) != 1:
+            print(f"{name}: written {len(hits)} times under formal/")
+            failures += 1
+            continue
+        empty = normalize(hits[0].text).endswith(":= sorry")
+        if empty and short in PENDING_REVIEW:
+            print(f"{name}: listed as filled, but it is `sorry`")
+            failures += 1
+        if not empty and short in UNFILLED:
+            print(f"{name}: filled; move it to PENDING_REVIEW, it is not approved")
+            failures += 1
+    print(f"filled, awaiting the user's review: {', '.join(PENDING_REVIEW)}")
+    print(f"still empty: {', '.join(UNFILLED)}")
     print(f"declarations {len(checks)} differing {failures}")
     return 1 if failures else 0
 
