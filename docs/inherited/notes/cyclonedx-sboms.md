@@ -1,103 +1,103 @@
-# CycloneDX の SBOM（生成ツールの出力）の特徴と問題点
+# Features and problems of CycloneDX SBOMs (generator output)
 
-主要な CycloneDX の生成ツール（cdxgen、cyclonedx-py、cargo-cyclonedx）の出力は、アプリケーションの依存関係については purl・版・ハッシュがよくそろっている。問題は、生成ツールごとに抜けるものが違うことである。供給者はどれも出さず、依存の木が欠けるものや、ライセンスが名前だけのものがある。どれも、ツールチェーンや lock ファイルの有無で中身が大きく変わる。
+The output of the main CycloneDX generators (cdxgen, cyclonedx-py, and cargo-cyclonedx) has purl, version, and hash together for application dependencies. The problem is that each generator leaves out something different. None of them emit a supplier. Some leave out the dependency tree, and some carry a license that is only a name. For every tool, the contents change a great deal with whether a toolchain and a lock file are present.
 
-この文書は、問題を**認識しておくための記録**である。bomsmith では直さない。調べた日は 2026-10-24。あわせて、CycloneDX の仕様リポジトリの試験ファイルで bomsmith を試した結果も書く。
+This document records the problems so they stay visible. bomsmith does not fix them. The survey date is 2026-10-24. It also records the result of trying bomsmith on the test files in the CycloneDX specification repository.
 
-## 1. 調べたデータ
+## 1. Data surveyed
 
-| 生成ツール | 対象 | 版 | 部品 | 依存（`dependsOn` の数） |
+| Generator | Subject | Version | Components | Dependencies (count of `dependsOn`) |
 | --- | --- | --- | ---: | ---: |
-| cdxgen 12.9.0 | npm のプロジェクト（jest・webpack・next など 426 パッケージ） | 1.6・1.7 | 500 | 960 |
-| cdxgen 12.9.0 | Go（grype のソース、Go のツールチェーン無し） | 1.6・1.7 | 358 | 77 |
-| cdxgen 12.9.0 | Rust（bomsmith のワークスペース） | 1.6・1.7 | 232 | 506 |
-| cdxgen 12.9.0 | Python（Zephyr の `scripts`、requirements） | 1.6・1.7 | 182 | 0 |
-| cyclonedx-py（cyclonedx-bom） | この環境の Python の環境 | 1.6・1.7 | 219 | 440 |
-| cargo-cyclonedx 0.5.9 | Rust（bomsmith の各 crate） | 1.5 | 144（bomsmith） | 344 |
+| cdxgen 12.9.0 | an npm project (jest, webpack, next, and others, 426 packages) | 1.6 and 1.7 | 500 | 960 |
+| cdxgen 12.9.0 | Go (grype's source, no Go toolchain) | 1.6 and 1.7 | 358 | 77 |
+| cdxgen 12.9.0 | Rust (the bomsmith workspace) | 1.6 and 1.7 | 232 | 506 |
+| cdxgen 12.9.0 | Python (Zephyr's `scripts`, requirements) | 1.6 and 1.7 | 182 | 0 |
+| cyclonedx-py (cyclonedx-bom) | this environment's Python environment | 1.6 and 1.7 | 219 | 440 |
+| cargo-cyclonedx 0.5.9 | Rust (each bomsmith crate) | 1.5 | 144 (bomsmith) | 344 |
 
-- この環境で生成した（npm・pip・cargo のレジストリだけを使った）。生成物はリポジトリには置かない。
-- Syft は、この環境の Go の版では作れず、cdxgen の Go 解析も syft のソースでは失敗した（`go.mod` の手作業の解析で不正な purl が出た）。
+- Generated in this environment. Only the npm, pip, and cargo registries were used. The generated files are not stored in the repository.
+- Syft could not produce an SBOM with this environment's Go version, and cdxgen's Go analysis also failed on syft's source (parsing `go.mod` by hand produced an invalid purl).
 
-## 2. 生成ツールごとの特徴と問題点
+## 2. Features and problems by generator
 
 ### 2.1 cdxgen
 
-- **良い点**：
-  - すべての部品に purl・版がある。
-  - npm では、ハッシュ・ライセンス（ID）・外部参照もそろい、`evidence`（どのファイルから見つけたか）と `properties`（`SrcFile`・`ResolvedUrl` など）が付く。
-  - `metadata.lifecycles`（`build`・`pre-build`）がある。
-- **問題点**：
-  - **ツールチェーンが無いと不完全**：Go のツールチェーンが無いと `go.mod` を手作業で解析し、依存の木がほぼ無い（358 部品に対して `dependencies` 4 項目）。cdxgen 自身も、結果が不完全だと警告する。syft のソースでは、不正な purl（`pkg:golang/../../../`）で失敗した。
-  - **Python（requirements）**：版の固定が無い要件は版が無いまま（182 部品のうち 34）。依存の木も無い。
-  - **ライセンス**：Go・Rust・Python ではライセンスが無い（npm 以外は取得していない。`FETCH_LICENSE` を有効にするとネットワークから取るが、この環境ではできない）。
-  - **同じ bom-ref**：Rust のワークスペースでは、ワークスペースの crate が `metadata.component.components` と `components` の両方に同じ `bom-ref` で現れる（16 組）。CycloneDX では `bom-ref` は文書の中で一意でなければならない。
-  - **同じ外部参照の重複**：同じ型・同じ URL の `externalReferences` が2回書かれた部品がある（npm の2部品）。
-  - **供給者が無い**：`supplier` はどの部品にも無い。
-- **1.6 と 1.7**：`--spec-version` を変えても、この調査では中身は同じだった（版の表記だけが違う）。
+- **Strengths:**
+  - Every component has a purl and a version.
+  - For npm, hashes, license IDs, and external references are present as well. `evidence` (which file it was found in) and `properties` (`SrcFile`, `ResolvedUrl`, and others) are attached.
+  - `metadata.lifecycles` is present (`build` and `pre-build`).
+- **Problems:**
+  - **Incomplete without a toolchain.** With no Go toolchain, cdxgen parses `go.mod` by hand, and the dependency tree is almost absent (4 `dependencies` entries for 358 components). cdxgen itself warns that the result is incomplete. On syft's source it failed on an invalid purl (`pkg:golang/../../../`).
+  - **Python (requirements).** A requirement that is not pinned has no version (34 of 182 components). There is no dependency tree either.
+  - **License.** Go, Rust, and Python have no license. Licenses were fetched only for npm. Turning `FETCH_LICENSE` on fetches them over the network, which this environment cannot do.
+  - **The same bom-ref.** In the Rust workspace, a workspace crate appears with the same `bom-ref` in both `metadata.component.components` and `components` (16 pairs). In CycloneDX a `bom-ref` must be unique in the document.
+  - **Duplicate external references.** Some components write an `externalReferences` entry of the same type and the same URL twice (2 npm components).
+  - **No supplier.** No component has `supplier`.
+- **1.6 and 1.7.** Changing `--spec-version` did not change the contents in this survey. Only the version string differs.
 
-### 2.2 cyclonedx-py（Python の環境）
+### 2.2 cyclonedx-py (a Python environment)
 
-- **良い点**：purl・版・説明・外部参照がそろい、依存の木もある（219 部品、`dependsOn` 440）。
-- **問題点**：
-  - **キーの順序**：キーを辞書順に並べて書くので、`components` が先頭に、`bomFormat`・`specVersion` が最後に来る。先頭の数 KB で形式を判断するツールや、版を読んでから部品を検査するツールでは、形式が分からないか、違う版で検査される（bomsmith でも直した、4 節）。
-  - **ライセンスが分類名**：62 個の部品のライセンスが、`License :: OSI Approved :: BSD License` のような PyPI の分類名（`license.name`）。SPDX の ID ではないので、ID で判定する SCA では独自ライセンス扱いになる。
-  - **`metadata.component` が無い**：環境全体の BOM なので、根になる部品が無い。
-  - **供給者が無い**。
+- **Strengths.** purl, version, description, and external references are present, and so is the dependency tree (219 components, 440 `dependsOn`).
+- **Problems:**
+  - **Key order.** Keys are written in dictionary order, so `components` comes first and `bomFormat` and `specVersion` come last. A tool that decides the format from the first few kilobytes, or a tool that checks components after reading the version, either cannot tell the format or checks them against the wrong version (also fixed in bomsmith, section 4).
+  - **The license is a classifier name.** The license of 62 components is a PyPI classifier such as `License :: OSI Approved :: BSD License` (`license.name`). It is not an SPDX ID, so an SCA that decides by ID treats it as a custom license.
+  - **No `metadata.component`.** The BOM covers the whole environment, so there is no root component.
+  - **No supplier.**
 
 ### 2.3 cargo-cyclonedx
 
-- **良い点**：purl・版・説明・外部参照・ライセンスがそろい、131/144 部品にハッシュ、100 部品に `author` がある。依存の木もある。
-- **問題点**：
-  - **既定の版が古い**：既定は 1.3、最大でも 1.5。1.6・1.7 の項目（`acknowledgement` など）は出せない。
-  - **ライセンスがすべて式**：`MIT` のような単純な ID も `expression` で書く。
-  - **crate ごとに1ファイル**：ワークスペースでは crate ごとに BOM ができる（この調査では 15 ファイル）。製品全体の BOM にするには統合が要る。
-  - **供給者が無い**（`author` はある）。
+- **Strengths.** purl, version, description, external references, and licenses are present. 131 of 144 components have a hash, and 100 components have `author`. The dependency tree is present too.
+- **Problems:**
+  - **The default version is old.** The default is 1.3, and the maximum is 1.5. It cannot emit 1.6 or 1.7 fields, such as `acknowledgement`.
+  - **Every license is an expression.** Even a plain ID such as `MIT` is written as an `expression`.
+  - **One file per crate.** A workspace produces one BOM per crate (15 files in this survey). The files have to be merged to make a BOM of the whole product.
+  - **No supplier** (`author` is present).
 
-### 2.4 共通
+### 2.4 Shared
 
-- **供給者（`supplier`）はどのツールも出さない**。NTIA・CISA の「供給者名」を満たさず、check の指摘の大半はこれになる。
-- **脆弱性・VEX は入らない**（この調査ではネットワークを使えないため。cdxgen は脆弱性の照合を別の手順で行う）。
-- **中身はツールチェーン・lock ファイル次第**：同じプロジェクトでも、ツールチェーンや lock ファイルの有無で、部品の数・依存の木・ライセンスが大きく変わる。
+- **No tool emits a supplier (`supplier`).** That does not meet the NTIA and CISA "supplier name", and most of the check findings are this one.
+- **Vulnerabilities and VEX are not included.** This survey cannot use the network. cdxgen matches vulnerabilities in a separate step.
+- **The contents depend on the toolchain and the lock file.** Even for the same project, whether a toolchain or a lock file is present changes the component count, the dependency tree, and the licenses by a great deal.
 
-## 3. 既存の CycloneDX（bom-shelter の in-the-wild）
+## 3. Existing CycloneDX (bom-shelter, in-the-wild)
 
-- 「CycloneDX」として集められた 16 件（2023年ごろ）。中身は、CycloneDX JSON 8 件（1.2〜1.4）、CycloneDX XML 5 件、SPDX 2.2 が1件、CycloneDX ではない独自の JSON（SCANOSS の出力）が2件だった。名前や置き場所が CycloneDX でも、中身は違うことがある。
-- XML は bomsmith 0.1 では読めない（0.2 以降の候補）。独自の JSON と XML は「形式が分からない」として報告する。
-- JSON では、その版のスキーマで次の入力の誤りがあった（8 件のうち 2 件。cyclonedx-python-lib の判定と一致）：`licenses` に `url` だけのライセンス（1.2）、`externalReferences` の `url` に `git@github.com:…`（URI ではない、1.4）。1.4 の文書には2つの `expression` を並べたものもあるが、1.4 では正しい（1.6 からは式は1つだけ。以前の bomsmith は 1.6 のスキーマで検査して誤りとしていた、4.3）。
+- 16 documents were collected as "CycloneDX" (around 2023). The contents were 8 CycloneDX JSON documents (1.2 to 1.4), 5 CycloneDX XML documents, 1 SPDX 2.2 document, and 2 custom JSON documents that are not CycloneDX (SCANOSS output). A name or a location that says CycloneDX does not mean the contents are CycloneDX.
+- bomsmith 0.1 cannot read XML (a candidate for 0.2 and later). Custom JSON and XML are reported as an unrecognized format.
+- In the JSON, that version's schema had these input errors (2 of the 8 documents, the same verdict as cyclonedx-python-lib). A license under `licenses` that has only `url` (1.2). An `externalReferences` `url` of `git@github.com:…` (not a URI, 1.4). One 1.4 document also places two `expression` values side by side, and that is correct in 1.4. From 1.6 only one expression is allowed. An earlier bomsmith checked against the 1.6 schema and treated the pair as an error (section 4.3).
 
-## 4. bomsmith での結果
+## 4. Results in bomsmith
 
-### 4.1 CycloneDX の仕様の試験ファイル
+### 4.1 Test files from the CycloneDX specification
 
-CycloneDX/specification（コミット `ad83dae`）の `tools/src/test/resources` にある、版ごとの試験ファイル（1.2〜1.7、valid 218 件・invalid 135 件）で試した。`cargo xtask fetch-testdata` で取得し、テスト（`specification_test_files`）で毎回確かめる。
+The per-version test files in `tools/src/test/resources` of CycloneDX/specification (commit `ad83dae`) were tried. They cover 1.2 to 1.7, with 218 valid and 135 invalid. `cargo xtask fetch-testdata` fetches them, and the test `specification_test_files` checks them on every run.
 
-- **判定**：valid はすべてスキーマの誤り無し、invalid はすべて誤りを検出する。1.2〜1.4 の `invalid-component-ref`（まったく同じ部品の繰り返し）は配列の `uniqueItems` の誤り（以前は検査できず、警告 `cdx/duplicate-bom-ref` だけだった）。cyclonedx-python-lib の判定と全件で一致する（`docs/testing.md`）。
-- **往復**：valid の全件で、CycloneDX → CycloneDX と CycloneDX → SPDX 3 → CycloneDX の結果が元と一致する。違うのは、版（1.6 未満は 1.6 で書く）と、時刻の表記（`+00:00` は `Z`）だけ。
+- **Verdict.** Every valid file has no schema error, and every invalid file is detected as an error. For 1.2 to 1.4, `invalid-component-ref` (an exact repeat of the same component) is a `uniqueItems` error on the array. It could not be checked before, and only the warning `cdx/duplicate-bom-ref` was emitted. The verdict matches cyclonedx-python-lib on every file (`docs/testing.md`).
+- **Round trip.** For every valid file, CycloneDX to CycloneDX, and CycloneDX to SPDX 3 to CycloneDX, match the original. The only differences are the version (a version below 1.6 is written as 1.6) and the time spelling (`+00:00` is written as `Z`).
 
-### 4.2 生成ツールの出力
+### 4.2 Generator output
 
-- 全コマンドが成功し、変換の出力（SPDX 3・SPDX 2.3・CycloneDX）はすべて validate を通る。
-- 往復（CycloneDX → CycloneDX、CycloneDX → SPDX 3 → CycloneDX）は、次の2つ以外は元と一致する。
-  - 同じ `bom-ref` の部品（cdxgen の Rust）は1つにまとまる。
-  - SPDX 3 を通すと、まったく同じ外部参照の重複が1つになる。
-- 10万部品の合成の CycloneDX（79MB）の読み込みは、validate 6.1秒、変換 5.4〜5.7秒。
+- Every command succeeded, and every conversion output (SPDX 3, SPDX 2.3, and CycloneDX) passes validate.
+- A round trip (CycloneDX to CycloneDX, and CycloneDX to SPDX 3 to CycloneDX) matches the original except in two cases.
+  - Components with the same `bom-ref` (cdxgen's Rust output) collapse into one.
+  - Passing through SPDX 3 collapses a duplicate of an identical external reference into one.
+- Reading a synthetic CycloneDX document of 100,000 components (79 MB) took 6.1 seconds to validate and 5.4 to 5.7 seconds to convert.
 
-### 4.3 見つかった bomsmith の問題（直した）
+### 4.3 bomsmith defects found here (fixed)
 
-- **1.7 のスキーマ検査が動いていなかった**：1.7 のスキーマが参照する `cryptography-defs.schema.json` を同梱していなかった。そのため検査器が作れず、何も検査しないまま通っていた（仕様の invalid 1.7 の 29 件のうち 25 件を見逃した）。同梱し、スキーマを読み込めないときは誤りとして知らせるようにした。
-- **大きな配列以外を検査していなかった**：`components` などの項目だけを検査し、`bomFormat`・`serialNumber`・`metadata`・`compositions` などは検査していなかった。文書全体を検査するようにした。
-- **キーを並べ替えた文書**（cyclonedx-py）：形式を判断できず、部品を 1.6 で検査していた。`bom-ref` や先頭のキーから判断し、`specVersion` より前の項目は 1.6 と 1.7 の両方で検査して、文書の版の結果だけを残すようにした。
-- **往復で黙って落ちていた情報**：注釈の `annotator` の連絡先・版・サービス、外部参照の `properties`（1.7）と、同じ SPDX 3 の型になる外部参照の型、複数の `metadata.licenses`、1.7 のライセンスと式を混ぜた `licenses`、値の無いプロパティ、名前だけのライセンス（cyclonedx-py の分類名が `LicenseRef-…` の式になっていた）。どれも元に戻るようにした。
-- **既存ツールとの突き合わせで見つかったもの**（`docs/testing.md`）：
-  - 配列の `uniqueItems`（まったく同じ項目の繰り返しの禁止）を、項目ごとの検査では見ていなかった。
-  - 1.2〜1.5 の文書を 1.6 のスキーマで検査していた（1.4 で正しい2つの式を誤りにしていた）。その版のスキーマで検査するようにした（1.2・1.3 は strict 版）。1.4 の2つの式を 1.6 に書くときは、元の JSON を戻さず AND で結んだ1つの式にする。
-  - `type: file` の部品の `version`・`purl` を SPDX 3 のファイルに付け、SPDX 3 のスキーマの誤りになっていた（SPDX 3 ではパッケージにしか無い）。拡張に退避するようにした。
-- **diff**：同じプロジェクトの2つの BOM でも `serialNumber` が違うと、文書の `describes` が変わったと報告していた。文書はどちらの側でも同じものとして比べるようにした。
+- **Schema checks for 1.7 were not running.** The 1.7 schema refers to `cryptography-defs.schema.json`, and that file was not bundled. The checker could not be built, so documents passed with nothing checked. 25 of the 29 invalid 1.7 specification files were missed. The file is now bundled, and a schema that cannot be loaded is reported as an error.
+- **Anything other than the large arrays was not checked.** Only fields such as `components` were checked. `bomFormat`, `serialNumber`, `metadata`, `compositions`, and the rest were not. The whole document is now checked.
+- **A document with its keys reordered** (cyclonedx-py). The format could not be recognized, and components were checked as 1.6. The format is now recognized from `bom-ref` and from the leading keys. Fields that appear before `specVersion` are checked against both 1.6 and 1.7, and only the result for the document's own version is kept.
+- **Information a round trip dropped without reporting it.** An annotation's annotator contact, version, and service. `properties` on an external reference (1.7), and external-reference types that become the same SPDX 3 type. More than one `metadata.licenses`. A 1.7 `licenses` value that mixes licenses and expressions. A property with no value. A license that is only a name (a cyclonedx-py classifier had become a `LicenseRef-…` expression). Each of these is now restored.
+- **Found in the comparison with existing tools** (`docs/testing.md`):
+  - `uniqueItems` on an array (the ban on repeating an identical item) was not applied by the per-item check.
+  - Documents of 1.2 to 1.5 were checked against the 1.6 schema, so two expressions that are correct in 1.4 were treated as an error. They are now checked against that version's schema (1.2 and 1.3 use the strict schema). When the two 1.4 expressions are written as 1.6, the original JSON is not restored. They become one expression joined with AND.
+  - `version` and `purl` of a component with `type: file` were attached to an SPDX 3 file, which is an SPDX 3 schema error. SPDX 3 puts them only on a package. They are now moved onto an extension.
+- **diff.** Even for two BOMs of the same project, a different `serialNumber` was reported as a change to the document's `describes`. A document is now compared as the same document on both sides.
 
-## 出典
+## Sources
 
-- [CycloneDX/specification](https://github.com/CycloneDX/specification)（`schema/`、`tools/src/test/resources`、コミット `ad83dae`）
-- [cdxgen（@cyclonedx/cdxgen、npm）](https://www.npmjs.com/package/@cyclonedx/cdxgen)
-- [cyclonedx-bom（cyclonedx-py、PyPI）](https://pypi.org/project/cyclonedx-bom/)
-- [cargo-cyclonedx（crates.io）](https://crates.io/crates/cargo-cyclonedx)
+- [CycloneDX/specification](https://github.com/CycloneDX/specification) (`schema/`, `tools/src/test/resources`, commit `ad83dae`)
+- [cdxgen (@cyclonedx/cdxgen, npm)](https://www.npmjs.com/package/@cyclonedx/cdxgen)
+- [cyclonedx-bom (cyclonedx-py, PyPI)](https://pypi.org/project/cyclonedx-bom/)
+- [cargo-cyclonedx (crates.io)](https://crates.io/crates/cargo-cyclonedx)
 - [chainguard-dev/bom-shelter](https://github.com/chainguard-dev/bom-shelter)
