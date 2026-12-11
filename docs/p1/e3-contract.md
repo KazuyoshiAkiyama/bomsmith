@@ -50,7 +50,7 @@ A check counts only after it has failed on a planted defect. The failure text mu
 | --- | --- | --- |
 | C2 | A `sorry` in the proof of `toSpdx3_complete`. | `lake build --wfail` fails, and `#assert_standard_axioms` names `sorryAx`. |
 | C4 | One changed word in the statement of `toSpdx3_complete`. | The script prints the changed declaration. |
-| C7 | Three outputs edited by hand: a package with no `name`, a relationship type outside the vocabulary, and a property IRI that the model does not define. | One violation per edit, each with the node and the property. |
+| C7 | Three outputs edited by hand: a relationship with no `from`, a relationship type outside the vocabulary, and a property IRI that the model does not define. | One violation per edit, each with the node and the property. |
 | C8 | A writer that drops one property. | The check prints the missing triple. |
 | C9 | One row removed from `lossy.losses.tsv`. | The check prints the extra (pattern, location) pair. |
 | C10 | One rule removed from the rule table. | The check prints the marker of that field. With the guard of C11 in place, the report shows `unmapped-field` at that location instead. |
