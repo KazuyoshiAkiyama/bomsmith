@@ -306,7 +306,14 @@ def actors (d : Doc) : List String :=
 
 def isActor (s : String) : Bool := s.startsWith "Person: " || s.startsWith "Organization: "
 
-def parentheses (s : String) : Nat := (s.toList.filter (· == '(')).length
+/-- The name of an actor: what comes before the parenthesis that holds an email. -/
+def actorName (s : String) : String :=
+  if s.contains '@' then String.ofList (s.toList.reverse.dropWhile (· != '(')).reverse.dropLast else s
+
+/-- A name that holds a parenthesis of its own (an empty `()` is only a spelling). -/
+def parenthesesInName (s : String) : Bool :=
+  let n := actorName s
+  n.contains '(' && !n.endsWith "()"
 
 /-- The hard cases a document holds. -/
 def hardCases (d : Doc) (a : List Loss23) : List String :=
@@ -329,8 +336,7 @@ def hardCases (d : Doc) (a : List Loss23) : List String :=
      ("reviews", !d.revieweds.isEmpty),
      ("actor-with-email", people.any (·.contains '@')),
      ("actor-without-email", people.any (!·.contains '@')),
-     ("actor-with-parentheses-in-name", people.any fun s =>
-        parentheses s > (if s.contains '@' then 1 else 0)),
+     ("actor-with-parentheses-in-name", people.any parenthesesInName),
      ("package-with-file-name", d.packages.any (·.packageFileName.isSome)),
      ("package-without-file-name", d.packages.any (·.packageFileName.isNone)),
      ("distribution-artifact-file", rels.any fun r => r.relationshipType == "DISTRIBUTION_ARTIFACT" &&

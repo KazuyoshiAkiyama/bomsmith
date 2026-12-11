@@ -167,13 +167,11 @@ def roundtripFuzz (n seed : Nat) (identity : Bool) : IO UInt32 := do
       continue
     let out := toSpdx3 d
     for name in Fuzz.hardCases d out.losses do coverage := coverage.insert name (coverage.getD name 0 + 1)
-    let compared : Option (Doc × Result × List Undeclared) :=
-      if identity then
-        some (d, { doc := d, losses := [], synthesized := [] }, [])
-      else (convertGraph out.graph).map fun r => (r.doc, r, [])
-    let (us, backLoss) ← match compared with
-      | none => pure ([Undeclared.mk .resultOnly (.node "graph") "a subject of the graph is a literal"], false)
-      | some (e, r, _) => pure (compare .r8 d e out.losses r, !r.losses.isEmpty)
+    let (us, backLoss) :=
+      if identity then (compare .r8 d d out.losses { doc := d, losses := [], synthesized := [] }, false)
+      else match convertGraph out.graph with
+        | none => ([Undeclared.mk .resultOnly (.node "graph") "a subject of the graph is a literal"], false)
+        | some r => (compare .r8 d r.doc out.losses r, !r.losses.isEmpty)
     if backLoss then withBackLoss := withBackLoss + 1
     unless us.isEmpty do
       undeclared := undeclared + us.length
@@ -191,7 +189,6 @@ def roundtripFuzz (n seed : Nat) (identity : Bool) : IO UInt32 := do
   return if undeclared == 0 && !tooManySkipped && 2 * withBackLoss < n then 0 else 1
 
 structure Failures where
-  kinds : List String
   count : Std.HashMap String Nat := {}
   first : Std.HashMap String (List String) := {}
 
@@ -208,7 +205,7 @@ random document with a random part of its triples removed or repeated. -/
 def backFuzz (n seed : Nat) : IO UInt32 := do
   IO.setRandSeed seed
   let kinds := ["invalid-output", "order-document", "order-report", "seal-repairs", "no-result"]
-  let mut f : Failures := { kinds }
+  let mut f : Failures := {}
   for i in [0:n] do
     let d ← if ← Fuzz.chance 1 2 then Fuzz.genDoc i else Fuzz.looseDoc i
     let g ← Fuzz.mutateGraph (toSpdx3 d).graph
