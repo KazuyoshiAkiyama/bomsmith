@@ -1,6 +1,6 @@
-# 曖昧さの台帳
+# Ambiguity ledger
 
-Lean で証明できなかった箇所を、SPDX 3（または関係する標準）の曖昧さとして記録する。解釈は、Lean で正しさを証明できるものに寄せる。記録の前に、証明が通らない原因がこちらの定義や定理の文面の誤りでないことを確かめる。
+Record each place a Lean proof failed as an ambiguity in SPDX 3, or in a related standard. Prefer the reading that Lean can prove. Before you add an entry, confirm that the failed proof is not a mistake in our definition or in the theorem statement.
 
-| ID | 仕様の節と版 | 証明が通らなかった理由 | 考えられる読み方 | 選んだ解釈 | 他のツールとの違い | 上流への報告 |
+| ID | Specification section and version | Why the proof failed | Possible readings | Chosen reading | Difference from other tools | Upstream report |
 | --- | --- | --- | --- | --- | --- | --- |
