@@ -492,4 +492,7 @@ def main (args : List String) : IO UInt32 := do
   | ["roundtrip", input] => Bomsmith.Spdx3To2.RoundtripCli.roundtrip input false
   | ["roundtrip", input, "--allow-back-loss"] => Bomsmith.Spdx3To2.RoundtripCli.roundtrip input true
   | ["back-orders", ctx, input, output] => Bomsmith.Spdx3To2.RoundtripCli.backOrders ctx input output
+  | ["roundtrip-fuzz", n, seed] => Bomsmith.Spdx3To2.RoundtripCli.roundtripFuzz n.toNat! seed.toNat! false
+  | ["roundtrip-fuzz", n, seed, "--identity"] => Bomsmith.Spdx3To2.RoundtripCli.roundtripFuzz n.toNat! seed.toNat! true
+  | ["back-fuzz", n, seed] => Bomsmith.Spdx3To2.RoundtripCli.backFuzz n.toNat! seed.toNat!
   | _ => IO.eprintln "usage: oracle decode|project FILE.nt"; return 2

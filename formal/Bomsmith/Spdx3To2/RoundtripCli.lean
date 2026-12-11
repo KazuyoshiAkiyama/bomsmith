@@ -1,5 +1,7 @@
 import Lean.Data.Json
 import Bomsmith.Spdx3.JsonLd
+import Bomsmith.Spdx3To2.Decide
+import Bomsmith.Spdx3To2.Fuzz
 import Bomsmith.Spdx3To2.Report
 import Bomsmith.Spdx3To2.Roundtrip
 
@@ -135,5 +137,105 @@ def backOrders (ctxPath inPath outPath : String) : IO UInt32 := do
     IO.println s!"{inPath}\tDIFFERS\t{name} give other SPDX 2.3 bytes than {results.head!.1}"
   if differing.isEmpty then IO.println s!"{inPath}\tOK\tthe three orders give the same SPDX 2.3 bytes"
   return if differing.isEmpty then 0 else 1
+
+/-! ### The fuzz commands -/
+
+def firstDifferences (a b : Doc) : List String :=
+  let fa := a.fields
+  let fb := b.fields
+  ((fa ++ fb).map (·.1)).eraseDups.filter fun k =>
+    match Obj.get? fa k, Obj.get? fb k with
+    | some x, some y => !jvBeq x y
+    | none, none => false
+    | _, _ => true
+
+/-- `oracle roundtrip-fuzz N SEED [--identity]`: N random well-formed documents,
+each converted to SPDX 3 and back and compared in mode R8. With `--identity`
+the result is the input and no loss is declared, which checks the generator and
+the comparison, not the conversion. -/
+def roundtripFuzz (n seed : Nat) (identity : Bool) : IO UInt32 := do
+  IO.setRandSeed seed
+  let mut skipped := 0
+  let mut undeclared := 0
+  let mut failing := 0
+  let mut withBackLoss := 0
+  let mut coverage : Std.HashMap String Nat := {}
+  for i in [0:n] do
+    let d ← Fuzz.genDoc i
+    if !decide (Valid2 d) then
+      skipped := skipped + 1
+      continue
+    let out := toSpdx3 d
+    for name in Fuzz.hardCases d out.losses do coverage := coverage.insert name (coverage.getD name 0 + 1)
+    let compared : Option (Doc × Result × List Undeclared) :=
+      if identity then
+        some (d, { doc := d, losses := [], synthesized := [] }, [])
+      else (convertGraph out.graph).map fun r => (r.doc, r, [])
+    let (us, backLoss) ← match compared with
+      | none => pure ([Undeclared.mk .resultOnly (.node "graph") "a subject of the graph is a literal"], false)
+      | some (e, r, _) => pure (compare .r8 d e out.losses r, !r.losses.isEmpty)
+    if backLoss then withBackLoss := withBackLoss + 1
+    unless us.isEmpty do
+      undeclared := undeclared + us.length
+      failing := failing + 1
+      if failing ≤ 5 then
+        IO.println (Json.mkObj [("document", i), ("input", toLean d.write),
+          ("differences", Json.arr ((us.take 20).map Undeclared.toJson).toArray),
+          ("differences-total", us.length)]).compress
+  IO.println ("coverage\t" ++ "\t".intercalate (Fuzz.hardCaseNames.map fun c => s!"{c}={coverage.getD c 0}"))
+  IO.println s!"documents={n}\tskipped={skipped}\tundeclared={undeclared}\twith-back-loss={withBackLoss}"
+  let tooManySkipped := skipped * 10 > n
+  if tooManySkipped then IO.eprintln s!"more than a tenth of the documents ({skipped} of {n}) were skipped"
+  if 2 * withBackLoss ≥ n then
+    IO.eprintln s!"the conversion back declared a loss on {withBackLoss} of {n} documents, which is half or more"
+  return if undeclared == 0 && !tooManySkipped && 2 * withBackLoss < n then 0 else 1
+
+structure Failures where
+  kinds : List String
+  count : Std.HashMap String Nat := {}
+  first : Std.HashMap String (List String) := {}
+
+def Failures.add (f : Failures) (kind detail : String) : Failures :=
+  { f with count := f.count.insert kind (f.count.getD kind 0 + 1),
+           first := f.first.insert kind
+             (let seen := f.first.getD kind []
+              if seen.length < 3 then seen ++ [detail] else seen) }
+
+def backBytes (r : Result) : String × String := ((toLean r.doc.write).pretty, r.reportText)
+
+/-- `oracle back-fuzz N SEED`: N random graphs, each the conversion to SPDX 3 of a
+random document with a random part of its triples removed or repeated. -/
+def backFuzz (n seed : Nat) : IO UInt32 := do
+  IO.setRandSeed seed
+  let kinds := ["invalid-output", "order-document", "order-report", "seal-repairs", "no-result"]
+  let mut f : Failures := { kinds }
+  for i in [0:n] do
+    let d ← if ← Fuzz.chance 1 2 then Fuzz.genDoc i else Fuzz.looseDoc i
+    let g ← Fuzz.mutateGraph (toSpdx3 d).graph
+    let describe (m : String) := s!"graph {i} ({g.length} triples): {m}"
+    let nodes := Rdf.decode (Rdf.canon g)
+    match nodes.map convert, convertGraph g.reverse with
+    | some r, some r' =>
+      for l in r.losses.filter (·.pattern == LossKind.invalidOutput.pattern) do
+        f := f.add "invalid-output" (describe s!"{l.subject.key} {l.detail}")
+      let (doc, report) := backBytes r
+      let (doc', report') := backBytes r'
+      if doc != doc' then
+        f := f.add "order-document" (describe s!"fields that differ: {firstDifferences r.doc r'.doc}")
+      if report != report' then f := f.add "order-report" (describe "the report text differs")
+      for m in nodes.toList do
+        let x := (build m).doc
+        let sealed := sealDoc x
+        let empty := (repairs x sealed).isEmpty
+        let same := jvBeq x.write sealed.write
+        if empty != same then
+          f := f.add "seal-repairs" (describe
+            s!"repairs are {if empty then "empty" else "not empty"}, and the sealed document {if same then "equals" else "differs from"} the built one")
+    | _, _ => f := f.add "no-result" (describe "a subject is a literal")
+  let total := kinds.foldl (fun acc k => acc + f.count.getD k 0) 0
+  for k in kinds do
+    for detail in f.first.getD k [] do IO.println s!"{k}\t{detail}"
+  IO.println (s!"graphs={n}\t" ++ "\t".intercalate (kinds.map fun k => s!"{k}={f.count.getD k 0}"))
+  return if total == 0 then 0 else 1
 
 end Bomsmith.Spdx3To2.RoundtripCli
