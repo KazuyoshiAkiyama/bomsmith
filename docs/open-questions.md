@@ -41,6 +41,8 @@ Status legend.
 | B26 | Gaps in the SPDX 2.3 to SPDX 3.0.1 mapping that E3 found, and the readings it chose | Needs review |
 | B27 | Gaps in the SPDX 3.0.1 to SPDX 2.3 mapping that E4 found, and the readings it chose | Needs review |
 | B28 | A round trip from SPDX 2.3 changes fields for which the conversion to SPDX 3 declares no loss | Needs review |
+| B29 | Round trips from SPDX 2.3 that the E4 contract does not cover | Needs review |
+| B30 | Limits of the conversion to SPDX 2.3 that the review of the implementation found | Needs review |
 
 ## B1. Mapping between SPDX 3.0.1 and CycloneDX 1.6
 
@@ -267,9 +269,9 @@ Provisional answer. E4 chose one reading per case. Each reading declares a loss 
 
 ## B28. A round trip changes fields without a declared loss
 
-Problem. The approved statement `norm23_losses` requires a loss of the conversion to SPDX 3 at every field that a round trip from SPDX 2.3 changes. The conversion to SPDX 3 (E3) gives one output for two inputs in nine places and declares no loss there. The conversion back cannot return both inputs, so `norm23_losses` is false as it stands. E4 did not change E3, the statement, or the definitions under review.
+Problem. The approved statement `norm23_losses` requires a loss of the conversion to SPDX 3 at every field that a round trip from SPDX 2.3 changes. The conversion to SPDX 3 (E3) gives one output for two inputs in ten places and declares no loss there. The conversion back cannot return both inputs, so `norm23_losses` is false as it stands. E4 did not change E3, the statement, or the definitions under review.
 
-The nine places are the rows of the table in `docs/p1/e4-contract.md` section 4. Examples: `A DEPENDENCY_OF B` and `B DEPENDS_ON A` give one relationship; an entry of `revieweds` and an annotation of type `REVIEW` give one annotation; `OPERATING_SYSTEM` and `OPERATING-SYSTEM` give one purpose (B20).
+The ten places are the rows of the table in `docs/p1/e4-contract.md` section 4. Examples: `A DEPENDENCY_OF B` and `B DEPENDS_ON A` give one relationship; an entry of `revieweds` and an annotation of type `REVIEW` give one annotation; `OPERATING_SYSTEM` and `OPERATING-SYSTEM` give one purpose (B20).
 
 The design review of E4 found three more cases in E3, each reproduced with `oracle convert json`.
 
@@ -284,3 +286,39 @@ Possible answers.
 - (c) E3 keeps the spelling of the input in an extension property, so that the conversion back returns it.
 
 Provisional answer. None. The checks R7 and R8 of the E4 contract compare after the rewrite of (b), and say so. The theorems `roundtrip_2_3_2` and `norm23_losses`, and the definitions `norm23` and `KnownValues`, stay unproved and unfilled in `formal/Drafts/Stage1.lean`. Waiting for the user's decision.
+
+## B29. Round trips that the E4 contract does not cover
+
+Problem. The adversarial review of the E4 implementation wrote SPDX 2.3 documents by hand that satisfy `Valid2` and that the generator of check R8 does not write. On each document below, `oracle roundtrip` exits 1. Checks R7 and R8 stay green, because their inputs hold none of these shapes. Each case was reproduced at commit `3c8243d`.
+
+| Input | What the round trip gives | Where the difference starts |
+| --- | --- | --- |
+| A package with `homepage` `""` | The field does not come back. The conversion back declares `unsupported-property`, because the value has no URI scheme. The conversion to SPDX 3 declares nothing. | Both conversions follow their rule. |
+| A supplier `Person: ()`, or a creator `Organization: (info@x.example)` | `Person: ` with a final space, and `Organization:  (info@x.example)` with two spaces. No loss in either report. | An actor with an empty name. SPDX 2.3 requires a name. |
+| A supplier `Organization: Acme(info@acme.example)` | `Organization: Acme (info@acme.example)`. No loss in either report. | The conversion to SPDX 3 reads both spellings as one agent. |
+| Two entries of `externalDocumentRefs` with one `spdxDocument`, and one relationship to an element of each | The relationship through the second entry does not come back. No loss in either report. | The conversion to SPDX 3 gives both ends one IRI. |
+| A snippet whose `snippetFromFile` is `DocumentRef-x:SPDXRef-far` | The snippet is not written. The conversion back declares `unsupported-element` twice (row G33 of `docs/ambiguities.md`). | The conversion back writes a snippet only when its file is written in the same document. |
+| An entry of `revieweds` with no `reviewer` | The annotation does not come back. The conversion back declares `unsupported-element`, detail `no createdBy`. The conversion to SPDX 3 declares nothing. | `docs/conversion-rules.md` section 10 names the missing creator as a limit. |
+| A range whose start pointer holds `offset` and `lineNumber` and whose end pointer holds `offset` only | The `lineNumber` is gone. No loss in either report. | The conversion to SPDX 3 drops the line number. |
+| A member of `hasFiles` that names no element | The conversion back declares `unsupported-element` at the relationship. The conversion to SPDX 3 declares nothing. | `docs/conversion-rules.md` section 10 names the unchecked reference as a limit. |
+
+Two more cases are gaps of the comparison and not of a conversion. An entry of `hasExtractedLicensingInfos` with only a `licenseId` can vanish from the result, because the list of fields that carry no information holds it. A review with no comment equals an annotation with the comment `""` in the comparison, although the two give different triples.
+
+Possible answers.
+
+- (a) The conversion to SPDX 3 declares a loss in each row where it gives one output for two inputs or drops a value. E3 changes.
+- (b) The comparison gets one more equivalence for each such row, as in B28.
+- (c) The cases stay limits, written in `docs/conversion-rules.md`.
+
+Provisional answer. None. E4 changed neither E3 nor the comparison for these rows. The dropped line number of the seventh row is a value that the conversion to SPDX 3 loses with no loss at a field that is otherwise converted. It needs a decision before the others. Waiting for the user's decision.
+
+## B30. Limits of the conversion to SPDX 2.3 that the review found
+
+Problem. The adversarial review of the E4 implementation showed behavior that E4 kept, because the cause is outside E4 or because both readings are defensible.
+
+- The conversion copies a malformed value as it is: a license expression with a newline, a hash value that is not hexadecimal, a `created` that is not a date. `Valid2` and the SPDX 2.3 JSON Schema accept the output. The conversion to SPDX 3 has the same limit (`docs/conversion-rules.md` section 10).
+- The JSON-LD reader of `formal/Bomsmith/Spdx3/JsonLd.lean` reads a value object (`{"@value": …}`, with or without `@language`) as a blank node. The conversion then sees no literal.
+- `Spdx2.context` of the P0 projection hashes the labels of blank nodes into the namespace that it makes up for a graph with none. E4 no longer uses that value. The P0 projection still does.
+- A snippet with several byte ranges is written with all of them. SPDX 2.3 clause 9.3 gives the byte range the cardinality 1..1. The conversion to SPDX 3 writes each SPDX 2.3 range as one value, so one range in the output would break the round trip.
+
+Provisional answer. None. Each item is written as a limit in `docs/conversion-rules.md` section 11. Waiting for the user's decision.
