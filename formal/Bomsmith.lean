@@ -34,3 +34,4 @@ import Bomsmith.Spdx3To2.Losses
 import Bomsmith.Spdx3To2.Repair
 import Bomsmith.Spdx3To2.Build
 import Bomsmith.Spdx3To2.Convert
+import Bomsmith.Proofs.Spdx3To2

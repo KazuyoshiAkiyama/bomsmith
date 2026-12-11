@@ -55,15 +55,4 @@ theorem norm23_losses (d : Doc) (h : WellFormed2 d) :
     ∀ i ∈ items d, ¬ Kept d i → (∃ l ∈ (toSpdx3 d).losses, l.loc = i.loc) ∨ NoInformation d i := by
   sorry
 
-/-- T4 (valid): whatever the SPDX 3 input, the SPDX 2.3 document written
-satisfies I1–I5 and I7 (I6, the completeness of the losses, stays as in P0). -/
-theorem toSpdx2_valid (g : Rdf.Graph) (o : Out2) (h : toSpdx2 g = some o) : Valid2 o.doc := by
-  sorry
-
-/-- T6: the result does not depend on the order of the triples. -/
-theorem toSpdx2_respects_equiv (g g' : Rdf.Graph) (h : Rdf.Graph.Equiv g g') :
-    (toSpdx2 g = none ↔ toSpdx2 g' = none) ∧
-    ∀ o o', toSpdx2 g = some o → toSpdx2 g' = some o' → o.doc ≅ o'.doc := by
-  sorry
-
 end Bomsmith.Stage1
