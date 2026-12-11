@@ -83,6 +83,14 @@ def relabel(value, names):
     return json.loads(text)
 
 
+def hash16(*fields):
+    """The identifier hash of `formal/Bomsmith/Convert/Hash.lean`: FNV-1a, 64 bits."""
+    h = 0xcbf29ce484222325
+    for byte in b"\x1f".join(f.encode() for f in fields):
+        h = ((h ^ byte) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    return f"{h:016x}"
+
+
 def reorder(value):
     return dict(value, **{"@graph": list(reversed(value["@graph"]))})
 
@@ -253,6 +261,56 @@ class LicenseListVersion(Case):
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(o.doc()["creationInfo"]["licenseListVersion"], "3.22")
         self.assertEqual(self.version_losses(o), [(NS + "SPDXRef-L2", "simplelicensing_licenseListVersion 3.23")])
+
+
+def distributed_package(*hashes, name="p.tgz"):
+    """A package and the distribution file the conversion to SPDX 3 mints for its `packageFileName`."""
+    file_iri = NS + "SPDXRef-File-" + hash16("SPDXRef-p1", name)
+    return graph(creation("_:ci", NS + "SPDXRef-acme"),
+                 element("Organization", NS + "SPDXRef-acme", name="acme"),
+                 element("software_Package", NS + "SPDXRef-p1", name="p1", software_downloadLocation="NOASSERTION"),
+                 element("software_File", file_iri, name=name, verifiedUsing=list(hashes)),
+                 element("Relationship", NS + "SPDXRef-dist", **{"from": NS + "SPDXRef-p1"},
+                         relationshipType="hasDistributionArtifact", to=[file_iri]),
+                 document(NS, NS + "SPDXRef-p1")), file_iri
+
+
+class DistributionFile(Case):
+    """Section 3: the distribution file comes back as `packageFileName` only when each of its
+    hashes has one algorithm and one value; otherwise it is a file, and the extra value a loss."""
+
+    SHA256 = "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha256"
+    SHA3 = "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha3_256"
+
+    def check_kept_as_file(self, name, hash_node, loss_detail):
+        value, file_iri = distributed_package(hash_node)
+        o = convert(name, value)
+        self.assertEqual(o.code, 0, o.stderr)
+        doc = o.doc()
+        self.assertNotIn("packageFileName", doc["packages"][0])
+        self.assertEqual([f["fileName"] for f in doc.get("files", [])], ["p.tgz"])
+        self.assertEqual(doc["files"][0]["checksums"], [{"algorithm": "SHA256", "checksumValue": "a" * 64}])
+        self.assertIn(("unsupported-property", file_iri, loss_detail), o.losses())
+
+    def test_two_values(self):
+        self.check_kept_as_file("dist-two-values",
+                                {"type": "Hash", "algorithm": "sha256", "hashValue": ["a" * 64, "b" * 64]},
+                                "verifiedUsing/hashValue " + "b" * 64)
+
+    def test_two_algorithms(self):
+        self.check_kept_as_file("dist-two-algorithms",
+                                {"type": "Hash", "algorithm": ["sha256", "sha3_256"], "hashValue": "a" * 64},
+                                "verifiedUsing/algorithm " + self.SHA3)
+
+    def test_one_value_is_taken_back(self):
+        value, _ = distributed_package({"type": "Hash", "algorithm": "sha256", "hashValue": "a" * 64})
+        o = convert("dist-one", value)
+        self.assertEqual(o.code, 0, o.stderr)
+        p = o.doc()["packages"][0]
+        self.assertEqual((p.get("packageFileName"), p.get("checksums")),
+                         ("p.tgz", [{"algorithm": "SHA256", "checksumValue": "a" * 64}]))
+        self.assertNotIn("files", o.doc())
+        self.assertEqual(o.losses(), [])
 
 
 if __name__ == "__main__":
