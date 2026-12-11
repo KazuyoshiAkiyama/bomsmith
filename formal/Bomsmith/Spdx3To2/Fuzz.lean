@@ -52,7 +52,7 @@ def date : IO String := do
 
 def text : IO String :=
   pick ["a plain comment", "line one\nline two", "a \"quoted\" word and a back\\slash", "tab\there",
-        "日本語のコメント", "colon: and, comma; and # hash", "ends with a period.", "x < y > z & w"]
+        "caf\u00e9 and \u65e5\u672c\u8a9e", "colon: and, comma; and # hash", "ends with a period.", "x < y > z & w"]
 
 def url : IO String :=
   pick ["https://example.org/a.tar.gz", "https://github.com/acme/app", "git+https://github.com/acme/lib.git@v1",
