@@ -62,7 +62,7 @@ A check counts only after it has failed on a planted defect. The failure text mu
 | R13 | A conversion that writes a relationship without resolving its ends. | The count of `invalid-output` losses is not 0. |
 | R14 | A conversion that keeps the input order of `checksums`. | The check prints the input whose bytes differ after the arrays were reversed. |
 | R14 | A conversion that hashes the labels of blank nodes into the namespace it makes up (the conversion at commit `3c8243d`). | The check prints the input whose bytes differ after the labels changed. |
-| R14 | A conversion that orders two ranges of a snippet by the labels of their blank nodes (the conversion at commit `a9a14aa`). | `oracle back-fuzz` prints `label-document` above 0. |
+| R14 | A conversion that orders two ranges of a snippet by the labels of their blank nodes (the conversion at commit `37b78b6`). | `oracle back-fuzz` prints `label-document` above 0. |
 | R15 | One changed cell in a reverse-rule table of `docs/conversion-rules.md`. | The script prints the row. |
 
 ## 4. The comparison of R7 and R8
