@@ -26,19 +26,20 @@ def hasDistribution : String := V.RelationshipType.hasDistributionArtifact.iri
 def distributionIri (ns pkgId name : String) : String :=
   ns ++ "SPDXRef-File-" ++ hash16 [pkgId, name]
 
-/-- A `Hash` with one algorithm and one value, and nothing else, so that one checksum of the
-package holds all of it. -/
+/-- A `Hash` with one algorithm and one value, and nothing else: one checksum of the package,
+or one loss, declares all of it. -/
 def plainHash (hn : Node) : Bool :=
   isA hn [C.hash] && onlyProps hn [P.algorithm, P.hashValue] &&
     (hn.values P.algorithm).length == 1 && (hn.values P.hashValue).length == 1
 
-/-- A file with only a name and hashes that SPDX 2.3 can write. -/
+/-- A file with only a name and hashes. E3 writes a checksum of an algorithm that SPDX 2.3
+does not have as a hash of the algorithm `other`, so a hash need not be one SPDX 2.3 can
+write. -/
 def plainFile (byKey : Std.HashMap Term Node) (n : Node) (iri : String) : Option String := do
   guard (n.types == [C.file])
   guard (onlyProps n [P.creationInfo, P.name, P.fileKind, P.verifiedUsing])
   guard (n.sorted P.fileKind |>.all (· == .iri V.software_FileKindType.file.iri))
-  guard ((n.sorted P.verifiedUsing).all fun h =>
-    (checksumOf byKey h).isSome && (byKey.get? h).any plainHash)
+  guard ((n.sorted P.verifiedUsing).all fun h => (byKey.get? h).any plainHash)
   let name ← n.text? P.name
   guard ((n.values P.name).length == 1)
   guard (n.subject == .iri iri)

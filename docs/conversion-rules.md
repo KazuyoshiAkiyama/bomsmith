@@ -620,7 +620,7 @@ Any other field that would write nothing is declared as `unmapped-field`. That i
 | --- | --- | --- |
 | `name` | packageFileName |  |
 | `software_fileKind` | (none: file) |  |
-| `verifiedUsing` | checksums |  |
+| `verifiedUsing` | checksums | `unsupported-property` |
 | `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
 <!-- /generated -->
 

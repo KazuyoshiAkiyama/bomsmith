@@ -312,6 +312,29 @@ class DistributionFile(Case):
         self.assertNotIn("files", o.doc())
         self.assertEqual(o.losses(), [])
 
+    def check_taken_back(self, name, hashes, checksums):
+        value, _ = distributed_package(*hashes)
+        o = convert(name, value)
+        self.assertEqual(o.code, 0, o.stderr)
+        doc = o.doc()
+        p = doc["packages"][0]
+        self.assertEqual((p.get("packageFileName"), p.get("checksums")), ("p.tgz", checksums))
+        self.assertNotIn("files", doc)
+        self.assertNotIn("DISTRIBUTION_ARTIFACT", [r["relationshipType"] for r in doc.get("relationships", [])])
+        self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-p1", "verifiedUsing other:" + "cd" * 16)])
+
+    def test_hash_that_spdx_2_3_cannot_write(self):
+        """The case of `pfn.spdx.json`: checksums SHA1 and X-BAD, which the conversion to
+        SPDX 3 writes as a hash of the algorithm `other`."""
+        self.check_taken_back("dist-other",
+                              [{"type": "Hash", "algorithm": "other", "hashValue": "cd" * 16},
+                               {"type": "Hash", "algorithm": "sha1", "hashValue": "ab" * 20}],
+                              [{"algorithm": "SHA1", "checksumValue": "ab" * 20}])
+
+    def test_only_a_hash_that_spdx_2_3_cannot_write(self):
+        self.check_taken_back("dist-other-only",
+                              [{"type": "Hash", "algorithm": "other", "hashValue": "cd" * 16}], None)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -24,23 +24,24 @@ def readFilePackage (c : Ctx) (n : Node) (id : String) : M Package := do
   let p ← readNode filePackageRules c (Site.of n) n { spdxId := id, name := "" }
   return { p with primaryPackagePurpose := some purpose }
 
+/-- The hashes are read by `absorbFile`: a hash SPDX 2.3 cannot write is a loss at the package. -/
 def distributionFileRules : List (PropRule Unit) :=
   [consumed P.name "packageFileName", consumed P.fileKind "(none: file)",
-   consumed P.verifiedUsing "checksums", creationRule]
+   { consumed P.verifiedUsing "checksums" with losses := [.unsupportedProperty] }, creationRule]
 
 /-- The file that E3 made of `packageFileName` is taken back into the package. -/
-def absorbFile (c : Ctx) (p : Package) (ab : Absorbed) : M Package := do
+def absorbFile (c : Ctx) (n : Node) (p : Package) (ab : Absorbed) : M Package := do
   match c.node? ab.file with
   | some f =>
     let _ ← readNode distributionFileRules c (Site.of f) f ()
     for h in f.sorted P.verifiedUsing do
-      match (c.node? h).bind (·.text? P.hashValue) with
-      | some v =>
+      visit h
+      match checksumOf c.byKey h, (c.node? h).bind (·.text? P.hashValue) with
+      | some _, some v =>
         if v != v.toLower then
           synthesize (.package p.spdxId "checksums") v.toLower
             "SPDX 2.3 writes the value of a checksum in lowercase."
-        visit h
-      | none => pure ()
+      | _, _ => propLoss c (Site.of n) P.verifiedUsing h
   | none => pure ()
   return { p with packageFileName := some ab.name,
                   checksums := sortedChecksums (p.checksums ++ ab.checksums) }
@@ -50,7 +51,7 @@ def finishPackage (c : Ctx) (n : Node) (p : Package) (lic : Licensed)
   let concluded ← chooseOne c lic.concluded
   let declared ← chooseOne c lic.declared
   let p ← match c.absorbed.get? n.subject with
-    | some ab => absorbFile c p ab
+    | some ab => absorbFile c n p ab
     | none => pure p
   let filesAnalyzed :=
     if p.packageVerificationCode.isNone && !filesIn.contains p.spdxId then some false else none
