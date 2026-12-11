@@ -230,7 +230,8 @@ def backFuzz (n seed : Nat) : IO UInt32 := do
   let mut labelByCopy : Std.HashMap String Nat := {}
   for i in [0:n] do
     let d ← if ← Fuzz.chance 1 2 then Fuzz.genDoc i else Fuzz.looseDoc i
-    let (g, copied) ← Fuzz.copyBlankNode (← Fuzz.mutateGraph (toSpdx3 d).graph)
+    let (g, blankNodeCopy) ← Fuzz.copyBlankNode (← Fuzz.mutateGraph (toSpdx3 d).graph)
+    let copied := blankNodeCopy.map fun c => s!"{c.property} of {c.ownerType}"
     if let some k := copied then copies := copies.insert k (copies.getD k 0 + 1)
     let copyText := (copied.map (s!", a copy under {·}")).getD ""
     let describe (m : String) := s!"graph {i} ({g.length} triples{copyText}): {m}"

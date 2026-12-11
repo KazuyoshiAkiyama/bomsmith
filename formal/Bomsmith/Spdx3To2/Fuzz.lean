@@ -112,7 +112,7 @@ def checksum : IO Checksum := do
   let (a, n) ← pick algorithms
   return { algorithm := a, checksumValue := ← hexValue n }
 
-def checksums (lo hi : Nat) : IO (List Checksum) := do
+def distinctAlgorithmChecksums (lo hi : Nat) : IO (List Checksum) := do
   let cs ← times lo hi fun _ => checksum
   return cs.foldl (fun acc c => if acc.any (·.algorithm == c.algorithm) then acc else acc ++ [c]) []
 
@@ -183,7 +183,7 @@ def package (id : String) (n : Nat) (fileIds refs docRefs : List String) : IO Pa
     supplier := ← maybe 1 2 (supplier n), originator := ← maybe 1 3 (supplier n),
     downloadLocation := some (← urlOrKeyword),
     filesAnalyzed, packageVerificationCode := code,
-    checksums := ← checksums 0 2, homepage := ← maybe 1 3 urlOrKeyword,
+    checksums := ← distinctAlgorithmChecksums 0 2, homepage := ← maybe 1 3 urlOrKeyword,
     sourceInfo := ← maybe 1 5 text,
     licenseConcluded := ← maybe 2 3 (licenseField refs docRefs),
     licenseInfoFromFiles := if filesAnalyzed == some false then [] else fromFiles,
@@ -200,7 +200,7 @@ def package (id : String) (n : Nat) (fileIds refs docRefs : List String) : IO Pa
 
 def file (id : String) (n : Nat) (refs docRefs : List String) : IO File := do
   let sums ← if ← chance 1 12 then pure [{ algorithm := "X-CUSTOM-1", checksumValue := ← hex 32 }]
-    else checksums 1 2
+    else distinctAlgorithmChecksums 1 2
   return {
     spdxId := id, fileName := s!"./src/file{n}.c",
     fileTypes := ← (← times 0 2 fun _ => pick FileType2.all).eraseDups.mapM fun t =>
@@ -391,7 +391,7 @@ def mutateGraph (g : Rdf.Graph) : IO Rdf.Graph := do
     if (← below 100) < repeating then out := out.push t
   return out.toList
 
-def changeLexical (s : String) : String :=
+def differentLexical (s : String) : String :=
   let cs := s.toList
   match (cs.zipIdx.filter (·.1.isDigit)).getLast? with
   | some (c, i) => String.ofList (cs.set i (Char.ofNat ((c.toNat - '0'.toNat + 1) % 10 + '0'.toNat)))
@@ -401,9 +401,14 @@ def isLiteral : Rdf.Term → Bool
   | .literal .. => true
   | _ => false
 
+/-- The property and the type of the owner of a copied blank node, by local name. -/
+structure BlankNodeCopy where
+  property : String
+  ownerType : String
+
 /-- Now and then a second blank node under one property (R13 of
 `docs/p1/e4-contract.md`). -/
-def copyBlankNode (g : Rdf.Graph) : IO (Rdf.Graph × Option String) := do
+def copyBlankNode (g : Rdf.Graph) : IO (Rdf.Graph × Option BlankNodeCopy) := do
   unless ← chance 1 4 do return (g, none)
   let withLiteral := Roundtrip.sortUniqOn id (g.filterMap fun t => match t.subject with
     | .bnode b => if isLiteral t.object then some b else none
@@ -419,13 +424,13 @@ def copyBlankNode (g : Rdf.Graph) : IO (Rdf.Graph × Option String) := do
   let copied := own.map fun t =>
     { t with subject := .bnode copy,
              object := match t.object with
-               | .literal l dt lang => if t == changed then .literal (changeLexical l) dt lang else t.object
+               | .literal l dt lang => if t == changed then .literal (differentLexical l) dt lang else t.object
                | o => o }
   let ownerType := ((g.find? fun t => t.subject == owner.subject && t.predicate == Rdf.rdfType).map
     (·.object.key)).getD "untyped"
   let last (s : String) := ((s.splitOn "/").getLast!.splitOn "#").getLast!
   return (g ++ copied ++ [{ owner with object := .bnode copy }],
-    some s!"{last owner.predicate} of {last ownerType}")
+    some { property := last owner.predicate, ownerType := last ownerType })
 
 def reverseLabels (g : Rdf.Graph) : Rdf.Graph :=
   let bnodes := (g.flatMap fun t => [t.subject, t.object]).filterMap fun
