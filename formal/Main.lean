@@ -368,14 +368,18 @@ def Options.parse : List String → Option Options
   | "--verify" :: rest => (Options.parse rest).map ({ · with verify := true })
   | _ => none
 
+structure ReadBack where
+  missing : List Bomsmith.Rdf.Triple
+  extra : List Bomsmith.Rdf.Triple
+
 def readBack (ctx : Bomsmith.Spdx3.JsonLd.Context) (graph : Bomsmith.Rdf.Graph) (text : String) :
-    Except String (List Bomsmith.Rdf.Triple × List Bomsmith.Rdf.Triple) := do
+    Except String ReadBack := do
   let back ← Lean.Json.parse text >>= Bomsmith.Spdx3.JsonLd.read ctx
   let a := Bomsmith.Rdf.mergedByContent graph
   let b := Bomsmith.Rdf.mergedByContent back.toList
   let inA : Std.HashSet Bomsmith.Rdf.Triple := Std.HashSet.ofList a
   let inB : Std.HashSet Bomsmith.Rdf.Triple := Std.HashSet.ofList b
-  return (a.filter (!inB.contains ·), b.filter (!inA.contains ·))
+  return { missing := a.filter (!inB.contains ·), extra := b.filter (!inA.contains ·) }
 
 /-- `oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify]`
 (P1 E3). With `--verify`, exit 1 when the written JSON-LD does not read back as
@@ -397,10 +401,10 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
     unless opts.verify do return 0
     match readBack ctx graph text with
     | .error e => IO.eprintln s!"{outPath}: the written text does not read: {e}"; return 1
-    | .ok (missing, extra) =>
-      for t in missing.take 10 do IO.eprintln s!"{outPath}: not read back: {repr t}"
-      for t in extra.take 10 do IO.eprintln s!"{outPath}: read back but not converted: {repr t}"
-      return if missing.isEmpty && extra.isEmpty then 0 else 1
+    | .ok back =>
+      for t in back.missing.take 10 do IO.eprintln s!"{outPath}: not read back: {repr t}"
+      for t in back.extra.take 10 do IO.eprintln s!"{outPath}: read back but not converted: {repr t}"
+      return if back.missing.isEmpty && back.extra.isEmpty then 0 else 1
 
 def lossesText (losses : List Bomsmith.Spdx2To3.LossKind) : String :=
   if losses.isEmpty then "-" else ",".intercalate (losses.map (·.name))
