@@ -1,60 +1,69 @@
-# 未決事項と暫定案
+# Open items and provisional answers
 
-各項目には「暫定案」を置く。実装は暫定案で進めてよいが、暫定案に依存するコードには `// PROVISIONAL(Bn)` コメントを付け、後で差し替えられるよう局所化する。
+Each item has a provisional answer. Implementation may follow the provisional answer. Code that depends on a provisional answer carries a `// PROVISIONAL(Bn)` comment and stays local, so it can be replaced later.
 
-状態の凡例：**暫定**＝暫定案で実装してよい / **要レビュー**＝Claudeが草案を作り、人間の承認後に確定 / **要判断**＝人間の判断があるまで該当タスクに着手しない / **決定**＝確定（spec.mdへ反映済み）
+Status legend.
 
-| ID | 項目 | 状態 |
+| Status | Meaning |
+| --- | --- |
+| Provisional | Implementation may follow the provisional answer. |
+| Needs review | Claude writes a draft. It becomes final after a person approves it. |
+| Needs a decision | Do not start the matching task until a person decides. |
+| Decided | Final. spec.md already reflects it. |
+
+| ID | Item | Status |
 | --- | --- | --- |
-| B1 | SPDX 3.0.1 ⇔ CycloneDX 1.6 のマッピング表とロスのパターン目録 | 要レビュー |
-| B2 | CycloneDX固有概念の退避先（拡張領域） | 暫定 |
-| B3 | ポリシーファイル・プロジェクト設定・独自JSONレポートの形式 | 暫定 |
-| B4 | CLIのサブコマンドと引数体系 | 暫定 |
-| B5 | グラフの格納先 | 決定（ADR 0002：自作のメモリ上の辞書化四つ組格納＋spareval） |
-| B6 | `store`と`fmt-*`の間のストリームのインターフェース | 暫定（M1のADRで確定） |
-| B7 | 合成データによるベンチマークをCIに入れるか | 暫定（2026-11-03 に参考ジョブ `bench.yml` を追加） |
-| B8 | ストリーミングJSONパーサの選定 | 暫定（M0のADRで確定） |
-| B9 | ~~VRONへの依存方法~~ | 廃止（ADR 0001） |
-| B10 | リファレンスパック（CISA・BSI・NTIA）の内容 | 要レビュー（利用者の判断により、0.1では判定ロジックまで下書きし「要レビュー」と明記する） |
-| B11 | テストデータの入手方法 | 暫定（Yocto実データは AGL の公開 SBOM で確認済み） |
-| B12 | SPDX 2.3 ⇔ SPDX 3.0.1 のマッピング表 | 要レビュー |
-| B13 | SHACLエンジンの選定と実行時間の上限 | 決定（ADR 0002：自作、SPARQLはspareval。上限は暫定） |
-| B14 | パックの設定 `pack.toml` の形式 | 暫定（M7 で実装。`docs/formats.md` §10） |
-| B15 | ホスト関数の名前空間と一覧 | 決定（`docs/formats.md` §6） |
-| B16 | 派生辺の語彙と展開の方法 | 決定（`urn:bomsmith:rel:<種類>`、名前付きグラフ `urn:bomsmith:graph:derived`。`docs/formats.md` §8） |
-| B17 | 取り込み済みグラフのキャッシュ（spec §11） | 暫定（2026-11-03 に既定で無効のキャッシュを実装） |
-| B18 | 他の文書の要素への参照と公式モデルの `sh:class` | 暫定 |
-| B19 | SHA1 の無いファイルの SPDX 2.3 への書き出し | 要レビュー |
-| B20 | SPDX 2.3 の `OPERATING_SYSTEM` と `OPERATING-SYSTEM` | 決定（`OPERATING-SYSTEM` で書く） |
-| B21 | SPDX 3 への変換で文書の根を `software_Sbom` にするか | 決定（Sbom を根にする） |
-| B22 | musl の静的バイナリでの配布 | 決定（要件から外す） |
-| B23 | OpenVEX を spec §2 の形式に加えるか | 決定（加える） |
-| B24 | CSAF 2.0 を spec §2 の形式に加えるか、その対応表 | 形式は決定（加える）。対応表と Schema を同梱しないことは要レビュー |
-| B25 | 型を持たない文書外の要素への関係を SPDX 2.3 にどう書くか | 決定（書かずにロス） |
+| B1 | Mapping table between SPDX 3.0.1 and CycloneDX 1.6, and the catalog of loss patterns | Needs review |
+| B2 | Where CycloneDX-only concepts are parked (an extension area) | Provisional |
+| B3 | Formats of the policy file, the project configuration, and the private JSON report | Provisional |
+| B4 | CLI subcommands and the argument scheme | Provisional |
+| B5 | Where the graph is stored | Decided (ADR 0002: an in-memory store of dictionary-coded terms plus a sorted quad array, and spareval) |
+| B6 | The stream interface between `store` and `fmt-*` | Provisional (fixed by the M1 ADR) |
+| B7 | Whether a synthetic-data benchmark goes in CI | Provisional (a reference job `bench.yml` was added on 2026-11-03) |
+| B8 | Choice of streaming JSON parser | Provisional (fixed by the M0 ADR) |
+| B9 | ~~How to depend on VRON~~ | Withdrawn (ADR 0001) |
+| B10 | Contents of the reference packs (CISA, BSI, and NTIA) | Needs review (by the user's decision, 0.1 drafts the verdict logic and marks it as needs review) |
+| B11 | How to obtain test data | Provisional (real Yocto data was checked against AGL's published SBOM) |
+| B12 | Mapping table between SPDX 2.3 and SPDX 3.0.1 | Needs review |
+| B13 | Choice of SHACL engine, and the execution-time limit | Decided (ADR 0002: a homegrown engine, SPARQL through spareval. The limit stays provisional) |
+| B14 | The `pack.toml` format for pack configuration | Provisional (implemented in M7. `docs/formats.md` section 10) |
+| B15 | Namespace and list of host functions | Decided (`docs/formats.md` section 6) |
+| B16 | Vocabulary of derived edges, and how they are expanded | Decided (`urn:bomsmith:rel:<kind>`, named graph `urn:bomsmith:graph:derived`. `docs/formats.md` section 8) |
+| B17 | Cache of an ingested graph (spec section 11) | Provisional (a cache that is off by default was implemented on 2026-11-03) |
+| B18 | References to elements in another document, and `sh:class` in the official model | Provisional |
+| B19 | Writing a file that has no SHA1 out as SPDX 2.3 | Needs review |
+| B20 | SPDX 2.3 `OPERATING_SYSTEM` and `OPERATING-SYSTEM` | Decided (write `OPERATING-SYSTEM`) |
+| B21 | Whether a conversion to SPDX 3 makes the document root a `software_Sbom` | Decided (the root is an Sbom) |
+| B22 | Distribution as a musl static binary | Decided (drop it from the requirements) |
+| B23 | Whether to add OpenVEX to the formats in spec section 2 | Decided (add it) |
+| B24 | Whether to add CSAF 2.0 to the formats in spec section 2, and its correspondence table | The format is decided (add it). The correspondence table, and not shipping the schema, still need review |
+| B25 | How to write, into SPDX 2.3, a relationship whose end is an untyped element outside the document | Decided (do not write it. Record a loss) |
 
-## B1 SPDX 3.0.1 ⇔ CycloneDX 1.6 のマッピング
+## B1. Mapping between SPDX 3.0.1 and CycloneDX 1.6
 
-**暫定案**：M5の最初のタスクで、Claudeが両仕様の原典を読み、`docs/mapping/spdx3-cdx16.md` に対応表を書く。対応がない項目は、そのまま「ロスのパターン」として目録に載せる。人間の承認があるまで、変換の実装はマッピング表の確定部分だけに限る。
+Provisional answer. In the first task of M5, Claude reads the sources of both specifications and writes the correspondence table in `docs/mapping/spdx3-cdx16.md`. An item with no correspondence is entered in the catalog as a loss pattern, as it stands. Until a person approves the table, the conversion implements only the parts of the mapping that are already fixed.
 
-## B2 CycloneDX固有概念の退避先
+## B2. Where CycloneDX-only concepts are parked
 
-**暫定案**：SPDX 3.0.1 の Extension プロファイル（`extension` プロパティと拡張クラス）を使う。CycloneDXの`properties`はExtensionプロファイルの対応クラスに、services・formulation・compositionsなどは独自名前空間の拡張クラスに退避する。M1で3.0.1の原典を確認し、ADRで確定する。
+Provisional answer. Use the SPDX 3.0.1 Extension profile (the `extension` property and extension classes). Park CycloneDX `properties` on the class that corresponds to the Extension profile. Park services, formulation, compositions, and similar concepts on extension classes in a private namespace. In M1, check the 3.0.1 source and fix this in an ADR.
 
-補足：公式モデルに `Extension/CdxPropertiesExtension`（`cdxPropName`・`cdxPropValue`）があることを確認済み。
+Note. The official model does contain `Extension/CdxPropertiesExtension` (`cdxPropName` and `cdxPropValue`). That has been confirmed.
 
-M6 での実装：独自の拡張クラスは作らず、すべて `CdxPropertiesExtension` の項目にした。CycloneDX の `properties` は元の名前、それ以外は `bomsmith:cdx:<フィールド>`（値は JSON の文字列）。サービスだけは関係の参照先になるため要素（`software_Package`）にした（`docs/mapping/spdx3-cdx16.md` §2）。BSI TR-03183-2 の `bsi:component:*` プロパティもこれで運べば、SHACLのルールから検査できる。
+Implementation in M6. No private extension class was created. Every value became an entry of `CdxPropertiesExtension`. CycloneDX `properties` keep their original names. Everything else uses `bomsmith:cdx:<field>`, and the value is a JSON string. A service is the only exception. It can be the target of a relationship, so it is an element (`software_Package`). See `docs/mapping/spdx3-cdx16.md` section 2. BSI TR-03183-2 `bsi:component:*` properties can travel the same way, and a SHACL rule can then check them.
 
-## B3 設定・ポリシー・レポートの形式
+## B3. Formats of configuration, policy, and the report
 
-**暫定案**
-- プロジェクト設定：`bomsmith.toml`。パック、除外、キャッシュ、既定のポリシーファイルを指定する。
-- ポリシーファイル：`bomsmith-policy.toml`。キーはロス／競合のパターンID、値は選択肢のID。
-- 独自JSONレポート：`docs/formats.md` にJSON Schemaとして定義する。
-- 3つとも、M3（設定とレポート）、M4（ポリシー）の各フェーズで `docs/formats.md` に仕様を書いてから実装する。
+Provisional answer.
 
-## B4 CLIのサブコマンド
+- Project configuration is `bomsmith.toml`. It names the packs, the exclusions, the cache, and the default policy file.
+- The policy file is `bomsmith-policy.toml`. The key is a loss or conflict pattern id. The value is a choice id.
+- The private JSON report is defined as a JSON Schema in `docs/formats.md`.
+- For all three, write the specification in `docs/formats.md` before implementing it, in M3 for configuration and the report, and in M4 for the policy.
 
-**暫定案**
+## B4. CLI subcommands
+
+Provisional answer.
+
 ```
 bomsmith convert   <input> --to <spdx2-json|spdx2-tv|spdx3|cdx> [-o out] [--policy file]
 bomsmith validate  <input> [--format sarif|json|text]
@@ -65,77 +74,81 @@ bomsmith query     <input> <sparql | --file query.rq> [-o out]
 bomsmith normalize <input> [-o out]
 bomsmith cache     <list|clear>
 ```
-入力は1ファイル、ディレクトリ、マニフェスト、`-`（stdin）のいずれかを受け付ける。
 
-## B5 グラフの格納先
+An input may be one file, a directory, a manifest, or `-` for stdin.
 
-**決定（2026-10-18、ADR 0002）**：自作のメモリ上の格納（項の辞書化と整列済み四つ組配列）。Oxigraph の `Store` は計測でメモリが約3倍になったため採らない。以下は当初の暫定案。
+## B5. Where the graph is stored
 
-**暫定案**：SHACLエンジンが読める格納先を選ぶ。候補は Oxigraph（メモリ上、またはRocksDBによるディスク上）と、エンジンが持つメモリ上のグラフ。B13の比較で、1GB級の入力での時間とピークメモリを測ってADRで確定する。旧案のheed（LMDB）による独自索引は、SHACLエンジンから読めないため取り下げる。
+Decided on 2026-10-18, ADR 0002. Use a homegrown in-memory store (dictionary-coded terms and a sorted quad array). Oxigraph's `Store` used about three times the memory in measurement, so it was not adopted. The text below is the original provisional answer.
 
-## B6 ストリームのインターフェース
+Provisional answer. Choose a store that the SHACL engine can read. The candidates were Oxigraph (in memory, or on disk through RocksDB) and the in-memory graph the engine already has. The B13 comparison measures time and peak memory on an input of about 1 GB, and an ADR fixes the choice. The old plan, a private index on heed (LMDB), was withdrawn because the SHACL engine cannot read it.
 
-**暫定案**：`fmt-*` は `Iterator<Item = Result<IngestEvent, Diagnostic>>` を返す。`IngestEvent` は「ハブ型の要素」と「その要素と入れ子のノードの位置（JSON Pointer、行・列）」を持つ。`store` はハブ型をRDFに変換して格納し、ノード（IRIまたは空白ノード）から位置を引ける索引を作る。M1のADRで確定する。
+## B6. The stream interface
 
-## B7 ベンチマーク
+Provisional answer. `fmt-*` returns `Iterator<Item = Result<IngestEvent, Diagnostic>>`. An `IngestEvent` carries a hub-typed element and the position of that element and of its nested nodes (a JSON Pointer, and a line and column). `store` converts the hub type to RDF, stores it, and builds an index from a node (an IRI or a blank node) back to the position. The M1 ADR fixes this.
 
-**暫定案**：採用する。GB級の合成データ生成器を `xtask` に置き、ピークメモリと処理時間を計測するCIジョブを作る。最初は失敗してもビルドを止めない参考ジョブとする。
+## B7. Benchmark
 
-**実装（2026-11-03）**：`cargo xtask bench-cli <パッケージ数>` と `.github/workflows/bench.yml`（main への push と手動、既定10万パッケージ・約115MB、`continue-on-error`）。結果はジョブの要約（表）と成果物 `bench-results`（JSON）。GitHub のランナーは性能がばらつくので、閾値で落とすことはせず、退行は要約を見比べて探す。GB 級は時間がかかるため手動実行の入力で指定する。
+Provisional answer. Adopt it. Put a generator of synthetic data at GB scale in `xtask`, and add a CI job that measures peak memory and processing time. At first the job is a reference job. A failure does not fail the build.
 
-## B8 ストリーミングJSONパーサ
+Implementation on 2026-11-03. `cargo xtask bench-cli <package count>` and `.github/workflows/bench.yml` (push to main, and manual dispatch). The default is 100,000 packages, about 115 MB, with `continue-on-error`. Results are the job summary (a table) and the artifact `bench-results` (JSON). GitHub runners vary in speed, so the job does not fail on a threshold. Look for a regression by comparing summaries. GB-scale runs take too long for the default, so they are selected as the input of a manual run.
 
-**暫定案**：位置（行・列）とJSON Pointerを追跡でき、要素単位で値を取り出せるものを選ぶ。候補は `struson`、`serde_json` の `StreamDeserializer` と独自の位置追跡の組み合わせ。M0のADRで確定する。
+## B8. Streaming JSON parser
 
-## B9 VRONへの依存方法
+Provisional answer. Choose a parser that can track position (line and column) and a JSON Pointer, and that can yield a value per element. The candidates are `struson`, and `serde_json`'s `StreamDeserializer` combined with private position tracking. The M0 ADR fixes the choice.
 
-**廃止**：ルール言語をSHACLに変えたため不要になった（ADR 0001）。
+## B9. How to depend on VRON
 
-## B10 リファレンスパックの内容
+Withdrawn. The rule language changed to SHACL, so VRON is no longer needed (ADR 0001).
 
-**要判断**：標準の文面の解釈を伴うため、人間がレビューする。Claudeは条項番号と要約だけのルール骨格（IDと`ref`）までを作ってよい。判定ロジックの確定は人間の承認後とする。
+## B10. Contents of the reference packs
 
-**M7 での実装（利用者の判断により判定ロジックまで下書き、要レビュー）**：`packs/ntia`（NTIA 2021 のデータ項目7つ）、`packs/cisa`（CISA 2026 のデータ項目のうち文書から判定できるもの）、`packs/bsi`（BSI TR-03183-2 2.1.0 の §5.2.1・§5.2.2 の必須項目）。2026-11-03 に `packs/cisa-vex`（CISA Minimum Requirements for VEX 2023。文書の作成者・作成日時・ステートメントの有無、ステートメントの版・日時の順序、製品の識別子と供給者（SHOULD は warning）、脆弱性の識別子と説明、not_affected の理由、affected の対処）を同じ扱いで加えた。SPDX 3 に対応するプロパティのない文書の版・最終更新日時は検査しない。すべて `status = "draft"` で、レポートに「draft pack」と出る。標準の原文は転載せず、ルールの `rdfs:comment` は bomsmith の言葉の要約、`rdfs:seeAlso` に原典の URL を置いた。
+Needs a decision. The text of a standard has to be interpreted, so a person reviews it. Claude may build only the skeleton of a rule, an id and a `ref`, with a clause number and a summary. The verdict logic becomes final only after a person approves it.
 
-レビューで決めてほしい点：
-1. CISA 2026 は公表文書（版 2.1、2026-07-29。CISA の URL は取得できず、IC3 の写し `https://www.ic3.gov/CSA/2026/260729.pdf` で確認）と照合した（2026-10-19）。これにより「Component Producer」を、作成した主体（`originatedBy`）だけで判定するよう改めた（供給者は別の役割）。文書は Producer・Hash・Version・License に「不明」を明示することを認めているが、SPDX 3 で不明をどう表すかは未決で、現状は値が無ければ違反になる。SBOM Author Signature・SBOM Version・SBOM Tool Version は判定していない（SPDX 3 に専用のプロパティが無い）。
-2. BSI の「配布ライセンス」を宣言または結論のライセンス関係で読んでいる。実行可能・アーカイブ・構造化・ファイル名は、BSI の CycloneDX プロパティ分類（`bsi:component:*`、CycloneDX から読むと拡張項目に残る）か SPDX 3 の目的（`executable`・`archive`）で判定する。SPDX 3 での正式な表し方は要確認。
-3. 3つとも対象は `software_Package` だけ（ファイルやスニペットは対象外）。CycloneDX のサービスも `software_Package` として読むため対象になる。
-4. NTIA・CISA の「依存関係」は、`contains` か `dependsOn` の関係に加わっていればよいとした。
+Implementation in M7, by the user's decision. The verdict logic was drafted and is marked needs review. `packs/ntia` covers the seven data fields of NTIA 2021. `packs/cisa` covers the CISA 2026 data fields that can be judged from the document. `packs/bsi` covers the required fields in sections 5.2.1 and 5.2.2 of BSI TR-03183-2 2.1.0. On 2026-11-03, `packs/cisa-vex` was added on the same terms. It covers the CISA Minimum Requirements for VEX (2023): whether the document has an author, a creation time, and a statement; the order of a statement's version and times; a product's identifier and supplier (a SHOULD is a warning); a vulnerability's identifier and description; the reason for not_affected; and the action for affected. A document version or a last-updated time that has no corresponding SPDX 3 property is not checked. Every pack has `status = "draft"`, and the report says "draft pack". The text of a standard is not copied in. A rule's `rdfs:comment` is a summary in bomsmith's own words, and `rdfs:seeAlso` holds the source URL.
 
-## B11 テストデータ
+Points for the review to decide.
 
-**暫定案**
-- SPDX・CycloneDXの公式サンプルは、取得スクリプト（`xtask fetch-testdata`）でコミット固定のURLから取得し、SHA-256で検証する。サンプル本体はリポジトリにコミットせず、ライセンスを確認したものだけを置く。
-- Yoctoの実データ：利用者から AGL の公開 SBOM（Super Salmon、`agl-ivi-demo-flutter-raspberrypi5.spdx.tar.zst`、SPDX 2.2、8756文書・239MB、2026-10-23）を受け取り、全コマンドで試した（`docs/benchmarks.md`）。さらに Yocto 6.0（Wrynose）を使う AGL Vibrant Vimba の同じイメージの SBOM（SPDX 3.0.1、1つの JSON-LD、90MB・要素約11.6万）でも試した。データ本体はリポジトリに置かず、同じ構成の小さな合成データ（`tests/data/yocto`・`tests/data/yocto-spdx3`）を回帰テストに使う。この環境からは AGL の配布サーバ（download.automotivelinux.org）に接続できないため、自動取得はしていない。
-- 取得している外部データ（`xtask/src/main.rs` の `TESTDATA`、コミット固定。SHA-256 の代わりに git のコミットで固定）：W3C data-shapes（SHACL テストスイート）、spdx/spdx-examples（GPL-3.0、同梱しない）、CycloneDX/bom-examples（CC0-1.0）。
+1. CISA 2026 was checked against the published document on 2026-10-19 (version 2.1, 2026-07-29). The CISA URL could not be fetched. The check used the IC3 copy, `https://www.ic3.gov/CSA/2026/260729.pdf`. That check changed the reading of "Component Producer" so that it is judged only from the party that created the SBOM (`originatedBy`). The supplier is a different role. The document allows Producer, Hash, Version, and License to state "unknown" explicitly. How SPDX 3 represents unknown is still open. Today a missing value is a violation. SBOM Author Signature, SBOM Version, and SBOM Tool Version are not judged. SPDX 3 has no dedicated property for them.
+2. BSI's "distribution license" is read as a declared license or as a concluded license relationship. Executable, archive, structured, and file name are judged from BSI's CycloneDX property classification (`bsi:component:*`, which remains an extension property when read from CycloneDX) or from an SPDX 3 purpose (`executable` or `archive`). The official way to express this in SPDX 3 still needs confirmation.
+3. All three packs apply only to `software_Package`. Files and snippets are out of scope. A CycloneDX service is read as a `software_Package`, so it is in scope.
+4. An NTIA or CISA "dependency" is satisfied when the element participates in a `contains` relationship or a `dependsOn` relationship.
 
-## B12 SPDX 2.3 ⇔ SPDX 3.0.1 のマッピング
+## B11. Test data
 
-**暫定案**：M4の最初のタスクで、SPDX 3.0.1仕様の移行に関する付録を原典として、Claudeが `docs/mapping/spdx2-spdx3.md` に対応表を書く。人間の承認までは、確定部分だけを実装する。
+Provisional answer.
 
-## B13 SHACLエンジンの選定と実行時間の上限
+- Official SPDX and CycloneDX samples are fetched by `xtask fetch-testdata` from URLs pinned to a commit, and checked by SHA-256. The samples themselves are not committed. Only samples whose license has been checked are stored.
+- Real Yocto data. The user supplied AGL's published SBOM (Super Salmon, `agl-ivi-demo-flutter-raspberrypi5.spdx.tar.zst`, SPDX 2.2, 8,756 documents, 239 MB, 2026-10-23). Every command was tried on it (`docs/benchmarks.md`). The same image from AGL Vibrant Vimba, which uses Yocto 6.0 (Wrynose), was also tried (SPDX 3.0.1, one JSON-LD document, 90 MB, about 116,000 elements). The data itself is not in the repository. Small synthetic data with the same shape (`tests/data/yocto` and `tests/data/yocto-spdx3`) is used for regression tests. This environment cannot connect to AGL's distribution server (download.automotivelinux.org), so the files are not fetched automatically.
+- External data that is fetched (`TESTDATA` in `xtask/src/main.rs`, pinned to a commit. A git commit is the pin, in place of a SHA-256). W3C data-shapes (the SHACL test suite), spdx/spdx-examples (GPL-3.0, not shipped in the tree), and CycloneDX/bom-examples (CC0-1.0).
 
-**暫定案**：Rust製の候補（rudof の `shacl`、`oxirs-shacl`、`purrdf-shapes`、Oxigraph上の自作）を比較し、ADRで確定する。比較の観点は、SPDX公式モデルと試作パックでの結果の正しさ（pyshaclとの突き合わせ）、SPARQLの拡張関数（ホスト関数）を登録できるか、大規模入力での時間とピークメモリ、ビルドの容易さ、保守の状況である。
+## B12. Mapping between SPDX 2.3 and SPDX 3.0.1
 
-SPARQLの制約は計算量を読み込み時に限定できないため、ルールごとの実行時間の上限を設け、超えたらそのルールのerrorとして報告して評価を続ける。
+Provisional answer. In the first task of M4, Claude writes the correspondence table in `docs/mapping/spdx2-spdx3.md`, using the migration appendix of the SPDX 3.0.1 specification as the source. Until a person approves it, implement only the parts that are already fixed.
 
-M7 での補足：事前束縛を代入で行い最適化器を使うよう改めた（ADR 0002）。上限はデータを読むたびに確かめるため、メモリ上の直積では遅れて効く。
+## B13. Choice of SHACL engine, and the execution-time limit
 
-## B14 パックの設定 `pack.toml`
+Provisional answer. Compare Rust candidates (`shacl` from rudof, `oxirs-shacl`, `purrdf-shapes`, and a homegrown engine on Oxigraph) and fix the choice in an ADR. Compare them on these points. Correctness of results on the official SPDX model and on a trial pack (a differential check against pyshacl). Whether an extension function (a host function) can be registered for SPARQL. Time and peak memory on a large input. Ease of building. State of maintenance.
 
-**暫定案**
+A SPARQL constraint cannot bound its cost at read time. Set a time limit per rule. When a rule exceeds the limit, report that rule as an error and continue the evaluation.
+
+Note from M7. Pre-bound values are now substituted, and the optimizer is used (ADR 0002). The limit is checked each time data is read, so on an in-memory cross product it takes effect late.
+
+## B14. Pack configuration, `pack.toml`
+
+Provisional answer.
+
 ```toml
 [pack]
 id = "bsi-acme"
 version = "1.2.0"
-extends = "bsi-tr-03183-2@2.1.0"   # 単一継承。省略可
-shapes = ["shapes/*.ttl"]          # SHACLの形を書いたファイル
+extends = "bsi-tr-03183-2@2.1.0"   # Single inheritance. Optional.
+shapes = ["shapes/*.ttl"]          # Files that hold the SHACL shapes.
 
-[sets]                             # 集合。親の同名の集合を置き換える
+[sets]                             # A set. Replaces the parent's set of the same name.
 approved-licenses = { file = "sets/approved-licenses.txt" }
 
-[override]                         # 親パックのルール（形のIRI）への上書き
+[override]                         # Overrides of rules in the parent pack (shape IRIs).
 "bsi:hash-sha512" = { severity = "warning" }
 "bsi:effective-licence" = { disabled = true }
 
@@ -144,83 +157,82 @@ max = { error = 0, warning = 50 }
 rules = ["acme:safety-tags"]
 
 [host]
-functions = ["purl.valid", "license.valid"]   # 使うホスト関数。無ければ読み込みを拒否する
+functions = ["purl.valid", "license.valid"]   # Host functions this pack uses. If one is missing, refuse to load.
 ```
 
-M7 での実装：上の案に `[pack] title`・`status`（`draft`）と `[prefixes]` を足した。集合は `file` か `values` で与え、SPARQL からはホスト関数 `set.contains`・`set.items` で使う。集合 `spdx-licenses`・`spdx-exceptions` は同梱の SPDX License List を置き換える。詳細は `docs/formats.md` §10。
+Implementation in M7. `[pack] title`, `status` (`draft`), and `[prefixes]` were added to the proposal above. A set is given by `file` or by `values`, and SPARQL uses it through the host functions `set.contains` and `set.items`. The sets `spdx-licenses` and `spdx-exceptions` replace the SPDX License List shipped in the tree. Details are in `docs/formats.md` section 10.
 
-## B15 ホスト関数
+## B15. Host functions
 
-**暫定案**：SPARQLの拡張関数として、bomsmith固有の名前空間（仮に `urn:bomsmith:fn:`）に登録する。初期の一覧は `purl.valid`、`cpe.valid`、`license.valid`（SPDXライセンス式の構文と識別子）、`license.within`（式が使う識別子が集合に収まるか）、`semver.valid`。パック向けに、これらを包んだSHACLの制約部品を同梱パック `packs/core/` に置く。
+Provisional answer. Register them as SPARQL extension functions in a bomsmith namespace (provisionally `urn:bomsmith:fn:`). The initial list is `purl.valid`, `cpe.valid`, `license.valid` (syntax and identifiers of an SPDX license expression), `license.within` (whether every identifier the expression uses is inside a set), and `semver.valid`. For packs, ship SHACL constraint components that wrap these functions in the bundled pack `packs/core/`.
 
-## B16 派生辺
+## B16. Derived edges
 
-**暫定案**：取り込みの後、評価の前に、`Relationship` ノードを `from` から `to` への直接の辺に展開する。述語は関係の種類ごとに bomsmith 固有の名前空間に置く（例：`dependsOn` → 仮に `urn:bomsmith:rel:dependsOn`）。検証結果の位置は元の `Relationship` ノードの位置を報告する。SHACL Advanced Features の規則（`sh:rule`）では書かない。エンジンによって対応が分かれるためである。
+Provisional answer. After ingest and before evaluation, expand a `Relationship` node into a direct edge from `from` to `to`. Put the predicate in a bomsmith namespace, one per relationship kind. For example, `dependsOn` becomes, provisionally, `urn:bomsmith:rel:dependsOn`. The position reported for a validation result is the position of the original `Relationship` node. Do not write this as an SHACL Advanced Features rule (`sh:rule`). Engines differ on whether they support that feature.
 
-## B17 取り込み済みグラフのキャッシュ
+## B17. Cache of an ingested graph
 
-**問題**：spec §11 は取り込み済みグラフを `$XDG_CACHE_HOME` に置いて再利用できるとする。自作の格納（ADR 0002）には直列化の形式がまだ無い。
+Problem. Spec section 11 says an ingested graph may be stored under `$XDG_CACHE_HOME` and reused. The homegrown store (ADR 0002) does not yet have a serialization format.
 
-**選択肢**：(a) 0.1 で辞書と四つ組配列をそのまま書き出す独自形式を作る。(b) 0.1 では実装せず、読み込み速度（1GB で約45秒）で足りるかを利用者の声で判断する。
+Choices. (a) In 0.1, define a private format that writes the dictionary and the quad array as they are. (b) Do not implement it in 0.1. Judge from user feedback whether the read speed (about 45 seconds for 1 GB) is enough.
 
-**暫定案**：(b)。「できる」の規定であり必須ではないと読む。格納形式の版をキーに含める設計は保ったまま、0.2 以降で (a) を検討する。
+Provisional answer. (b). Read the requirement as "may", not "must". Keep the design that includes the store-format version in the key, and consider (a) from 0.2 onward.
 
-**実装（2026-11-03、利用者の依頼「全部実施」による）**：(a) を、既定では無効の機能として入れた（`--cache` か `[cache] enabled = true`。formats.md §14）。2026-10-20 の確認（作業ディレクトリを作らない）に合わせ、有効にしない限りディレクトリは作らない。キーは spec §11 の3つ（内容のハッシュ、ツールの版、格納形式の版）に、読み込みの設定・入力の名前・実行ファイルの大きさと更新時刻を加えた（開発中のビルドで古いエントリを使わないため）。
+Implementation on 2026-11-03, following the user's request to do all of it. (a) was added as a feature that is off by default (`--cache`, or `[cache] enabled = true`. formats.md section 14). This matches the confirmation on 2026-10-20 that a work directory is not created. Unless the cache is enabled, no directory is created. The key is the three values from spec section 11 (a hash of the contents, the tool version, and the store-format version), plus the read settings, the input name, and the size and modification time of the executable. That last part avoids reusing an old entry from a build that is still changing.
 
-（2026-10-20 利用者と確認）作業ディレクトリは作らない。途中データは1回の実行の中でしか使えないため、一時ファイル（`docs/formats.md` §13）で足りる。読み込みの繰り返しが問題になったら、キャッシュより先に1回の起動で複数の処理を流す方式を検討する。
+Confirmed with the user on 2026-10-20. Do not create a work directory. Intermediate data is usable only inside one run, so a temporary file is enough (`docs/formats.md` section 13). If repeated reads become a problem, consider running several operations in one process before adding a cache.
 
-## B18 他の文書の要素への参照と公式モデルの `sh:class`
+## B18. References to elements in another document, and `sh:class` in the official model
 
-**問題**：公式モデルの形は `to` などの値に `sh:class core:Element` を課す。他の文書の要素（SPDX 2 の `DocumentRef-`、CycloneDX の BOM-Link）は、この入力に型の記述が無いため、正しい文書でも `shacl/Class` の違反になる。SPDX 3 は `ExternalMap` で宣言した要素の参照を許す。
+Problem. A shape in the official model requires `sh:class core:Element` on values such as `to`. An element in another document (SPDX 2 `DocumentRef-`, or a CycloneDX BOM-Link) has no type description in this input, so a correct document still violates `shacl/Class`. SPDX 3 allows a reference to an element declared in an `ExternalMap`.
 
-**暫定案**：値が `ExternalMap` の `externalSpdxId` で宣言されているときに限り、`sh:class` の違反を validate の結果から除く（`crates/bomsmith-validate`）。宣言の無い参照は `urn:bomsmith:pack:core:ReferencedElementDefined` で報告する。pyshacl とはこの点だけ結果が異なる。
+Provisional answer. Remove an `sh:class` violation from the validate result only when the value is declared as an `externalSpdxId` of an `ExternalMap` (`crates/bomsmith-validate`). A reference with no declaration is reported by `urn:bomsmith:pack:core:ReferencedElementDefined`. Results differ from pyshacl only on this point.
 
+## B19. Writing a file that has no SHA1 out as SPDX 2.3 (needs review)
 
-## B19 SHA1 の無いファイルの SPDX 2.3 への書き出し（要レビュー）
+Problem. SPDX 2.3 section 8.4 requires SHA1 in a file's `checksums` (cardinality 1..1). Files in SPDX 3 and in CycloneDX often have only SHA256 (Yocto's SPDX 3, and Linux `make sbom`). SHA1 cannot be computed from the original data, because the original bytes are not in the SBOM. spdx-tools treats this as an error (the comparison with existing tools, `docs/testing.md`).
 
-**問題**：SPDX 2.3 の 8.4 は、ファイルの `checksums` に SHA1 を必須（1..1）とする。SPDX 3・CycloneDX のファイルは SHA256 だけのことが多い（Yocto の SPDX 3、Linux の `make sbom`）。SHA1 は元のデータから作れない。spdx-tools はこれを誤りとする（既存ツールとの突き合わせ、`docs/testing.md`）。
+Choices. (a) Write it as a file, and accept that it does not meet the SPDX 2.3 rule. bomsmith validate emits the warning `spdx2/file-checksum`. (b) Write it as a package with purpose `FILE`, the same treatment as a file that has no checksum at all. That meets the rule, but on Yocto and on the kernel thousands of files become packages, and a tool that reads the package list over-counts.
 
-**選択肢**：(a) ファイルのまま書き、SPDX 2.3 の規則に合わないことを受け入れる（bomsmith の validate は警告 `spdx2/file-checksum` を出す）。(b) チェックサムの無いファイルと同じく、目的 `FILE` のパッケージとして書く（規則には合うが、Yocto・カーネルでは数千のファイルがパッケージになり、部品の一覧として読むツールでは数え過ぎになる）。
+Provisional answer. (a). Keeping the structure does less practical harm. This is a guess, because an SCA does not count a file as a component. Waiting for the user's decision.
 
-**暫定案**：(a)。構造を保つほうが実用上の害が小さいと判断した（推測：SCA はファイルを部品として数えないため）。利用者の判断を待つ。
+## B20. SPDX 2.3 `OPERATING_SYSTEM` and `OPERATING-SYSTEM`
 
-## B20 SPDX 2.3 の `OPERATING_SYSTEM` と `OPERATING-SYSTEM`
+Problem. The SPDX 2.3 prose (7.24 Primary Package Purpose) writes `OPERATING-SYSTEM`. The JSON Schema of the same version (tag `v2.3`) writes `OPERATING_SYSTEM`. Errata version 2.3.1 (tag `v2.3.1`) corrected the schema to `OPERATING-SYSTEM`. That was checked against the spdx-spec tags on 2026-11-02. The schema bomsmith ships is the 2.3 schema.
 
-**問題**：SPDX 2.3 の本文（7.24 Primary Package Purpose）は `OPERATING-SYSTEM`、同じ版の JSON Schema（タグ `v2.3`）は `OPERATING_SYSTEM` と書く。正誤版 2.3.1（タグ `v2.3.1`）で Schema が `OPERATING-SYSTEM` に直された（2026-11-02 に spdx-spec のタグで確認）。bomsmith が同梱するのは 2.3 の Schema。
+Decided on 2026-11-02. The user's decision was to follow the prose and the spelling that is actually in circulation. Write `OPERATING-SYSTEM`. Besides the prose and the 2.3.1 schema, the read and write path of tools-golang (used by Syft and Trivy) and the tag-value path of spdx-tools (Python) use this spelling. The JSON path of spdx-tools uses `OPERATING_SYSTEM`. On read, accept both. Do not distinguish case, or `-` from `_`. The check against the shipped 2.3 schema also accepts both, by adding `OPERATING-SYSTEM` to the enumeration of the schema that was read. The file is not rewritten (`crates/bomsmith-fmt-spdx2/src/schema.rs`). Trivy does not judge an OS by purpose. It judges by the SPDXID prefix `SPDXRef-OperatingSystem`, so neither spelling is treated as an OS (`docs/notes/scanners.md` section 8).
 
-**決定**（2026-11-02、利用者の判断「本文、実際に流通している形式に合わせる」）：書き出しは `OPERATING-SYSTEM`。本文・2.3.1 の Schema のほか、tools-golang（Syft・Trivy が使う）の読み書きと spdx-tools（Python）の tag-value がこの綴り（spdx-tools の JSON は `OPERATING_SYSTEM`）。読み込みはどちらも受け付ける（大文字小文字・`-`/`_` を区別しない）。同梱の 2.3 の Schema での検査も、読み込んだ Schema の列挙に `OPERATING-SYSTEM` を足してどちらも受け付ける（ファイルは書き換えない。`crates/bomsmith-fmt-spdx2/src/schema.rs`）。なお Trivy は OS を目的ではなく SPDXID の接頭辞 `SPDXRef-OperatingSystem` で判定するので、どちらの綴りでも OS として扱われない（`docs/notes/scanners.md` §8）。
+## B21. Whether a conversion to SPDX 3 makes the document root a `software_Sbom`
 
-## B21 SPDX 3 への変換で文書の根を `software_Sbom` にするか
+Problem. sbom-cve-check, the CVE matching tool for Yocto, refuses to read a document unless `rootElement` of `SpdxDocument` is exactly one `software_Sbom` (the shape of Yocto's SPDX 3). When bomsmith converts from SPDX 2.3, it makes the document root the elements of `documentDescribes`. When it converts from CycloneDX, it creates a `software_Sbom` beside the document, but it leaves the document root as the component. The SPDX 3.0 specification (the annex "Differences from previous editions") does not require an SPDX 2 document to become a `software_Sbom`.
 
-**問題**：sbom-cve-check（Yocto 用の CVE 照合ツール）は、`SpdxDocument` の `rootElement` がちょうど1つの `software_Sbom` でないと読まない（Yocto の SPDX 3 の形）。bomsmith は SPDX 2.3 から変換すると文書の根を `documentDescribes` の要素にし、CycloneDX から変換すると文書と別に `software_Sbom` を作るが、文書の根は部品のままにする。SPDX 3.0 の仕様（Annex「Differences from previous editions」）は、SPDX 2 の文書を `software_Sbom` にすることを求めていない。
+Decided on 2026-11-02. The user's decision was to match sbom-cve-check. When SPDX 2.3 or CycloneDX is converted to SPDX 3, set the document `rootElement` to one `software_Sbom`, and set that Sbom's `rootElement` to the previous root (`documentDescribes`, or `metadata.component`). That is the same shape as Yocto. The Sbom IRI is `<namespace>sbom` when the source is SPDX 2, which does not collide with an SPDX 2 identifier, and `<namespace>SPDXRef-Sbom` when the source is CycloneDX. When writing back to SPDX 2.3 or to CycloneDX, use the Sbom's root. Do not record the Sbom that is the document root as an element loss. merge combines the input Sboms into one, so the output has the same shape.
 
-**決定**（2026-11-02、利用者の判断「sbom-cve-check に合わせる」）：SPDX 2.3・CycloneDX から SPDX 3 にするとき、文書の `rootElement` を `software_Sbom` 1つにし、その Sbom の `rootElement` を今までの根（`documentDescribes`・`metadata.component`）にする（Yocto と同じ形）。Sbom の IRI は SPDX 2 からは `<名前空間>sbom`（SPDX 2 の識別子と重ならない）、CycloneDX からは `<名前空間>SPDXRef-Sbom`。SPDX 2.3・CycloneDX に書き戻すときは Sbom の根を使い、文書の根の Sbom は要素のロスにしない。merge は入力の Sbom を1つにまとめるので、出力も同じ形になる。
+Check on 2026-11-02. sbom-cve-check can now read bomsmith's SPDX 3, converted from SPDX 2.2, from SPDX 2.3 tag-value, and from CycloneDX. It matches only packages whose purpose is `install` or `specification` (the Yocto shape), so on an SBOM that is not from Yocto the result is zero rows.
 
-確認（2026-11-02）：sbom-cve-check は bomsmith の SPDX 3（SPDX 2.2・2.3 tag-value・CycloneDX から）を読めるようになった。ただし照合するのは目的が `install`・`specification` のパッケージ（Yocto の形）だけなので、Yocto 以外の SBOM では結果が0行になる。
+## B22. Distribution as a musl static binary
 
-## B22 musl の静的バイナリでの配布
+Decided on 2026-11-03. The user's decision was to drop musl from the requirements for now. The musl static binary was removed from the distribution requirements in spec section 12, and the matching line in spec.md was edited on the user's instruction. A release is a glibc binary built on GitHub Actions `ubuntu-22.04` (`x86_64-unknown-linux-gnu`). The container image is built from `rust:1-bookworm` and placed on `gcr.io/distroless/cc-debian12`. The musl build was removed from CI.
 
-**決定**（2026-11-03、利用者の判断「musl は一旦要件から外す」）：spec §12 の配布から musl の静的バイナリを外し、利用者の指示に基づいて spec.md の該当行を直した。リリースは GitHub Actions の `ubuntu-22.04` でビルドした glibc のバイナリ（`x86_64-unknown-linux-gnu`）、コンテナイメージは `rust:1-bookworm` でビルドして `gcr.io/distroless/cc-debian12` に置く。CI の musl のビルドは外した。
+## B23. Whether to add OpenVEX to the formats in spec section 2
 
-## B23 OpenVEX を spec §2 の形式に加えるか
+Problem. Following the user's instruction on 2026-11-03 to make the VEX features substantial, read and write of OpenVEX 0.2.0 was added (ADR 0007). Spec section 2 limits the formats of the initial release to SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6 or later. OpenVEX is not in the list of excluded formats either.
 
-**問題**：利用者の指示「VEX 系の機能は充実させたい」（2026-11-03）を受けて、OpenVEX 0.2.0 の読み書きを加えた（ADR 0007）。spec §2 は初期リリースの形式を SPDX 2.3・SPDX 3.0.1・CycloneDX 1.6 以降に限っている。OpenVEX は対象外の一覧にも無い。
+Provisional answer. Add the implementation, and do not rewrite spec.md. Once approved, add a row to the format table in section 2: "OpenVEX 0.2.0, JSON, VEX statements only (not an SBOM)".
 
-**暫定案**：実装は加え、spec.md は書き換えない。承認されたら §2 の形式の表に「OpenVEX 0.2.0、JSON、VEX の文だけ（SBOM ではない）」を足す。
+Decided on 2026-11-04. The user's instruction was that OpenVEX and CSAF may be added to the supported-format table in spec section 2. They were added to the format table in spec section 2 and to the crate diagram in section 3. spec.md was changed once on 11-04, but that commit was lost when the work environment was replaced, so it was rebuilt on 2026-12-02 with the user's approval.
 
-**決定**（2026-11-04、利用者の指示「OpenVEX と CSAF を spec §2 の対応形式の表に加えてよい」）：spec §2 の形式の表と §3 の crate の図に加えた。spec.md の変更は 11-04 に一度行ったが、そのコミットが作業環境の入れ替えで失われたため、2026-12-02 に利用者の了承を得て作り直した。
+## B24. Whether to add CSAF 2.0 to the formats in spec section 2, and its correspondence table (the table needs review)
 
-## B24 CSAF 2.0 を spec §2 の形式に加えるか、その対応表（対応表は要レビュー）
+Problem. Following the user's instruction on 2026-11-03 to make the VEX features substantial, CSAF 2.0 read (any category's product status becomes VEX) and write of the VEX profile were added (ADR 0008). CSAF is not in the format table of spec section 2. The correspondence table (`docs/mapping/spdx3-csaf.md`) includes judgments such as using `mitigation` when the action statement does not identify a remediation category, and rebuilding the product-tree branches into the three levels supplier, product name, and version.
 
-**問題**：利用者の指示「VEX 系の機能は充実させたい」（2026-11-03）を受けて、CSAF 2.0 の読み込み（どのカテゴリでも製品の状態を VEX にする）と VEX プロファイルの書き出しを加えた（ADR 0008）。spec §2 の形式の表に無い。対応表（`docs/mapping/spdx3-csaf.md`）には、action statement から対処のカテゴリが分からないときに `mitigation` とする、製品の木の枝を供給者・製品名・版の3段に組み直す、といった判断が含まれる。
+Provisional answer. Add the implementation, and do not rewrite spec.md. Once approved, add a row to the table in section 2: "CSAF 2.0, JSON, product status (write emits the VEX profile. Not an SBOM)". Do not ship the OASIS JSON Schema (ADR 0008).
 
-**暫定案**：実装は加え、spec.md は書き換えない。承認されたら §2 の表に「CSAF 2.0、JSON、製品の状態（書き出しは VEX プロファイル。SBOM ではない）」を足す。OASIS の JSON Schema は同梱しない（ADR 0008）。
+Decided on 2026-11-04, on the same user instruction as B23. Added to the format table in spec section 2 and to the crate diagram in section 3 (rebuilt on 2026-12-02, for the same reason as B23). The correspondence table (`docs/mapping/spdx3-csaf.md`), and the decision not to ship the JSON Schema, still need review.
 
-**決定**（2026-11-04、B23 と同じ利用者の指示）：spec §2 の形式の表と §3 の crate の図に加えた（2026-12-02 に作り直し。B23 と同じ事情）。対応表（`docs/mapping/spdx3-csaf.md`）と、JSON Schema を同梱しないことは、引き続き要レビュー。
+## B25. How to write, into SPDX 2.3, a relationship to an untyped element outside the document
 
-## B25 型を持たない文書外の要素への関係を SPDX 2.3 にどう書くか
-
-**問題**：SPDX 3 の入力で、関係の端が型を持たない要素（文書の外にあり、`import` の `ExternalMap` も無いもの）だと、SPDX 2.3 の書き出しは `SPDXRef-<IRI のハッシュ>` を参照先にして関係を書く。その識別子の要素は書かれないので、参照先の無い関係になる（`docs/mapping/spdx2-spdx3.md` §10.2 の I3 に反する）。ロス `spdx3-to-spdx2/element-id` は宣言される。2026-12-02、W1 の草案作りの中で見つけた。再現する入力（`tests/data` には無い）：
+Problem. On SPDX 3 input, when an end of a relationship is an untyped element (it is outside the document, and there is no `ExternalMap` in `import`), the SPDX 2.3 writer uses `SPDXRef-<hash of the IRI>` as the target and writes the relationship. The element for that identifier is not written, so the relationship has no target. That contradicts I3 in `docs/mapping/spdx2-spdx3.md` section 10.2. The loss `spdx3-to-spdx2/element-id` is declared. This was found on 2026-12-02 while drafting W1. A reproducing input (it is not in `tests/data`):
 
 ```json
 {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
@@ -232,8 +244,8 @@ M7 での実装：上の案に `[pack] title`・`status`（`draft`）と `[prefi
 ]}
 ```
 
-出力の関係は `SPDXRef-p DEPENDS_ON SPDXRef-166e3fdbd610daf5` で、`SPDXRef-166e3fdbd610daf5` の要素は無い。
+The relationship in the output is `SPDXRef-p DEPENDS_ON SPDXRef-166e3fdbd610daf5`, and there is no element `SPDXRef-166e3fdbd610daf5`.
 
-**選択肢**：(a) 端が書けない関係（§10.1 の D10）と同じに扱い、関係を書かずにロス `unsupported-element` にする。(b) 端を `NOASSERTION` にして関係を残し、ロスに元の IRI を書く（`relatedSpdxElement` の側だけで使える。起点の側なら (a)）。(c) 外部文書を合成して `DocumentRef-` で参照する（6.6 はチェックサムを必須とするが、元のデータに無いので作れない）。
+Choices. (a) Treat it like a relationship whose end cannot be written (D10 in section 10.1). Do not write the relationship, and record the loss `unsupported-element`. (b) Set the end to `NOASSERTION`, keep the relationship, and record the original IRI in the loss. This works only on the `relatedSpdxElement` side. On the source side, use (a). (c) Synthesize an external document and refer to it with `DocumentRef-`. Section 6.6 requires a checksum, and the original data does not have one, so it cannot be built.
 
-**決定**（2026-12-02、利用者の判断「B25 は今すぐ直す。0.1 の不具合として暫定案で」）：(a)。型を持たない端は、`NONE`・`NOASSERTION`・他の文書の要素（`import` の `ExternalMap` か、その名前空間の下の `SPDXRef-`）のときだけ書く。それ以外は D10 と同じく関係を書かず、ロス `spdx3-to-spdx2/unsupported-element` にする（関係の情報は注釈に残る）。実装は `from_hub.rs` の `Builder::resolvable`、テストは `crates/bomsmith-fmt-spdx2/tests/spdx2.rs` の `untyped_end_of_no_document_is_a_loss`。
+Decided on 2026-12-02. The user's decision was to fix B25 now, as a 0.1 defect, using the provisional answer. Choice (a). An untyped end is written only when it is `NONE`, `NOASSERTION`, or an element of another document (an `ExternalMap` in `import`, or an `SPDXRef-` under that namespace). Otherwise, as in D10, do not write the relationship, and record the loss `spdx3-to-spdx2/unsupported-element`. The relationship's information remains in an annotation. The implementation is `Builder::resolvable` in `from_hub.rs`. The test is `untyped_end_of_no_document_is_a_loss` in `crates/bomsmith-fmt-spdx2/tests/spdx2.rs`.
