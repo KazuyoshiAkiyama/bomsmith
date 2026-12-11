@@ -82,6 +82,11 @@ def main() -> int:
         )
 
     rules = RULES.read_text(encoding="utf-8")
+    # Generated tables follow HTML comments with no blank line; kramdown
+    # then swallows the table into the comment block. Drop the markers.
+    rules = "\n".join(
+        line for line in rules.splitlines() if not line.startswith("<!--")
+    )
     (out / "conversion-rules.md").write_text(
         "---\ntitle: Conversion rules\n---\n\n" + rules, encoding="utf-8"
     )
