@@ -183,5 +183,47 @@ class TagValueOption(Case):
         self.assertIn("LicenseConcluded: MIT AND Apache-2.0", o.tv_path.read_text())
 
 
+class AnnotationCreators(Case):
+    """Section 8: an annotation with no creator SPDX 2.3 can write is a loss that names
+    each creator, or `no createdBy` when it has none."""
+
+    AN = NS + "SPDXRef-an"
+
+    def annotated(self, **creators):
+        ci = {"type": "CreationInfo", "@id": "_:anci", "created": "2026-02-02T00:00:00Z", "specVersion": "3.0.1"}
+        ci.update(creators)
+        return graph(creation("_:ci", NS + "SPDXRef-acme"),
+                     element("Organization", NS + "SPDXRef-acme", name="acme"),
+                     element("Agent", NS + "SPDXRef-AG", name="plainAgent"),
+                     element("Tool", NS + "SPDXRef-T", ),
+                     element("software_Package", NS + "SPDXRef-p1", name="p1"),
+                     element("Annotation", self.AN, ci="_:anci", annotationType="review", statement="s",
+                             subject=NS + "SPDXRef-p1"),
+                     ci,
+                     document(NS, NS + "SPDXRef-p1"))
+
+    def annotation_losses(self, o):
+        return sorted((p, d) for p, at, d in o.losses() if at == self.AN)
+
+    def test_creators_that_cannot_be_written(self):
+        o = convert("ann-unwritable", self.annotated(createdBy=[NS + "SPDXRef-AG"], createdUsing=[NS + "SPDXRef-T"]))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertNotIn("annotations", o.doc()["packages"][0])
+        self.assertEqual(self.annotation_losses(o),
+                         [("unsupported-element", "createdBy " + NS + "SPDXRef-AG"),
+                          ("unsupported-element", "createdUsing " + NS + "SPDXRef-T")])
+
+    def test_no_creator(self):
+        o = convert("ann-none", self.annotated())
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(self.annotation_losses(o), [("unsupported-element", "no createdBy")])
+
+    def test_one_creator_written(self):
+        o = convert("ann-one", self.annotated(createdBy=[NS + "SPDXRef-acme", NS + "SPDXRef-AG"]))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual([a["annotator"] for a in o.doc()["packages"][0]["annotations"]], ["Organization: acme"])
+        self.assertEqual(self.annotation_losses(o), [("unsupported-property", "createdBy " + NS + "SPDXRef-AG")])
+
+
 if __name__ == "__main__":
     unittest.main()

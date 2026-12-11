@@ -62,7 +62,9 @@ def readAnnotation (c : Ctx) (n : Node) : M (Option (Term × Annotation)) := do
      | some s, none => ["subject " ++ s.text]
      | _, _ => []) ++
     (if ci.created.isNone then ["no created"] else []) ++
-    (if ci.creators.isEmpty then ["no createdBy"] else []) ++
+    (if !ci.creators.isEmpty then []
+     else if ci.unwritable.isEmpty then ["no createdBy"]
+     else sortedStrings ci.unwritable) ++
     (if acc.type.isNone then ["no annotationType"] else [])
   match owner?, ci.created, acc.type, sortOn (·.1) ci.creators with
   | some owner, some created, some type, (annotator, _, _) :: _ =>

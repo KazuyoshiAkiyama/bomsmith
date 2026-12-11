@@ -45,6 +45,8 @@ structure CiAcc where
   created : Option String := none
   /-- The string of each creator, the agent, and the property that names it. -/
   creators : List (String × Term × String) := []
+  /-- The detail `<term> <IRI>` of each creator that cannot be written. -/
+  unwritable : List String := []
   comment : Option String := none
 
 def CiAcc.strings (a : CiAcc) : List String := sortedStrings (a.creators.map (·.1))
@@ -57,7 +59,9 @@ def creatorsRule (p target : String) : PropRule CiAcc :=
       for v in vs do
         match (c.agents.get? v).bind (·.string?) with
         | some s => a := { a with creators := (s, v, p) :: a.creators }
-        | none => lose .unsupportedProperty site.owner (c.detail p v)
+        | none =>
+          lose .unsupportedProperty site.owner (c.detail p v)
+          a := { a with unwritable := c.detail p v :: a.unwritable }
       return a }
 
 def specVersionRule : PropRule CiAcc :=
