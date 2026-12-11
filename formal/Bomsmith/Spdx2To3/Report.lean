@@ -52,28 +52,33 @@ def jsonReaderLosses (raw : JV) (d : Doc) : List ReportLoss :=
     { pattern := (if u.key == "artifactOfs" then LossKind.deprecatedField else LossKind.unreadInput).pattern,
       loc := .inputPath u.path, detail := (toLean u.value).compress }
 
-/-- The value of a line as the reader stores it, in the writer's spelling: a tag
-whose value the reader parses gets the writer's text of the parsed value. An
+/-- A line as the reader stores it, in the writer's spelling: a tag whose value
+the reader parses gets the writer's text of the parsed value. An
 `ExternalDocumentRef` whose text after the namespace is not a checksum keeps its
-raw value, since the reader drops that text. -/
-def tvCanonValue (tag v : String) : String :=
+raw value, since the reader drops that text. A `DocumentDescribes` line becomes
+the `DESCRIBES` relationship line that `describesRels` writes for it. -/
+def tvLineKey (d : Doc) (tag v : String) : String × String :=
   open Spdx2.TagValue in
   let cs := v.toList
   match tag with
-  | "PackageChecksum" | "FileChecksum" => ((checksumOf cs).map checksumText).getD v
+  | "PackageChecksum" | "FileChecksum" => (tag, ((checksumOf cs).map checksumText).getD v)
   | "ExternalDocumentRef" =>
     match externalDocumentRefOf cs with
-    | some r => if r.checksum.isNone && (words cs).length > 2 then v else externalDocumentRefText r
-    | none => v
-  | "ExternalRef" => ((externalRefOf cs).map externalRefText).getD v
-  | "Relationship" => ((relationshipOf cs).map relationshipText).getD v
-  | "PackageVerificationCode" => verificationCodeText (verificationCodeOf cs)
-  | "SnippetByteRange" => (((rangeOf true "" cs).bind rangeLine).map (·.value)).getD v
-  | "SnippetLineRange" => (((rangeOf false "" cs).bind rangeLine).map (·.value)).getD v
-  | _ => v
+    | some r =>
+      (tag, if r.checksum.isNone && (words cs).length > 2 then v else externalDocumentRefText r)
+    | none => (tag, v)
+  | "ExternalRef" => (tag, ((externalRefOf cs).map externalRefText).getD v)
+  | "Relationship" => (tag, ((relationshipOf cs).map relationshipText).getD v)
+  | "DocumentDescribes" =>
+    ("Relationship", relationshipText
+      { spdxElementId := d.spdxId, relatedSpdxElement := v, relationshipType := "DESCRIBES" })
+  | "PackageVerificationCode" => (tag, verificationCodeText (verificationCodeOf cs))
+  | "SnippetByteRange" => (tag, (((rangeOf true "" cs).bind rangeLine).map (·.value)).getD v)
+  | "SnippetLineRange" => (tag, (((rangeOf false "" cs).bind rangeLine).map (·.value)).getD v)
+  | _ => (tag, v)
 
 /-- The reader's warnings, and the lexed input lines that have no partner among
-`toLines d` as a multiset of (tag, `tvCanonValue`) and no warning of their own. Among equal
+`toLines d` as a multiset of `tvLineKey` and no warning of their own. Among equal
 lines the earlier ones are the dropped ones, since a repeated single-valued tag
 keeps its last value. -/
 def tvReaderLosses (text : String) (d : Doc) (warnings : List Spdx2.TagValue.Warning) :
@@ -89,11 +94,11 @@ def tvReaderLosses (text : String) (d : Doc) (warnings : List Spdx2.TagValue.War
         loc := .inputLine n, detail := m ++ ": " ++ raw }
   let written := (Spdx2.TagValue.toLines d).foldl
     (init := (∅ : Std.HashMap (String × String) Nat)) fun m l =>
-    let k := (l.tag, tvCanonValue l.tag l.value)
+    let k := tvLineKey d l.tag l.value
     m.insert k (m.getD k 0 + 1)
   let lexed := (Spdx2.TagValue.lexLines lines).1.filter fun (n, _) => !warnings.any (·.1 == n)
   let (_, dropped) := lexed.foldr (init := (written, ([] : List Nat))) fun (n, l) (left, dropped) =>
-    let k := (l.tag, tvCanonValue l.tag l.value)
+    let k := tvLineKey d l.tag l.value
     let c := left.getD k 0
     if c == 0 then (left, n :: dropped) else (left.insert k (c - 1), dropped)
   warned ++ dropped.map fun n =>
