@@ -2,6 +2,7 @@
 """Tests of scripts/check_back.py, run as a user runs it. Usage: python3 scripts/test_check_back.py"""
 
 import json
+import random
 import subprocess
 import sys
 import tempfile
@@ -157,6 +158,20 @@ class Document(Case):
     def test_repeated_members_in_another_order_are_equal(self):
         want = {"files": ["x", "y", "x"], "packages": [{"a": ["p", "q", "p"]}]}
         got = {"files": ["x", "x", "y"], "packages": [{"a": ["p", "p", "q"]}]}
+        self.assertEqual(self.run_mode("document", self.write("got.json", got), self.write("want.json", want)), (0, ["document: 0 difference(s)"]))
+
+    def test_members_with_many_keys_in_another_order_are_equal(self):
+        rng = random.Random(1)
+        keys = [f"key{i}" for i in range(40)]
+        members = [{k: i for k in sorted(rng.sample(keys, 20))} for i in range(40)]
+
+        def reordered(member):
+            items = list(member.items())
+            rng.shuffle(items)
+            return dict(items)
+
+        want = {"xs": [{"ys": members}]}
+        got = {"xs": [{"ys": [reordered(m) for m in reversed(members)]}]}
         self.assertEqual(self.run_mode("document", self.write("got.json", got), self.write("want.json", want)), (0, ["document: 0 difference(s)"]))
 
     def test_nested_repetition_is_a_difference(self):

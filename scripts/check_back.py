@@ -109,7 +109,7 @@ def diff_sets(want, got, show):
 
 def freeze(value):
     if isinstance(value, dict):
-        return ("object", frozenset((k, freeze(v)) for k, v in value.items()))
+        return ("object", tuple(sorted(((k, freeze(v)) for k, v in value.items()), key=lambda item: item[0])))
     if isinstance(value, list):
         return ("array", tuple(sorted((freeze(v) for v in value), key=repr)))
     return ("scalar", type(value).__name__, value)
