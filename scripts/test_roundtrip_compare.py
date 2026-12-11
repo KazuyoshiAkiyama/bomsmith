@@ -589,6 +589,53 @@ class SynthesizedValues(Same):
         self.assertDiffers(d, e, [where_], b=report_b(synth=[synthesized(where_, '["a"]')]))
         self.assertEqualDocs(d, e, b=report_b(synth=[synthesized(where_, '["b","a"]')]))
 
+    def review_pair(self):
+        """F12: the documents and reports of the real round trip of a document whose first review has no reviewer."""
+        lost = {"reviewDate": "2026-03-01T00:00:00Z", "comment": "the review that is lost"}
+        refs = [{"externalDocumentId": "DocumentRef-x", "spdxDocument": "https://example.org/other"}]
+        describes = [rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1")]
+        info = {"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t-1", "Jane Doe"]}
+        d = doc(creationInfo=info, externalDocumentRefs=refs, packages=[pkg()], relationships=describes,
+                revieweds=[lost, {"reviewer": "Person: R", "reviewDate": "2026-03-02T00:00:00Z"}])
+        e = doc(creationInfo=dict(info, creators=["Tool: t-1"]), externalDocumentRefs=refs, packages=[pkg()],
+                relationships=describes,
+                annotations=[{"annotator": "Person: R", "annotationDate": "2026-03-02T00:00:00Z",
+                              "annotationType": "REVIEW", "comment": ""}])
+        annotation = {"kind": "node", "id": annotation_iri(
+            "SPDXRef-DOCUMENT", dict(lost, annotationDate=lost["reviewDate"], annotationType="REVIEW", annotator=""))}
+        b = report_b([loss_b(node("SPDXRef-DOCUMENT"), "spdx3-to-spdx2/external-document-checksum"),
+                      loss_b(annotation, "spdx3-to-spdx2/unsupported-element")],
+                     [synthesized(doc_field("annotations"), "")])
+        creators = loss_a(doc_field("creationInfo/creators"), "spdx2-to-spdx3/actor")
+        return d, e, creators, b, annotation
+
+    def test_a_lost_review_on_the_real_round_trip(self):
+        d, e, creators, b, annotation = self.review_pair()
+        self.assertDiffers(d, e, [doc_field("annotations"), annotation], a=report_a(creators), b=b)
+        self.assertEqualDocs(d, e, a=report_a(creators, loss_a(doc_field("revieweds"), "spdx2-to-spdx3/actor")), b=b)
+
+
+class LossesOfTheWayBackAtNodesMadeFromAField(Same):
+    """The R8 bullet of section 4: a loss of `B` at a node made from a field needs a loss of `A` at that field."""
+    note = {"annotator": "Person: R", "annotationDate": "2026-02-01T00:00:00Z", "annotationType": "OTHER", "comment": "c"}
+    download = loss_a(field("package", "SPDXRef-p1", "downloadLocation"), "spdx2-to-spdx3/no-assertion")
+
+    def nodes(self):
+        return [("supplier", actor_iri("Organization", "S")),
+                ("annotations", annotation_iri("SPDXRef-p1", self.note)),
+                ("licenseConcluded", f"{NS}#SPDXRef-LicenseExpression-" + fnv("MIT")),
+                ("licenseConcluded", license_relationship_iri("SPDXRef-p1", "hasConcludedLicense", "MIT"))]
+
+    def test_a_loss_of_a_at_another_field_of_the_element_does_not_allow_it(self):
+        d = doc(packages=[pkg(licenseConcluded="MIT", supplier="Organization: S", annotations=[self.note])])
+        for name, iri in self.nodes():
+            with self.subTest(iri):
+                where_ = {"kind": "node", "id": iri}
+                b = report_b([loss_b(where_)])
+                self.assertDiffers(d, copy.deepcopy(d), [where_], side="back-loss", a=report_a(self.download), b=b)
+                self.assertEqualDocs(d, copy.deepcopy(d), b=b,
+                                     a=report_a(self.download, loss_a(field("package", "SPDXRef-p1", name))))
+
 
 class FollowsFromAnElementTheWayBackCouldNotWrite(Same):
     """The R8 bullet of section 4: a loss of `B` that follows from `unsupported-element`."""
@@ -678,6 +725,10 @@ def relationship_iri(r):
 def license_relationship_iri(owner, kind, expression):
     return f"{NS}#SPDXRef-Relationship-" + fnv(
         f"{NS}#{owner}", kind, "", f"{NS}#SPDXRef-LicenseExpression-" + fnv(expression))
+
+
+def actor_iri(kind, name, email=""):
+    return f"{NS}#SPDXRef-Actor-{kind}-" + fnv(name, email)[:8]
 
 
 def annotation_iri(subject, annotation):

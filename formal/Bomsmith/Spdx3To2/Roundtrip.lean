@@ -317,11 +317,14 @@ def endIri (c : Spdx2To3.Ctx) (s : String) : Option String :=
   | .unresolved => none
 
 /-- The node of the SPDX 3 graph is a loss of `B` that the contract allows in R8.
-"`B` may hold a loss at a node that the conversion to SPDX 3 made from a field of an
-element (a license relationship, a license expression, an annotation, an agent)
-when `B` holds `unsupported-element` at that element, and at a snippet when `B`
-holds `unsupported-element` at the file that the `snippetFromFile` of the snippet
-names." A node of an element itself is allowed through a loss of `A` alone. -/
+"`B` may hold a loss at the node of an element only when `A` holds a loss at that
+element of `d`. `B` may hold a loss at a node that the conversion to SPDX 3 made
+from a field of an element (a license relationship, a license expression, an
+annotation, an agent) only when `A` holds a loss at that field", or when `B` holds
+`unsupported-element` at that element, and at a snippet when `B` holds
+`unsupported-element` at the file that the `snippetFromFile` of the snippet names.
+A node that several fields made is allowed by a loss of `A` at any one of them. A
+node of the fixed structure (`_:creationinfo`) is made from no field. -/
 def nodeAllowed (d : Doc) (a : List Loss23) (unsupported : List String) (node : String) : Bool :=
   let c := Spdx2To3.Ctx.ofDoc d
   let unsupportedAt (id : String) := unsupported.contains (c.iri id)
@@ -334,7 +337,7 @@ def nodeAllowed (d : Doc) (a : List Loss23) (unsupported : List String) (node : 
       | .relationship r =>
         holdsAtEnds a r ||
         [r.spdxElementId, r.relatedSpdxElement].any fun s => (endIri c s).any unsupported.contains
-      | l => holdsAtElement a l || (elementId? l).any unsupportedAt
+      | l => holdsAt a l || (elementId? l).any unsupportedAt
 
 /-- The kind of a node of the SPDX 3 graph: the kind of the element of `d` it is, or
 the kind of element that the conversion to SPDX 3 mints from its hash
