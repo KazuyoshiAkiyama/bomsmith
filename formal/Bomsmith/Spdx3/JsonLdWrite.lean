@@ -31,8 +31,6 @@ private def singleValued : Std.HashMap String Bool :=
     c.shapes.foldl (init := m) fun m s =>
       m.insert s.path (s.maxCount? == some 1 && m.getD s.path true)
 
-/-- Whether a blank node with one parent can be inlined: false only when the
-chain of one-parent blank nodes above it runs into a cycle (the fuel runs out). -/
 private def canInline (indeg : Std.HashMap String Nat) (parent : Std.HashMap String Term) :
     Nat → String → Bool
   | 0, _ => false

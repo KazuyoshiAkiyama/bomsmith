@@ -17,8 +17,6 @@ inductive Loc where
   | relationship (r : Relationship)
   deriving DecidableEq, Repr
 
-/-- What owns a field: the document, an extracted license, an element, or a
-relationship. -/
 inductive OwnerKind where
   | document
   | license

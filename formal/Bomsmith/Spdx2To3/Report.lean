@@ -52,11 +52,6 @@ def jsonReaderLosses (raw : JV) (d : Doc) : List ReportLoss :=
     { pattern := (if u.key == "artifactOfs" then LossKind.deprecatedField else LossKind.unreadInput).pattern,
       loc := .inputPath u.path, detail := (toLean u.value).compress }
 
-/-- A line as the reader stores it, in the writer's spelling: a tag whose value
-the reader parses gets the writer's text of the parsed value. An
-`ExternalDocumentRef` whose text after the namespace is not a checksum keeps its
-raw value, since the reader drops that text. A `DocumentDescribes` line becomes
-the `DESCRIBES` relationship line that `describesRels` writes for it. -/
 def tvLineKey (d : Doc) (tag v : String) : String × String :=
   open Spdx2.TagValue in
   let cs := v.toList
@@ -77,10 +72,6 @@ def tvLineKey (d : Doc) (tag v : String) : String × String :=
   | "SnippetLineRange" => (tag, (((rangeOf false "" cs).bind rangeLine).map (·.value)).getD v)
   | _ => (tag, v)
 
-/-- The reader's warnings, and the lexed input lines that have no partner among
-`toLines d` as a multiset of `tvLineKey` and no warning of their own. Among equal
-lines the earlier ones are the dropped ones, since a repeated single-valued tag
-keeps its last value. -/
 def tvReaderLosses (text : String) (d : Doc) (warnings : List Spdx2.TagValue.Warning) :
     List ReportLoss :=
   let text := if text.startsWith "﻿" then (text.drop 1).toString else text
