@@ -372,5 +372,57 @@ class OtherDocumentChecksum(Case):
         self.assertEqual(o.losses(), [])
 
 
+class ListedLicense(Case):
+    """Section 5: a `ListedLicense` gives its identifier only when its IRI is one of the SPDX
+    License List; any other is no string, a loss at the relationship, and an unwritten node."""
+
+    def concluded(self, *licenses, member_of=None):
+        nodes = [creation("_:ci", NS + "SPDXRef-acme"),
+                 element("Organization", NS + "SPDXRef-acme", name="acme"),
+                 element("software_Package", NS + "SPDXRef-p1", name="p1", software_downloadLocation="NOASSERTION")]
+        nodes += [element("expandedlicensing_ListedLicense", iri, name="mkLicName") for iri in licenses]
+        to = licenses[0]
+        if member_of:
+            to = NS + "SPDXRef-set"
+            nodes.append(element(member_of, to, expandedlicensing_member=list(licenses)))
+        nodes += [element("Relationship", NS + "SPDXRef-h1", **{"from": NS + "SPDXRef-p1"},
+                          relationshipType="hasConcludedLicense", to=[to]),
+                  document(NS, NS + "SPDXRef-p1")]
+        return graph(*nodes), to
+
+    def test_identifier_of_the_list(self):
+        for i, (iri, want) in enumerate([("https://spdx.org/licenses/MIT", "MIT"),
+                                         ("http://spdx.org/licenses/GPL-2.0+", "GPL-2.0+"),
+                                         ("https://spdx.org/licenses/LGPL-2.1-or-later", "LGPL-2.1-or-later")]):
+            with self.subTest(iri=iri):
+                value, _ = self.concluded(iri)
+                o = convert(f"listed-ok-{i}", value)
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual(o.doc()["packages"][0].get("licenseConcluded"), want)
+                self.assertEqual(o.losses(), [])
+
+    def test_other_iri(self):
+        for i, iri in enumerate(["https://ex.org/lic/", "https://ex.org/lic/AND", NS + "SPDXRef-mylic",
+                                 "https://spdx.org/licenses/", "https://spdx.org/licenses/a_b",
+                                 "https://spdx.org/licenses/x/MIT", "https://spdx.org/licenses/MIT#x"]):
+            with self.subTest(iri=iri):
+                value, _ = self.concluded(iri)
+                o = convert(f"listed-bad-{i}", value)
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertIsNone(o.doc()["packages"][0].get("licenseConcluded"))
+                self.assertEqual(sorted(o.losses()),
+                                 [("unsupported-element", iri, "expandedlicensing_ListedLicense"),
+                                  ("unsupported-property", NS + "SPDXRef-h1", "to " + iri)])
+
+    def test_set_with_an_other_iri(self):
+        value, to = self.concluded("https://spdx.org/licenses/MIT", "https://ex.org/lic/AND",
+                                   member_of="expandedlicensing_ConjunctiveLicenseSet")
+        o = convert("listed-set", value)
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertIsNone(o.doc()["packages"][0].get("licenseConcluded"))
+        self.assertIn(("unsupported-property", NS + "SPDXRef-h1", "to " + to), o.losses())
+        self.assertIn(("unsupported-element", "https://ex.org/lic/AND", "expandedlicensing_ListedLicense"), o.losses())
+
+
 if __name__ == "__main__":
     unittest.main()

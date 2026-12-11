@@ -16,8 +16,17 @@ def onlyValue (n : Node) (ps : List String) : Option Term :=
   | [t] => some t
   | _ => none
 
-/-- The part of an IRI after the last `/` or `#`. -/
-def iriTail (s : String) : String := ((s.split fun c => c == '/' || c == '#').toList.getLast?.map (·.toString)).getD s
+def listedIdChar (c : Char) : Bool :=
+  (c.isAlphanum && c.toNat < 128) || c == '.' || c == '-' || c == '+'
+
+/-- The identifier of a license or an exception of the SPDX License List
+(https://spdx.org/licenses/): the IRI is `https://spdx.org/licenses/<id>` or
+`http://spdx.org/licenses/<id>`, and `<id>` is not empty and holds only ASCII letters,
+digits, `.`, `-`, and `+`. -/
+def listedId? (iri : String) : Option String :=
+  let rest := ["https://spdx.org/licenses/", "http://spdx.org/licenses/"].findSome? fun pre =>
+    if pre.isPrefixOf iri then some (iri.drop pre.length).toString else none
+  rest.filter fun id => !id.isEmpty && id.all listedIdChar
 
 def isNoAssertionLicense (t : Term) : Bool := t == .iri I.noAssertionLicense
 def isNoneLicense (t : Term) : Bool := t == .iri I.noneLicense
@@ -53,7 +62,7 @@ def licBody (env : LicEnv) : Nat → List Term → Bool → Term → Option (Str
           (onlyValue n [P.licenseExpression]).bind fun v =>
             if v.text.all Char.isWhitespace then none else some (v.text, [t])
         else if isA n [N.listedLicense, N.listedLicenseException] then
-          (t.iri?).map fun i => (iriTail i, [t])
+          (t.iri?.bind listedId?).map fun i => (i, [t])
         else if isA n [C.customLicense] then (env.customIds.get? t).map fun i => (i, [t])
         else if isA n [N.conjunctiveLicenseSet] then set " AND "
         else if isA n [N.disjunctiveLicenseSet] then set " OR "
