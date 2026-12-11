@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 DOC = ROOT / "docs" / "conversion-rules.md"
@@ -19,12 +20,24 @@ OWNERS = ("document", "creationInfo", "license", "package", "file", "snippet", "
 
 BLOCK_RE = re.compile(r"<!-- generated: (.+?) -->\n(.*?)<!-- /generated -->\n", re.S)
 
+
+class TableShape(NamedTuple):
+    columns: int
+    header: list
+
+
+class Rules(NamedTuple):
+    fields: dict
+    noinfo: list
+    patterns: list
+
+
 TABLES = {
-    "rel": (4, ["SPDX 2.3", "SPDX 3.0.1", "Swap", "Lifecycle scope"]),
-    "purpose": (2, ["SPDX 2.3", "SPDX 3.0.1"]),
-    "file": (3, ["fileTypes member", "Becomes", "SPDX 3.0.1"]),
-    "hash": (2, ["SPDX 2.3", "SPDX 3.0.1"]),
-    "ref": (4, ["referenceType", "referenceCategory", "SPDX 3.0.1", "Type"]),
+    "rel": TableShape(4, ["SPDX 2.3", "SPDX 3.0.1", "Swap", "Lifecycle scope"]),
+    "purpose": TableShape(2, ["SPDX 2.3", "SPDX 3.0.1"]),
+    "file": TableShape(3, ["fileTypes member", "Becomes", "SPDX 3.0.1"]),
+    "hash": TableShape(2, ["SPDX 2.3", "SPDX 3.0.1"]),
+    "ref": TableShape(4, ["referenceType", "referenceCategory", "SPDX 3.0.1", "Type"]),
 }
 
 
@@ -75,14 +88,14 @@ def parse_rules(text):
             patterns.append(row[1:])
         else:
             sys.exit(f"error: oracle rules line {n}: row kind {kind!r} with {len(row)} columns is not known")
-    return fields, noinfo, patterns
+    return Rules(fields, noinfo, patterns)
 
 
 def parse_tables(text):
     tables = {}
     for n, row in split_rows(text, "oracle tables"):
         kind = row[0]
-        if kind not in TABLES or len(row) != TABLES[kind][0] + 1:
+        if kind not in TABLES or len(row) != TABLES[kind].columns + 1:
             sys.exit(f"error: oracle tables line {n}: row kind {kind!r} with {len(row)} columns is not known")
         tables.setdefault(kind, []).append(row[1:])
     return tables
@@ -107,7 +120,7 @@ def render_all(rules_text, tables_text):
     )
     for kind, rows in tables.items():
         out[f"table {kind}"] = table(
-            TABLES[kind][1], [[cell(c, True) for c in r] for r in rows]
+            TABLES[kind].header, [[cell(c, True) for c in r] for r in rows]
         )
     return out
 
