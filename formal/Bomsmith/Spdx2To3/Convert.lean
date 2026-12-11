@@ -70,9 +70,13 @@ def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
            then [link (.iri c.sbomIri) P.rootElement to] else []) } ++
       (if r.relationshipType == "PATCH_APPLIED" then LossKind.relationshipType.emit loc "PATCH_APPLIED" else {})
 
-def relationshipRow : String × List LossKind :=
-  ("Relationship or LifecycleScopedRelationship, by the relationship table",
-   [LossKind.relationshipType, LossKind.unresolvedReference])
+structure RelationshipRow where
+  target : String
+  losses : List LossKind
+
+def relationshipRow : RelationshipRow :=
+  { target := "Relationship or LifecycleScopedRelationship, by the relationship table",
+    losses := [LossKind.relationshipType, LossKind.unresolvedReference] }
 
 def fieldRule (d : Doc) (i : Item) : Emit :=
   let c := Ctx.ofDoc d

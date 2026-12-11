@@ -414,7 +414,7 @@ def rules : IO UInt32 := do
   for (owner, rs) in registries do
     for r in rs do
       IO.println s!"field\t{owner.name}\t{r.key}\t{r.target}\t{lossesText r.losses}"
-  IO.println s!"field\trelationship\t*\t{relationshipRow.1}\t{lossesText relationshipRow.2}"
+  IO.println s!"field\trelationship\t*\t{relationshipRow.target}\t{lossesText relationshipRow.losses}"
   for r in noInfoRules do
     IO.println s!"noinfo\t{r.owner.name}\t{r.key}\t{r.condition}\t{r.reason}"
   for (n, m) in lossPatterns do
@@ -441,7 +441,7 @@ def fuzz (n seed : Nat) : IO UInt32 := do
         losses := losses + 1
         let name := shortName l.pattern
         let declared := match i.loc with
-          | .relationship _ => relationshipRow.2
+          | .relationship _ => relationshipRow.losses
           | loc => ((ruleFor? loc).map fun (r : Bomsmith.Spdx2To3.FieldRule) => r.losses).getD []
         if name == "unmapped-field" then
           unless i.loc == .document "creationInfo/licenseListVersion" do
