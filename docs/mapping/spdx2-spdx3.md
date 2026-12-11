@@ -1,98 +1,98 @@
-# SPDX 2.3 ⇔ SPDX 3.0.1 のマッピング
+# Mapping between SPDX 2.3 and SPDX 3.0.1
 
-- 状態：**要レビュー**（open-questions B12）。人間の確認前の草案として実装している。
-- 原典：SPDX「Using SPDX」の付録 *Differences from previous editions*（A.1 Differences between V3.0 and V2.3、https://github.com/spdx/using `docs/diffs-from-previous-editions.md`、コミット `10e4b14`、Community-Spec-1.0）、SPDX 2.3 仕様と JSON Schema（https://github.com/spdx/spdx-spec タグ `v2.3`）、SPDX 3.0.1 の公式モデル（`spdx-model.ttl`）。
-- 表の「根拠」列：**移行**＝上記付録に書かれた対応、**判断**＝付録に記述が無く bomsmith が決めた対応（レビューの重点）。
-- 対応の無い情報は、ロスのパターン（`crates/bomsmith-resolve/src/catalog.rs`）として扱い、ポリシーで annotate（注釈として残す）・drop（落とす）・fail（止める）を選ぶ（spec §6）。
+- Status: needs review (open-questions B12). It is implemented as a draft, before a person has checked it.
+- Sources. The appendix *Differences from previous editions* of SPDX "Using SPDX" (A.1 Differences between V3.0 and V2.3, `docs/diffs-from-previous-editions.md` in https://github.com/spdx/using, commit `10e4b14`, Community-Spec-1.0), the SPDX 2.3 specification and JSON Schema (https://github.com/spdx/spdx-spec tag `v2.3`), and the official SPDX 3.0.1 model (`spdx-model.ttl`).
+- The "Basis" column of a table. Migration means a correspondence written in that appendix. Judgment means the appendix does not describe it and bomsmith decided the correspondence. Judgments are the focus of the review.
+- Information with no correspondence is treated as a loss pattern (`crates/bomsmith-resolve/src/catalog.rs`). A policy chooses annotate (keep it as an annotation), drop, or fail (spec section 6).
 
-## 1. 識別子と文書
+## 1. Identifiers and the document
 
-| SPDX 2.3 | SPDX 3.0.1 | 根拠 |
+| SPDX 2.3 | SPDX 3.0.1 | Basis |
 | --- | --- | --- |
-| 要素の `SPDXID`（`SPDXRef-x`） | IRI `<documentNamespace>#SPDXRef-x`（名前空間が `#` か `/` で終わるときは `#` を足さない） | 移行（名前空間＋`#`） |
-| `DocumentRef-d:SPDXRef-x` | IRI `<参照先の documentNamespace>#SPDXRef-x`。参照先は `externalDocumentRefs` から引く | 移行 |
-| 文書（`SPDXRef-DOCUMENT`） | `SpdxDocument`（同じ規則の IRI）。`name`・`comment` はそのまま | 移行 |
-| `documentDescribes`、`DESCRIBES` 関係 | `describes` 関係（`SpdxDocument` から）と、`software_Sbom`（`<名前空間>sbom`）の `rootElement`。文書の `rootElement` はその Sbom 1つ（Yocto の SPDX 3 と同じ形。sbom-cve-check がこの形しか読まない。利用者の判断、`docs/open-questions.md` B21）。要素の一覧（`element`）は文書だけが持つ（Yocto と同じ。Sbom にも持たせると一覧が二重になり、AGL の SPDX 2.2 では出力が約 150MB 増えた）。何も `DESCRIBES` していないとき（2.3 の 11.1 はパッケージが1つなら省略を許す）はパッケージ（無ければファイル）を根にする。文書が自分自身を `DESCRIBES` するものは根にしない（警告 `spdx2/describes-document`） | 判断 |
-| `externalDocumentRefs[]` | `SpdxDocument.import` の `ExternalMap`（`externalSpdxId` は参照先文書の IRI、`verifiedUsing` は `Hash`）。参照された外部要素ごとに `ExternalMap` も作り、`locationHint` に参照先文書の名前空間を入れる。`DocumentRef-` の名前は `SpdxDocument.namespaceMap`（`prefix`＝名前、`namespace`＝参照先の名前空間＋`#`）に残す（ライセンス式の `DocumentRef-x:LicenseRef-y` が同じ名前で書き戻るように） | 移行。ただし `externalSpdxId` は接頭辞付きの短い形ではなく完全な IRI にする。付録の `definingArtifact` は値域が `Artifact` で `SpdxDocument` を指せない（公式モデルの検証に失敗する）ため、`locationHint` で代える（判断） |
-| `dataLicense` | `SpdxDocument.dataLicense`（`LicenseExpression` 要素） | 判断 |
-| `spdxVersion` | 出力の `CreationInfo.specVersion` は `3.0.1` | 移行（版は3.0系） |
+| An element's `SPDXID` (`SPDXRef-x`) | IRI `<documentNamespace>#SPDXRef-x`. When the namespace already ends in `#` or `/`, do not add another `#`. | Migration (namespace plus `#`) |
+| `DocumentRef-d:SPDXRef-x` | IRI `<documentNamespace of the target>#SPDXRef-x`. The target is looked up in `externalDocumentRefs`. | Migration |
+| The document (`SPDXRef-DOCUMENT`) | An `SpdxDocument` (an IRI by the same rule). `name` and `comment` are kept as they are. | Migration |
+| `documentDescribes`, and a `DESCRIBES` relationship | A `describes` relationship (from the `SpdxDocument`) and the `rootElement` of a `software_Sbom` (`<namespace>sbom`). The document `rootElement` is that one Sbom (the same shape as Yocto's SPDX 3. sbom-cve-check reads only this shape. The user's decision, `docs/open-questions.md` B21). Only the document holds the element list (`element`). Yocto does the same. Giving the list to the Sbom as well doubles it, and on AGL's SPDX 2.2 the output grew by about 150 MB. When nothing is `DESCRIBES` (SPDX 2.3 section 11.1 allows the omission when there is one package), the package is the root, or a file when there is no package. A document that `DESCRIBES` itself is not made the root (warning `spdx2/describes-document`). | Judgment |
+| `externalDocumentRefs[]` | An `ExternalMap` in `SpdxDocument.import` (`externalSpdxId` is the IRI of the referenced document, `verifiedUsing` is a `Hash`). An `ExternalMap` is also created for each referenced external element, and `locationHint` holds the namespace of the referenced document. The `DocumentRef-` name is kept in `SpdxDocument.namespaceMap` (`prefix` is the name, `namespace` is the target namespace plus `#`), so that a license expression `DocumentRef-x:LicenseRef-y` writes back under the same name. | Migration. `externalSpdxId` is a full IRI, not the short prefixed form. The appendix's `definingArtifact` has range `Artifact` and cannot point at an `SpdxDocument` (official-model validation fails), so `locationHint` stands in for it. That substitution is a judgment. |
+| `dataLicense` | `SpdxDocument.dataLicense` (a `LicenseExpression` element) | Judgment |
+| `spdxVersion` | The output `CreationInfo.specVersion` is `3.0.1`. | Migration (the version is the 3.0 line) |
 
-## 2. 作成情報
+## 2. Creation information
 
-| SPDX 2.3 | SPDX 3.0.1 | 根拠 |
+| SPDX 2.3 | SPDX 3.0.1 | Basis |
 | --- | --- | --- |
-| `creationInfo` | 文書ごとに1つの `CreationInfo`（空白ノード）。すべての要素がこれを指す | 判断 |
-| `created` | `created` | 移行 |
-| `creators` の `Person: 名前 (メール)` | `Person` 要素を `createdBy` に。メールは `externalIdentifier`（`email`）。最後の括弧の中がメールアドレスの形でないとき（npm の `名前 <メール> (URL)`、syft の `名前 (A <a@x>, B <b@y>)`）は、括弧も名前の一部にする。書き出しで名前が `)` で終わりメールが無いときは ` ()` を付ける（読み戻したとき括弧がメールにならないように） | 移行・判断 |
-| `creators` の `Organization: …` | `Organization` 要素を `createdBy` に | 移行 |
-| `creators` の `Tool: …` | `Tool` 要素を `createdUsing` に。`Person`・`Organization` が無ければ同じ名前の `SoftwareAgent` を `createdBy` に | 移行 |
-| `creationInfo.comment` | `CreationInfo.comment` | 判断 |
-| `licenseListVersion`（`3.x`） | 作った `LicenseExpression` の `licenseListVersion`（パッチ版 `.0` を補う） | 移行（パッチ版の補完） |
+| `creationInfo` | One `CreationInfo` per document (a blank node). Every element points at it. | Judgment |
+| `created` | `created` | Migration |
+| `creators` of the form `Person: name (email)` | A `Person` element in `createdBy`. The email is an `externalIdentifier` of type `email`. When the inside of the last parentheses is not an email address (npm's `name <email> (URL)`, or syft's `name (A <a@x>, B <b@y>)`), the parentheses are part of the name. On write, when the name ends in `)` and there is no email, append ` ()`, so that reading it back does not treat the parentheses as an email. | Migration and judgment |
+| `creators` of the form `Organization: …` | An `Organization` element in `createdBy`. | Migration |
+| `creators` of the form `Tool: …` | A `Tool` element in `createdUsing`. If there is no `Person` and no `Organization`, a `SoftwareAgent` of the same name goes in `createdBy`. | Migration |
+| `creationInfo.comment` | `CreationInfo.comment` | Judgment |
+| `licenseListVersion` (`3.x`) | `licenseListVersion` of the `LicenseExpression` that was created. A patch version `.0` is filled in. | Migration (filling in the patch version) |
 
-人（`Person` など）の IRI は `<名前空間>#SPDXRef-Actor-<種類>-<名前とメールのハッシュ8桁>`（判断）。
+The IRI of a person (`Person` and the other actor types) is `<namespace>#SPDXRef-Actor-<kind>-<8 hex digits of a hash of the name and email>`. This is a judgment.
 
-## 3. パッケージ
+## 3. Package
 
-| SPDX 2.3 | SPDX 3.0.1 | 根拠 |
+| SPDX 2.3 | SPDX 3.0.1 | Basis |
 | --- | --- | --- |
-| `name` | `name` | 移行 |
-| `versionInfo` | `software_packageVersion` | 移行 |
-| `packageFileName`（＋`checksums`） | `software_File`（名前＝ファイル名、`verifiedUsing`＝チェックサム）と `hasDistributionArtifact` 関係 | 移行 |
-| `checksums`（`packageFileName` 無し） | パッケージの `verifiedUsing`（`Hash`） | 判断 |
-| `supplier` / `originator` | `suppliedBy` / `originatedBy`（`Person`・`Organization`） | 移行 |
-| `downloadLocation` | `software_downloadLocation`。`NONE`・`NOASSERTION` は省く（ロス：`spdx2-to-spdx3/no-assertion`） | 判断 |
-| `homepage` | `software_homePage`。`NONE`・`NOASSERTION` は省く（同上） | 移行（名前）／判断（キーワード） |
-| `filesAnalyzed` | なし（ロス：`spdx2-to-spdx3/files-analyzed`。`false` のときだけ発生） | 移行（削除） |
-| `packageVerificationCode` | `verifiedUsing` の `PackageVerificationCode`（`sha1`、除外ファイル） | 判断 |
-| `sourceInfo` | `software_sourceInfo` | 判断 |
-| `licenseConcluded` / `licenseDeclared` | `hasConcludedLicense` / `hasDeclaredLicense` 関係で `simplelicensing_LicenseExpression` 要素へ。`NOASSERTION`・`NONE` は `expandedlicensing_NoAssertionLicense`・`expandedlicensing_NoneLicense` | 判断 |
-| `licenseInfoFromFiles` | なし（ロス：`spdx2-to-spdx3/license-info-from-files`。annotate は付録の推奨する注釈の形） | 移行 |
-| `licenseComments` | なし（ロス：`spdx2-to-spdx3/license-comments`） | 判断 |
-| `copyrightText` | `software_copyrightText`（`NONE`・`NOASSERTION` もそのまま） | 判断 |
-| `summary`・`description`・`comment` | `summary`・`description`・`comment` | 判断 |
-| `attributionTexts` | `software_attributionText` | 判断 |
-| `primaryPackagePurpose` | `software_primaryPurpose`（下表） | 移行 |
-| `releaseDate`・`builtDate`・`validUntilDate` | `releaseTime`・`builtTime`・`validUntilTime` | 移行 |
-| `externalRefs` | 4章 | 移行 |
-| `annotations` | 7章 | 移行 |
-| `hasFiles`（2.2 以前） | `contains` 関係 | 判断 |
-| tag-value でパッケージの後に並ぶファイル | そのパッケージからの `contains` 関係（2.3 の 5.2.3「ファイルは直前のパッケージ情報に属するとみなす」） | 移行 |
+| `name` | `name` | Migration |
+| `versionInfo` | `software_packageVersion` | Migration |
+| `packageFileName` (plus `checksums`) | A `software_File` (the name is the file name, `verifiedUsing` is the checksum) and a `hasDistributionArtifact` relationship. | Migration |
+| `checksums` with no `packageFileName` | `verifiedUsing` of the package (a `Hash`) | Judgment |
+| `supplier` / `originator` | `suppliedBy` / `originatedBy` (a `Person` or an `Organization`) | Migration |
+| `downloadLocation` | `software_downloadLocation`. `NONE` and `NOASSERTION` are omitted (loss `spdx2-to-spdx3/no-assertion`). | Judgment |
+| `homepage` | `software_homePage`. `NONE` and `NOASSERTION` are omitted (the same loss). | Migration for the name, judgment for the keywords |
+| `filesAnalyzed` | None (loss `spdx2-to-spdx3/files-analyzed`. It occurs only when the value is `false`). | Migration (removed) |
+| `packageVerificationCode` | A `PackageVerificationCode` in `verifiedUsing` (`sha1`, and the excluded files) | Judgment |
+| `sourceInfo` | `software_sourceInfo` | Judgment |
+| `licenseConcluded` / `licenseDeclared` | A `hasConcludedLicense` or `hasDeclaredLicense` relationship to a `simplelicensing_LicenseExpression` element. `NOASSERTION` and `NONE` are `expandedlicensing_NoAssertionLicense` and `expandedlicensing_NoneLicense`. | Judgment |
+| `licenseInfoFromFiles` | None (loss `spdx2-to-spdx3/license-info-from-files`. annotate uses the annotation form the appendix recommends). | Migration |
+| `licenseComments` | None (loss `spdx2-to-spdx3/license-comments`) | Judgment |
+| `copyrightText` | `software_copyrightText` (`NONE` and `NOASSERTION` are kept as they are) | Judgment |
+| `summary`, `description`, and `comment` | `summary`, `description`, and `comment` | Judgment |
+| `attributionTexts` | `software_attributionText` | Judgment |
+| `primaryPackagePurpose` | `software_primaryPurpose` (the list below) | Migration |
+| `releaseDate`, `builtDate`, and `validUntilDate` | `releaseTime`, `builtTime`, and `validUntilTime` | Migration |
+| `externalRefs` | Section 4 | Migration |
+| `annotations` | Section 7 | Migration |
+| `hasFiles` (2.2 and earlier) | A `contains` relationship | Judgment |
+| A file that follows a package in tag-value | A `contains` relationship from that package (SPDX 2.3 section 5.2.3, "a file is considered to belong to the package information that precedes it") | Migration |
 
-`primaryPackagePurpose`：`APPLICATION`→`application`、`FRAMEWORK`→`framework`、`LIBRARY`→`library`、`CONTAINER`→`container`、`OPERATING-SYSTEM`（`OPERATING_SYSTEM` も読む）→`operatingSystem`、`DEVICE`→`device`、`FIRMWARE`→`firmware`、`SOURCE`→`source`、`ARCHIVE`→`archive`、`FILE`→`file`、`INSTALL`→`install`、`OTHER`→`other`。`OPERATING-SYSTEM` は 2.3 の本文（7.24）・2.3.1 の JSON Schema・tools-golang（Syft・Trivy が使う）の綴りで、書き出しはこれにする。2.3 の JSON Schema の `OPERATING_SYSTEM` も読み、同梱の 2.3 の Schema での検査はどちらも受け付ける（`docs/open-questions.md` B20）。
+`primaryPackagePurpose`. `APPLICATION` to `application`, `FRAMEWORK` to `framework`, `LIBRARY` to `library`, `CONTAINER` to `container`, `OPERATING-SYSTEM` (and `OPERATING_SYSTEM` is also read) to `operatingSystem`, `DEVICE` to `device`, `FIRMWARE` to `firmware`, `SOURCE` to `source`, `ARCHIVE` to `archive`, `FILE` to `file`, `INSTALL` to `install`, `OTHER` to `other`. `OPERATING-SYSTEM` is the spelling of the 2.3 prose (section 7.24), of the 2.3.1 JSON Schema, and of tools-golang (used by Syft and Trivy), and writing uses it. `OPERATING_SYSTEM` from the 2.3 JSON Schema is also read. A check against the shipped 2.3 schema accepts both (`docs/open-questions.md` B20).
 
-## 4. 外部参照
+## 4. External reference
 
-| SPDX 2.3 の `referenceType` | SPDX 3.0.1 | 根拠 |
+| SPDX 2.3 `referenceType` | SPDX 3.0.1 | Basis |
 | --- | --- | --- |
-| `purl`（1つだけ、コメント無し） | `software_packageUrl` | 移行 |
-| `purl`（それ以外） | `externalIdentifier`（`packageUrl`） | 移行 |
-| `cpe22Type`・`cpe23Type`・`swid` | `externalIdentifier`（`cpe22`・`cpe23`・`swid`） | 移行 |
-| `gitoid`・`swh` | `software_contentIdentifier`（`gitoid`・`swhid`） | 移行 |
-| `advisory`・`fix`・`url` | `externalRef`（`securityAdvisory`・`securityFix`・`securityOther`） | 移行（url）／判断 |
-| `maven-central`・`npm`・`nuget`・`bower` | `externalRef`（`mavenCentral`・`npm`・`nuget`・`bower`） | 判断 |
-| その他（`OTHER` 区分など） | `externalRef`（`other`、ロス：`spdx2-to-spdx3/external-ref-type`） | 判断 |
+| `purl` (exactly one, with no comment) | `software_packageUrl` | Migration |
+| `purl` (any other case) | `externalIdentifier` (`packageUrl`) | Migration |
+| `cpe22Type`, `cpe23Type`, and `swid` | `externalIdentifier` (`cpe22`, `cpe23`, and `swid`) | Migration |
+| `gitoid` and `swh` | `software_contentIdentifier` (`gitoid` and `swhid`) | Migration |
+| `advisory`, `fix`, and `url` | `externalRef` (`securityAdvisory`, `securityFix`, and `securityOther`) | Migration for url, and a judgment |
+| `maven-central`, `npm`, `nuget`, and `bower` | `externalRef` (`mavenCentral`, `npm`, `nuget`, and `bower`) | Judgment |
+| Anything else (the `OTHER` category, and similar) | `externalRef` (`other`, loss `spdx2-to-spdx3/external-ref-type`) | Judgment |
 
-`referenceLocator` は `locator`（外部識別子は `identifier`）、`comment` は `comment`。
+`referenceLocator` is `locator` (an external identifier uses `identifier`). `comment` is `comment`.
 
-## 5. ファイル・スニペット
+## 5. File and snippet
 
-| SPDX 2.3 | SPDX 3.0.1 | 根拠 |
+| SPDX 2.3 | SPDX 3.0.1 | Basis |
 | --- | --- | --- |
-| `fileName` | `name`、`software_fileKind` は `file` | 移行 |
-| `checksums` | `verifiedUsing` | 移行 |
-| `fileTypes` | 用途は `software_primaryPurpose`（2つ目以降は `software_additionalPurpose`）、内容は `contentType`（下表。複数あればロス：`spdx2-to-spdx3/file-content-type`） | 移行（表） |
-| `licenseConcluded` | `hasConcludedLicense` 関係 | 判断 |
-| `licenseInfoInFiles` | `hasDeclaredLicense` 関係（式を `AND` でつなぐ） | 判断 |
-| `fileContributors` | `originatedBy` の `Person` | 移行 |
-| `noticeText` | なし（ロス：`spdx2-to-spdx3/notice-text`） | 判断 |
-| `artifactOfs`・`fileDependencies` | なし（ロス：`spdx2-to-spdx3/deprecated-field`） | 判断 |
-| スニペット `snippetFromFile` | `software_snippetFromFile` と、ファイルからの `contains` 関係 | 移行 |
-| スニペット `ranges`（`offset`／`lineNumber`） | `software_byteRange`／`software_lineRange`（`PositiveIntegerRange`） | 移行 |
-| スニペット `licenseInfoInSnippets` | `hasDeclaredLicense` 関係 | 判断 |
+| `fileName` | `name`, and `software_fileKind` is `file` | Migration |
+| `checksums` | `verifiedUsing` | Migration |
+| `fileTypes` | Purpose is `software_primaryPurpose` (a second and later value is `software_additionalPurpose`). Content is `contentType` (the list below. More than one content type is the loss `spdx2-to-spdx3/file-content-type`). | Migration (the table) |
+| `licenseConcluded` | A `hasConcludedLicense` relationship | Judgment |
+| `licenseInfoInFiles` | A `hasDeclaredLicense` relationship (the expressions are joined with `AND`) | Judgment |
+| `fileContributors` | A `Person` in `originatedBy` | Migration |
+| `noticeText` | None (loss `spdx2-to-spdx3/notice-text`) | Judgment |
+| `artifactOfs` and `fileDependencies` | None (loss `spdx2-to-spdx3/deprecated-field`) | Judgment |
+| Snippet `snippetFromFile` | `software_snippetFromFile`, and a `contains` relationship from the file | Migration |
+| Snippet `ranges` (`offset` or `lineNumber`) | `software_byteRange` or `software_lineRange` (a `PositiveIntegerRange`) | Migration |
+| Snippet `licenseInfoInSnippets` | A `hasDeclaredLicense` relationship | Judgment |
 
-`fileTypes`：`ARCHIVE`→用途 `archive`、`BINARY`→内容 `application/octet-stream`、`SOURCE`→用途 `source`、`TEXT`→内容 `text/plain`、`APPLICATION`→用途 `application`、`AUDIO`→`audio/*`、`IMAGE`→`image/*`、`VIDEO`→`video/*`、`DOCUMENTATION`→用途 `documentation`、`SPDX`→内容 `text/spdx`、`OTHER`→用途 `other`。
+`fileTypes`. `ARCHIVE` to purpose `archive`, `BINARY` to content `application/octet-stream`, `SOURCE` to purpose `source`, `TEXT` to content `text/plain`, `APPLICATION` to purpose `application`, `AUDIO` to `audio/*`, `IMAGE` to `image/*`, `VIDEO` to `video/*`, `DOCUMENTATION` to purpose `documentation`, `SPDX` to content `text/spdx`, `OTHER` to purpose `other`.
 
-`checksums` の `algorithm`（7.10・8.4）→ `Hash` の `algorithm`（2026-12-03 に 0.1 の `crates/bomsmith-fmt-spdx2/src/maps.rs` の `HASHES` から追加。利用者の承認）：
+`algorithm` of `checksums` (sections 7.10 and 8.4) to `algorithm` of `Hash`. Added on 2026-12-03 from `HASHES` in 0.1 `crates/bomsmith-fmt-spdx2/src/maps.rs`, with the user's approval.
 
 | SPDX 2.3 | SPDX 3.0.1 | SPDX 2.3 | SPDX 3.0.1 |
 | --- | --- | --- | --- |
@@ -106,15 +106,15 @@
 | `MD5` | `md5` | `SHA512` | `sha512` |
 | `MD6` | `md6` | | |
 
-読み込みでは大文字と小文字を区別しない。SPDX 3 の `sha3_224`・`crystalsDilithium`・`crystalsKyber`・`falcon`・`other` は SPDX 2.3 に無い（3 → 2.3 ではそのチェックサムがロス）。
+On read, case is not distinguished. SPDX 3 `sha3_224`, `crystalsDilithium`, `crystalsKyber`, `falcon`, and `other` are not in SPDX 2.3. On 3 to 2.3, that checksum is a loss.
 
-## 6. 関係
+## 6. Relationship
 
-`spdxElementId` が `from`、`relatedSpdxElement` が `to`。下表で入れ替えが「Y」なら `from` と `to` を入れ替える。ライフサイクルの欄に値があれば `LifecycleScopedRelationship` の `scope` にする。関係の IRI は `<名前空間>#SPDXRef-Relationship-<from・種類・to のハッシュ16桁>`（判断）。`comment` はそのまま。
+`spdxElementId` is `from`, and `relatedSpdxElement` is `to`. When the Swap column is Y, `from` and `to` are swapped. When the Lifecycle column has a value, it becomes `scope` of a `LifecycleScopedRelationship`. A relationship IRI is `<namespace>#SPDXRef-Relationship-<16 hex digits of a hash of from, the type, and to>`. This is a judgment. `comment` is kept as it is.
 
-`relatedSpdxElement` が `NONE` なら `to` は `NoneElement`・`completeness` は `complete`、`NOASSERTION` なら `NoAssertionElement`・`noAssertion`（移行）。
+When `relatedSpdxElement` is `NONE`, `to` is `NoneElement` and `completeness` is `complete`. When it is `NOASSERTION`, `to` is `NoAssertionElement` and `completeness` is `noAssertion`. This is migration.
 
-| SPDX 2.3 | SPDX 3.0.1 | 入れ替え | ライフサイクル |
+| SPDX 2.3 | SPDX 3.0.1 | Swap | Lifecycle |
 | --- | --- | --- | --- |
 | AMENDS | amendedBy | Y | |
 | ANCESTOR_OF | ancestorOf | | |
@@ -162,96 +162,96 @@
 | TEST_TOOL_OF | usesTool | Y | test |
 | VARIANT_OF | hasVariant | Y | |
 
-`PATCH_APPLIED` は `PATCH_FOR` と同じ `patchedBy`（入れ替え）になり、SPDX 3 では区別できない（3 → 2.3 では `PATCH_FOR` に戻る）。そのため 2.3 → 3 で `PATCH_APPLIED` はロス（`spdx2-to-spdx3/relationship-type`。annotate では元の種類を注釈に残す）とする（2026-12-03 決定。利用者の承認）。
+`PATCH_APPLIED` becomes the same `patchedBy` (a swap) as `PATCH_FOR`, and SPDX 3 cannot tell them apart (3 to 2.3 returns `PATCH_FOR`). Therefore 2.3 to 3 treats `PATCH_APPLIED` as a loss (`spdx2-to-spdx3/relationship-type`. annotate keeps the original type in an annotation). Decided 2026-12-03, with the user's approval.
 
-付録の表で「various lifecycle scope」とある行は、スコープを付けない（判断）。DYNAMIC_LINK の「build, runtime」も同様に付けない（判断）。
+A row that the appendix marks "various lifecycle scope" gets no scope (judgment). DYNAMIC_LINK's "build, runtime" also gets no scope (judgment).
 
-## 7. 注釈・ライセンス
+## 7. Annotation and license
 
-| SPDX 2.3 | SPDX 3.0.1 | 根拠 |
+| SPDX 2.3 | SPDX 3.0.1 | Basis |
 | --- | --- | --- |
-| 要素の `annotations[]`、文書の `annotations[]` | `Annotation` 要素（`subject`＝要素、`statement`＝`comment`、`annotationType`＝`review`／`other`）。作成情報は注釈ごとに作り、`createdBy`＝`annotator`、`created`＝`annotationDate` | 移行 |
-| `revieweds[]`（非推奨） | `annotationType` が `review` の `Annotation`（`subject`＝文書） | 判断 |
-| `hasExtractedLicensingInfos[]` | `expandedlicensing_CustomLicense`（IRI `<名前空間>#LicenseRef-x`、`name`、`comment`、`simplelicensing_licenseText`、`expandedlicensing_seeAlso`）。式から使う `LicenseRef-x` は `simplelicensing_customIdToUri` で結ぶ | 移行（CustomLicense）／判断（結び方） |
-| ライセンス式 | 式ごとに1つの `simplelicensing_LicenseExpression`（IRI `<名前空間>#SPDXRef-LicenseExpression-<式のハッシュ16桁>`）。文字列はそのまま | 判断 |
+| An element's `annotations[]`, and the document's `annotations[]` | An `Annotation` element (`subject` is the element, `statement` is `comment`, `annotationType` is `review` or `other`). Creation information is made for each annotation. `createdBy` is `annotator`, and `created` is `annotationDate`. | Migration |
+| `revieweds[]` (deprecated) | An `Annotation` whose `annotationType` is `review` (`subject` is the document) | Judgment |
+| `hasExtractedLicensingInfos[]` | `expandedlicensing_CustomLicense` (IRI `<namespace>#LicenseRef-x`, `name`, `comment`, `simplelicensing_licenseText`, `expandedlicensing_seeAlso`). A `LicenseRef-x` used from an expression is joined by `simplelicensing_customIdToUri`. | Migration (CustomLicense) and judgment (how they are joined) |
+| A license expression | One `simplelicensing_LicenseExpression` per expression (IRI `<namespace>#SPDXRef-LicenseExpression-<16 hex digits of a hash of the expression>`). The string is kept as it is. | Judgment |
 
-## 8. SPDX 3.0.1 → SPDX 2.3
+## 8. SPDX 3.0.1 to SPDX 2.3
 
-上の対応を逆にたどる。加えて次を決める（すべて判断）。
+Follow the correspondence above in reverse. Also decide the following. All of them are judgments.
 
-- 1つの SPDX 2.3 文書に書く。名前空間は最初の `SpdxDocument` の IRI から `#…` を除いたもの（無ければ要素の IRI から推定し、それも無ければ `https://spdx.org/spdxdocs/bomsmith-<内容のハッシュ>`）。
-- 名前空間の外にある要素は `SPDXRef-` ＋ IRI のハッシュの識別子にする（ロス：`spdx3-to-spdx2/element-id`）。外部文書（`ExternalMap`）の名前空間の下の IRI は `DocumentRef-…:SPDXRef-…` で参照するが、この文書にパッケージ・ファイル・スニペットとして書く要素には使わない（複数の文書を1つにまとめたとき、`SPDXID` に `DocumentRef-` が付かないように）。
-- `externalDocumentRefs` は文書の `import`（`ExternalMap`）から作る。他の文書の名前空間は、`externalSpdxId` が `…/SPDXRef-DOCUMENT` ならその前、`<名前空間>#SPDXRef-…`・`<名前空間>/SPDXRef-…` ならその前、どちらでもなければ `locationHint`。`DocumentRef-` の名前は、その名前空間に対する `namespaceMap` の接頭辞があればそれ、無ければ名前空間のハッシュ。チェックサム（2.3 の 6.6 で必須）は文書の `ExternalMap` のもの、無ければ、その文書の要素の `ExternalMap` がすべて同じチェックサムを持つときにそれを使う（SPDX 2 から変換した文書は、文書のチェックサムを要素ごとの `ExternalMap` に写すため。判断）。SPDX 2 の識別子でない IRI（`urn:uuid:…`）の他の文書の要素は `DocumentRef-…:SPDXRef-<IRI のハッシュ>` で参照する（ロス：`spdx3-to-spdx2/element-id`）。
-- `documentDescribes` は文書の `rootElement`。それが `software_Sbom` などの集まりなら、その `rootElement`（Yocto の SPDX 3 と bomsmith の変換は文書の根を Sbom にし、Sbom の根をイメージや主題にする）。文書の根の Sbom は SPDX 2 の文書そのものとして扱い、要素のロスにしない（`software_sbomType` と、文書と違う Sbom の名前はプロパティのロス）。SPDX 2.3 に書けない根（Zephyr の SPDX 3 のビルドなど）は入れない（参照先の無い `documentDescribes` になるため）。
-- 根が無い（CycloneDX の `metadata.component` が無いなど）ときは、他の要素に含まれないパッケージとファイルをすべて `documentDescribes` にする（2.3 の 11.1。パッケージが2つ以上あれば `DESCRIBES` は必須）。tag-value では `documentDescribes` の代わりに `Relationship: SPDXRef-DOCUMENT DESCRIBES …` を書く。
-- 文書の `name` が無いときは、最初の根の名前（CycloneDX の `metadata.component` など）、それも無ければ名前空間の最後の部分（`urn:uuid:` の UUID など）にする（`DocumentName: NOASSERTION` を読めない tag-value の読み込み器があるため。spdx-tools 0.8.5）。
-- `dataLicense` は常に `CC0-1.0`（2.3 の 6.2）。SPDX 3 の `dataLicense` が他のもの（CycloneDX の `metadata.licenses` など）ならロス（`spdx3-to-spdx2/unsupported-property`）。
-- ライセンスの構造（ExpandedLicensing の `ConjunctiveLicenseSet`・`DisjunctiveLicenseSet`・`OrLaterOperator`・`WithAdditionOperator`）は1つの式にする（`AND`・`OR`・`+`・`WITH`。集合の要素は RDF では順序が無いので、書いた文字列の順に並べる。複合の要素は括弧で囲む）。式に書いた構造の要素と、License List の `ListedLicense`・`ListedLicenseException` の要素（本文は License List のもの）はロスにしない。`CustomLicense` は `LicenseRef-` の識別子で書き、`hasExtractedLicensingInfos` に定義を書く。`CustomLicenseAddition`（`AdditionRef-`）は 2.3 に無いので、それを含む構造はロス（`spdx3-to-spdx2/unsupported-property`）。`NONE`・`NOASSERTION` が集合の中にあるときも同じ（式の中に書けない）。
-- 式で使う `LicenseRef-` に定義（`CustomLicense`）が無いときは、`hasExtractedLicensingInfos` に `extractedText` が `NOASSERTION` の項目を加える（10.1 で定義は必須。本文は元のデータに無い）。
-- 外部参照の参照先（locator）が空のもの、空白を含むもの（URL の空白は `%20` にする）は書かずにロス（`spdx3-to-spdx2/unsupported-property`。7.21。CycloneDX の URL の無い外部参照から来る。空の参照先は tag-value の読み込み器を壊す：syft・Trivy が読めなかった）。
-- `downloadLocation`・`homepage` は URL（スキームのあるもの）・`NONE`・`NOASSERTION` だけを書く。それ以外はロス（`downloadLocation` は `NOASSERTION`）。
-- チェックサムの16進数は小文字にする（7.10）。SHA1 の無いファイルはファイルのまま書く（2.3 の 8.4 には合わない。open-questions B19）。
-- パッケージの `filesAnalyzed` は、ファイルを含まず（`contains` の終点にファイルが無い）、`packageVerificationCode` も無いときだけ `false` にする（2.3 の 7.8「false ならファイルを含まない」、7.9 の検証コードは false なら省く）。
-- tag-value では、どのパッケージにも含まれないファイルを最初のパッケージより前に、パッケージに含まれるファイルはそのパッケージの直後に書く（2.3 の 5.2.3。ファイルは直前のパッケージに属するとみなされるため。複数のパッケージに含まれるファイルは最初のパッケージの後に書き、他は関係で表す）。
-- SPDX 2.3 で書けるハッシュ（`checksums`）を1つも持たないファイル（ディレクトリ、内容識別子だけのファイルなど）は、パッケージとして書く。SPDX 2.3 はファイルにチェックサムを必須としているため。`primaryPackagePurpose` は `FILE`（ディレクトリなら `OTHER`）、`filesAnalyzed` は他のファイルを含まなければ `false`、`downloadLocation` は `NOASSERTION` とし、名前・ライセンス・著作権・コメントを写す。関係はそのまま残る（判断。ロス：`spdx3-to-spdx2/unsupported-element`）。
-- 端が SPDX 2.3 に書けない要素（ビルド、脆弱性、エージェントなど。パッケージ・ファイル・スニペット・この文書・`NONE`/`NOASSERTION` 以外の型を持つ要素）の関係は書かない（参照先の無い関係になるため。ロス：`spdx3-to-spdx2/unsupported-element`）。型の無い要素（他の文書の要素など）への関係は従来どおり書く。起点が書けない要素で、終点が複数ある関係（ビルドの `hasInput` など）は、終点ごとではなく関係ごとに1つのロスにする（詳細は終点の数）。
-- `NoAssertionElement`・`NoneElement` は SPDX 2.3 では `relatedSpdxElement` にしか書けない。これらが `spdxElementId` 側に来る関係（`X GENERATED_FROM NOASSERTION` を読んだ `NoAssertionElement generates X` など）は、逆向きの種類で書く。
-- `Person`・`Organization`・`Tool`・`SoftwareAgent` は要素にせず、`creators`・`supplier`・`originator` の文字列にする。
-- `hasDistributionArtifact` で結ばれたファイルが1つで、名前とハッシュしか持たないときは、`packageFileName` と `checksums` に戻す。
-- `software_packageUrl` は `externalRefs`（`PACKAGE-MANAGER`／`purl`）に戻す。
-- 対応の無い要素（脆弱性、VEX、ビルド、AI・データセット固有の情報など）とプロパティは、ロス（`spdx3-to-spdx2/unsupported-element`・`unsupported-property`）。annotate を選ぶと、文書または要素の注釈（`annotationType` は `OTHER`、注釈者は `Tool: bomsmith`）に書く。
-- SPDX 2.3 に無い関係の種類はロス（`spdx3-to-spdx2/relationship-type`）。annotate は `OTHER`＋コメント。
-- 複数の `to` を持つ関係は、`to` ごとの関係に分ける。
-- SPDX 2.3 で必須の項目が無いときは `NOASSERTION` を書く（`downloadLocation`、文書の `dataLicense` は `CC0-1.0`）。
+- Write one SPDX 2.3 document. The namespace is the IRI of the first `SpdxDocument` with `#…` removed. When there is no such IRI, infer the namespace from element IRIs. When that also fails, use `https://spdx.org/spdxdocs/bomsmith-<content hash>`.
+- An element outside the namespace gets the identifier `SPDXRef-` plus a hash of the IRI (loss: `spdx3-to-spdx2/element-id`). An IRI under the namespace of an external document (`ExternalMap`) is referenced as `DocumentRef-…:SPDXRef-…`. That form is not used for an element written in this document as a package, a file, or a snippet, so that when several documents are merged into one, `SPDXID` does not gain a `DocumentRef-` prefix.
+- `externalDocumentRefs` is built from the document's `import` (`ExternalMap`). The namespace of another document is the part before `externalSpdxId` when that value is `…/SPDXRef-DOCUMENT`, the part before `<namespace>#SPDXRef-…` or `<namespace>/SPDXRef-…` when the IRI has that shape, and otherwise `locationHint`. The `DocumentRef-` name is the `namespaceMap` prefix for that namespace when one exists, and otherwise a hash of the namespace. The checksum, required by 2.3 section 6.6, is the checksum on the document's `ExternalMap`. When that is absent, and every `ExternalMap` of the elements of that document carries the same checksum, use that checksum (a document converted from SPDX 2 copies the document checksum onto each element's `ExternalMap`. Judgment). An element of another document whose IRI is not an SPDX 2 identifier (`urn:uuid:…`) is referenced as `DocumentRef-…:SPDXRef-<hash of the IRI>` (loss: `spdx3-to-spdx2/element-id`).
+- `documentDescribes` is the document's `rootElement`. When that is a collection such as `software_Sbom`, use that collection's `rootElement` (Yocto's SPDX 3 and bomsmith's conversion make the document root an Sbom, and make the Sbom root the image or the subject). The Sbom that is the document root is treated as the SPDX 2 document itself and is not an element loss (`software_sbomType`, and an Sbom name that differs from the document, are property losses). A root that SPDX 2.3 cannot write (for example a build in Zephyr's SPDX 3) is left out, because it would make a `documentDescribes` with no referent.
+- When there is no root (for example CycloneDX has no `metadata.component`), every package and file that is not contained in another element becomes `documentDescribes` (2.3 section 11.1. When there are two or more packages, `DESCRIBES` is required). In tag-value, write `Relationship: SPDXRef-DOCUMENT DESCRIBES …` in place of `documentDescribes`.
+- When the document has no `name`, use the name of the first root (for example CycloneDX `metadata.component`). When that is also absent, use the last segment of the namespace (for example the UUID in `urn:uuid:`). Some tag-value readers cannot read `DocumentName: NOASSERTION` (spdx-tools 0.8.5).
+- `dataLicense` is always `CC0-1.0` (2.3 section 6.2). When the SPDX 3 `dataLicense` is something else (for example CycloneDX `metadata.licenses`), it is a loss (`spdx3-to-spdx2/unsupported-property`).
+- License structure (ExpandedLicensing `ConjunctiveLicenseSet`, `DisjunctiveLicenseSet`, `OrLaterOperator`, and `WithAdditionOperator`) becomes one expression (`AND`, `OR`, `+`, and `WITH`. Members of a set have no order in RDF, so they are sorted by the written string. A compound member is wrapped in parentheses). A structure element written into the expression, and a License List `ListedLicense` or `ListedLicenseException` element (the text is the License List text), are not losses. A `CustomLicense` is written with a `LicenseRef-` identifier, and the definition is written in `hasExtractedLicensingInfos`. `CustomLicenseAddition` (`AdditionRef-`) does not exist in 2.3, so a structure that contains one is a loss (`spdx3-to-spdx2/unsupported-property`). The same applies when `NONE` or `NOASSERTION` sits inside a set (they cannot be written inside an expression).
+- When a `LicenseRef-` used in an expression has no definition (`CustomLicense`), add a `hasExtractedLicensingInfos` entry whose `extractedText` is `NOASSERTION` (section 10.1 requires a definition. The text is not in the source data).
+- An external-reference locator that is empty, or that contains whitespace (a space in a URL becomes `%20`), is not written and is a loss (`spdx3-to-spdx2/unsupported-property`, section 7.21. These come from a CycloneDX external reference that has no URL. An empty locator breaks tag-value readers: Syft and Trivy could not read it).
+- `downloadLocation` and `homepage` write only a URL (one that has a scheme), `NONE`, or `NOASSERTION`. Anything else is a loss (`downloadLocation` is written as `NOASSERTION`).
+- Checksum hexadecimal is written in lowercase (section 7.10). A file with no SHA1 is still written as a file (this does not match 2.3 section 8.4. open-questions B19).
+- A package's `filesAnalyzed` is `false` only when the package contains no file (no file at the end of `contains`) and has no `packageVerificationCode` (2.3 section 7.8 says that false means the package contains no files, and section 7.9 omits the verification code when the value is false).
+- In tag-value, a file contained in no package is written before the first package, and a file contained in a package is written immediately after that package (2.3 section 5.2.3. A file is taken to belong to the package information that precedes it. A file contained in several packages is written after the first of those packages, and the others are expressed as relationships).
+- A file that has none of the hashes SPDX 2.3 can write in `checksums` (a directory, a file that has only a content identifier, and similar) is written as a package, because SPDX 2.3 requires a checksum on a file. `primaryPackagePurpose` is `FILE` (`OTHER` for a directory). `filesAnalyzed` is `false` when the package contains no other file. `downloadLocation` is `NOASSERTION`. The name, the license, the copyright, and the comment are copied. Relationships stay as they are (judgment. Loss: `spdx3-to-spdx2/unsupported-element`).
+- A relationship whose end is an element SPDX 2.3 cannot write (a build, a vulnerability, an agent, and similar: an element whose type is other than a package, a file, a snippet, this document, or `NONE`/`NOASSERTION`) is not written, because it would be a relationship with no referent (loss: `spdx3-to-spdx2/unsupported-element`). A relationship to an untyped element (an element of another document, and similar) is written as before. A relationship whose source cannot be written and that has several targets (for example a build's `hasInput`) is one loss per relationship, not one loss per target (the detail is the number of targets).
+- In SPDX 2.3, `NoAssertionElement` and `NoneElement` can be written only as `relatedSpdxElement`. A relationship that places one of them on the `spdxElementId` side (for example `NoAssertionElement generates X`, read from `X GENERATED_FROM NOASSERTION`) is written with the reversed type.
+- `Person`, `Organization`, `Tool`, and `SoftwareAgent` are not written as elements. They become `creators`, `supplier`, and `originator` strings.
+- When `hasDistributionArtifact` joins exactly one file, and that file has only a name and hashes, the file returns to `packageFileName` and `checksums`.
+- `software_packageUrl` returns to `externalRefs` (`PACKAGE-MANAGER` / `purl`).
+- An element with no correspondence (a vulnerability, VEX, a build, information specific to AI or to a dataset, and similar) and a property with no correspondence are losses (`spdx3-to-spdx2/unsupported-element` and `unsupported-property`). When annotate is chosen, they are written as an annotation on the document or on the element (`annotationType` is `OTHER`, and the annotator is `Tool: bomsmith`).
+- A relationship type that SPDX 2.3 does not have is a loss (`spdx3-to-spdx2/relationship-type`). annotate uses `OTHER` plus a comment.
+- A relationship with several `to` values is split into one relationship per `to`.
+- When a field that SPDX 2.3 requires is missing, write `NOASSERTION` (`downloadLocation`. The document `dataLicense` stays `CC0-1.0`).
 
-## 9. 未確定の点（レビューで決めること）
+## 9. Open points (to decide in review)
 
-1. `licenseInfoInFiles` を宣言ライセンスとして扱うか（現状：扱う）。
-2. ライセンス式を `simplelicensing_LicenseExpression` にするか、`expandedlicensing` の構造に展開するか（現状：前者）。
-3. 作成者の SoftwareAgent の補完（`Tool` のみのとき）の書き方。
-4. ~~型を持たない文書外の要素への関係の書き方~~ → 書かずにロス（open-questions B25 で決定、§10.1 の D10）。
+1. Whether to treat `licenseInfoInFiles` as a declared license (current choice: treat it as one).
+2. Whether a license expression becomes a `simplelicensing_LicenseExpression`, or is expanded into `expandedlicensing` structure (current choice: the former).
+3. How to write the SoftwareAgent that fills in a creator when the only creator is a `Tool`.
+4. ~~How to write a relationship to an untyped element outside the document.~~ Decided: do not write it. It is a loss (open-questions B25, section 10.1 D10).
 
-## 10. SPDX 3.0.1 → SPDX 2.3 の文書単位の対応と不変条件（草案）
+## 10. Document-level correspondence and invariants, SPDX 3.0.1 to SPDX 2.3 (draft)
 
-- 状態：**要レビュー**（B12 の一部）。Lean 形式化の P0 の作業 W1 として作った草案。
-- 位置づけ：§8 の箇条書きのうち文書単位の決定を、表（10.1）と不変条件（10.2）の形に整理したもの。§8 を置き換えない。両者が食い違ったときは食い違いとして直す（どちらかを黙って正にしない）。
-- 文書単位とは：書き出す SPDX 2.3 が1つの文書として成り立つための決定を指す。何を文書とするか、何を describes するか、どの識別子が参照できるか、書かないものをどう宣言するか。要素ごとのプロパティの対応（§3〜§7）は含めない。
-- 原典：SPDX 2.3 仕様（https://github.com/spdx/spdx-spec タグ `v2.3`、コミット `aadf3b0`）の 6 章（文書作成情報）、7.1・7.2・7.7〜7.9、8.1・8.2・8.4、9.1〜9.3、10.1、11.1。SPDX 3.0.1 の公式モデル（`spdx-model.ttl`）。
-- 実装：`crates/bomsmith-fmt-spdx2/src/from_hub.rs` の `build`。表の「実装」列は、2026-12-02 時点の実装（`e1cfdd8`）の該当箇所を示す。
+- Status: needs review (part of B12). A draft made as work item W1 of Lean formalization P0.
+- Place in the document. It reorganizes the document-level decisions among the bullets of section 8 into a table (10.1) and invariants (10.2). Section 8 stays in force beside this section. When the two disagree, record the disagreement and correct both. Taking one text as correct and leaving the other is not the correction.
+- Document-level means a decision required for the written SPDX 2.3 to hold as one document: what counts as the document, what it describes, which identifiers can be referenced, and how to declare what is not written. Per-element property correspondence (sections 3 to 7) is not included.
+- Sources. The SPDX 2.3 specification (https://github.com/spdx/spdx-spec tag `v2.3`, commit `aadf3b0`), chapter 6 (document creation information), 7.1, 7.2, 7.7 to 7.9, 8.1, 8.2, 8.4, 9.1 to 9.3, 10.1, and 11.1. The official SPDX 3.0.1 model (`spdx-model.ttl`).
+- Implementation. `build` in `crates/bomsmith-fmt-spdx2/src/from_hub.rs`. The Implementation column shows the matching place in the implementation as of 2026-12-02 (`e1cfdd8`).
 
-### 10.1 対応表
+### 10.1 Correspondence
 
-| # | 決めること | SPDX 3.0.1 から | SPDX 2.3 へ | 原典 | 根拠 | 実装 |
+| # | Decision | From SPDX 3.0.1 | To SPDX 2.3 | Source | Basis | Implementation |
 | --- | --- | --- | --- | --- | --- | --- |
-| D1 | 文書とみなすもの | IRI の順で最初の `SpdxDocument`。無ければ最初の `software_Sbom` が代役になる | `SPDXRef-DOCUMENT` の文書1つ | 6.3 | 判断 | `doc`、`stand_in` |
-| D2 | 名前空間 | 文書の IRI の `#`（または `/SPDXRef-` の前の `/`）まで。文書が無ければ、要素の IRI で最も多い同じ接頭辞。それも無ければ `https://spdx.org/spdxdocs/bomsmith-<要素の IRI のハッシュ>` | `documentNamespace` | 6.5 | 判断 | `ns_base` |
-| D3 | 文書名 | 文書の `name`、無ければ根の `name`（根が Sbom ならその根の `name`）、無ければ名前空間の最後の部分。代役の Sbom は自分の `name`、無ければ根の `name` | `name` | 6.4 | 判断 | `header.name` |
-| D4 | 作成時刻・作成者 | 文書（または代役）の `creationInfo` の `created`・`createdBy`・`createdUsing`。`created` が無ければ全 `CreationInfo` で最も早いもの、それも無ければ `1970-01-01T00:00:00Z`（読み込みで警告。例：`cdx/missing-timestamp`）。作成者が無ければ `Tool: bomsmith-<版>` | `creationInfo.created`・`creators` | 6.8・6.9 | 判断 | `header.creation_info` |
-| D5 | データライセンス | 常に `CC0-1.0`。他の `dataLicense` はロス（`unsupported-property`） | `dataLicense` | 6.2 | 移行 | `header.data_license` |
-| D6 | 他の文書 | 文書の `import`（`ExternalMap`）を名前空間ごとにまとめる。名前は `namespaceMap` の接頭辞、無ければ `DocumentRef-<名前空間のハッシュ>`。チェックサムは文書の `ExternalMap` のもの、無ければ要素の `ExternalMap` に共通の1つ | `externalDocumentRefs` | 6.6 | 移行＋判断 | `ext`、`prefixes` |
-| D7 | この文書に書く要素 | 型が `software_Package`（`ai_AIPackage`・`dataset_DatasetPackage` を含む）・`software_File`・`software_Snippet` の要素。SPDX 2.3 で書けるハッシュを持たないファイルは、目的 `FILE`（ディレクトリは `OTHER`）のパッケージとして書く | `packages`・`files`・`snippets` | 7・8・9 | 判断 | `written_here`、`file_as_package` |
-| D8 | 要素の識別子 | 名前空間の下の `SPDXRef-`・`LicenseRef-` はそのまま。他の文書の名前空間の下は `DocumentRef-x:SPDXRef-…`（D7 でこの文書に書く要素には使わない）。それ以外は `SPDXRef-<IRI のハッシュ>`（ロス `element-id`） | `SPDXID` と参照 | 7.2・8.2・9.1 | 判断 | `Builder::id` |
-| D9 | describes | 文書（または代役）の `rootElement`。根が `software_Sbom`・`Bom`・`Bundle`・`ElementCollection` なら、その `rootElement`。この文書に書かず `DocumentRef-` でもない根は除く。空になったら、`CONTAINS` されていないパッケージとファイルをすべて | `documentDescribes`（tag-value は `DESCRIBES` の関係） | 11.1 | 判断 | `root_ids`、`document_describes` |
-| D10 | 端が書けない関係 | 端が、型を持ち D7 に当たらない要素（ビルド、脆弱性、エージェントなど）か、型を持たず SPDX 2.3 で名指せない要素（`NONE`・`NOASSERTION`・他の文書の要素のどれでもないもの。B25）の関係は書かず、ロス（`unsupported-element`）にする。起点が書けず終点が2つ以上なら関係ごとに1件、それ以外は終点ごとに1件 | （書かない） | 11.1 | 判断 | `held`、`resolvable`、`dropped` |
-| D11 | 書けない要素 | D7、作成者の文字列、ライセンス式などのどれにも当たらない型の要素は、ロス（`unsupported-element`）にする。文書の根の Sbom と、`SpdxDocument` の無い入力で文書の代わりになる Sbom（D1）はロスにしない（代役は 2026-12-03 の利用者の決定。0.1 は代役をロスにしていた。`software_sbomType` と、文書と違う Sbom の名前はプロパティのロス） | （書かない。annotate なら注釈） | — | 判断（B21） | `mapped_types` |
+| D1 | What counts as the document | The first `SpdxDocument` in IRI order. When there is none, the first `software_Sbom` stands in for it. | One document, `SPDXRef-DOCUMENT` | 6.3 | Judgment | `doc`, `stand_in` |
+| D2 | Namespace | Up through `#` in the document IRI, or through the `/` that precedes `/SPDXRef-`. When there is no document, the shared prefix that is most common among element IRIs. When that is also absent, `https://spdx.org/spdxdocs/bomsmith-<hash of the element IRIs>`. | `documentNamespace` | 6.5 | Judgment | `ns_base` |
+| D3 | Document name | The document `name`. When it is absent, the root `name` (when the root is an Sbom, that Sbom's root `name`). When that is also absent, the last segment of the namespace. A stand-in Sbom uses its own `name`, or the root `name` when it has none. | `name` | 6.4 | Judgment | `header.name` |
+| D4 | Creation time and creators | `created`, `createdBy`, and `createdUsing` from the `creationInfo` of the document (or of the stand-in). When `created` is absent, the earliest `created` among every `CreationInfo`. When that is also absent, `1970-01-01T00:00:00Z` (a warning on read. Example: `cdx/missing-timestamp`). When there is no creator, `Tool: bomsmith-<version>`. | `creationInfo.created` and `creators` | 6.8 and 6.9 | Judgment | `header.creation_info` |
+| D5 | Data license | Always `CC0-1.0`. Any other `dataLicense` is a loss (`unsupported-property`). | `dataLicense` | 6.2 | Migration | `header.data_license` |
+| D6 | Other documents | Group the document `import` (`ExternalMap`) by namespace. The name is the `namespaceMap` prefix, or `DocumentRef-<hash of the namespace>` when there is no prefix. The checksum is the one on the document `ExternalMap`, or the one checksum shared by the element `ExternalMap` entries when the document has none. | `externalDocumentRefs` | 6.6 | Migration and judgment | `ext`, `prefixes` |
+| D7 | Elements written in this document | An element whose type is `software_Package` (including `ai_AIPackage` and `dataset_DatasetPackage`), `software_File`, or `software_Snippet`. A file that has no hash SPDX 2.3 can write is written as a package whose purpose is `FILE` (`OTHER` for a directory). | `packages`, `files`, and `snippets` | 7, 8, and 9 | Judgment | `written_here`, `file_as_package` |
+| D8 | Element identifier | `SPDXRef-` and `LicenseRef-` under the namespace stay as they are. An identifier under another document's namespace is `DocumentRef-x:SPDXRef-…` (not used for an element that D7 writes in this document). Anything else is `SPDXRef-<hash of the IRI>` (loss `element-id`). | `SPDXID` and references | 7.2, 8.2, and 9.1 | Judgment | `Builder::id` |
+| D9 | describes | `rootElement` of the document (or of the stand-in). When the root is `software_Sbom`, `Bom`, `Bundle`, or `ElementCollection`, use that object's `rootElement`. Drop a root that is not written in this document and is not a `DocumentRef-`. When the result is empty, use every package and file that is not the object of `CONTAINS`. | `documentDescribes` (tag-value is a `DESCRIBES` relationship) | 11.1 | Judgment | `root_ids`, `document_describes` |
+| D10 | A relationship whose end cannot be written | Do not write a relationship, and record a loss (`unsupported-element`), when an end is an element that has a type and does not match D7 (a build, a vulnerability, an agent, and similar), or an untyped element that SPDX 2.3 cannot name (one that is none of `NONE`, `NOASSERTION`, or an element of another document. B25). When the source cannot be written and there are two or more targets, record one loss per relationship. Otherwise record one loss per target. | (not written) | 11.1 | Judgment | `held`, `resolvable`, `dropped` |
+| D11 | An element that cannot be written | An element whose type matches none of D7, a creator string, or a license expression is a loss (`unsupported-element`). The Sbom that is the document root, and the Sbom that stands in for a missing `SpdxDocument` (D1), are not losses (the stand-in is the user's decision of 2026-12-03. 0.1 treated the stand-in as a loss. `software_sbomType`, and an Sbom name that differs from the document, are property losses). | (not written. annotate would write an annotation) | none | Judgment (B21) | `mapped_types` |
 
-### 10.2 不変条件
+### 10.2 Invariants
 
-書き出した SPDX 2.3 文書と、宣言したロスの一覧について、常に成り立つべき条件。Lean の P0 では I2・I3・I6 を証明し、残りは判定関数にして差分テスト（W7）で検査する。
+Conditions that the written SPDX 2.3 document and the declared list of losses should always meet. In Lean P0, I2, I3, and I6 are proofs, and the rest are predicates checked by a differential test (W7).
 
-| ID | 不変条件 | 関わる決定 | 原典 | 破れていた修正 | P0 での扱い |
+| ID | Invariant | Decisions involved | Source | Fix where it was broken | P0 treatment |
 | --- | --- | --- | --- | --- | --- |
-| I1 必須項目 | `spdxVersion`、`dataLicense`（`CC0-1.0`）、`SPDXID`（`SPDXRef-DOCUMENT`）、`name`（`NOASSERTION` でない）、`documentNamespace`、`creationInfo.created`、`creators`（1つ以上）がある | D1〜D5 | 6.1〜6.5・6.8・6.9 | `bca9ae2`（Sbom だけの入力で `created` が無かった） | 判定関数 |
-| I2 describes の閉包 | `documentDescribes` の各値は、この文書に書いた要素か、`externalDocumentRefs` で定義した `DocumentRef-x:…` | D7〜D9 | 11.1 | `acc79da`（書かない Sbom を指した）、`4a5f7d5`（書けない根） | 証明 |
-| I3 関係の端の閉包 | 各関係の `spdxElementId` は、書いた要素・`SPDXRef-DOCUMENT`・定義した `DocumentRef-x:…` のどれか。`relatedSpdxElement` はそれに加えて `NONE`・`NOASSERTION` でもよい | D6〜D8・D10 | 11.1 | `acc79da`（約2.4万の参照先の無い関係） | 証明 |
-| I4 参照名の定義 | 文書に現れる `DocumentRef-x`（ライセンス式の中を含む）はすべて `externalDocumentRefs` で定義し、各定義は名前空間とチェックサムを持つ。SPDX License List に無い `LicenseRef-` はすべて `hasExtractedLicensingInfos` で定義する | D6 | 6.6・10.1 | `531e4a4`（名前がハッシュに変わった） | 判定関数 |
-| I5 識別子の一意性 | パッケージ・ファイル・スニペットの `SPDXID` と、`hasExtractedLicensingInfos` の `licenseId` は、それぞれ文書の中で重複しない | D8 | 7.2・8.2・9.1・10.1 | `139aa44` | 判定関数 |
-| I6 ロスの完全性 | 入力の要素と、関係の端のうち、書かなかったものはすべてロスとして宣言している。粒度は D10 のとおり（起点が書けない関係は関係ごとに1件） | D10・D11 | spec §6（ロスのポリシー） | `acc79da`、`087d6ae`（終点ごとのロスで出力が 505MB に） | 証明 |
-| I7 要素の必須項目 | パッケージは `name`・`SPDXID`・`downloadLocation` を持ち、`filesAnalyzed` が `false` なら検証コードを持たない。ファイルは `fileName`・`SPDXID`・SHA1 のチェックサムを持つ。スニペットは `SPDXID`・`snippetFromFile`・範囲を持つ | D7 | 7.1・7.2・7.7〜7.9・8.1・8.2・8.4・9.1〜9.3 | `167175d`（チェックサムの無いファイル） | 判定関数。B19 が決まるまで、SHA1 以外のハッシュだけを持つファイルは例外 |
+| I1 Required fields | `spdxVersion`, `dataLicense` (`CC0-1.0`), `SPDXID` (`SPDXRef-DOCUMENT`), `name` (not `NOASSERTION`), `documentNamespace`, `creationInfo.created`, and `creators` (one or more) are present | D1 to D5 | 6.1 to 6.5, 6.8, and 6.9 | `bca9ae2` (an input that was only an Sbom had no `created`) | Predicate |
+| I2 Closure of describes | Each value of `documentDescribes` is an element written in this document, or a `DocumentRef-x:…` defined in `externalDocumentRefs` | D7 to D9 | 11.1 | `acc79da` (it pointed at an Sbom that is not written), `4a5f7d5` (a root that cannot be written) | Proof |
+| I3 Closure of relationship ends | For each relationship, `spdxElementId` is a written element, `SPDXRef-DOCUMENT`, or a defined `DocumentRef-x:…`. `relatedSpdxElement` may also be `NONE` or `NOASSERTION` | D6 to D8, and D10 | 11.1 | `acc79da` (about 24,000 relationships with no referent) | Proof |
+| I4 Defined reference names | Every `DocumentRef-x` that appears in the document, including inside a license expression, is defined in `externalDocumentRefs`, and each definition has a namespace and a checksum. Every `LicenseRef-` that is not on the SPDX License List is defined in `hasExtractedLicensingInfos` | D6 | 6.6 and 10.1 | `531e4a4` (a name had become a hash) | Predicate |
+| I5 Unique identifiers | The `SPDXID` values of packages, files, and snippets, and the `licenseId` values of `hasExtractedLicensingInfos`, do not repeat inside the document | D8 | 7.2, 8.2, 9.1, and 10.1 | `139aa44` | Predicate |
+| I6 Complete losses | Every input element that was not written, and every relationship end that was not written, is declared as a loss. The grain follows D10 (a relationship whose source cannot be written is one loss per relationship) | D10 and D11 | spec section 6 (the loss policy) | `acc79da` and `087d6ae` (one loss per target made the output 505 MB) | Proof |
+| I7 Required fields of an element | A package has `name`, `SPDXID`, and `downloadLocation`, and it has no verification code when `filesAnalyzed` is `false`. A file has `fileName`, `SPDXID`, and a SHA1 checksum. A snippet has `SPDXID`, `snippetFromFile`, and a range | D7 | 7.1, 7.2, 7.7 to 7.9, 8.1, 8.2, 8.4, and 9.1 to 9.3 | `167175d` (a file with no checksum) | Predicate. Until B19 is decided, a file whose only hashes are other than SHA1 is an exception |
 
-I4 は Doc の P0 案（DocumentRef のみ）を広げ、`LicenseRef-` の定義（10.1）も含めた。どちらも「使った名前は定義されている」という同じ形の条件のため。
+I4 widens the Doc P0 proposal, which covered only DocumentRef, to include definitions of `LicenseRef-` (section 10.1). Both are the same shape of condition: a name that is used is defined.
 
-### 10.3 現状の確認（2026-12-02）
+### 10.3 Check as of 2026-12-02
 
-- `tests/data` の入力 12 件（SPDX 2.2・3.0.1、CycloneDX、OpenVEX、CSAF。Yocto の2文書をまとめたものも）を SPDX 2.3 に変換し、I1〜I5・I7 を出力から検査した。違反は無かった。検査スクリプトは作業用で、リポジトリには入れていない（P0 の W7 で判定関数として作り直す）。
-- 違反を1つ見つけ、同じ日に直した（I3、B25）。型を持たない要素が文書の外にあり、`import` の `ExternalMap` も無い場合に起きる。そのような要素への関係は `SPDXRef-<IRI のハッシュ>` を参照先にして書かれるが、その識別子の要素は書かれない。ロス `element-id` は宣言されるので I6 は満たす。原因は D10 の「書ける端」の判定で、型の無い要素を書けるものとして扱っていること（`held` の `types.is_empty()`）。再現する入力と選んだ直し方は open-questions B25。直した後、同じ入力と `tests/data` の 12 件で I1〜I5・I7 の違反は無い。
+- The 12 inputs in `tests/data` (SPDX 2.2 and 3.0.1, CycloneDX, OpenVEX, and CSAF, including one input that merges two Yocto documents) were converted to SPDX 2.3, and I1 to I5 and I7 were checked on the output. There was no violation. The check script was working material and was not put in the repository (rebuild it as a predicate in P0 W7).
+- One violation was found and fixed on the same day (I3, B25). It happens when an untyped element is outside the document and `import` has no `ExternalMap` for it. A relationship to that element is written with the referent `SPDXRef-<hash of the IRI>`, but no element of that identifier is written. The loss `element-id` is declared, so I6 holds. The cause is the "end that can be written" test in D10, which treats an untyped element as writable (`types.is_empty()` in `held`). The input that reproduces it, and the fix that was chosen, are open-questions B25. After the fix, that input and the 12 files in `tests/data` have no violation of I1 to I5 or of I7.
