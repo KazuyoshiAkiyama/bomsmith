@@ -50,6 +50,10 @@ def withAdditionRules : List (PropRule Unit) :=
   [consumed N.subjectExtendableLicense "the license of the expression",
    consumed N.subjectAddition "the exception of the expression", creationRule]
 
+/-- A license expression of SPDX 2.3 names a license or an exception of the SPDX License List
+by its identifier only, so every other property of the node is a loss. -/
+def listedRules : List (PropRule Unit) := [creationRule]
+
 /-- Read the nodes the string of a license is made of. A `CustomLicense` is read
 with the definitions. -/
 def readLicense (c : Ctx) (t : Term) : M Unit := do
@@ -57,7 +61,7 @@ def readLicense (c : Ctx) (t : Term) : M Unit := do
     if let some n := c.node? r then
       if isA n [C.licenseExpression] then readOnce expressionRules c n ()
       else if isA n [N.listedLicense, N.listedLicenseException] then
-        unless ← visited? r do readNode ([] : List (PropRule Unit)) c (Site.of n) n () (all := true)
+        readOnce listedRules c n ()
       else if isA n [N.conjunctiveLicenseSet, N.disjunctiveLicenseSet] then readOnce setRules c n ()
       else if isA n [N.orLaterOperator] then readOnce orLaterRules c n ()
       else if isA n [N.withAdditionOperator] then readOnce withAdditionRules c n ()

@@ -399,7 +399,43 @@ class ListedLicense(Case):
                 o = convert(f"listed-ok-{i}", value)
                 self.assertEqual(o.code, 0, o.stderr)
                 self.assertEqual(o.doc()["packages"][0].get("licenseConcluded"), want)
-                self.assertEqual(o.losses(), [])
+                self.assertEqual(o.losses(), [("unsupported-property", iri, "name mkLicName")])
+
+    def test_properties_of_a_listed_license(self):
+        """SPDX 2.3 names a listed license or exception by its identifier only, so each other
+        value of the node is a loss at the node."""
+        mit, gpl = "https://spdx.org/licenses/MIT", "https://spdx.org/licenses/GPL-2.0-only"
+        exc = "https://spdx.org/licenses/Classpath-exception-2.0"
+        value = graph(creation("_:ci", NS + "SPDXRef-acme"),
+                      element("Organization", NS + "SPDXRef-acme", name="acme"),
+                      element("software_Package", NS + "SPDXRef-p1", name="p1", software_downloadLocation="NOASSERTION"),
+                      element("expandedlicensing_ListedLicense", mit, name="MIT License",
+                              expandedlicensing_isOsiApproved=True,
+                              expandedlicensing_seeAlso=["https://opensource.org/license/mit/", "mkSeeAlso"]),
+                      element("expandedlicensing_ListedLicense", gpl),
+                      element("expandedlicensing_ListedLicenseException", exc, name="mkExcName",
+                              comment="mkExcComment"),
+                      element("expandedlicensing_WithAdditionOperator", NS + "SPDXRef-with",
+                              expandedlicensing_subjectExtendableLicense=gpl,
+                              expandedlicensing_subjectAddition=exc),
+                      element("Relationship", NS + "SPDXRef-h1", **{"from": NS + "SPDXRef-p1"},
+                              relationshipType="hasConcludedLicense", to=[mit]),
+                      element("Relationship", NS + "SPDXRef-h2", **{"from": NS + "SPDXRef-p1"},
+                              relationshipType="hasDeclaredLicense", to=[NS + "SPDXRef-with"]),
+                      document(NS, NS + "SPDXRef-p1"))
+        o = convert("listed-properties", value)
+        self.assertEqual(o.code, 0, o.stderr)
+        p = o.doc()["packages"][0]
+        self.assertEqual((p["licenseConcluded"], p["licenseDeclared"]),
+                         ("MIT", "GPL-2.0-only WITH Classpath-exception-2.0"))
+        self.assertEqual(sorted(o.losses()), [
+            ("unsupported-property", exc, "comment mkExcComment"),
+            ("unsupported-property", exc, "name mkExcName"),
+            ("unsupported-property", mit, "expandedlicensing_isOsiApproved true"),
+            ("unsupported-property", mit, "expandedlicensing_seeAlso https://opensource.org/license/mit/"),
+            ("unsupported-property", mit, "expandedlicensing_seeAlso mkSeeAlso"),
+            ("unsupported-property", mit, "name MIT License"),
+        ])
 
     def test_other_iri(self):
         for i, iri in enumerate(["https://ex.org/lic/", "https://ex.org/lic/AND", NS + "SPDXRef-mylic",
