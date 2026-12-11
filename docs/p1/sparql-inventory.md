@@ -21,7 +21,7 @@
 | --- | --- |
 | Operators (number of occurrences) | BGP 69, Filter 50, Extend 35, Project 33, NOT EXISTS 29, Union 20, Join 4, EXISTS 4, Distinct 2. Before the rewrite in section 7: Filter 49, Join 5, Values 1. |
 | Built-in functions (number of queries that use them) | STR 18, ISLITERAL 6, REGEX 4, STRAFTER 3, IF 3, STRSTARTS 2, CONTAINS 1, IRI 1, STRDT 1, ISIRI 1 |
-| Operators, same count | `!` 16, `&&` 15, `IN` 6, `=` 4, `||` 4, `>` 2. `!=` and `NOT IN` were counted as `!` plus `=` or `IN`, to match spargebra's representation. |
+| Operators, same count | `!` 16, `&&` 15, `IN` 6, `=` 4, `\|\|` 4, `>` 2. `!=` and `NOT IN` were counted as `!` plus `=` or `IN`, to match spargebra's representation. |
 | Host functions, same count | `purl.valid` 2, `cpe.valid` 2, `hash.digits` 2, `hash.valid` 2, `license.valid` 1, `license.problem` 1, `license.within` 1, `semver.valid` 1, `set.contains` 1 (a reference to a pack set, `[host]` in `bsi/pack.toml`) |
 | Property paths, same count | sequence `/` 5, alternative `\|` 2, `$PATH` 1. There is no inverse, no closure (`*`, `+`, `?`), and no negation. |
 | Pre-binding, same count | `$this` 28, `$value` 5, `$PATH` 1, and parameters (`$purl`, `$cpe`, `$licenseExpression` twice, `$semver`, `$licensesWithin`) |
