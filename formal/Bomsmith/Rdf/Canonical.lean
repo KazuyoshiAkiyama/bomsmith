@@ -29,7 +29,8 @@ private def contentLabel (out : Std.HashMap String (List (String × Term))) :
     let pairs := (out.getD b []).map fun (p, o) => p ++ "\x1e" ++ encode (contentLabel out fuel) o
     hex16 (fnv1a64 ("\x1f".intercalate (pairs.toArray.qsort (· < ·)).toList))
 
-def canonical (g : Graph) : List Triple :=
+def canonical (graph : Graph) : List Triple :=
+  let g := sortedUnique graph
   let out := g.foldl (init := (∅ : Std.HashMap String (List (String × Term)))) fun m t =>
     match t.subject with
     | .bnode b => m.insert b ((t.predicate, t.object) :: m.getD b [])
