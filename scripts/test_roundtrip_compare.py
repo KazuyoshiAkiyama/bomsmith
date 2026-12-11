@@ -675,6 +675,23 @@ class FollowsFromAnElementTheWayBackCouldNotWrite(Same):
         self.assertEqual(sorted(map(canonical, r.places("back-loss"))),
                          sorted(map(canonical, [relationship, annotation])))
 
+    def test_the_document_is_always_compared(self):
+        info = {"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t-1", "Jane Doe"]}
+        kept = [rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p2", comment="why"),
+                rel("SPDXRef-p1", "DESCRIBED_BY", "SPDXRef-DOCUMENT"),
+                rel("SPDXRef-DOCUMENT", "OTHER", "SPDXRef-p1", comment="note")]
+        invented = rel("SPDXRef-DOCUMENT", "CONTAINS", "SPDXRef-p2", comment="INVENTED")
+        packages = [pkg(), pkg("SPDXRef-p2")]
+        d = doc(creationInfo=info, packages=packages, documentDescribes=["SPDXRef-p1"], relationships=kept)
+        e = doc(creationInfo=info, packages=packages, relationships=[invented])
+        a = report_a(loss_a(doc_field("creationInfo/creators"), "spdx2-to-spdx3/actor"))
+        b = report_b([loss_b(node("SPDXRef-DOCUMENT"), self.unsupported)])
+        lost = [where("relationship", spdxElementId=x, relationshipType=t, relatedSpdxElement=y)
+                for x, t, y in [("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p2"), ("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1"),
+                                ("SPDXRef-DOCUMENT", "OTHER", "SPDXRef-p1"), ("SPDXRef-DOCUMENT", "CONTAINS", "SPDXRef-p2")]]
+        self.assertDiffers(d, e, lost, a=a, b=b)
+        self.assertEqualDocs(d, copy.deepcopy(d), a=a, b=b)
+
     files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]
     snippet = {"SPDXID": "SPDXRef-s1", "snippetFromFile": "SPDXRef-f1", "licenseInfoInSnippets": ["MIT"],
                "ranges": [{"startPointer": {"reference": "SPDXRef-f1", "offset": 1},
