@@ -1,6 +1,3 @@
-//! Development tasks. `gen-lean` writes the Lean definitions of the SPDX 3
-//! model from `spec-sources/spdx-model.ttl`.
-
 mod difftest;
 mod genlean;
 mod sparqlfeat;

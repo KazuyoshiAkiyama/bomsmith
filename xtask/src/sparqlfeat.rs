@@ -1,7 +1,3 @@
-//! `sparql-features`: the SPARQL features each rule-pack query uses, parsed
-//! with spargebra. `scripts/sparql_inventory.py --compare` checks the result
-//! against the same inventory made with rdflib (P1 stage 2, item I1).
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,7 +11,6 @@ use spargebra::{Query, SparqlParser};
 
 const SH: &str = "http://www.w3.org/ns/shacl#";
 const PATH_PLACEHOLDER: &str = "<urn:bomsmith:inventory:PATH>";
-/// Operators counted exactly; the others are reported as present or absent.
 const COUNTED: [&str; 11] = [
     "union",
     "exists",

@@ -1,12 +1,3 @@
-//! Lean definitions of the SPDX 3.0.1 model (task W2).
-//!
-//! Reads `spec-sources/spdx-model.ttl` and writes
-//! `formal/Bomsmith/Generated/Model.lean`: the classes of the Core, Software
-//! and SimpleLicensing profiles with their parents, node kinds and SHACL
-//! property shapes, and the vocabularies they use. A construct the generator
-//! does not know (a SHACL key, a form of `sh:not`, a parent outside the
-//! profiles) is an error, not something skipped.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -30,7 +21,6 @@ const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
 const OWL: &str = "http://www.w3.org/2002/07/owl#";
 const SH: &str = "http://www.w3.org/ns/shacl#";
 
-/// A node or a literal, as text: IRIs bare, blank nodes as `_:id`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Node {
     Iri(String),
@@ -54,7 +44,6 @@ impl Node {
 }
 
 struct Graph {
-    /// subject → predicate → objects, in document order.
     edges: BTreeMap<Node, BTreeMap<String, Vec<Node>>>,
 }
 
@@ -111,7 +100,6 @@ impl Graph {
             .collect()
     }
 
-    /// The members of an RDF list.
     fn list(&self, head: &Node) -> Result<Vec<Node>, String> {
         let mut out = Vec::new();
         let mut cur = head.clone();
@@ -375,7 +363,6 @@ pub fn run() -> Result<(), String> {
         members.insert(viri.as_str(), ms);
     }
 
-    // Properties of the in-scope profiles: (IRI, object property?, range).
     let mut properties: Vec<(String, bool, String)> = Vec::new();
     for (ty, object) in [
         (format!("{OWL}ObjectProperty"), true),

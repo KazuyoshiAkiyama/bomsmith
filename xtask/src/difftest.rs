@@ -1,13 +1,3 @@
-//! The differential test of the document-level projection (task W7).
-//!
-//! For each SPDX 3 input, bomsmith 0.1 (frozen) writes the graph as
-//! N-Triples and the SPDX 2.3 document; the Lean oracle projects the same
-//! N-Triples. The document-level summaries are compared, and the invariants
-//! I1, I4, I5 and I7 are checked on 0.1's SPDX 2.3 output.
-//!
-//! `BOMSMITH_01` names the 0.1 binary; the oracle is
-//! `formal/.lake/build/bin/oracle` (`lake build oracle`).
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,7 +6,6 @@ use std::process::Command;
 use regex::Regex;
 use serde_json::Value;
 
-/// One side's document-level summary, ids normalized.
 #[derive(Debug, PartialEq, Eq)]
 struct Summary {
     namespace: String,
@@ -46,7 +35,6 @@ struct Norm {
 impl Norm {
     fn new() -> Result<Norm, String> {
         Ok(Norm {
-            // Identifiers made from hashes differ between the two sides.
             hashed: Regex::new(r"(SPDXRef|DocumentRef|LicenseRef|bomsmith)-[0-9a-f]{6,}\b")
                 .map_err(|e| e.to_string())?,
         })
@@ -150,7 +138,6 @@ fn old_summary(d: &Value, n: &Norm) -> Summary {
     }
 }
 
-/// I1, I4, I5 and I7 on 0.1's SPDX 2.3 output; the violations found.
 fn checks(d: &Value) -> Vec<String> {
     let mut v = Vec::new();
     for k in [
