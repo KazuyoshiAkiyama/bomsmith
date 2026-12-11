@@ -1,89 +1,89 @@
-# コンテナイメージの SBOM（syft・trivy・bom・tern）の特徴と問題点
+# Features and problems of container-image SBOMs (syft, trivy, bom, and tern)
 
-コンテナイメージから SBOM を作る4つのツールは、同じイメージでも中身がまったく違う。syft と trivy はパッケージを詳しく並べ（syft はファイルと CPE まで）、bom（Kubernetes の sigs.k8s.io/bom）はイメージとレイヤーしか書かず、tern は OS のパッケージだけで purl が無い。「不明」を `NONE`（ライセンスが無い）と書く癖や、ツールの推定を「結論」の欄に入れる癖もある。
+The four tools that build an SBOM from a container image produce completely different contents, even for the same image. syft and trivy list packages in detail, and syft goes as far as files and CPEs. bom (Kubernetes `sigs.k8s.io/bom`) writes only the image and its layers. tern writes only OS packages, and those have no purl. They also write "unknown" as `NONE` (no license), and they put a tool's estimate in the concluded license.
 
-この文書は、問題を**認識しておくための記録**である。bomsmith では直さない。データは bom-shelter（Chainguard、2023-06-01 更新）のもので、**2022〜2023年ごろの各ツールの出力**である。今の版では直っている点もありうる。調べた日は 2026-10-24。
+This document records the problems so they stay visible. bomsmith does not fix them. The data is from bom-shelter (Chainguard, updated 2023-06-01), and it is each tool's output from around 2022 to 2023. Some of these points may have been fixed in a tool release after that output. The survey date is 2026-10-24.
 
-## 1. 調べたデータ
+## 1. Data surveyed
 
-- bom-shelter の `in-the-lab/spdx-popular-containers`：人気のコンテナ約1,000個から、4つのツールで作った SPDX 3,397件（4.3GB）。bomsmith の異常終了の試験は全件で行った（`docs/notes/public-sboms.md`）。
-- 中身の比較は、同じイメージ（airbyte・amazon の lambda・SAM・bitnami の nginx・redis・postgresql など）について、ツールごとに8件ずつ選んで集計した。
+- bom-shelter's `in-the-lab/spdx-popular-containers` holds 3,397 SPDX documents (4.3 GB), built by the four tools from about 1,000 popular containers. bomsmith's abnormal-exit test was run on every document (`docs/notes/public-sboms.md`).
+- For the content comparison, 8 documents per tool were picked for the same images (airbyte, Amazon's lambda, SAM, and Bitnami's nginx, redis, and postgresql, among others) and totaled.
 
-| ツール | 件数（全体） | SPDX | 8件の合計（パッケージ ／ ファイル ／ 関係） |
+| Tool | Count (whole set) | SPDX | Total for the 8 documents (packages, files, relationships) |
 | --- | ---: | --- | --- |
-| syft | 1,033 | 2.3 | 4,107 ／ 139,938 ／ 143,064 |
-| trivy | 1,061 | 2.2 | 4,028 ／ 2,527 ／ 4,058 |
-| bom | 1,070 | 2.3 | 72 ／ 0 ／ 68 |
-| tern | 233 | 2.2 | 1,293 ／ 0 ／ 1,517 |
+| syft | 1,033 | 2.3 | 4,107, 139,938, 143,064 |
+| trivy | 1,061 | 2.2 | 4,028, 2,527, 4,058 |
+| bom | 1,070 | 2.3 | 72, 0, 68 |
+| tern | 233 | 2.2 | 1,293, 0, 1,517 |
 
-## 2. ツールごとの特徴と問題点
+## 2. Features and problems by tool
 
-### 2.1 syft（Anchore）
+### 2.1 syft (Anchore)
 
-- **良い点**：
-  - ほぼすべてのパッケージに purl（npm・rpm・maven・pypi・golang など）と版がある。
-  - rpm の purl には `distro` の修飾子がある。
-  - イメージのファイル（8件で約14万）を `CONTAINS` で持つ。
-  - パッケージをどこで見つけたかを `sourceInfo` に書く（`acquired package info from installed java archive: …`）。
-- **問題点**：
-  - **CPE が多すぎる**：1パッケージあたり平均 9.3 個の CPE がある。名前から機械的に作った候補（`cpe:2.3:a:aggs-matrix-stats-client:aggs-matrix-stats-client:…` など）で、誤検知の元になる。
-  - **ライセンスの「結論」**：見つけたライセンスを `licenseConcluded` と `licenseDeclared` の両方に同じ値で入れる（1,941 件）。結論は人が下すものなので、ツールの推定が結論として扱われる。
-  - **不明を `NONE` と書く**：699 件のパッケージで、ライセンスを `NONE`（ライセンスが無い）としている。不明なら `NOASSERTION` が正しい。
-  - **ハッシュが少ない**：`checksums` があるのは 462 件（11%）。
-  - **供給者が無い**：`supplier` は無く、`originator` を 3,112 件に書く。
-  - テンプレートが残った purl（`pkg:npm/<%=%20sanitizedAppName%20%>@1.0.0`）が全体で2件あった。
-  - **SPDX 2.3 の規則に合わない値**（spdx-tools が誤りとするもの）：ファイル名が `/etc/DIR_COLORS` のような絶対パス（8.1 はパッケージの根からの相対パス）。npm のパッケージの `downloadLocation` が `chalk/ansi-regex` のような GitHub の短縮形で、URL ではない（7.7）。
+- **Strengths:**
+  - Almost every package has a purl (npm, rpm, maven, pypi, golang, and others) and a version.
+  - An rpm purl has a `distro` qualifier.
+  - The image's files (about 140,000 across the 8 documents) are held with `CONTAINS`.
+  - Where a package was found is written in `sourceInfo` (`acquired package info from installed java archive: …`).
+- **Problems:**
+  - **Too many CPEs.** A package has 9.3 CPEs on average. They are candidates built mechanically from the name (such as `cpe:2.3:a:aggs-matrix-stats-client:aggs-matrix-stats-client:…`), and they are a source of false positives.
+  - **Concluded license.** A license that was found is written as the same value in both `licenseConcluded` and `licenseDeclared` (1,941). A person is the one who concludes a license, so the tool's estimate is treated as that conclusion.
+  - **Unknown written as `NONE`.** For 699 packages the license is `NONE` (no license). Unknown should be `NOASSERTION`.
+  - **Few hashes.** 462 (11%) have `checksums`.
+  - **No supplier.** There is no `supplier`, and `originator` is written on 3,112.
+  - A purl that still contains a template (`pkg:npm/<%=%20sanitizedAppName%20%>@1.0.0`) occurred twice in the whole set.
+  - **Values that do not follow the SPDX 2.3 rules** (spdx-tools treats them as errors). A file name is an absolute path such as `/etc/DIR_COLORS` (section 8.1 requires a path relative to the package root). An npm package's `downloadLocation` is a GitHub short form such as `chalk/ansi-regex`, not a URL (section 7.7).
 
-### 2.2 trivy（Aqua Security）
+### 2.2 trivy (Aqua Security)
 
-- **良い点**：ほぼすべてのパッケージに purl と版がある。レイヤーの情報を `attributionTexts` に書く。
-- **問題点**：
-  - **関係の種類の誤り**：文書の関係が `DESCRIBE`（正しくは `DESCRIBES`）。SPDX 2.2 に無い種類なので、厳しく検証するツールでは読めない（bomsmith は入力の誤りとして変換を拒否する。1,061 件すべて）。
-  - **ハッシュが無い**：パッケージに `checksums` が無い。
-  - **ライセンスの「結論」と `NONE`**：syft と同じく、推定を結論に入れ（3,295 件）、不明を `NONE` と書く（697 件）。
-  - **CPE が無い**：照合は purl だけになる。
-  - **供給者が無い**。
+- **Strengths.** Almost every package has a purl and a version. Layer information is written in `attributionTexts`.
+- **Problems:**
+  - **Wrong relationship type.** The document relationship is `DESCRIBE` (the correct type is `DESCRIBES`). SPDX 2.2 has no such type, so a tool that validates strictly cannot read the document. bomsmith refuses the conversion as an input error, for all 1,061 documents.
+  - **No hashes.** Packages have no `checksums`.
+  - **Concluded license and `NONE`.** As with syft, the estimate is stored as the concluded license (3,295), and unknown is written as `NONE` (697).
+  - **No CPE.** Matching can use only the purl.
+  - **No supplier.**
 
-### 2.3 bom（sigs.k8s.io/bom）
+### 2.3 bom (`sigs.k8s.io/bom`)
 
-- **良い点**：イメージとレイヤーの purl（`pkg:oci/…@sha256:…`）とダイジェストがあり、イメージの同一性ははっきりしている。
-- **問題点**：
-  - **中のパッケージが無い**：8件で 72 パッケージ（イメージとそのレイヤー）しかなく、OS やアプリのパッケージは書かれていない。
-  - **イメージの版が空**：`versionInfo` が空文字列。
-  - **`filesAnalyzed: false` なのに検証コードがある**：値が空の `packageVerificationCode` を書く。2.3 の 7.9 では `filesAnalyzed` が `false` なら省くべきもので、spdx-tools はこの文書を誤りとする（調べた bom の出力 8 件のすべて）。
-  - **ライセンス・供給者が無い**。
-- **影響**：脆弱性スキャナに渡しても、照合する部品がほぼ無い。イメージを指し示すための SBOM と考えたほうがよい。
+- **Strengths.** The image and layer purls (`pkg:oci/…@sha256:…`) and the digests are present, so the identity of the image is clear.
+- **Problems:**
+  - **No packages inside.** The 8 documents contain only 72 packages, the image and its layers. OS packages and application packages are not written.
+  - **Empty image version.** `versionInfo` is an empty string.
+  - **A verification code despite `filesAnalyzed: false`.** It writes a `packageVerificationCode` whose value is empty. SPDX 2.3 section 7.9 says this should be omitted when `filesAnalyzed` is `false`, and spdx-tools treats the document as an error (all 8 bom outputs that were surveyed).
+  - **No license and no supplier.**
+- **Effect.** Passed to a vulnerability scanner, there is almost no component to match. It is better read as an SBOM whose job is to point at the image.
 
-### 2.4 tern（VMware）
+### 2.4 tern (VMware)
 
-- **良い点**：OS のパッケージ（Debian の dpkg など）の版がある。著作権表示（`copyright` ファイルの中身）を `copyrightText` に入れる。
-- **問題点**：
-  - **purl・CPE が無い**：照合できる識別子が無い。
-  - **ライセンス**：宣言ライセンスがあるのは 308 件（24%）で、946 件は `NONE`。`Vim and MIT` のような小文字の演算子の式がある（SPDX 2.3 では演算子は大文字であるべき）。
-  - **アプリのパッケージが無い**：OS のパッケージだけ。
-  - **ハッシュが無い**（31 件だけ）。
+- **Strengths.** OS packages (Debian dpkg, and others) have versions. The copyright notice (the contents of the `copyright` file) is put in `copyrightText`.
+- **Problems:**
+  - **No purl and no CPE.** There is no identifier that can be matched.
+  - **License.** A declared license is present on 308 (24%), and 946 are `NONE`. Some expressions use a lowercase operator, such as `Vim and MIT` (in SPDX 2.3 the operator should be uppercase).
+  - **No application packages.** OS packages only.
+  - **No hashes.** Only 31 have one.
 
-## 3. スキャナ・SCA に入れるときに問題になりそうな点
+## 3. Likely problems in a scanner or an SCA
 
-| 項目 | syft | trivy | bom | tern |
+| Item | syft | trivy | bom | tern |
 | --- | --- | --- | --- | --- |
-| 部品の識別 | purl ＋ 多数の CPE（誤検知の元） | purl | イメージだけ | 識別子無し |
-| 読み込み | 問題なし | `DESCRIBE` で厳しい検証に落ちる | 問題なし | 問題なし |
-| ライセンス | 推定が「結論」、不明が `NONE` | 同左 | 無し | 24%、`NONE` が多い |
-| ハッシュ | 11% | 無し | イメージのダイジェスト | ほぼ無し |
-| 供給者 | 無し（originator はある） | 無し | 無し | 無し |
+| Component identity | purl, plus many CPEs (a source of false positives) | purl | the image only | no identifier |
+| Reading | no problem | fails a strict check on `DESCRIBE` | no problem | no problem |
+| License | the estimate is the concluded license, and unknown is `NONE` | same as syft | none | 24%, and `NONE` is common |
+| Hash | 11% | none | the image digest | almost none |
+| Supplier | none (`originator` is present) | none | none | none |
 
-- **ツールで結果が変わる**：同じイメージでも、部品の数が syft・trivy で数千、tern で数百、bom で数個と大きく違う。どのツールの SBOM かを確かめずに比べると、結論を誤る。
-- **`NONE` と `NOASSERTION`**：`NONE` を「ライセンスが無い」と読む SCA では、不明なパッケージが「ライセンス無し（＝利用不可）」と判定されうる。
+- **The result depends on the tool.** Even for the same image, the component count is thousands for syft and trivy, hundreds for tern, and a few for bom. A comparison that does not check which tool produced the SBOM reaches the wrong conclusion.
+- **`NONE` and `NOASSERTION`.** An SCA that reads `NONE` as "no license" can judge an unknown package to be unlicensed, and therefore not permitted for use.
 
-## 4. bomsmith での結果
+## 4. Results in bomsmith
 
-- 全 3,397 件で異常終了は無く、最長は validate 8.4 秒、変換 15 秒。
-- trivy の 1,061 件は `DESCRIBE` のため変換を拒否する（入力の誤り）。
-- tern の小文字の演算子は、以前はライセンス式の誤りとしていたが、SPDX 3 の規則に合わせて直した。今は SPDX 2.3 の警告 `spdx2/license-expression`（`docs/notes/linux-kernel-sbom.md` の 5 節と同じ修正）。
-- 既存ツールとの突き合わせ（`docs/testing.md`）の後、SPDX 2.3 の JSON Schema では表せない規則を警告にした：syft の絶対パスのファイル名（`spdx2/file-name`）と URL でない `downloadLocation`（`spdx2/download-location`）、bom の `filesAnalyzed: false` と検証コード（`spdx2/files-analyzed`）。
-- 直さないもの：CPE の候補の整理、`NONE` の `NOASSERTION` への読み替え、`DESCRIBE` の読み替え。
+- None of the 3,397 documents had an abnormal exit. The longest validate was 8.4 seconds, and the longest convert was 15 seconds.
+- The 1,061 trivy documents are refused conversion because of `DESCRIBE` (an input error).
+- A lowercase operator from tern used to be treated as a license-expression error. That was fixed to follow the SPDX 3 rule. It is now the SPDX 2.3 warning `spdx2/license-expression` (the same fix as section 5 of `docs/notes/linux-kernel-sbom.md`).
+- After the comparison with existing tools (`docs/testing.md`), rules that the SPDX 2.3 JSON Schema cannot express were made into warnings. Those are syft's absolute-path file names (`spdx2/file-name`), a `downloadLocation` that is not a URL (`spdx2/download-location`), and bom's `filesAnalyzed: false` together with a verification code (`spdx2/files-analyzed`).
+- Not fixed: cleaning up the CPE candidates, reading `NONE` as `NOASSERTION`, and reading `DESCRIBE` as `DESCRIBES`.
 
-## 出典
+## Sources
 
-- [chainguard-dev/bom-shelter](https://github.com/chainguard-dev/bom-shelter)（`in-the-lab/spdx-popular-containers`）
+- [chainguard-dev/bom-shelter](https://github.com/chainguard-dev/bom-shelter) (`in-the-lab/spdx-popular-containers`)
