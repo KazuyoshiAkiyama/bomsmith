@@ -142,13 +142,13 @@ def fileRules : List (PropRule File) :=
    textsRule P.attributionText "attributionTexts" fun f v => { f with attributionTexts := v },
    contributorRule, fileKindRule, creationRule]
 
-def rangeChildRules : List (PropRule HashAcc) :=
-  [{ predicate := P.beginIntegerRange, target := "ranges/startPointer",
-     apply := fun c site _ vs a => do
-       return ((← one c site P.beginIntegerRange (← literals c site P.beginIntegerRange vs)).map (·.text), a.2) },
-   { predicate := P.endIntegerRange, target := "ranges/endPointer",
-     apply := fun c site _ vs a => do
-       return (a.1, (← one c site P.endIntegerRange (← literals c site P.endIntegerRange vs)).map (·.text)) }]
+/-- The losses of the two numbers of a range: each value that is not a literal, and each literal
+other than the smallest, which `rangeOf` reads. -/
+def rangeChildRules : List (PropRule Unit) :=
+  [(P.beginIntegerRange, "ranges/startPointer"), (P.endIntegerRange, "ranges/endPointer")].map
+    fun (p, target) =>
+      { predicate := p, target,
+        apply := fun c site _ vs a => do let _ ← one c site p (← literals c site p vs); pure a }
 
 /-- One range of a snippet: both pointers hold `offset` (byte range) or
 `lineNumber` (line range) and the identifier of the file. -/
@@ -158,14 +158,14 @@ def rangeRule (p : String) (bytes : Bool) : PropRule Snippet :=
       let mut a := a
       let file := (n.first? P.snippetFromFile).bind c.ids.get?
       for v in vs do
-        let (b, e) ← readChild rangeChildRules c site p v ((none, none) : HashAcc)
-        match b.bind String.toNat?, e.bind String.toNat? with
-        | some b, some e =>
+        readChild rangeChildRules c site p v ()
+        match rangeOf c.byKey v with
+        | some (b, e) =>
           let ptr (k : Nat) : Pointer :=
             { reference := file, offset := if bytes then some k else none,
               lineNumber := if bytes then none else some k }
           a := { a with ranges := a.ranges ++ [{ startPointer := ptr b, endPointer := ptr e }] }
-        | _, _ => propLoss c site p v
+        | none => propLoss c site p v
       return a }
 
 def snippetRules : List (PropRule Snippet) :=

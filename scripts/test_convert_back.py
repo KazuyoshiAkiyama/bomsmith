@@ -702,6 +702,35 @@ class IdentifierCollision(Case):
         self.assertIn(("element-id", other, made), o.losses())
 
 
+class RangeNumber(Case):
+    """D7 and contract R13: a snippet is written only with a range that the rule can write. A number
+    of a range that is not a literal is `unsupported-property` at the snippet, and a snippet with no
+    other range is not written, with the losses of a snippet with no range."""
+
+    def snippet(self, begin):
+        f = element("software_File", NS + "SPDXRef-f", name="f",
+                    verifiedUsing=[{"type": "Hash", "algorithm": "sha1", "hashValue": "ab" * 20}])
+        s = element("software_Snippet", NS + "SPDXRef-s", software_snippetFromFile=NS + "SPDXRef-f",
+                    software_byteRange=[{"type": "PositiveIntegerRange", "beginIntegerRange": begin,
+                                         "endIntegerRange": 9}])
+        return graph(*base_nodes(), f, s, document(NS, NS + "SPDXRef-p1"))
+
+    def test_number_that_is_not_a_literal(self):
+        o = convert("range-iri-begin", self.snippet({"@id": "5"}))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual([l for l in o.losses() if l[0] == "invalid-output"], [])
+        self.assertNotIn("snippets", o.doc())
+        snippet = [l for l in o.losses() if l[1] == NS + "SPDXRef-s"]
+        self.assertEqual(sorted(snippet), [("unsupported-element", NS + "SPDXRef-s", "no software_byteRange"),
+                                           ("unsupported-property", NS + "SPDXRef-s",
+                                            "software_byteRange/beginIntegerRange 5")])
+
+    def test_literal_number_is_written(self):
+        o = convert("range-literal-begin", self.snippet(5))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual([r["startPointer"]["offset"] for r in o.doc()["snippets"][0]["ranges"]], [5])
+
+
 class TextValue(LabelFree):
     """Section 3 of the spec: a field of text takes a literal only. Any other value is
     `unsupported-property` at the owner, and a blank node is then declared by the sweep."""

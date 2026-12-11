@@ -22,11 +22,12 @@ def baseKind (byKey : Std.HashMap Term Node) (n : Node) : Option Written :=
     else none
   | _ => none
 
-/-- The two numbers of a range node, when both are there. -/
+/-- The two numbers of a range node, when both are there: of each, the smallest literal.
+D7 and the rule that writes the range both read a range here. -/
 def rangeOf (byKey : Std.HashMap Term Node) (t : Term) : Option (Nat × Nat) := do
   let n ← byKey.get? t
-  let b ← (n.text? P.beginIntegerRange).bind String.toNat?
-  let e ← (n.text? P.endIntegerRange).bind String.toNat?
+  let b ← (n.lit? P.beginIntegerRange).bind String.toNat?
+  let e ← (n.lit? P.endIntegerRange).bind String.toNat?
   return (b, e)
 
 def rangesOf (byKey : Std.HashMap Term Node) (n : Node) : List (Nat × Nat) :=
