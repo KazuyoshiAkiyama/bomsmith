@@ -102,10 +102,10 @@ def jsonLdRoundtripCmd (ctxPath : String) (paths : List String) (printFirst : Bo
     | .error e => IO.println s!"{path}\tREJECTED\t{e}"
     | .ok ts =>
       let written := JsonLd.write ctx ts.toList
-      let text := JsonLd.render written
+      let text := JsonLd.render JsonLd.keyOrder written
       if printFirst && first then IO.println text
       first := false
-      let ordered := JsonLd.render (JsonLd.write ctx ts.toList.reverse) == text
+      let ordered := JsonLd.render JsonLd.keyOrder (JsonLd.write ctx ts.toList.reverse) == text
       match Json.parse text >>= JsonLd.read ctx with
       | .error e => IO.println s!"{path}\tMISMATCH\tthe written text does not read: {e}"; bad := bad + 1
       | .ok back =>
@@ -365,20 +365,51 @@ def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss
     return Lean.Json.parse text >>= ofLean >>= fun raw =>
       (Doc.read raw).map fun d => (d, jsonReaderLosses raw d)
 
-/-- The SPDX 3 JSON-LD of the conversion; it is not written yet. -/
-def writeOutput (_ctxPath _outPath : String) (_graph : Bomsmith.Rdf.Graph) : IO Unit := pure ()
+structure Options where
+  nt : Option String := none
+  verify : Bool := false
 
-/-- `oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE]` (P1 E3). -/
-def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (nt : Option String) :
+def Options.parse : List String → Option Options
+  | [] => some {}
+  | "--nt" :: f :: rest => (Options.parse rest).map ({ · with nt := some f })
+  | "--verify" :: rest => (Options.parse rest).map ({ · with verify := true })
+  | _ => none
+
+/-- The triples of `graph` that the written text does not give back, and the
+triples it adds, after blank nodes are renamed by content. -/
+def readBack (ctx : Bomsmith.Spdx3.JsonLd.Context) (graph : Bomsmith.Rdf.Graph) (text : String) :
+    Except String (List Bomsmith.Rdf.Triple × List Bomsmith.Rdf.Triple) := do
+  let back ← Lean.Json.parse text >>= Bomsmith.Spdx3.JsonLd.read ctx
+  let a := Bomsmith.Rdf.canonical graph
+  let b := Bomsmith.Rdf.canonical back.toList
+  let inA : Std.HashSet Bomsmith.Rdf.Triple := Std.HashSet.ofList a
+  let inB : Std.HashSet Bomsmith.Rdf.Triple := Std.HashSet.ofList b
+  return (a.filter (!inB.contains ·), b.filter (!inA.contains ·))
+
+/-- `oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify]`
+(P1 E3). With `--verify`, exit 1 when the written JSON-LD does not read back as
+the triples of `toSpdx3`. -/
+def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Options) :
     IO UInt32 := do
   match ← load tv inPath with
   | .error e => IO.eprintln s!"{inPath}: {e}"; return 2
   | .ok (d, reader) =>
+    let ctx ← IO.ofExcept
+      (Lean.Json.parse (← IO.FS.readFile ctxPath) >>= Bomsmith.Spdx3.JsonLd.loadContext)
     let graph := (toSpdx3 d).graph
-    writeOutput ctxPath outPath graph
-    IO.FS.writeFile reportPath ((Report.build d reader).toJson.pretty ++ "\n")
-    if let some f := nt then IO.FS.writeFile f (Bomsmith.Rdf.NTriples.renderSorted graph)
-    return 0
+    let text := Bomsmith.Spdx3.JsonLd.render Bomsmith.Spdx3.JsonLd.keyOrder
+      (Bomsmith.Spdx3.JsonLd.write ctx graph) ++ "\n"
+    IO.FS.writeFile outPath text
+    IO.FS.writeFile reportPath
+      (Bomsmith.Spdx3.JsonLd.render Report.keyOrder (Report.build d reader).toJson ++ "\n")
+    if let some f := opts.nt then IO.FS.writeFile f (Bomsmith.Rdf.NTriples.renderSorted graph)
+    unless opts.verify do return 0
+    match readBack ctx graph text with
+    | .error e => IO.eprintln s!"{outPath}: the written text does not read: {e}"; return 1
+    | .ok (missing, extra) =>
+      for t in missing.take 10 do IO.eprintln s!"{outPath}: not read back: {repr t}"
+      for t in extra.take 10 do IO.eprintln s!"{outPath}: read back but not converted: {repr t}"
+      return if missing.isEmpty && extra.isEmpty then 0 else 1
 
 def lossesText (losses : List String) : String :=
   if losses.isEmpty then "-" else ",".intercalate losses
@@ -452,10 +483,9 @@ def main (args : List String) : IO UInt32 := do
   | ["rules"] => ConvertCmd.rules
   | ["convert-fuzz", n, seed] => ConvertCmd.fuzz n.toNat! seed.toNat!
   | "convert" :: fmt :: ctx :: input :: out :: report :: rest =>
-    match fmt, rest with
-    | "json", [] => ConvertCmd.convert false ctx input out report none
-    | "tv", [] => ConvertCmd.convert true ctx input out report none
-    | "json", ["--nt", f] => ConvertCmd.convert false ctx input out report (some f)
-    | "tv", ["--nt", f] => ConvertCmd.convert true ctx input out report (some f)
-    | _, _ => IO.eprintln "usage: oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE]"; return 2
+    match fmt == "json" || fmt == "tv", ConvertCmd.Options.parse rest with
+    | true, some opts => ConvertCmd.convert (fmt == "tv") ctx input out report opts
+    | _, _ =>
+      IO.eprintln "usage: oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify]"
+      return 2
   | _ => IO.eprintln "usage: oracle decode|project FILE.nt"; return 2

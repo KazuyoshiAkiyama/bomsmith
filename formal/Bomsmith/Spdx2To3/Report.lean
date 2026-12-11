@@ -115,6 +115,10 @@ def ReportLoc.toJson : ReportLoc → Json
   | .inputLine n => Json.mkObj [("kind", "input-line"), ("line", n)]
   | .structural => Json.mkObj [("kind", "structure")]
 
+/-- The keys of the report in the order a reader wants them. -/
+def Report.keyOrder : List String :=
+  ["losses", "synthesized", "pattern", "location", "detail", "node", "type", "from", "kind", "id"]
+
 open Lean in
 def Report.toJson (r : Report) : Json :=
   Json.mkObj [

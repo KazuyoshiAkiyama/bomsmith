@@ -161,28 +161,25 @@ def write (ctx : Context) (g : Graph) : Json :=
   Json.mkObj [("@context", Json.str "https://spdx.org/rdf/3.0.1/spdx-context.jsonld"),
               ("@graph", Json.arr nodes.toArray)]
 
-private def keyRank : String → Nat
-  | "@context" => 0
-  | "type" => 1
-  | "spdxId" => 2
-  | "@id" => 3
-  | "@graph" => 5
-  | _ => 4
+/-- The keys that come first in a node object of a written document. -/
+def keyOrder : List String := ["@context", "type", "spdxId", "@id"]
 
-/-- The text of a written document. Each object has `type` and its identifier
-first and the other keys in alphabetical order, so that two documents can be
-compared line by line. -/
-partial def render (j : Json) (indent : String := "") : String :=
+/-- JSON text with a fixed key order: the keys of `first` in that order, then
+the other keys in alphabetical order. Two documents can then be compared line
+by line. -/
+partial def render (first : List String) (j : Json) (indent : String := "") : String :=
   let inner := indent ++ "  "
   let block (open_ close : String) (items : List String) : String :=
     if items.isEmpty then open_ ++ close
     else open_ ++ "\n" ++ ",\n".intercalate (items.map (inner ++ ·)) ++ "\n" ++ indent ++ close
+  let rank (k : String) : Nat := first.idxOf k
   match j with
-  | .arr xs => block "[" "]" (xs.toList.map (render · inner))
+  | .arr xs => block "[" "]" (xs.toList.map (render first · inner))
   | .obj kvs =>
     let fields := kvs.toArray.qsort fun a b =>
-      keyRank a.1 < keyRank b.1 || (keyRank a.1 == keyRank b.1 && a.1 < b.1)
-    block "{" "}" (fields.toList.map fun (k, v) => (Json.str k).compress ++ ": " ++ render v inner)
+      rank a.1 < rank b.1 || (rank a.1 == rank b.1 && a.1 < b.1)
+    block "{" "}" (fields.toList.map fun (k, v) =>
+      (Json.str k).compress ++ ": " ++ render first v inner)
   | scalar => scalar.compress
 
 end Bomsmith.Spdx3.JsonLd
