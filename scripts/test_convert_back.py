@@ -658,8 +658,8 @@ class TextValue(LabelFree):
             self.assertNotIn("_:", d)
 
     def test_other_readers(self):
-        """A blank node where a date, a number, a checksum, a locator, a version, an expression,
-        a name, a comment, or a namespace is expected."""
+        """A blank node where a date, a checksum, a locator, a version, an expression, a name,
+        a comment, or a namespace is expected."""
         x = {"@id": "_:x"}
         ci = creation("_:ci", NS + "SPDXRef-acme", created=[x, "2026-01-01T00:00:00Z"])
         p1 = element("software_Package", NS + "SPDXRef-p1", name="p1", software_downloadLocation=x,
