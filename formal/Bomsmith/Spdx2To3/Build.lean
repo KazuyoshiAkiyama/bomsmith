@@ -142,7 +142,7 @@ def externalMap (loc : Loc) (c : Ctx) (elementIri : String) (e : ExternalDocumen
                 lit m P.externalSpdxId elementIri Xsd.anyURI,
                 lit m P.locationHint e.spdxDocument Xsd.anyURI] } ++
   (match e.checksum with
-   | some cs => hashOn loc m cs
+   | some cs => { hashOn loc m cs with losses := [] }
    | none => {})
 
 /-- What an end of a relationship, or any other reference, becomes: the
