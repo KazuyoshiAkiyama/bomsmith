@@ -2,9 +2,9 @@
 """Build the GitHub Pages site into a directory.
 
 The site holds the conversion rules (docs/conversion-rules.md) and one
-comparison page per conversion example: the SPDX 2.3 input, the SPDX
-3.0.1 output, the losses, and the synthesized nodes, each as a table.
-Each example also gets a read-only spdx3tohtml viewer page. Jekyll on
+comparison page per conversion example: where each SPDX 2.3 element
+went in the SPDX 3.0.1 output, and the losses. Each example also gets
+a read-only spdx3tohtml viewer page, embedded in the comparison page. Jekyll on
 GitHub Pages renders the Markdown; the viewer pages are static HTML.
 
 Usage: scripts/build_pages.py <output-dir>
@@ -36,8 +36,8 @@ its rules and its examples.
 - [Conversion rules](conversion-rules.html) state exactly what the
   conversion writes for every input field, what it drops, and what is
   proved.
-- Each example page compares the SPDX 2.3 input, the SPDX 3.0.1
-  output, the losses, and the synthesized nodes in tables. The inputs,
+- Each example page shows where each SPDX 2.3 element went in the
+  SPDX 3.0.1 output, with the output embedded as a table. The inputs,
   outputs, and loss reports live in
   [`examples/`](https://github.com/KazuyoshiAkiyama/bomsmith/tree/main/examples)
   in the repository.
@@ -54,27 +54,13 @@ description: SPDX 2.3 to SPDX 3.0.1 conversion rules and examples
 theme: minima
 """
 
-INPUT_FIELDS = (
-    "versionInfo",
-    "supplier",
-    "originator",
-    "downloadLocation",
-    "filesAnalyzed",
-    "licenseConcluded",
-    "licenseDeclared",
-    "copyrightText",
-    "fileTypes",
-    "checksums",
-)
-
-
 def cell(value) -> str:
     if isinstance(value, (dict, list)):
         text = json.dumps(value, ensure_ascii=False)
     else:
         text = str(value)
-    if len(text) > 120:
-        text = text[:117] + "..."
+    if len(text) > 400:
+        text = text[:397] + "..."
     return text.replace("|", "\\|").replace("\n", " ")
 
 
@@ -91,49 +77,126 @@ def short_id(spdx_id: str) -> str:
     return spdx_id.rsplit("#", 1)[-1].rsplit("/", 1)[-1]
 
 
-def input_rows(doc):
-    rows = [
-        (
-            "document",
-            doc.get("SPDXID", ""),
-            doc.get("name", ""),
-            f"namespace {doc.get('documentNamespace', '')}",
-        )
-    ]
-    for kind, key in (("package", "packages"), ("file", "files"), ("snippet", "snippets")):
-        for item in doc.get(key, []):
-            fields = ", ".join(
-                f"{f}={cell(item[f])}" for f in INPUT_FIELDS if f in item
-            )
-            rows.append((kind, item.get("SPDXID", ""), item.get("name", ""), fields))
-    for rel in doc.get("relationships", []):
-        rows.append(
-            (
-                "relationship",
-                rel.get("spdxElementId", ""),
-                rel.get("relationshipType", ""),
-                rel.get("relatedSpdxElement", ""),
-            )
-        )
-    return rows
+def node_label(node) -> str:
+    label = node.get("type", "")
+    if isinstance(label, list):
+        label = ", ".join(label)
+    if node.get("name"):
+        label += f' "{node["name"]}"'
+    return label
 
 
-def output_rows(doc):
+def mapping_rows(doc_in, doc_out, report):
+    """One row per SPDX 2.3 element: what it became, what else it
+    produced, and what was dropped from it."""
+    nodes = {n.get("spdxId", ""): n for n in doc_out.get("@graph", [])}
+    by_fragment = {}
+    for spdx_id, node in nodes.items():
+        by_fragment.setdefault(short_id(spdx_id), node)
+
+    def produced(kind, element_id=None, triple=None, exclude=None):
+        groups = {}
+        for synth in report.get("synthesized", []):
+            if synth["node"] == exclude:
+                continue
+            for src in synth.get("from", []):
+                if src.get("kind") != kind:
+                    continue
+                if triple is not None:
+                    if (src.get("spdxElementId"), src.get("relationshipType"),
+                            src.get("relatedSpdxElement")) != triple:
+                        continue
+                elif kind != "document" and src.get("id") != element_id:
+                    continue
+                node = nodes.get(synth["node"], {"type": synth.get("type", [])})
+                field = src.get("field", "")
+                groups.setdefault(field, [])
+                label = node_label(node)
+                if label not in groups[field]:
+                    groups[field].append(label)
+        return "; ".join(
+            f"{field} -> {', '.join(labels)}" if field else ", ".join(labels)
+            for field, labels in groups.items()
+        )
+
+    def dropped(kind, element_id=None, triple=None):
+        items = []
+        for loss in report.get("losses", []):
+            loc = loss["location"]
+            if loc.get("kind") != kind:
+                continue
+            if triple is not None:
+                if (loc.get("spdxElementId"), loc.get("relationshipType"),
+                        loc.get("relatedSpdxElement")) != triple:
+                    continue
+            elif kind != "document" and loc.get("id") != element_id:
+                continue
+            pattern = loss["pattern"].removeprefix("spdx2-to-spdx3/")
+            field = loc.get("field", "")
+            items.append(f"{field} ({pattern})" if field else pattern)
+        return "; ".join(items)
+
+    def row(element, became, kind, element_id=None, triple=None, exclude=None):
+        return (
+            element,
+            became,
+            produced(kind, element_id, triple, exclude),
+            dropped(kind, element_id, triple),
+        )
+
     rows = []
-    for node in doc.get("@graph", []):
-        props = ", ".join(
-            f"{k}={cell(v)}"
-            for k, v in node.items()
-            if k not in ("type", "spdxId", "name", "creationInfo")
-        )
-        rows.append(
-            (
-                node.get("type", ""),
-                node.get("name", ""),
-                short_id(node.get("spdxId", "")),
-                props,
-            )
-        )
+    doc_node = by_fragment.get(doc_in.get("SPDXID", ""), {})
+    rows.append(row(
+        f'document {doc_in.get("SPDXID", "")} "{doc_in.get("name", "")}"',
+        node_label(doc_node) if doc_node else "",
+        "document",
+    ))
+    for kind, key in (("package", "packages"), ("file", "files"),
+                      ("snippet", "snippets")):
+        for item in doc_in.get(key, []):
+            node = by_fragment.get(item.get("SPDXID", ""), {})
+            rows.append(row(
+                f'{kind} {item.get("SPDXID", "")} "{item.get("name") or item.get("fileName", "")}"',
+                node_label(node) if node else "",
+                kind,
+                item.get("SPDXID", ""),
+            ))
+    for item in doc_in.get("hasExtractedLicensingInfos", []):
+        node = by_fragment.get(item.get("licenseId", ""), {})
+        rows.append(row(
+            f'extracted license {item.get("licenseId", "")} "{item.get("name", "")}"',
+            node_label(node) if node else "",
+            "extracted-license",
+            item.get("licenseId", ""),
+        ))
+    for rel in doc_in.get("relationships", []):
+        triple = (rel.get("spdxElementId"), rel.get("relationshipType"),
+                  rel.get("relatedSpdxElement"))
+        became = ""
+        became_id = None
+        for synth in report.get("synthesized", []):
+            if any(
+                src.get("kind") == "relationship"
+                and (src.get("spdxElementId"), src.get("relationshipType"),
+                     src.get("relatedSpdxElement")) == triple
+                for src in synth.get("from", [])
+            ):
+                node = nodes.get(synth["node"], {})
+                became_id = synth["node"]
+                if node:
+                    became = (
+                        f'{node.get("type", "")} {node.get("relationshipType", "")}'
+                        f' from {short_id(node.get("from", ""))}'
+                        f' to {", ".join(short_id(t) for t in node.get("to", []))}'
+                    )
+                break
+        rows.append(row(
+            f"relationship {triple[0]} {triple[1]} {triple[2]}",
+            became,
+            "relationship",
+            triple=triple,
+            exclude=became_id,
+        ))
     return rows
 
 
@@ -152,35 +215,25 @@ def example_page(name: str) -> str:
     doc_out = json.loads((base / "output.spdx3.json").read_text(encoding="utf-8"))
     report = json.loads((base / "report.json").read_text(encoding="utf-8"))
     losses = report.get("losses", [])
-    synthesized = report.get("synthesized", [])
     return f"""---
 title: "Example: {name}"
 ---
 
 # Example: {name}
 
-SPDX 2.3 in, SPDX 3.0.1 out. {len(doc_out.get("@graph", []))} elements
-in the output, {len(losses)} losses, {len(synthesized)} synthesized
-nodes. The [conversion rules](../conversion-rules.html) explain each
-row.
-
-## The output, embedded
-
-The SPDX 3.0.1 output rendered by
-[spdx3tohtml](https://github.com/KazuyoshiAkiyama/spdx3tohtml) with
-`--edit off --view table`, embedded as generated. Open the
-[standalone page]({name}-viewer.html) for the full size.
+SPDX 2.3 in, SPDX 3.0.1 out. {len(losses)} losses. The
+[conversion rules](../conversion-rules.html) explain each row.
+[Standalone viewer]({name}-viewer.html).
 
 <iframe src="{name}-viewer.html" title="spdx3tohtml: {name}"
   style="width:100%;height:640px;border:1px solid #ccc"></iframe>
 
-## Input (SPDX 2.3)
+## Where each SPDX 2.3 element went
 
-{table(["Kind", "SPDXID", "Name", "Fields"], input_rows(doc_in))}
-
-## Output (SPDX 3.0.1)
-
-{table(["Type", "Name", "spdxId", "Properties"], output_rows(doc_out))}
+{table(
+    ["SPDX 2.3 element", "Became (SPDX 3.0.1)", "Also produced", "Dropped"],
+    mapping_rows(doc_in, doc_out, report),
+)}
 
 ## Losses
 
@@ -198,22 +251,6 @@ every loss is listed here.
         for loss in losses
     ],
 ) if losses else "No losses."}
-
-## Synthesized nodes
-
-Nodes the conversion made, and the input they came from.
-
-{table(
-    ["Node", "Type", "From"],
-    [
-        (
-            short_id(node["node"]),
-            ", ".join(node.get("type", [])),
-            "; ".join(location_text(src) for src in node.get("from", [])),
-        )
-        for node in synthesized
-    ],
-) if synthesized else "No synthesized nodes."}
 """
 
 
