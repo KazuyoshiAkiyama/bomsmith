@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""Tests of scripts/check_back.py, run as a user runs it. Usage: python3 scripts/test_check_back.py"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "check_back.py"
+(ROOT / "target").mkdir(exist_ok=True)
+
+NS = "https://example.org/t#"
+PKG = NS + "SPDXRef-pkg"
+
+
+def loss(node, pattern="spdx3-to-spdx2/unsupported-property", detail="d"):
+    return {"pattern": pattern, "location": {"kind": "node", "id": node}, "detail": detail}
+
+
+def report(losses=(), synthesized=()):
+    return {"losses": list(losses), "synthesized": list(synthesized)}
+
+
+def spdx3(*nodes):
+    return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": list(nodes)}
+
+
+def package(**props):
+    return {"type": "software_Package", "spdxId": PKG, "creationInfo": "_:ci", "name": "mk001-name", **props}
+
+
+CREATED = "2026-01-01T00:00:00Z"
+CI = {"type": "CreationInfo", "@id": "_:ci", "created": CREATED, "specVersion": "3.0.1"}
+
+
+def output(**over):
+    return {"name": "mk001-name", "created": CREATED, **over}
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(dir=ROOT / "target")
+        self.dir = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def write(self, name, value):
+        path = self.dir / name
+        path.write_text(value if isinstance(value, str) else json.dumps(value))
+        return str(path)
+
+    def run_mode(self, *args):
+        r = subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
+        return r.returncode, r.stdout.splitlines()
+
+
+class Losses(Case):
+    ROWS = "spdx3-to-spdx2/unsupported-property\tn1\tdetail one\nspdx3-to-spdx2/relationship-type\tn2\t\n"
+
+    def run_losses(self, losses):
+        return self.run_mode("losses", self.write("r.json", report(losses)), self.write("e.tsv", self.ROWS))
+
+    def rows(self):
+        return [
+            loss("n1", detail="detail one"),
+            loss("n2", pattern="spdx3-to-spdx2/relationship-type", detail=""),
+        ]
+
+    def test_equal(self):
+        self.assertEqual(self.run_losses(self.rows()), (0, ["losses: 0 difference(s)"]))
+
+    def test_extra_row(self):
+        code, out = self.run_losses(self.rows() + [loss("n3")])
+        self.assertEqual(code, 1)
+        self.assertIn("extra\tspdx3-to-spdx2/unsupported-property\tn3\td", out)
+
+    def test_missing_row(self):
+        code, out = self.run_losses(self.rows()[:1])
+        self.assertEqual(code, 1)
+        self.assertIn("missing\tspdx3-to-spdx2/relationship-type\tn2\t", out)
+
+
+class Synthesized(Case):
+    WANT = "document:dataLicense\nsoftware_Package:n1:name\n"
+
+    def run_synthesized(self, locations):
+        return self.run_mode("synthesized", self.write("r.json", report(synthesized=locations)), self.write("e.txt", self.WANT))
+
+    def locations(self):
+        return [
+            {"location": {"kind": "document", "field": "dataLicense"}},
+            {"location": {"kind": "software_Package", "id": "n1", "field": "name"}},
+        ]
+
+    def test_equal(self):
+        self.assertEqual(self.run_synthesized(self.locations()), (0, ["synthesized: 0 difference(s)"]))
+
+    def test_extra_location(self):
+        extra = {"location": {"kind": "software_Package", "id": "n1", "field": "comment"}}
+        code, out = self.run_synthesized(self.locations() + [extra])
+        self.assertEqual(code, 1)
+        self.assertIn("extra\tsoftware_Package:n1:comment", out)
+
+    def test_missing_location(self):
+        code, out = self.run_synthesized(self.locations()[:1])
+        self.assertEqual(code, 1)
+        self.assertIn("missing\tsoftware_Package:n1:name", out)
+
+
+class Document(Case):
+    def doc(self):
+        return {"name": "a", "files": ["x", "y"], "packages": [{"n": 1}, {"n": 2}]}
+
+    def run_document(self, got):
+        return self.run_mode("document", self.write("got.json", got), self.write("want.json", self.doc()))
+
+    def test_equal(self):
+        self.assertEqual(self.run_document(self.doc()), (0, ["document: 0 difference(s)"]))
+
+    def test_one_value_differs(self):
+        got = self.doc()
+        got["name"] = "b"
+        code, out = self.run_document(got)
+        self.assertEqual(code, 1)
+        self.assertEqual(out[0].split("\t")[:2], ["different", "/name"])
+
+    def test_array_order_only(self):
+        got = {"name": "a", "files": ["y", "x"], "packages": [{"n": 2}, {"n": 1}]}
+        self.assertEqual(self.run_document(got), (0, ["document: 0 difference(s)"]))
+
+    def test_extra_member(self):
+        got = self.doc()
+        got["files"].append("z")
+        code, out = self.run_document(got)
+        self.assertEqual(code, 1)
+        self.assertEqual(out[0].split("\t")[:2], ["extra member", "/files"])
+
+    def test_missing_field(self):
+        got = self.doc()
+        del got["name"]
+        code, out = self.run_document(got)
+        self.assertEqual(code, 1)
+        self.assertEqual(out[0].split("\t")[:2], ["missing", "/name"])
+
+    def test_unreadable_file(self):
+        code, _ = self.run_mode("document", str(self.dir / "none.json"), self.write("want.json", self.doc()))
+        self.assertEqual(code, 2)
+
+
+class Markers(Case):
+    def run_markers(self, graph, output, losses=()):
+        return self.run_mode(
+            "markers", self.write("in.json", spdx3(*graph)), self.write("out.json", output), self.write("r.json", report(losses))
+        )
+
+    def test_marker_in_output(self):
+        self.assertEqual(
+            self.run_markers([CI, package()], output()),
+            (0, ["markers=2\tin-output=2\tdeclared=0\tmissing=0"]),
+        )
+
+    def test_marker_missing(self):
+        code, out = self.run_markers([CI, package()], output(name="other"))
+        self.assertEqual(code, 1)
+        self.assertIn(f"missing\tmk001-name\t{PKG}\tname", out)
+        self.assertIn("markers=2\tin-output=1\tdeclared=0\tmissing=1", out)
+
+    def test_marker_declared_by_a_loss(self):
+        self.assertEqual(
+            self.run_markers([CI, package()], output(name="other"), [loss(PKG)]),
+            (0, ["markers=2\tin-output=1\tdeclared=1\tmissing=0"]),
+        )
+
+    def test_loss_at_another_node_does_not_declare(self):
+        code, out = self.run_markers([CI, package()], output(name="other"), [loss(NS + "other")])
+        self.assertEqual(code, 1)
+        self.assertIn(f"missing\tmk001-name\t{PKG}\tname", out)
+
+    def test_marker_part_of_another(self):
+        node = package(comment="mk001-name and more")
+        code, out = self.run_markers([CI, node], output(text="mk001-name and more"))
+        self.assertEqual(code, 1)
+        self.assertIn("part-of\tmk001-name\tmk001-name and more", out)
+
+    def test_other_literal_given_once_is_a_marker(self):
+        code, out = self.run_markers([CI, package(software_packageVersion="2.5.1")], output())
+        self.assertEqual(code, 1)
+        self.assertIn(f"missing\t2.5.1\t{PKG}\tsoftware_packageVersion", out)
+
+    def test_literal_given_twice_is_no_marker(self):
+        node = package(software_packageVersion="2.5.1", summary="2.5.1")
+        self.assertEqual(
+            self.run_markers([CI, node], output()),
+            (0, ["markers=2\tin-output=2\tdeclared=0\tmissing=0"]),
+        )
+
+    def test_exempt_literals(self):
+        spec = dict(CI, comment="mk002-ci")
+        node = {"type": "SpdxDocument", "spdxId": NS + "doc", "creationInfo": "_:ci", "name": "mk001-name",
+                "namespaceMap": [{"type": "NamespaceMap", "prefix": "DocumentRef-x", "namespace": NS + "x#"}]}
+        code, out = self.run_markers([spec, node], output(c="mk002-ci", p="DocumentRef-x"))
+        self.assertEqual((code, out), (0, ["markers=4\tin-output=4\tdeclared=0\tmissing=0"]))
+
+    def blank_node_property(self):
+        return package(externalIdentifier=[{"type": "ExternalIdentifier", "externalIdentifierType": "cve", "identifier": "mk003-id"}])
+
+    def test_marker_of_a_blank_node_without_a_loss(self):
+        code, out = self.run_markers([CI, self.blank_node_property()], output())
+        self.assertEqual(code, 1)
+        self.assertIn(f"missing\tmk003-id\t{PKG}\tidentifier", out)
+
+    def test_marker_of_a_blank_node_whose_owner_has_a_loss(self):
+        self.assertEqual(
+            self.run_markers([CI, self.blank_node_property()], output(), [loss(PKG)]),
+            (0, ["markers=3\tin-output=2\tdeclared=1\tmissing=0"]),
+        )
+
+    def test_marker_of_a_blank_node_below_a_blank_node(self):
+        inner = {"type": "PositiveIntegerRange", "beginIntegerRange": 31001, "endIntegerRange": 31002}
+        node = {"type": "software_Snippet", "spdxId": NS + "snip", "creationInfo": "_:ci", "software_byteRange": inner}
+        snippet = NS + "snip"
+        code, out = self.run_markers([CI, node], output(x=1))
+        self.assertEqual(code, 1)
+        self.assertIn(f"missing\t31001\t{snippet}\tbeginIntegerRange", out)
+        self.assertEqual(self.run_markers([CI, node], output(x=1), [loss(snippet)])[0], 0)
+
+    def test_marker_of_a_named_blank_node(self):
+        named = dict(CI, comment="mk004-ci-comment")
+        code, out = self.run_markers([named, package()], output())
+        self.assertEqual(code, 1)
+        self.assertIn(f"missing\tmk004-ci-comment\t{PKG}\tcomment", out)
+        self.assertEqual(self.run_markers([named, package()], output(), [loss(PKG)])[0], 0)
+
+    def test_unknown_property(self):
+        code, _ = self.run_markers([CI, package(noSuchProperty="x")], output())
+        self.assertEqual(code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
