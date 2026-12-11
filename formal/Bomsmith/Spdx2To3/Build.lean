@@ -138,6 +138,9 @@ def dropLastSpace (s : String) : String :=
   | ' ' :: r => String.ofList r.reverse
   | _ => s
 
+def isEmail (s : List Char) : Bool :=
+  s.contains '@' && !(s.any fun c => c == ' ' || c == '\t' || c == '<' || c == '>' || c == ',' || c == '(' || c == ')')
+
 def splitEmail (rest : String) : String × Option String :=
   match rest.toList.reverse with
   | ')' :: r =>
@@ -148,8 +151,7 @@ def splitEmail (rest : String) : String × Option String :=
       let text := String.ofList inner.reverse
       let name := dropLastSpace (String.ofList b.reverse)
       if inner.isEmpty then (name, none)
-      else if inner.contains '@' && !(inner.any fun c => c == ' ' || c == '\t' || c == '<' || c == '>' || c == ',' || c == '(' || c == ')')
-      then (name, some text)
+      else if isEmail inner then (name, some text)
       else (rest, none)
     | _ => (rest, none)
   | _ => (rest, none)
