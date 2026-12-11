@@ -83,7 +83,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `creationInfo/created` | created |  |
 | `creationInfo/creators` | createdBy, createdUsing | `actor` |
 | `creationInfo/comment` | comment |  |
-| `creationInfo/licenseListVersion` | licenseListVersion of the dataLicense LicenseExpression | `unmapped-field` |
+| `creationInfo/licenseListVersion` | licenseListVersion of every LicenseExpression | `unmapped-field` |
 <!-- /generated -->
 
 ### Extracted license
@@ -429,7 +429,7 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | `spdx2-to-spdx3/files-analyzed` | SPDX 3 has no property for filesAnalyzed, so the value false is dropped. |
 | `spdx2-to-spdx3/license-info-from-files` | SPDX 3 has no property for licenseInfoFromFiles, so the list is dropped. |
 | `spdx2-to-spdx3/license-comments` | SPDX 3 has no property for licenseComments, so the text is dropped. |
-| `spdx2-to-spdx3/external-ref-type` | The external reference type is outside the mapping table or its category is not kept, so it is written as a plain external reference of type other. |
+| `spdx2-to-spdx3/external-ref-type` | The external reference type is outside the mapping table, so it is written as a plain external reference of type other, or it is in the table under another category, so it is written by its type and only the category is dropped. |
 | `spdx2-to-spdx3/file-content-type` | A file has more than one content type and SPDX 3 keeps only the first. |
 | `spdx2-to-spdx3/notice-text` | SPDX 3 has no property for noticeText, so the text is dropped. |
 | `spdx2-to-spdx3/deprecated-field` | A deprecated SPDX 2.3 field has no SPDX 3 counterpart, so it is dropped. |
