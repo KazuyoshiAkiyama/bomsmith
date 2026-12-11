@@ -95,7 +95,6 @@ def has_type(value, t):
 
 
 def validate(schema, value, path, out):
-    """Append (path, kind, message) for each violation. kind is one of type, required:<name>, extra, enum, minItems."""
     t = schema.get("type")
     if t is not None and not has_type(value, t):
         out.append((path, "type", f"expected {t}"))

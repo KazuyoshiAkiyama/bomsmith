@@ -434,7 +434,6 @@ class Equivalences(Same):
 
 
     def spellings(self):
-        """(name, a spelling, the spelling the way back writes, another value) for the spellings of commit d264071."""
         f = "SPDXRef-f1"
         upper, lower, other = "AB" * 20, "ab" * 20, "ac" * 20
 
@@ -563,7 +562,6 @@ class LossesOfTheWayBack(Same):
         b = report_b([loss_b(node("SPDXRef-p1"), "spdx3-to-spdx2/unsupported-element")])
         r = compare(d, e, a=a, b=b)
         self.assertEqual((r.code, r.diffs), (0, []), r.lines)
-        # without the loss, the fields and relationships of the package stay compared
         r = compare(d, e, a=a, b=report_b())
         self.assertEqual(r.code, 1)
         self.assertIn(field("package", "SPDXRef-p1", "versionInfo"), r.places("input-only"))
@@ -695,7 +693,6 @@ class SynthesizedValues(Same):
         self.assertEqualDocs(d, e, b=report_b(synth=[synthesized(where_, "false")]))
 
     def test_a_whole_field_as_json_text(self):
-        """`Repair.filled` names a value that is not a string by its JSON text."""
         where_ = field("package", "SPDXRef-p1", "attributionTexts")
         d = doc(packages=[pkg()])
         e = doc(packages=[pkg(attributionTexts=["a", "b"])])
@@ -703,7 +700,6 @@ class SynthesizedValues(Same):
         self.assertEqualDocs(d, e, b=report_b(synth=[synthesized(where_, '["b","a"]')]))
 
     def review_pair(self):
-        """F12: the documents and reports of the real round trip of a document whose first review has no reviewer."""
         lost = {"reviewDate": "2026-03-01T00:00:00Z", "comment": "the review that is lost"}
         refs = [{"externalDocumentId": "DocumentRef-x", "spdxDocument": "https://example.org/other"}]
         describes = [rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1")]

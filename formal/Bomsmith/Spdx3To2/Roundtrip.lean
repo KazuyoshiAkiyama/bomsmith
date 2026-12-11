@@ -13,14 +13,11 @@ namespace Bomsmith.Spdx3To2.Roundtrip
 
 open Bomsmith.Stage1 Bomsmith.Json Bomsmith.Spdx2.Json
 
-/-- R7 allows no loss of the way back. R8 allows one where `A` holds a loss. -/
 inductive Mode where
   | r7
   | r8
   deriving DecidableEq, Repr
 
-/-- The field is in the input only, or in the result only, or it is a loss of the
-way back that the mode does not allow. -/
 inductive Side where
   | inputOnly
   | resultOnly
@@ -32,14 +29,11 @@ def Side.name : Side → String
   | .resultOnly => "result-only"
   | .backLoss => "back-loss"
 
-/-- A field, or a node of the SPDX 3 graph (the place of a loss of the way back). -/
 inductive Place where
   | loc (l : Loc)
   | node (id : String)
   deriving DecidableEq, Repr
 
-/-- `element` is the kind of element the place belongs to. `what` is the field of
-a difference of the documents, or the pattern of a loss of the way back. -/
 structure Undeclared where
   side : Side
   place : Place
@@ -60,12 +54,6 @@ def Undeclared.toJson (u : Undeclared) : Json :=
 def Undeclared.render (u : Undeclared) : String :=
   s!"{u.side.name}\t{u.place.toJson.compress}\t{u.detail}"
 
-/-! ### The canonical form of a value
-
-`Stage1.Equiv` ignores the order and the repetition of array members and the
-order of object members. Two values are equal by it exactly when their
-canonical forms are the same text. -/
-
 def jvText (v : JV) : String := (toLean v).compress
 
 def sortUniqOn {α : Type} (key : α → String) (l : List α) : List α :=
@@ -79,8 +67,6 @@ partial def canon : JV → JV
   | .obj kvs =>
     .obj (sortUniqOn (fun (k, v) => k ++ "\u0000" ++ jvText v) (kvs.map fun (k, v) => (k, canon v)))
   | v => v
-
-/-! ### The spellings of one value (the eighth equivalence) -/
 
 /-- "A `Person` or an `Organization` with or without a final empty `()` when the
 text before it does not end in `)`." -/
@@ -106,17 +92,9 @@ def spellChecksum (c : Checksum) : Checksum := { c with checksumValue := c.check
 def spellAnnotation (a : Annotation) : Annotation :=
   { a with annotator := dropEmptyParens a.annotator }
 
-/-! ### The relationships of a document (equivalences 1, 2, 3, 5 and 7)
-
-A relationship carries the locations of the fields it comes from, so that a loss
-of `A` at a member of `documentDescribes` or `hasFiles`, or at the relationship
-as the input wrote it, declares the normalized relationship. -/
-
 structure Rel where
   rel : Relationship
   origins : List Loc
-  /-- The member of `documentDescribes` or `hasFiles` the relationship stands for,
-  with the location where a synthesized entry names it. -/
   members : List (Loc × String) := []
 
 def relEnds (r : Relationship) : String × String × String :=
@@ -167,9 +145,7 @@ def fromSnippetFile (d : Doc) (r : Relationship) : Bool :=
 
 /-- "A relationship with no comment equals no relationship when the document holds
 a relationship with the same two ends, the same type, and a comment." "A rewrite
-moves no declaration to another value": the relationship that stays keeps only
-the locations of the relationships equal to it, so a loss of `A` or a synthesized
-entry at a member of `documentDescribes` declares no relationship with a comment. -/
+moves no declaration to another value." -/
 def mergeRels (rs : List Rel) : List Rel :=
   let key (x : Rel) := relEnds x.rel
   let kept := rs.filter fun x => x.rel.comment.isSome || !rs.any fun y => y.rel.comment.isSome && key y == key x
@@ -181,16 +157,12 @@ def mergeRels (rs : List Rel) : List Rel :=
 def normalRels (d : Doc) : List Rel :=
   mergeRels (((relSources d).map Rel.exchange).filter fun x => !fromSnippetFile d x.rel)
 
-/-! ### The external references of a package (the ninth equivalence) -/
-
 /-- "An external reference of a package with no comment equals no reference when the
 package holds a reference with the same category, type, and locator, and a comment." -/
 def mergeRefs (rs : List ExternalRef) : List ExternalRef :=
   rs.filter fun x => x.comment.isSome ||
     !rs.any fun y => y.comment.isSome && y.referenceCategory == x.referenceCategory &&
       y.referenceType == x.referenceType && y.referenceLocator == x.referenceLocator
-
-/-! ### The ranges of a snippet (the sixth equivalence) -/
 
 /-- "A range whose pointers hold both an `offset` and a `lineNumber` equals two
 ranges, one with the offsets and one with the line numbers." -/
@@ -208,13 +180,10 @@ def withReference (file : String) (r : Range) : Range :=
   let fill (p : Pointer) : Pointer := { p with reference := some (p.reference.getD file) }
   { startPointer := fill r.startPointer, endPointer := fill r.endPointer }
 
-/-! ### The normal form of a document -/
-
 /-- "An entry of `revieweds` equals an annotation of the document with the type
 `REVIEW`, the reviewer as annotator, the review date as date, and the same
 comment. The comparison keeps the annotations of type `REVIEW` apart from the
-other annotations of the document": they are entries of `revieweds` in the normal
-form. -/
+other annotations of the document". -/
 def isReview (a : Annotation) : Bool := a.annotationType == "REVIEW"
 
 def annotationReview (a : Annotation) : Review :=
@@ -252,10 +221,6 @@ def normalDoc (d : Doc) (rels : List Rel) : Doc :=
                annotations := s.annotations.map spellAnnotation },
     relationships := rels.map (·.rel) }
 
-/-- A field of the normal form, with the locations of the input fields it comes
-from, and the locations where `B` lists its synthesized values. `members` is
-empty except for a relationship that stands for a member of `documentDescribes`
-or `hasFiles`. -/
 structure Field where
   loc : Loc
   value : JV
@@ -275,7 +240,6 @@ def fields (d : Doc) : List Field :=
         | .document "revieweds", _ =>
           [i.loc] ++ (if d.annotations.any isReview then [.document "annotations"] else [])
         | l, _ => [l],
-      /- The way back writes a review as an annotation of the document. -/
       synthesizedAt := match i.loc with
         | .document "revieweds" => [i.loc, .document "annotations"]
         | l => [l],
@@ -283,15 +247,10 @@ def fields (d : Doc) : List Field :=
 
 def Field.same (x y : Field) : Bool := x.loc == y.loc && jvBeq x.value y.value
 
-/-- A report writes the location of a relationship by its ends and type, without
-the comment, so two relationships that differ in the comment alone have one location there. -/
 def locEq : Loc → Loc → Bool
   | .relationship r, .relationship s => relEnds r == relEnds s
   | a, b => a == b
 
-/-! ### Where a loss sits -/
-
-/-- The element a location belongs to, as the location of the element. -/
 def owner : Loc → Loc
   | .document _ => .document ""
   | .package id _ => .package id ""
@@ -316,8 +275,6 @@ def locField : Loc → String
   | .document k | .package _ k | .file _ k | .snippet _ k | .license _ k => k
   | .relationship r => r.relationshipType
 
-/-- The IRI of each element of `d`, built by the conversion to SPDX 3 from the
-namespace and the `SPDXID` (`docs/conversion-rules.md` section 1). -/
 def elementIris (d : Doc) : List (String × Loc) :=
   let c := Spdx2To3.Ctx.ofDoc d
   [(c.docIri, .document ""), (c.sbomIri, .document "")] ++
@@ -326,8 +283,6 @@ def elementIris (d : Doc) : List (String × Loc) :=
   d.snippets.map (fun s => (c.iri s.spdxId, .snippet s.spdxId "")) ++
   d.hasExtractedLicensingInfos.map (fun l => (c.iri l.licenseId, .license l.licenseId ""))
 
-/-- The fields of `d` whose rule writes a triple with the node as subject. The
-nodes of the fixed structure belong to the document. -/
 def nodeOrigins (d : Doc) : Std.HashMap String (List Loc) :=
   let add (m : Std.HashMap String (List Loc)) (l : Loc) (ts : List Rdf.Triple) :=
     ts.foldl (fun m t => m.alter t.subject.key fun o => some (l :: o.getD [])) m
@@ -349,15 +304,7 @@ def endIri (c : Spdx2To3.Ctx) (s : String) : Option String :=
   | .external i _ => some i
   | .unresolved => none
 
-/-- The node of the SPDX 3 graph is a loss of `B` that the contract allows in R8.
-"`B` may hold a loss at the node of an element only when `A` holds a loss at that
-element of `d`. `B` may hold a loss at a node that the conversion to SPDX 3 made
-from a field of an element (a license relationship, a license expression, an
-annotation, an agent) only when `A` holds a loss at that field", or when `B` holds
-`unsupported-element` at that element, and at a snippet when `B` holds
-`unsupported-element` at the file that the `snippetFromFile` of the snippet names.
-A node that several fields made is allowed by a loss of `A` at any one of them. A
-node of the fixed structure (`_:creationinfo`) is made from no field. -/
+/-- The R8 bullet of `docs/p1/e4-contract.md` section 4. -/
 def nodeAllowed (d : Doc) (a : List Loss23) (unsupported : List String) (node : String) : Bool :=
   let c := Spdx2To3.Ctx.ofDoc d
   let unsupportedAt (id : String) := unsupported.contains (c.iri id)
@@ -372,9 +319,6 @@ def nodeAllowed (d : Doc) (a : List Loss23) (unsupported : List String) (node : 
         [r.spdxElementId, r.relatedSpdxElement].any fun s => (endIri c s).any unsupported.contains
       | l => holdsAt a l || (elementId? l).any unsupportedAt
 
-/-- The kind of a node of the SPDX 3 graph: the kind of the element of `d` it is, or
-the kind of element that the conversion to SPDX 3 mints from its hash
-(`docs/conversion-rules.md` section 1). -/
 def nodeKind (d : Doc) (node : String) : String :=
   match (elementIris d).lookup node with
   | some l => locKind l
@@ -386,10 +330,6 @@ def nodeKind (d : Doc) (node : String) : String :=
     | some (_, k) => k
     | none => "node"
 
-/-! ### Synthesized values -/
-
-/-- The value of a synthesized entry names `v`: the text of a string, or the JSON
-text of any other value (`Repair.filled` writes such a value as JSON). -/
 def namesValue (s : String) (v : JV) : Bool :=
   match v with
   | .str t => t == s
@@ -402,8 +342,7 @@ def isLeaf : JV → Bool
   | _ => true
 
 /-- "A member that differs from one member of the field of `d` only in leaves
-that are synthesized values": `m` of `e` and `n` of `d`. A leaf of `n` that `m`
-lacks is no synthesized value. -/
+that are synthesized values." -/
 partial def leavesSynthesized (synth : List String) (m n : JV) : Bool :=
   jvText m == jvText n ||
   match m, n with
@@ -416,9 +355,7 @@ partial def leavesSynthesized (synth : List String) (m n : JV) : Bool :=
 
 /-- "A field of `e` differs from the field of `d` only in synthesized values when
 its value is a synthesized value of its location, or when each part of it that
-the field of `d` does not hold is one." `ev` is the value of the field of `e`,
-`dv` the value of the field of `d` if `d` holds one. A value that is an object
-is one member. -/
+the field of `d` does not hold is one." -/
 def onlySynthesized (synth : List String) (ev : JV) (dv : Option JV) : Bool :=
   synth.any (namesValue · ev) ||
   match ev, dv with
@@ -436,8 +373,6 @@ def replacedOnlySynthesized (synth : List String) (dv ev : JV) : Bool :=
   | .arr ns, .arr ms => ns.all fun n => ms.any fun m => leavesSynthesized synth m n
   | _, _ => true
 
-/-- "A member in `e` that holds every leaf of it with the same value": `m` of `e`
-holds every leaf of `n` of `d`. -/
 partial def holdsLeaves (m n : JV) : Bool :=
   jvText m == jvText n ||
   match m, n with
@@ -447,17 +382,12 @@ partial def holdsLeaves (m n : JV) : Bool :=
 
 /-- "A field of `e` keeps every part of the field of `d` when each member of the
 field of `d` has a member in `e` that holds every leaf of it with the same
-value." A value that is not an array is one member. -/
+value." -/
 def keepsEveryPart (dv ev : JV) : Bool :=
   match dv, ev with
   | .arr ns, .arr ms => ns.all fun n => ms.any (holdsLeaves · n)
   | n, m => holdsLeaves m n
 
-/-! ### The comparison -/
-
-/-- `d` is the input, `e` the result, `a` the losses of the conversion to SPDX 3,
-and `b` the result of the conversion back with its losses and its synthesized
-locations. -/
 def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : List Undeclared :=
   let c := Spdx2To3.Ctx.ofDoc d
   /- "When `B` holds the loss `unsupported-element` at an element, the comparison
@@ -478,8 +408,7 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   let synthAt (l : Loc) := (b.synthesized.filter (locEq ·.loc l)).map (·.value)
   let synthOf (x : Field) := x.synthesizedAt.flatMap synthAt
   /- "A synthesized value of a location is the `value` of an entry of
-  `synthesized` in `B` at that location." A relationship that stands for a
-  member of `documentDescribes` or `hasFiles` is synthesized when that member is. -/
+  `synthesized` in `B` at that location." -/
   let synthesizedIn (x : Field) (other : Option Field) :=
     match x.loc with
     | .relationship _ => x.members.any fun (l, m) => (synthAt l).contains m
@@ -487,7 +416,7 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   let elementNodes (l : Loc) := ((elementIris d).filter fun (_, k) => locEq k (owner l)).map (·.1)
   /- "`B` holds a loss at the node of the element of the field, `e` holds a field
   at the location, and that field differs from the field of `d` only in
-  synthesized values." The node of a document field is the document node. -/
+  synthesized values." -/
   let replacedByB (x : Field) :=
     (elementNodes x.loc).any (fun n => b.losses.any (·.subject.key == n)) &&
     (fe.find? (·.loc == x.loc)).any fun y => replacedOnlySynthesized (synthOf x) x.value y.value
@@ -515,16 +444,6 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     !(match x.loc with
       | .relationship r => holdsAtEnds a r
       | _ => false)
-  /- "In R7, `B` must hold no loss", and "in R8, `B` may hold a loss at a node only
-  when `A` holds a loss at the element of `d` that the node is. `B` may hold a
-  loss at a relationship node only when `A` holds a loss at a relationship of `d`
-  with the same two ends, or when `B` holds the loss `unsupported-element` at one
-  end. A loss of `B` may also follow from an element that `B` could not write: `B`
-  may hold a loss at a node that the conversion to SPDX 3 made from a field of an
-  element (a license relationship, a license expression, an annotation, an agent)
-  when `B` holds `unsupported-element` at that element, and at a snippet when `B`
-  holds `unsupported-element` at the file that the `snippetFromFile` of the snippet
-  names." -/
   let backLosses := b.losses.filter fun l =>
     mode == .r7 || !nodeAllowed d a unsupported l.subject.key
   let undeclared : List Undeclared :=

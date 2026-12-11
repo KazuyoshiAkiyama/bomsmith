@@ -5,12 +5,6 @@ import Bomsmith.Spdx3To2.Fuzz
 import Bomsmith.Spdx3To2.Report
 import Bomsmith.Spdx3To2.Roundtrip
 
-/-!
-The commands that judge the conversion to SPDX 2.3: the comparison of one round
-trip (`Roundtrip.lean`) on files and on a document, and the check that the
-order of the triples does not change the result (R14).
--/
-
 namespace Bomsmith.Spdx3To2.RoundtripCli
 
 open Lean (Json)
@@ -21,11 +15,6 @@ def readDoc (path : String) : IO (Except String Doc) := do
     let text ← IO.FS.readFile path
     return Json.parse text >>= ofLean >>= Doc.read
   catch e => return .error s!"{path}: {e}"
-
-/-! ### The reports
-
-`oracle convert json` writes the report of the way there, and
-`oracle convert spdx3` the report of the way back. -/
 
 def parseLoc (j : Json) : Except String (Option Loc) := do
   let str (k : String) := j.getObjValAs? String k
@@ -43,8 +32,6 @@ def parseLoc (j : Json) : Except String (Option Loc) := do
 def entries (j : Json) (key : String) : Except String (List Json) :=
   (j.getObjValAs? (Array Json) key).map (·.toList)
 
-/-- The losses of the way there that sit at a field. A loss of the reader
-boundary (an input path or line) sits at no field of the document. -/
 def parseLosses23 (j : Json) : Except String (List Loss23) := do
   let mut out := []
   for l in ← entries j "losses" do
@@ -138,8 +125,6 @@ def backOrders (ctxPath inPath outPath : String) : IO UInt32 := do
   if differing.isEmpty then IO.println s!"{inPath}\tOK\tthe three orders give the same SPDX 2.3 bytes"
   return if differing.isEmpty then 0 else 1
 
-/-! ### The fuzz commands -/
-
 def firstDifferences (a b : Doc) : List String :=
   let fa := a.fields
   let fb := b.fields
@@ -218,7 +203,6 @@ def Failures.add (f : Failures) (kind detail : String) : Failures :=
 
 def backBytes (r : Result) : String × String := ((toLean r.doc.write).pretty, r.reportText)
 
-/-- The first line of each text where the two texts differ. -/
 def firstLineDifference (a b : String) : String :=
   match ((a.splitOn "\n").zip (b.splitOn "\n")).find? (fun (x, y) => x != y) with
   | some (x, y) => s!"{x.trimAscii} / {y.trimAscii}"

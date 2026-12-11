@@ -88,7 +88,6 @@ def diff_sets(want, got, show):
 
 
 def freeze(value):
-    """A hashable form of a JSON value that ignores array order and repetition."""
     if isinstance(value, dict):
         return ("object", frozenset((k, freeze(v)) for k, v in value.items()))
     if isinstance(value, list):
@@ -97,7 +96,6 @@ def freeze(value):
 
 
 def thaw_path(want, got, path, out):
-    """Collect the paths where two JSON values differ, ignoring array order and repetition."""
     if isinstance(want, dict) and isinstance(got, dict):
         for key in sorted(set(want) | set(got)):
             if key not in want:
@@ -121,10 +119,6 @@ CONTEXT = Path(__file__).resolve().parent.parent / "spec-sources" / "spdx-contex
 MARKER = re.compile(r"mk[0-9]{3}")
 REFERENCE_TYPES = ("@id", "@vocab")
 
-# Literal properties that carry no marker, with the reason. A key is a property name, or the pair
-# of the type of the owner and the property name. A property whose context entry has the type
-# @vocab or @id holds enumerated IRI values or references to nodes, so it holds no literal; the
-# type terms of the nodes (`type`) and their identifiers (`spdxId`, `@id`) are no literals either.
 EXEMPT = {
     "specVersion": "it states the version of SPDX 3, and SPDX 2.3 has no place for it",
     ("NamespaceMap", "namespace"): "it comes back as the DocumentRef- name and the spdxDocument of its namespace",
@@ -141,11 +135,6 @@ def literal_text(value):
 
 
 def collect_literals(graph, context):
-    """The literal properties of the input and the IRI nodes each one belongs to.
-
-    Returns (literals, parents, iri_of), where literals is a list of (text, property, owner index,
-    exempt), parents maps an object index to the indices of the objects that hold it or name it,
-    and iri_of maps an object index to its IRI or None for a blank node."""
     objects, parents, refs, named = [], {}, [], {}
     literals = []
 

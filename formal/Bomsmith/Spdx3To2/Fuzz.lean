@@ -3,16 +3,6 @@ import Bomsmith.Rdf.Graph
 import Bomsmith.Spdx2To3.Build
 import Bomsmith.Spdx3To2.Roundtrip
 
-/-!
-Random SPDX 2.3 documents for `oracle roundtrip-fuzz` and `oracle back-fuzz`.
-
-`genDoc` writes a well-formed document: every value is in the value space
-SPDX 2.3 gives its field, and the document satisfies `Valid2`. It still covers
-what a conversion finds hard (`hardCaseNames`). `looseDoc` breaks one to three
-rules of a well-formed document at random, to give the guard of the conversion
-back something to do.
--/
-
 namespace Bomsmith.Spdx3To2.Fuzz
 
 open Bomsmith.Stage1 Bomsmith.Spdx2.Json Bomsmith.Mapping
@@ -81,8 +71,6 @@ def supplier (n : Nat) : IO String := do
 def licenseIds : List String :=
   ["MIT", "Apache-2.0", "GPL-2.0-only", "BSD-3-Clause", "ISC", "MPL-2.0", "LGPL-2.1-or-later"]
 
-/-- The operand of an expression: an identifier, one of the document's own
-`LicenseRef-` names, or a name from another document that the document lists. -/
 def operand (refs docRefs : List String) : IO String := do
   match ← below 6 with
   | 0 => if refs.isEmpty then pick licenseIds else pick refs
@@ -90,7 +78,6 @@ def operand (refs docRefs : List String) : IO String := do
   | 2 => return s!"{← pick licenseIds}+"
   | _ => pick licenseIds
 
-/-- An expression of a small Annex D grammar. -/
 def expression (refs docRefs : List String) : IO String := do
   match ← below 7 with
   | 0 => return s!"{← operand refs docRefs} AND {← operand refs docRefs}"
@@ -105,7 +92,6 @@ def licenseField (refs docRefs : List String) : IO String := do
   | 1 => return "NOASSERTION"
   | _ => expression refs docRefs
 
-/-- A list that does not mix a keyword with another member. -/
 def licenseList (refs docRefs : List String) : IO (List String) := do
   match ← below 8 with
   | 0 => return []
@@ -126,7 +112,6 @@ def checksum : IO Checksum := do
   let (a, n) ← pick algorithms
   return { algorithm := a, checksumValue := ← hexValue n }
 
-/-- Distinct algorithms, so that two checksums are never the same field. -/
 def checksums (lo hi : Nat) : IO (List Checksum) := do
   let cs ← times lo hi fun _ => checksum
   return cs.foldl (fun acc c => if acc.any (·.algorithm == c.algorithm) then acc else acc ++ [c]) []
@@ -144,8 +129,6 @@ def dropReferences (r : Range) : IO Range := do
     if ← chance 1 8 then return { p with reference := none } else return p
   return { startPointer := ← drop r.startPointer, endPointer := ← drop r.endPointer }
 
-/-- One or two ranges. Some are the hard ones: both kinds in one range, a range
-that starts at 0, a second range of one kind. -/
 def snippetRanges (file : String) : IO (List Range) := do
   let a ← IO.rand 1 500
   let b := a + (← IO.rand 1 500)
@@ -209,8 +192,6 @@ def package (id : String) (n : Nat) (fileIds refs docRefs : List String) : IO Pa
     annotations := ← times 0 1 fun i => annotation (n * 10 + i), hasFiles }
 
 def file (id : String) (n : Nat) (refs docRefs : List String) : IO File := do
-  /- A checksum that SPDX 3 cannot name keeps nothing SPDX 2.3 can write; the
-  conversion declares it. -/
   let sums ← if ← chance 1 12 then pure [{ algorithm := "X-CUSTOM-1", checksumValue := ← hex 32 }]
     else checksums 1 2
   return {
@@ -238,7 +219,6 @@ def snippet (id : String) (n : Nat) (fileIds refs docRefs : List String) : IO Sn
 
 def relationshipTypes : List String := Rel2.all.map Spdx2To3.ctorName
 
-/-- The types that are most of the documents in practice, with the inverse ones. -/
 def commonTypes : List String :=
   ["DESCRIBES", "CONTAINS", "DEPENDS_ON", "DEPENDENCY_OF", "CONTAINED_BY", "DESCRIBED_BY",
    "GENERATED_FROM", "PREREQUISITE_FOR", "BUILD_DEPENDENCY_OF", "DISTRIBUTION_ARTIFACT"]
@@ -303,8 +283,6 @@ def genDoc (serial : Nat) : IO Doc := do
     hasExtractedLicensingInfos := licenses, packages, files, snippets,
     relationships := general ++ describing ++ distribution ++ containing }
 
-/-! ### Coverage -/
-
 def hardCaseNames : List String :=
   ["same-ends", "inverse-type", "document-ref-in-relationship", "document-ref-in-license",
    "snippet-one-range", "snippet-two-ranges", "range-with-offset-and-line", "annotations", "reviews",
@@ -321,16 +299,13 @@ def actors (d : Doc) : List String :=
 
 def isActor (s : String) : Bool := s.startsWith "Person: " || s.startsWith "Organization: "
 
-/-- The name of an actor: what comes before the parenthesis that holds an email. -/
 def actorName (s : String) : String :=
   if s.contains '@' then String.ofList (s.toList.reverse.dropWhile (· != '(')).reverse.dropLast else s
 
-/-- A name that holds a parenthesis of its own (an empty `()` is only a spelling). -/
 def parenthesesInName (s : String) : Bool :=
   let n := actorName s
   n.contains '(' && !n.endsWith "()"
 
-/-- The hard cases a document holds. -/
 def hardCases (d : Doc) (a : List Loss23) : List String :=
   let rels := d.relationships
   let expressions := licenseExpressions d
@@ -367,8 +342,6 @@ def hardCases (d : Doc) (a : List Loss23) : List String :=
      ("declared-loss", !a.isEmpty)]
   (checks.filter (·.2)).map (·.1)
 
-/-! ### Documents that break the rules, and graphs that lose triples -/
-
 def mutate (d : Doc) : IO Doc := do
   match ← below 14 with
   | 0 => return { d with name := "" }
@@ -393,7 +366,6 @@ def looseDoc (serial : Nat) : IO Doc := do
   for _ in [0:(← IO.rand 1 3)] do d ← mutate d
   return d
 
-/-- Some triples removed and some repeated. -/
 def mutateGraph (g : Rdf.Graph) : IO Rdf.Graph := do
   let removal ← pick [0, 2, 5, 10, 25]
   let repeating ← pick [0, 5, 20]
@@ -404,8 +376,6 @@ def mutateGraph (g : Rdf.Graph) : IO Rdf.Graph := do
     if (← below 100) < repeating then out := out.push t
   return out.toList
 
-/-- The literal with its last digit changed, so that a number, a date, or a hex
-value keeps its form. -/
 def changeLexical (s : String) : String :=
   let cs := s.toList
   match (cs.zipIdx.filter (·.1.isDigit)).getLast? with
@@ -417,10 +387,7 @@ def isLiteral : Rdf.Term → Bool
   | _ => false
 
 /-- Now and then a second blank node under one property (R13 of
-`docs/p1/e4-contract.md`): the triples of one blank node with an owner and a
-literal, copied under a fresh label with one literal changed, and the triple by
-which that owner names the copy with the same property. The second value is the
-property and the type of the owner. -/
+`docs/p1/e4-contract.md`). -/
 def copyBlankNode (g : Rdf.Graph) : IO (Rdf.Graph × Option String) := do
   unless ← chance 1 4 do return (g, none)
   let withLiteral := Roundtrip.sortUniqOn id (g.filterMap fun t => match t.subject with
@@ -445,8 +412,6 @@ def copyBlankNode (g : Rdf.Graph) : IO (Rdf.Graph × Option String) := do
   return (g ++ copied ++ [{ owner with object := .bnode copy }],
     some s!"{last owner.predicate} of {last ownerType}")
 
-/-- The graph with each blank node label replaced by a new label, so that the new
-labels sort in the reverse order of the old ones (R14 of `docs/p1/e4-contract.md`). -/
 def reverseLabels (g : Rdf.Graph) : Rdf.Graph :=
   let bnodes := (g.flatMap fun t => [t.subject, t.object]).filterMap fun
     | .bnode b => some b

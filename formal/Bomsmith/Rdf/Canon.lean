@@ -1,15 +1,7 @@
 import Bomsmith.Rdf.Graph
 
-/-!
-One list for each set of triples: sorted, without repeats. Two graphs with the
-same triples (`Graph.Equiv`) have the same `canon`, so a function of `canon g`
-does not depend on the order of the triples of `g`.
--/
-
 namespace Bomsmith.Rdf
 
-/-- The fields of a term, with a tag that tells the three kinds apart and a
-literal with a language from one without. -/
 def Term.fields : Term → List String
   | .iri s => ["I", s, "", ""]
   | .bnode b => ["B", b, "", ""]
@@ -51,7 +43,6 @@ theorem Triple.fields_inj {a b : Triple} (h : a.fields = b.fields) : a = b := by
 
 def Triple.le (a b : Triple) : Bool := decide (a.fields ≤ b.fields)
 
-/-- The first copy of each triple that has a later copy is removed. -/
 def dedup : Graph → Graph
   | [] => []
   | t :: g => if t ∈ g then dedup g else t :: dedup g
@@ -89,7 +80,6 @@ theorem pairwise_canon (g : Graph) : (canon g).Pairwise fun a b => Triple.le a b
   · simp only [Triple.le, Bool.or_eq_true, decide_eq_true_eq]
     exact Std.le_total
 
-/-- T6, the lever: graphs with the same triples have one canonical list. -/
 theorem canon_eq_of_equiv {g h : Graph} (e : Graph.Equiv g h) : canon g = canon h := by
   refine List.Perm.eq_of_pairwise (le := fun a b => Triple.le a b = true) (fun a b _ _ hab hba => ?_)
     (pairwise_canon g) (pairwise_canon h) ?_
