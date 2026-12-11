@@ -408,8 +408,8 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
       for t in extra.take 10 do IO.eprintln s!"{outPath}: read back but not converted: {repr t}"
       return if missing.isEmpty && extra.isEmpty then 0 else 1
 
-def lossesText (losses : List String) : String :=
-  if losses.isEmpty then "-" else ",".intercalate losses
+def lossesText (losses : List Bomsmith.Spdx2To3.LossKind) : String :=
+  if losses.isEmpty then "-" else ",".intercalate (losses.map (·.name))
 
 /-- `oracle rules`: the field tables, the fields that carry no information, and the loss patterns, as TSV. -/
 def rules : IO UInt32 := do
@@ -449,7 +449,7 @@ def fuzz (n seed : Nat) : IO UInt32 := do
           unless i.loc == .document "creationInfo/licenseListVersion" do
             unmapped := unmapped + 1
             if unmapped ≤ 3 then IO.println s!"document {k}: unmapped-field at {repr i.loc}"
-        else if l.pattern != "spdx2-to-spdx3/" ++ name || !known.contains name || !declared.contains name then
+        else if l.pattern != "spdx2-to-spdx3/" ++ name || !known.contains name || !declared.any (·.name == name) then
           unlisted := unlisted + 1
           if unlisted ≤ 3 then IO.println s!"document {k}: loss {l.pattern} at {repr i.loc} is not listed by its row"
       for t in e.triples do

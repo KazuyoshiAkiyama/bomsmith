@@ -8,7 +8,7 @@ open Bomsmith.Model Bomsmith.Rdf Terms
 structure FieldRule where
   key : String
   target : String
-  losses : List String := []
+  losses : List LossKind := []
   apply : Ctx → Site → JV → Emit
 
 /-- `software_packageVersion`: the term of the official JSON-LD context. -/
@@ -63,7 +63,7 @@ def detailOf (v : JV) : Option String :=
   | _ => (strs? v).map (", ".intercalate ·)
 
 def lossRule (key : String) (k : LossKind) : FieldRule :=
-  { key, target := "(none)", losses := [k.name],
+  { key, target := "(none)", losses := [k],
     apply := fun _ s v => match detailOf v with
       | some d => k.emit s.loc d
       | none => {} }
@@ -71,7 +71,7 @@ def lossRule (key : String) (k : LossKind) : FieldRule :=
 def isKeyword (s : String) : Bool := s == "NONE" || s == "NOASSERTION"
 
 def keywordLitRule (key : String) (p : String) (dt : String) : FieldRule :=
-  { key, target := shortTerm p, losses := [LossKind.noAssertion.name],
+  { key, target := shortTerm p, losses := [LossKind.noAssertion],
     apply := onStr fun _ s v =>
       if isKeyword v then LossKind.noAssertion.emit s.loc v
       else { triples := [lit (owner s) p v dt] } }
@@ -82,21 +82,21 @@ def licenseRelRule (key : String) (type : V.RelationshipType) : FieldRule :=
 
 def licenseListRule (key : String) : FieldRule :=
   { key, target := "relationship hasDeclaredLicense to a LicenseExpression",
-    losses := [LossKind.noAssertion.name, LossKind.licenseInfoJoined.name],
+    losses := [LossKind.noAssertion, LossKind.licenseInfoJoined],
     apply := onStrs fun c s xs => licenseList c s.loc s.iri xs }
 
 def annotationsRule : FieldRule :=
   { key := "annotations", target := "Annotation",
-    losses := [LossKind.unknownValue.name, LossKind.actor.name],
+    losses := [LossKind.unknownValue, LossKind.actor],
     apply := onList Annotation.read fun c s xs => Emit.cat (xs.map (annotation c s.loc s.iri)) }
 
 def checksumsRule (target : Ctx → Site → Term) : FieldRule :=
-  { key := "checksums", target := "verifiedUsing (Hash)", losses := [LossKind.unknownValue.name],
+  { key := "checksums", target := "verifiedUsing (Hash)", losses := [LossKind.unknownValue],
     apply := onList Checksum.read fun c s xs => Emit.cat (xs.map (hashOn s.loc (target c s))) }
 
 def externalDocumentRefsRule : FieldRule :=
   { key := "externalDocumentRefs", target := "import (ExternalMap), namespaceMap (NamespaceMap)",
-    losses := [LossKind.unknownValue.name],
+    losses := [LossKind.unknownValue],
     apply := onList ExternalDocumentRef.read fun _ s xs => Emit.cat <| xs.map fun e =>
       let x := base e.spdxDocument ++ "SPDXRef-DOCUMENT"
       let m : Term := .bnode ("extmap-" ++ hash16 [x])
@@ -111,7 +111,7 @@ def externalDocumentRefsRule : FieldRule :=
 
 def documentDescribesRule : FieldRule :=
   { key := "documentDescribes", target := "describes relationship, Sbom rootElement",
-    losses := [LossKind.unresolvedReference.name],
+    losses := [LossKind.unresolvedReference],
     apply := onStrs fun c s xs => Emit.cat <| xs.map fun member =>
       withRef s.loc c member fun t =>
         { triples := relationship c c.docIri V.RelationshipType.describes none t ++
@@ -132,7 +132,7 @@ def documentFields : List FieldRule :=
    litRule "comment" P.comment,
    documentDescribesRule,
    documentAnnotationsRule,
-   { key := "revieweds", target := "Annotation (review)", losses := [LossKind.actor.name],
+   { key := "revieweds", target := "Annotation (review)", losses := [LossKind.actor],
      apply := onList Review.read fun c s xs => Emit.cat (xs.map (review c s.loc)) }]
 
 def writtenExpressions (d : Doc) : List String :=
@@ -144,12 +144,12 @@ def writtenExpressions (d : Doc) : List String :=
 def creationInfoFields : List FieldRule :=
   [{ key := "creationInfo/created", target := "created",
      apply := onStr fun _ _ v => { triples := [lit creationInfoNode P.created v Xsd.dateTimeStamp] } },
-   { key := "creationInfo/creators", target := "createdBy, createdUsing", losses := [LossKind.actor.name],
+   { key := "creationInfo/creators", target := "createdBy, createdUsing", losses := [LossKind.actor],
      apply := onStrs fun c s xs => creators c s.loc creationInfoNode xs },
    { key := "creationInfo/comment", target := "comment",
      apply := onStr fun _ _ v => { triples := [lit creationInfoNode P.comment v] } },
    { key := "creationInfo/licenseListVersion", target := "licenseListVersion of every LicenseExpression",
-     losses := [LossKind.unmappedField.name],
+     losses := [LossKind.unmappedField],
      apply := onStr fun c _ _ =>
        { triples := (writtenExpressions c.doc).flatMap fun e =>
            (licenseTarget c e).2.filter (·.predicate == P.licenseListVersion) } }]
@@ -165,7 +165,7 @@ def packageFileIri (c : Ctx) (id : String) (fileName : String) : String :=
   c.iri ("SPDXRef-File-" ++ hash16 [id, fileName])
 
 def actorRule (key : String) (p : String) : FieldRule :=
-  { key, target := shortTerm p, losses := [LossKind.noAssertion.name, LossKind.actor.name],
+  { key, target := shortTerm p, losses := [LossKind.noAssertion, LossKind.actor],
     apply := onStr fun c s v =>
       if v == "NOASSERTION" then LossKind.noAssertion.emit s.loc v
       else match parseActor v with
@@ -188,7 +188,7 @@ def packageFields : List FieldRule :=
    actorRule "supplier" P.suppliedBy,
    actorRule "originator" P.originatedBy,
    keywordLitRule "downloadLocation" P.downloadLocation Xsd.anyURI,
-   { key := "filesAnalyzed", target := "(none)", losses := [LossKind.filesAnalyzed.name],
+   { key := "filesAnalyzed", target := "(none)", losses := [LossKind.filesAnalyzed],
      apply := fun _ s v => match v with
        | .bool false => LossKind.filesAnalyzed.emit s.loc "false"
        | _ => {} },
@@ -213,16 +213,16 @@ def packageFields : List FieldRule :=
    litRule "description" P.description,
    litRule "comment" P.comment,
    { key := "externalRefs", target := "packageUrl, externalIdentifier, contentIdentifier, externalRef",
-     losses := [LossKind.externalRefType.name],
+     losses := [LossKind.externalRefType],
      apply := onList ExternalRef.read fun _ s xs => externalRefs s.loc s.iri xs },
    litListRule "attributionTexts" P.attributionText,
-   { key := "primaryPackagePurpose", target := "software_primaryPurpose", losses := [LossKind.unknownValue.name],
+   { key := "primaryPackagePurpose", target := "software_primaryPurpose", losses := [LossKind.unknownValue],
      apply := onStr fun _ s v => primaryPurpose s.loc s.iri v },
    litRule "releaseDate" P.releaseTime Xsd.dateTimeStamp,
    litRule "builtDate" P.builtTime Xsd.dateTimeStamp,
    litRule "validUntilDate" P.validUntilTime Xsd.dateTimeStamp,
    annotationsRule,
-   { key := "hasFiles", target := "contains relationship", losses := [LossKind.unresolvedReference.name],
+   { key := "hasFiles", target := "contains relationship", losses := [LossKind.unresolvedReference],
      apply := onStrs fun c s xs => Emit.cat <| xs.map fun member =>
        withRef s.loc c member fun t =>
          { triples := relationship c s.iri V.RelationshipType.contains none t } }]
@@ -233,7 +233,7 @@ def fileFields : List FieldRule :=
      apply := onStr fun _ s v =>
        { triples := [lit (owner s) P.name v, link (owner s) P.fileKind V.software_FileKindType.file.iri] } },
    { key := "fileTypes", target := "software_primaryPurpose, software_additionalPurpose, contentType",
-     losses := [LossKind.fileContentType.name, LossKind.unknownValue.name],
+     losses := [LossKind.fileContentType, LossKind.unknownValue],
      apply := onStrs fun _ s xs => fileTypes s.loc s.iri xs },
    checksumsRule fun _ s => owner s,
    licenseRelRule "licenseConcluded" V.RelationshipType.hasConcludedLicense,
@@ -253,11 +253,11 @@ def fileFields : List FieldRule :=
 def snippetFields : List FieldRule :=
   [noInfo "SPDXID",
    { key := "snippetFromFile", target := "software_snippetFromFile, contains relationship",
-     losses := [LossKind.unresolvedReference.name],
+     losses := [LossKind.unresolvedReference],
      apply := onStr fun c s v => withRef s.loc c v fun t =>
        { triples := link (owner s) P.snippetFromFile t ::
            relationship c t V.RelationshipType.contains none s.iri } },
-   { key := "ranges", target := "software_byteRange, software_lineRange", losses := [LossKind.snippetRange.name],
+   { key := "ranges", target := "software_byteRange, software_lineRange", losses := [LossKind.snippetRange],
      apply := onList Range.read fun c s xs => snippetRanges c s.loc s.iri xs },
    licenseRelRule "licenseConcluded" V.RelationshipType.hasConcludedLicense,
    licenseListRule "licenseInfoInSnippets",

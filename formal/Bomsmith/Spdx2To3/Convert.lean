@@ -78,9 +78,9 @@ def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
            then [link (.iri c.sbomIri) P.rootElement to] else []) } ++
       (if r.relationshipType == "PATCH_APPLIED" then LossKind.relationshipType.emit loc "PATCH_APPLIED" else {})
 
-def relationshipRow : String × List String :=
+def relationshipRow : String × List LossKind :=
   ("Relationship or LifecycleScopedRelationship, by the relationship table",
-   [LossKind.relationshipType.name, LossKind.unresolvedReference.name])
+   [LossKind.relationshipType, LossKind.unresolvedReference])
 
 def fieldRule (d : Doc) (i : Item) : Emit :=
   let c := Ctx.ofDoc d
@@ -155,13 +155,6 @@ def toSpdx3 (d : Doc) : Out3 :=
 end Bomsmith.Stage1
 
 namespace Bomsmith.Spdx2To3
-
-theorem rule_losses_known :
-    ∀ p ∈ registries, ∀ r ∈ p.2, ∀ n ∈ r.losses, n ∈ lossPatterns.map (·.1) := by
-  decide +kernel
-
-theorem relationship_losses_known : ∀ n ∈ relationshipRow.2, n ∈ lossPatterns.map (·.1) := by
-  decide +kernel
 
 theorem registry_keys_nodup : ∀ p ∈ registries, (p.2.map (·.key)).Nodup := by
   decide +kernel

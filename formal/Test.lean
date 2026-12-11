@@ -27,7 +27,6 @@ open Bomsmith.Stage1 in
 #assert_standard_axioms toSpdx3_sound toSpdx3_complete
 
 open Bomsmith.Spdx2To3 in
-#assert_standard_axioms Terms.P.all_known rule_losses_known relationship_losses_known
-  registry_keys_nodup
+#assert_standard_axioms Terms.P.all_known registry_keys_nodup
 
 def main : IO UInt32 := pure 0
