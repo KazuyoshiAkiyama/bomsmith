@@ -3,6 +3,13 @@
 //!
 //! The waiver follows `docs/p1/e3-contract.md` section 4 and
 //! `docs/open-questions.md` B18.
+//!
+//! A literal that matches the `sh:datatype` IRI of a shape must also have a
+//! lexical form in the lexical space of that datatype, as defined in
+//! <https://www.w3.org/TR/xmlschema11-2/> (W3C XML Schema Definition Language
+//! 1.1 Part 2: Datatypes). `xsd:string` and `xsd:anyURI` accept every form.
+//! `xsd:dateTimeStamp` is checked structurally: a required time zone, month,
+//! hour, minute and second ranges, and no day-of-month calendar check.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -12,6 +19,24 @@ use oxttl::NTriplesParser;
 use regex::Regex;
 
 use crate::genlean::{self, Graph, MODEL, Node, NodeKind, OWL, RDF, RDFS, SH, Shape, TERMS};
+
+const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
+
+/// Lexical space of each datatype the model uses, as a regex; `None` accepts every form.
+const LEXICAL: [(&str, Option<&str>); 7] = [
+    ("string", None),
+    ("anyURI", None),
+    ("positiveInteger", Some(r"^\+?0*[1-9][0-9]*$")),
+    ("nonNegativeInteger", Some(r"^(\+?[0-9]+|-0+)$")),
+    ("decimal", Some(r"^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)$")),
+    ("boolean", Some(r"^(true|false|1|0)$")),
+    (
+        "dateTimeStamp",
+        Some(
+            r"^-?([1-9][0-9]{3,}|0[0-9]{3})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T(([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?|24:00:00(\.0+)?)(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))$",
+        ),
+    ),
+];
 
 struct Class {
     parents: Vec<String>,
@@ -25,6 +50,7 @@ pub struct Model {
     classes: BTreeMap<String, Class>,
     properties: BTreeSet<String>,
     patterns: BTreeMap<String, Regex>,
+    lexical: BTreeMap<String, Regex>,
 }
 
 impl Model {
@@ -41,6 +67,7 @@ impl Model {
         ];
         let mut classes = BTreeMap::new();
         let mut patterns = BTreeMap::new();
+        let mut lexical = BTreeMap::new();
         for c in g.subjects_of_type(&format!("{OWL}Class")) {
             let Some(iri) = c.iri() else { continue };
             for p in g.predicates(&c) {
@@ -71,6 +98,19 @@ impl Model {
                                 format!("{iri}: pattern {pat:?} does not compile: {e}")
                             })?;
                             patterns.insert(pat.clone(), re);
+                        }
+                        if let Some(dt) = &s.datatype
+                            && !lexical.contains_key(dt)
+                        {
+                            let name = dt.strip_prefix(XSD).unwrap_or(dt);
+                            let (_, pat) = LEXICAL
+                                .iter()
+                                .find(|(n, _)| *n == name)
+                                .ok_or_else(|| format!("{iri}: unsupported datatype {dt}"))?;
+                            if let Some(pat) = pat {
+                                let re = Regex::new(pat).map_err(|e| format!("{dt}: {e}"))?;
+                                lexical.insert(dt.clone(), re);
+                            }
                         }
                         shapes.push(s);
                     }
@@ -112,6 +152,7 @@ impl Model {
             classes,
             properties,
             patterns,
+            lexical,
         })
     }
 
@@ -259,16 +300,32 @@ impl Checker<'_> {
     fn check_value(&mut self, focus: &Node, s: &Shape, v: &Node) {
         let path = s.path.as_str();
         let shown = show(v);
-        if let Some(dt) = &s.datatype
-            && !matches!(v, Node::Literal(_, d) if d == dt)
-        {
-            self.add(
-                "sh:datatype",
-                focus,
-                path,
-                &shown,
-                format!("the value is not a literal of datatype {dt}"),
-            );
+        if let Some(dt) = &s.datatype {
+            match v {
+                Node::Literal(text, d) if d == dt => {
+                    if self
+                        .model
+                        .lexical
+                        .get(dt)
+                        .is_some_and(|re| !re.is_match(text))
+                    {
+                        self.add(
+                            "sh:datatype",
+                            focus,
+                            path,
+                            &shown,
+                            format!("the lexical form is not valid for datatype {dt}"),
+                        );
+                    }
+                }
+                _ => self.add(
+                    "sh:datatype",
+                    focus,
+                    path,
+                    &shown,
+                    format!("the value is not a literal of datatype {dt}"),
+                ),
+            }
         }
         if let Some(k) = s.node_kind
             && !k.allows(v)
@@ -651,6 +708,67 @@ mod tests {
                 ("sh:nodeKind", "_:hash", path.as_str())
             ]
         );
+        Ok(())
+    }
+
+    #[test]
+    fn zero_is_not_a_positive_integer() -> Result<(), String> {
+        let r = report("range-zero")?;
+        assert_eq!(
+            violations(&r),
+            vec![(
+                "sh:datatype",
+                "_:range",
+                format!("{T}Core/beginIntegerRange").as_str()
+            )]
+        );
+        let f = r.findings.iter().find(|f| !f.waived).ok_or("no finding")?;
+        assert!(
+            f.message.contains("XMLSchema#positiveInteger"),
+            "{}",
+            f.message
+        );
+        assert!(
+            f.message.contains("lexical form is not valid"),
+            "{}",
+            f.message
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn lexical_spaces_of_the_other_datatypes() -> Result<(), String> {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let model = Model::load(root.parent().ok_or("no workspace root")?)?;
+        let cases: [(&str, &[&str], &[&str]); 4] = [
+            ("nonNegativeInteger", &["0", "+7", "-0"], &["-1", "1.0", ""]),
+            (
+                "decimal",
+                &["1", "-1.5", ".5", "2."],
+                &["", ".", "1e3", "NaN"],
+            ),
+            ("boolean", &["true", "0"], &["True", "yes", ""]),
+            (
+                "dateTimeStamp",
+                &["2026-01-02T03:04:05Z", "2026-01-02T03:04:05.5+09:00"],
+                &["2026-01-02T03:04:05", "2026-13-02T03:04:05Z", "2026-01-02"],
+            ),
+        ];
+        for (name, good, bad) in cases {
+            let re = model.lexical.get(&format!("{XSD}{name}")).ok_or(name)?;
+            for g in good {
+                assert!(re.is_match(g), "{name}: {g:?} should be valid");
+            }
+            for b in bad {
+                assert!(!re.is_match(b), "{name}: {b:?} should be invalid");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn one_is_a_positive_integer() -> Result<(), String> {
+        assert_eq!(violations(&report("range-one")?), vec![]);
         Ok(())
     }
 
