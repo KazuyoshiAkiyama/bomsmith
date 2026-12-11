@@ -225,5 +225,35 @@ class AnnotationCreators(Case):
         self.assertEqual(self.annotation_losses(o), [("unsupported-property", "createdBy " + NS + "SPDXRef-AG")])
 
 
+class LicenseListVersion(Case):
+    """Section 2: `a.b.0` is written `a.b`; two versions equal after that are no loss."""
+
+    def versions(self, v1, v2):
+        nodes = [creation("_:ci", NS + "SPDXRef-acme"),
+                 element("Organization", NS + "SPDXRef-acme", name="acme")]
+        for i, (v, expr) in enumerate([(v1, "MIT"), (v2, "BSD-3-Clause")], 1):
+            nodes += [element("software_Package", NS + f"SPDXRef-p{i}", name=f"p{i}"),
+                      element("simplelicensing_LicenseExpression", NS + f"SPDXRef-L{i}",
+                              simplelicensing_licenseExpression=expr, simplelicensing_licenseListVersion=v),
+                      element("Relationship", NS + f"SPDXRef-h{i}", **{"from": NS + f"SPDXRef-p{i}"},
+                              relationshipType="hasConcludedLicense", to=[NS + f"SPDXRef-L{i}"])]
+        return graph(*nodes, document(NS, NS + "SPDXRef-p1", NS + "SPDXRef-p2"))
+
+    def version_losses(self, o):
+        return sorted((at, d) for p, at, d in o.losses() if "licenseListVersion" in d)
+
+    def test_same_version_with_and_without_final_zero(self):
+        o = convert("llv-same", self.versions("3.22.0", "3.22"))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(o.doc()["creationInfo"]["licenseListVersion"], "3.22")
+        self.assertEqual(self.version_losses(o), [])
+
+    def test_other_version(self):
+        o = convert("llv-other", self.versions("3.22.0", "3.23"))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(o.doc()["creationInfo"]["licenseListVersion"], "3.22")
+        self.assertEqual(self.version_losses(o), [(NS + "SPDXRef-L2", "simplelicensing_licenseListVersion 3.23")])
+
+
 if __name__ == "__main__":
     unittest.main()

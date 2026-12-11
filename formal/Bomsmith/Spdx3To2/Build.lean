@@ -52,7 +52,7 @@ def listVersion (v : String) : String :=
   | _ => v
 
 /-- The version of the License List, from the expressions that a written field uses. The
-smallest value wins; a node with another value is a loss. -/
+smallest value wins; a node whose value `listVersion` writes otherwise is a loss. -/
 def licenseListVersionOf (c : Ctx) : M (Option String) := do
   let mut found : List (Term × String) := []
   for n in c.nodes do
@@ -63,7 +63,7 @@ def licenseListVersionOf (c : Ctx) : M (Option String) := do
   | none => return none
   | some (_, chosen) =>
     for (t, v) in found do
-      unless v == chosen do
+      unless listVersion v == listVersion chosen do
         lose .unsupportedProperty t ("simplelicensing_licenseListVersion " ++ v)
     return some (listVersion chosen)
 
