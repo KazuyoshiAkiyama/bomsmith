@@ -194,7 +194,7 @@ The author of section 11 of `docs/conversion-rules.md` checked each sentence aga
 
 ## 13. The amendment after the review of the tests and of the comments
 
-One reviewer judged every test and check of E4 against two edits: break the behavior, and change only the internals. It built a wrong output or a wrong checker for each finding and showed that the check still passed. Another reviewer read the comments of the comparison against section 4. `.audit/e4-tests-review.md` of the working tree holds the evidence of the first review.
+One reviewer judged every test and check of E4 against two edits: break the behavior, and change only the internals. It built a wrong output or a wrong checker for each finding and showed that the check still passed. Another reviewer read the comments of the comparison against section 4.
 
 | Finding | Evidence | Change |
 | --- | --- | --- |
