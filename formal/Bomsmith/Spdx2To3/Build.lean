@@ -239,14 +239,19 @@ def licenseRel (c : Ctx) (owner : String) (type : V.RelationshipType) (s : Strin
   let (target, ts) := licenseTarget c s
   ts ++ relationship c owner type none target
 
-def licenseList (c : Ctx) (loc : Loc) (owner : String) (list : List String) : Emit :=
+def licenseJoin (list : List String) : String :=
   let isKeyword (m : String) := m == "NONE" || m == "NOASSERTION"
   let removed := list.filter isKeyword
   let rest := list.filter (!isKeyword ·)
   let wrap (m : String) := if m.contains ' ' && rest.length > 1 then "(" ++ m ++ ")" else m
-  let joined := " AND ".intercalate (rest.map wrap)
-  let s := if rest.isEmpty then (if removed.contains "NOASSERTION" then "NOASSERTION" else "NONE") else joined
-  { triples := licenseRel c owner V.RelationshipType.hasDeclaredLicense s } ++
+  if rest.isEmpty then (if removed.contains "NOASSERTION" then "NOASSERTION" else "NONE")
+  else " AND ".intercalate (rest.map wrap)
+
+def licenseList (c : Ctx) (loc : Loc) (owner : String) (list : List String) : Emit :=
+  let isKeyword (m : String) := m == "NONE" || m == "NOASSERTION"
+  let removed := list.filter isKeyword
+  let rest := list.filter (!isKeyword ·)
+  { triples := licenseRel c owner V.RelationshipType.hasDeclaredLicense (licenseJoin list) } ++
   (if !removed.isEmpty && !rest.isEmpty then LossKind.noAssertion.emit loc (", ".intercalate removed) else {}) ++
   (if rest.length ≥ 2 then LossKind.licenseInfoJoined.emit loc (", ".intercalate rest) else {})
 

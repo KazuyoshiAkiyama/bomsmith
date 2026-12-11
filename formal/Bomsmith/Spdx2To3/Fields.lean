@@ -135,6 +135,12 @@ def documentFields : List FieldRule :=
    { key := "revieweds", target := "Annotation (review)", losses := [LossKind.actor.name],
      apply := onList Review.read fun c s xs => Emit.cat (xs.map (review c s.loc)) }]
 
+def writtenExpressions (d : Doc) : List String :=
+  [d.dataLicense] ++
+  d.packages.flatMap (fun p => p.licenseConcluded.toList ++ p.licenseDeclared.toList) ++
+  d.files.flatMap (fun f => f.licenseConcluded.toList ++ [licenseJoin f.licenseInfoInFiles]) ++
+  d.snippets.flatMap (fun s => s.licenseConcluded.toList ++ [licenseJoin s.licenseInfoInSnippets])
+
 def creationInfoFields : List FieldRule :=
   [{ key := "creationInfo/created", target := "created",
      apply := onStr fun _ _ v => { triples := [lit creationInfoNode P.created v Xsd.dateTimeStamp] } },
@@ -142,13 +148,11 @@ def creationInfoFields : List FieldRule :=
      apply := onStrs fun c s xs => creators c s.loc creationInfoNode xs },
    { key := "creationInfo/comment", target := "comment",
      apply := onStr fun _ _ v => { triples := [lit creationInfoNode P.comment v] } },
-   { key := "creationInfo/licenseListVersion", target := "licenseListVersion of the dataLicense LicenseExpression",
+   { key := "creationInfo/licenseListVersion", target := "licenseListVersion of every LicenseExpression",
      losses := [LossKind.unmappedField.name],
-     apply := onStr fun c _ v =>
-       if isKeyword c.doc.dataLicense then {}
-       else
-         let (e, _) := licenseTarget c c.doc.dataLicense
-         { triples := [lit (.iri e) P.licenseListVersion (patchVersion v)] } }]
+     apply := onStr fun c _ _ =>
+       { triples := (writtenExpressions c.doc).flatMap fun e =>
+           (licenseTarget c e).2.filter (·.predicate == P.licenseListVersion) } }]
 
 def licenseFields : List FieldRule :=
   [noInfo "licenseId",
