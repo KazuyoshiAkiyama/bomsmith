@@ -17,6 +17,7 @@ import hashlib
 import json
 import sys
 import urllib.request
+from typing import NamedTuple
 from pathlib import Path
 
 COMMIT = "aadf3b0b8dbbabdb4d880b0fc714255fea436ff7"
@@ -35,6 +36,13 @@ REASON_CHECKSUM = "external document reference without checksum: the report decl
 
 class Failed(Exception):
     pass
+
+
+class Violation(NamedTuple):
+    path: tuple
+    rule: str
+    message: str
+    required_property: str | None = None
 
 
 def pointer(path):
@@ -97,25 +105,25 @@ def has_type(value, t):
 def validate(schema, value, path, out):
     t = schema.get("type")
     if t is not None and not has_type(value, t):
-        out.append((path, "type", f"expected {t}"))
+        out.append(Violation(path, "type", f"expected {t}"))
         return
     if "enum" in schema and value not in schema["enum"]:
-        out.append((path, "enum", f"{json.dumps(value)} is not in the enumeration"))
+        out.append(Violation(path, "enum", f"{json.dumps(value)} is not in the enumeration"))
     if isinstance(value, dict):
         props = schema.get("properties", {})
         for name in schema.get("required", []):
             if name not in value:
-                out.append((path, "required:" + name, f"missing required property {name!r}"))
+                out.append(Violation(path, "required", f"missing required property {name!r}", name))
         if schema.get("additionalProperties") is False:
             for name in value:
                 if name not in props:
-                    out.append((path + (name,), "extra", f"property {name!r} is not allowed"))
+                    out.append(Violation(path + (name,), "extra", f"property {name!r} is not allowed"))
         for name, sub in props.items():
             if name in value:
                 validate(sub, value[name], path + (name,), out)
     if isinstance(value, list):
         if "minItems" in schema and len(value) < schema["minItems"]:
-            out.append((path, "minItems", f"fewer than {schema['minItems']} items"))
+            out.append(Violation(path, "minItems", f"fewer than {schema['minItems']} items"))
         if "items" in schema:
             for i, item in enumerate(value):
                 validate(schema["items"], item, path + (i,), out)
@@ -137,12 +145,13 @@ def checksum_losses(report):
     ]
 
 
-def waiver(doc, path, kind, value_losses):
-    if kind == "enum" and path[-1:] == ("primaryPackagePurpose",) and lookup(doc, path) == "OPERATING-SYSTEM":
+def waiver(doc, violation, value_losses):
+    path = violation.path
+    if violation.rule == "enum" and path[-1:] == ("primaryPackagePurpose",) and lookup(doc, path) == "OPERATING-SYSTEM":
         return REASON_PURPOSE
-    if kind == "required:name" and len(path) == 2 and path[0] == "snippets":
+    if violation.rule == "required" and violation.required_property == "name" and len(path) == 2 and path[0] == "snippets":
         return REASON_SNIPPET
-    if kind == "required:checksum" and len(path) == 2 and path[0] == "externalDocumentRefs":
+    if violation.rule == "required" and violation.required_property == "checksum" and len(path) == 2 and path[0] == "externalDocumentRefs":
         ref_id = lookup(doc, path).get("externalDocumentId")
         if isinstance(ref_id, str) and any(d.split(" ")[0] == ref_id for d in value_losses):
             return REASON_CHECKSUM
@@ -158,12 +167,12 @@ def run(args):
     validate(schema, doc, (), found)
     losses = checksum_losses(report)
     violations, waived = [], []
-    for path, kind, message in found:
-        reason = waiver(doc, path, kind, losses)
+    for violation in found:
+        reason = waiver(doc, violation, losses)
         if reason:
-            waived.append(f"waived\t{pointer(path)}\t{reason}")
+            waived.append(f"waived\t{pointer(violation.path)}\t{reason}")
         else:
-            violations.append(f"{pointer(path)}\t{message}")
+            violations.append(f"{pointer(violation.path)}\t{violation.message}")
     for line in violations + waived:
         print(line)
     print(f"violations={len(violations)}\twaived={len(waived)}")
