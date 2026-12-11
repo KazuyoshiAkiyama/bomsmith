@@ -79,7 +79,7 @@ def locatorOk (s : String) : Bool := !s.isEmpty && !hasSpace s
 structure RefAcc where
   type : Option String := none
   values : List String := []
-  comment : Option String := none
+  comments : List String := []
 
 def refTypeRule (p : String) : PropRule RefAcc :=
   { predicate := p, target := "externalRefs/referenceType",
@@ -90,7 +90,7 @@ def refValuesRule (p : String) : PropRule RefAcc :=
     apply := fun _ _ _ vs a => pure { a with values := sortedStrings (vs.map (·.text)) } }
 
 def refCommentRule : PropRule RefAcc :=
-  textRule P.comment "externalRefs/comment" fun a v => { a with comment := some v }
+  textsRule P.comment "externalRefs/comment" fun a v => { a with comments := v }
 
 def identifierRules : List (PropRule RefAcc) :=
   [refTypeRule P.externalIdentifierType, refValuesRule P.identifier, refCommentRule]
@@ -120,8 +120,9 @@ def contentIri : RefTarget → Option String
   | .content t => some t.iri
   | _ => none
 
-/-- Each value of a blank node (identifier, locators, content value) is one entry. `known`
-tells whether a type outside the table is written as `OTHER`. -/
+/-- Each value and each comment of a blank node (identifier, locators, content value) is one
+entry: E3 writes references that differ only in the comment as one blank node. `other` tells
+whether a type outside the table is written as `OTHER`. -/
 def refEntries {α : Type} (add : α → ExternalRef → α) (p : String) (rules : List (PropRule RefAcc))
     (pick : RefTarget → Option String) (other : Bool) : PropRule α :=
   { predicate := p, target := "externalRefs", losses := [.unsupportedProperty],
@@ -135,10 +136,13 @@ def refEntries {α : Type} (add : α → ExternalRef → α) (p : String) (rules
           let (cat, ty) := refEntry pick iri
           if cat == "OTHER" && !other then propLoss c site p v
           else
+            let comments : List (Option String) :=
+              if r.comments.isEmpty then [none] else r.comments.map some
             for x in r.values do
               if locatorOk x then
-                a := add a { referenceCategory := cat, referenceType := ty, referenceLocator := x,
-                             comment := r.comment }
+                for comment in comments do
+                  a := add a { referenceCategory := cat, referenceType := ty, referenceLocator := x,
+                               comment }
               else
                 lose .unsupportedProperty site.owner
                   (site.path ++ shortTerm p ++ " " ++ localName iri ++ " " ++ x)
