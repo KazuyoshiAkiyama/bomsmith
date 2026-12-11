@@ -1,0 +1,188 @@
+{
+	"spdxVersion": "SPDX-2.3",
+	"dataLicense": "CC0-1.0",
+	"SPDXID": "SPDXRef-DOCUMENT",
+	"name": "mk008-doc-name",
+	"documentNamespace": "https://example.org/spdx/rich",
+	"comment": "mk009-doc-comment",
+	"creationInfo": {
+		"comment": "mk001-ci-comment",
+		"created": "2026-02-01T00:00:00Z",
+		"creators": [
+			"Organization: mk004-acme",
+			"Person: mk002-alice (mk003@example.org)",
+			"Tool: mk005-tool"
+		],
+		"licenseListVersion": "3.25.1"
+	},
+	"externalDocumentRefs": [
+		{
+			"externalDocumentId": "DocumentRef-d5b3cded4c21dcd9",
+			"spdxDocument": "https://example.org/spdx/third"
+		},
+		{
+			"externalDocumentId": "DocumentRef-other",
+			"spdxDocument": "https://example.org/spdx/other",
+			"checksum": {"algorithm": "SHA1", "checksumValue": "0707070707070707070707070707070707070707"}
+		}
+	],
+	"documentDescribes": ["SPDXRef-pkg"],
+	"annotations": [
+		{
+			"annotationDate": "2026-02-04T00:00:00Z",
+			"annotationType": "OTHER",
+			"annotator": "Tool: mk006-bot",
+			"comment": "mk064-doc-note"
+		}
+	],
+	"hasExtractedLicensingInfos": [
+		{
+			"licenseId": "LicenseRef-mk044",
+			"extractedText": "mk046-lic-text",
+			"name": "mk045-lic-name",
+			"comment": "mk047-lic-comment",
+			"seeAlsos": ["https://example.org/mk048-see-also"]
+		}
+	],
+	"packages": [
+		{
+			"SPDXID": "SPDXRef-data",
+			"name": "mk032-dataset",
+			"downloadLocation": "https://example.org/mk034-data",
+			"filesAnalyzed": false
+		},
+		{
+			"SPDXID": "SPDXRef-dir",
+			"name": "./mk039-dir",
+			"downloadLocation": "NOASSERTION",
+			"filesAnalyzed": false,
+			"primaryPackagePurpose": "OTHER"
+		},
+		{
+			"SPDXID": "SPDXRef-model",
+			"name": "mk029-model",
+			"downloadLocation": "NOASSERTION",
+			"filesAnalyzed": false
+		},
+		{
+			"SPDXID": "SPDXRef-pkg",
+			"name": "mk010-pkg-name",
+			"versionInfo": "mk011-version",
+			"originator": "Organization: mk004-acme",
+			"downloadLocation": "https://example.org/mk012-download",
+			"packageVerificationCode": {
+				"packageVerificationCodeValue": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+				"packageVerificationCodeExcludedFiles": ["./mk021-excluded.txt"]
+			},
+			"checksums": [
+				{"algorithm": "SHA256", "checksumValue": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}
+			],
+			"sourceInfo": "mk014-source-info",
+			"licenseConcluded": "NOASSERTION",
+			"copyrightText": "mk015-copyright",
+			"summary": "mk016-summary",
+			"description": "mk017-description",
+			"comment": "mk018-pkg-comment",
+			"externalRefs": [
+				{"referenceCategory": "OTHER", "referenceType": "cve", "referenceLocator": "CVE-2026-0001-mk024"},
+				{"referenceCategory": "OTHER", "referenceType": "vcs", "referenceLocator": "https://example.org/mk027-vcs"},
+				{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:generic/mk020-purl@1"},
+				{
+					"referenceCategory": "PERSISTENT-ID",
+					"referenceType": "swh",
+					"referenceLocator": "swh:1:cnt:d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+				},
+				{
+					"referenceCategory": "SECURITY",
+					"referenceType": "advisory",
+					"referenceLocator": "https://example.org/mk025-advisory",
+					"comment": "mk026-ref-comment"
+				},
+				{
+					"referenceCategory": "SECURITY",
+					"referenceType": "cpe23Type",
+					"referenceLocator": "cpe:2.3:a:mk022:pkg:1:*:*:*:*:*:*:*",
+					"comment": "mk023-id-comment"
+				}
+			],
+			"attributionTexts": ["mk019-attribution"],
+			"primaryPackagePurpose": "LIBRARY",
+			"releaseDate": "2026-01-02T00:00:00Z",
+			"builtDate": "2026-01-03T00:00:00Z",
+			"validUntilDate": "2027-01-04T00:00:00Z",
+			"annotations": [
+				{
+					"annotationDate": "2026-02-02T00:00:00Z",
+					"annotationType": "REVIEW",
+					"annotator": "Person: mk002-alice (mk003@example.org)",
+					"comment": "mk062-review"
+				}
+			]
+		}
+	],
+	"files": [
+		{
+			"SPDXID": "SPDXRef-e7eefd61439c807d",
+			"fileName": "./mk040-outside.bin",
+			"checksums": [{"algorithm": "MD5", "checksumValue": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6"}]
+		},
+		{
+			"SPDXID": "SPDXRef-file-a",
+			"fileName": "./mk035-file-a.c",
+			"fileTypes": ["SOURCE"],
+			"checksums": [{"algorithm": "SHA1", "checksumValue": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"}],
+			"licenseConcluded": "((Apache-2.0 WITH LLVM-exception) OR MIT) AND GPL-2.0-only+ AND LicenseRef-mk044",
+			"licenseInfoInFiles": ["BSD-3-Clause AND LicenseRef-mk044", "Zlib"],
+			"copyrightText": "mk037-file-copyright",
+			"comment": "mk038-file-comment",
+			"fileContributors": ["mk007-someone"]
+		}
+	],
+	"snippets": [
+		{
+			"SPDXID": "SPDXRef-snip",
+			"snippetFromFile": "SPDXRef-file-a",
+			"ranges": [
+				{
+					"startPointer": {"reference": "SPDXRef-file-a", "offset": 31001},
+					"endPointer": {"reference": "SPDXRef-file-a", "offset": 42002}
+				},
+				{
+					"startPointer": {"reference": "SPDXRef-file-a", "lineNumber": 51003},
+					"endPointer": {"reference": "SPDXRef-file-a", "lineNumber": 62004}
+				}
+			],
+			"licenseConcluded": "MIT",
+			"comment": "mk042-snip-comment",
+			"name": "mk041-snip-name"
+		}
+	],
+	"relationships": [
+		{
+			"spdxElementId": "SPDXRef-pkg",
+			"relationshipType": "CONTAINS",
+			"relatedSpdxElement": "SPDXRef-file-a",
+			"comment": "mk053-contains-comment"
+		},
+		{
+			"spdxElementId": "SPDXRef-pkg",
+			"relationshipType": "CONTAINS",
+			"relatedSpdxElement": "SPDXRef-dir",
+			"comment": "mk053-contains-comment"
+		},
+		{
+			"spdxElementId": "DocumentRef-other:SPDXRef-ext-pkg",
+			"relationshipType": "RUNTIME_DEPENDENCY_OF",
+			"relatedSpdxElement": "SPDXRef-pkg"
+		},
+		{"spdxElementId": "SPDXRef-model", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "SPDXRef-data"},
+		{"spdxElementId": "SPDXRef-file-a", "relationshipType": "GENERATES", "relatedSpdxElement": "NONE"},
+		{"spdxElementId": "SPDXRef-pkg", "relationshipType": "GENERATED_FROM", "relatedSpdxElement": "NOASSERTION"},
+		{
+			"spdxElementId": "SPDXRef-file-a",
+			"relationshipType": "DOCUMENTATION_OF",
+			"relatedSpdxElement": "SPDXRef-pkg",
+			"comment": "mk060-doc-rel-comment"
+		}
+	]
+}

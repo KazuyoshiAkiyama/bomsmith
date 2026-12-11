@@ -1,0 +1,674 @@
+{
+	"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+	"@graph": [
+		{
+			"type": "CreationInfo",
+			"@id": "_:ci",
+			"comment": "mk001-ci-comment",
+			"created": "2026-02-01T00:00:00Z",
+			"createdBy": [
+				"https://example.org/spdx/rich#SPDXRef-acme",
+				"https://example.org/spdx/rich#SPDXRef-alice"
+			],
+			"createdUsing": [
+				"https://example.org/spdx/rich#SPDXRef-tool"
+			],
+			"specVersion": "3.0.1"
+		},
+		{
+			"type": "CreationInfo",
+			"@id": "_:ci2",
+			"created": "2025-12-31T00:00:00Z",
+			"createdBy": [
+				"https://example.org/spdx/rich#SPDXRef-acme"
+			],
+			"specVersion": "3.0.1"
+		},
+		{
+			"type": "Person",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-alice",
+			"creationInfo": "_:ci",
+			"name": "mk002-alice",
+			"externalIdentifier": [
+				{
+					"type": "ExternalIdentifier",
+					"externalIdentifierType": "email",
+					"identifier": "mk003@example.org"
+				}
+			]
+		},
+		{
+			"type": "Organization",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-acme",
+			"creationInfo": "_:ci",
+			"name": "mk004-acme"
+		},
+		{
+			"type": "Tool",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-tool",
+			"creationInfo": "_:ci",
+			"name": "mk005-tool"
+		},
+		{
+			"type": "SoftwareAgent",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-bot",
+			"creationInfo": "_:ci",
+			"name": "mk006-bot"
+		},
+		{
+			"type": "Agent",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-someone",
+			"creationInfo": "_:ci",
+			"name": "mk007-someone"
+		},
+		{
+			"type": "Tool",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-supplier-tool",
+			"creationInfo": "_:ci",
+			"name": "mk065-supplier-tool"
+		},
+		{
+			"type": "SpdxDocument",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-DOCUMENT",
+			"creationInfo": "_:ci",
+			"name": "mk008-doc-name",
+			"comment": "mk009-doc-comment",
+			"dataLicense": "https://example.org/spdx/rich#SPDXRef-data-license",
+			"rootElement": [
+				"https://example.org/spdx/rich#sbom"
+			],
+			"profileConformance": [
+				"core",
+				"software"
+			],
+			"element": [
+				"https://example.org/spdx/rich#sbom",
+				"https://example.org/spdx/rich#SPDXRef-pkg",
+				"https://example.org/spdx/rich#SPDXRef-file-a",
+				"https://example.org/spdx/rich#SPDXRef-snip"
+			],
+			"namespaceMap": [
+				{
+					"type": "NamespaceMap",
+					"prefix": "DocumentRef-other",
+					"namespace": "https://example.org/spdx/other#"
+				}
+			],
+			"import": [
+				{
+					"type": "ExternalMap",
+					"externalSpdxId": "https://example.org/spdx/other#SPDXRef-DOCUMENT",
+					"locationHint": "https://example.org/mk066-hint",
+					"verifiedUsing": [
+						{
+							"type": "Hash",
+							"algorithm": "sha1",
+							"hashValue": "0707070707070707070707070707070707070707"
+						}
+					]
+				},
+				{
+					"type": "ExternalMap",
+					"externalSpdxId": "https://example.org/spdx/other#SPDXRef-ext-pkg",
+					"verifiedUsing": [
+						{
+							"type": "Hash",
+							"algorithm": "sha1",
+							"hashValue": "0707070707070707070707070707070707070707"
+						}
+					]
+				},
+				{
+					"type": "ExternalMap",
+					"externalSpdxId": "https://example.org/spdx/third#SPDXRef-DOCUMENT"
+				}
+			]
+		},
+		{
+			"type": "simplelicensing_LicenseExpression",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-data-license",
+			"creationInfo": "_:ci",
+			"simplelicensing_licenseExpression": "ODbL-1.0"
+		},
+		{
+			"type": "software_Sbom",
+			"spdxId": "https://example.org/spdx/rich#sbom",
+			"creationInfo": "_:ci",
+			"rootElement": [
+				"https://example.org/spdx/rich#SPDXRef-pkg"
+			],
+			"software_sbomType": [
+				"build"
+			]
+		},
+		{
+			"type": "software_Package",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-pkg",
+			"creationInfo": "_:ci",
+			"name": "mk010-pkg-name",
+			"software_packageVersion": "mk011-version",
+			"software_downloadLocation": "https://example.org/mk012-download",
+			"software_homePage": "mk013-not-a-url",
+			"software_sourceInfo": "mk014-source-info",
+			"software_copyrightText": "mk015-copyright",
+			"summary": "mk016-summary",
+			"description": "mk017-description",
+			"comment": "mk018-pkg-comment",
+			"software_attributionText": [
+				"mk019-attribution"
+			],
+			"software_primaryPurpose": "library",
+			"software_additionalPurpose": [
+				"framework"
+			],
+			"releaseTime": "2026-01-02T00:00:00Z",
+			"builtTime": "2026-01-03T00:00:00Z",
+			"validUntilTime": "2027-01-04T00:00:00Z",
+			"software_packageUrl": "pkg:generic/mk020-purl@1",
+			"suppliedBy": "https://example.org/spdx/rich#SPDXRef-supplier-tool",
+			"originatedBy": [
+				"https://example.org/spdx/rich#SPDXRef-acme"
+			],
+			"verifiedUsing": [
+				{
+					"type": "Hash",
+					"algorithm": "sha256",
+					"hashValue": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+				},
+				{
+					"type": "Hash",
+					"algorithm": "sha3_224",
+					"hashValue": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+				},
+				{
+					"type": "PackageVerificationCode",
+					"algorithm": "sha1",
+					"hashValue": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+					"packageVerificationCodeExcludedFile": [
+						"./mk021-excluded.txt"
+					]
+				}
+			],
+			"externalIdentifier": [
+				{
+					"type": "ExternalIdentifier",
+					"externalIdentifierType": "cpe23",
+					"identifier": "cpe:2.3:a:mk022:pkg:1:*:*:*:*:*:*:*",
+					"comment": "mk023-id-comment"
+				},
+				{
+					"type": "ExternalIdentifier",
+					"externalIdentifierType": "cve",
+					"identifier": "CVE-2026-0001-mk024"
+				}
+			],
+			"externalRef": [
+				{
+					"type": "ExternalRef",
+					"externalRefType": "securityAdvisory",
+					"locator": [
+						"https://example.org/mk025-advisory"
+					],
+					"comment": "mk026-ref-comment"
+				},
+				{
+					"type": "ExternalRef",
+					"externalRefType": "vcs",
+					"locator": [
+						"https://example.org/mk027-vcs"
+					]
+				},
+				{
+					"type": "ExternalRef",
+					"externalRefType": "altDownloadLocation",
+					"locator": [
+						"mk028 with space"
+					]
+				}
+			],
+			"software_contentIdentifier": [
+				{
+					"type": "software_ContentIdentifier",
+					"software_contentIdentifierType": "swhid",
+					"software_contentIdentifierValue": "swh:1:cnt:d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+				}
+			]
+		},
+		{
+			"type": "ai_AIPackage",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-model",
+			"creationInfo": "_:ci",
+			"name": "mk029-model",
+			"ai_typeOfModel": [
+				"mk030-transformer"
+			],
+			"ai_informationAboutTraining": "mk031-training"
+		},
+		{
+			"type": "dataset_DatasetPackage",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-data",
+			"creationInfo": "_:ci2",
+			"name": "mk032-dataset",
+			"dataset_datasetType": [
+				"text"
+			],
+			"dataset_intendedUse": "mk033-intended-use",
+			"software_downloadLocation": "https://example.org/mk034-data"
+		},
+		{
+			"type": "software_File",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-file-a",
+			"creationInfo": "_:ci",
+			"name": "./mk035-file-a.c",
+			"verifiedUsing": [
+				{
+					"type": "Hash",
+					"algorithm": "sha1",
+					"hashValue": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"
+				}
+			],
+			"software_primaryPurpose": "source",
+			"contentType": "application/mk036-custom",
+			"software_fileKind": "file",
+			"software_copyrightText": "mk037-file-copyright",
+			"comment": "mk038-file-comment",
+			"originatedBy": [
+				"https://example.org/spdx/rich#SPDXRef-someone"
+			]
+		},
+		{
+			"type": "software_File",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-dir",
+			"creationInfo": "_:ci",
+			"name": "./mk039-dir",
+			"software_fileKind": "directory"
+		},
+		{
+			"type": "software_File",
+			"spdxId": "urn:uuid:11111111-2222-3333-4444-555555555555",
+			"creationInfo": "_:ci",
+			"name": "./mk040-outside.bin",
+			"verifiedUsing": [
+				{
+					"type": "Hash",
+					"algorithm": "md5",
+					"hashValue": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6"
+				}
+			],
+			"software_fileKind": "file"
+		},
+		{
+			"type": "software_Snippet",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-snip",
+			"creationInfo": "_:ci",
+			"name": "mk041-snip-name",
+			"comment": "mk042-snip-comment",
+			"software_snippetFromFile": "https://example.org/spdx/rich#SPDXRef-file-a",
+			"software_byteRange": {
+				"type": "PositiveIntegerRange",
+				"beginIntegerRange": 31001,
+				"endIntegerRange": 42002
+			},
+			"software_lineRange": {
+				"type": "PositiveIntegerRange",
+				"beginIntegerRange": 51003,
+				"endIntegerRange": 62004
+			}
+		},
+		{
+			"type": "software_Snippet",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-snip-norange",
+			"creationInfo": "_:ci",
+			"name": "mk043-norange",
+			"software_snippetFromFile": "https://example.org/spdx/rich#SPDXRef-file-a"
+		},
+		{
+			"type": "expandedlicensing_CustomLicense",
+			"spdxId": "https://example.org/spdx/rich#LicenseRef-mk044",
+			"creationInfo": "_:ci",
+			"name": "mk045-lic-name",
+			"simplelicensing_licenseText": "mk046-lic-text",
+			"comment": "mk047-lic-comment",
+			"expandedlicensing_seeAlso": [
+				"https://example.org/mk048-see-also"
+			]
+		},
+		{
+			"type": "expandedlicensing_ListedLicense",
+			"spdxId": "http://spdx.org/licenses/MIT",
+			"creationInfo": "_:ci"
+		},
+		{
+			"type": "expandedlicensing_ListedLicense",
+			"spdxId": "http://spdx.org/licenses/Apache-2.0",
+			"creationInfo": "_:ci"
+		},
+		{
+			"type": "expandedlicensing_ListedLicense",
+			"spdxId": "http://spdx.org/licenses/GPL-2.0-only",
+			"creationInfo": "_:ci"
+		},
+		{
+			"type": "expandedlicensing_ListedLicenseException",
+			"spdxId": "http://spdx.org/licenses/LLVM-exception",
+			"creationInfo": "_:ci"
+		},
+		{
+			"type": "expandedlicensing_WithAdditionOperator",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-with",
+			"creationInfo": "_:ci",
+			"expandedlicensing_subjectLicense": "http://spdx.org/licenses/Apache-2.0",
+			"expandedlicensing_subjectAddition": "http://spdx.org/licenses/LLVM-exception"
+		},
+		{
+			"type": "expandedlicensing_OrLaterOperator",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-orlater",
+			"creationInfo": "_:ci",
+			"expandedlicensing_subjectLicense": "http://spdx.org/licenses/GPL-2.0-only"
+		},
+		{
+			"type": "expandedlicensing_DisjunctiveLicenseSet",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-or",
+			"creationInfo": "_:ci",
+			"expandedlicensing_member": [
+				"http://spdx.org/licenses/MIT",
+				"https://example.org/spdx/rich#SPDXRef-with"
+			]
+		},
+		{
+			"type": "expandedlicensing_ConjunctiveLicenseSet",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-and",
+			"creationInfo": "_:ci",
+			"expandedlicensing_member": [
+				"https://example.org/spdx/rich#SPDXRef-or",
+				"https://example.org/spdx/rich#LicenseRef-mk044",
+				"https://example.org/spdx/rich#SPDXRef-orlater"
+			]
+		},
+		{
+			"type": "simplelicensing_LicenseExpression",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-expr-1",
+			"creationInfo": "_:ci",
+			"simplelicensing_licenseExpression": "BSD-3-Clause AND LicenseRef-mk044",
+			"simplelicensing_licenseListVersion": "3.25.1",
+			"simplelicensing_customIdToUri": [
+				{
+					"type": "DictionaryEntry",
+					"key": "LicenseRef-mk049-unknown",
+					"value": "https://elsewhere.example/mk050"
+				}
+			]
+		},
+		{
+			"type": "simplelicensing_LicenseExpression",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-expr-2",
+			"creationInfo": "_:ci",
+			"simplelicensing_licenseExpression": "Zlib",
+			"simplelicensing_licenseListVersion": "3.26.1"
+		},
+		{
+			"type": "expandedlicensing_CustomLicenseAddition",
+			"spdxId": "https://example.org/spdx/rich#AdditionRef-mk051",
+			"creationInfo": "_:ci",
+			"expandedlicensing_additionText": "mk052-addition-text"
+		},
+		{
+			"type": "expandedlicensing_WithAdditionOperator",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-with-custom",
+			"creationInfo": "_:ci",
+			"expandedlicensing_subjectLicense": "http://spdx.org/licenses/MIT",
+			"expandedlicensing_subjectAddition": "https://example.org/spdx/rich#AdditionRef-mk051"
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-rel-01",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-pkg",
+			"relationshipType": "contains",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-file-a",
+				"https://example.org/spdx/rich#SPDXRef-dir"
+			],
+			"comment": "mk053-contains-comment"
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-rel-02",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-file-a",
+			"relationshipType": "contains",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-snip"
+			]
+		},
+		{
+			"type": "LifecycleScopedRelationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-rel-03",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-pkg",
+			"relationshipType": "dependsOn",
+			"to": [
+				"https://example.org/spdx/other#SPDXRef-ext-pkg"
+			],
+			"scope": "runtime"
+		},
+		{
+			"type": "LifecycleScopedRelationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-rel-04",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-model",
+			"relationshipType": "dependsOn",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-data"
+			],
+			"scope": "design"
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-rel-05",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-model",
+			"relationshipType": "trainedOn",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-data"
+			],
+			"comment": "mk054-trained-comment"
+		},
+		{
+			"type": "security_Vulnerability",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-vuln",
+			"creationInfo": "_:ci",
+			"name": "mk056-CVE",
+			"summary": "mk057-vuln-summary"
+		},
+		{
+			"type": "security_VexAffectedVulnAssessmentRelationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-rel-06",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-vuln",
+			"relationshipType": "affects",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-pkg"
+			],
+			"security_actionStatement": "mk055-action"
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-rel-07",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-pkg",
+			"relationshipType": "hasAssociatedVulnerability",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-vuln"
+			]
+		},
+		{
+			"type": "build_Build",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-build",
+			"creationInfo": "_:ci",
+			"build_buildType": "https://example.org/mk058-build-type",
+			"build_buildId": "mk059-build-id"
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-rel-08",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-build",
+			"relationshipType": "generates",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-pkg",
+				"https://example.org/spdx/rich#SPDXRef-file-a"
+			]
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-rel-09",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-file-a",
+			"relationshipType": "generates",
+			"to": [
+				"NoneElement"
+			],
+			"completeness": "complete"
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-rel-10",
+			"creationInfo": "_:ci",
+			"from": "NoAssertionElement",
+			"relationshipType": "generates",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-pkg"
+			],
+			"completeness": "noAssertion"
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-rel-12",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-pkg",
+			"relationshipType": "dependsOn",
+			"to": [
+				"https://unknown.example/thing"
+			]
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-rel-13",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-pkg",
+			"relationshipType": "hasDocumentation",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-file-a"
+			],
+			"startTime": "2026-03-01T00:00:00Z",
+			"comment": "mk060-doc-rel-comment"
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-lic-01",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-file-a",
+			"relationshipType": "hasConcludedLicense",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-and"
+			]
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-lic-02",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-file-a",
+			"relationshipType": "hasDeclaredLicense",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-expr-1"
+			]
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-lic-03",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-file-a",
+			"relationshipType": "hasDeclaredLicense",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-expr-2"
+			]
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-lic-04",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-pkg",
+			"relationshipType": "hasConcludedLicense",
+			"to": [
+				"expandedlicensing_NoAssertionLicense"
+			]
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-lic-05",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-pkg",
+			"relationshipType": "hasDeclaredLicense",
+			"to": [
+				"https://example.org/spdx/rich#SPDXRef-with-custom"
+			]
+		},
+		{
+			"type": "Relationship",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-lic-06",
+			"creationInfo": "_:ci",
+			"from": "https://example.org/spdx/rich#SPDXRef-snip",
+			"relationshipType": "hasConcludedLicense",
+			"to": [
+				"http://spdx.org/licenses/MIT"
+			],
+			"comment": "mk061-license-rel-comment"
+		},
+		{
+			"type": "Annotation",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-ann-1",
+			"creationInfo": {
+				"type": "CreationInfo",
+				"created": "2026-02-02T00:00:00Z",
+				"createdBy": [
+					"https://example.org/spdx/rich#SPDXRef-alice"
+				],
+				"specVersion": "3.0.1"
+			},
+			"annotationType": "review",
+			"statement": "mk062-review",
+			"subject": "https://example.org/spdx/rich#SPDXRef-pkg"
+		},
+		{
+			"type": "Annotation",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-ann-2",
+			"creationInfo": {
+				"type": "CreationInfo",
+				"created": "2026-02-03T00:00:00Z",
+				"createdBy": [
+					"https://example.org/spdx/rich#SPDXRef-acme"
+				],
+				"specVersion": "3.0.1"
+			},
+			"annotationType": "other",
+			"statement": "mk063-vuln-note",
+			"subject": "https://example.org/spdx/rich#SPDXRef-vuln"
+		},
+		{
+			"type": "Annotation",
+			"spdxId": "https://example.org/spdx/rich#SPDXRef-ann-3",
+			"creationInfo": {
+				"type": "CreationInfo",
+				"created": "2026-02-04T00:00:00Z",
+				"createdBy": [
+					"https://example.org/spdx/rich#SPDXRef-bot"
+				],
+				"specVersion": "3.0.1"
+			},
+			"annotationType": "other",
+			"statement": "mk064-doc-note",
+			"subject": "https://example.org/spdx/rich#SPDXRef-DOCUMENT"
+		}
+	]
+}

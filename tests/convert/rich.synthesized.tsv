@@ -1,0 +1,10 @@
+document:spdxVersion
+document:dataLicense
+document:documentDescribes
+document:externalDocumentRefs
+package:SPDXRef-model:downloadLocation
+package:SPDXRef-model:filesAnalyzed
+package:SPDXRef-data:filesAnalyzed
+package:SPDXRef-dir:primaryPackagePurpose
+package:SPDXRef-dir:downloadLocation
+package:SPDXRef-dir:filesAnalyzed

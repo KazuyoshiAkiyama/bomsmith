@@ -1,0 +1,39 @@
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-DOCUMENT	dataLicense https://example.org/spdx/rich#SPDXRef-data-license
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-DOCUMENT	profileConformance https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/core
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-DOCUMENT	profileConformance https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/software
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-DOCUMENT	import/locationHint https://example.org/mk066-hint
+spdx3-to-spdx2/external-document-checksum	https://example.org/spdx/rich#SPDXRef-DOCUMENT	DocumentRef-d5b3cded4c21dcd9 https://example.org/spdx/third
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-data-license	simplelicensing_LicenseExpression
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#sbom	software_sbomType https://spdx.org/rdf/3.0.1/terms/Software/SbomType/build
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-pkg	software_homePage mk013-not-a-url
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-pkg	software_additionalPurpose https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/framework
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-pkg	suppliedBy https://example.org/spdx/rich#SPDXRef-supplier-tool
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-pkg	verifiedUsing sha3_224:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-pkg	externalRef altDownloadLocation mk028 with space
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-supplier-tool	Tool
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-model	ai_typeOfModel mk030-transformer
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-model	ai_informationAboutTraining mk031-training
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-data	dataset_datasetType https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetType/text
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-data	dataset_intendedUse mk033-intended-use
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-data	creationInfo 2025-12-31T00:00:00Z https://example.org/spdx/rich#SPDXRef-acme
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-file-a	contentType application/mk036-custom
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-file-a	originatedBy https://example.org/spdx/rich#SPDXRef-someone
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-dir	written as a package
+spdx3-to-spdx2/element-id	urn:uuid:11111111-2222-3333-4444-555555555555	SPDXRef-e7eefd61439c807d
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-snip-norange	no software_byteRange
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-expr-1	simplelicensing_customIdToUri LicenseRef-mk049-unknown https://elsewhere.example/mk050
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-expr-2	simplelicensing_licenseListVersion 3.26.1
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-lic-05	to https://example.org/spdx/rich#SPDXRef-with-custom
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-with-custom	expandedlicensing_WithAdditionOperator
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#AdditionRef-mk051	expandedlicensing_CustomLicenseAddition
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-rel-04	scope https://spdx.org/rdf/3.0.1/terms/Core/LifecycleScopeType/design
+spdx3-to-spdx2/relationship-type	https://example.org/spdx/rich#SPDXRef-rel-05	trainedOn
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-rel-06	security_VexAffectedVulnAssessmentRelationship
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-vuln	security_Vulnerability
+spdx3-to-spdx2/relationship-type	https://example.org/spdx/rich#SPDXRef-rel-07	hasAssociatedVulnerability
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-build	build_Build
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-rel-08	from https://example.org/spdx/rich#SPDXRef-build (2 targets)
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-rel-12	to https://unknown.example/thing
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-rel-13	startTime 2026-03-01T00:00:00Z
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-lic-06	comment mk061-license-rel-comment
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-ann-2	subject https://example.org/spdx/rich#SPDXRef-vuln
