@@ -1,101 +1,101 @@
-# Yocto の SPDX 2.2 SBOM の特徴と問題点
+# Features and problems of the Yocto SPDX 2.2 SBOM
 
-Yocto（Scarthgap まで）の create-spdx が出す SPDX 2.2 は、レシピ・パッケージごとに数千の文書へ分かれ、`externalDocumentRefs` で互いを参照する。イメージに入るパッケージは `CONTAINS` で分かる点が SPDX 3 版より扱いやすい。その一方で、purl が無く、ライセンスの結論・供給者・ダウンロード元もほぼ空欄で、スキャナに渡す前に手当てが要る。
+Through Scarthgap, the SPDX 2.2 that Yocto's create-spdx emits is split into thousands of documents, one per recipe and one per package, and the documents refer to each other with `externalDocumentRefs`. The packages that go into the image are visible through `CONTAINS`, which is easier to handle than the SPDX 3 edition. There is no purl, and the concluded license, the supplier, and the download location are almost blank, so the documents need work before they are given to a scanner.
 
-この文書は、問題を**認識しておくための記録**である。bomsmith では直さない（データの意味に関わるため）。調べた日は 2026-10-23〜24。SPDX 3 版は `docs/notes/yocto-spdx3-sbom.md` にまとめた。
+This document records the problems so they stay visible. bomsmith does not fix them, because a fix would change the meaning of the data. The survey dates are 2026-10-23 to 2026-10-24. The SPDX 3 edition is written up in `docs/notes/yocto-spdx3-sbom.md`.
 
-## 1. 調べたデータ
+## 1. Data that was examined
 
-- 回帰テストでは、AGL の配布サーバから版を固定して取れる Unagi 21.0.4 の qemux86-64 イメージ（agl-ivi-demo-qt、6,181 文書）も使う（`cargo xtask fetch-agl`、`docs/testing.md` 8 節）。
-- AGL Super Salmon（Yocto Scarthgap）の raspberrypi5 イメージ `agl-ivi-demo-flutter-raspberrypi5.spdx.tar.zst`。利用者が添付したもの（リポジトリには置かない）。
-- 展開すると 8,756 文書と `index.json`、計 239MB。要素は約90万。
-- 作成者は `Tool: OpenEmbedded Core create-spdx.bbclass`、`Organization: OpenEmbedded ()`、`Person: N/A ()` の3つ（全文書で同じ）。
+- The regression tests also use the Unagi 21.0.4 qemux86-64 image (agl-ivi-demo-qt, 6,181 documents). It can be fetched at a pinned version from the AGL distribution server (`cargo xtask fetch-agl`, section 8 of `docs/testing.md`).
+- The AGL Super Salmon (Yocto Scarthgap) raspberrypi5 image `agl-ivi-demo-flutter-raspberrypi5.spdx.tar.zst`. A user attached it. It is not stored in the repository.
+- Unpacked, it is 8,756 documents plus `index.json`, 239 MB in total. There are about 900,000 elements.
+- The creators are the same three on every document: `Tool: OpenEmbedded Core create-spdx.bbclass`, `Organization: OpenEmbedded ()`, and `Person: N/A ()`.
 
-| 文書の種類 | 数 | 中身 |
+| Document kind | Count | Contents |
 | --- | ---: | --- |
-| パッケージ（`<パッケージ名>.spdx.json`） | 4,051 | バイナリパッケージ1個と、その中のファイル（計 98,939 個） |
-| レシピ（`recipe-*.spdx.json`） | 672 | レシピ1個と、ダウンロードしたソース（計 2,579 個） |
-| 実行時の依存（`runtime-*.spdx.json`） | 4,032 | パッケージの実行時の依存関係 |
-| イメージ（`agl-ivi-demo-…-<日時>.spdx.json`） | 1 | イメージのパッケージ1個。8,064 の `externalDocumentRefs` |
+| Package (`<package name>.spdx.json`) | 4,051 | One binary package and the files inside it (98,939 in total) |
+| Recipe (`recipe-*.spdx.json`) | 672 | One recipe and the downloaded sources (2,579 in total) |
+| Runtime dependency (`runtime-*.spdx.json`) | 4,032 | The runtime dependencies of a package |
+| Image (`agl-ivi-demo-…-<date-time>.spdx.json`) | 1 | One package for the image. 8,064 `externalDocumentRefs` |
 
-## 2. 特徴（扱いやすい点）
+## 2. Features that are easy to handle
 
-- **出荷物の範囲が分かる**：イメージの文書が、入っているパッケージ 4,032 個を `CONTAINS` で指す。SPDX 3 版（Build の `hasInput` でしか分からない）より、普通のツールで読みやすい。
-- **ファイルのハッシュ**：パッケージのファイル 98,939 個すべてに SHA1 と SHA256 がある。
-- **依存関係**：実行時（`RUNTIME_DEPENDENCY_OF` 8,162）とビルド時（`BUILD_DEPENDENCY_OF` 7,948）が分かれている。
-- **SPDX 2 なので読めるツールが多い**（ただし 5 節の分割の問題がある）。
+- **The shipped scope is visible.** The image document points, with `CONTAINS`, at the 4,032 packages it contains. An ordinary tool can read that more easily than the SPDX 3 edition, where the set is visible only as Build `hasInput`.
+- **File hashes.** All 98,939 package files have SHA1 and SHA256.
+- **Dependencies.** Runtime (`RUNTIME_DEPENDENCY_OF`, 8,162) and build-time (`BUILD_DEPENDENCY_OF`, 7,948) are separate.
+- **Many tools can read it, because it is SPDX 2.** The split covered in section 5 is still a problem.
 
-## 3. データの問題点
+## 3. Problems in the data
 
-### 3.1 文書が数千個に分かれている
+### 3.1 The image is split into thousands of documents
 
-- 1つのイメージが 8,756 文書になり、`externalDocumentRefs` は計 29,678。イメージの文書だけでは中身が分からず、全文書を一緒に読む必要がある。
-- `index.json`（文書の一覧）は SPDX の文書ではない独自の形式。
-- **影響**：1ファイルずつ読むツールでは、参照先（`DocumentRef-…:SPDXRef-…`）が解決できず、部品が空になるか、参照切れの誤りになる。アップロード型の SCA では、数千ファイルを1つの製品にまとめる手段が要る。
+- One image is 8,756 documents, and the `externalDocumentRefs` total 29,678. The image document alone does not show the contents, so every document has to be read together.
+- `index.json`, the list of documents, is a private format. It is not an SPDX document.
+- **Effect.** A tool that reads one file at a time cannot resolve a target such as `DocumentRef-…:SPDXRef-…`. Components come out empty, or the broken reference is reported as an error. An upload-based SCA needs a way to gather thousands of files into one product.
 
-### 3.2 Package URL が無い
+### 3.2 There is no Package URL
 
-- どのパッケージにも purl が無い（Scarthgap の create-spdx は purl を出さない。SPDX 3 版の Wrynose から `pkg:yocto` が付く）。
-- 識別子は、レシピのパッケージ 672 個のうち 647 個に付いた CPE（計 701 個）だけ。バイナリパッケージには CPE も無い。
-- CPE の参照の種類が `http://spdx.org/rdf/references/cpe23Type`（URL の形）で、SPDX 2.2 の一覧の短い名前 `cpe23Type` ではない（URL の形は RDF での書き方）。bomsmith は 2026-10-25 から警告 `spdx2/external-ref` を出して `cpe23Type` として読む（以前は種類 other の外部参照とロスにしていた）。
-- CPE 701 個のすべてで part が `*`、523 個は vendor も `*`（`cpe:2.3:*:*:taglib:2.0.1:…`）。
-- AGL Unagi 21.0.4 の qemux86-64（2026-11-03 に確認、回帰テスト `crates/bomsmith/tests/agl.rs` の入力）では、CPE の版に `+` を `\+` と引用せずに入れたものが2つある（`cpe:2.3:*:*:cargo-c:0.10.14+cargo-0.89.0:…`、`xmlto:0.0.28+0.0.29`）。CPE 2.3 の形式文字列では英数字と `-`・`.`・`_` 以外の記号は引用が要るので、bomsmith は誤り（`ExternalIdentifierCpeSyntax`）にする。
-- **影響**：purl で照合するツールでは照合できる部品が 0。CPE を `cpe23Type` という名前で探すツールは、URL の形の参照を見落とす（推測。参照の種類を文字列で比べる実装が多いため）。バイナリパッケージから CPE を引くには、`GENERATED_FROM` でレシピをたどる必要がある。
+- No package has a purl. Scarthgap's create-spdx does not emit one. `pkg:yocto` appears from Wrynose, the SPDX 3 edition.
+- The only identifiers are CPEs on 647 of the 672 recipe packages (701 CPEs in total). Binary packages have no CPE either.
+- The CPE reference type is `http://spdx.org/rdf/references/cpe23Type` (URL form), not the short name `cpe23Type` from the SPDX 2.2 list. The URL form is how RDF writes the type. From 2026-10-25, bomsmith emits warning `spdx2/external-ref` and reads the reference as `cpe23Type`. Before that, it treated the reference as type other and recorded a loss.
+- In all 701 CPEs, `part` is `*`. In 523 of them, `vendor` is `*` as well (`cpe:2.3:*:*:taglib:2.0.1:…`).
+- On AGL Unagi 21.0.4 qemux86-64, checked on 2026-11-03 and used as input by the regression test `crates/bomsmith/tests/agl.rs`, two CPE versions contain `+` without quoting it as `\+` (`cpe:2.3:*:*:cargo-c:0.10.14+cargo-0.89.0:…` and `xmlto:0.0.28+0.0.29`). In a CPE 2.3 formatted string, any character other than an alphanumeric, `-`, `.`, or `_` has to be quoted, so bomsmith reports an error (`ExternalIdentifierCpeSyntax`).
+- **Effect.** A tool that matches by purl can match 0 components. A tool that looks for a CPE under the name `cpe23Type` misses a reference written in URL form. This is a guess, because many implementations compare the reference type as a string. To reach a CPE from a binary package, follow `GENERATED_FROM` to the recipe.
 
-### 3.3 版
+### 3.3 Version
 
-- バイナリパッケージ 4,051 個のうち 2,003 個の版が `+git` を含む（コミットハッシュ無し）。
-- ダウンロードしたソース 2,579 個には版が無い（`downloadLocation` の URL にだけ版がある。うち 1,949 個は `crate://`）。
+- Of the 4,051 binary packages, 2,003 have a version that contains `+git`, with no commit hash.
+- The 2,579 downloaded sources have no version. The version is only in the `downloadLocation` URL, and 1,949 of those URLs are `crate://`.
 
-### 3.4 ライセンス・供給者・ダウンロード元
+### 3.4 License, supplier, and download location
 
-- `licenseConcluded` はすべての要素で `NOASSERTION`。ファイルの `licenseInfoInFiles` もすべて `NOASSERTION`。
-- `licenseDeclared` はバイナリパッケージにはある（`GPL-2.0-only` 1,965 など）が、ソースのパッケージ 2,579 個はすべて `NOASSERTION`。
-- 供給者は `Organization: OpenEmbedded ()`（空のメールアドレスの括弧付き）か `NOASSERTION`。上流の作者・配布元ではない。
-- バイナリパッケージとレシピの `downloadLocation` は `NOASSERTION`。
-- `_` を含む不正な LicenseRef（`LicenseRef-Firmware-atheros_firmware` など）が3か所。
-- **影響**：結論のライセンスや供給者を求めるポリシー検査は全件が不合格。供給者で部品を分類できない。
+- `licenseConcluded` is `NOASSERTION` on every element. `licenseInfoInFiles` on files is also all `NOASSERTION`.
+- Binary packages do have `licenseDeclared` (1,965 are `GPL-2.0-only`, and there are others). All 2,579 source packages are `NOASSERTION`.
+- The supplier is `Organization: OpenEmbedded ()`, with parentheses around an empty email address, or `NOASSERTION`. It is not the upstream author or the distributor.
+- `downloadLocation` on binary packages and on recipes is `NOASSERTION`.
+- Three LicenseRef values are invalid because they contain `_` (`LicenseRef-Firmware-atheros_firmware` and similar).
+- **Effect.** A policy check that requires a concluded license or a supplier fails every item. Components cannot be classified by supplier.
 
-### 3.5 中身の無い関係が大量にある
+### 3.5 A large number of relationships carry nothing
 
-- バイナリパッケージの文書に、`ファイル GENERATED_FROM NOASSERTION` の関係が 659,805 個ある（関係全体の約8割）。ソースの情報を含めない設定（`SPDX_INCLUDE_SOURCES` が無効）のときに出る。
-- **影響**：情報は無いのに読み込みと検査が重くなる（bomsmith でも要素の大半がこれ）。関係を数えるツールでは件数が水増しされる。
+- Binary-package documents contain 659,805 relationships of the form `file GENERATED_FROM NOASSERTION` (about 80% of all relationships). They appear when source information is left out, which is when `SPDX_INCLUDE_SOURCES` is disabled.
+- **Effect.** The relationships carry no information, but reading and checking get heavier. In bomsmith as well, most of the elements are these relationships. A tool that counts relationships inflates the count.
 
-### 3.6 脆弱性の情報
+### 3.6 Vulnerability information
 
-- SPDX 2.2 には VEX の仕組みが無い。直した CVE は、レシピの `sourceInfo` に `CVEs fixed: CVE-2025-27363 CVE-2026-23865` のような自由文で入る（142 個のレシピに計 786 件）。
-- **影響**：機械的には読めないので、スキャナはパッチで直した CVE も報告する（誤検知）。Bootlin の sbom-cve-check の文書も、SPDX 2.2 では CVE の状態をほとんど持てないとして SPDX 3 を勧めている。
+- SPDX 2.2 has no VEX mechanism. A fixed CVE is written into the recipe `sourceInfo` as free text, such as `CVEs fixed: CVE-2025-27363 CVE-2026-23865` (786 in total, across 142 recipes).
+- **Effect.** A scanner cannot read that text, so it also reports a CVE that a patch already fixed. That is a false positive. Bootlin's sbom-cve-check documentation recommends SPDX 3 on the same ground. SPDX 2.2 can hardly carry CVE status.
 
-### 3.7 その他
+### 3.7 Other
 
-- ビルド用のレシピ（native）は `isNative` の注釈（218 個）で区別される。
-- パッケージには `-ptest`（102）・`-locale`（102）・`-dev`（75）などもあり、イメージに入るのは 4,051 個のうち 4,032 個。
+- Recipes used for the build (native) are distinguished by an `isNative` annotation. There are 218 of them.
+- Package names also include `-ptest` (102), `-locale` (102), and `-dev` (75), among others. Of the 4,051 packages, 4,032 go into the image.
 
-## 4. スキャナ・SCA に入れるときに問題になりそうな点
+## 4. What is likely to go wrong in a scanner or an SCA
 
-| 項目 | 予想される影響 |
+| Item | Expected effect |
 | --- | --- |
-| 文書の分割 | 1ファイルずつ読むツールでは参照が切れる。数千ファイルをまとめて渡す手段が要る |
-| purl が無い | Snyk・OSV-Scanner・Trivy・FOSSA など purl で照合するツールでは、照合できる部品がほぼ 0 |
-| CPE | レシピにだけあり、part・vendor が `*`。参照の種類が URL の形で、見落とすツールがありうる |
-| 脆弱性 | 直した CVE が自由文なので、パッチ済みの CVE も報告される |
-| ライセンス・供給者 | 結論のライセンス・供給者のポリシーが全件不合格 |
-| 件数 | 中身の無い `GENERATED_FROM NOASSERTION` が 66万件。関係の数が水増しされ、重くなる |
+| Split documents | A tool that reads one file at a time breaks the references. A way to pass thousands of files together is required |
+| No purl | A tool that matches by purl, such as Snyk, OSV-Scanner, Trivy, or FOSSA, can match almost 0 components |
+| CPE | Present only on recipes, and `part` and `vendor` are `*`. The reference type is URL form, so a tool may miss it |
+| Vulnerabilities | A fixed CVE is free text, so a patched CVE is also reported |
+| License and supplier | A policy on the concluded license or the supplier fails every item |
+| Counts | 660,000 `GENERATED_FROM NOASSERTION` relationships that carry nothing. The relationship count is inflated, and the load gets heavier |
 
-Black Duck の Yocto 用ツール（bd-scan-yocto-via-sbom）は、Yocto の SPDX を使わず `license.manifest` を読み、自分で SPDX を作る。理由として、Yocto の SPDX には `NOASSERTION` の欄が多いことを挙げている。
+Black Duck's tool for Yocto (bd-scan-yocto-via-sbom) does not use Yocto's SPDX. It reads `license.manifest` and builds an SPDX document itself. The reason it gives is that Yocto's SPDX has many fields set to `NOASSERTION`.
 
-## 5. bomsmith での結果
+## 5. Results in bomsmith
 
-- ディレクトリを1つ渡せば、全文書をまとめて読み、文書間の参照も解決する（`index.json` は文書の一覧として扱う）。各コマンドは 21〜44 秒、メモリは 0.6〜2.4GB（`docs/benchmarks.md`）。
-- この入力で見つかった bomsmith の問題（直した）：
-  - 入力ごとの再整列による二乗の遅さ（validate 238秒 → 35秒）。
-  - `ExternalMap` の照合の遅さ。
-  - `index.json` を形式不明として止まった。
-  - SPDX 2.3 の書き出しの `DocumentRef-` 付き SPDXID。
-  - merge がレシピと同名・同版のパッケージをまとめた。
-- 直さないもの：purl・版・供給者の補完、`GENERATED_FROM NOASSERTION` の削除、`sourceInfo` の CVE を VEX にすること。
+- Given one directory, bomsmith reads every document together and resolves references between documents. It treats `index.json` as the list of documents. Each command takes 21 to 44 seconds, and memory is 0.6 to 2.4 GB (`docs/benchmarks.md`).
+- bomsmith problems found on this input, since fixed:
+  - Quadratic slowness from realigning each input. validate fell from 238 seconds to 35 seconds.
+  - Slow matching of `ExternalMap`.
+  - It stopped because it treated `index.json` as an unknown format.
+  - An SPDXID written with a `DocumentRef-` prefix by the SPDX 2.3 writer.
+  - merge combined packages that have the same name and the same version as a recipe.
+- What bomsmith does not fix: filling in a purl, a version, or a supplier, deleting `GENERATED_FROM NOASSERTION`, and turning the CVEs in `sourceInfo` into VEX.
 
-## 出典
+## Sources
 
-- [bd-scan-yocto-via-sbom（PyPI）](https://pypi.org/project/bd-scan-yocto-via-sbom/)
-- [sbom-cve-check の文書（v1.2.0、SBOM）](https://sbom-cve-check.readthedocs.io/en/v1.2.0/sbom.html)
+- [bd-scan-yocto-via-sbom (PyPI)](https://pypi.org/project/bd-scan-yocto-via-sbom/)
+- [sbom-cve-check documentation (v1.2.0, SBOM)](https://sbom-cve-check.readthedocs.io/en/v1.2.0/sbom.html)
