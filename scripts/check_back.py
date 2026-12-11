@@ -4,6 +4,7 @@
   check_back.py losses REPORT.json EXPECTED.tsv
   check_back.py synthesized REPORT.json EXPECTED.tsv
   check_back.py document OUTPUT.spdx.json EXPECTED.spdx.json
+  check_back.py markers INPUT.spdx3.json OUTPUT.spdx.json REPORT.json
 
 losses: the set of (pattern, node id, detail) rows of the report equals the rows of the TSV file.
 synthesized: the set of synthesized locations of the report, written `document:<field>` or
@@ -11,13 +12,22 @@ synthesized: the set of synthesized locations of the report, written `document:<
 document: the two JSON documents are equal when the order and the repetition of array members
 are ignored.
 
+markers (R12 of docs/p1/e4-contract.md): a marker is the value of a literal property of the input,
+either a string that starts with `mk` and three digits, or any other literal that the input gives
+exactly once and that EXEMPT does not name. The mode fails when one marker is a part of another.
+Each marker must be a substring of the text of the output, or the report must hold a loss at the node
+of the property. The node of a property of a blank node is each node with an IRI that reaches the
+blank node through blank nodes only. A loss at any one of them declares the marker.
+
 Each mode prints every difference and exits 1 when there is one. Exit 2: a file cannot be read.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sys
+from pathlib import Path
 
 
 def load_json(path):
@@ -96,7 +106,133 @@ def thaw_path(want, got, path, out):
         out.append((path, "different", f"want {json.dumps(want)} got {json.dumps(got)}"))
 
 
+CONTEXT = Path(__file__).resolve().parent.parent / "spec-sources" / "spdx-context.jsonld"
+MARKER = re.compile(r"mk[0-9]{3}")
+REFERENCE_TYPES = ("@id", "@vocab")
+
+# Literal properties that carry no marker, with the reason. A key is a property name, or the pair
+# of the type of the owner and the property name. A property whose context entry has the type
+# @vocab or @id holds enumerated IRI values or references to nodes, so it holds no literal; the
+# type terms of the nodes (`type`) and their identifiers (`spdxId`, `@id`) are no literals either.
+EXEMPT = {
+    "specVersion": "it states the version of SPDX 3, and SPDX 2.3 has no place for it",
+    ("NamespaceMap", "namespace"): "it comes back as the DocumentRef- name and the spdxDocument of its namespace",
+    "externalSpdxId": "it comes back as the DocumentRef- name and the spdxDocument of its namespace",
+}
+NOT_LITERAL_KEYS = ("type", "@type", "@id", "spdxId")
+
+
+def literal_text(value):
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return value if isinstance(value, str) else json.dumps(value)
+
+
+def collect_literals(graph, context):
+    """The literal properties of the input and the IRI nodes each one belongs to.
+
+    Returns (literals, parents, iri_of), where literals is a list of (text, property, owner index,
+    exempt), parents maps an object index to the indices of the objects that hold it or name it,
+    and iri_of maps an object index to its IRI or None for a blank node."""
+    objects, parents, refs, named = [], {}, [], {}
+    literals = []
+
+    def add(obj, parent):
+        index = len(objects)
+        objects.append(obj)
+        parents[index] = {parent} if parent is not None else set()
+        ident = obj.get("spdxId", obj.get("@id"))
+        if isinstance(ident, str) and ident.startswith("_:"):
+            named[ident] = index
+        for key, value in obj.items():
+            if key in NOT_LITERAL_KEYS:
+                continue
+            entry = context.get(key)
+            if entry is None:
+                raise ValueError(f"property {key!r} is not in the context")
+            kind = entry.get("@type") if isinstance(entry, dict) else None
+            for item in value if isinstance(value, list) else [value]:
+                if isinstance(item, dict):
+                    add(item, index)
+                elif kind in REFERENCE_TYPES:
+                    if isinstance(item, str) and item.startswith("_:"):
+                        refs.append((index, item))
+                else:
+                    owner = obj.get("type")
+                    exempt = EXEMPT.get((owner, key)) or EXEMPT.get(key)
+                    literals.append((literal_text(item), key, index, exempt))
+        return index
+
+    for obj in graph:
+        add(obj, None)
+    for index, label in refs:
+        if label in named:
+            parents[named[label]].add(index)
+    iri_of = {}
+    for i, obj in enumerate(objects):
+        ident = obj.get("spdxId", obj.get("@id"))
+        iri_of[i] = ident if isinstance(ident, str) and not ident.startswith("_:") else None
+    return literals, parents, iri_of
+
+
+def owners(index, parents, iri_of):
+    found, seen, todo = set(), set(), [index]
+    while todo:
+        i = todo.pop()
+        if i in seen:
+            continue
+        seen.add(i)
+        if iri_of[i] is not None:
+            found.add(iri_of[i])
+        else:
+            todo.extend(parents[i])
+    return found
+
+
+def check_markers(input_path, output_path, report_path):
+    context = load_json(CONTEXT)["@context"]
+    graph = load_json(input_path)["@graph"]
+    with open(output_path, encoding="utf-8") as f:
+        output_text = f.read()
+    declared_nodes = {
+        loss["location"]["id"] for loss in load_json(report_path)["losses"] if "id" in loss["location"]
+    }
+    literals, parents, iri_of = collect_literals(graph, context)
+    counts = {}
+    for text, _, _, exempt in literals:
+        if not exempt:
+            counts[text] = counts.get(text, 0) + 1
+    markers = sorted(t for t, n in counts.items() if n == 1 or MARKER.match(t))
+    problems = 0
+    for a in markers:
+        for b in markers:
+            if a != b and a in b:
+                print(f"part-of\t{a}\t{b}")
+                problems += 1
+    in_output = declared = missing = 0
+    for marker in markers:
+        if marker in output_text:
+            in_output += 1
+            continue
+        places = [(owners(i, parents, iri_of), key) for text, key, i, exempt in literals if text == marker and not exempt]
+        if all(nodes & declared_nodes for nodes, _ in places):
+            declared += 1
+            continue
+        missing += 1
+        for nodes, key in places:
+            if not nodes & declared_nodes:
+                print(f"missing\t{marker}\t{','.join(sorted(nodes)) or '(no node)'}\t{key}")
+    print(f"markers={len(markers)}\tin-output={in_output}\tdeclared={declared}\tmissing={missing}")
+    return problems + missing
+
+
 def main(argv):
+    if len(argv) == 5 and argv[1] == "markers":
+        try:
+            return 1 if check_markers(*argv[2:]) else 0
+        except (OSError, ValueError, KeyError) as e:
+            print(f"check_back.py: {e}", file=sys.stderr)
+            return 2
     if len(argv) != 4 or argv[1] not in ("losses", "synthesized", "document"):
         print(__doc__, file=sys.stderr)
         return 2
