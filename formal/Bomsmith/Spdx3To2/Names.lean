@@ -1,0 +1,92 @@
+import Std.Data.HashMap
+import Std.Data.HashSet
+import Bomsmith.Rdf.Nodes
+import Bomsmith.Spdx2To3.Fields
+
+/-!
+The vocabulary of the conversion to SPDX 2.3 and the small functions on nodes
+that every part of it uses. Classes and properties of the Core, Software and
+SimpleLicensing profiles are in `Spdx2To3.Terms`; the others are named here
+(SPDX 3.0.1 model, https://spdx.org/rdf/3.0.1/terms/).
+-/
+
+namespace Bomsmith.Spdx3To2
+
+open Bomsmith.Rdf
+open Bomsmith.Spdx2To3 (shortTerm localName)
+open Bomsmith.Spdx2To3.Terms (core software simpleLicensing expandedLicensing terms)
+
+def sortOn {α : Type} (key : α → String) (l : List α) : List α :=
+  l.mergeSort fun a b => key a ≤ key b
+
+def sortedStrings (l : List String) : List String := (sortOn id l).eraseDups
+
+def sortedTerms (l : List Term) : List Term := (sortOn Term.key l).eraseDups
+
+namespace N
+
+def aiPackage : String := terms ++ "AI/AIPackage"
+def datasetPackage : String := terms ++ "Dataset/DatasetPackage"
+def agent : String := core "Agent"
+def bom : String := core "Bom"
+def bundle : String := core "Bundle"
+def elementCollection : String := core "ElementCollection"
+def listedLicense : String := expandedLicensing "ListedLicense"
+def listedLicenseException : String := expandedLicensing "ListedLicenseException"
+def customLicenseAddition : String := expandedLicensing "CustomLicenseAddition"
+def conjunctiveLicenseSet : String := expandedLicensing "ConjunctiveLicenseSet"
+def disjunctiveLicenseSet : String := expandedLicensing "DisjunctiveLicenseSet"
+def orLaterOperator : String := expandedLicensing "OrLaterOperator"
+def withAdditionOperator : String := expandedLicensing "WithAdditionOperator"
+
+def member : String := expandedLicensing "member"
+def subjectLicense : String := expandedLicensing "subjectLicense"
+def subjectAddition : String := expandedLicensing "subjectAddition"
+def sbomType : String := software "sbomType"
+
+open Bomsmith.Spdx2To3.Terms in
+def packageClasses : List String := [C.package, aiPackage, datasetPackage]
+
+open Bomsmith.Spdx2To3.Terms in
+def agentClasses : List String := [C.person, C.organization, C.tool, C.softwareAgent, agent]
+
+open Bomsmith.Spdx2To3.Terms in
+def relationshipClasses : List String := [C.relationship, C.lifecycleScopedRelationship]
+
+open Bomsmith.Spdx2To3.Terms in
+def collectionClasses : List String := [C.sbom, bom, bundle, elementCollection]
+
+open Bomsmith.Spdx2To3.Terms in
+def licenseClasses : List String :=
+  [C.licenseExpression, C.customLicense, listedLicense, listedLicenseException,
+   customLicenseAddition, conjunctiveLicenseSet, disjunctiveLicenseSet, orLaterOperator,
+   withAdditionOperator]
+
+end N
+
+def isA (n : Node) (classes : List String) : Bool := n.types.any classes.contains
+
+def hasSpace (s : String) : Bool := s.any Char.isWhitespace
+
+end Bomsmith.Spdx3To2
+
+namespace Bomsmith.Rdf.Node
+
+open Bomsmith.Spdx3To2
+open Bomsmith.Spdx2To3 (shortTerm)
+
+/-- The values of one property, sorted and without repeats. -/
+def sorted (n : Node) (p : String) : List Term := sortedTerms (n.values p)
+
+/-- The smallest value of a property. -/
+def first? (n : Node) (p : String) : Option Term := (n.sorted p).head?
+
+def text? (n : Node) (p : String) : Option String := (n.first? p).map (·.text)
+
+def texts (n : Node) (p : String) : List String := sortedStrings ((n.values p).map (·.text))
+
+/-- The type terms of a node, sorted and joined by a comma (the detail of
+`unsupported-element`). -/
+def typeTerms (n : Node) : String := ",".intercalate (sortedStrings (n.types.map shortTerm))
+
+end Bomsmith.Rdf.Node

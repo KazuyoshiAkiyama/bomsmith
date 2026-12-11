@@ -39,3 +39,12 @@ import Bomsmith.Spdx3To2.Report
 import Bomsmith.Spdx3To2.Decide
 import Bomsmith.Spdx3To2.Cli
 import Bomsmith.Spdx3To2.Read
+import Bomsmith.Spdx3To2.Names
+import Bomsmith.Spdx3To2.Ctx
+import Bomsmith.Spdx3To2.Hashes
+import Bomsmith.Spdx3To2.Ids
+import Bomsmith.Spdx3To2.Agents
+import Bomsmith.Spdx3To2.Ext
+import Bomsmith.Spdx3To2.Licenses
+import Bomsmith.Spdx3To2.Absorb
+import Bomsmith.Spdx3To2.Context
