@@ -1,5 +1,4 @@
 #!/bin/sh
-# Local equivalent of the CI checks.
 set -eu
 cd "$(dirname "$0")/.."
 (cd formal && lake build --wfail && lake test && lake env leanchecker --fresh Bomsmith &&

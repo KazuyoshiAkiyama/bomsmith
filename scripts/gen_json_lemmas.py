@@ -33,9 +33,7 @@ LOOKUP = ("get?_cat_wReq, get?_cat_wOpt, get?_cat_wList, get?_cat_nil, String.re
 READ = ("get?_cat_wReq, get?_cat_wOpt, get?_cat_wList, get?_cat_nil, String.reduceBEq, ite_true, "
         "Option.or_none, reqOf_write, optOf_map, listOf_write, listOf_arr")
 
-
 def split_top(body, sep):
-    """Split at the top-level `sep`."""
     out, depth, cur = [], 0, ""
     for c in body:
         if c in "([{":
@@ -49,7 +47,6 @@ def split_top(body, sep):
         cur += c
     out.append(cur.strip())
     return out
-
 
 def main():
     src = SRC.read_text()
@@ -128,7 +125,6 @@ def main():
     w("end Bomsmith.Spdx2.Json")
     print("\n".join(out))
     print(f"generated {count} theorems", file=sys.stderr)
-
 
 if __name__ == "__main__":
     main()

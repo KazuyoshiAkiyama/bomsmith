@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""Inventory of the SPARQL queries in the rule packs (P1 stage 2, item I1).
-
-Reads every Turtle file under spec-sources/packs with rdflib, finds the
-SHACL-SPARQL queries (sh:select / sh:ask), parses each with rdflib's SPARQL
-parser and prints one JSON object per query with the features used. The
-same features are computed independently with spargebra by
-`cargo run -p xtask -- sparql-features`; `--compare FILE` checks that both
-agree.
-
-Usage:
-  python3 -I scripts/sparql_inventory.py [--compare rust.json] [--markdown]
-"""
 
 import hashlib
 import json
@@ -29,13 +17,10 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKS = ROOT / "spec-sources" / "packs"
 PATH_PLACEHOLDER = "<urn:bomsmith:inventory:PATH>"
 
-# Operators counted exactly; the others are reported as present or absent.
 COUNTED = {"union", "exists", "not-exists", "values", "minus", "leftjoin",
            "service", "subquery", "group", "distinct", "extend"}
 
-
 def owner_of(g, node):
-    """The shape or constraint component a query belongs to, and its role."""
     for s, p in g.subject_predicates(node):
         if p == SH.sparql:
             return s, "constraint"
@@ -45,14 +30,12 @@ def owner_of(g, node):
             return s, role
     return None, "unknown"
 
-
 def parameters(g, component):
     names = []
     for param in g.objects(component, SH.parameter):
         for path in g.objects(param, SH.path):
             names.append(str(path).rsplit(":", 1)[-1].rsplit("#", 1)[-1].rsplit("/", 1)[-1])
     return sorted(names)
-
 
 def prebound(role, kind, params):
     """Variables SHACL 1.0 pre-binds (sections 5.3.1 and 6.3)."""
@@ -63,17 +46,16 @@ def prebound(role, kind, params):
             names.add("value")
     return names
 
-
 class Walk:
     def __init__(self):
         self.ops = {}
         self.functions = set()
         self.paths = set()
         self.vars = set()
-        self.own = set()       # variables outside the EXISTS bodies
-        self.exists = []       # per EXISTS body: (kind, body Walk, enclosing Walks)
+        self.own = set()
+        self.exists = []
         self.ancestors = []
-        self.bound = set()   # variables bound with AS (BIND, SELECT expressions)
+        self.bound = set()
 
     def var(self, v):
         self.vars.add(str(v))
@@ -155,7 +137,6 @@ class Walk:
         elif n == "Filter":
             self.op("filter")
         elif n == "Join":
-            # rdflib joins with an empty group; count only real joins
             if not (is_empty(c.get("p1")) or is_empty(c.get("p2"))):
                 self.op("join")
         elif n == "LeftJoin":
@@ -222,10 +203,8 @@ class Walk:
                 continue
             self.visit(x)
 
-
 def is_empty(p):
     return isinstance(p, CompValue) and p.name == "BGP" and not p.get("triples")
-
 
 def features(text, kind):
     q = text.replace("$PATH", PATH_PLACEHOLDER)
@@ -235,7 +214,6 @@ def features(text, kind):
     if "$PATH" in text:
         w.paths.add("$PATH")
     return w
-
 
 def inventory():
     rows = []
@@ -285,7 +263,6 @@ def inventory():
     rows.sort(key=lambda r: (r["file"], r["key"]))
     return rows
 
-
 def comparable(r):
     ops = r["ops"]
     return {
@@ -297,7 +274,6 @@ def comparable(r):
         # see Walk.path: only sequences inside closures survive translation
         "paths": sorted({"seq" if x == "seq-closure" else x for x in r["paths"] if x != "seq"}),
     }
-
 
 def compare(rows, other_path):
     other = {(o["file"], o["key"]): o for o in json.loads(Path(other_path).read_text())}
@@ -315,7 +291,6 @@ def compare(rows, other_path):
                     problems.append(f"{k} {field}: rdflib={a[field]} spargebra={b[field]}")
     return problems
 
-
 def short(iri):
     for prefix, name in (("urn:bomsmith:sh:", "bsm:"), ("urn:bomsmith:fn:", "fn:")):
         if iri.startswith(prefix):
@@ -324,7 +299,6 @@ def short(iri):
         if sep in iri:
             return iri.rsplit(sep, 1)[-1]
     return iri
-
 
 def markdown(rows):
     out = ["| File | Owner | Role | Form | Operation | Function | Path | Pre-bound | Appendix A |",
@@ -339,7 +313,6 @@ def markdown(rows):
             ", ".join(r["appendix_a"]) or "conforms"))
     return "\n".join(out)
 
-
 def main(argv):
     rows = inventory()
     if "--compare" in argv:
@@ -353,7 +326,6 @@ def main(argv):
         return 0
     print(json.dumps(rows, indent=1, ensure_ascii=False))
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
