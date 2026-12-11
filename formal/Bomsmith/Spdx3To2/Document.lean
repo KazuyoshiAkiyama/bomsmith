@@ -44,7 +44,8 @@ def namespaceMapRule : PropRule DocAcc :=
         let _ ← readChild namespaceEntryRules c site P.namespaceMap v ()
         let ok := match c.node? v with
           | some n =>
-            ((n.text? P.prefix).any documentRefPrefix.isPrefixOf) && (n.text? P.namespace).isSome &&
+            ((n.text? P.prefix).any documentRefPrefix.isPrefixOf) &&
+              (n.text? P.namespace).any namedDocument &&
               (n.values P.prefix).length == 1 && (n.values P.namespace).length == 1
           | none => false
         unless ok do propLoss c site P.namespaceMap v
@@ -80,7 +81,7 @@ def importRule : PropRule DocAcc :=
       for v in vs do
         match c.node? v with
         | some n =>
-          if (mapNamespace n).isSome then
+          if (mapNamespace n).any namedDocument then
             readChild mapRules c site P.import v ()
           else
             visit v

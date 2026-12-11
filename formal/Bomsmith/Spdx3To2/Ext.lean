@@ -28,6 +28,10 @@ def isDocumentMap (n : Node) : Bool := ((n.text? P.externalSpdxId).getD "").ends
 
 def withoutHash (s : String) : String := trimEnd s (· == '#')
 
+/-- SPDX 2.3 requires `spdxDocument`: a namespace that is empty without its final `#` names
+no document. -/
+def namedDocument (ns : String) : Bool := !(withoutHash ns).isEmpty
+
 def documentRefPrefix : String := "DocumentRef-"
 
 /-- The members of every list. -/
@@ -39,12 +43,13 @@ def extDocs (byKey : Std.HashMap Term Node) (doc : Node) : List ExtDoc :=
   let maps := (doc.sorted P.import).filterMap fun t => do
     let n ← byKey.get? t
     let ns ← mapNamespace n
+    guard (namedDocument ns)
     return (t, n, ns)
   let named := (doc.sorted P.namespaceMap).filterMap fun t => do
     let n ← byKey.get? t
     let p ← n.text? P.prefix
     let ns ← n.text? P.namespace
-    guard (documentRefPrefix.isPrefixOf p)
+    guard (documentRefPrefix.isPrefixOf p && namedDocument ns)
     return (p, ns)
   let keys := sortedStrings ((maps.map (withoutHash ·.2.2)) ++ (named.map (withoutHash ·.2)))
   keys.map fun k =>
