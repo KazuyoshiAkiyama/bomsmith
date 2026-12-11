@@ -31,3 +31,4 @@ import Bomsmith.Rdf.Canon
 import Bomsmith.Spdx3To2.Seal
 import Bomsmith.Proofs.Seal
 import Bomsmith.Spdx3To2.Losses
+import Bomsmith.Spdx3To2.Repair
