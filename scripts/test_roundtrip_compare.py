@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""Tests of `oracle compare-docs`, the comparison of a round trip (`docs/p1/e4-contract.md` section 4).
+
+Each test writes four files under `target/compare-tests/` by hand, runs the
+command as a user does, and asserts the exit code and the printed locations.
+"""
+
+import copy
+import json
+import pathlib
+import subprocess
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ORACLE = ROOT / "formal" / ".lake" / "build" / "bin" / "oracle"
+WORK = ROOT / "target" / "compare-tests"
+NS = "https://example.org/t"
+
+
+def doc(**fields):
+    base = {
+        "spdxVersion": "SPDX-2.3",
+        "dataLicense": "CC0-1.0",
+        "SPDXID": "SPDXRef-DOCUMENT",
+        "name": "t",
+        "documentNamespace": NS,
+        "creationInfo": {"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t-1"]},
+    }
+    base.update(fields)
+    return base
+
+
+def pkg(spdx_id="SPDXRef-p1", **fields):
+    p = {"SPDXID": spdx_id, "name": spdx_id, "downloadLocation": "NOASSERTION"}
+    p.update(fields)
+    return p
+
+
+def rel(a, kind, b, **fields):
+    r = {"spdxElementId": a, "relationshipType": kind, "relatedSpdxElement": b}
+    r.update(fields)
+    return r
+
+
+def where(kind, **fields):
+    return dict(kind=kind, **fields)
+
+
+def field(kind, spdx_id, name):
+    return where(kind, id=spdx_id, field=name)
+
+
+def doc_field(name):
+    return where("document", field=name)
+
+
+def loss_a(location, pattern="spdx2-to-spdx3/unknown-value"):
+    return {"pattern": pattern, "location": location, "detail": ""}
+
+
+def report_a(*losses):
+    return {"losses": list(losses), "synthesized": []}
+
+
+def node(spdx_id, ns=NS):
+    return {"kind": "node", "id": f"{ns}#{spdx_id}"}
+
+
+def loss_b(location, pattern="spdx3-to-spdx2/unsupported-property"):
+    return {"pattern": pattern, "location": location, "detail": ""}
+
+
+def synthesized(location, value="x"):
+    return {"location": location, "value": value, "reason": ""}
+
+
+def report_b(losses=(), synth=()):
+    return {"losses": list(losses), "synthesized": list(synth)}
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True)
+
+
+class Result:
+    def __init__(self, code, out):
+        self.code = code
+        self.lines = [l for l in out.splitlines() if l]
+        self.summary = self.lines[-1] if self.lines else ""
+        self.diffs = []
+        for l in self.lines[:-1]:
+            side, location, detail = l.split("\t", 2)
+            self.diffs.append((side, json.loads(location), detail))
+
+    def places(self, side=None):
+        return [loc for s, loc, _ in self.diffs if side is None or s == side]
+
+
+def compare(d, e, a=None, b=None, mode="r8"):
+    WORK.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for name, value in [("d.spdx.json", d), ("e.spdx.json", e),
+                        ("a.report.json", a or report_a()), ("b.report.json", b or report_b())]:
+        p = WORK / name
+        p.write_text(json.dumps(value, indent=1))
+        paths.append(str(p))
+    run = subprocess.run([str(ORACLE), "compare-docs", *paths, mode], capture_output=True, text=True)
+    return Result(run.returncode, run.stdout)
+
+
+class Same(unittest.TestCase):
+    def assertEqualDocs(self, d, e, **kw):
+        r = compare(d, e, **kw)
+        self.assertEqual((r.code, r.diffs, r.summary), (0, [], "undeclared=0"))
+
+    def assertDiffers(self, d, e, places, side=None, **kw):
+        r = compare(d, e, **kw)
+        self.assertEqual(r.code, 1, r.lines)
+        self.assertEqual(sorted(map(canonical, r.places(side))), sorted(map(canonical, places)))
+        self.assertEqual(r.summary, f"undeclared={len(places)}")
+
+
+class Basics(Same):
+    def test_equal_documents(self):
+        d = doc(packages=[pkg(versionInfo="1")], relationships=[rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1")])
+        self.assertEqualDocs(d, copy.deepcopy(d))
+
+    def test_version_info_that_did_not_come_back(self):
+        d = doc(packages=[pkg(versionInfo="1.0")])
+        e = doc(packages=[pkg()])
+        where_ = field("package", "SPDXRef-p1", "versionInfo")
+        self.assertDiffers(d, e, [where_], side="input-only")
+        self.assertEqualDocs(d, e, a=report_a(loss_a(where_)))
+
+    def test_version_info_of_another_package_is_not_declared(self):
+        d = doc(packages=[pkg(versionInfo="1.0"), pkg("SPDXRef-p2")])
+        e = doc(packages=[pkg(), pkg("SPDXRef-p2")])
+        a = report_a(loss_a(field("package", "SPDXRef-p2", "versionInfo")))
+        self.assertDiffers(d, e, [field("package", "SPDXRef-p1", "versionInfo")], a=a)
+
+    def test_comment_that_the_input_lacks(self):
+        d = doc(packages=[pkg()])
+        e = doc(packages=[pkg(comment="made up")])
+        where_ = field("package", "SPDXRef-p1", "comment")
+        self.assertDiffers(d, e, [where_], side="result-only")
+        self.assertEqualDocs(d, e, b=report_b(synth=[synthesized(where_)]))
+        self.assertEqualDocs(d, e, a=report_a(loss_a(where_)))
+
+    def test_synthesized_location_of_another_field_does_not_declare(self):
+        d = doc(packages=[pkg()])
+        e = doc(packages=[pkg(comment="made up")])
+        b = report_b(synth=[synthesized(field("package", "SPDXRef-p1", "summary"))])
+        self.assertDiffers(d, e, [field("package", "SPDXRef-p1", "comment")], b=b)
+
+    def test_namespace_that_did_not_come_back(self):
+        d = doc()
+        e = doc(documentNamespace="https://example.org/other")
+        r = compare(d, e)
+        self.assertEqual(r.code, 1)
+        self.assertEqual(sorted(map(canonical, r.places())),
+                         sorted(map(canonical, [doc_field("documentNamespace")] * 2)))
+        self.assertEqual(r.summary, "undeclared=2")
+
+    def test_fields_that_carry_no_information_may_differ(self):
+        d = doc(spdxVersion="SPDX-2.2")
+        e = doc()
+        self.assertDiffers(d, e, [doc_field("spdxVersion")], side="result-only")
+
+
+class Equivalences(Same):
+    def test_1_document_describes_equals_describes_relationship(self):
+        d = doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"])
+        e = doc(packages=[pkg()], relationships=[rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1")])
+        self.assertEqualDocs(d, e)
+        self.assertEqualDocs(e, d)
+
+    def test_1_described_by_relationship_equals_member(self):
+        d = doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"])
+        e = doc(packages=[pkg()], relationships=[rel("SPDXRef-p1", "DESCRIBED_BY", "SPDXRef-DOCUMENT")])
+        self.assertEqualDocs(d, e)
+
+    def test_1_member_adds_nothing_to_a_relationship_with_a_comment(self):
+        r = rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1", comment="main")
+        d = doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"], relationships=[r])
+        e = doc(packages=[pkg()], relationships=[r])
+        self.assertEqualDocs(d, e)
+
+    def test_1_near_miss_other_type_or_other_end(self):
+        d = doc(packages=[pkg(), pkg("SPDXRef-p2")], documentDescribes=["SPDXRef-p1"])
+        other_type = doc(packages=[pkg(), pkg("SPDXRef-p2")],
+                         relationships=[rel("SPDXRef-DOCUMENT", "DEPENDS_ON", "SPDXRef-p1")])
+        r = compare(d, other_type)
+        self.assertEqual((r.code, r.summary), (1, "undeclared=2"))
+        other_end = doc(packages=[pkg(), pkg("SPDXRef-p2")],
+                        relationships=[rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p2")])
+        r = compare(d, other_end)
+        self.assertEqual((r.code, r.summary), (1, "undeclared=2"))
+
+    def test_2_has_files_equals_contains_relationship(self):
+        files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]
+        d = doc(packages=[pkg(hasFiles=["SPDXRef-f1"])], files=files)
+        e = doc(packages=[pkg()], files=files, relationships=[rel("SPDXRef-p1", "CONTAINS", "SPDXRef-f1")])
+        self.assertEqualDocs(d, e)
+        self.assertEqualDocs(e, d)
+
+    def test_2_near_miss_other_type(self):
+        files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]
+        d = doc(packages=[pkg(hasFiles=["SPDXRef-f1"])], files=files)
+        e = doc(packages=[pkg()], files=files, relationships=[rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-f1")])
+        r = compare(d, e)
+        self.assertEqual((r.code, r.summary), (1, "undeclared=2"))
+
+    def test_3_inverse_types_equal_the_swapped_relationship(self):
+        pairs = [("CONTAINED_BY", "CONTAINS"), ("DEPENDENCY_OF", "DEPENDS_ON"), ("DESCRIBED_BY", "DESCRIBES"),
+                 ("GENERATED_FROM", "GENERATES"), ("PREREQUISITE_FOR", "HAS_PREREQUISITE")]
+        for inverse, direct in pairs:
+            with self.subTest(inverse):
+                d = doc(packages=[pkg(), pkg("SPDXRef-p2")], relationships=[rel("SPDXRef-p1", inverse, "SPDXRef-p2")])
+                e = doc(packages=[pkg(), pkg("SPDXRef-p2")], relationships=[rel("SPDXRef-p2", direct, "SPDXRef-p1")])
+                self.assertEqualDocs(d, e)
+                self.assertEqualDocs(e, d)
+
+    def test_3_near_misses(self):
+        d = doc(packages=[pkg(), pkg("SPDXRef-p2")], relationships=[rel("SPDXRef-p1", "DEPENDENCY_OF", "SPDXRef-p2")])
+        not_swapped = doc(packages=[pkg(), pkg("SPDXRef-p2")], relationships=[rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")])
+        self.assertEqual(compare(d, not_swapped).code, 1)
+        build = doc(packages=[pkg(), pkg("SPDXRef-p2")], relationships=[rel("SPDXRef-p1", "BUILD_DEPENDENCY_OF", "SPDXRef-p2")])
+        swapped = doc(packages=[pkg(), pkg("SPDXRef-p2")], relationships=[rel("SPDXRef-p2", "DEPENDS_ON", "SPDXRef-p1")])
+        self.assertEqual(compare(build, swapped).code, 1)
+
+    def test_4_review_equals_review_annotation(self):
+        d = doc(revieweds=[{"reviewer": "Person: R", "reviewDate": "2026-02-01T00:00:00Z", "comment": "ok"}])
+        e = doc(annotations=[{"annotator": "Person: R", "annotationDate": "2026-02-01T00:00:00Z",
+                              "annotationType": "REVIEW", "comment": "ok"}])
+        self.assertEqualDocs(d, e)
+        self.assertEqualDocs(e, d)
+
+    def test_4_near_misses(self):
+        d = doc(revieweds=[{"reviewer": "Person: R", "reviewDate": "2026-02-01T00:00:00Z", "comment": "ok"}])
+        base = {"annotator": "Person: R", "annotationDate": "2026-02-01T00:00:00Z",
+                "annotationType": "REVIEW", "comment": "ok"}
+        for name, change in [("date", {"annotationDate": "2026-03-01T00:00:00Z"}),
+                             ("type", {"annotationType": "OTHER"}),
+                             ("annotator", {"annotator": "Person: S"}),
+                             ("comment", {"comment": "no"})]:
+            with self.subTest(name):
+                e = doc(annotations=[{**base, **change}])
+                self.assertEqual(compare(d, e).code, 1)
+
+    def test_5_snippet_contains_relationship_equals_none(self):
+        files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]
+        snippet = {"SPDXID": "SPDXRef-s1", "snippetFromFile": "SPDXRef-f1",
+                   "ranges": [{"startPointer": {"reference": "SPDXRef-f1", "offset": 1},
+                               "endPointer": {"reference": "SPDXRef-f1", "offset": 5}}]}
+        with_rel = doc(files=files, snippets=[snippet], relationships=[rel("SPDXRef-f1", "CONTAINS", "SPDXRef-s1")])
+        without = doc(files=files, snippets=[snippet])
+        self.assertEqualDocs(with_rel, without)
+        self.assertEqualDocs(without, with_rel)
+
+    def test_5_near_misses(self):
+        files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]},
+                 {"SPDXID": "SPDXRef-f2", "fileName": "b", "checksums": [{"algorithm": "SHA1", "checksumValue": "01"}]}]
+        snippet = {"SPDXID": "SPDXRef-s1", "snippetFromFile": "SPDXRef-f1",
+                   "ranges": [{"startPointer": {"reference": "SPDXRef-f1", "offset": 1},
+                               "endPointer": {"reference": "SPDXRef-f1", "offset": 5}}]}
+        without = doc(files=files, snippets=[snippet])
+        for name, r in [("comment", rel("SPDXRef-f1", "CONTAINS", "SPDXRef-s1", comment="c")),
+                        ("other file", rel("SPDXRef-f2", "CONTAINS", "SPDXRef-s1")),
+                        ("other type", rel("SPDXRef-f1", "DEPENDS_ON", "SPDXRef-s1"))]:
+            with self.subTest(name):
+                self.assertEqual(compare(doc(files=files, snippets=[snippet], relationships=[r]), without).code, 1)
+
+    def snippet(self, ranges):
+        return {"SPDXID": "SPDXRef-s1", "snippetFromFile": "SPDXRef-f1", "ranges": ranges}
+
+    def pointer(self, **kw):
+        return {"reference": "SPDXRef-f1", **kw}
+
+    def test_6_range_with_both_equals_two_ranges(self):
+        files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]
+        both = self.snippet([{"startPointer": self.pointer(offset=1, lineNumber=2),
+                              "endPointer": self.pointer(offset=5, lineNumber=6)}])
+        two = self.snippet([{"startPointer": self.pointer(offset=1), "endPointer": self.pointer(offset=5)},
+                            {"startPointer": self.pointer(lineNumber=2), "endPointer": self.pointer(lineNumber=6)}])
+        self.assertEqualDocs(doc(files=files, snippets=[both]), doc(files=files, snippets=[two]))
+        self.assertEqualDocs(doc(files=files, snippets=[two]), doc(files=files, snippets=[both]))
+
+    def test_6_near_miss_other_numbers(self):
+        files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]
+        both = self.snippet([{"startPointer": self.pointer(offset=1, lineNumber=2),
+                              "endPointer": self.pointer(offset=5, lineNumber=6)}])
+        two = self.snippet([{"startPointer": self.pointer(offset=1), "endPointer": self.pointer(offset=5)},
+                            {"startPointer": self.pointer(lineNumber=2), "endPointer": self.pointer(lineNumber=7)}])
+        self.assertEqual(compare(doc(files=files, snippets=[both]), doc(files=files, snippets=[two])).code, 1)
+
+    def test_7_relationship_without_comment_equals_none_beside_one_with(self):
+        plain = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")
+        noted = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2", comment="why")
+        packages = [pkg(), pkg("SPDXRef-p2")]
+        self.assertEqualDocs(doc(packages=packages, relationships=[plain, noted]),
+                             doc(packages=packages, relationships=[noted]))
+        self.assertEqualDocs(doc(packages=packages, relationships=[noted]),
+                             doc(packages=packages, relationships=[plain, noted]))
+
+    def test_7_near_misses(self):
+        packages = [pkg(), pkg("SPDXRef-p2")]
+        plain = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")
+        for name, noted in [("type", rel("SPDXRef-p1", "CONTAINS", "SPDXRef-p2", comment="why")),
+                            ("ends", rel("SPDXRef-p2", "DEPENDS_ON", "SPDXRef-p1", comment="why"))]:
+            with self.subTest(name):
+                d = doc(packages=packages, relationships=[plain, noted])
+                e = doc(packages=packages, relationships=[noted])
+                self.assertEqual(compare(d, e).code, 1)
+        lone = doc(packages=packages, relationships=[plain])
+        self.assertEqual(compare(lone, doc(packages=packages)).code, 1)
+
+    def test_8_spellings_of_one_value(self):
+        cases = [
+            ("fileTypes", doc(files=[{"SPDXID": "SPDXRef-f1", "fileName": "a", "fileTypes": ["source"],
+                                      "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]),
+             doc(files=[{"SPDXID": "SPDXRef-f1", "fileName": "a", "fileTypes": ["SOURCE"],
+                         "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}])),
+            ("primaryPackagePurpose", doc(packages=[pkg(primaryPackagePurpose="library")]),
+             doc(packages=[pkg(primaryPackagePurpose="LIBRARY")])),
+            ("referenceCategory", doc(packages=[pkg(externalRefs=[{
+                "referenceCategory": "package_manager", "referenceType": "purl", "referenceLocator": "pkg:a/b"}])]),
+             doc(packages=[pkg(externalRefs=[{
+                 "referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:a/b"}])])),
+            ("licenseListVersion", doc(creationInfo={"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t-1"],
+                                                     "licenseListVersion": "3.21"}),
+             doc(creationInfo={"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t-1"],
+                               "licenseListVersion": "3.21.0"})),
+            ("creator", doc(creationInfo={"created": "2026-01-01T00:00:00Z", "creators": ["Person: A ()"]}),
+             doc(creationInfo={"created": "2026-01-01T00:00:00Z", "creators": ["Person: A"]})),
+            ("supplier", doc(packages=[pkg(supplier="Organization: Acme ()")]),
+             doc(packages=[pkg(supplier="Organization: Acme")])),
+            ("namespace", doc(documentNamespace=NS + "#"), doc()),
+        ]
+        for name, d, e in cases:
+            with self.subTest(name):
+                self.assertEqualDocs(d, e)
+                self.assertEqualDocs(e, d)
+
+    def test_8_near_misses(self):
+        cases = [
+            ("fileTypes", doc(files=[{"SPDXID": "SPDXRef-f1", "fileName": "a", "fileTypes": ["source"],
+                                      "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]),
+             doc(files=[{"SPDXID": "SPDXRef-f1", "fileName": "a", "fileTypes": ["BINARY"],
+                         "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}])),
+            ("purpose", doc(packages=[pkg(primaryPackagePurpose="library")]),
+             doc(packages=[pkg(primaryPackagePurpose="APPLICATION")])),
+            ("licenseListVersion", doc(creationInfo={"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t-1"],
+                                                     "licenseListVersion": "3.21"}),
+             doc(creationInfo={"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t-1"],
+                               "licenseListVersion": "3.22"})),
+            ("creator email", doc(creationInfo={"created": "2026-01-01T00:00:00Z", "creators": ["Person: A (a@b.c)"]}),
+             doc(creationInfo={"created": "2026-01-01T00:00:00Z", "creators": ["Person: A"]})),
+            ("namespace", doc(documentNamespace=NS + "#"), doc(documentNamespace=NS + "/")),
+        ]
+        for name, d, e in cases:
+            with self.subTest(name):
+                self.assertEqual(compare(d, e).code, 1)
+
+
+class ChangedRelationship(Same):
+    packages = [pkg(), pkg("SPDXRef-p2"), pkg("SPDXRef-p3")]
+    original = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")
+    changed = rel("SPDXRef-p2", "OTHER", "SPDXRef-p1")
+
+    def location(self, r):
+        return where("relationship", spdxElementId=r["spdxElementId"], relationshipType=r["relationshipType"],
+                     relatedSpdxElement=r["relatedSpdxElement"])
+
+    def test_allowed_where_a_holds_a_loss_at_a_relationship_with_the_same_ends(self):
+        d = doc(packages=self.packages, relationships=[self.original])
+        e = doc(packages=self.packages, relationships=[self.changed])
+        self.assertEqualDocs(d, e, a=report_a(loss_a(self.location(self.original), "spdx2-to-spdx3/relationship-type")))
+
+    def test_not_allowed_without_a_loss(self):
+        d = doc(packages=self.packages, relationships=[self.original])
+        e = doc(packages=self.packages, relationships=[self.changed])
+        self.assertDiffers(d, e, [self.location(self.original), self.location(self.changed)])
+
+    def test_not_allowed_where_the_loss_is_at_other_ends(self):
+        d = doc(packages=self.packages, relationships=[self.original, rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p3")])
+        e = doc(packages=self.packages, relationships=[rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p3"), self.changed])
+        a = report_a(loss_a(self.location(rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p3")), "spdx2-to-spdx3/relationship-type"))
+        self.assertDiffers(d, e, [self.location(self.original), self.location(self.changed)], a=a)
+
+
+class LossesOfTheWayBack(Same):
+    def test_r7_fails_on_any_loss(self):
+        d = doc(packages=[pkg()])
+        b = report_b([loss_b(node("SPDXRef-p1"))])
+        r = compare(d, copy.deepcopy(d), b=b, mode="r7")
+        self.assertEqual((r.code, r.summary), (1, "undeclared=1"))
+        self.assertEqual([s for s, _, _ in r.diffs], ["back-loss"])
+        self.assertEqual(r.places(), [node("SPDXRef-p1")])
+
+    def test_r8_allows_a_loss_at_an_element_that_a_declares(self):
+        d = doc(packages=[pkg(versionInfo="1")])
+        e = doc(packages=[pkg(versionInfo="1")])
+        a = report_a(loss_a(field("package", "SPDXRef-p1", "homepage")))
+        b = report_b([loss_b(node("SPDXRef-p1"))])
+        self.assertEqualDocs(d, e, a=a, b=b)
+
+    def test_r8_fails_where_a_declares_nothing_at_the_element(self):
+        d = doc(packages=[pkg(), pkg("SPDXRef-p2")])
+        a = report_a(loss_a(field("package", "SPDXRef-p2", "homepage")))
+        b = report_b([loss_b(node("SPDXRef-p1"))])
+        self.assertDiffers(d, copy.deepcopy(d), [node("SPDXRef-p1")], side="back-loss", a=a, b=b)
+
+    def test_r8_fails_at_a_node_that_is_no_element_of_the_input(self):
+        d = doc(packages=[pkg()])
+        b = report_b([loss_b({"kind": "node", "id": NS + "#SPDXRef-nothing"})])
+        r = compare(d, copy.deepcopy(d), a=report_a(loss_a(field("package", "SPDXRef-p1", "homepage"))), b=b)
+        self.assertEqual(r.code, 1)
+
+    def test_r8_relationship_node_needs_a_loss_at_a_relationship_with_the_same_ends(self):
+        packages = [pkg(), pkg("SPDXRef-p2"), pkg("SPDXRef-p3")]
+        r1 = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")
+        d = doc(packages=packages, relationships=[r1])
+        # the relationship node of r1, named as the conversion to SPDX 3 names it
+        node_id = relationship_iri(r1)
+        b = report_b([loss_b({"kind": "node", "id": node_id})])
+        unrelated = report_a(loss_a(field("package", "SPDXRef-p3", "homepage")))
+        self.assertEqual(compare(d, copy.deepcopy(d), a=unrelated, b=b).code, 1)
+        same_ends = report_a(loss_a(where("relationship", spdxElementId="SPDXRef-p2",
+                                          relationshipType="OTHER", relatedSpdxElement="SPDXRef-p1"),
+                                    "spdx2-to-spdx3/relationship-type"))
+        self.assertEqualDocs(d, copy.deepcopy(d), a=same_ends, b=b)
+
+    def test_r8_unsupported_element_at_one_end_allows_the_loss_at_a_relationship(self):
+        packages = [pkg(), pkg("SPDXRef-p2")]
+        r1 = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")
+        d = doc(packages=packages, relationships=[r1])
+        e = doc(packages=[pkg()])
+        a = report_a(loss_a(field("package", "SPDXRef-p2", "name")))
+        b = report_b([loss_b(node("SPDXRef-p2"), "spdx3-to-spdx2/unsupported-element"),
+                      loss_b({"kind": "node", "id": relationship_iri(r1)})])
+        self.assertEqualDocs(d, e, a=a, b=b)
+
+    def test_r8_unsupported_element_leaves_out_its_fields_and_relationships(self):
+        files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]
+        d = doc(packages=[pkg(versionInfo="1", hasFiles=["SPDXRef-f1"]), pkg("SPDXRef-p2")], files=files,
+                documentDescribes=["SPDXRef-p1"],
+                relationships=[rel("SPDXRef-p2", "DEPENDS_ON", "SPDXRef-p1")])
+        e = doc(packages=[pkg("SPDXRef-p2")], files=files)
+        a = report_a(loss_a(field("package", "SPDXRef-p1", "name")))
+        b = report_b([loss_b(node("SPDXRef-p1"), "spdx3-to-spdx2/unsupported-element")])
+        r = compare(d, e, a=a, b=b)
+        self.assertEqual((r.code, r.diffs), (0, []), r.lines)
+        # without the loss, the fields and relationships of the package stay compared
+        r = compare(d, e, a=a, b=report_b())
+        self.assertEqual(r.code, 1)
+        self.assertIn(field("package", "SPDXRef-p1", "versionInfo"), r.places("input-only"))
+
+    def test_r8_unsupported_element_is_itself_a_loss_without_a_loss_of_a(self):
+        d = doc(packages=[pkg(versionInfo="1")])
+        e = doc()
+        b = report_b([loss_b(node("SPDXRef-p1"), "spdx3-to-spdx2/unsupported-element")])
+        self.assertDiffers(d, e, [node("SPDXRef-p1")], side="back-loss", b=b)
+
+
+def relationship_iri(r):
+    """The IRI that `docs/conversion-rules.md` section 1 gives a relationship: the hash is FNV-1a, 64 bits."""
+    types = {"DEPENDS_ON": "dependsOn", "OTHER": "other", "CONTAINS": "contains"}
+    fields = [f"{NS}#{r['spdxElementId']}", types[r["relationshipType"]], "", f"{NS}#{r['relatedSpdxElement']}"]
+    h = 0xCBF29CE484222325
+    for byte in b"\x1f".join(f.encode() for f in fields):
+        h = ((h ^ byte) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return f"{NS}#SPDXRef-Relationship-{h:016x}"
+
+
+if __name__ == "__main__":
+    unittest.main()
