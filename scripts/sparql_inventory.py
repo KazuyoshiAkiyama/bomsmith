@@ -327,7 +327,7 @@ def short(iri):
 
 
 def markdown(rows):
-    out = ["| ファイル | 持ち主 | 役割 | 形 | 演算 | 関数 | パス | 事前の束縛 | 付録 A |",
+    out = ["| File | Owner | Role | Form | Operation | Function | Path | Pre-bound | Appendix A |",
            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for r in rows:
         ops = ", ".join(f"{k}×{v}" if v > 1 else k for k, v in r["ops"].items())
@@ -336,7 +336,7 @@ def markdown(rows):
             r["file"], short(r["owner"]), r["role"], r["form"].upper(), ops, fns,
             ", ".join(r["paths"]) or "—",
             ", ".join("$" + v for v in r["prebound_used"]),
-            ", ".join(r["appendix_a"]) or "適合"))
+            ", ".join(r["appendix_a"]) or "conforms"))
     return "\n".join(out)
 
 
