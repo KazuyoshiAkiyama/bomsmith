@@ -41,6 +41,7 @@ def withAdditionOperator : String := expandedLicensing "WithAdditionOperator"
 
 def member : String := expandedLicensing "member"
 def subjectLicense : String := expandedLicensing "subjectLicense"
+def subjectExtendableLicense : String := expandedLicensing "subjectExtendableLicense"
 def subjectAddition : String := expandedLicensing "subjectAddition"
 def sbomType : String := software "sbomType"
 

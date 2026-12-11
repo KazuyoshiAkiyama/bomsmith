@@ -39,6 +39,7 @@ def setRules : List (PropRule Unit) := [consumed N.member "the members of the ex
 
 def operatorRules : List (PropRule Unit) :=
   [consumed N.subjectLicense "the license of the expression",
+   consumed N.subjectExtendableLicense "the license of the expression",
    consumed N.subjectAddition "the exception of the expression", creationRule]
 
 /-- Read the nodes the string of a license is made of. A `CustomLicense` is read

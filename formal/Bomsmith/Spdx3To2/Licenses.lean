@@ -10,6 +10,12 @@ namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Rdf Bomsmith.Spdx2To3.Terms
 
+/-- The one value of the properties together; two values leave the node without a part. -/
+def onlyValue (n : Node) (ps : List String) : Option Term :=
+  match sortedTerms (ps.flatMap n.values) with
+  | [t] => some t
+  | _ => none
+
 /-- The part of an IRI after the last `/` or `#`. -/
 def iriTail (s : String) : String := ((s.split fun c => c == '/' || c == '#').toList.getLast?.map (·.toString)).getD s
 
@@ -44,21 +50,21 @@ def licBody (env : LicEnv) : Nat → List Term → Bool → Term → Option (Str
             let many := strs.length > 1
             return (sep.intercalate (strs.map (wrapIfCompound many)), t :: parts.flatMap (·.2))
         if isA n [C.licenseExpression] then
-          (n.text? P.licenseExpression).bind fun e =>
-            if e.all Char.isWhitespace then none else some (e, [t])
+          (onlyValue n [P.licenseExpression]).bind fun v =>
+            if v.text.all Char.isWhitespace then none else some (v.text, [t])
         else if isA n [N.listedLicense, N.listedLicenseException] then
           (t.iri?).map fun i => (iriTail i, [t])
         else if isA n [C.customLicense] then (env.customIds.get? t).map fun i => (i, [t])
         else if isA n [N.conjunctiveLicenseSet] then set " AND "
         else if isA n [N.disjunctiveLicenseSet] then set " OR "
         else if isA n [N.orLaterOperator] then do
-          let s ← n.first? N.subjectLicense
+          let s ← onlyValue n [N.subjectLicense]
           let (str, r) ← sub s
           guard (!hasSpace str)
           return (str ++ "+", t :: r)
         else if isA n [N.withAdditionOperator] then do
-          let s ← n.first? N.subjectLicense
-          let a ← n.first? N.subjectAddition
+          let s ← onlyValue n [N.subjectExtendableLicense, N.subjectLicense]
+          let a ← onlyValue n [N.subjectAddition]
           let (str, r) ← sub s
           guard (!hasSpace str)
           let an ← env.byKey.get? a
