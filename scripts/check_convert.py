@@ -15,6 +15,7 @@ import json
 import sys
 from collections import Counter
 from pathlib import Path
+from typing import NamedTuple
 
 TERMS = "https://spdx.org/rdf/3.0.1/terms/"
 NAMED = {
@@ -314,6 +315,12 @@ def email_of(node):
     return ""
 
 
+class IriSpec(NamedTuple):
+    marker: str
+    fields: list
+    digits: int
+
+
 def predicted_iri(node):
     types = types_of(node)
     if "Relationship" in types or "LifecycleScopedRelationship" in types:
@@ -324,12 +331,12 @@ def predicted_iri(node):
         if not isinstance(frm, str) or not isinstance(node.get("relationshipType"), str):
             raise Failed(f"{node.get('spdxId')}: from or relationshipType is not a string")
         fields = [full_iri(frm), node["relationshipType"], node.get("scope", ""), full_iri(to[0])]
-        return "SPDXRef-Relationship-", fields, 16
+        return IriSpec("SPDXRef-Relationship-", fields, 16)
     if "simplelicensing_LicenseExpression" in types:
-        return "SPDXRef-LicenseExpression-", [node.get("simplelicensing_licenseExpression", "")], 16
+        return IriSpec("SPDXRef-LicenseExpression-", [node.get("simplelicensing_licenseExpression", "")], 16)
     for kind in ("Person", "Organization", "Tool", "SoftwareAgent"):
         if kind in types:
-            return f"SPDXRef-Actor-{kind}-", [node.get("name", ""), email_of(node)], 8
+            return IriSpec(f"SPDXRef-Actor-{kind}-", [node.get("name", ""), email_of(node)], 8)
     return None
 
 
@@ -340,14 +347,13 @@ def cmd_predict(args):
         spec = predicted_iri(node)
         if spec is None:
             continue
-        marker, fields, digits = spec
         iri = node.get("spdxId")
         cut = iri.rfind("SPDXRef-") if isinstance(iri, str) else -1
         if cut <= 0 or iri[cut - 1] not in "#/":
             print(f"cannot find the base of the IRI {iri!r}")
             bad += 1
             continue
-        want = iri[:cut] + marker + fnv1a64(fields)[:digits]
+        want = iri[:cut] + spec.marker + fnv1a64(spec.fields)[:spec.digits]
         count += 1
         if iri != want:
             bad += 1
