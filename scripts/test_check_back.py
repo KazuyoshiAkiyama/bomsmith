@@ -291,6 +291,21 @@ class Relabel(Case):
         self.assertEqual(code, 0)
         self.assertNotEqual(graph[0]["software_contentIdentifier"]["@id"], "_:inner")
 
+    def test_a_nested_array_of_nodes_is_reversed(self):
+        def checksum(value):
+            return {"type": "Hash", "algorithm": "sha1", "hashValue": value}
+
+        node = {"type": "software_File", "spdxId": NS + "f", "creationInfo": "_:ci", "name": "f",
+                "verifiedUsing": [checksum("aa"), checksum("bb")]}
+        code, graph = self.run_relabel([CI, node])
+        self.assertEqual(code, 0)
+        self.assertEqual(graph[0]["verifiedUsing"], [checksum("bb"), checksum("aa")])
+
+    def test_an_array_of_strings_is_reversed(self):
+        code, graph = self.run_relabel([CI, package(originatedBy=["a", "b", "c"])])
+        self.assertEqual(code, 0)
+        self.assertEqual(graph[0]["originatedBy"], ["c", "b", "a"])
+
     def test_unknown_property(self):
         self.assertEqual(self.run_relabel([CI, package(noSuchProperty="x")])[0], 2)
 

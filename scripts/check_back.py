@@ -23,10 +23,11 @@ detail holds the marker, when the first word of its detail is the name of the pr
 pattern ends in `unsupported-element` or `relationship-type`.
 
 relabel (R14): write a copy of the input in which every blank node label is replaced by a new one and
-the members of `@graph` are in reverse order. A blank node label is a value that some node gives as
+the members of every array, `@graph` included, are in reverse order. A blank node label is a value that some node gives as
 its identifier (`spdxId` or `@id`) and that starts with `_:`. The copy renames that value where a node
 gives it as an identifier and where a property whose context entry has the type @id or @vocab names it.
-It renames no literal. The new labels reverse the order of the old labels, so a conversion that sorts
+It renames no literal. The context has no `@list`, so an array is a set of values and the copy
+reverses it at every depth. The new labels reverse the order of the old labels, so a conversion that sorts
 by label sees another order.
 
 Each mode prints every difference and exits 1 when there is one. Exit 2: a file cannot be read.
@@ -290,10 +291,10 @@ def relabel_graph(graph, context):
                     return new.get(item, item)
                 return item
 
-            out[key] = [item_of(i) for i in value] if isinstance(value, list) else item_of(value)
+            out[key] = [item_of(i) for i in reversed(value)] if isinstance(value, list) else item_of(value)
         return out
 
-    return [rename(obj) for obj in reversed(graph)]
+    return list(reversed([rename(obj) for obj in graph]))
 
 
 def relabel(input_path, output_path):
