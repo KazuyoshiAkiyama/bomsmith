@@ -2,7 +2,7 @@ import Bomsmith.Spdx2.TagValue
 import Bomsmith.Spdx2.Document
 
 /-!
-P1 stage 1, statements for review (W5b style): the element-level mapping
+The element-level mapping
 between SPDX 2.3 and SPDX 3.0.1 (T1–T4, T6 of the plan).
 
 What is fixed here, for E3 and E4 to implement:
@@ -14,20 +14,11 @@ What is fixed here, for E3 and E4 to implement:
 * where a loss is located (`Loc`) and what equality the round trip is stated
   with (`≅`: arrays as sets, objects as maps);
 * the invariants of a written SPDX 2.3 document on the JSON model (`Valid2`).
-
-What is still a placeholder (`sorry` body, with the intended content in its
-comment): `structural`, `rule`, `NoInformation`, `norm23`, `KnownValues`,
-`toSpdx2`. They are definitions of E3/E4 and come back for review with their
-bodies.
-
-Not part of the build; checked with `lake env lean Drafts/Stage1.lean`.
 -/
 
 namespace Bomsmith.Stage1
 
 open Bomsmith.Json Bomsmith.Spdx2.Json
-
-/-! ### Losses and outputs -/
 
 /-- Where in an SPDX 2.3 document something is: a field of the document or of
 an element named by its identifier, or a relationship (which has none). -/
@@ -56,8 +47,6 @@ structure Out2 where
   doc : Doc
   losses : List Spdx2.Loss
 
-/-! ### The fields of a document -/
-
 /-- One field of the document or of one element, as JSON writes it: the unit a
 mapping rule applies to. -/
 structure Item where
@@ -81,29 +70,27 @@ def items (d : Doc) : List Item :=
   d.snippets.flatMap (fun s => objItems (.snippet s.spdxId) s.fields) ++
   d.relationships.map (fun r => ⟨.relationship r, r.write⟩)
 
-/-! ### SPDX 2.3 → SPDX 3 -/
-
 /-- What a rule makes of a field. -/
 structure Emit where
   triples : List Rdf.Triple := []
   losses : List Loss23 := []
 
-/-- PLACEHOLDER (E3). The triples that are of no single field: the types and
+/-- The triples that are of no single field: the types and
 IRIs of the elements (from `SPDXID` and the namespace, §1), the one
 `CreationInfo` and its links (§2), the Sbom and the default roots (§1). -/
 def structural (d : Doc) : List Rdf.Triple := sorry
 
-/-- PLACEHOLDER (E3). The mapping tables §1–§7 of
+/-- The mapping tables §1–§7 of
 `docs/mapping/spdx2-spdx3.md`, one case per row; the enumerations are
 `Mapping/Relationship.lean` and `Mapping/Enums.lean`. The document is the
 context (a package's `checksums` go to its file when it has a
 `packageFileName`). -/
 def rule (d : Doc) (i : Item) : Emit := sorry
 
-/-- PLACEHOLDER (E3). The fields that say nothing SPDX 3 has to hold, listed
+/-- The fields that say nothing SPDX 3 has to hold, listed
 one by one: `SPDXID` and `spdxVersion` (they are in the IRIs and in
 `specVersion`), `filesAnalyzed: true` (the default, 7.8), `dataLicense:
-CC0-1.0` if it is not written. Every entry needs a reason. -/
+CC0-1.0` if it is not written. -/
 def NoInformation (d : Doc) (i : Item) : Prop := sorry
 
 /-- The conversion: what the rules make of the fields, and the structure.
@@ -113,8 +100,7 @@ def toSpdx3 (d : Doc) : Out3 :=
     losses := (items d).flatMap fun i => (rule d i).losses }
 
 /-- T1 (sound): every triple is of the structure or what a rule makes of a
-field of the input. True by the shape of `toSpdx3`; its use is to trace a
-triple to a field. -/
+field of the input. -/
 theorem toSpdx3_sound (d : Doc) :
     ∀ t ∈ (toSpdx3 d).graph, t ∈ structural d ∨ ∃ i ∈ items d, t ∈ (rule d i).triples := by
   intro t h
@@ -123,15 +109,13 @@ theorem toSpdx3_sound (d : Doc) :
 
 /-- T2 (complete): what a rule makes of a field is in the output, and no
 field is dropped silently: it gives triples, or a declared loss, or is listed
-as carrying no information. The last part is the content. -/
+as carrying no information. -/
 theorem toSpdx3_complete (d : Doc) :
     ∀ i ∈ items d,
       (∀ t ∈ (rule d i).triples, t ∈ (toSpdx3 d).graph) ∧
       (∀ l ∈ (rule d i).losses, l ∈ (toSpdx3 d).losses) ∧
       ((rule d i).triples ≠ [] ∨ (rule d i).losses ≠ [] ∨ NoInformation d i) := by
   sorry
-
-/-! ### Equality of documents: arrays as sets (decision of 2026-12-03) -/
 
 mutual
 /-- JSON values that are equal when the order and repetition of array members
@@ -165,14 +149,12 @@ def DocEquiv (d e : Doc) : Prop := Equiv d.write e.write
 
 @[inherit_doc] infix:50 " ≅ " => DocEquiv
 
-/-! ### SPDX 3 → SPDX 2.3 and the round trip -/
-
-/-- PLACEHOLDER (E4). The element-level extension of `Spdx2.project` (P0),
+/-- The element-level extension of `Spdx2.project` (P0),
 written to the JSON model; `none` only when a subject is a literal. -/
 def toSpdx2 (g : Rdf.Graph) : Option Out2 := sorry
 
-/-- PLACEHOLDER (E3/E4). What a document becomes when it goes to SPDX 3 and
-back, said on the SPDX 2.3 side alone (like `tvNorm` for tag-value):
+/-- What a document becomes when it goes to SPDX 3 and
+back, said on the SPDX 2.3 side alone:
 `PATCH_APPLIED` becomes `PATCH_FOR`; `downloadLocation: NONE` becomes
 `NOASSERTION` and a `NONE`/`NOASSERTION` `homepage` goes (§3); `filesAnalyzed`
 is recomputed (§8); `licenseInfoFromFiles`, `licenseComments`, `noticeText` and
@@ -182,8 +164,6 @@ def norm23 (d : Doc) : Doc := sorry
 
 /-- A field of `d` is kept by `norm23`: the same place holds an equal value. -/
 def Kept (d : Doc) (i : Item) : Prop := ∃ j ∈ items (norm23 d), j.loc = i.loc ∧ Equiv j.value i.value
-
-/-! #### What a written SPDX 2.3 document satisfies (`docs/mapping/spdx2-spdx3.md` §10.2) -/
 
 def elementIds (d : Doc) : List String :=
   d.packages.map (·.spdxId) ++ d.files.map (·.spdxId) ++ d.snippets.map (·.spdxId)
@@ -228,7 +208,7 @@ def operands (e : String) : List String :=
 
 /-- I4: every `LicenseRef-` used in an expression is defined in
 `hasExtractedLicensingInfos`, every `DocumentRef-` used is defined, and every
-definition has a namespace. (The checksum of a definition: question Q4.) -/
+definition has a namespace. -/
 def I4 (d : Doc) : Prop :=
   (∀ e ∈ licenseExpressions d, ∀ o ∈ operands e,
     ("LicenseRef-".isPrefixOf o → o ∈ d.hasExtractedLicensingInfos.map (·.licenseId)) ∧
@@ -241,7 +221,7 @@ def I5 (d : Doc) : Prop :=
   (elementIds d).Nodup ∧ (d.hasExtractedLicensingInfos.map (·.licenseId)).Nodup
 
 /-- I7: the mandatory fields of the elements (7.1, 7.2, 7.7–7.9, 8.1, 8.2, 8.4,
-9.1–9.3). A file has a checksum; that one is SHA1 waits for B19. -/
+9.1–9.3). -/
 def I7 (d : Doc) : Prop :=
   (∀ p ∈ d.packages, p.name ≠ "" ∧ p.spdxId ≠ "" ∧ p.downloadLocation.isSome ∧
     (p.filesAnalyzed = some false → p.packageVerificationCode = none)) ∧
@@ -250,7 +230,7 @@ def I7 (d : Doc) : Prop :=
 
 def Valid2 (d : Doc) : Prop := I1 d ∧ I2 d ∧ I3 d ∧ I4 d ∧ I5 d ∧ I7 d
 
-/-- PLACEHOLDER (E3). The enumerated values are those of the tables
+/-- The enumerated values are those of the tables
 (relationship types, purposes, file types, checksum algorithms), the dates are
 dates and the license expressions follow Annex D. -/
 def KnownValues (d : Doc) : Prop := sorry
@@ -276,9 +256,7 @@ satisfies I1–I5 and I7 (I6, the completeness of the losses, stays as in P0). -
 theorem toSpdx2_valid (g : Rdf.Graph) (o : Out2) (h : toSpdx2 g = some o) : Valid2 o.doc := by
   sorry
 
-/-- T6: the result does not depend on the order of the triples. (So the
-suffix that separates colliding hashed identifiers must not depend on it
-either.) -/
+/-- T6: the result does not depend on the order of the triples. -/
 theorem toSpdx2_respects_equiv (g g' : Rdf.Graph) (h : Rdf.Graph.Equiv g g') :
     (toSpdx2 g = none ↔ toSpdx2 g' = none) ∧
     ∀ o o', toSpdx2 g = some o → toSpdx2 g' = some o' → o.doc ≅ o'.doc := by

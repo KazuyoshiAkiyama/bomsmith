@@ -43,7 +43,6 @@ def projectCmd (path : String) : IO UInt32 := do
         ("relationships", toJson d.relationships.length),
         ("elementLosses", toJson ((o.losses.filter isElem).map (·.subject.key))),
         ("relationshipLosses", toJson (o.losses.filter (!isElem ·)).length),
-        -- I1 and I5 as decision functions on the Lean output.
         ("I1", toJson (d.name ≠ "" && d.name ≠ "NOASSERTION" && d.documentNamespace ≠ "" && d.created.isSome)),
         ("I5", toJson (ids.eraseDups.length == ids.length))]
       IO.println json.compress
@@ -64,7 +63,6 @@ def readJsonLdCmd (ctxPath path : String) (nt : Bool) : IO UInt32 := do
   let t3 ← IO.monoMsNow
   let triples ← IO.ofExcept (JsonLd.read ctx json)
   let t4 ← IO.monoMsNow
-  -- Group by subject, as decode does, with a hash map.
   let groups := triples.foldl (init := (∅ : Std.HashMap Bomsmith.Rdf.Term Nat))
     fun m t => m.alter t.subject fun c => some (c.getD 0 + 1)
   let t5 ← IO.monoMsNow
@@ -77,7 +75,6 @@ def readJsonLdCmd (ctxPath path : String) (nt : Bool) : IO UInt32 := do
     IO.println s!"triples={triples.size} subjects={groups.size} context_ms={t1-t0} read_ms={t2-t1} json_ms={t3-t2} triples_ms={t4-t3} group_ms={t5-t4} total_ms={t5-t0}"
   return 0
 
-/-- The name of a constructor, from its `Repr` (`Rel2.«AMENDS»` → `AMENDS`). -/
 def ctorName {α} [Repr α] (a : α) : String :=
   let s := (reprStr a).splitOn "." |>.getLast!
   (s.replace "«" "").replace "»" ""
@@ -165,10 +162,8 @@ def spdx2TvCmd (tv : Bool) (paths : List String) : IO UInt32 := do
       let ok := TagValue.tvOk d
       let (d', w') := TagValue.readLines (TagValue.writeLines d)
       let same := d' == TagValue.tvNorm d && w'.isEmpty
-      -- through text as well
       let (d'', _) := TagValue.readText (TagValue.writeText d)
       let sameText := d'' == TagValue.tvNorm d
-      -- an exact round trip is promised only when tvOk holds
       if ok && !(same && sameText) then bad := bad + 1
       IO.println s!"{path}\ttvOk={ok}\troundtrip={same}\ttext={sameText}\tpackages={d.packages.length}\tfiles={d.files.length}\trelationships={d.relationships.length}\twarnings={warnings.length}"
       for (n, m) in warnings.take 5 do IO.println s!"  line {n}: {m}"
@@ -202,14 +197,12 @@ def str : IO String := do
       cs := (← pick #['a', 'b', ' ', '\n', ':', '<', '/', '>', ',', '(', ')', '#', '\t', 't', 'x']) :: cs
     return String.ofList cs
 
-/-- Mostly a word, so that `tvOk` holds often enough. -/
 def word : IO String := do
   match ← IO.rand 0 11 with
   | 0 => str
   | _ => pick #["SPDXRef-a", "SPDXRef-b", "SPDXRef-c", "SPDXRef-d", "SPDXRef-e", "SPDXRef-DOCUMENT",
                 "CONTAINS", "CONTAINED_BY", "DESCRIBES", "SHA1", "x", "pkg:a/b@1"]
 
-/-- Mostly harmless text. -/
 def text : IO String := do
   match ← IO.rand 0 5 with
   | 0 => str
@@ -296,8 +289,7 @@ def doc : IO Doc := do
                comment := ← opt text }) 3 }
 
 /-- `oracle spdx2-tv-fuzz N SEED`: N random documents; whenever `tvOk` holds,
-writing and reading must give `tvNorm` without warnings (the statement of
-`readLines_writeLines`, tested before it is proved). -/
+writing and reading must give `tvNorm` without warnings. -/
 def run (n seed : Nat) : IO UInt32 := do
   IO.setRandSeed seed
   let mut ok := 0
