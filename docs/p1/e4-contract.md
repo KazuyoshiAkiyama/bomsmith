@@ -1,6 +1,6 @@
 # P1 E4: verification contract for the SPDX 3.0.1 to SPDX 2.3 conversion
 
-- Status: written on 2026-12-11, before any conversion code. The baseline is commit `22c1fb1`.
+- Status: written on 2026-12-11, before any conversion code. The baseline is commit `22c1fb1`. Amended once on the same day, still before any conversion code: three equivalences and the rule for a changed relationship in section 4, and the third waiver in section 5.
 - Scope: work item E4 of `docs/p1/stage1.md`. The conversion reads SPDX 3.0.1 JSON-LD with the reader of `formal/Bomsmith/Spdx3/JsonLd.lean`. It writes SPDX 2.3 JSON with the E1 writer, tag-value with the E1 tag-value writer, and a loss report.
 - Mapping source: `docs/mapping/spdx2-spdx3.md` sections 8 and 10, and `docs/conversion-rules.md` for the rules that E4 inverts.
 - Approved statements: T4 `toSpdx2_valid` and T6 `toSpdx2_respects_equiv` in `formal/Drafts/Stage1.lean` (approved 2026-12-05), with the approved definitions `Out2`, `DocEquiv`, and `Valid2`.
@@ -25,7 +25,7 @@ A check that did not run is not a pass. A check whose input count differs from t
 | R6 | Every input converts. | `oracle convert spdx3` on each input | 15 conversions exit 0: the 9 files `examples/*/output.spdx3.json`, the fixture `tests/convert/rich.spdx3.json`, and the 5 regression inputs below. |
 | R7 | A round trip changes only what a report declares. | `oracle roundtrip` on each input | For each of the 9 inputs `examples/*/input.spdx.json`, the check converts the document to SPDX 3 and back, and compares the result with the input by the rule of section 4. No difference is undeclared. For the 8 inputs other than `lossy`, the conversion back declares no loss. |
 | R8 | The same holds on random well-formed documents. | `oracle roundtrip-fuzz 2000 1` | On 2,000 random documents that satisfy `Valid2`, no difference is undeclared and the conversion back declares no loss. |
-| R9 | The output is valid SPDX 2.3. | `python3 scripts/check_spdx2_schema.py` on each output | Each of the 15 outputs of R6 has 0 violations of the SPDX 2.3 JSON Schema. Each output also satisfies `Valid2`, which `oracle convert spdx3` evaluates and prints. Two waivers exist (section 5). The check prints the count of waived results. |
+| R9 | The output is valid SPDX 2.3. | `python3 scripts/check_spdx2_schema.py` on each output | Each of the 15 outputs of R6 has 0 violations of the SPDX 2.3 JSON Schema. Each output also satisfies `Valid2`, which `oracle convert spdx3` evaluates and prints. Three waivers exist (section 5). The check prints the count of waived results. |
 | R10 | The writers write the document that the conversion produced. | `oracle convert spdx3 --verify` | For each of the 15 outputs, `Doc.read` of the written JSON text equals the document of `toSpdx2`. For each output that satisfies `tvOk`, reading the written tag-value text gives `tvNorm` of that document. The 7 round-trip outputs of the samples in `tests/convert/samples.tsv` satisfy `tvOk`. |
 | R11 | The loss report declares every loss the mapping names. | `scripts/check_back.sh` | For `tests/convert/rich.spdx3.json`, the set of (pattern, node, detail) rows in the report equals `tests/convert/rich.losses.tsv`, and the set of synthesized locations equals `tests/convert/rich.synthesized.tsv`. Both files are written by hand from the mapping document. The same comparison holds for the round trip of `lossy` against `tests/convert/lossy.back.losses.tsv`. |
 | R12 | No property is dropped without a declaration. | `scripts/check_back.sh` | `tests/convert/rich.spdx3.json` gives every literal property a distinct marker value. Each marker appears in the SPDX 2.3 output, or the report holds a loss whose node is the node of that property. |
@@ -70,15 +70,19 @@ A field is one entry of `items`, the function that `toSpdx3_complete` uses: a fi
 
 - Each field of `d` must have an equal field in `e`. Otherwise `A` must hold a loss at the location of the field, or the field must be in the list of fields that carry no information (`docs/conversion-rules.md` section 9).
 - Each field of `e` must have an equal field in `d`. Otherwise `A` must hold a loss at the location of the field, or `B` must list the location as synthesized.
+- A relationship is its own location, so a changed relationship has no location in `d`. For a relationship of `e` with no equal in `d`, `A` must hold a loss at a relationship of `d` with the same two ends, in either order.
 - `B` must hold no loss, except for the input `lossy`.
 
-The comparison first rewrites both documents by three equivalences of SPDX 2.3. Each one is a place where the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion back cannot return both.
+The comparison first rewrites both documents by six equivalences of SPDX 2.3. Each one is a place where the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion back cannot return both.
 
 | Equivalence | Source |
 | --- | --- |
-| A member `x` of `documentDescribes` equals the relationship from the document to `x` of type `DESCRIBES`. | SPDX 2.3 clause 11.1, and `tvNorm` of E1 |
+| A member `x` of `documentDescribes` equals the relationship from the document to `x` of type `DESCRIBES`. When the document holds that relationship, with or without a comment, the member adds nothing. | SPDX 2.3 clause 11.1, and `tvNorm` of E1 |
 | A member `x` of the `hasFiles` of package `p` equals the relationship from `p` to `x` of type `CONTAINS`. | `tvNorm` of E1 |
 | A relationship of type `CONTAINED_BY`, `DEPENDENCY_OF`, `DESCRIBED_BY`, `GENERATED_FROM`, or `PREREQUISITE_FOR` equals the relationship of type `CONTAINS`, `DEPENDS_ON`, `DESCRIBES`, `GENERATES`, or `HAS_PREREQUISITE` with the two ends exchanged. | SPDX 2.3 clause 11.1, and the Swap column of `docs/mapping/spdx2-spdx3.md` section 6 |
+| An entry of `revieweds` equals an annotation of the document with the type `REVIEW`, the reviewer as annotator, the review date as date, and the same comment. | SPDX 2.3 clause 13, which replaces review information by annotations |
+| A relationship of type `CONTAINS` with no comment, from the file that the `snippetFromFile` of a snippet names to that snippet, equals no relationship. | SPDX 2.3 clause 9.2, and the `snippetFromFile` rule of `docs/conversion-rules.md` section 3 |
+| A range whose pointers hold both an `offset` and a `lineNumber` equals two ranges, one with the offsets and one with the line numbers. | SPDX 2.3 clauses 9.3 and 9.4 |
 
 The approved statement `norm23_losses` has no such rewrite. It requires a loss at each of these fields. That difference is a point for the user's review, and this contract does not settle it.
 
@@ -90,6 +94,7 @@ The SPDX 2.3 JSON Schema is `schemas/spdx-schema.json` of https://github.com/spd
 | --- | --- |
 | `primaryPackagePurpose` is `OPERATING-SYSTEM`, and the schema lists `OPERATING_SYSTEM`. | Clause 7.24 of the specification writes `OPERATING-SYSTEM`. The decision is `docs/open-questions.md` B20. |
 | A snippet has no `name`, and the schema requires one. | Clause 9.9 of the specification gives `name` the cardinality 0..1. The conversion does not invent a name. |
+| An entry of `externalDocumentRefs` has no `checksum`, and the report declares a loss for that entry. | The input gives no checksum that SPDX 2.3 can write. The decision of 2026-12-05 (Q4 of `docs/p1/stage1.md` section 6) is to write the reference and declare the loss. |
 
 R9 prints each waived result.
 
