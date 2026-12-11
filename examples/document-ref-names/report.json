@@ -1,0 +1,181 @@
+{
+  "losses": [
+    {
+      "pattern": "spdx2-to-spdx3/no-assertion",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-p",
+        "field": "downloadLocation"
+      },
+      "detail": "NOASSERTION"
+    },
+    {
+      "pattern": "spdx2-to-spdx3/files-analyzed",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-p",
+        "field": "filesAnalyzed"
+      },
+      "detail": "false"
+    }
+  ],
+  "synthesized": [
+    {
+      "node": "_:creationinfo",
+      "type": [
+        "CreationInfo"
+      ],
+      "from": [
+        {
+          "kind": "structure"
+        },
+        {
+          "kind": "document",
+          "field": "creationInfo/created"
+        },
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "_:dict-5d2c16075d17f094",
+      "type": [
+        "DictionaryEntry"
+      ],
+      "from": [
+        {
+          "kind": "package",
+          "id": "SPDXRef-p",
+          "field": "licenseDeclared"
+        }
+      ]
+    },
+    {
+      "node": "_:extmap-8806bf146c221125",
+      "type": [
+        "ExternalMap"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "externalDocumentRefs"
+        }
+      ]
+    },
+    {
+      "node": "_:hash-76db4449dbbbae9d",
+      "type": [
+        "Hash"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "externalDocumentRefs"
+        }
+      ]
+    },
+    {
+      "node": "_:nsmap-fd7677a9e9ea9847",
+      "type": [
+        "NamespaceMap"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "externalDocumentRefs"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/d#SPDXRef-Actor-SoftwareAgent-08c82907",
+      "type": [
+        "SoftwareAgent"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/d#SPDXRef-Actor-Tool-08c82907",
+      "type": [
+        "Tool"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/d#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "type": [
+        "simplelicensing_LicenseExpression"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "dataLicense"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/d#SPDXRef-LicenseExpression-2c4f23b6420a8582",
+      "type": [
+        "simplelicensing_LicenseExpression"
+      ],
+      "from": [
+        {
+          "kind": "package",
+          "id": "SPDXRef-p",
+          "field": "licenseDeclared"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/d#SPDXRef-Relationship-937745610fe24c39",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "documentDescribes"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/d#SPDXRef-Relationship-f8dcddd0e1e6b571",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "package",
+          "id": "SPDXRef-p",
+          "field": "licenseDeclared"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/d#sbom",
+      "type": [
+        "software_Sbom"
+      ],
+      "from": [
+        {
+          "kind": "structure"
+        },
+        {
+          "kind": "document",
+          "field": "documentDescribes"
+        }
+      ]
+    }
+  ]
+}

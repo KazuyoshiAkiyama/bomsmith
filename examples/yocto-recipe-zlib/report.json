@@ -1,0 +1,153 @@
+{
+  "losses": [
+    {
+      "pattern": "spdx2-to-spdx3/no-assertion",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-Recipe-zlib",
+        "field": "downloadLocation"
+      },
+      "detail": "NOASSERTION"
+    }
+  ],
+  "synthesized": [
+    {
+      "node": "_:creationinfo",
+      "type": [
+        "CreationInfo"
+      ],
+      "from": [
+        {
+          "kind": "structure"
+        },
+        {
+          "kind": "document",
+          "field": "creationInfo/created"
+        },
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "http://spdx.org/spdxdocs/recipe-zlib-1#SPDXRef-Actor-Organization-c377d2b8",
+      "type": [
+        "Organization"
+      ],
+      "from": [
+        {
+          "kind": "package",
+          "id": "SPDXRef-Recipe-zlib",
+          "field": "supplier"
+        }
+      ]
+    },
+    {
+      "node": "http://spdx.org/spdxdocs/recipe-zlib-1#SPDXRef-Actor-SoftwareAgent-59b13402",
+      "type": [
+        "SoftwareAgent"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "http://spdx.org/spdxdocs/recipe-zlib-1#SPDXRef-Actor-Tool-59b13402",
+      "type": [
+        "Tool"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "http://spdx.org/spdxdocs/recipe-zlib-1#SPDXRef-LicenseExpression-0f82b56d15fbc544",
+      "type": [
+        "simplelicensing_LicenseExpression"
+      ],
+      "from": [
+        {
+          "kind": "package",
+          "id": "SPDXRef-Recipe-zlib",
+          "field": "licenseDeclared"
+        }
+      ]
+    },
+    {
+      "node": "http://spdx.org/spdxdocs/recipe-zlib-1#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "type": [
+        "simplelicensing_LicenseExpression"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "dataLicense"
+        }
+      ]
+    },
+    {
+      "node": "http://spdx.org/spdxdocs/recipe-zlib-1#SPDXRef-Relationship-480d2bf7768d591c",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "package",
+          "id": "SPDXRef-Recipe-zlib",
+          "field": "licenseConcluded"
+        }
+      ]
+    },
+    {
+      "node": "http://spdx.org/spdxdocs/recipe-zlib-1#SPDXRef-Relationship-49713771bf16dbc0",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "package",
+          "id": "SPDXRef-Recipe-zlib",
+          "field": "licenseDeclared"
+        }
+      ]
+    },
+    {
+      "node": "http://spdx.org/spdxdocs/recipe-zlib-1#SPDXRef-Relationship-506f2dc5ef04f2a3",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-Recipe-zlib",
+          "relationshipType": "DESCRIBES",
+          "spdxElementId": "SPDXRef-DOCUMENT"
+        }
+      ]
+    },
+    {
+      "node": "http://spdx.org/spdxdocs/recipe-zlib-1#sbom",
+      "type": [
+        "software_Sbom"
+      ],
+      "from": [
+        {
+          "kind": "structure"
+        },
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-Recipe-zlib",
+          "relationshipType": "DESCRIBES",
+          "spdxElementId": "SPDXRef-DOCUMENT"
+        }
+      ]
+    }
+  ]
+}

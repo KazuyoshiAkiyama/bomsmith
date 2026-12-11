@@ -1,0 +1,85 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SoftwareAgent",
+      "spdxId": "https://example.org/d#SPDXRef-Actor-SoftwareAgent-08c82907",
+      "creationInfo": "_:creationinfo",
+      "name": "t"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/d#SPDXRef-Actor-Tool-08c82907",
+      "creationInfo": "_:creationinfo",
+      "name": "t"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/d#SPDXRef-DOCUMENT",
+      "creationInfo": "_:creationinfo",
+      "dataLicense": "https://example.org/d#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "element": [
+        "https://example.org/d#SPDXRef-Actor-SoftwareAgent-08c82907",
+        "https://example.org/d#SPDXRef-Actor-Tool-08c82907",
+        "https://example.org/d#SPDXRef-LicenseExpression-1e6a4d19b56bf955",
+        "https://example.org/d#SPDXRef-LicenseExpression-2254407e0c6b0121",
+        "https://example.org/d#SPDXRef-Relationship-91731e84f7726687",
+        "https://example.org/d#SPDXRef-p",
+        "https://example.org/d#sbom"
+      ],
+      "name": "d",
+      "rootElement": [
+        "https://example.org/d#sbom"
+      ]
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/d#SPDXRef-LicenseExpression-1e6a4d19b56bf955",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "MIT"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/d#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "CC0-1.0"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/d#SPDXRef-Relationship-91731e84f7726687",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/d#SPDXRef-p",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/d#SPDXRef-LicenseExpression-1e6a4d19b56bf955"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/d#SPDXRef-p",
+      "creationInfo": "_:creationinfo",
+      "name": "p",
+      "summary": "a summary"
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/d#sbom",
+      "creationInfo": "_:creationinfo",
+      "rootElement": [
+        "https://example.org/d#SPDXRef-p"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "created": "2026-10-18T00:00:00Z",
+      "createdBy": [
+        "https://example.org/d#SPDXRef-Actor-SoftwareAgent-08c82907"
+      ],
+      "createdUsing": [
+        "https://example.org/d#SPDXRef-Actor-Tool-08c82907"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

@@ -1,0 +1,623 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "expandedlicensing_CustomLicense",
+      "spdxId": "https://example.org/spdx/full#LicenseRef-Mark",
+      "comment": "MARK-lic-comment",
+      "creationInfo": "_:creationinfo",
+      "expandedlicensing_seeAlso": [
+        "https://example.org/MARK-lic-seeAlso"
+      ],
+      "name": "MARK-lic-name",
+      "simplelicensing_licenseText": "MARK-lic-text"
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Organization-35d46be2",
+      "creationInfo": "_:creationinfo",
+      "name": "MARK-creator-org"
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Organization-c0757ab3",
+      "creationInfo": "_:creationinfo",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "email",
+          "identifier": "supplier@example.org"
+        }
+      ],
+      "name": "MARK-pkg-supplier"
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Organization-f56565cf",
+      "creationInfo": "_:creationinfo",
+      "name": "MARK-file-annotator"
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Person-0fa3cd4a",
+      "creationInfo": "_:creationinfo",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "email",
+          "identifier": "annotator@example.org"
+        }
+      ],
+      "name": "MARK-doc-annotator"
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Person-20854b51",
+      "creationInfo": "_:creationinfo",
+      "name": "MARK-snip-annotator"
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Person-3ef25790",
+      "creationInfo": "_:creationinfo",
+      "name": "MARK-creator-nested (x (y@z.example))"
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Person-664698ca",
+      "creationInfo": "_:creationinfo",
+      "name": "MARK-doc-reviewer"
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Person-a34adfab",
+      "creationInfo": "_:creationinfo",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "email",
+          "identifier": "originator@example.org"
+        }
+      ],
+      "name": "MARK-pkg-originator"
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Person-bd4dc4d5",
+      "creationInfo": "_:creationinfo",
+      "name": "MARK-file-contributor"
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Person-ea04b9be",
+      "creationInfo": "_:creationinfo",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "email",
+          "identifier": "creator@example.org"
+        }
+      ],
+      "name": "MARK-creator-person"
+    },
+    {
+      "type": "SoftwareAgent",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-SoftwareAgent-6425c766",
+      "creationInfo": "_:creationinfo",
+      "name": "MARK-pkg-annotator-tool"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Tool-6425c766",
+      "creationInfo": "_:creationinfo",
+      "name": "MARK-pkg-annotator-tool"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Tool-bfe3b9af",
+      "creationInfo": "_:creationinfo",
+      "name": "MARK-creator-tool-1.0"
+    },
+    {
+      "type": "Annotation",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Annotation-2301998ad8682b80",
+      "annotationType": "review",
+      "creationInfo": {
+        "type": "CreationInfo",
+        "created": "2026-03-02T00:00:00Z",
+        "createdBy": [
+          "https://example.org/spdx/full#SPDXRef-Actor-Person-664698ca"
+        ],
+        "specVersion": "3.0.1"
+      },
+      "statement": "MARK-doc-review",
+      "subject": "https://example.org/spdx/full#SPDXRef-DOCUMENT"
+    },
+    {
+      "type": "Annotation",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Annotation-61828d2671655271",
+      "annotationType": "other",
+      "creationInfo": {
+        "type": "CreationInfo",
+        "created": "2026-02-01T00:00:00Z",
+        "createdBy": [
+          "https://example.org/spdx/full#SPDXRef-Actor-SoftwareAgent-6425c766"
+        ],
+        "createdUsing": [
+          "https://example.org/spdx/full#SPDXRef-Actor-Tool-6425c766"
+        ],
+        "specVersion": "3.0.1"
+      },
+      "statement": "MARK-pkg-annotation",
+      "subject": "https://example.org/spdx/full#SPDXRef-Pkg"
+    },
+    {
+      "type": "Annotation",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Annotation-b024dfe916a85c02",
+      "annotationType": "review",
+      "creationInfo": {
+        "type": "CreationInfo",
+        "created": "2026-02-02T00:00:00Z",
+        "createdBy": [
+          "https://example.org/spdx/full#SPDXRef-Actor-Organization-f56565cf"
+        ],
+        "specVersion": "3.0.1"
+      },
+      "statement": "MARK-file-annotation",
+      "subject": "https://example.org/spdx/full#SPDXRef-File"
+    },
+    {
+      "type": "Annotation",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Annotation-c785cae98dc12c5c",
+      "annotationType": "review",
+      "creationInfo": {
+        "type": "CreationInfo",
+        "created": "2026-03-01T00:00:00Z",
+        "createdBy": [
+          "https://example.org/spdx/full#SPDXRef-Actor-Person-0fa3cd4a"
+        ],
+        "specVersion": "3.0.1"
+      },
+      "statement": "MARK-doc-annotation",
+      "subject": "https://example.org/spdx/full#SPDXRef-DOCUMENT"
+    },
+    {
+      "type": "Annotation",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Annotation-f833bd2560637691",
+      "annotationType": "other",
+      "creationInfo": {
+        "type": "CreationInfo",
+        "created": "2026-02-03T00:00:00Z",
+        "createdBy": [
+          "https://example.org/spdx/full#SPDXRef-Actor-Person-20854b51"
+        ],
+        "specVersion": "3.0.1"
+      },
+      "statement": "MARK-snip-annotation",
+      "subject": "https://example.org/spdx/full#SPDXRef-Snip"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-DOCUMENT",
+      "comment": "MARK-doc-comment",
+      "creationInfo": "_:creationinfo",
+      "dataLicense": "https://example.org/spdx/full#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "element": [
+        "https://example.org/spdx/full#LicenseRef-Mark",
+        "https://example.org/spdx/full#SPDXRef-Actor-Organization-35d46be2",
+        "https://example.org/spdx/full#SPDXRef-Actor-Organization-c0757ab3",
+        "https://example.org/spdx/full#SPDXRef-Actor-Organization-f56565cf",
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-0fa3cd4a",
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-20854b51",
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-3ef25790",
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-664698ca",
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-a34adfab",
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-bd4dc4d5",
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-ea04b9be",
+        "https://example.org/spdx/full#SPDXRef-Actor-SoftwareAgent-6425c766",
+        "https://example.org/spdx/full#SPDXRef-Actor-Tool-6425c766",
+        "https://example.org/spdx/full#SPDXRef-Actor-Tool-bfe3b9af",
+        "https://example.org/spdx/full#SPDXRef-Annotation-2301998ad8682b80",
+        "https://example.org/spdx/full#SPDXRef-Annotation-61828d2671655271",
+        "https://example.org/spdx/full#SPDXRef-Annotation-b024dfe916a85c02",
+        "https://example.org/spdx/full#SPDXRef-Annotation-c785cae98dc12c5c",
+        "https://example.org/spdx/full#SPDXRef-Annotation-f833bd2560637691",
+        "https://example.org/spdx/full#SPDXRef-File",
+        "https://example.org/spdx/full#SPDXRef-File-d2be36beffdc067f",
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-2254407e0c6b0121",
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-3d6f433dadce3f00",
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-47b79b5b65795f4d",
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-4e1285191d42a20b",
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-54bbd0010aea892e",
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-60ac10b30f393138",
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-baf38c746e843d8c",
+        "https://example.org/spdx/full#SPDXRef-Pkg",
+        "https://example.org/spdx/full#SPDXRef-Relationship-18cc71ba3e91fca6",
+        "https://example.org/spdx/full#SPDXRef-Relationship-3c8eca6ed2291a54",
+        "https://example.org/spdx/full#SPDXRef-Relationship-4c8338e97272f669",
+        "https://example.org/spdx/full#SPDXRef-Relationship-6b514de83b2c44cf",
+        "https://example.org/spdx/full#SPDXRef-Relationship-7b1ac0fc77874ec1",
+        "https://example.org/spdx/full#SPDXRef-Relationship-859801e112afa4e9",
+        "https://example.org/spdx/full#SPDXRef-Relationship-a216605d75207c0f",
+        "https://example.org/spdx/full#SPDXRef-Relationship-a3ac3a5eb918b12e",
+        "https://example.org/spdx/full#SPDXRef-Relationship-babb966fca43cef6",
+        "https://example.org/spdx/full#SPDXRef-Relationship-db55064bd596cfeb",
+        "https://example.org/spdx/full#SPDXRef-Relationship-e8e9ba35f9591781",
+        "https://example.org/spdx/full#SPDXRef-Relationship-f6df50cd886f6016",
+        "https://example.org/spdx/full#SPDXRef-Relationship-fb6db9c6e4a45d89",
+        "https://example.org/spdx/full#SPDXRef-Snip",
+        "https://example.org/spdx/full#sbom"
+      ],
+      "import": [
+        {
+          "type": "ExternalMap",
+          "externalSpdxId": "https://example.org/spdx/other#SPDXRef-DOCUMENT",
+          "verifiedUsing": [
+            {
+              "type": "Hash",
+              "algorithm": "sha1",
+              "hashValue": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1"
+            }
+          ]
+        },
+        {
+          "type": "ExternalMap",
+          "externalSpdxId": "https://example.org/spdx/other#SPDXRef-Recipe",
+          "locationHint": "https://example.org/spdx/other",
+          "verifiedUsing": [
+            {
+              "type": "Hash",
+              "algorithm": "sha1",
+              "hashValue": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1"
+            }
+          ]
+        }
+      ],
+      "name": "MARK-doc-name",
+      "namespaceMap": [
+        {
+          "type": "NamespaceMap",
+          "namespace": "https://example.org/spdx/other#",
+          "prefix": "DocumentRef-other"
+        }
+      ],
+      "rootElement": [
+        "https://example.org/spdx/full#sbom"
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-File",
+      "comment": "MARK-file-comment",
+      "contentType": "text/plain",
+      "creationInfo": "_:creationinfo",
+      "name": "./MARK-file-name.c",
+      "originatedBy": [
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-bd4dc4d5"
+      ],
+      "software_additionalPurpose": [
+        "documentation"
+      ],
+      "software_attributionText": [
+        "MARK-file-attribution"
+      ],
+      "software_copyrightText": "MARK-file-copyright",
+      "software_fileKind": "file",
+      "software_primaryPurpose": "source",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha1",
+          "hashValue": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-File-d2be36beffdc067f",
+      "creationInfo": "_:creationinfo",
+      "name": "MARK-pkg-file.tgz",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        }
+      ]
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "CC0-1.0",
+      "simplelicensing_licenseListVersion": "3.25.0"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-LicenseExpression-3d6f433dadce3f00",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "LGPL-2.1-only AND MPL-2.0",
+      "simplelicensing_licenseListVersion": "3.25.0"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-LicenseExpression-47b79b5b65795f4d",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "Apache-2.0 OR MIT",
+      "simplelicensing_licenseListVersion": "3.25.0"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-LicenseExpression-4e1285191d42a20b",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "LGPL-2.1-only",
+      "simplelicensing_licenseListVersion": "3.25.0"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-LicenseExpression-54bbd0010aea892e",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_customIdToUri": [
+        {
+          "type": "DictionaryEntry",
+          "key": "LicenseRef-Mark",
+          "value": "https://example.org/spdx/full#LicenseRef-Mark"
+        }
+      ],
+      "simplelicensing_licenseExpression": "MIT AND LicenseRef-Mark",
+      "simplelicensing_licenseListVersion": "3.25.0"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-LicenseExpression-60ac10b30f393138",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "BSD-3-Clause",
+      "simplelicensing_licenseListVersion": "3.25.0"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-LicenseExpression-baf38c746e843d8c",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "GPL-2.0-only",
+      "simplelicensing_licenseListVersion": "3.25.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Pkg",
+      "builtTime": "2026-01-03T03:04:05Z",
+      "comment": "MARK-pkg-comment",
+      "creationInfo": "_:creationinfo",
+      "description": "MARK-pkg-description",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "comment": "MARK-pkg-ref-comment",
+          "externalIdentifierType": "cpe23",
+          "identifier": "cpe:2.3:a:mark:pkg:1.0:*:*:*:*:*:*:*"
+        }
+      ],
+      "externalRef": [
+        {
+          "type": "ExternalRef",
+          "externalRefType": "securityAdvisory",
+          "locator": [
+            "https://example.org/MARK-pkg-advisory"
+          ]
+        }
+      ],
+      "name": "MARK-pkg-name",
+      "originatedBy": [
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-a34adfab"
+      ],
+      "releaseTime": "2026-01-02T03:04:05Z",
+      "software_attributionText": [
+        "MARK-pkg-attribution"
+      ],
+      "software_contentIdentifier": [
+        {
+          "type": "software_ContentIdentifier",
+          "software_contentIdentifierType": "swhid",
+          "software_contentIdentifierValue": "swh:1:cnt:94a9ed024d3859793618152ea559a168bbcbb5e2"
+        }
+      ],
+      "software_copyrightText": "MARK-pkg-copyright",
+      "software_downloadLocation": "https://example.org/MARK-pkg-download",
+      "software_homePage": "https://example.org/MARK-pkg-homepage",
+      "software_packageUrl": "pkg:generic/MARK-pkg@1.0",
+      "software_packageVersion": "MARK-pkg-versionInfo",
+      "software_primaryPurpose": "library",
+      "software_sourceInfo": "MARK-pkg-sourceInfo",
+      "summary": "MARK-pkg-summary",
+      "suppliedBy": "https://example.org/spdx/full#SPDXRef-Actor-Organization-c0757ab3",
+      "validUntilTime": "2027-01-04T03:04:05Z",
+      "verifiedUsing": [
+        {
+          "type": "PackageVerificationCode",
+          "algorithm": "sha1",
+          "hashValue": "d6a770ba38583ed4bb4525bd96e50461655d2758",
+          "packageVerificationCodeExcludedFile": [
+            "./MARK-pkg-excluded.spdx"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "LifecycleScopedRelationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-18cc71ba3e91fca6",
+      "comment": "MARK-rel-comment",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-Pkg",
+      "relationshipType": "dependsOn",
+      "scope": "build",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-File"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-3c8eca6ed2291a54",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-File",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-60ac10b30f393138"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-4c8338e97272f669",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-Pkg",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-47b79b5b65795f4d"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-6b514de83b2c44cf",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-DOCUMENT",
+      "relationshipType": "describes",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-Pkg"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-7b1ac0fc77874ec1",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-File",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-Snip"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-859801e112afa4e9",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-Snip",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-4e1285191d42a20b"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-a216605d75207c0f",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-File",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-baf38c746e843d8c"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-a3ac3a5eb918b12e",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-Snip",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-3d6f433dadce3f00"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-babb966fca43cef6",
+      "completeness": "complete",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-Pkg",
+      "relationshipType": "dependsOn",
+      "to": [
+        "NoneElement"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-db55064bd596cfeb",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-Pkg",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-File"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-e8e9ba35f9591781",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/other#SPDXRef-Recipe",
+      "relationshipType": "generates",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-Pkg"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-f6df50cd886f6016",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-Pkg",
+      "relationshipType": "hasDistributionArtifact",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-File-d2be36beffdc067f"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-fb6db9c6e4a45d89",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-Pkg",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-LicenseExpression-54bbd0010aea892e"
+      ]
+    },
+    {
+      "type": "software_Snippet",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Snip",
+      "comment": "MARK-snip-comment",
+      "creationInfo": "_:creationinfo",
+      "name": "MARK-snip-name",
+      "software_attributionText": [
+        "MARK-snip-attribution"
+      ],
+      "software_byteRange": {
+        "type": "PositiveIntegerRange",
+        "beginIntegerRange": 310,
+        "endIntegerRange": 420
+      },
+      "software_copyrightText": "MARK-snip-copyright",
+      "software_lineRange": {
+        "type": "PositiveIntegerRange",
+        "beginIntegerRange": 5,
+        "endIntegerRange": 23
+      },
+      "software_snippetFromFile": "https://example.org/spdx/full#SPDXRef-File"
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/spdx/full#sbom",
+      "creationInfo": "_:creationinfo",
+      "rootElement": [
+        "https://example.org/spdx/full#SPDXRef-Pkg"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "comment": "MARK-ci-comment",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/spdx/full#SPDXRef-Actor-Organization-35d46be2",
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-3ef25790",
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-ea04b9be"
+      ],
+      "createdUsing": [
+        "https://example.org/spdx/full#SPDXRef-Actor-Tool-bfe3b9af"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

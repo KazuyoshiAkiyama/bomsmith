@@ -1,0 +1,8 @@
+{"spdxVersion": "SPDX-2.3", "dataLicense": "CC0-1.0", "SPDXID": "SPDXRef-DOCUMENT", "name": "d",
+      "documentNamespace": "https://example.org/d",
+      "creationInfo": {"created": "2026-10-18T00:00:00Z", "creators": ["Tool: t"]},
+      "externalDocumentRefs": [{"externalDocumentId": "DocumentRef-recipe-x", "spdxDocument": "https://example.org/recipe-x",
+        "checksum": {"algorithm": "SHA1", "checksumValue": "153eefaa86ad6574dd7da2d3bf56cbb0959335ec"}}],
+      "documentDescribes": ["SPDXRef-p"],
+      "packages": [{"SPDXID": "SPDXRef-p", "name": "p", "downloadLocation": "NOASSERTION", "filesAnalyzed": false,
+        "licenseDeclared": "MIT AND DocumentRef-recipe-x:LicenseRef-Y"}]}

@@ -1,0 +1,122 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SoftwareAgent",
+      "spdxId": "https://example.org/d#SPDXRef-Actor-SoftwareAgent-08c82907",
+      "creationInfo": "_:creationinfo",
+      "name": "t"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/d#SPDXRef-Actor-Tool-08c82907",
+      "creationInfo": "_:creationinfo",
+      "name": "t"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/d#SPDXRef-DOCUMENT",
+      "creationInfo": "_:creationinfo",
+      "dataLicense": "https://example.org/d#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "element": [
+        "https://example.org/d#SPDXRef-Actor-SoftwareAgent-08c82907",
+        "https://example.org/d#SPDXRef-Actor-Tool-08c82907",
+        "https://example.org/d#SPDXRef-LicenseExpression-2254407e0c6b0121",
+        "https://example.org/d#SPDXRef-LicenseExpression-2c4f23b6420a8582",
+        "https://example.org/d#SPDXRef-Relationship-937745610fe24c39",
+        "https://example.org/d#SPDXRef-Relationship-f8dcddd0e1e6b571",
+        "https://example.org/d#SPDXRef-p",
+        "https://example.org/d#sbom"
+      ],
+      "import": [
+        {
+          "type": "ExternalMap",
+          "externalSpdxId": "https://example.org/recipe-x#SPDXRef-DOCUMENT",
+          "verifiedUsing": [
+            {
+              "type": "Hash",
+              "algorithm": "sha1",
+              "hashValue": "153eefaa86ad6574dd7da2d3bf56cbb0959335ec"
+            }
+          ]
+        }
+      ],
+      "name": "d",
+      "namespaceMap": [
+        {
+          "type": "NamespaceMap",
+          "namespace": "https://example.org/recipe-x#",
+          "prefix": "DocumentRef-recipe-x"
+        }
+      ],
+      "rootElement": [
+        "https://example.org/d#sbom"
+      ]
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/d#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "CC0-1.0"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/d#SPDXRef-LicenseExpression-2c4f23b6420a8582",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_customIdToUri": [
+        {
+          "type": "DictionaryEntry",
+          "key": "DocumentRef-recipe-x:LicenseRef-Y",
+          "value": "https://example.org/recipe-x#LicenseRef-Y"
+        }
+      ],
+      "simplelicensing_licenseExpression": "MIT AND DocumentRef-recipe-x:LicenseRef-Y"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/d#SPDXRef-Relationship-937745610fe24c39",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/d#SPDXRef-DOCUMENT",
+      "relationshipType": "describes",
+      "to": [
+        "https://example.org/d#SPDXRef-p"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/d#SPDXRef-Relationship-f8dcddd0e1e6b571",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/d#SPDXRef-p",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.org/d#SPDXRef-LicenseExpression-2c4f23b6420a8582"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/d#SPDXRef-p",
+      "creationInfo": "_:creationinfo",
+      "name": "p"
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/d#sbom",
+      "creationInfo": "_:creationinfo",
+      "rootElement": [
+        "https://example.org/d#SPDXRef-p"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "created": "2026-10-18T00:00:00Z",
+      "createdBy": [
+        "https://example.org/d#SPDXRef-Actor-SoftwareAgent-08c82907"
+      ],
+      "createdUsing": [
+        "https://example.org/d#SPDXRef-Actor-Tool-08c82907"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+#!/bin/sh
+# Regenerate examples/: convert each sample of tests/convert/samples.tsv and
+# the two conversion fixtures to SPDX 3.0.1 JSON-LD with a loss report, and
+# rewrite examples/README.md. scripts/check_convert.sh fails when the result
+# differs from the committed files.
+set -eu
+cd "$(dirname "$0")/.."
+
+(cd formal && lake build oracle >/dev/null)
+oracle=$PWD/formal/.lake/build/bin/oracle
+context=spec-sources/spdx-context.jsonld
+out=examples
+
+rm -rf "$out"
+mkdir -p "$out"
+
+{
+	cat tests/convert/samples.tsv
+	printf 'lossy\ttests/convert/lossy.spdx.json\n'
+	printf 'full\ttests/convert/full.spdx.json\n'
+} >"$out/.index"
+
+while IFS='	' read -r name input; do
+	mkdir -p "$out/$name"
+	cp "$input" "$out/$name/input.spdx.json"
+	"$oracle" convert json "$context" "$input" \
+		"$out/$name/output.spdx3.json" "$out/$name/report.json" --verify >/dev/null
+done <"$out/.index"
+
+python3 scripts/examples_readme.py "$out/.index" >"$out/README.md"
+rm "$out/.index"

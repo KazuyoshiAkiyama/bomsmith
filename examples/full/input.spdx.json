@@ -1,0 +1,176 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "MARK-doc-name",
+  "documentNamespace": "https://example.org/spdx/full",
+  "externalDocumentRefs": [
+    {
+      "externalDocumentId": "DocumentRef-other",
+      "spdxDocument": "https://example.org/spdx/other",
+      "checksum": { "algorithm": "SHA1", "checksumValue": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1" }
+    }
+  ],
+  "creationInfo": {
+    "comment": "MARK-ci-comment",
+    "created": "2026-01-01T00:00:00Z",
+    "creators": [
+      "Person: MARK-creator-person (creator@example.org)",
+      "Organization: MARK-creator-org",
+      "Person: MARK-creator-nested (x (y@z.example))",
+      "Tool: MARK-creator-tool-1.0"
+    ],
+    "licenseListVersion": "3.25"
+  },
+  "comment": "MARK-doc-comment",
+  "documentDescribes": ["SPDXRef-Pkg"],
+  "annotations": [
+    {
+      "annotationDate": "2026-03-01T00:00:00Z",
+      "annotationType": "REVIEW",
+      "annotator": "Person: MARK-doc-annotator (annotator@example.org)",
+      "comment": "MARK-doc-annotation"
+    }
+  ],
+  "revieweds": [
+    { "reviewer": "Person: MARK-doc-reviewer", "reviewDate": "2026-03-02T00:00:00Z", "comment": "MARK-doc-review" }
+  ],
+  "hasExtractedLicensingInfos": [
+    {
+      "licenseId": "LicenseRef-Mark",
+      "extractedText": "MARK-lic-text",
+      "name": "MARK-lic-name",
+      "comment": "MARK-lic-comment",
+      "seeAlsos": ["https://example.org/MARK-lic-seeAlso"]
+    }
+  ],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Pkg",
+      "name": "MARK-pkg-name",
+      "versionInfo": "MARK-pkg-versionInfo",
+      "packageFileName": "MARK-pkg-file.tgz",
+      "supplier": "Organization: MARK-pkg-supplier (supplier@example.org)",
+      "originator": "Person: MARK-pkg-originator (originator@example.org)",
+      "downloadLocation": "https://example.org/MARK-pkg-download",
+      "filesAnalyzed": true,
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "d6a770ba38583ed4bb4525bd96e50461655d2758",
+        "packageVerificationCodeExcludedFiles": ["./MARK-pkg-excluded.spdx"]
+      },
+      "checksums": [
+        { "algorithm": "SHA256", "checksumValue": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" }
+      ],
+      "homepage": "https://example.org/MARK-pkg-homepage",
+      "sourceInfo": "MARK-pkg-sourceInfo",
+      "licenseConcluded": "MIT AND LicenseRef-Mark",
+      "licenseInfoFromFiles": ["MIT"],
+      "licenseDeclared": "Apache-2.0 OR MIT",
+      "licenseComments": "MARK-pkg-licenseComments",
+      "copyrightText": "MARK-pkg-copyright",
+      "summary": "MARK-pkg-summary",
+      "description": "MARK-pkg-description",
+      "comment": "MARK-pkg-comment",
+      "externalRefs": [
+        { "referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:generic/MARK-pkg@1.0" },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceType": "cpe23Type",
+          "referenceLocator": "cpe:2.3:a:mark:pkg:1.0:*:*:*:*:*:*:*",
+          "comment": "MARK-pkg-ref-comment"
+        },
+        {
+          "referenceCategory": "PERSISTENT-ID",
+          "referenceType": "swh",
+          "referenceLocator": "swh:1:cnt:94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        { "referenceCategory": "SECURITY", "referenceType": "advisory", "referenceLocator": "https://example.org/MARK-pkg-advisory" }
+      ],
+      "attributionTexts": ["MARK-pkg-attribution"],
+      "primaryPackagePurpose": "LIBRARY",
+      "releaseDate": "2026-01-02T03:04:05Z",
+      "builtDate": "2026-01-03T03:04:05Z",
+      "validUntilDate": "2027-01-04T03:04:05Z",
+      "annotations": [
+        {
+          "annotationDate": "2026-02-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: MARK-pkg-annotator-tool",
+          "comment": "MARK-pkg-annotation"
+        }
+      ],
+      "hasFiles": ["SPDXRef-File"]
+    }
+  ],
+  "files": [
+    {
+      "SPDXID": "SPDXRef-File",
+      "fileName": "./MARK-file-name.c",
+      "fileTypes": ["SOURCE", "TEXT", "DOCUMENTATION"],
+      "checksums": [{ "algorithm": "SHA1", "checksumValue": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1" }],
+      "licenseConcluded": "GPL-2.0-only",
+      "licenseInfoInFiles": ["BSD-3-Clause"],
+      "licenseComments": "MARK-file-licenseComments",
+      "copyrightText": "MARK-file-copyright",
+      "comment": "MARK-file-comment",
+      "noticeText": "MARK-file-notice",
+      "fileContributors": ["MARK-file-contributor"],
+      "attributionTexts": ["MARK-file-attribution"],
+      "annotations": [
+        {
+          "annotationDate": "2026-02-02T00:00:00Z",
+          "annotationType": "REVIEW",
+          "annotator": "Organization: MARK-file-annotator",
+          "comment": "MARK-file-annotation"
+        }
+      ],
+      "fileDependencies": ["SPDXRef-Other"]
+    }
+  ],
+  "snippets": [
+    {
+      "SPDXID": "SPDXRef-Snip",
+      "snippetFromFile": "SPDXRef-File",
+      "ranges": [
+        {
+          "startPointer": { "reference": "SPDXRef-File", "offset": 310 },
+          "endPointer": { "reference": "SPDXRef-File", "offset": 420 }
+        },
+        {
+          "startPointer": { "reference": "SPDXRef-File", "lineNumber": 5 },
+          "endPointer": { "reference": "SPDXRef-File", "lineNumber": 23 }
+        }
+      ],
+      "licenseConcluded": "LGPL-2.1-only",
+      "licenseInfoInSnippets": ["LGPL-2.1-only", "MPL-2.0"],
+      "licenseComments": "MARK-snip-licenseComments",
+      "copyrightText": "MARK-snip-copyright",
+      "comment": "MARK-snip-comment",
+      "name": "MARK-snip-name",
+      "attributionTexts": ["MARK-snip-attribution"],
+      "annotations": [
+        {
+          "annotationDate": "2026-02-03T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Person: MARK-snip-annotator",
+          "comment": "MARK-snip-annotation"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    { "spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": "SPDXRef-Pkg" },
+    {
+      "spdxElementId": "SPDXRef-File",
+      "relationshipType": "BUILD_DEPENDENCY_OF",
+      "relatedSpdxElement": "SPDXRef-Pkg",
+      "comment": "MARK-rel-comment"
+    },
+    { "spdxElementId": "SPDXRef-Pkg", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "NONE" },
+    {
+      "spdxElementId": "SPDXRef-Pkg",
+      "relationshipType": "GENERATED_FROM",
+      "relatedSpdxElement": "DocumentRef-other:SPDXRef-Recipe"
+    }
+  ]
+}

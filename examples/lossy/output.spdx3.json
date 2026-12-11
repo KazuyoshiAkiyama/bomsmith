@@ -1,0 +1,255 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SoftwareAgent",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-Actor-SoftwareAgent-9e09efb4",
+      "creationInfo": "_:creationinfo",
+      "name": "lossy-maker-1.0"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-Actor-Tool-9e09efb4",
+      "creationInfo": "_:creationinfo",
+      "name": "lossy-maker-1.0"
+    },
+    {
+      "type": "Annotation",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-Annotation-b4e9abc623003246",
+      "annotationType": "other",
+      "creationInfo": {
+        "type": "CreationInfo",
+        "created": "2026-12-02T00:00:00Z",
+        "specVersion": "3.0.1"
+      },
+      "statement": "an annotation with an unknown type and an unparsed annotator",
+      "subject": "https://example.org/spdx/lossy#SPDXRef-P1"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-DOCUMENT",
+      "creationInfo": "_:creationinfo",
+      "dataLicense": "expandedlicensing_NoAssertionLicense",
+      "element": [
+        "https://example.org/spdx/lossy#SPDXRef-Actor-SoftwareAgent-9e09efb4",
+        "https://example.org/spdx/lossy#SPDXRef-Actor-Tool-9e09efb4",
+        "https://example.org/spdx/lossy#SPDXRef-Annotation-b4e9abc623003246",
+        "https://example.org/spdx/lossy#SPDXRef-F1",
+        "https://example.org/spdx/lossy#SPDXRef-LicenseExpression-1045768fa3ce32dd",
+        "https://example.org/spdx/lossy#SPDXRef-P1",
+        "https://example.org/spdx/lossy#SPDXRef-P2",
+        "https://example.org/spdx/lossy#SPDXRef-Relationship-25a5b1447a620288",
+        "https://example.org/spdx/lossy#SPDXRef-Relationship-27b975a122293345",
+        "https://example.org/spdx/lossy#SPDXRef-Relationship-2c3db53f3b0976f4",
+        "https://example.org/spdx/lossy#SPDXRef-Relationship-97118129d4436067",
+        "https://example.org/spdx/lossy#SPDXRef-Relationship-bd4dd2f6e4c45339",
+        "https://example.org/spdx/lossy#SPDXRef-Relationship-d1615aed037e0684",
+        "https://example.org/spdx/lossy#SPDXRef-Relationship-d1615ced037e09ea",
+        "https://example.org/spdx/lossy#SPDXRef-S1",
+        "https://example.org/spdx/lossy#SPDXRef-S2",
+        "https://example.org/spdx/lossy#SPDXRef-S3",
+        "https://example.org/spdx/lossy#sbom"
+      ],
+      "import": [
+        {
+          "type": "ExternalMap",
+          "externalSpdxId": "https://example.org/spdx/ext#SPDXRef-DOCUMENT",
+          "verifiedUsing": [
+            {
+              "type": "Hash",
+              "algorithm": "other",
+              "hashValue": "0f0f"
+            }
+          ]
+        },
+        {
+          "type": "ExternalMap",
+          "externalSpdxId": "https://example.org/spdx/ext#SPDXRef-Z",
+          "locationHint": "https://example.org/spdx/ext",
+          "verifiedUsing": [
+            {
+              "type": "Hash",
+              "algorithm": "other",
+              "hashValue": "0f0f"
+            }
+          ]
+        }
+      ],
+      "name": "lossy",
+      "namespaceMap": [
+        {
+          "type": "NamespaceMap",
+          "namespace": "https://example.org/spdx/ext#",
+          "prefix": "DocumentRef-ext"
+        }
+      ],
+      "rootElement": [
+        "https://example.org/spdx/lossy#sbom"
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-F1",
+      "contentType": "text/plain",
+      "creationInfo": "_:creationinfo",
+      "name": "./f1.txt",
+      "software_fileKind": "file",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha1",
+          "hashValue": "2fd4e1c67a2d28fced849ee1bb76e7391b93eb12"
+        }
+      ]
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-LicenseExpression-1045768fa3ce32dd",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "MIT AND GPL-2.0-only",
+      "simplelicensing_licenseListVersion": "3.21.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-P1",
+      "creationInfo": "_:creationinfo",
+      "externalRef": [
+        {
+          "type": "ExternalRef",
+          "externalRefType": "other",
+          "locator": [
+            "x"
+          ]
+        }
+      ],
+      "name": "p1",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "other",
+          "hashValue": "abcd"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-P2",
+      "creationInfo": "_:creationinfo",
+      "name": "p2",
+      "software_downloadLocation": "https://example.org/p2.tgz",
+      "software_packageUrl": "pkg:generic/p2@1"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-Relationship-25a5b1447a620288",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/lossy#SPDXRef-DOCUMENT",
+      "relationshipType": "describes",
+      "to": [
+        "https://example.org/spdx/lossy#SPDXRef-P1"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-Relationship-27b975a122293345",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/lossy#SPDXRef-P2",
+      "relationshipType": "patchedBy",
+      "to": [
+        "https://example.org/spdx/lossy#SPDXRef-P1"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-Relationship-2c3db53f3b0976f4",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/lossy#SPDXRef-F1",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.org/spdx/lossy#SPDXRef-LicenseExpression-1045768fa3ce32dd"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-Relationship-97118129d4436067",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/lossy#SPDXRef-S1",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "expandedlicensing_NoneLicense"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-Relationship-bd4dd2f6e4c45339",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/lossy#SPDXRef-P2",
+      "relationshipType": "dependsOn",
+      "to": [
+        "https://example.org/spdx/ext#SPDXRef-Z"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-Relationship-d1615aed037e0684",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/lossy#SPDXRef-F1",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/lossy#SPDXRef-S1"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-Relationship-d1615ced037e09ea",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/lossy#SPDXRef-F1",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/lossy#SPDXRef-S3"
+      ]
+    },
+    {
+      "type": "software_Snippet",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-S1",
+      "creationInfo": "_:creationinfo",
+      "software_byteRange": {
+        "type": "PositiveIntegerRange",
+        "beginIntegerRange": 1,
+        "endIntegerRange": 10
+      },
+      "software_snippetFromFile": "https://example.org/spdx/lossy#SPDXRef-F1"
+    },
+    {
+      "type": "software_Snippet",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-S2",
+      "creationInfo": "_:creationinfo"
+    },
+    {
+      "type": "software_Snippet",
+      "spdxId": "https://example.org/spdx/lossy#SPDXRef-S3",
+      "creationInfo": "_:creationinfo",
+      "software_snippetFromFile": "https://example.org/spdx/lossy#SPDXRef-F1"
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/spdx/lossy#sbom",
+      "creationInfo": "_:creationinfo",
+      "rootElement": [
+        "https://example.org/spdx/lossy#SPDXRef-P1"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "created": "2026-12-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/spdx/lossy#SPDXRef-Actor-SoftwareAgent-9e09efb4"
+      ],
+      "createdUsing": [
+        "https://example.org/spdx/lossy#SPDXRef-Actor-Tool-9e09efb4"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}
