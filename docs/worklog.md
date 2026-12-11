@@ -1,6 +1,6 @@
 # 作業記録（Claude 用）
 
-新しいセッションは最初にこのファイルを読み、「次にやること」から再開する。設計の方針と P0 の作業項目は Claude Docs「bomsmith 再設計の叩き台（Lean 形式モデル）」（https://claude.ai/artifact/ECYjqf87tXuvCXrYp768qP）。
+新しいセッションは最初にこのファイルを読み、「次にやること」から再開する。設計の方針と P0 の作業項目は Claude Docs「bomsmith 再設計の叩き台（Lean 形式モデル）」。
 
 ## 前提
 

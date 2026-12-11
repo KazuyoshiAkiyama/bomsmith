@@ -1,0 +1,19 @@
+bomsmith
+Copyright 2026 Kazuyoshi Akiyama
+
+This product includes material developed by the SPDX Project:
+
+- spec-sources/spdx-model.ttl
+- spec-sources/spdx-context.jsonld
+
+These files are the SPDX 3.0.1 model and JSON-LD context, retrieved from
+https://spdx.org/rdf/3.0.1/ and distributed under the Community
+Specification License 1.0. The full license text is in
+LICENSES/Community-Specification-1.0.txt. These files remain under that
+license; they are not covered by this repository's Apache License 2.0.
+
+formal/Bomsmith/Generated/Model.lean is generated from the SPDX 3.0.1
+model above.
+
+Everything else in this repository is licensed under the Apache License,
+Version 2.0 (see LICENSE). See THIRD-PARTY.md for the full breakdown.

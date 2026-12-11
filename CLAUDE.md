@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-このリポジトリは bomsmith の新しい実装である。SPDX 3 の読み込み、形式間の変換、SHACL による適合性チェックを、Lean 4 で正しさを証明しながら実装する。設計の方針と P0 の作業項目は Claude Docs「bomsmith 再設計の叩き台（Lean 形式モデル）」（https://claude.ai/artifact/ECYjqf87tXuvCXrYp768qP）にある。
+このリポジトリは bomsmith の新しい実装である。SPDX 3 の読み込み、形式間の変換、SHACL による適合性チェックを、Lean 4 で正しさを証明しながら実装する。設計の方針と P0 の作業項目は設計文書「bomsmith 再設計の叩き台（Lean 形式モデル）」にある。
 
 作業を始める前に読むもの：
 
