@@ -145,6 +145,12 @@ def snippetRanges (file : String) : IO (List Range) := do
   | 12 => return [⟨pointer file (some 0) none, pointer file (some b) none⟩]
   | _ => return [byte, ⟨pointer file (some (b + 1)) none, pointer file (some (b + 9)) none⟩]
 
+/-- An enumeration value in lower case now and then, and with `_` for `-` now and then when
+`underscore` is set (the eighth equivalence of `docs/p1/e4-contract.md` section 4). -/
+def spelled (underscore : Bool) (v : String) : IO String := do
+  let v ← if ← chance 1 6 then pure v.toLower else pure v
+  if underscore && (← chance 1 3) then return v.replace "-" "_" else return v
+
 def refTypes : List (String × String) :=
   RefTarget.known.map fun (t, c, _) => (t, Spdx2To3.ctorName c)
 
@@ -158,10 +164,10 @@ def locatorOf : String → IO String
 
 def externalRef : IO ExternalRef := do
   if ← chance 1 8 then
-    return { referenceCategory := "OTHER", referenceType := "custom-kind", referenceLocator := ← url,
+    return { referenceCategory := ← spelled true "OTHER", referenceType := "custom-kind", referenceLocator := ← url,
              comment := ← maybe 1 3 text }
   let (t, c) ← pick refTypes
-  return { referenceCategory := c, referenceType := t, referenceLocator := ← locatorOf t,
+  return { referenceCategory := ← spelled true c, referenceType := t, referenceLocator := ← locatorOf t,
            comment := ← maybe 1 4 text }
 
 def package (id : String) (n : Nat) (fileIds refs docRefs : List String) : IO Package := do
@@ -187,7 +193,8 @@ def package (id : String) (n : Nat) (fileIds refs docRefs : List String) : IO Pa
     externalRefs := ← times 0 3 fun _ => externalRef,
     attributionTexts := ← times 0 2 fun _ => text,
     primaryPackagePurpose := ← maybe 1 2 (do
-      if ← chance 1 10 then return "OPERATING_SYSTEM" else return Spdx2To3.ctorName (← pick Purpose2.all)),
+      if ← chance 1 10 then return "OPERATING_SYSTEM"
+      else spelled false (Spdx2To3.ctorName (← pick Purpose2.all))),
     releaseDate := ← maybe 1 4 date, builtDate := ← maybe 1 4 date, validUntilDate := ← maybe 1 4 date,
     annotations := ← times 0 1 fun i => annotation (n * 10 + i), hasFiles }
 
@@ -196,7 +203,8 @@ def file (id : String) (n : Nat) (refs docRefs : List String) : IO File := do
     else checksums 1 2
   return {
     spdxId := id, fileName := s!"./src/file{n}.c",
-    fileTypes := (← times 0 2 fun _ => pick FileType2.all).eraseDups.map Spdx2To3.ctorName,
+    fileTypes := ← (← times 0 2 fun _ => pick FileType2.all).eraseDups.mapM fun t =>
+      spelled false (Spdx2To3.ctorName t),
     checksums := sums,
     licenseConcluded := ← maybe 2 3 (licenseField refs docRefs),
     licenseInfoInFiles := ← licenseList refs docRefs,
@@ -289,7 +297,8 @@ def hardCaseNames : List String :=
    "actor-with-email", "actor-without-email", "actor-with-parentheses-in-name",
    "package-with-file-name", "package-without-file-name", "distribution-artifact-file",
    "file-with-unknown-checksum", "purpose-with-underscore", "checksum-in-upper-case",
-   "external-document-with-hash", "pointer-without-reference", "declared-loss"]
+   "external-document-with-hash", "pointer-without-reference", "file-type-in-lower-case",
+   "purpose-in-lower-case", "category-in-lower-case", "category-with-underscore", "declared-loss"]
 
 def actors (d : Doc) : List String :=
   d.creationInfo.creators ++ d.packages.flatMap (fun p => p.supplier.toList ++ p.originator.toList) ++
@@ -301,6 +310,8 @@ def isActor (s : String) : Bool := s.startsWith "Person: " || s.startsWith "Orga
 
 def actorName (s : String) : String :=
   if s.contains '@' then String.ofList (s.toList.reverse.dropWhile (· != '(')).reverse.dropLast else s
+
+def hasLower (s : String) : Bool := s.toList.any Char.isLower
 
 def parenthesesInName (s : String) : Bool :=
   let n := actorName s
@@ -339,6 +350,10 @@ def hardCases (d : Doc) (a : List Loss23) : List String :=
      ("external-document-with-hash", d.externalDocumentRefs.any (·.spdxDocument.endsWith "#")),
      ("pointer-without-reference", ranges.any fun rs => rs.any fun r =>
         r.startPointer.reference.isNone || r.endPointer.reference.isNone),
+     ("file-type-in-lower-case", d.files.any (·.fileTypes.any hasLower)),
+     ("purpose-in-lower-case", d.packages.any fun p => p.primaryPackagePurpose.any hasLower),
+     ("category-in-lower-case", d.packages.any fun p => p.externalRefs.any (hasLower ·.referenceCategory)),
+     ("category-with-underscore", d.packages.any fun p => p.externalRefs.any (·.referenceCategory.contains '_')),
      ("declared-loss", !a.isEmpty)]
   (checks.filter (·.2)).map (·.1)
 

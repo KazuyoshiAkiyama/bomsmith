@@ -144,13 +144,18 @@ def FuzzOptions.parse : List String → FuzzOptions → Option FuzzOptions
   | "--print" :: n :: rest, o => n.toNat?.bind fun k => FuzzOptions.parse rest { o with print := k }
   | _, _ => none
 
+/-- A run of fewer documents than this does not fail on a case that no document holds. -/
+def minDocumentsForCoverage : Nat := 500
+
 /-- `oracle roundtrip-fuzz N SEED [--identity] [--print P]`: N random well-formed
 documents, each converted to SPDX 3 and back and compared in mode R8. With
 `--identity` the result is the input and no loss is declared, which checks the
 generator and the comparison, not the conversion. The command prints the first
 `P` failing documents in full (5 by default), then one line for each kind of
 undeclared difference: `kind`, the side, the element kind, the field (or the loss
-pattern of a back-loss), and the count of documents that hold it, tab separated. -/
+pattern of a back-loss), and the count of documents that hold it, tab separated. The
+`coverage` line counts the documents that hold each hard case. A run of
+`minDocumentsForCoverage` documents or more fails when a count is 0. -/
 def roundtripFuzz (n seed : Nat) (opts : FuzzOptions) : IO UInt32 := do
   IO.setRandSeed seed
   let mut skipped := 0
@@ -187,9 +192,11 @@ def roundtripFuzz (n seed : Nat) (opts : FuzzOptions) : IO UInt32 := do
   IO.println s!"documents={n}\tskipped={skipped}\tundeclared={undeclared}\twith-back-loss={withBackLoss}"
   let tooManySkipped := skipped * 10 > n
   if tooManySkipped then IO.eprintln s!"more than a tenth of the documents ({skipped} of {n}) were skipped"
+  let unreached := if n < minDocumentsForCoverage then [] else Fuzz.hardCaseNames.filter (coverage.getD · 0 == 0)
+  for c in unreached do IO.eprintln s!"no document holds the case {c}"
   if 2 * withBackLoss ≥ n then
     IO.eprintln s!"the conversion back declared a loss on {withBackLoss} of {n} documents, which is half or more"
-  return if undeclared == 0 && !tooManySkipped && 2 * withBackLoss < n then 0 else 1
+  return if undeclared == 0 && !tooManySkipped && 2 * withBackLoss < n && unreached.isEmpty then 0 else 1
 
 structure Failures where
   count : Std.HashMap String Nat := {}
