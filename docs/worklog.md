@@ -11,12 +11,14 @@ A new session reads this file first and resumes from "What to do next". The desi
 ## Environment notes
 
 - Install Lean with elan (`~/.elan/bin`). The version is `formal/lean-toolchain` (v4.36.0). Batteries is v4.36.0, pinned in `lake-manifest.json`.
+- This environment has no reliable network. Run cargo with `--offline` (`CARGO_FLAGS=--offline scripts/check_convert.sh`). `pip install` fails, so the `rdflib` step of `scripts/check.sh` is skipped here.
 - `leanchecker` crashes in the default mode in this environment (exit code 139). `--fresh` passes, in about 4 minutes, because it rechecks Lean's own declarations.
 
 ## Progress
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-11 | P1 E3: the SPDX 2.3 to SPDX 3.0.1 conversion (`formal/Bomsmith/Spdx2To3/`, `oracle convert`). T1 and T2 are proved on the approved statements (`Proofs/Spdx2To3.lean`). The contract `docs/p1/e3-contract.md` was written first, and `scripts/check_convert.sh` runs its checks C5 to C13. `structural`, `rule`, and `NoInformation` are filled and are NOT approved. The mapping had 20 gaps, and the chosen readings are G1 to G20 of `docs/ambiguities.md` (B26). They add 7 loss patterns that the mapping does not name. Not done in E3: `norm23` and `KnownValues` (they state what the round trip keeps, so they go with `toSpdx2` in E4), `artifactOfs` in the model (it changes the approved `tvNorm` or `tvOk`, so the report declares the field at the reader boundary instead, G15), and the differential test against 0.1 (E8, no 0.1 binary in this environment). |
 | 2026-12-11 | Comment removal. When several element IRIs share the most common D2 prefix, `Project.context` keeps the smallest one (`p < q` in `formal/Bomsmith/Spdx2/Project.lean`). The mapping table names only the most common prefix. |
 | 2026-12-05 | P1 E1: proved the tag-value round trip `readLines_writeLines` (`formal/Bomsmith/Proofs/TagValue/`, 8 files, about 2,700 lines. The structure is in `docs/p1/stage1.md` section 5). Approved statements and definitions are unchanged. Deleted `Drafts/TagValue.lean` and removed it from the CI check. `lake build --wfail`, `lake test` (added to the axiom check), `leanchecker --fresh`, and 20,000 random tests pass. Every `tvOk` condition is used in the proof. |
 | 2026-12-05 | User approval. Q1 to Q5 follow the recommendation. T1 and T2 are the definition of "the sum of the per-field rules". T3 has the shape of `norm23`. An annotation with no partner is a warning and is not read. When another document has no checksum, write the reference, declare the loss, and treat that part of I4 as conditional. Splitting text into lines is an unverified boundary. Also approved the statements of T1 to T4 and T6, and the statement of `readLines_writeLines`, including `tvNorm` and `tvOk`. |
@@ -40,6 +42,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 ## What to do next
 
-1. E3. Fill in `structural`, `rule`, `NoInformation`, `norm23`, and `KnownValues` (correspondence table sections 1 to 7). Add `artifactOfs` to the model. Advance this together with the element-level differential test against 0.1 (E8).
-2. E4. `toSpdx2`. Extend the P0 `project` to element level and write it into the JSON model. On a hash-id collision, the suffix must be a rule that does not depend on triple order (T6).
-3. Preparation for stage 2. Define the semantics of the fragment (I2), and how blank-node replacement is treated (I3).
+1. User review of E3. The items are the definitions `structural`, `rule`, and `NoInformation` (`formal/Bomsmith/Spdx2To3/Convert.lean`), rows G1 to G20 of `docs/ambiguities.md`, and the 7 new loss patterns. After approval, add the three definitions to `DEFINITIONS` in `scripts/check_approved_statements.py` with the approving commit as their baseline.
+2. E4. `toSpdx2`, `norm23`, and `KnownValues`. Extend the P0 `project` to element level and write it into the JSON model. On a hash-id collision, the suffix must be a rule that does not depend on triple order (T6). Decide whether `artifactOfs` enters the model.
+3. E8. The element-level differential test against 0.1. It must compare up to the minted IRIs (G2, G8, G12).
+4. Preparation for stage 2. Define the semantics of the fragment (I2), and how blank-node replacement is treated (I3).
