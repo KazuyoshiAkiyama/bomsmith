@@ -98,8 +98,7 @@ def jsonLdRoundtripCmd (ctxPath : String) (paths : List String) (printFirst : Bo
   let mut bad := 0
   let mut first := true
   for path in paths do
-    let json ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
-    match JsonLd.read ctx json with
+    match Json.parse (← IO.FS.readFile path) >>= JsonLd.read ctx with
     | .error e => IO.println s!"{path}\tREJECTED\t{e}"
     | .ok ts =>
       let written := JsonLd.write ctx ts.toList
