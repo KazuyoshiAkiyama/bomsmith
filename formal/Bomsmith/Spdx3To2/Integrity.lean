@@ -38,7 +38,7 @@ def hashRule {α : Type} (loc : α → String → Loc) (add : α → Checksum �
           | some h, some x =>
             let sum : Checksum := { algorithm := ctorName h, checksumValue := x.toLower }
             if x != x.toLower then
-              synthesize (loc a "checksums") (checksumKey sum) "SPDX 2.3 writes the value of a checksum in lowercase."
+              synthesize (loc a "checksums") sum.checksumValue "SPDX 2.3 writes the value of a checksum in lowercase."
             a := add a sum
           | _, _ => propLoss c site P.verifiedUsing v
         else if handlesCode && c.hasType v [C.packageVerificationCode] then pure ()

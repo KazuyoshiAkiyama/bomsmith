@@ -342,11 +342,12 @@ class OtherDocumentChecksum(Case):
 
     OTHER = "https://other.example/doc#"
 
-    def referring(self, value):
+    @classmethod
+    def referring(cls, value):
         doc = document(NS, NS + "SPDXRef-p1")
-        doc["import"] = [{"type": "ExternalMap", "externalSpdxId": self.OTHER + "SPDXRef-DOCUMENT",
+        doc["import"] = [{"type": "ExternalMap", "externalSpdxId": cls.OTHER + "SPDXRef-DOCUMENT",
                           "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": value}]}]
-        doc["namespaceMap"] = [{"type": "NamespaceMap", "prefix": "DocumentRef-other", "namespace": self.OTHER}]
+        doc["namespaceMap"] = [{"type": "NamespaceMap", "prefix": "DocumentRef-other", "namespace": cls.OTHER}]
         return graph(creation("_:ci", NS + "SPDXRef-acme"),
                      element("Organization", NS + "SPDXRef-acme", name="acme"),
                      element("software_Package", NS + "SPDXRef-p1", name="p1", software_downloadLocation="NOASSERTION"),
@@ -362,7 +363,7 @@ class OtherDocumentChecksum(Case):
         self.assertEqual(o.doc()["externalDocumentRefs"],
                          [{"externalDocumentId": "DocumentRef-other", "spdxDocument": self.OTHER.rstrip("#"),
                            "checksum": {"algorithm": "SHA1", "checksumValue": "ab" * 20}}])
-        self.assertEqual(self.synthesized_refs(o), ["SHA1:" + "ab" * 20])
+        self.assertEqual(self.synthesized_refs(o), ["ab" * 20])
         self.assertEqual(o.losses(), [])
 
     def test_lowercase_value(self):
@@ -370,6 +371,36 @@ class OtherDocumentChecksum(Case):
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(self.synthesized_refs(o), [])
         self.assertEqual(o.losses(), [])
+
+
+class LowercasedChecksum(Case):
+    """Sections 3 and 7: a checksum is written in lowercase, and a value that changes is listed as
+    synthesized in one form, the value as the output holds it."""
+
+    def synthesized_checksums(self, o):
+        return [(s["location"], s["value"]) for s in o.report()["synthesized"]
+                if s["location"].get("field") in ("checksums", "externalDocumentRefs")]
+
+    def test_one_form_in_each_place(self):
+        upper = "AB" * 20
+        p1 = {"kind": "package", "id": "SPDXRef-p1", "field": "checksums"}
+        element_hash = graph(creation("_:ci", NS + "SPDXRef-acme"),
+                             element("Organization", NS + "SPDXRef-acme", name="acme"),
+                             element("software_Package", NS + "SPDXRef-p1", name="p1",
+                                     software_downloadLocation="NOASSERTION",
+                                     verifiedUsing=[{"type": "Hash", "algorithm": "sha1", "hashValue": upper}]),
+                             document(NS, NS + "SPDXRef-p1"))
+        distribution_file, _ = distributed_package({"type": "Hash", "algorithm": "sha1", "hashValue": upper})
+        other_document = OtherDocumentChecksum.referring(upper)
+        for name, value, want in [
+                ("lower-element", element_hash, [(p1, "ab" * 20)]),
+                ("lower-distribution", distribution_file, [(p1, "ab" * 20)]),
+                ("lower-other-document", other_document,
+                 [({"kind": "document", "field": "externalDocumentRefs"}, "ab" * 20)])]:
+            with self.subTest(name=name):
+                o = convert(name, value)
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual(self.synthesized_checksums(o), want)
 
 
 class ListedLicense(Case):

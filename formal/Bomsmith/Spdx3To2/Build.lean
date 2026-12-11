@@ -257,7 +257,7 @@ def lowercasedChecksum (c : Ctx) (e : ExtDoc) : M Unit := do
     let given := hashes.filterMap fun h =>
       if checksumOf c.byKey h == some sum then (c.node? h).bind (·.text? P.hashValue) else none
     unless given.contains sum.checksumValue do
-      synthesize (.document "externalDocumentRefs") (checksumKey sum)
+      synthesize (.document "externalDocumentRefs") sum.checksumValue
         "SPDX 2.3 writes the value of a checksum in lowercase."
 
 def externalRefsOf (c : Ctx) : M (List ExternalDocumentRef) := do
