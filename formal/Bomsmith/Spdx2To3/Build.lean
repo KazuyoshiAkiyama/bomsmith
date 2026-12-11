@@ -55,8 +55,9 @@ def creationInfoNode : Term := .bnode "creationinfo"
 
 structure Site where
   loc : Loc
-  id : String
   iri : String
+
+def Site.id (s : Site) : String := (locParts s.loc).2.1
 
 def Ctx.package? (c : Ctx) (id : String) : Option Package := c.doc.packages.find? (·.spdxId == id)
 

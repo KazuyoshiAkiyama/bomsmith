@@ -29,7 +29,7 @@ def noInfoRules : List NoInfoRule :=
 
 def locSite (c : Ctx) (l : Loc) : Site :=
   let (kind, id, _) := locParts l
-  { loc := l, id, iri := if kind == .document then c.docIri else c.iri id }
+  { loc := l, iri := if kind == .document then c.docIri else c.iri id }
 
 def registries : List (OwnerKind × List FieldRule) :=
   [(.document, documentFields ++ creationInfoFields), (.license, licenseFields),
