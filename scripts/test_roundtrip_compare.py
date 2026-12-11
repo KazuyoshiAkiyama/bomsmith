@@ -11,11 +11,19 @@ import os
 import pathlib
 import subprocess
 import unittest
+from typing import NamedTuple
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ORACLE = pathlib.Path(os.environ.get("ORACLE", ROOT / "formal" / ".lake" / "build" / "bin" / "oracle"))
 WORK = ROOT / "target" / "compare-tests"
 NS = "https://example.org/t"
+
+
+class Spelling(NamedTuple):
+    name: str
+    spelled: dict
+    written: dict
+    different: dict
 
 
 def doc(**fields):
@@ -455,24 +463,24 @@ class Equivalences(Same):
                                                            "endPointer": dict(end, offset=5)}]}])
 
         return [
-            ("purpose", doc(packages=[pkg(primaryPackagePurpose="OPERATING_SYSTEM")]),
-             doc(packages=[pkg(primaryPackagePurpose="OPERATING-SYSTEM")]),
-             doc(packages=[pkg(primaryPackagePurpose="APPLICATION")])),
-            ("file checksum", file_sum(upper), file_sum(lower), file_sum(other)),
-            ("package checksum", package_sum(upper), package_sum(lower), package_sum(other)),
-            ("external checksum", external(upper), external(lower), external(other)),
-            ("spdxDocument", external(lower, "https://example.org/other#"), external(lower),
-             external(lower, "https://example.org/other/")),
-            ("reference", ranges({}, {}), ranges({"reference": f}, {"reference": f}),
-             ranges({"reference": "SPDXRef-f2"}, {})),
+            Spelling("purpose", doc(packages=[pkg(primaryPackagePurpose="OPERATING_SYSTEM")]),
+                     doc(packages=[pkg(primaryPackagePurpose="OPERATING-SYSTEM")]),
+                     doc(packages=[pkg(primaryPackagePurpose="APPLICATION")])),
+            Spelling("file checksum", file_sum(upper), file_sum(lower), file_sum(other)),
+            Spelling("package checksum", package_sum(upper), package_sum(lower), package_sum(other)),
+            Spelling("external checksum", external(upper), external(lower), external(other)),
+            Spelling("spdxDocument", external(lower, "https://example.org/other#"), external(lower),
+                     external(lower, "https://example.org/other/")),
+            Spelling("reference", ranges({}, {}), ranges({"reference": f}, {"reference": f}),
+                     ranges({"reference": "SPDXRef-f2"}, {})),
         ]
 
     def test_8_and_10_spellings_the_way_back_changes(self):
-        for name, spelled, written, other in self.spellings():
-            with self.subTest(name):
-                self.assertEqualDocs(spelled, written, mode="r7")
-                self.assertEqualDocs(written, spelled, mode="r7")
-                self.assertEqual(compare(spelled, other, mode="r7").code, 1)
+        for s in self.spellings():
+            with self.subTest(s.name):
+                self.assertEqualDocs(s.spelled, s.written, mode="r7")
+                self.assertEqualDocs(s.written, s.spelled, mode="r7")
+                self.assertEqual(compare(s.spelled, s.different, mode="r7").code, 1)
 
 
 class ChangedRelationship(Same):
