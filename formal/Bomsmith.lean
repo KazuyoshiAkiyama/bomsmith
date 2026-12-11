@@ -23,3 +23,5 @@ import Bomsmith.Spdx2To3.Losses
 import Bomsmith.Spdx2To3.Build
 import Bomsmith.Spdx2To3.Fields
 import Bomsmith.Spdx2To3.Convert
+import Bomsmith.Proofs.Spdx2To3
+import Bomsmith.Rdf.NTriplesWrite

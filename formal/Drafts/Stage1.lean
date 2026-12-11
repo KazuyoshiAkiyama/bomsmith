@@ -1,6 +1,6 @@
 import Bomsmith.Spdx2.TagValue
 import Bomsmith.Spdx2.Document
-import Bomsmith.Spdx2To3.Convert
+import Bomsmith.Proofs.Spdx2To3
 
 /-!
 The element-level mapping
@@ -24,24 +24,6 @@ open Bomsmith.Json Bomsmith.Spdx2.Json
 structure Out2 where
   doc : Doc
   losses : List Spdx2.Loss
-
-/-- T1 (sound): every triple is of the structure or what a rule makes of a
-field of the input. -/
-theorem toSpdx3_sound (d : Doc) :
-    ∀ t ∈ (toSpdx3 d).graph, t ∈ structural d ∨ ∃ i ∈ items d, t ∈ (rule d i).triples := by
-  intro t h
-  simp only [toSpdx3, List.mem_append, List.mem_flatMap] at h
-  exact h
-
-/-- T2 (complete): what a rule makes of a field is in the output, and no
-field is dropped silently: it gives triples, or a declared loss, or is listed
-as carrying no information. -/
-theorem toSpdx3_complete (d : Doc) :
-    ∀ i ∈ items d,
-      (∀ t ∈ (rule d i).triples, t ∈ (toSpdx3 d).graph) ∧
-      (∀ l ∈ (rule d i).losses, l ∈ (toSpdx3 d).losses) ∧
-      ((rule d i).triples ≠ [] ∨ (rule d i).losses ≠ [] ∨ NoInformation d i) := by
-  sorry
 
 mutual
 /-- JSON values that are equal when the order and repetition of array members

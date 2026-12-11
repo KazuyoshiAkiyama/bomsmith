@@ -23,4 +23,7 @@ open Bomsmith.Spdx2.Json in
 open Bomsmith.Spdx2.TagValue in
 #assert_standard_axioms lexLines_renderLines readLines_writeLines
 
+open Bomsmith.Stage1 in
+#assert_standard_axioms toSpdx3_sound toSpdx3_complete
+
 def main : IO UInt32 := pure 0
