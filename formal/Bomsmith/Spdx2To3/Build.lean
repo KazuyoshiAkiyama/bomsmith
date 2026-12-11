@@ -173,7 +173,7 @@ def dropLastSpace (s : String) : String :=
   | _ => s
 
 /-- `name (email)`: the text inside the last parentheses is the email when it
-holds an `@` and no space, tab, `<`, `>` or `,`; empty parentheses are dropped. -/
+holds an `@` and no space, tab, `<`, `>`, `,`, `(` or `)`; empty parentheses are dropped. -/
 def splitEmail (rest : String) : String × Option String :=
   match rest.toList.reverse with
   | ')' :: r =>
@@ -184,7 +184,7 @@ def splitEmail (rest : String) : String × Option String :=
       let text := String.ofList inner.reverse
       let name := dropLastSpace (String.ofList b.reverse)
       if inner.isEmpty then (name, none)
-      else if inner.contains '@' && !(inner.any fun c => c == ' ' || c == '\t' || c == '<' || c == '>' || c == ',')
+      else if inner.contains '@' && !(inner.any fun c => c == ' ' || c == '\t' || c == '<' || c == '>' || c == ',' || c == '(' || c == ')')
       then (name, some text)
       else (rest, none)
     | _ => (rest, none)
