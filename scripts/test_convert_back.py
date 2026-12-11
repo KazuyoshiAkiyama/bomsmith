@@ -138,6 +138,12 @@ class MadeUpNamespace(Case):
         self.assertEqual(synth.get(("document", "documentNamespace")), ns)
         for o in outs[1:]:
             self.assertEqual(o.bytes(), first.bytes())
+        self.assertRegex(ns, r"^https://spdx\.org/spdxdocs/bomsmith-[0-9a-f]+$")
+        changed = convert(f"{name}-changed", relabel(value, {"p2": "p2-changed"}))
+        self.assertEqual(changed.code, 0, changed.stderr)
+        other = changed.doc()["documentNamespace"]
+        self.assertRegex(other, r"^https://spdx\.org/spdxdocs/bomsmith-[0-9a-f]+$")
+        self.assertNotEqual(other, ns)
 
     def test_document_node_without_namespace(self):
         self.check_invariant("ns-doc", self.without_namespace(with_document=True))
