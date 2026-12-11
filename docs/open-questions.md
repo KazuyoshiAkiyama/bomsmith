@@ -38,6 +38,7 @@ Status legend.
 | B23 | Whether to add OpenVEX to the formats in spec section 2 | Decided (add it) |
 | B24 | Whether to add CSAF 2.0 to the formats in spec section 2, and its correspondence table | The format is decided (add it). The correspondence table, and not shipping the schema, still need review |
 | B25 | How to write, into SPDX 2.3, a relationship whose end is an untyped element outside the document | Decided (do not write it. Record a loss) |
+| B26 | Gaps in the SPDX 2.3 to SPDX 3.0.1 mapping that E3 found, and the readings it chose | Needs review |
 
 ## B1. Mapping between SPDX 3.0.1 and CycloneDX 1.6
 
@@ -249,3 +250,9 @@ The relationship in the output is `SPDXRef-p DEPENDS_ON SPDXRef-166e3fdbd610daf5
 Choices. (a) Treat it like a relationship whose end cannot be written (D10 in section 10.1). Do not write the relationship, and record the loss `unsupported-element`. (b) Set the end to `NOASSERTION`, keep the relationship, and record the original IRI in the loss. This works only on the `relatedSpdxElement` side. On the source side, use (a). (c) Synthesize an external document and refer to it with `DocumentRef-`. Section 6.6 requires a checksum, and the original data does not have one, so it cannot be built.
 
 Decided on 2026-12-02. The user's decision was to fix B25 now, as a 0.1 defect, using the provisional answer. Choice (a). An untyped end is written only when it is `NONE`, `NOASSERTION`, or an element of another document (an `ExternalMap` in `import`, or an `SPDXRef-` under that namespace). Otherwise, as in D10, do not write the relationship, and record the loss `spdx3-to-spdx2/unsupported-element`. The relationship's information remains in an annotation. The implementation is `Builder::resolvable` in `from_hub.rs`. The test is `untyped_end_of_no_document_is_a_loss` in `crates/bomsmith-fmt-spdx2/tests/spdx2.rs`.
+
+## B26. Gaps in the SPDX 2.3 to SPDX 3.0.1 mapping that E3 found
+
+Problem. `docs/mapping/spdx2-spdx3.md` sections 1 to 7 give no rule for 20 cases that the conversion meets. Without a rule the field is dropped silently, and the approved statement `toSpdx3_complete` is false.
+
+Provisional answer. E3 chose one reading per case and declares a loss wherever information does not reach the output. The cases, the readings, and the new loss patterns are rows G1 to G20 of `docs/ambiguities.md`. The mapping document itself is unchanged. Waiting for the user's decision on each row, and on whether the chosen readings move into the mapping.
