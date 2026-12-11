@@ -534,7 +534,6 @@ class LossesOfTheWayBack(Same):
         packages = [pkg(), pkg("SPDXRef-p2"), pkg("SPDXRef-p3")]
         r1 = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")
         d = doc(packages=packages, relationships=[r1])
-        # the relationship node of r1, named as the conversion to SPDX 3 names it
         node_id = relationship_iri(r1)
         b = report_b([loss_b({"kind": "node", "id": node_id})])
         unrelated = report_a(loss_a(field("package", "SPDXRef-p3", "homepage")))
