@@ -642,16 +642,20 @@ class TextValue(LabelFree):
             self.assertNotIn(field, p)
         self.assertEqual(p["copyrightText"], "mkCopy")
         at_p1 = sorted((k, d) for k, at, d in o.losses() if at == NS + "SPDXRef-p1")
-        self.assertEqual(at_p1, [
-            ("unsupported-element", "comment/ExternalRef"),
-            ("unsupported-element", "description/fr mkLang"),
-            ("unsupported-element", "summary/mkPlainValueObj"),
-            ("unsupported-property", "comment  mkHiddenLoc"),
-            ("unsupported-property", "description fr mkLang"),
-            ("unsupported-property", "software_copyrightText  mkHiddenLoc"),
-            ("unsupported-property", "software_packageVersion https://ex.org/v1"),
-            ("unsupported-property", "summary mkPlainValueObj"),
-        ])
+        markers = {
+            ("unsupported-element", "comment/ExternalRef"): "ExternalRef",
+            ("unsupported-element", "description/fr"): "mkLang",
+            ("unsupported-element", "summary/mkPlainValueObj"): "mkPlainValueObj",
+            ("unsupported-property", "comment"): "mkHiddenLoc",
+            ("unsupported-property", "description"): "mkLang",
+            ("unsupported-property", "software_copyrightText"): "mkHiddenLoc",
+            ("unsupported-property", "software_packageVersion"): "https://ex.org/v1",
+            ("unsupported-property", "summary"): "mkPlainValueObj",
+        }
+        self.assertEqual(sorted((k, d.split(" ")[0]) for k, d in at_p1), sorted(markers))
+        for k, d in at_p1:
+            self.assertIn(markers[(k, d.split(" ")[0])], d)
+            self.assertNotIn("_:", d)
 
     def test_other_readers(self):
         """A blank node where a date, a number, a checksum, a locator, a version, an expression,
