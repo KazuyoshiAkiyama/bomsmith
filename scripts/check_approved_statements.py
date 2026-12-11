@@ -60,7 +60,7 @@ def normalize(text: str) -> str:
     return " ".join(text.split())
 
 
-def chunks(source: str) -> list[str]:
+def split_commands(source: str) -> list[str]:
     out: list[list[str]] = []
     for line in DOC_COMMENT.sub("", source).splitlines():
         if line.strip() == "":
@@ -85,7 +85,7 @@ def chunks(source: str) -> list[str]:
 def declarations(path: str, source: str) -> dict[str, list[Found]]:
     found: dict[str, list[Found]] = {}
     scopes: list[tuple[str, str]] = []
-    for c in chunks(source):
+    for c in split_commands(source):
         head = c.splitlines()[0].strip()
         scope = SCOPE.match(head)
         if scope:
