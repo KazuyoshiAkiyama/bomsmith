@@ -509,6 +509,55 @@ class ChangedRelationship(Same):
         self.assertDiffers(d, e, [self.location(self.original), self.location(self.changed)], a=a)
 
 
+class CommentOfALossyRelationship(Same):
+    """`docs/p1/e4-contract.md` section 15: a relationship with no comment that comes back with
+    the comment of a relationship at the same two ends that `A` declares."""
+
+    files = [{"SPDXID": "SPDXRef-f", "fileName": "./f.c", "checksums": [{"algorithm": "SHA1", "checksumValue": "aa"}]}]
+    applied = rel("SPDXRef-f", "PATCH_APPLIED", "SPDXRef-DOCUMENT", comment="c")
+    plain = rel("SPDXRef-f", "PATCH_FOR", "SPDXRef-DOCUMENT")
+    written = rel("SPDXRef-f", "PATCH_FOR", "SPDXRef-DOCUMENT", comment="c")
+
+    def location(self, r):
+        return where("relationship", spdxElementId=r["spdxElementId"], relationshipType=r["relationshipType"],
+                     relatedSpdxElement=r["relatedSpdxElement"])
+
+    def lossy(self):
+        return report_a(loss_a(self.location(self.applied), "spdx2-to-spdx3/relationship-type"))
+
+    def assertReported(self, d, e, r, **kw):
+        result = compare(d, e, **kw)
+        self.assertEqual(result.code, 1, result.lines)
+        self.assertIn(self.location(r), result.places("input-only"))
+
+    def test_the_case_is_accepted(self):
+        d = doc(files=self.files, relationships=[self.applied, self.plain])
+        self.assertEqualDocs(d, doc(files=self.files, relationships=[self.written]), a=self.lossy())
+        WORK.mkdir(parents=True, exist_ok=True)
+        path = WORK / "two-relationships.spdx.json"
+        path.write_text(json.dumps(d, indent=1))
+        run = subprocess.run([str(ORACLE), "roundtrip", str(path)], capture_output=True, text=True)
+        self.assertEqual((run.returncode, run.stdout.splitlines()[-1].split("\t")[0]), (0, "undeclared=0"), run.stdout)
+
+    def test_control_1_no_loss_of_a_at_those_ends(self):
+        d = doc(files=self.files, relationships=[self.applied, self.plain])
+        self.assertReported(d, doc(files=self.files, relationships=[self.written]), self.plain)
+
+    def test_control_2_a_result_of_another_type_or_with_the_ends_exchanged(self):
+        d = doc(files=self.files, relationships=[self.applied, self.plain])
+        for name, r in [("type", rel("SPDXRef-f", "OTHER", "SPDXRef-DOCUMENT", comment="c")),
+                        ("order", rel("SPDXRef-DOCUMENT", "PATCH_FOR", "SPDXRef-f", comment="c"))]:
+            with self.subTest(name):
+                self.assertReported(d, doc(files=self.files, relationships=[r]), self.plain, a=self.lossy())
+
+    def test_control_3_an_input_relationship_with_a_comment(self):
+        noted = rel("SPDXRef-f", "PATCH_FOR", "SPDXRef-DOCUMENT", comment="d")
+        d = doc(files=self.files, relationships=[self.applied, noted])
+        for name, r in [("another comment", self.written), ("no comment", self.plain)]:
+            with self.subTest(name):
+                self.assertReported(d, doc(files=self.files, relationships=[r]), noted, a=self.lossy())
+
+
 class LossesOfTheWayBack(Same):
     def test_r7_fails_on_any_loss(self):
         d = doc(packages=[pkg()])

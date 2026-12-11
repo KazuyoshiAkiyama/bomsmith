@@ -430,13 +430,25 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   let keptWithSynthesized (x : Field) :=
     (fe.find? (·.loc == x.loc)).any fun y =>
       keepsEveryPart x.value y.value && onlySynthesized (synthOf x) y.value (some x.value)
+  /- Section 15: "For a relationship of `d` that has no comment and no equal in `e`, it
+  is enough that `e` holds a relationship with the same two ends, in the same order, the
+  same type, and a comment, and that `A` holds a loss at a relationship of `d` with the
+  same two ends, in either order." -/
+  let commentOfLossy (x : Field) :=
+    match x.loc with
+    | .relationship r =>
+      r.comment.isNone && holdsAtEnds a r &&
+      fe.any fun y => match y.loc with
+        | .relationship s => relEnds s == relEnds r && s.comment.isSome
+        | _ => false
+    | _ => false
   /- "Each field of `d` must have an equal field in `e`. Otherwise `A` must hold a
   loss at the location of the field, or the field must be in the list of fields
   that carry no information", or `e` keeps it with synthesized values only, "or `B`
   must declare that it replaced the value." The contract does not apply the list
   to `documentNamespace`. -/
   let inputOnly := fd.filter fun x =>
-    !fe.any x.same && !x.origins.any (holdsAt a) && !keptWithSynthesized x && !replacedByB x &&
+    !fe.any x.same && !x.origins.any (holdsAt a) && !keptWithSynthesized x && !replacedByB x && !commentOfLossy x &&
     (x.loc == .document "documentNamespace" || !Spdx2To3.noInformation ⟨x.loc, x.value⟩)
   /- "Each field of `e` must have an equal field in `d`. Otherwise `A` must hold a
   loss at the location of the field, or the field of `e` must differ from the
