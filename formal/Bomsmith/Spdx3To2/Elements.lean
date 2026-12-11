@@ -142,6 +142,12 @@ def fileRules : List (PropRule File) :=
    textsRule P.attributionText "attributionTexts" fun f v => { f with attributionTexts := v },
    contributorRule, fileKindRule, creationRule]
 
+def rangeChildRules : List (PropRule HashAcc) :=
+  [{ predicate := P.beginIntegerRange, target := "ranges/startPointer",
+     apply := fun c site _ vs a => do return ((← one c site P.beginIntegerRange vs).map (·.text), a.2) },
+   { predicate := P.endIntegerRange, target := "ranges/endPointer",
+     apply := fun c site _ vs a => do return (a.1, (← one c site P.endIntegerRange vs).map (·.text)) }]
+
 /-- One range of a snippet: both pointers hold `offset` (byte range) or
 `lineNumber` (line range) and the identifier of the file. -/
 def rangeRule (p : String) (bytes : Bool) : PropRule Snippet :=
@@ -150,12 +156,7 @@ def rangeRule (p : String) (bytes : Bool) : PropRule Snippet :=
       let mut a := a
       let file := (n.first? P.snippetFromFile).bind c.ids.get?
       for v in vs do
-        let (b, e) ← readChild
-          [{ predicate := P.beginIntegerRange, target := "ranges/startPointer",
-             apply := fun c site _ vs a => do return ((← one c site P.beginIntegerRange vs).map (·.text), a.2) },
-           { predicate := P.endIntegerRange, target := "ranges/endPointer",
-             apply := fun c site _ vs a => do return (a.1, (← one c site P.endIntegerRange vs).map (·.text)) }]
-          c site p v ((none, none) : HashAcc)
+        let (b, e) ← readChild rangeChildRules c site p v ((none, none) : HashAcc)
         match b.bind String.toNat?, e.bind String.toNat? with
         | some b, some e =>
           let ptr (k : Nat) : Pointer :=

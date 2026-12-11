@@ -24,13 +24,15 @@ def readFilePackage (c : Ctx) (n : Node) (id : String) : M Package := do
   let p ← readNode filePackageRules c (Site.of n) n { spdxId := id, name := "" }
   return { p with primaryPackagePurpose := some purpose }
 
+def distributionFileRules : List (PropRule Unit) :=
+  [consumed P.name "packageFileName", consumed P.fileKind "(none: file)",
+   consumed P.verifiedUsing "checksums", creationRule]
+
 /-- The file that E3 made of `packageFileName` is taken back into the package. -/
 def absorbFile (c : Ctx) (p : Package) (ab : Absorbed) : M Package := do
   match c.node? ab.file with
   | some f =>
-    let _ ← readNode ([consumed P.name "packageFileName", consumed P.fileKind "(none)",
-                       consumed P.verifiedUsing "checksums", creationRule] : List (PropRule Unit))
-      c (Site.of f) f ()
+    let _ ← readNode distributionFileRules c (Site.of f) f ()
     for h in f.sorted P.verifiedUsing do
       match (c.node? h).bind (·.text? P.hashValue) with
       | some v =>

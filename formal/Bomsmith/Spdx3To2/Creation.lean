@@ -10,6 +10,10 @@ namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Rdf Bomsmith.Model Bomsmith.Spdx2To3.Terms
 
+def agentIdentifierRules : List (PropRule Unit) :=
+  [consumed P.externalIdentifierType "(the type of the address)",
+   consumed P.identifier "(the address in the string)"]
+
 /-- An agent that a written string holds is read: its name and address are in
 the string. -/
 def agentRules : List (PropRule Unit) :=
@@ -19,8 +23,7 @@ def agentRules : List (PropRule Unit) :=
      apply := fun c site n vs a => do
        let address := (c.agents.get? n.subject).bind (·.email)
        for v in vs do
-         readChild [consumed P.externalIdentifierType "(the type of the address)",
-                    consumed P.identifier "(the address in the string)"] c site P.externalIdentifier v ()
+         readChild agentIdentifierRules c site P.externalIdentifier v ()
          let ok : Bool := match c.node? v with
            | some e =>
              isA e [C.externalIdentifier] &&
@@ -45,8 +48,8 @@ structure CiAcc where
 def CiAcc.strings (a : CiAcc) : List String := sortedStrings (a.creators.map (·.1))
 
 /-- A creator that cannot be written is a loss `<term> <IRI>` at the owner. -/
-def creatorsRule (p : String) : PropRule CiAcc :=
-  { predicate := p, target := "creationInfo/creators", losses := [.unsupportedProperty],
+def creatorsRule (p target : String) : PropRule CiAcc :=
+  { predicate := p, target, losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       let mut a := a
       for v in vs do
@@ -61,17 +64,22 @@ def specVersionRule : PropRule CiAcc :=
       for v in vs do unless v.text == "3.0.1" do propLoss c site P.specVersion v
       return a }
 
-def ciRules (withComment : Bool) : List (PropRule CiAcc) :=
-  [textRule P.created "creationInfo/created" fun a v => { a with created := some v },
-   creatorsRule P.createdBy, creatorsRule P.createdUsing, specVersionRule] ++
-  (if withComment then
+/-- The rules for the creation information of the document (`doc`), where SPDX 2.3 keeps the
+fields, or of an annotation, where the one creator and the date are the annotator and the
+annotation date. -/
+def ciRules (doc : Bool) : List (PropRule CiAcc) :=
+  let creators := if doc then "creationInfo/creators" else "annotator"
+  [textRule P.created (if doc then "creationInfo/created" else "annotationDate")
+     fun a v => { a with created := some v },
+   creatorsRule P.createdBy creators, creatorsRule P.createdUsing creators, specVersionRule] ++
+  (if doc then
     [textRule P.comment "creationInfo/comment" fun a v => { a with comment := some v }]
   else [])
 
 /-- Read the creation information of a node (the document, or an annotation). -/
-def readCreation (c : Ctx) (site : Site) (withComment : Bool) (vs : List Term) : M CiAcc := do
+def readCreation (c : Ctx) (site : Site) (doc : Bool) (vs : List Term) : M CiAcc := do
   match ← one c site P.creationInfo vs with
-  | some t => readChild (ciRules withComment) c site P.creationInfo t {}
+  | some t => readChild (ciRules doc) c site P.creationInfo t {}
   | none => pure {}
 
 end Bomsmith.Spdx3To2

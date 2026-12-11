@@ -31,15 +31,17 @@ def dataLicenseRule : PropRule DocAcc :=
         else propLoss c site P.dataLicense v
       return a }
 
+def namespaceEntryRules : List (PropRule Unit) :=
+  [consumed P.prefix "externalDocumentRefs/externalDocumentId",
+   consumed P.namespace "externalDocumentRefs/spdxDocument"]
+
 /-- A prefix of `namespaceMap` that starts with `DocumentRef-` names another document. -/
 def namespaceMapRule : PropRule DocAcc :=
   { predicate := P.namespaceMap, target := "externalDocumentRefs/externalDocumentId",
     losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       for v in vs do
-        let _ ← readChild [consumed P.prefix "externalDocumentRefs/externalDocumentId",
-                           consumed P.namespace "externalDocumentRefs/spdxDocument"]
-          c site P.namespaceMap v ()
+        let _ ← readChild namespaceEntryRules c site P.namespaceMap v ()
         let ok := match c.node? v with
           | some n => ((n.text? P.prefix).any documentRefPrefix.isPrefixOf) && (n.text? P.namespace).isSome
           | none => false
@@ -48,26 +50,27 @@ def namespaceMapRule : PropRule DocAcc :=
 
 /-- The hash of an `ExternalMap` that is the checksum of its reference is consumed; any other
 is a loss. -/
-def mapHashRule (ext : Option ExtDoc) : PropRule Unit :=
+def mapHashRule : PropRule Unit :=
   { predicate := P.verifiedUsing, target := "externalDocumentRefs/checksum",
     losses := [.unsupportedProperty],
-    apply := fun c site _ vs a => do
+    apply := fun c site n vs a => do
+      let ext := c.exts.find? (·.maps.contains n.subject)
       for v in vs do
         let (_, _) ← readChild hashRules c site P.verifiedUsing v ((none, none) : HashAcc)
         unless (checksumOf c.byKey v).isSome && (checksumOf c.byKey v) == ext.bind (·.checksum) do
           propLoss c site P.verifiedUsing v
       return a }
 
-def mapRules (n : Node) (ext : Option ExtDoc) : List (PropRule Unit) :=
+def mapRules : List (PropRule Unit) :=
   [consumed P.externalSpdxId "externalDocumentRefs/spdxDocument",
    { predicate := P.locationHint, target := "externalDocumentRefs/spdxDocument",
      losses := [.unsupportedProperty],
-     apply := fun c site _ vs a => do
+     apply := fun c site n vs a => do
        for v in vs do
          unless (mapNamespace n).any fun ns => withoutHash ns == withoutHash v.text do
            propLoss c site P.locationHint v
        return a },
-   mapHashRule ext]
+   mapHashRule]
 
 def importRule : PropRule DocAcc :=
   { predicate := P.import, target := "externalDocumentRefs", losses := [.unsupportedProperty],
@@ -76,8 +79,7 @@ def importRule : PropRule DocAcc :=
         match c.node? v with
         | some n =>
           if (mapNamespace n).isSome then
-            let ext := c.exts.find? (·.maps.contains v)
-            readChild (mapRules n ext) c site P.import v ()
+            readChild mapRules c site P.import v ()
           else
             visit v
             propLoss c site P.import v

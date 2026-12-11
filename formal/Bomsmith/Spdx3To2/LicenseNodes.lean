@@ -10,6 +10,10 @@ namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Rdf Bomsmith.Spdx2.Json Bomsmith.Spdx2To3.Terms
 
+def dictionaryEntryRules : List (PropRule Unit) :=
+  [consumed P.key "(none: the definition of the license)",
+   consumed P.value "(none: the definition of the license)"]
+
 /-- An entry that `LicenseRef-x` and `DocumentRef-d:LicenseRef-x` of the
 expression get from E3 is read; any other entry is a loss. -/
 def customIdRule : PropRule Unit :=
@@ -18,7 +22,7 @@ def customIdRule : PropRule Unit :=
     apply := fun c site _ vs a => do
       for v in vs do
         let n? := c.node? v
-        readChild [consumed P.key "(none)", consumed P.value "(none)"] c site P.customIdToUri v ()
+        readChild dictionaryEntryRules c site P.customIdToUri v ()
         let ok : Bool := match n?.bind (·.text? P.key), n?.bind (·.text? P.value) with
           | some k, some val =>
             if "LicenseRef-".isPrefixOf k then val == c.ns ++ k
