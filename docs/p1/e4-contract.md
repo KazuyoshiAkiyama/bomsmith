@@ -246,6 +246,16 @@ Two reviewers attacked the conversion at commit `3e3541f`, after the last round 
 
 `scripts/test_convert_back.py` holds one test for each row. The test builds the input and fails on the converter of commit `3e3541f`.
 
+The fix of the second row met check R8 twice. The row reads as follows now.
+
+- A member of `rootElement` is held, and is no loss, when a written `describes` relationship of the document names it. `DESCRIBES NONE` of SPDX 2.3 gives the root `NoneElement`, and the conversion back writes that relationship. Without this sentence `oracle roundtrip-fuzz 2000 1` printed `undeclared=50`.
+- A root that is not written and that has a loss `unsupported-element` of its own gets no second loss, as a blank node gets none. An example is a snippet with no range. Section 4 already leaves out the members of `documentDescribes` that name such an element. Without this sentence the same command printed `undeclared=3`.
+- A root that is not written and that has no loss of its own keeps the loss of the row. An example is an agent that the creation information names.
+
+The same fix found three more members that vanished: a blank node that no node holds in `rootElement` or in `element`, and a member of `import` that no node holds. Each is `unsupported-property` at the node that holds the property.
+
+A number of a range has no sign. `+5` is declared as `1_0` is.
+
 The second reviewer attacked the comparison of section 4 with documents and reports written by hand. Each pair below made `oracle compare-docs` print `undeclared=0` at commit `3e3541f`.
 
 | Finding | Evidence | Change |
