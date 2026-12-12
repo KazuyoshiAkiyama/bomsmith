@@ -99,15 +99,16 @@ def documentRules : List (PropRule DocAcc) :=
    consumed P.element "(none: the elements are written by their own rules)",
    namespaceMapRule, importRule]
 
-/-- The Sbom that is a root of the document is the document (D11). -/
-def sbomRules : List (PropRule Unit) :=
+/-- The Sbom that is a root of the document is the document (D11). The rules read the Sbom with
+the name that the document is written with. -/
+def sbomRules : List (PropRule String) :=
   [consumed P.rootElement "documentDescribes",
    consumed P.element "(none)",
    { predicate := P.name, target := "(none: the name of the document)", losses := [.unsupportedProperty],
-     apply := fun c site _ vs a => do
+     apply := fun c site _ vs name => do
        for v in vs do
-         unless v.lit?.isSome && (c.docNode?.bind (·.lit? P.name)) == v.lit? do propLoss c site P.name v
-       return a },
+         unless v.lit? == some name do propLoss c site P.name v
+       return name },
    creationRule]
 
 end Bomsmith.Spdx3To2

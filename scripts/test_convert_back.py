@@ -764,6 +764,32 @@ class RangeDigits(Case):
                                                     "software_byteRange/beginIntegerRange " + text)])
 
 
+class RootSbomName(Case):
+    """D11 and contract section 16: the name of the root Sbom is no loss only when the output holds
+    it as the name of the document."""
+
+    def named(self, doc_name, sbom_name):
+        sbom, p1 = NS + "SPDXRef-sbom", NS + "SPDXRef-p1"
+        doc = document(NS, sbom)
+        doc.update(name=doc_name, element=[sbom, p1])
+        return graph(*base_nodes(), doc,
+                     element("software_Sbom", sbom, name=sbom_name, rootElement=[p1], element=[p1]))
+
+    def test_name_that_the_document_does_not_hold(self):
+        for i, name in enumerate(["NOASSERTION", ""]):
+            with self.subTest(name=name):
+                o = convert(f"sbom-name-{i}", self.named(name, name))
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual(o.doc()["name"], "p1")
+                self.assertIn(("unsupported-property", NS + "SPDXRef-sbom", "name " + name), o.losses())
+
+    def test_name_of_the_document(self):
+        o = convert("sbom-name-kept", self.named("d", "d"))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(o.doc()["name"], "d")
+        self.assertEqual(o.losses(), [])
+
+
 class TextValue(LabelFree):
     """Section 3 of the spec: a field of text takes a literal only. Any other value is
     `unsupported-property` at the owner, and a blank node is then declared by the sweep."""
