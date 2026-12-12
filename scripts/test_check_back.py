@@ -343,6 +343,25 @@ class Markers(Case):
         self.assertEqual(code, 2)
 
 
+class Checksums(Case):
+    def run_checksums(self, files):
+        return self.run_mode("checksums", self.write("out.json", output(files=files)))
+
+    def sums(self, *algorithms):
+        return [{"algorithm": a, "checksumValue": "00"} for a in algorithms]
+
+    def test_file_with_two_checksums(self):
+        files = [{"SPDXID": "SPDXRef-a", "checksums": self.sums("MD5")}, {"SPDXID": "SPDXRef-b", "checksums": self.sums("SHA1", "MD5")}]
+        self.assertEqual(self.run_checksums(files), (0, ["files-with-two-checksums=1\tSPDXRef-b"]))
+
+    def test_no_file_with_two_checksums(self):
+        files = [{"SPDXID": "SPDXRef-a", "checksums": self.sums("MD5")}, {"SPDXID": "SPDXRef-b", "checksums": self.sums("SHA1", "SHA1")}]
+        self.assertEqual(self.run_checksums(files), (1, ["files-with-two-checksums=0\t"]))
+
+    def test_no_files(self):
+        self.assertEqual(self.run_checksums([])[0], 1)
+
+
 class Relabel(Case):
     def run_relabel(self, graph):
         out = self.dir / "copy.json"

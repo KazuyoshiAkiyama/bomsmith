@@ -137,13 +137,15 @@ while IFS='	' read -r name input; do
 	run back "$name" "$copy" "$work/relabelled"
 	same_bytes "$name" "$work/relabelled" "the run on the relabelled and reversed copy of $input"
 done <"$work/inputs.tsv"
+run python3 scripts/check_back.py checksums "$rich.spdx.json"
+two_checksums=$(cut -f1 "$log")
 orders=0
 for input in examples/*/input.spdx.json; do
 	run "$oracle" back-orders "$context" "$input" "$(dirname "$input")/output.spdx3.json"
 	orders=$((orders + 1))
 done
 [ "$orders" -eq "$expected_examples" ]
-echo "R14 ok two runs and one run on relabelled copies of $converted inputs give the same bytes, $orders examples give the same bytes in three orders"
+echo "R14 ok two runs and one run on relabelled copies of $converted inputs give the same bytes, $orders examples give the same bytes in three orders, the rich fixture has $two_checksums"
 
 run python3 scripts/check_conversion_rules.py
 if [ -n "$(git status --porcelain examples)" ]; then

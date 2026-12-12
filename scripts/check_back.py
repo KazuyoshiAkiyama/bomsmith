@@ -6,6 +6,7 @@
   check_back.py document OUTPUT.spdx.json EXPECTED.spdx.json
   check_back.py markers INPUT.spdx3.json OUTPUT.spdx.json REPORT.json
   check_back.py relabel INPUT.spdx3.json OUTPUT.spdx3.json
+  check_back.py checksums OUTPUT.spdx.json
 
 losses: the set of (pattern, node id, detail) rows of the report equals the rows of the TSV file.
 synthesized: the set of synthesized (location, value) pairs of the report equals the lines of the file.
@@ -33,6 +34,10 @@ gives it as an identifier and where a property whose context entry has the type 
 It renames no literal. The context has no `@list`, so an array is a set of values and the copy
 reverses it at every depth. The new labels reverse the order of the old labels, so a conversion that sorts
 by label sees another order.
+
+checksums (R14): the SPDX 2.3 output of the fixture holds a file with checksums of two algorithms, so
+that the reversed arrays of relabel give the conversion two checksums in another order. The mode
+fails when no file holds two.
 
 Each mode prints every difference and exits 1 when there is one. Exit 2: a file cannot be read.
 """
@@ -287,6 +292,16 @@ def check_markers(input_path, output_path, report_path):
     return problems + missing
 
 
+def check_checksums(output_path):
+    files = [
+        f["SPDXID"]
+        for f in load_json(output_path).get("files", [])
+        if len({c["algorithm"] for c in f.get("checksums", [])}) >= 2
+    ]
+    print(f"files-with-two-checksums={len(files)}\t{','.join(files)}")
+    return len(files) == 0
+
+
 def relabel_graph(graph, context):
     labels = set()
 
@@ -348,6 +363,12 @@ def main(argv):
         try:
             relabel(*argv[2:])
             return 0
+        except (OSError, ValueError, KeyError) as e:
+            print(f"check_back.py: {e}", file=sys.stderr)
+            return 2
+    if len(argv) == 3 and argv[1] == "checksums":
+        try:
+            return 1 if check_checksums(argv[2]) else 0
         except (OSError, ValueError, KeyError) as e:
             print(f"check_back.py: {e}", file=sys.stderr)
             return 2
