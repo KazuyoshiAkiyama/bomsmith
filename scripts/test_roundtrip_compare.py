@@ -483,6 +483,77 @@ class Equivalences(Same):
                 self.assertEqual(compare(s.spelled, s.different, mode="r7").code, 1)
 
 
+def roundtrip(d, name):
+    WORK.mkdir(parents=True, exist_ok=True)
+    path = WORK / name
+    path.write_text(json.dumps(d, indent=1))
+    run = subprocess.run([str(ORACLE), "roundtrip", str(path)], capture_output=True, text=True)
+    return run.returncode, run.stdout.splitlines()[-1].split("\t")[0], run.stdout
+
+
+def real_reports(d, name):
+    """The two conversions of R8 as separate commands: the paths of the result `e` and of the reports `A` and `B`."""
+    WORK.mkdir(parents=True, exist_ok=True)
+    context = str(ROOT / "spec-sources" / "spdx-context.jsonld")
+    source, graph, a, e, b = (str(WORK / f"{name}.{x}") for x in ["d.spdx.json", "spdx3.json", "A.json", "e.spdx.json", "B.json"])
+    pathlib.Path(source).write_text(json.dumps(d, indent=1))
+    for args in [["convert", "json", context, source, graph, a], ["convert", "spdx3", context, graph, e, b]]:
+        subprocess.run([str(ORACLE), *args], capture_output=True, check=True)
+    return source, e, a, b
+
+
+def compare_r8(d, name):
+    source, e, a, b = real_reports(d, name)
+    run = subprocess.run([str(ORACLE), "compare-docs", source, e, a, b, "r8"], capture_output=True, text=True)
+    return Result(run.returncode, run.stdout)
+
+
+class ReviewsComeFromTheirField(Same):
+    """`docs/p1/e4-contract.md` section 16: a loss covers a member of the rewritten `revieweds` only at the
+    field that the member comes from."""
+
+    rita = {"reviewer": "Person: Rita", "reviewDate": "2026-03-01T00:00:00Z", "comment": "approved by Rita"}
+    al = {"annotator": "Person: Al", "annotationDate": "2026-02-01T00:00:00Z", "annotationType": "REVIEW",
+          "comment": "a real review"}
+    garbage = {"annotator": "garbage", "annotationDate": "2026-02-01T00:00:00Z", "annotationType": "OTHER",
+               "comment": "note"}
+    actor = "spdx2-to-spdx3/actor"
+
+    def as_annotation(self, review, **change):
+        return dict({"annotator": review["reviewer"], "annotationDate": review["reviewDate"],
+                     "annotationType": "REVIEW", "comment": review["comment"]}, **change)
+
+    def test_a_loss_at_annotations_covers_no_entry_of_revieweds(self):
+        d = doc(packages=[pkg()], revieweds=[self.rita], annotations=[self.al, self.garbage])
+        a = report_a(loss_a(doc_field("annotations"), self.actor))
+        changed = self.as_annotation(self.rita, annotator="Person: Mallory", comment="REJECTED by Rita")
+        for name, e in [("dropped", doc(packages=[pkg()], annotations=[self.al])),
+                        ("changed", doc(packages=[pkg()], annotations=[self.al, changed]))]:
+            with self.subTest(name):
+                self.assertDiffers(d, e, [doc_field("revieweds")], side="input-only", a=a)
+
+    def test_a_loss_at_revieweds_covers_no_review_annotation(self):
+        d = doc(packages=[pkg()], revieweds=[dict(self.rita, reviewer="garbage")])
+        a = report_a(loss_a(doc_field("revieweds"), self.actor))
+        invented = self.as_annotation(self.rita, annotator="Person: Mallory")
+        self.assertDiffers(d, doc(packages=[pkg()], annotations=[invented]), [doc_field("revieweds")],
+                           side="result-only", a=a)
+        self.assertEqualDocs(d, doc(packages=[pkg()]), a=a)
+
+    def test_control_a_review_annotation_with_a_loss_at_annotations_may_be_absent(self):
+        lost = dict(self.al, annotator="garbage")
+        d = doc(packages=[pkg()], revieweds=[self.rita], annotations=[lost])
+        a = report_a(loss_a(doc_field("annotations"), self.actor))
+        self.assertEqualDocs(d, doc(packages=[pkg()], annotations=[self.as_annotation(self.rita)]), a=a)
+        r = compare_r8(dict(d, documentDescribes=["SPDXRef-p1"]), "lost-review-annotation")
+        self.assertEqual((r.code, r.diffs, r.summary), (0, [], "undeclared=0"), r.lines)
+
+    def test_control_both_kinds_without_a_loss_come_back(self):
+        d = doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"], revieweds=[self.rita], annotations=[self.al])
+        code, summary, out = roundtrip(d, "both-kinds-of-review.spdx.json")
+        self.assertEqual((code, summary), (0, "undeclared=0"), out)
+
+
 class ChangedRelationship(Same):
     packages = [pkg(), pkg("SPDXRef-p2"), pkg("SPDXRef-p3")]
     original = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")

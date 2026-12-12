@@ -226,10 +226,19 @@ so a synthesized value that the conversion back reports at `annotations` belongs
 entries of `revieweds` too. -/
 def reviewSynthesizedAt : List Loc := [.document "revieweds", .document "annotations"]
 
+/-- Section 16: "A loss covers a member of the rewritten `revieweds` only at the field
+that the member comes from: `revieweds` for an entry of `revieweds`, `annotations` for
+an annotation of type `REVIEW`." Each member is keyed by its text in `fields`. -/
+def reviewOrigins (d : Doc) : List (String × Loc) :=
+  let text (r : Review) := jvText (canon (spellReview r).write)
+  d.revieweds.map (fun r => (text r, .document "revieweds")) ++
+  (d.annotations.filter isReview).map fun a => (text (annotationReview a), .document "annotations")
+
 structure Field where
   loc : Loc
   value : JV
   origins : List Loc
+  memberOrigins : List (String × Loc) := []
   synthesizedAt : List Loc
   standsForMembers : List (Loc × String) := []
 
@@ -240,11 +249,10 @@ def fields (d : Doc) : List Field :=
       | .relationship r => rels.find? (·.rel == r)
       | _ => none
     { loc := i.loc, value := canon i.value,
-      origins := match i.loc, rel with
-        | _, some x => x.origins
-        | .document "revieweds", _ =>
-          [i.loc] ++ (if d.annotations.any isReview then [.document "annotations"] else [])
-        | l, _ => [l],
+      origins := match rel with
+        | some x => x.origins
+        | none => [i.loc],
+      memberOrigins := if i.loc == .document "revieweds" then reviewOrigins d else [],
       synthesizedAt := match i.loc with
         | .document "revieweds" => reviewSynthesizedAt
         | l => [l],
@@ -410,6 +418,17 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     | l => !((elementId? l).any skipped.contains)
   let fd := (fields d).filter kept
   let fe := (fields e).filter kept
+  /- A loss of `A` at the location of the field. For the rewritten `revieweds`, each
+  member that `other` does not hold needs a loss at the field it comes from. -/
+  let lossOfA (x : Field) (other : Option Field) :=
+    match x.value, x.memberOrigins with
+    | .arr ms, _ :: _ =>
+      let held := match other.map (·.value) with
+        | some (.arr ns) => ns.map jvText
+        | _ => []
+      ms.all fun m => held.contains (jvText m) ||
+        x.memberOrigins.any fun (t, l) => t == jvText m && holdsAt a l
+    | _, _ => x.origins.any (holdsAt a)
   let synthAt (l : Loc) := (b.synthesized.filter (sameReportedLoc ·.loc l)).map (·.value)
   let synthOf (x : Field) := x.synthesizedAt.flatMap synthAt
   /- "A synthesized value of a location is the `value` of an entry of
@@ -448,7 +467,7 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   must declare that it replaced the value." The contract does not apply the list
   to `documentNamespace`. -/
   let inputOnly := fd.filter fun x =>
-    !fe.any x.same && !x.origins.any (holdsAt a) && !keptWithSynthesized x && !replacedByB x && !commentOfLossy x &&
+    !fe.any x.same && !lossOfA x (fe.find? (·.loc == x.loc)) && !keptWithSynthesized x && !replacedByB x && !commentOfLossy x &&
     (x.loc == .document "documentNamespace" || !Spdx2To3.noInformation ⟨x.loc, x.value⟩)
   /- "Each field of `e` must have an equal field in `d`. Otherwise `A` must hold a
   loss at the location of the field, or the field of `e` must differ from the
@@ -456,7 +475,7 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   location in `d`: "for a relationship of `e` with no equal in `d`, `A` must hold a
   loss at a relationship of `d` with the same two ends, in either order." -/
   let resultOnly := fe.filter fun x =>
-    !fd.any x.same && !x.origins.any (holdsAt a) &&
+    !fd.any x.same && !lossOfA x (fd.find? (·.loc == x.loc)) &&
     !synthesizedIn x (fd.find? (·.loc == x.loc)) &&
     !(match x.loc with
       | .relationship r => holdsAtEnds a r
