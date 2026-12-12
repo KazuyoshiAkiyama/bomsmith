@@ -13,15 +13,18 @@ open Bomsmith.Rdf Bomsmith.Model Bomsmith.Mapping Bomsmith.Stage1 Bomsmith.Spdx2
 open Bomsmith.Spdx2To3 (ctorName localName shortTerm)
 open Bomsmith.Spdx2To3.Terms
 
-abbrev HashAcc := Option String × Option String
+structure HashAcc where
+  algorithm : Option String := none
+  value : Option String := none
 
 def hashRules : List (PropRule HashAcc) :=
   [{ predicate := P.algorithm, target := "checksums/algorithm", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do
-       return ((← one c site P.algorithm vs).map (·.text), a.2) },
+       return { a with algorithm := (← one c site P.algorithm vs).map (·.text) } },
    { predicate := P.hashValue, target := "checksums/checksumValue",
      apply := fun c site _ vs a => do
-       return (a.1, (← one c site P.hashValue (← literals c site P.hashValue vs)).map (·.text)) }]
+       let value ← one c site P.hashValue (← literals c site P.hashValue vs)
+       return { a with value := value.map (·.text) } }]
 
 /-- A hash SPDX 2.3 can write, or the loss `unsupported-property`. The value is
 written in lowercase; a value that changes is synthesized. -/
@@ -32,8 +35,8 @@ def hashRule {α : Type} (loc : α → String → Loc) (add : α → Checksum �
       let mut a := a
       for v in vs do
         if c.hasType v [C.hash] then
-          let (alg, value) ← readChild hashRules c site P.verifiedUsing v (none, none)
-          match alg.bind Hash2.ofIri?, value with
+          let read ← readChild hashRules c site P.verifiedUsing v {}
+          match read.algorithm.bind Hash2.ofIri?, read.value with
           | some h, some x =>
             let sum : Checksum := { algorithm := ctorName h, checksumValue := x.toLower }
             if x != x.toLower then
@@ -57,9 +60,9 @@ def pvcRule {α : Type} (set : α → PackageVerificationCode → α) : PropRule
       let mut found : List (Term × PackageVerificationCode) := []
       for v in vs do
         if c.hasType v [C.packageVerificationCode] then
-          let (alg, value) ← readChild pvcChildRules c site P.verifiedUsing v (none, none)
+          let read ← readChild pvcChildRules c site P.verifiedUsing v {}
           let excluded := ((c.node? v).map (·.lits P.packageVerificationCodeExcludedFile)).getD []
-          match alg, value with
+          match read.algorithm, read.value with
           | some a, some x =>
             if a == V.HashAlgorithm.sha1.iri then found := (v, { value := x, excludedFiles := excluded }) :: found
             else propLoss c site P.verifiedUsing v

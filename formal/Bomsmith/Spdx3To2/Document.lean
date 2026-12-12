@@ -59,7 +59,7 @@ def mapHashRule : PropRule Unit :=
     apply := fun c site n vs a => do
       let ext := c.exts.find? (·.maps.contains n.subject)
       for v in vs do
-        let (_, _) ← readChild hashRules c site P.verifiedUsing v ((none, none) : HashAcc)
+        discard <| readChild hashRules c site P.verifiedUsing v ({} : HashAcc)
         unless (checksumOf c.byKey v).isSome && (checksumOf c.byKey v) == ext.bind (·.checksum) do
           propLoss c site P.verifiedUsing v
       return a }
