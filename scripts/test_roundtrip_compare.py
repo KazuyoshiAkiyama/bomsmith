@@ -1177,8 +1177,6 @@ class RelationshipFromSeveralFields(Same):
     files = MemberThatNamesAnUnwrittenSnippet.files
 
     def inputs(self):
-        """Each input, the relationship of the result that the rewrite makes from two fields, the origin at which `A`
-        holds a loss, and the other origin."""
         described = rel("SPDXRef-DOCUMENT", "DESCRIBES", self.p)
         contained = rel(self.p, "CONTAINS", self.f)
         depends, dependency = rel(self.p, "DEPENDS_ON", self.q), rel(self.q, "DEPENDENCY_OF", self.p)
@@ -1194,7 +1192,6 @@ class RelationshipFromSeveralFields(Same):
         ]
 
     def dropped(self, name, d, r, lossy):
-        """The real result without `r` in either form, and the real reports with a loss of `A` at `lossy`."""
         source, result, a, b = real_reports(d, "several-fields-" + name)
         e = json.loads(pathlib.Path(result).read_text())
         reports = dict(a=json.loads(pathlib.Path(a).read_text()), b=json.loads(pathlib.Path(b).read_text()))

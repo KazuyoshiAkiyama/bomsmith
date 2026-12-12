@@ -298,8 +298,7 @@ def elementIris (d : Doc) : List (String × Loc) :=
 
 /-- Section 17: the rule for a loss of `B` at a relationship node "holds for a
 relationship that stands for a member of `documentDescribes` or of `hasFiles` as it
-holds for a written relationship", so the nodes of one member also come from that
-relationship. -/
+holds for a written relationship". -/
 def nodeOrigins (d : Doc) : Std.HashMap String (List Loc) :=
   let add (m : Std.HashMap String (List Loc)) (l : Loc) (ts : List Rdf.Triple) :=
     ts.foldl (fun m t => m.alter t.subject.key fun o => some (l :: o.getD [])) m
@@ -443,10 +442,10 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     | l => !leftOut l
   let fd := (fields d).filter kept
   let fe := (fields e).filter kept
-  /- A loss of `A` at the location of the field. For the rewritten `revieweds`, section
-  17: "A loss of `A` covers a member that the result lacks only when it stands at the
-  field from which the result lacks it. An entry of `revieweds` that the input holds
-  once in `revieweds` and once as an equal annotation is counted twice." -/
+  /- For the rewritten `revieweds`, section 17: "A loss of `A` covers a member that
+  the result lacks only when it stands at the field from which the result lacks it.
+  An entry of `revieweds` that the input holds once in `revieweds` and once as an
+  equal annotation is counted twice." -/
   let lossOfA (x : Field) (other : Option Field) :=
     match x.value, x.memberOrigins with
     | .arr ms, _ :: _ =>
@@ -457,8 +456,7 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
         let places := x.memberOrigins.filter (·.1 == jvText m)
         held.contains (jvText m) || (!places.isEmpty && places.all (holdsAt a ·.2))
     /- Section 19: "A loss of `A` covers a relationship that the rewrite makes from
-    several fields of the input only when `A` holds a loss at each of them." Any other
-    field has one origin, its own location. -/
+    several fields of the input only when `A` holds a loss at each of them." -/
     | _, _ => !x.origins.isEmpty && x.origins.all (holdsAt a)
   let synthAt (l : Loc) := (b.synthesized.filter (sameReportedLoc ·.loc l)).map (·.value)
   let synthOf (x : Field) := x.synthesizedAt.flatMap synthAt
