@@ -337,7 +337,7 @@ Provisional answer. None. Each item is written as a limit in `docs/conversion-ru
 
 ## B31. Wrong results that the round-trip comparison still accepts
 
-Problem. The comparison of checks R7 and R8 (`docs/p1/e4-contract.md` section 4) accepts a difference at a location when report `A` holds a loss at that location. A loss of `A` names a field or the two ends of a relationship. It does not name one member of the field. The final review narrowed three such rules (section 16 of the contract). Three pairs written by hand still give `undeclared=0`. Each was reproduced with `oracle compare-docs` in the mode `r8` after the fix of section 16.
+Problem. The comparison of checks R7 and R8 (`docs/p1/e4-contract.md` section 4) accepts a difference at a location when report `A` holds a loss at that location. A loss of `A` names a field or the two ends of a relationship. It does not name one member of the field. The final review narrowed three such rules (section 16 of the contract), and the review of the fixes narrowed five more (sections 17 and 19). Three pairs written by hand still give `undeclared=0`. Each was reproduced with `oracle compare-docs` in the mode `r8` after the fix of section 16, and again after the fixes of section 19.
 
 | Pair | Why the comparison accepts it |
 | --- | --- |
@@ -356,3 +356,19 @@ Possible answers.
 - (c) The cases stay limits of checks R7 and R8.
 
 Provisional answer. None. E4 did not change the comparison for these pairs. Waiting for the user's decision.
+
+## B32. Rules of E4 that no check enforces
+
+Problem. An audit of the prose that E4 wrote for agents and reviewers asked of each rule whether a check fails when the rule is broken. Section 18 of `docs/p1/e4-contract.md` records the five rules of the contract that got a check. Four kinds of rule still have none.
+
+- The paths that E4 must not change: `docs/mapping/`, `spec-sources/`, `docs/spec.md`, `LICENSE`, `NOTICE`, `THIRD-PARTY.md`, `scripts/build_pages.py`, and the Lean files of P0, E1, and E3. At the end of E4, `git diff 22c1fb1..HEAD` over these paths shows only the two new proof files of E4, and that comparison was run by hand.
+- The planted failures of R4 and R15 (section 3 of the contract) were run once and are not kept as tests.
+- The list of the 5 regression inputs in section 2 of the contract is a copy of the list in `scripts/check_back.sh`. The check counts 15 inputs and does not compare the names.
+- The section "Commands" of `CLAUDE.md` names neither `scripts/check_approved_statements.py` nor `scripts/check_back.sh`, and CI runs both.
+
+Possible answers.
+
+- (a) A check in CI for the fenced paths of a work item, and tests for the two planted failures.
+- (b) The rules stay prose, and a reviewer reads the diff.
+
+Provisional answer. None. E4 added no check for these and did not edit `CLAUDE.md`. Waiting for the user's decision.

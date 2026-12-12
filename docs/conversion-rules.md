@@ -1280,6 +1280,8 @@ When the report back holds `unsupported-element` at an element and the result do
 9. Of two external references of a package that differ only in that one has a comment, only the one with the comment comes back.
 10. A range pointer with no `reference` comes back with the `reference` that names the file of `snippetFromFile`.
 
+Rewrites 1 to 3 can give one relationship for two fields of the input, such as a member of `documentDescribes` beside the `DESCRIBES` relationship from the document. A loss of the conversion to SPDX 3 covers that relationship only when the report holds a loss at each of the two fields.
+
 The approved statement `norm23_losses` requires a loss at each field of these rewrites. `docs/open-questions.md` B28 records the difference for review. B29 lists round trips that checks R7 and R8 do not cover. B31 lists three wrong results that the comparison of R7 and R8 still accepts, because a loss names a field and not one member of it.
 
 ### Limits
