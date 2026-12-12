@@ -84,7 +84,7 @@ def skipSnippet (c : Ctx) (n : Node) : M Unit := do
       for q in [P.beginIntegerRange, P.endIntegerRange] do
         let _ ← numbers c ((Site.of n).under p v) q (((c.node? v).map (·.sorted q)).getD [])
   unless (n.first? P.snippetFromFile).any fun f => c.written.get? f == some .file do
-    lose .unsupportedElement n.subject "no software_snippetFromFile"
-  if (rangesOf c.byKey n).isEmpty then lose .unsupportedElement n.subject "no software_byteRange"
+    loseNode n.subject "no software_snippetFromFile"
+  if (rangesOf c.byKey n).isEmpty then loseNode n.subject "no software_byteRange"
 
 end Bomsmith.Spdx3To2

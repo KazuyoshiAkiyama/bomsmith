@@ -1050,5 +1050,24 @@ class TextValue(LabelFree):
                       [(s["location"]["kind"], s["location"].get("field")) for s in o.report()["synthesized"]])
 
 
+class PartlyWrittenRoot(Case):
+    """Contract section 17: a root gets no `rootElement` loss for a loss of its own only when that
+    loss says that no part of the node is written. A loss about one value of the root does not."""
+
+    def test_relationship_with_one_end_that_no_node_holds(self):
+        doc_iri, p1, q, r = NS + "SPDXRef-DOCUMENT", NS + "SPDXRef-p1", NS + "SPDXRef-q", NS + "SPDXRef-r"
+        rel = element("Relationship", r, **{"from": p1}, relationshipType="dependsOn",
+                      to=[q, "https://nowhere.example/x"])
+        doc = document(NS, p1, r)
+        doc["element"] = [p1, q, r]
+        o = convert("root-partly-written", graph(*base_nodes(), doc, rel, element(
+            "software_Package", q, name="q", software_downloadLocation="NOASSERTION")))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual([(x["spdxElementId"], x["relationshipType"], x["relatedSpdxElement"])
+                          for x in o.doc()["relationships"]], [("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-q")])
+        self.assertEqual(sorted(o.losses()), [("unsupported-element", r, "to https://nowhere.example/x"),
+                                              ("unsupported-property", doc_iri, "rootElement " + r)])
+
+
 if __name__ == "__main__":
     unittest.main()

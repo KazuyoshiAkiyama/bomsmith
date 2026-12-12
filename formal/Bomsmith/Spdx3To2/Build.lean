@@ -43,7 +43,7 @@ def sweep (c : Ctx) : M Unit := do
       let untypedBlank := match n.subject with
         | .bnode _ => n.types.isEmpty
         | _ => false
-      lose .unsupportedElement n.subject (if untypedBlank then c.unit n.subject else n.typeTerms)
+      loseNode n.subject (if untypedBlank then c.unit n.subject else n.typeTerms)
 
 /-- For each blank node that a node with an IRI reaches through blank nodes only: the nearest
 such node, and the properties that lead from it to the blank node. Of two at the same

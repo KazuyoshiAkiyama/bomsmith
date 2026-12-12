@@ -181,7 +181,8 @@ def relRules : List (PropRule Plan) :=
 
 def readRelationship (c : Ctx) (n : Node) : M Plan := do
   let plan := c.plan (RelParts.of n)
-  for (k, d) in plan.losses do lose k n.subject d
+  for (k, d) in plan.losses do
+    if k == .unsupportedElement && plan.written.isEmpty then loseNode n.subject d else lose k n.subject d
   for i in plan.idLosses do lose .elementId n.subject i
   let plan ← readNode relRules c (Site.of n) n plan (unruled := if plan.written.isEmpty then .consumed else .lost)
   if plan.written.isEmpty then visitWhole c n.subject
@@ -203,7 +204,7 @@ Each `to` is one license, or a loss. -/
 def readLicenseRelationship (c : Ctx) (n : Node) : M (List LicCand) := do
   visit n.subject
   let mut out := []
-  if n.sorted P.to |>.isEmpty then lose .unsupportedElement n.subject "no to"
+  if n.sorted P.to |>.isEmpty then loseNode n.subject "no to"
   for t in n.sorted P.to do
     match (c.lic t).str with
     | some s => out := { str := s, rel := n.subject, to := t } :: out

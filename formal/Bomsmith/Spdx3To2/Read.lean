@@ -20,11 +20,18 @@ structure St where
   losses : Array Spdx2.Loss := #[]
   synthesized : Array Synthesized := #[]
   visited : Std.HashSet Term := {}
+  /-- The nodes that a loss declares as not written at all (contract section 17). -/
+  unwritten : Std.HashSet Term := {}
 
 abbrev M := StateM St
 
 def lose (k : LossKind) (subject : Term) (detail : String) : M Unit :=
   modify fun s => { s with losses := s.losses.push (k.at subject detail) }
+
+/-- The loss `unsupported-element` that says that no part of the node is written. -/
+def loseNode (subject : Term) (detail : String) : M Unit := do
+  lose .unsupportedElement subject detail
+  modify fun s => { s with unwritten := s.unwritten.insert subject }
 
 def synthesize (loc : Loc) (value reason : String) : M Unit :=
   modify fun s => { s with synthesized := s.synthesized.push { loc, value, reason } }
