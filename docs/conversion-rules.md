@@ -649,7 +649,7 @@ An element of another document gets a reference of the form `DocumentRef-d:SPDXR
 - A `software_File` that the conversion to SPDX 3 made from `packageFileName` is taken back into its package, as the subsection on packages states.
 - A `software_Snippet` is a snippet when its `software_snippetFromFile` is written here as a file and it has a byte range or a line range with two numbers. Each number must be a literal (row G43 of `docs/ambiguities.md`). Otherwise the snippet is `unsupported-element`, with the detail `no software_snippetFromFile`, `no software_byteRange`, or one loss with each detail (row G33).
 - An element whose subject is a blank node is not written, because it has no IRI to make an identifier from. It is `unsupported-element` (row G37 of `docs/ambiguities.md`).
-- Every other node that no rule reads is `unsupported-element`. The detail is the classes of the node, joined by `,`. Examples are a vulnerability, a build, a VEX relationship, a license node that no written field uses, an agent that no written string names, and a `CreationInfo` that no node uses. When no node with an IRI reaches a blank node that no rule reads, the loss is located at the document node.
+- Every other node that no rule reads is `unsupported-element`. The detail is the classes of the node, joined by `,`. A blank node with no class has its short text of the subsection on the report as the detail. Examples are a vulnerability, a build, a VEX relationship, a license node that no written field uses, an agent that no written string names, and a `CreationInfo` that no node uses. When no node with an IRI reaches a blank node that no rule reads, the loss is located at the document node.
 
 A property with no row in the table of its node is `unsupported-property`, once for each value. The same holds for a value that the row does not accept. The subsections below name those values. A field that holds one value takes the first value in text order, and each other value is `unsupported-property`.
 
@@ -1183,7 +1183,7 @@ The report is a JSON object with two lists. This example comes from the conversi
 }
 ```
 
-A loss is located at a node of the input, by its IRI. A loss about a value of a blank node is located at the node with an IRI that owns the blank node. Its detail starts with the properties that lead to the blank node, each followed by `/`, as in `import/locationHint`. A loss about a blank node that no node with an IRI reaches is located at the document node.
+A loss is located at a node of the input, by its IRI. A loss about a value of a blank node is located at the nearest node with an IRI that reaches the blank node through blank nodes. Of two such nodes at the same distance, the loss is at the one with the smaller IRI (row G38 of `docs/ambiguities.md`). Its detail starts with the properties that lead to the blank node, each followed by `/`, as in `import/locationHint`. A loss about a blank node that no node with an IRI reaches is located at the document node.
 
 The detail of `unsupported-property` is the term of the property, a space, and the value. A literal is its text, and an IRI is itself. A blank node is a short text, and never its label.
 
@@ -1198,6 +1198,7 @@ The detail of `unsupported-property` is the term of the property, a space, and t
 | `DictionaryEntry` | `<key> <value>` |
 | `PositiveIntegerRange` | `<beginIntegerRange>-<endIntegerRange>` |
 | `CreationInfo` | `<created>`, followed by each IRI of `createdBy` and `createdUsing` in text order, each after a space |
+| A node with no class | The values of its properties in text order, joined by a space |
 | Any other node | Its classes, joined by `,` |
 
 An algorithm or a type is its local name, such as `sha1` or `cpe23`. The detail of the other patterns is the one that the subsections above name.
@@ -1221,7 +1222,7 @@ Both lists are sorted by the compact JSON text of their entries, and no entry oc
 
 ### What a round trip changes
 
-A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document again, with four kinds of exception: the fields with a loss in either report, the fields of section 9, the values in the `synthesized` list of the report back, and the ten rewrites below. In each rewrite, the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion back returns one of the two. Section 4 of `docs/p1/e4-contract.md` lists the rewrites as equivalences. Checks R7 and R8 compare the two documents after the rewrites.
+A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document again, with four kinds of exception: the fields with a loss in either report, the fields of section 9, the values in the `synthesized` list of the report back, and the ten rewrites below. In each rewrite, the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion back returns one of the two. Section 4 of `docs/p1/e4-contract.md` lists the rewrites as equivalences. Checks R7 and R8 compare the two documents after the rewrites. For a relationship, a loss in the first report at a relationship with the same two ends, in either order, counts as its loss. So a relationship with no comment can come back with the comment of another relationship at the same ends, as section 15 of `docs/p1/e4-contract.md` states.
 
 1. A member of `documentDescribes` comes back as a member and also as a `DESCRIBES` relationship from the document. A `DESCRIBES` relationship from the document comes back the same way.
 2. A member of the `hasFiles` of a package comes back as a `CONTAINS` relationship from the package.
@@ -1246,4 +1247,4 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 - A document whose IRI is `#SPDXRef-DOCUMENT` has the base `#` and an empty namespace. The guard then writes the namespace `https://spdx.org/spdxdocs/bomsmith-document`, and the report lists it in `synthesized`. Each element whose IRI does not start with `#` gets a made identifier. The rule for the namespace is D2 of the P0 projection, and B30 of `docs/open-questions.md` records the case.
 - Two blank nodes with equal content and equal owners get labels that differ by a counter in input order. Check R14 and the tests of `scripts/test_convert_back.py` found no output that depends on the counter. No proof says that none exists (row G41 of `docs/ambiguities.md`, and B30 of `docs/open-questions.md`).
 - The `name` of the root Sbom has no loss when it equals the first `name` of the document node, also when that name is `""` or `NOASSERTION` and the output does not hold it. Only the document node declares the value.
-- Two values change their spelling with no entry in `synthesized`, because section 4 of `docs/p1/e4-contract.md` treats both spellings as one value. A `licenseListVersion` `a.b.0` is written `a.b`, and the conversion appends ` ()` to the string of a `Person` or an `Organization` as the subsection on agents states.
+- A `licenseListVersion` `a.b.0` is written `a.b` with no entry in `synthesized`, because section 4 of `docs/p1/e4-contract.md` treats both spellings as one value.
