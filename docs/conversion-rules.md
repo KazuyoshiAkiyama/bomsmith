@@ -512,7 +512,7 @@ This section states what bomsmith writes when it converts an SPDX 3.0.1 JSON-LD 
 
 The conversion follows two rules for every value.
 
-- A value of the input that is not in the output has a loss in the report, at the node that holds the value.
+- A value of the input that is not in the output has a loss in the report, at the node that holds the value. The subsection on the report gives the node for a value of a blank node.
 - A value of the output that is not a copy of a value of the input has an entry in the `synthesized` list of the report.
 
 The subsection on limits names the known exceptions to these rules.
@@ -575,7 +575,7 @@ The fields of the document have these values.
 - `SPDXID` is `SPDXRef-DOCUMENT`. The report lists it in `synthesized`, unless the IRI of the document node is the base followed by `SPDXRef-DOCUMENT`.
 - `documentNamespace` is the base without a final `#`. When the base does not come from the document IRI, the report lists `documentNamespace` in `synthesized`.
 - `name` is the `name` of the document node. A `name` that is `""` or `NOASSERTION` is `unsupported-property`, with the detail `name <value>`, and the document is then read as one with no name (row G40 of `docs/ambiguities.md`).
-- Without a name, `name` is the `name` of the first root of the document in text order, and without that, the last path segment of `documentNamespace`. A root name or a segment that is `""` or `NOASSERTION` gives no value. The report lists both of these values in `synthesized`. When neither gives a value, the guard writes `document`.
+- Without a name, `name` is the `name` of the first root of the document in text order, and without that, the last path segment of `documentNamespace`. The report lists either value in `synthesized`. A root name or a segment that is `""` or `NOASSERTION` gives no value. When neither gives a value, the guard writes `document`.
 - `comment` is the `comment` of the document node.
 - `creationInfo/created` is the `created` of the `CreationInfo` of the document node. Of two `CreationInfo` nodes, the conversion reads the first in text order. The other is `unsupported-property` at the document node, as any other `creationInfo` of an element is. Without such a `created`, it is the first `created` in text order among all `CreationInfo` nodes of the input, and the report lists it in `synthesized`. When no `CreationInfo` has a `created`, the guard writes `1970-01-01T00:00:00Z`.
 - `creationInfo/creators` holds the string of each agent in `createdBy` and `createdUsing`, by the rules of the subsection on agents. An agent that has no string is `unsupported-property` at the document node, with the detail `createdBy <IRI>` or `createdUsing <IRI>`. When no creator has a string, the guard writes `Tool: bomsmith-0.0.1`.
@@ -588,7 +588,7 @@ The fields of the document have these values.
 - `hasExtractedLicensingInfos` holds one entry for each `expandedlicensing_CustomLicense` with an IRI, whether a field uses it or not.
 - `revieweds` is never written. An annotation of type `review` is written as an annotation of type `REVIEW`.
 
-The `software_Sbom` that comes first in text order among the members of the `rootElement` of the document node is part of the document. A relationship end or an annotation subject that names this Sbom is written `SPDXRef-DOCUMENT`. Its `name` is `unsupported-property` unless it equals the `name` of the document node. Every property with no row in its table, such as `software_sbomType`, is `unsupported-property`. Every other collection is `unsupported-element`.
+The `software_Sbom` that comes first in text order among the members of the `rootElement` of the document node is part of the document. A relationship end or an annotation subject that names this Sbom is written `SPDXRef-DOCUMENT`. Its `name` is `unsupported-property` unless it equals the first `name` of the document node in text order. Every property with no row in its table, such as `software_sbomType`, is `unsupported-property`. Every other collection is `unsupported-element`.
 
 #### SpdxDocument
 
@@ -648,7 +648,7 @@ An element of another document gets a reference of the form `DocumentRef-d:SPDXR
 - A `software_File` with no such hash is a package, because SPDX 2.3 requires a checksum on a file (clause 8.4). The loss is `unsupported-element` with the detail `written as a package`. The `primaryPackagePurpose` of the package is `FILE`, or `OTHER` when the `software_fileKind` is `directory`, and the report lists it in `synthesized`.
 - A `software_File` that the conversion to SPDX 3 made from `packageFileName` is taken back into its package, as the subsection on packages states.
 - A `software_Snippet` is a snippet when its `software_snippetFromFile` is written here as a file and it has a byte range or a line range with two numbers. Each number must be a literal (row G43 of `docs/ambiguities.md`). Otherwise the snippet is `unsupported-element`, with the detail `no software_snippetFromFile`, `no software_byteRange`, or one loss with each detail (row G33).
-- An element whose subject is a blank node is not written, because its identifier would depend on the label of the node. It is `unsupported-element`.
+- An element whose subject is a blank node is not written, because it has no IRI to make an identifier from. It is `unsupported-element` (row G37 of `docs/ambiguities.md`).
 - Every other node that no rule reads is `unsupported-element`. The detail is the classes of the node, joined by `,`. Examples are a vulnerability, a build, a VEX relationship, a license node that no written field uses, an agent that no written string names, and a `CreationInfo` that no node uses. When no node with an IRI reaches a blank node that no rule reads, the loss is located at the document node.
 
 A property with no row in the table of its node is `unsupported-property`, once for each value. The same holds for a value that the row does not accept. The subsections below name those values. A field that holds one value takes the first value in text order, and each other value is `unsupported-property`.
@@ -1245,4 +1245,5 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 - `Spdx2.context` of the P0 projection makes up a namespace from a hash that depends on the labels of blank nodes. The conversion does not use that value.
 - A document whose IRI is `#SPDXRef-DOCUMENT` has the base `#` and an empty namespace. The guard then writes the namespace `https://spdx.org/spdxdocs/bomsmith-document`, and the report lists it in `synthesized`. Each element whose IRI does not start with `#` gets a made identifier. The rule for the namespace is D2 of the P0 projection, and B30 of `docs/open-questions.md` records the case.
 - Two blank nodes with equal content and equal owners get labels that differ by a counter in input order. Check R14 and the tests of `scripts/test_convert_back.py` found no output that depends on the counter. No proof says that none exists (row G41 of `docs/ambiguities.md`, and B30 of `docs/open-questions.md`).
+- The `name` of the root Sbom has no loss when it equals the first `name` of the document node, also when that name is `""` or `NOASSERTION` and the output does not hold it. Only the document node declares the value.
 - Two values change their spelling with no entry in `synthesized`, because section 4 of `docs/p1/e4-contract.md` treats both spellings as one value. A `licenseListVersion` `a.b.0` is written `a.b`, and the conversion appends ` ()` to the string of a `Person` or an `Organization` as the subsection on agents states.
