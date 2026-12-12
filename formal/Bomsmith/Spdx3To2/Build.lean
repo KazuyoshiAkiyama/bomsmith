@@ -121,15 +121,19 @@ def earliestCreated (c : Ctx) : Option String :=
   (sortedStrings (c.nodes.flatMap fun n =>
     if isA n [C.creationInfo] then n.lits P.created else [])).head?
 
-/-- D9. A member that no `describes` relationship from the document names is synthesized. -/
-def describesOf (c : Ctx) (rels : List Relationship) : M (List String) := do
-  let rooted := sortedStrings (c.roots.filterMap c.describable)
-  let named : Std.HashSet String := rels.foldl (init := {}) fun s r =>
+/-- The elements that a written relationship says the document describes. -/
+def describedBy (rels : List Relationship) : Std.HashSet String :=
+  rels.foldl (init := {}) fun s r =>
     if r.relationshipType == "DESCRIBES" && r.spdxElementId == documentId then
       s.insert r.relatedSpdxElement
     else if r.relationshipType == "DESCRIBED_BY" && r.relatedSpdxElement == documentId then
       s.insert r.spdxElementId
     else s
+
+/-- D9. A member that no `describes` relationship from the document names is synthesized. -/
+def describesOf (c : Ctx) (rels : List Relationship) : M (List String) := do
+  let rooted := sortedStrings (c.roots.filterMap c.describable)
+  let named := describedBy rels
   let members ←
     if rooted.isEmpty then
       let contained : Std.HashSet String := rels.foldl (init := {}) fun s r =>
@@ -282,6 +286,8 @@ def buildM (c : Ctx) : M Doc := do
   for (_, agent, _) in ci.creators do readAgent c agent
   let name ← documentName c acc
   if let some n := c.rootSbom?.bind c.node? then discard <| readOnce sbomRules c n name
+  for n in c.docNode?.toList ++ (c.rootSbom?.bind c.node?).toList do
+    rootLosses c (describedBy rels) n
   let created ← match ci.created with
     | some t => pure (some t)
     | none =>

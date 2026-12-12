@@ -825,6 +825,17 @@ class UnwrittenRoot(Case):
         self.assertEqual(sorted(o.losses()), [("unsupported-property", sbom, "element " + NS + "SPDXRef-ghost2"),
                                               ("unsupported-property", sbom, "rootElement " + self.GHOST)])
 
+    def test_root_that_a_describes_relationship_writes(self):
+        none = "https://spdx.org/rdf/3.0.1/terms/Core/NoneElement"
+        doc_iri, p1 = NS + "SPDXRef-DOCUMENT", NS + "SPDXRef-p1"
+        rel = element("Relationship", NS + "SPDXRef-r", **{"from": doc_iri}, relationshipType="describes", to=[none])
+        for name, nodes, want in [("written", [rel], []),
+                                  ("not-written", [], [("unsupported-property", doc_iri, "rootElement " + none)])]:
+            with self.subTest(relationship=name):
+                o = convert(f"root-none-{name}", graph(*base_nodes(), *nodes, document(NS, p1, none)))
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual([l for l in o.losses() if l[2].startswith("rootElement")], want)
+
 
 class DanglingMember(Case):
     """Contract section 16 and section 7 of the spec: a blank node that no node holds, as a

@@ -100,17 +100,20 @@ def Ctx.describable (c : Ctx) (r : Term) : Option String :=
   | some s => if s == documentId || keyword s then none else some s
   | none => none
 
-/-- A member of `rootElement` that the output does not hold is a loss (contract section 16).
-The output holds the document, the root Sbom, and each root that `documentDescribes` can name.
-A blank node that a node holds keeps the loss that the sweep gives it. -/
+/-- `rootElement` is read by `rootLosses`, which needs the written relationships. -/
 def rootRule {α : Type} : PropRule α :=
-  { predicate := P.rootElement, target := "documentDescribes", losses := [.unsupportedProperty],
-    apply := fun c site _ vs a => do
-      for v in vs do
-        match v with
-        | .bnode _ => unless (c.node? v).isSome do propLoss c site P.rootElement v
-        | _ => unless c.isDocument v || (c.describable v).isSome do propLoss c site P.rootElement v
-      return a }
+  { consumed P.rootElement "documentDescribes" with losses := [.unsupportedProperty] }
+
+/-- A member of `rootElement` of `n` that the output does not hold is a loss (contract section
+16). The output holds the document, the root Sbom, each root that `documentDescribes` can name, and
+each end of a written `describes` relationship of the document (`described`), such as `NONE`. A
+blank node that a node holds keeps the loss that the sweep gives it. -/
+def rootLosses (c : Ctx) (described : Std.HashSet String) (n : Node) : M Unit := do
+  for v in n.sorted P.rootElement do
+    let held := match v with
+      | .bnode _ => (c.node? v).isSome
+      | _ => c.isDocument v || (c.describable v).isSome || (c.endOf v).text.any described.contains
+    unless held do propLoss c (Site.of n) P.rootElement v
 
 /-- A member of `element` that no node of the input holds and that is not an element of another
 document is a loss (contract section 16). -/
