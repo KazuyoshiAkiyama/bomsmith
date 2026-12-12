@@ -655,11 +655,30 @@ An element of another document gets a reference of the form `DocumentRef-d:SPDXR
 - A `software_File` is a file when it has a `Hash` that SPDX 2.3 can write. The algorithm of such a hash is in the hash table of section 3.
 - A `software_File` with no such hash is a package, because SPDX 2.3 requires a checksum on a file (clause 8.4). The loss is `unsupported-element` with the detail `written as a package`. The `primaryPackagePurpose` of the package is `FILE`, or `OTHER` when the `software_fileKind` is `directory`, and the report lists it in `synthesized`.
 - A `software_File` that the conversion to SPDX 3 made from `packageFileName` is taken back into its package, as the subsection on packages states.
-- A `software_Snippet` is a snippet when its `software_snippetFromFile` is written here as a file and it has a byte range or a line range with two numbers. Otherwise the snippet is `unsupported-element`, with the detail `no software_snippetFromFile`, `no software_byteRange`, or one loss with each detail (row G33 of `docs/ambiguities.md`). A number is a literal of one or more ASCII digits, such as `0` or `007`. The literals `+5`, `1_0`, and `-1` are not numbers (row G43).
+- A `software_Snippet` is a snippet when its `software_snippetFromFile` is written here as a file and it has a byte range or a line range with two numbers. A range is a node of the class `PositiveIntegerRange`. Otherwise the snippet is `unsupported-element`, with the detail `no software_snippetFromFile`, `no software_byteRange`, or one loss with each detail (row G33 of `docs/ambiguities.md`). A number is a literal of one or more ASCII digits, such as `0` or `007`. The literals `+5`, `1_0`, and `-1` are not numbers (row G43).
 - An element whose subject is a blank node is not written, because it has no IRI to make an identifier from. It is `unsupported-element` (row G37 of `docs/ambiguities.md`).
 - Every other node that no rule reads is `unsupported-element`. The detail is the classes of the node, joined by `,`. A blank node with no class has its short text of the subsection on the report as the detail. Examples are a vulnerability, a build, a VEX relationship, a license node that no written field uses, an agent that no written string names, and a `CreationInfo` that no node uses. When no node with an IRI reaches a blank node that no rule reads, the loss is located at the document node.
 
 A property with no row in the table of its node is `unsupported-property`, once for each value. The same holds for a value that the row does not accept. The subsections below name those values. A field that holds one value takes the first value in text order, and each other value is `unsupported-property`.
+
+A property that takes a child node reads a value only when the value is a node of the class of the child (row G48 of `docs/ambiguities.md`).
+
+| Property | Class of the child |
+| --- | --- |
+| `creationInfo` | `CreationInfo` |
+| `verifiedUsing` | `Hash`, and `PackageVerificationCode` for the code of a package |
+| `externalIdentifier` | `ExternalIdentifier` |
+| `software_contentIdentifier` | `software_ContentIdentifier` |
+| `externalRef` | `ExternalRef` |
+| `namespaceMap` | `NamespaceMap` |
+| `import` | `ExternalMap` |
+| `simplelicensing_customIdToUri` | `DictionaryEntry` |
+| `software_byteRange`, `software_lineRange` | `PositiveIntegerRange` |
+
+- Any other value is `unsupported-property` at the node that holds the property. A node with no type is such a value. The detail is the property and the value, by the subsection on the report, such as `externalRef cpe23 x` for a blank `ExternalIdentifier` of the type `cpe23` and the identifier `x`, or `creationInfo <IRI>` for a `Person`.
+- The node of the value is not read as a child, and it keeps its own rule and its own losses. A blank node is then a node that no rule reads, such as the `ExternalIdentifier` above, which is `unsupported-element` with the detail `externalRef/ExternalIdentifier`. A node with an IRI follows the rule of its class, so the `Person` above is `unsupported-element` when no written string names it.
+- A node with no type in `externalIdentifier`, `externalRef`, `software_contentIdentifier`, `import`, `namespaceMap`, or a range of a snippet is not written. Before commit `b728c96`, the conversion read such a node as a child and wrote it.
+- A snippet that is not written declares no such loss for a range. The subsection on snippets gives the rule.
 
 Each table below gives the SPDX 2.3 field of each property of one kind of node. The `Losses` column names a loss pattern, without the prefix `spdx3-to-spdx2/`, that the row declares for a value it does not take. The column is not a complete list, and the prose beside the table gives the full rule. A row with an empty cell still gives `unsupported-property` for each value after the first of a field that holds one value, and for a value that is not a literal where the field takes text.
 
@@ -842,6 +861,7 @@ A snippet has these fields.
 
 - `snippetFromFile` is the `SPDXID` of the file of `software_snippetFromFile`.
 - `ranges` holds one range for each `software_byteRange`, then one range for each `software_lineRange`. Two ranges of one kind are in the text order of their blank nodes, which is not the order of their numbers. For example, a byte range from 10 to 30 comes before a byte range from 9 to 20. Both pointers of a range hold `reference`, the `SPDXID` of the file. A byte range gives `offset` values, and a line range gives `lineNumber` values. A range without two numbers is `unsupported-property`, with the detail `<property> <begin>-<end>`. A value of `beginIntegerRange` or `endIntegerRange` that is not a number is also `unsupported-property`, with the detail `<property>/<number property> <value>`, such as `software_byteRange/beginIntegerRange +5` or `software_byteRange/beginIntegerRange https://ex.org/5`. The conversion declares this loss also when the snippet is not written.
+- A value of `software_byteRange` or `software_lineRange` that is not a `PositiveIntegerRange` node, such as a node with no type, is not a range. In a written snippet it is `unsupported-property` by the rule for a child node in the subsection on which nodes are written. A snippet that is not written declares no loss for it. When the snippet has no other range, its loss `no software_byteRange` stands for it.
 - `name`, `copyrightText`, `comment`, and `attributionTexts` follow the text rules of a package. A `name` that is `""` is written as it is, because invariant I7 of `docs/mapping/spdx2-spdx3.md` requires no name of a snippet.
 - `licenseConcluded` and `licenseInfoInSnippets` come from license relationships, as the subsection on licenses states.
 
