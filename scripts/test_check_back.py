@@ -232,39 +232,39 @@ class Markers(Case):
     def test_marker_in_output(self):
         self.assertEqual(
             self.run_markers([CI, package()], output()),
-            (0, ["markers=2\tin-output=2\tdeclared=0\tmissing=0"]),
+            (0, ["markers=2\tin-output=2\tdeclared=0\tmissing=0\tunmarked=0"]),
         )
 
     def test_marker_missing(self):
         code, out = self.run_markers([CI, package()], output(name="other"))
         self.assertEqual(code, 1)
         self.assertIn(f"missing\tmk001-name\t{PKG}\tname", out)
-        self.assertIn("markers=2\tin-output=1\tdeclared=0\tmissing=1", out)
+        self.assertIn("markers=2\tin-output=1\tdeclared=0\tmissing=1\tunmarked=0", out)
 
     def test_marker_declared_by_the_marker_in_the_detail(self):
         self.assertEqual(
             self.run_markers([CI, package()], output(name="other"), [loss(PKG, detail="dropped mk001-name")]),
-            (0, ["markers=2\tin-output=1\tdeclared=1\tmissing=0"]),
+            (0, ["markers=2\tin-output=1\tdeclared=1\tmissing=0\tunmarked=0"]),
         )
 
     def test_marker_declared_by_the_property_name_in_the_detail(self):
         self.assertEqual(
             self.run_markers([CI, package()], output(name="other"), [loss(PKG, detail="name is not written")]),
-            (0, ["markers=2\tin-output=1\tdeclared=1\tmissing=0"]),
+            (0, ["markers=2\tin-output=1\tdeclared=1\tmissing=0\tunmarked=0"]),
         )
 
     def test_marker_declared_by_a_loss_of_the_node(self):
         for pattern in ("spdx3-to-spdx2/unsupported-element", "spdx3-to-spdx2/relationship-type"):
             self.assertEqual(
                 self.run_markers([CI, package()], output(name="other"), [loss(PKG, pattern=pattern)]),
-                (0, ["markers=2\tin-output=1\tdeclared=1\tmissing=0"]),
+                (0, ["markers=2\tin-output=1\tdeclared=1\tmissing=0\tunmarked=0"]),
             )
 
     def test_loss_about_another_property_does_not_declare(self):
         code, out = self.run_markers([CI, package()], output(name="other"), [loss(PKG, detail="summary is not written")])
         self.assertEqual(code, 1)
         self.assertIn(f"missing\tmk001-name\t{PKG}\tname", out)
-        self.assertIn("markers=2\tin-output=1\tdeclared=0\tmissing=1", out)
+        self.assertIn("markers=2\tin-output=1\tdeclared=0\tmissing=1\tunmarked=0", out)
 
     def test_property_name_must_be_the_first_word(self):
         code, _ = self.run_markers([CI, package()], output(name="other"), [loss(PKG, detail="the name is lost")])
@@ -286,11 +286,19 @@ class Markers(Case):
         self.assertEqual(code, 1)
         self.assertIn(f"missing\t2.5.1\t{PKG}\tsoftware_packageVersion", out)
 
-    def test_literal_given_twice_is_no_marker(self):
+    def test_literal_given_twice_is_unmarked(self):
         node = package(software_packageVersion="2.5.1", summary="2.5.1")
         self.assertEqual(
             self.run_markers([CI, node], output()),
-            (0, ["markers=2\tin-output=2\tdeclared=0\tmissing=0"]),
+            (1, ["unmarked\t2.5.1\tsoftware_packageVersion,summary", "markers=2\tin-output=2\tdeclared=0\tmissing=0\tunmarked=1"]),
+        )
+
+    def test_unmarked_value_of_the_allowlist(self):
+        value = "0707070707070707070707070707070707070707"
+        node = package(software_packageVersion=value, summary=value)
+        self.assertEqual(
+            self.run_markers([CI, node], output()),
+            (0, ["markers=2\tin-output=2\tdeclared=0\tmissing=0\tunmarked=1"]),
         )
 
     def test_exempt_literals(self):
@@ -298,7 +306,7 @@ class Markers(Case):
         node = {"type": "SpdxDocument", "spdxId": NS + "doc", "creationInfo": "_:ci", "name": "mk001-name",
                 "namespaceMap": [{"type": "NamespaceMap", "prefix": "DocumentRef-x", "namespace": NS + "x#"}]}
         code, out = self.run_markers([spec, node], output(c="mk002-ci", p="DocumentRef-x"))
-        self.assertEqual((code, out), (0, ["markers=4\tin-output=4\tdeclared=0\tmissing=0"]))
+        self.assertEqual((code, out), (0, ["markers=4\tin-output=4\tdeclared=0\tmissing=0\tunmarked=0"]))
 
     def blank_node_property(self):
         return package(externalIdentifier=[{"type": "ExternalIdentifier", "externalIdentifierType": "cve", "identifier": "mk003-id"}])
@@ -311,7 +319,7 @@ class Markers(Case):
     def test_marker_of_a_blank_node_whose_owner_has_a_loss(self):
         self.assertEqual(
             self.run_markers([CI, self.blank_node_property()], output(), [loss(PKG, detail="identifier dropped")]),
-            (0, ["markers=3\tin-output=2\tdeclared=1\tmissing=0"]),
+            (0, ["markers=3\tin-output=2\tdeclared=1\tmissing=0\tunmarked=0"]),
         )
 
     def test_marker_of_a_blank_node_below_a_blank_node(self):

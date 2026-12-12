@@ -17,7 +17,9 @@ prints it as `extra member` or `missing member`.
 
 markers (R12 of docs/p1/e4-contract.md): a marker is the value of a literal property of the input,
 either a string that starts with `mk` and three digits, or any other literal that the input gives
-exactly once and that EXEMPT does not name. The mode fails when one marker is a part of another.
+exactly once and that EXEMPT does not name. Any other literal that EXEMPT does not name is unmarked,
+and the mode fails on an unmarked value that UNMARKED does not name. It prints `unmarked=N`, the count
+of unmarked values. The mode fails when one marker is a part of another.
 Each marker must be a substring of the text of the output, or the report must hold a loss at the node
 of the property that declares the property. The node of a property of a blank node is each node with
 an IRI that reaches the blank node through blank nodes only. A loss declares the property when its
@@ -146,7 +148,12 @@ EXEMPT = {
     ("NamespaceMap", "namespace"): "it comes back as the DocumentRef- name and the spdxDocument of its namespace",
     "externalSpdxId": "it comes back as the DocumentRef- name and the spdxDocument of its namespace",
 }
-WHOLE_NODE_LOSSES = ("unsupported-element", "relationship-type")
+UNMARKED = {
+    "0707070707070707070707070707070707070707": "the SHA-1 of the document that two ExternalMap nodes of"
+    " tests/convert/rich.spdx3.json name; SPDX 2.3 writes that document once with one checksum, so the two"
+    " values must be equal, and a hex value cannot hold a marker",
+}
+WHOLE_NODE_LOSSES =("unsupported-element", "relationship-type")
 NOT_LITERAL_KEYS = ("type", "@type", "@id", "spdxId")
 
 
@@ -247,7 +254,13 @@ def check_markers(input_path, output_path, report_path):
         if not lit.exempt:
             counts[lit.text] = counts.get(lit.text, 0) + 1
     markers = sorted(t for t, n in counts.items() if n == 1 or MARKER.match(t))
+    unmarked = sorted(set(counts) - set(markers))
     problems = 0
+    for text in unmarked:
+        if text not in UNMARKED:
+            keys = sorted({lit.key for lit in literals if lit.text == text and not lit.exempt})
+            print(f"unmarked\t{text}\t{','.join(keys)}")
+            problems += 1
     for a in markers:
         for b in markers:
             if a != b and a in b:
@@ -270,7 +283,7 @@ def check_markers(input_path, output_path, report_path):
         missing += 1
         for nodes, key in undeclared:
             print(f"missing\t{marker}\t{','.join(sorted(nodes)) or '(no node)'}\t{key}")
-    print(f"markers={len(markers)}\tin-output={in_output}\tdeclared={declared}\tmissing={missing}")
+    print(f"markers={len(markers)}\tin-output={in_output}\tdeclared={declared}\tmissing={missing}\tunmarked={len(unmarked)}")
     return problems + missing
 
 
