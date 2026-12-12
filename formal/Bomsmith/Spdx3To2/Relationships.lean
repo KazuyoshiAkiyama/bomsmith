@@ -183,7 +183,7 @@ def readRelationship (c : Ctx) (n : Node) : M Plan := do
   let plan := c.plan (RelParts.of n)
   for (k, d) in plan.losses do lose k n.subject d
   for i in plan.idLosses do lose .elementId n.subject i
-  let plan ← readNode relRules c (Site.of n) n plan (all := plan.written.isEmpty)
+  let plan ← readNode relRules c (Site.of n) n plan (unruled := if plan.written.isEmpty then .consumed else .lost)
   if plan.written.isEmpty then visitWhole c n.subject
   return plan
 

@@ -106,17 +106,22 @@ structure RuleInfo where
 def PropRule.info {α : Type} (r : PropRule α) : RuleInfo :=
   { predicate := r.predicate, target := r.target, losses := r.losses }
 
+inductive Unruled where
+  | lost
+  | consumed
+  deriving DecidableEq
+
 /-- Apply every rule whose property the node has. Each value of a property with
-no rule is `unsupported-property`, unless `all` says the node is consumed
-whole. -/
+no rule is `unsupported-property`, unless `unruled` is `consumed`, which says the node is
+consumed whole. -/
 def readNode {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (n : Node) (init : α)
-    (all : Bool := false) : M α := do
+    (unruled : Unruled := .lost) : M α := do
   visit n.subject
   let mut a := init
   for r in rules do
     let vs := n.sorted r.predicate
     unless vs.isEmpty do a ← r.apply c site n vs a
-  unless all do
+  if unruled == .lost then
     for (p, o) in n.props do
       unless p == rdfType || rules.any (·.predicate == p) do propLoss c site p o
   return a
