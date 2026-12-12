@@ -26,12 +26,13 @@ def dataLicenseRule : PropRule DocAcc :=
         else propLoss c site P.dataLicense v
       return a }
 
-/-- A field that holds one literal: the first in text order is read, and each other value is a
-loss (contract section 17). -/
+/-- A field that holds one literal: `Node.firstLit?` is read, and each other value is a loss
+(contract section 17). -/
 def oneLiteral {α : Type} (p target : String) : PropRule α :=
   { predicate := p, target, losses := [.unsupportedProperty],
-    apply := fun c site _ vs a => do
-      let _ ← one c site p (← literals c site p vs)
+    apply := fun c site n vs a => do
+      for v in ← literals c site p vs do
+        unless some v == n.firstLit? p do propLoss c site p v
       return a }
 
 def namespaceEntryRules : List (PropRule Unit) :=

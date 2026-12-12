@@ -103,7 +103,9 @@ def first? (n : Node) (p : String) : Option Term := (n.sorted p).head?
 def text? (n : Node) (p : String) : Option String := (n.first? p).map (·.text)
 
 /-- The smallest literal value of a property. -/
-def lit? (n : Node) (p : String) : Option String := (n.sorted p).findSome? Term.lit?
+def firstLit? (n : Node) (p : String) : Option Term := (n.sorted p).find? (·.lit?.isSome)
+
+def lit? (n : Node) (p : String) : Option String := (n.firstLit? p).bind Term.lit?
 
 def lits (n : Node) (p : String) : List String := sortedStrings ((n.values p).filterMap Term.lit?)
 
