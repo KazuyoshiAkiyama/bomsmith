@@ -631,9 +631,12 @@ The `software_Sbom` that comes first in text order among the members of the `roo
 
 An element written here gets its `SPDXID` from its IRI.
 
-- An element whose IRI is the base followed by `SPDXRef-` and one or more ASCII letters, digits, `.`, and `-` gets that local part. The local part `SPDXRef-DOCUMENT` is the exception.
+- An element whose IRI is the base followed by `SPDXRef-` and one or more ASCII letters, digits, `.`, and `-` gets that local part. The local part `SPDXRef-DOCUMENT` is the exception (row G32 of `docs/ambiguities.md`).
 - An `expandedlicensing_CustomLicense` whose IRI is the base followed by `LicenseRef-` and the same characters gets that local part as `licenseId`.
 - Every other element gets `SPDXRef-<16 hex>`, and every other custom license gets `LicenseRef-<16 hex>`. `<16 hex>` is the hash of section 1 over the IRI. The report holds the loss `element-id` at the node, with the new identifier as the detail.
+- When another element already holds that `SPDXRef-` identifier, `<16 hex>` is the hash of section 1 over two fields, the IRI and a counter in decimal. The counter is the first number from 1 up that gives an identifier that no element holds (row G42 of `docs/ambiguities.md`). The same rule applies to a `LicenseRef-` identifier and the other custom licenses.
+
+The elements of the first two rules get their identifiers first. The other elements then get theirs in the text order of their IRIs. No two elements get one identifier.
 
 An element of another document gets a reference of the form `DocumentRef-d:SPDXRef-x`. The subsection on other documents gives the rule.
 
