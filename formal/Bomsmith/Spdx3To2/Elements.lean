@@ -140,7 +140,7 @@ def fileRules : List (PropRule File) :=
    contributorRule, fileKindRule, creationRule]
 
 /-- The losses of the two numbers of a range: each value that is not a number, and each number
-other than the smallest, which `rangeOf` reads. -/
+other than the first in text order, which `rangeOf` reads. -/
 def rangeChildRules : List (PropRule Unit) :=
   [(P.beginIntegerRange, "ranges/startPointer"), (P.endIntegerRange, "ranges/endPointer")].map
     fun (p, target) =>

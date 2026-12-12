@@ -28,7 +28,7 @@ def numberOf : Term → Option Nat
   | .literal l _ _ => if !l.isEmpty && l.all Char.isDigit then l.toNat? else none
   | _ => none
 
-/-- The two numbers of a range node, when both are there: of each, the smallest number. -/
+/-- The two numbers of a range node, when both are there: of each, the first number in text order. -/
 def rangeOf (byKey : Std.HashMap Term Node) (t : Term) : Option (Nat × Nat) := do
   let n ← byKey.get? t
   let b ← (n.sorted P.beginIntegerRange).findSome? numberOf
