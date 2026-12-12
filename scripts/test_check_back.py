@@ -362,6 +362,34 @@ class Checksums(Case):
         self.assertEqual(self.run_checksums([])[0], 1)
 
 
+class Patterns(Case):
+    RULES = (
+        "pattern\tspdx3-to-spdx2/element-id\tmeaning\n"
+        "pattern\tspdx3-to-spdx2/relationship-type\tmeaning\n"
+        "pattern\tspdx3-to-spdx2/invalid-output\tmeaning\n"
+        "rel\tdependsOn\t-\tDEPENDS_ON\tfalse\n"
+    )
+
+    def run_patterns(self, rules, *expected):
+        files = [self.write(f"e{i}.tsv", text) for i, text in enumerate(expected)]
+        return self.run_mode("patterns", self.write("rules.tsv", rules), *files)
+
+    def test_every_pattern_in_one_file(self):
+        self.assertEqual(
+            self.run_patterns(self.RULES, "spdx3-to-spdx2/element-id\tn1\t\n", "spdx3-to-spdx2/relationship-type\tn2\td\n"),
+            (0, ["patterns=2\tuncovered=0"]),
+        )
+
+    def test_uncovered_pattern(self):
+        self.assertEqual(
+            self.run_patterns(self.RULES, "spdx3-to-spdx2/element-id\tn1\t\n"),
+            (1, ["uncovered\tspdx3-to-spdx2/relationship-type", "patterns=2\tuncovered=1"]),
+        )
+
+    def test_no_pattern_listed(self):
+        self.assertEqual(self.run_patterns("rel\tdependsOn\t-\tDEPENDS_ON\tfalse\n", "x\tn\t\n")[0], 1)
+
+
 class Relabel(Case):
     def run_relabel(self, graph):
         out = self.dir / "copy.json"

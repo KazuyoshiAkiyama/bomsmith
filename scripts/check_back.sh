@@ -111,7 +111,10 @@ run python3 scripts/check_back.py losses "$rich.report.json" tests/convert/rich.
 run python3 scripts/check_back.py synthesized "$rich.report.json" tests/convert/rich.synthesized.tsv
 run python3 scripts/check_back.py document "$rich.spdx.json" tests/convert/rich.expect.spdx.json
 run python3 scripts/check_back.py losses examples/lossy/back.report.json tests/convert/lossy.back.losses.tsv
-echo "R11 ok the losses, the synthesized fields, and the document of the rich fixture, and the losses of lossy"
+run "$oracle" rules-back
+cp "$log" "$work/rules-back.tsv"
+run python3 scripts/check_back.py patterns "$work/rules-back.tsv" tests/convert/rich.losses.tsv tests/convert/lossy.back.losses.tsv
+echo "R11 ok the losses, the synthesized fields, and the document of the rich fixture, and the losses of lossy, $(cat "$log")"
 
 run python3 scripts/check_back.py markers tests/convert/rich.spdx3.json "$rich.spdx.json" "$rich.report.json"
 echo "R12 ok $(grep '^markers=' "$log")"

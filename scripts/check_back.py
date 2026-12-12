@@ -7,6 +7,7 @@
   check_back.py markers INPUT.spdx3.json OUTPUT.spdx.json REPORT.json
   check_back.py relabel INPUT.spdx3.json OUTPUT.spdx3.json
   check_back.py checksums OUTPUT.spdx.json
+  check_back.py patterns RULES.tsv EXPECTED.tsv...
 
 losses: the set of (pattern, node id, detail) rows of the report equals the rows of the TSV file.
 synthesized: the set of synthesized (location, value) pairs of the report equals the lines of the file.
@@ -38,6 +39,10 @@ by label sees another order.
 checksums (R14): the SPDX 2.3 output of the fixture holds a file with checksums of two algorithms, so
 that the reversed arrays of relabel give the conversion two checksums in another order. The mode
 fails when no file holds two.
+
+patterns (R11): each loss pattern of the `pattern` rows of `oracle rules-back`, other than the guard
+pattern invalid-output, is the first column of a row of one of the expected loss files. The mode
+fails when a pattern is in none of them, and when RULES.tsv lists no pattern.
 
 Each mode prints every difference and exits 1 when there is one. Exit 2: a file cannot be read.
 """
@@ -302,6 +307,23 @@ def check_checksums(output_path):
     return len(files) == 0
 
 
+GUARD_PATTERN = "spdx3-to-spdx2/invalid-output"
+
+
+def check_patterns(rules_path, expected_paths):
+    patterns = [
+        parts[1]
+        for parts in (line.split("\t") for line in load_lines(rules_path))
+        if parts[0] == "pattern" and len(parts) > 1 and parts[1] != GUARD_PATTERN
+    ]
+    covered = {line.split("\t", 1)[0] for path in expected_paths for line in load_lines(path)}
+    uncovered = [p for p in patterns if p not in covered]
+    for p in uncovered:
+        print(f"uncovered\t{p}")
+    print(f"patterns={len(patterns)}\tuncovered={len(uncovered)}")
+    return not patterns or bool(uncovered)
+
+
 def relabel_graph(graph, context):
     labels = set()
 
@@ -370,6 +392,12 @@ def main(argv):
         try:
             return 1 if check_checksums(argv[2]) else 0
         except (OSError, ValueError, KeyError) as e:
+            print(f"check_back.py: {e}", file=sys.stderr)
+            return 2
+    if len(argv) >= 4 and argv[1] == "patterns":
+        try:
+            return 1 if check_patterns(argv[2], argv[3:]) else 0
+        except OSError as e:
             print(f"check_back.py: {e}", file=sys.stderr)
             return 2
     if len(argv) == 5 and argv[1] == "markers":
