@@ -507,6 +507,7 @@ This section states what bomsmith writes when it converts an SPDX 3.0.1 JSON-LD 
 - The output is one SPDX 2.3 JSON document and one report in JSON. On request, the command also writes the document as tag-value.
 - The implementation is `formal/Bomsmith/Spdx3To2/`, in Lean 4. The command `oracle rules-back` prints the tables of this section from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
 - The rules follow sections 6 to 8 and 10 of `docs/mapping/spdx2-spdx3.md`. Where the mapping gives no rule, this section states a chosen reading. The 22 rows G22 to G43 of `docs/ambiguities.md` record these readings, and each can change after review.
+- Text order compares IRIs and the lexical forms of literals character by character, by code point. Before the conversion reads the graph, it gives each blank node a label made from the properties and values of the node and from the nodes and properties that point at it. In text order, a blank node counts by that label, so no output depends on the labels of the input (row G41 of `docs/ambiguities.md`).
 - A clause number names a clause of the SPDX 2.3 specification (https://github.com/spdx/spdx-spec, tag `v2.3`). A class or a property is a term of the SPDX 3.0.1 model (`spec-sources/spdx-model.ttl`, https://spdx.org/rdf/3.0.1/terms/), written as the SPDX 3.0.1 JSON-LD context names it.
 
 The conversion follows two rules for every value.
@@ -576,7 +577,7 @@ The fields of the document have these values.
 - `name` is the `name` of the document node. A `name` that is `""` or `NOASSERTION` is `unsupported-property`, with the detail `name <value>`, and the document is then read as one with no name (row G40 of `docs/ambiguities.md`).
 - Without a name, `name` is the `name` of the first root of the document in text order, and without that, the last path segment of `documentNamespace`. A root name or a segment that is `""` or `NOASSERTION` gives no value. The report lists both of these values in `synthesized`. When neither gives a value, the guard writes `document`.
 - `comment` is the `comment` of the document node.
-- `creationInfo/created` is the `created` of the `CreationInfo` of the document node. Without one, it is the first `created` in text order among all `CreationInfo` nodes of the input, and the report lists it in `synthesized`. When no `CreationInfo` has a `created`, the guard writes `1970-01-01T00:00:00Z`.
+- `creationInfo/created` is the `created` of the `CreationInfo` of the document node. Of two `CreationInfo` nodes, the conversion reads the first in text order. The other is `unsupported-property` at the document node, as any other `creationInfo` of an element is. Without such a `created`, it is the first `created` in text order among all `CreationInfo` nodes of the input, and the report lists it in `synthesized`. When no `CreationInfo` has a `created`, the guard writes `1970-01-01T00:00:00Z`.
 - `creationInfo/creators` holds the string of each agent in `createdBy` and `createdUsing`, by the rules of the subsection on agents. An agent that has no string is `unsupported-property` at the document node, with the detail `createdBy <IRI>` or `createdUsing <IRI>`. When no creator has a string, the guard writes `Tool: bomsmith-0.0.1`.
 - `creationInfo/comment` is the `comment` of the `CreationInfo`. A `specVersion` other than `3.0.1` is `unsupported-property`.
 - `creationInfo/licenseListVersion` comes from the `simplelicensing_licenseListVersion` of the license expressions that a written field uses. A value `a.b.0` is written `a.b`. When the expressions hold different values, the first value in text order is written. Each expression whose value differs from the written one in more than a final `.0` is `unsupported-property` at that expression.
@@ -830,7 +831,7 @@ A file has these fields.
 A snippet has these fields.
 
 - `snippetFromFile` is the `SPDXID` of the file of `software_snippetFromFile`.
-- `ranges` holds one range for each `software_byteRange`, then one range for each `software_lineRange`. Both pointers of a range hold `reference`, the `SPDXID` of the file. A byte range gives `offset` values, and a line range gives `lineNumber` values. A range without two numbers is `unsupported-property`, with the detail `<property> <begin>-<end>`.
+- `ranges` holds one range for each `software_byteRange`, then one range for each `software_lineRange`. Two ranges of one kind are in the text order of their blank nodes, which is not the order of their numbers. For example, a byte range from 10 to 30 comes before a byte range from 9 to 20. Both pointers of a range hold `reference`, the `SPDXID` of the file. A byte range gives `offset` values, and a line range gives `lineNumber` values. A range without two numbers is `unsupported-property`, with the detail `<property> <begin>-<end>`.
 - `name`, `copyrightText`, `comment`, and `attributionTexts` follow the text rules of a package. A `name` that is `""` is written as it is, because invariant I7 of `docs/mapping/spdx2-spdx3.md` requires no name of a snippet.
 - `licenseConcluded` and `licenseInfoInSnippets` come from license relationships, as the subsection on licenses states.
 
@@ -1125,7 +1126,7 @@ An `Annotation` whose `subject` is the document node, its root Sbom, or an eleme
 
 - `annotationType` is `REVIEW` for `review` and `OTHER` for `other`.
 - `comment` is the `statement`. Without a `statement`, `comment` is the empty string, and the report lists `annotations` of the owner in `synthesized` (row G29 of `docs/ambiguities.md`).
-- `annotationDate` is the `created` of the `CreationInfo` of the annotation.
+- `annotationDate` is the `created` of the `CreationInfo` of the annotation. Of two `CreationInfo` nodes, the annotation reads the first in text order, as the document does.
 - `annotator` is the first string in text order among the agents in `createdBy` and `createdUsing` of that `CreationInfo`. Each other agent is `unsupported-property` at the annotation, with the detail `createdBy <IRI>` or `createdUsing <IRI>`.
 
 An annotation that SPDX 2.3 cannot hold is not written. The loss is `unsupported-element` at the annotation, once for each missing part, and the annotation declares no other loss. Each detail names a missing part.
@@ -1237,7 +1238,6 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 
 - The conversion copies a malformed value as it is: a license expression with a line break, a hash value that is not hexadecimal, or a `created` that is not a date. `Valid2` and the SPDX 2.3 JSON Schema accept the output. Section 10 states the same limit for the conversion to SPDX 3.
 - The JSON-LD reader of `formal/Bomsmith/Spdx3/JsonLd.lean` reads a value object, `{"@value": …}` with or without `@language`, as a blank node. The conversion then sees no literal, and the property is `unsupported-property`.
-- A snippet with two byte ranges is written with both, although clause 9.3 allows one byte range. Section 3 writes each SPDX 2.3 range as one value, so the round trip needs every range. The order of two ranges of one kind follows the labels of their blank nodes.
+- A snippet with two byte ranges is written with both, although clause 9.3 allows one byte range. Section 3 writes each SPDX 2.3 range as one value, so the round trip needs every range.
 - A snippet with only a line range is written with no byte range, which clause 9.3 requires (row G33 of `docs/ambiguities.md`).
-- When the document node or an annotation has two blank `creationInfo` nodes, the labels of the blank nodes decide which one the conversion reads.
 - `Spdx2.context` of the P0 projection makes up a namespace from a hash that depends on the labels of blank nodes. The conversion does not use that value.
