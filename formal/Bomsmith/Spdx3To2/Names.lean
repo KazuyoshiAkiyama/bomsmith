@@ -19,7 +19,6 @@ open Bomsmith.Spdx2To3.Terms (core software simpleLicensing expandedLicensing te
 def sortOn {α : Type} (key : α → String) (l : List α) : List α :=
   l.mergeSort fun a b => key a ≤ key b
 
-/-- The list with each run of equal members cut to one member. -/
 def dedupAdjacent {α : Type} [BEq α] (l : List α) : List α :=
   let rec go : List α → List α → List α
     | acc, [] => acc.reverse
@@ -84,7 +83,6 @@ end Bomsmith.Spdx3To2
 
 namespace Bomsmith.Rdf.Term
 
-/-- The lexical form of a literal; an IRI and a blank node have none. -/
 def lit? : Term → Option String
   | .literal l _ _ => some l
   | _ => none
@@ -107,7 +105,6 @@ def text? (n : Node) (p : String) : Option String := (n.first? p).map (·.text)
 /-- The smallest literal value of a property. -/
 def lit? (n : Node) (p : String) : Option String := (n.sorted p).findSome? Term.lit?
 
-/-- The literal values of a property, sorted. -/
 def lits (n : Node) (p : String) : List String := sortedStrings ((n.values p).filterMap Term.lit?)
 
 /-- The type terms of a node, sorted and joined by a comma (the detail of

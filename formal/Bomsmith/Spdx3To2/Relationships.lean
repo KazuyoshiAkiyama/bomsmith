@@ -3,7 +3,7 @@ import Bomsmith.Spdx3To2.Elements
 import Bomsmith.Mapping.Relationship
 
 /-!
-Relationships (D10, sections 4 and 5 of the spec): the SPDX 2.3 type is the row
+Relationships (D10; `docs/conversion-rules.md` section 11, "Relationships" and "Licenses"): the SPDX 2.3 type is the row
 of the table of `Mapping/Relationship.lean` that reads back to the SPDX 3 type,
 one relationship is written for each `to` and each comment, and the licenses
 of an element come from the relationships `hasConcludedLicense` and
@@ -55,21 +55,20 @@ def RelParts.of (n : Node) : RelParts :=
   { frm := n.first? P.from, tos := n.sorted P.to, type := n.text? P.relationshipType,
     scope := n.text? P.scope, comments := n.lits P.comment }
 
-/-- What a relationship node gives: relationships, losses, and identifiers made from hashes. -/
 structure Plan where
   written : List Relationship := []
   losses : List (LossKind × String) := []
   idLosses : List String := []
 
 /-- The rows of the table for the type and the scope. A scope with no row for the type is
-dropped when the type has a row without one (spec 4, rule 4). -/
+dropped when the type has a row without one (row G26 of `docs/ambiguities.md`). -/
 def relRows (type : String) (scope : Option String) : List Rel2 × Bool :=
   let base := Rel2.all.filter fun r => r != .«PATCH_APPLIED» && r.toSpdx3.type.iri == type
   let exact := base.filter fun r => (r.toSpdx3.scope.map (·.iri)) == scope
   if exact.isEmpty && scope.isSome then (base.filter (·.toSpdx3.scope.isNone), true)
   else (exact, false)
 
-/-- Rule 1 to 3 of spec 4: the row whose `spdxElementId` is not a keyword. -/
+/-- Row G30 of `docs/ambiguities.md`: the row whose `spdxElementId` is not a keyword. -/
 def pickRow (rows : List Rel2) (frm to : String) : Option (Rel2 × String × String) :=
   ((rows.filter (!·.toSpdx3.swap)) ++ (rows.filter (·.toSpdx3.swap))).findSome? fun r =>
     let (a, b) := if r.toSpdx3.swap then (to, frm) else (frm, to)
@@ -122,7 +121,8 @@ def relKey (r : Relationship) : String :=
   r.spdxElementId ++ "\x1f" ++ r.relationshipType ++ "\x1f" ++ r.relatedSpdxElement ++ "\x1f" ++
     r.comment.getD ""
 
-/-- A relationship that only repeats `snippetFromFile` (spec 4, last rule). -/
+/-- A relationship that only repeats `snippetFromFile` (`docs/conversion-rules.md` section 11,
+"Snippets"). -/
 def isSnippetContains (c : Ctx) (n : Node) : Bool :=
   isA n N.relationshipClasses && n.values P.relationshipType == [.iri containsType] &&
   onlyProps n [P.from, P.to, P.relationshipType, P.creationInfo] &&
@@ -179,7 +179,6 @@ def relRules : List (PropRule Plan) :=
        return a },
    creationRule]
 
-/-- What the relationship node gives, with its losses declared. -/
 def readRelationship (c : Ctx) (n : Node) : M Plan := do
   let plan := c.plan (RelParts.of n)
   for (k, d) in plan.losses do lose k n.subject d
@@ -222,7 +221,6 @@ def chooseOne (c : Ctx) (cands : List LicCand) : M (Option String) := do
     for y in rest do lose .unsupportedProperty y.rel ("to " ++ c.unit y.to)
     return some x.str
 
-/-- Every license of the element, sorted. -/
 def chooseAll (c : Ctx) (cands : List LicCand) : M (List String) := do
   for x in cands do readLicense c x.to
   return sortedStrings (cands.map (·.str))

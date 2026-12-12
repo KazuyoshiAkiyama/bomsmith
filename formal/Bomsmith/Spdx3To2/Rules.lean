@@ -2,7 +2,7 @@ import Bomsmith.Spdx3To2.Finish
 
 /-!
 The tables of the rules that the conversion to SPDX 2.3 follows
-(section 10 of the spec), read from the registries and from the function that
+(the generated tables of `docs/conversion-rules.md` section 11), read from the registries and from the function that
 chooses the relationship type, so that they cannot drift from the code.
 -/
 
@@ -11,7 +11,6 @@ namespace Bomsmith.Spdx3To2
 open Bomsmith.Model Bomsmith.Mapping Bomsmith.Stage1
 open Bomsmith.Spdx2To3 (ctorName localName shortTerm)
 
-/-- The rules for one kind of node. -/
 structure Registry where
   kind : String
   rules : List RuleInfo
@@ -66,7 +65,6 @@ def relRow (r : String × String × String × Bool) : String :=
 
 def patternRow (k : LossKind) : String := "\t".intercalate ["pattern", k.pattern, k.meaning]
 
-/-- The lines of `oracle rules-back`. -/
 def rulesBackLines : List String :=
   backRegistries.flatMap (fun g => g.rules.map (propRow g.kind)) ++
   relationshipTable.map relRow ++

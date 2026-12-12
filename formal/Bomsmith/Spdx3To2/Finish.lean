@@ -2,7 +2,8 @@ import Bomsmith.Spdx3To2.Document
 
 /-!
 What the nodes around an element add to it: licenses, annotations, the
-distribution file, and `filesAnalyzed` (sections 3, 5, and 8 of the spec).
+distribution file, and `filesAnalyzed` (`docs/conversion-rules.md` section 11,
+"Packages", "Licenses", and "Annotations").
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -29,7 +30,6 @@ def distributionFileRules : List (PropRule Unit) :=
   [consumed P.name "packageFileName", consumed P.fileKind "(none: file)",
    { consumed P.verifiedUsing "checksums" with losses := [.unsupportedProperty] }, creationRule]
 
-/-- The file that E3 made of `packageFileName` is taken back into the package. -/
 def absorbFile (c : Ctx) (n : Node) (p : Package) (ab : Absorbed) : M Package := do
   match c.node? ab.file with
   | some f =>

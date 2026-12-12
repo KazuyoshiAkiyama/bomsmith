@@ -63,7 +63,6 @@ class Output:
 
 
 def convert(name, value, tv=True):
-    """Write `value` as `<name>.spdx3.json` and convert it; return the outputs."""
     d = WORK / name
     d.mkdir(parents=True, exist_ok=True)
     src = d / "in.spdx3.json"
@@ -76,7 +75,6 @@ def convert(name, value, tv=True):
 
 
 def relabel(value, names):
-    """The same graph with each blank node label `a` renamed to `names[a]`."""
     text = json.dumps(value)
     for old, new in names.items():
         text = text.replace(f'"{old}"', f'"{new}"')
@@ -198,7 +196,7 @@ class TagValueOption(Case):
 
 
 class AnnotationCreators(Case):
-    """Section 8: an annotation with no creator SPDX 2.3 can write is a loss that names
+    """`docs/conversion-rules.md` section 11, "Annotations": an annotation with no creator SPDX 2.3 can write is a loss that names
     each creator, or `no createdBy` when it has none."""
 
     AN = NS + "SPDXRef-an"
@@ -240,7 +238,7 @@ class AnnotationCreators(Case):
 
 
 class LicenseListVersion(Case):
-    """Section 2: `a.b.0` is written `a.b`; two versions equal after that are no loss."""
+    """Row G22 of `docs/ambiguities.md`: `a.b.0` is written `a.b`; two versions equal after that are no loss."""
 
     def versions(self, v1, v2):
         nodes = [creation("_:ci", NS + "SPDXRef-acme"),
@@ -282,7 +280,7 @@ def distributed_package(*hashes, name="p.tgz"):
 
 
 class DistributionFile(Case):
-    """Section 3: the distribution file comes back as `packageFileName` only when each of its
+    """Row G24 of `docs/ambiguities.md`: the distribution file comes back as `packageFileName` only when each of its
     hashes has one algorithm and one value; otherwise it is a file, and the extra value a loss."""
 
     SHA256 = "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha256"
@@ -330,7 +328,7 @@ class DistributionFile(Case):
         self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-p1", "verifiedUsing other:" + "cd" * 16)])
 
     def test_hash_that_spdx_2_3_cannot_write(self):
-        """The case of `pfn.spdx.json`: checksums SHA1 and X-BAD, which the conversion to
+        """Checksums SHA1 and X-BAD, which the conversion to
         SPDX 3 writes as a hash of the algorithm `other`."""
         self.check_taken_back("dist-other",
                               [{"type": "Hash", "algorithm": "other", "hashValue": "cd" * 16},
@@ -343,7 +341,7 @@ class DistributionFile(Case):
 
 
 class OtherDocumentChecksum(Case):
-    """Section 7 and `docs/mapping/spdx2-spdx3.md` section 8: the checksum of an other-document
+    """`docs/conversion-rules.md` section 11, "Other documents", and `docs/mapping/spdx2-spdx3.md` section 8: the checksum of an other-document
     entry is written in lowercase, and a value that changes is listed as synthesized."""
 
     OTHER = "https://other.example/doc#"
@@ -427,7 +425,7 @@ class DocumentName(Case):
 
 
 class LowercasedChecksum(Case):
-    """Sections 3 and 7: a checksum is written in lowercase, and a value that changes is listed as
+    """`docs/conversion-rules.md` section 11, "Packages" and "Other documents": a checksum is written in lowercase, and a value that changes is listed as
     synthesized in one form, the value as the output holds it."""
 
     def synthesized_checksums(self, o):
@@ -457,7 +455,7 @@ class LowercasedChecksum(Case):
 
 
 class ListedLicense(Case):
-    """Section 5: a `ListedLicense` gives its identifier only when its IRI is one of the SPDX
+    """Row G35 of `docs/ambiguities.md`: a `ListedLicense` gives its identifier only when its IRI is one of the SPDX
     License List; any other is no string, a loss at the relationship, and an unwritten node."""
 
     def concluded(self, *licenses, member_of=None):
@@ -565,7 +563,7 @@ class LabelFree(Case):
 
 
 class BlankNodeLabels(LabelFree):
-    """Section 1 of the spec: a blank node in a detail is its unit text, and a loss about a
+    """`docs/conversion-rules.md` section 11, "The report": a blank node in a detail is its unit text, and a loss about a
     blank node that no node with an IRI reaches is located at the document."""
 
     def test_blank_license_in_a_detail(self):
@@ -591,7 +589,7 @@ class BlankNodeLabels(LabelFree):
 
 
 class BlankElement(LabelFree):
-    """Section 1 of the spec: a blank node that no rule read is `unsupported-element`, also
+    """Row G37 of `docs/ambiguities.md`: a blank node that no rule read is `unsupported-element`, also
     when the document lists it in `element` or `rootElement`."""
 
     BLANK = {"type": "software_Package", "@id": "_:bp", "creationInfo": "_:ci", "name": "mkBlankPkgName",
@@ -847,7 +845,7 @@ class UnwrittenRoot(Case):
 
 
 class DanglingMember(Case):
-    """Contract section 16 and section 7 of the spec: a blank node that no node holds, as a
+    """Contract section 16: a blank node that no node holds, as a
     member of `rootElement` or `element` of the document or of the root Sbom, and any member of
     `import` that no node holds, is `unsupported-property` there. Its detail holds no label."""
 
@@ -971,7 +969,7 @@ class ReaderLabels(Case):
 
 
 class TextValue(LabelFree):
-    """Section 3 of the spec: a field of text takes a literal only. Any other value is
+    """Row G36 of `docs/ambiguities.md`: a field of text takes a literal only. Any other value is
     `unsupported-property` at the owner, and a blank node is then declared by the sweep."""
 
     def test_values_that_are_not_literals(self):

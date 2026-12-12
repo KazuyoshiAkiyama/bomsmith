@@ -7,7 +7,7 @@ How the conversion to SPDX 2.3 reads a node: one rule for each property of a
 node of one kind. A property that no rule reads is the loss
 `unsupported-property`, here and nowhere else, and a node that nothing reads is
 a loss too (`Build.lean`), so no value of the input is dropped without a
-declaration (section 1 of the spec).
+declaration (`docs/conversion-rules.md` section 11).
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -35,7 +35,7 @@ def visited? (t : Term) : M Bool := return (← get).visited.contains t
 
 /-- Where the losses of a node are located: at the node with an IRI that owns
 it, with the properties that lead from that node to a blank node in front of
-the detail (section 1 of the spec). -/
+the detail (`docs/conversion-rules.md` section 11, "The report"). -/
 structure Site where
   owner : Term
   path : String := ""
@@ -54,7 +54,7 @@ def Ctx.inner (c : Ctx) (t : Term) : String :=
   | _ => t.text
 
 /-- A value as a loss detail: a literal as its lexical form, an IRI as it is,
-and a blank node as its unit text (section 1 of the spec). -/
+and a blank node as its unit text (`docs/conversion-rules.md` section 11, "The report"). -/
 def Ctx.unit (c : Ctx) (t : Term) : String :=
   match t with
   | .iri s => s
@@ -88,7 +88,6 @@ def Ctx.unit (c : Ctx) (t : Term) : String :=
 
 def Ctx.detail (c : Ctx) (p : String) (o : Term) : String := shortTerm p ++ " " ++ c.unit o
 
-/-- `unsupported-property` for one value of a property. -/
 def propLoss (c : Ctx) (site : Site) (p : String) (o : Term) : M Unit :=
   lose .unsupportedProperty site.owner (site.path ++ c.detail p o)
 
@@ -158,7 +157,6 @@ def readChild {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (
   | some n => readNode rules c (site.under p t) n init
   | none => pure init
 
-/-- As `readChild`, for a node that more than one owner can reach. -/
 def readOnce {α : Type} (rules : List (PropRule α)) (c : Ctx) (n : Node) (init : α) : M α := do
   if ← visited? n.subject then return init
   readNode rules c (Site.of n) n init
@@ -187,7 +185,6 @@ def numbers (c : Ctx) (site : Site) (p : String) (vs : List Term) : M (List Term
     if (numberOf v).isNone then propLoss c site p v
   return vs.filter fun v => (numberOf v).isSome
 
-/-- A property whose literal values are consumed with the node. -/
 def consumedLiterals {α : Type} (p target : String) : PropRule α :=
   { predicate := p, target, losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do let _ ← literals c site p vs; pure a }

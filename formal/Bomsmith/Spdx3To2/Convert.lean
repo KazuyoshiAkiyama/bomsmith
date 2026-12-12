@@ -4,12 +4,6 @@ import Bomsmith.Spdx3To2.Build
 import Bomsmith.Spdx3To2.Repair
 import Bomsmith.Spdx3To2.Seal
 
-/-!
-The conversion to SPDX 2.3: `build` reads the nodes, `sealDoc` makes the
-document satisfy `Valid2`, and `repairs` turns each change of the guard into a
-declared loss or a declared synthesized value.
--/
-
 namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Stage1 Bomsmith.Rdf Bomsmith.Spdx2.Json
@@ -30,7 +24,6 @@ def Repair.synthesized : Repair → Option Synthesized
     some { loc, value, reason := "SPDX 2.3 requires this field, and the node has no value for it." }
   | .dropped .. => none
 
-/-- `n` in decimal with leading zeros to `width` digits, so that text order is number order. -/
 def padNat (width n : Nat) : String :=
   let s := toString n
   "".pushn '0' (width - s.length) ++ s
@@ -57,8 +50,7 @@ def classField (s : String) : String :=
 /-- The class of each blank node by colour refinement: a round gives each blank node the
 text of its class, its properties with their values, and the subject and property of each
 triple that names it, with each blank node in that text written as its class. Classes are
-numbered in the order of their text, so no label of the input reaches them. Each round
-before the last splits a class, so the rounds are at most one more than the blank nodes. -/
+numbered in the order of their text, so no label of the input reaches them. -/
 def blankClasses (m : Nodes) (blanks : List Term) : Std.HashMap Term Nat :=
   let props := m.nodes.foldl (init := (∅ : Std.HashMap Term (List (String × Term)))) fun acc n =>
     acc.insert n.subject (acc.getD n.subject [] ++ n.props)

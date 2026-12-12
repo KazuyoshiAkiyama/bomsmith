@@ -2,7 +2,7 @@ import Bomsmith.Spdx3To2.Finish
 
 /-!
 What the rules make of the nodes of a graph, before the guard `sealDoc`
-(`docs/mapping/spdx2-spdx3.md` §8 and §10, and the spec of the conversion).
+(`docs/mapping/spdx2-spdx3.md` §8 and §10, and `docs/conversion-rules.md` section 11).
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -32,7 +32,8 @@ def ownedBlanks (c : Ctx) (owner : Node → Bool) : Std.HashSet Term :=
       else go fuel (seen.insert t) (c.blankParts t ++ rest)
   go fuel {} start
 
-/-- Every node that no rule read is a loss (section 1 of the spec), except a blank node that a
+/-- Every node that no rule read is a loss (`docs/conversion-rules.md` section 11, "Which nodes
+are written"), except a blank node that a
 node with an IRI that no rule read reaches: the loss of that node declares it. -/
 def sweep (c : Ctx) : M Unit := do
   let read := (← get).visited
@@ -207,7 +208,6 @@ def readElements (c : Ctx) (rels : List Relationship) (licensed : Std.HashMap Te
   return { packages := sortOn (·.spdxId) out.packages, files := sortOn (·.spdxId) out.files,
            snippets := sortOn (·.spdxId) out.snippets }
 
-/-- What the relationship nodes give: relationships, and the licenses of each owner. -/
 def readRelationships (c : Ctx) : M (List Relationship × Std.HashMap Term Licensed) := do
   let mut rels : List Relationship := []
   let mut licensed : Std.HashMap Term Licensed := {}

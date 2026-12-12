@@ -9,7 +9,6 @@ namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Stage1 Bomsmith.Json Bomsmith.Spdx2.Json
 
-/-- One change the guard made. -/
 inductive Repair where
   | filled (loc : Loc) (value : String)
   | dropped (loc : Loc) (detail : String)

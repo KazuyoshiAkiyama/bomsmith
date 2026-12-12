@@ -2,7 +2,7 @@ import Bomsmith.Spdx3To2.Ids
 import Bomsmith.Convert.Hash
 
 /-!
-The distribution file (section 3 of the spec): E3 writes `packageFileName` as a
+The distribution file (row G24 of `docs/ambiguities.md`): E3 writes `packageFileName` as a
 file joined to the package by `hasDistributionArtifact`. The conversion takes
 that file back into the package.
 -/

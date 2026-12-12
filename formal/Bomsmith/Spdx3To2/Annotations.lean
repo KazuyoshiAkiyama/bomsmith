@@ -1,7 +1,7 @@
 import Bomsmith.Spdx3To2.Creation
 
 /-!
-Annotations (section 8 of the spec): an `Annotation` of the document, the root
+Annotations (`docs/conversion-rules.md` section 11, "Annotations"): an `Annotation` of the document, the root
 Sbom, or an element written here is an entry of the `annotations` of that owner.
 -/
 
@@ -36,11 +36,9 @@ def annRules : List (PropRule AnnAcc) :=
    { predicate := P.creationInfo, target := "annotationDate, annotator", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do return { a with ci := some (← readCreation c site false vs) } }]
 
-/-- The owner of an annotation: the document (also for its root Sbom), or an element written here. -/
 def Ctx.annotationOwner (c : Ctx) (t : Term) : Option Term :=
   if c.isDocument t then some c.docSubject else if c.written.contains t then some t else none
 
-/-- Where a field of the owner is. -/
 def Ctx.ownerLoc (c : Ctx) (owner : Term) (key : String) : Loc :=
   if owner == c.docSubject then .document key
   else

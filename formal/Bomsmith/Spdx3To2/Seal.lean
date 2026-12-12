@@ -3,8 +3,7 @@ import Bomsmith.Spdx3To2.Types
 /-!
 The guard of T4: `sealDoc` makes any SPDX 2.3 document satisfy `Valid2`
 (`docs/mapping/spdx2-spdx3.md` §10.2). It fills the fields that SPDX 2.3
-requires and the mapping names a value for (§8, last bullet; §10.1 D4), and it
-removes what would break an invariant. `repairs` lists every change.
+requires, and it removes what would break an invariant. `repairs` lists every change.
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -26,7 +25,6 @@ def noAssertion : String := "NOASSERTION"
 def externalRefTo (refs : List ExternalDocumentRef) (x : String) : Bool :=
   refs.any fun r => (r.externalDocumentId ++ ":").isPrefixOf x
 
-/-- The `DocumentRef-` operands of the expressions are defined. -/
 def expressionsOk (refs : List ExternalDocumentRef) (es : List String) : Bool :=
   es.all fun e => (operands e).all fun o => !"DocumentRef-".isPrefixOf o || externalRefTo refs o
 

@@ -3,8 +3,7 @@ import Bomsmith.Spdx3To2.Names
 
 /-!
 What the conversion decides once for a graph (`docs/mapping/spdx2-spdx3.md`
-§10.1 D1 to D9). The fields are computed by `Ids.lean`, `Ext.lean`,
-`Agents.lean`, `Licenses.lean`, and `Absorb.lean`, and joined in `Context.lean`.
+§10.1 D1 to D9).
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -38,7 +37,7 @@ inductive AgentKind where
   | plain
   deriving DecidableEq, Repr
 
-/-- An agent as the strings of SPDX 2.3 hold it (section 6 of the spec). -/
+/-- An agent as the strings of SPDX 2.3 hold it (`docs/conversion-rules.md` section 11, "Agents"). -/
 structure AgentInfo where
   kind : AgentKind
   name : Option String
@@ -50,7 +49,7 @@ structure Lic where
   reached : List Term
 
 /-- A package that takes back the file `hasDistributionArtifact` joins it to
-(D7 and the rule of the distribution file in section 3 of the spec). -/
+(row G24 of `docs/ambiguities.md`). -/
 structure Absorbed where
   rel : Term
   file : Term
@@ -86,7 +85,6 @@ def Ctx.node? (c : Ctx) (t : Term) : Option Node := c.byKey.get? t
 def Ctx.hasType (c : Ctx) (t : Term) (classes : List String) : Bool :=
   (c.node? t).any (Bomsmith.Spdx3To2.isA · classes)
 
-/-- The document, or the Sbom that is its root. -/
 def Ctx.isDocument (c : Ctx) (t : Term) : Bool := t == c.docSubject || some t == c.rootSbom?
 
 end Bomsmith.Spdx3To2

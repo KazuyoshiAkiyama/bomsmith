@@ -25,7 +25,6 @@ def Options.parse : List String → Option Options
 def usage : String :=
   "usage: oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv FILE] [--verify]"
 
-/-- The top-level fields on which two documents differ. -/
 def differingFields (a b : Doc) : List String :=
   let fa := a.fields
   let fb := b.fields
@@ -45,7 +44,6 @@ def readInput (ctx : Spdx3.JsonLd.Context) (path : String) : IO (Except String R
     return (Lean.Json.parse text >>= Spdx3.JsonLd.read ctx).map (·.toList)
   catch e => return .error (toString e)
 
-/-- With `--verify`, the problems with the written text, each named. -/
 def verifyProblems (doc : Doc) (jsonText tvText : String) : List String :=
   let json :=
     match Lean.Json.parse jsonText >>= ofLean >>= Doc.read with

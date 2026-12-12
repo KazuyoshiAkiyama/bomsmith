@@ -29,7 +29,6 @@ def checksumKey (c : Checksum) : String := c.algorithm ++ ":" ++ c.checksumValue
 def sortedChecksums (l : List Checksum) : List Checksum :=
   sortedOn checksumKey l
 
-/-- The checksums SPDX 2.3 can write among the `verifiedUsing` of a node. -/
 def writableHashes (byKey : Std.HashMap Term Node) (n : Node) : List Checksum :=
   sortedChecksums ((n.sorted P.verifiedUsing).filterMap (checksumOf byKey))
 

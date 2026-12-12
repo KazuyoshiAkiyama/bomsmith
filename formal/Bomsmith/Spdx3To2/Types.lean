@@ -2,7 +2,7 @@ import Bomsmith.Spdx2.Document
 import Bomsmith.Spdx2To3.Types
 
 /-!
-The approved shape of the conversion to SPDX 2.3 (T3, T4 and T6 of the plan):
+The approved shape of the conversion to SPDX 2.3 (T3, T4 and T6 of `docs/p1/stage1.md` section 6):
 its result (`Out2`), the equality a round trip is stated with (`≅`: arrays as
 sets, objects as maps), and the invariants of a written SPDX 2.3 document on
 the JSON model (`Valid2`, `docs/mapping/spdx2-spdx3.md` §10.2).

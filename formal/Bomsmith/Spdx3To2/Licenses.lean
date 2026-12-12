@@ -2,7 +2,7 @@ import Bomsmith.Spdx3To2.Ctx
 import Bomsmith.Spdx2To3.Types
 
 /-!
-The string of a license node (section 5 of the spec): the license of a
+The string of a license node (`docs/conversion-rules.md` section 11, "Licenses"): the license of a
 relationship as one SPDX 2.3 license expression.
 -/
 
@@ -82,7 +82,6 @@ def licBody (env : LicEnv) : Nat → List Term → Bool → Term → Option (Str
           return (str ++ " WITH " ++ astr, t :: (r ++ ar))
         else none
 
-/-- Every operand `DocumentRef-x:…` names a document of the reference list. -/
 def operandsDefined (names : List String) (s : String) : Bool :=
   (Stage1.operands s).all fun o =>
     !(documentRefPrefix.isPrefixOf o) || names.any fun n => (n ++ ":").isPrefixOf o

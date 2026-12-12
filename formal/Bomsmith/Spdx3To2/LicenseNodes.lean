@@ -2,7 +2,7 @@ import Bomsmith.Spdx3To2.Creation
 import Bomsmith.Spdx3To2.Licenses
 
 /-!
-Reading the license nodes (section 5 of the spec): the node of an expression
+Reading the license nodes (`docs/conversion-rules.md` section 11, "Licenses"): the node of an expression
 that a written field uses, and the definitions of `CustomLicense` nodes.
 -/
 

@@ -39,7 +39,7 @@ end
 theorem DocEquiv.refl (d : Doc) : d ≅ d := Equiv.refl d.write
 
 /-- T4 (valid): whatever the SPDX 3 input, the SPDX 2.3 document written
-satisfies I1–I5 and I7 (I6, the completeness of the losses, stays as in P0). -/
+satisfies I1–I5 and I7. -/
 theorem toSpdx2_valid (g : Rdf.Graph) (o : Out2) (h : toSpdx2 g = some o) : Valid2 o.doc := by
   unfold toSpdx2 Spdx3To2.convertGraph at h
   cases hd : Rdf.decode (Rdf.canon g) with

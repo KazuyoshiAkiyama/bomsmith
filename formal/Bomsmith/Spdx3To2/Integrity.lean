@@ -4,7 +4,7 @@ import Bomsmith.Mapping.Enums
 
 /-!
 Hashes, verification codes, and external references of an element
-(section 3 of the spec).
+(`docs/conversion-rules.md` section 11, "Packages").
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -13,7 +13,6 @@ open Bomsmith.Rdf Bomsmith.Model Bomsmith.Mapping Bomsmith.Stage1 Bomsmith.Spdx2
 open Bomsmith.Spdx2To3 (ctorName localName shortTerm)
 open Bomsmith.Spdx2To3.Terms
 
-/-- The algorithm and the value of a `Hash` or a `PackageVerificationCode`. -/
 abbrev HashAcc := Option String × Option String
 
 def hashRules : List (PropRule HashAcc) :=
@@ -47,7 +46,6 @@ def hashRule {α : Type} (loc : α → String → Loc) (add : α → Checksum �
           propLoss c site P.verifiedUsing v
       return a }
 
-/-- Children of a verification code: the excluded files go with the value. -/
 def pvcChildRules : List (PropRule HashAcc) :=
   hashRules ++ [consumedLiterals P.packageVerificationCodeExcludedFile "packageVerificationCode/packageVerificationCodeExcludedFiles"]
 
@@ -126,8 +124,7 @@ def contentIri : RefTarget → Option String
   | _ => none
 
 /-- Each value and each comment of a blank node (identifier, locators, content value) is one
-entry: E3 writes references that differ only in the comment as one blank node. `other` tells
-whether a type outside the table is written as `OTHER`. -/
+entry: E3 writes references that differ only in the comment as one blank node. -/
 def refEntries {α : Type} (add : α → ExternalRef → α) (p : String) (rules : List (PropRule RefAcc))
     (pick : RefTarget → Option String) (other : Bool) : PropRule α :=
   { predicate := p, target := "externalRefs", losses := [.unsupportedProperty],

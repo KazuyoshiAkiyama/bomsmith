@@ -1,10 +1,8 @@
 import Bomsmith.Spdx3To2.Integrity
 
 /-!
-The rules for a package, a file, and a snippet (section 3 of the spec). Each
-reader returns the element with the fields one property of it gives. What
-comes from other nodes (licenses, annotations, the distribution file,
-`filesAnalyzed`) is added in `Build.lean`.
+The rules for a package, a file, and a snippet (`docs/conversion-rules.md` section 11,
+"Packages", "Files", and "Snippets").
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -41,7 +39,6 @@ def urlOk (s : String) : Bool := hasScheme s || s == "NONE" || s == "NOASSERTION
 def urlRule {α : Type} (p target : String) (set : α → String → α) : PropRule α :=
   validRule p target (fun v => v.lit?.filter urlOk) set
 
-/-- A field that holds one agent string. -/
 def agentFieldRule {α : Type} (p target : String) (kinds : List AgentKind) (set : α → String → α) :
     PropRule α :=
   { predicate := p, target, losses := [.unsupportedProperty],

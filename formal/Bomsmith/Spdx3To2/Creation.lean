@@ -2,7 +2,7 @@ import Bomsmith.Spdx3To2.Read
 import Bomsmith.Generated.Model
 
 /-!
-Creation information and agents (section 6 of the spec): the strings of
+Creation information and agents (`docs/conversion-rules.md` section 11, "Agents"): the strings of
 `creators`, `supplier`, `originator`, and `annotator`.
 -/
 
@@ -43,15 +43,12 @@ def readAgent (c : Ctx) (t : Term) (contributor : Bool := false) : M Unit :=
 
 structure CiAcc where
   created : Option String := none
-  /-- The string of each creator, the agent, and the property that names it. -/
   creators : List (String × Term × String) := []
-  /-- The detail `<term> <IRI>` of each creator that cannot be written. -/
   unwritable : List String := []
   comment : Option String := none
 
 def CiAcc.strings (a : CiAcc) : List String := sortedStrings (a.creators.map (·.1))
 
-/-- A creator that cannot be written is a loss `<term> <IRI>` at the owner. -/
 def creatorsRule (p target : String) : PropRule CiAcc :=
   { predicate := p, target, losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
@@ -70,9 +67,6 @@ def specVersionRule : PropRule CiAcc :=
       for v in vs do unless v.lit? == some "3.0.1" do propLoss c site P.specVersion v
       return a }
 
-/-- The rules for the creation information of the document (`doc`), where SPDX 2.3 keeps the
-fields, or of an annotation, where the one creator and the date are the annotator and the
-annotation date. -/
 def ciRules (doc : Bool) : List (PropRule CiAcc) :=
   let creators := if doc then "creationInfo/creators" else "annotator"
   [textRule P.created (if doc then "creationInfo/created" else "annotationDate")
@@ -82,7 +76,6 @@ def ciRules (doc : Bool) : List (PropRule CiAcc) :=
     [textRule P.comment "creationInfo/comment" fun a v => { a with comment := some v }]
   else [])
 
-/-- Read the creation information of a node (the document, or an annotation). -/
 def readCreation (c : Ctx) (site : Site) (doc : Bool) (vs : List Term) : M CiAcc := do
   match ← one c site P.creationInfo vs with
   | some t => readChild (ciRules doc) c site P.creationInfo t {}

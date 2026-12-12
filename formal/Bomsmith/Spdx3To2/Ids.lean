@@ -28,8 +28,7 @@ def numberOf : Term → Option Nat
   | .literal l _ _ => if !l.isEmpty && l.all Char.isDigit then l.toNat? else none
   | _ => none
 
-/-- The two numbers of a range node, when both are there: of each, the smallest number.
-D7 and the rule that writes the range both read a range here. -/
+/-- The two numbers of a range node, when both are there: of each, the smallest number. -/
 def rangeOf (byKey : Std.HashMap Term Node) (t : Term) : Option (Nat × Nat) := do
   let n ← byKey.get? t
   let b ← (n.sorted P.beginIntegerRange).findSome? numberOf
@@ -39,7 +38,6 @@ def rangeOf (byKey : Std.HashMap Term Node) (t : Term) : Option (Nat × Nat) := 
 def rangesOf (byKey : Std.HashMap Term Node) (n : Node) : List (Nat × Nat) :=
   ((n.sorted P.byteRange) ++ (n.sorted P.lineRange)).filterMap (rangeOf byKey)
 
-/-- D7 for a snippet: a file that is written as a file, and a range. -/
 def snippetFile? (kinds : Std.HashMap Term Written) (n : Node) : Option Term :=
   (n.first? P.snippetFromFile).filter fun f => kinds.get? f == some .file
 
@@ -74,8 +72,7 @@ def madeId (pre iri : String) : Nat → String
   | 0 => pre ++ "-" ++ hash16 [iri]
   | k => pre ++ "-" ++ hash16 [iri, toString k]
 
-/-- The first identifier made for `iri` that is not in `taken`. Of `fuel` counters at least one
-gives a free identifier when `fuel` is more than the size of `taken`. -/
+/-- The first identifier made for `iri` that is not in `taken`. -/
 def freshId (taken : Std.HashSet String) (pre iri : String) : Nat → Nat → String
   | 0, k => madeId pre iri k
   | fuel + 1, k => if taken.contains (madeId pre iri k) then freshId taken pre iri fuel (k + 1)

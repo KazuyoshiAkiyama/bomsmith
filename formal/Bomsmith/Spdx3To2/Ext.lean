@@ -3,7 +3,7 @@ import Bomsmith.Spdx2.Project
 import Bomsmith.Convert.Hash
 
 /-!
-Other documents (D6, section 7 of the spec): the `import` maps of the document
+Other documents (D6; `docs/conversion-rules.md` section 11, "Other documents"): the `import` maps of the document
 grouped by namespace, with the `DocumentRef-` names of `namespaceMap` and the
 checksum of the reference.
 -/
@@ -31,7 +31,6 @@ def withoutHash (s : String) : String := trimEnd s (· == '#')
 no document. -/
 def namedDocument (ns : String) : Bool := !(withoutHash ns).isEmpty
 
-/-- The members of every list. -/
 def intersectAll {α : Type} [BEq α] : List (List α) → List α
   | [] => []
   | l :: ls => ls.foldl (fun acc m => acc.filter m.contains) l

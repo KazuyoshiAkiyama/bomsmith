@@ -2,11 +2,6 @@ import Bomsmith.Spdx3To2.LicenseNodes
 import Bomsmith.Spdx3To2.Relationships
 import Bomsmith.Spdx3To2.Annotations
 
-/-!
-The document (D1 to D6, D9, sections 2 and 7 of the spec): the node that stands for
-the document, the Sbom that is its root, and the other documents it refers to.
--/
-
 namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Rdf Bomsmith.Model Bomsmith.Stage1 Bomsmith.Spdx2.Json
@@ -94,7 +89,6 @@ def importRule : PropRule DocAcc :=
         | none => propLoss c site P.import v
       return a }
 
-/-- The SPDX 2.3 reference of an element that the document describes. -/
 def Ctx.describable (c : Ctx) (r : Term) : Option String :=
   match (c.endOf r).text with
   | some s => if s == documentId || keyword s then none else some s

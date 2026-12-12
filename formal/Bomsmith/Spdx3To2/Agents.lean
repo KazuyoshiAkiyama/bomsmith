@@ -4,7 +4,7 @@ import Bomsmith.Generated.Model
 
 /-!
 Agents as the strings of SPDX 2.3 (`creators`, `supplier`, `originator`,
-`annotator`, `fileContributors`), section 6 of the spec.
+`annotator`, `fileContributors`), `docs/conversion-rules.md` section 11, "Agents".
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -55,7 +55,6 @@ def AgentInfo.string? (a : AgentInfo) : Option String := do
     | none =>
       some (head ++ name ++ (if splitEmail name == (name, none) then "" else " ()"))
 
-/-- The name of the agent, with ` (<email>)` when it has one. -/
 def AgentInfo.contributor? (a : AgentInfo) : Option String := do
   let name ← a.name
   return match a.email with
