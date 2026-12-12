@@ -330,3 +330,25 @@ Problem. The adversarial review of the E4 implementation showed behavior that E4
 - The conversion orders blank nodes by a label that it makes from their content and their owners (row G41 of `docs/ambiguities.md`). Two blank nodes with equal content and equal owners get labels that differ by a counter in input order. Check R14 and the tests found no output that depends on the counter. No proof says that none exists.
 
 Provisional answer. None. Each item is written as a limit in `docs/conversion-rules.md` section 11. Waiting for the user's decision.
+
+## B31. Wrong results that the round-trip comparison still accepts
+
+Problem. The comparison of checks R7 and R8 (`docs/p1/e4-contract.md` section 4) accepts a difference at a location when report `A` holds a loss at that location. A loss of `A` names a field or the two ends of a relationship. It does not name one member of the field. The final review narrowed three such rules (section 16 of the contract). Three pairs written by hand still give `undeclared=0`. Each was reproduced with `oracle compare-docs` in the mode `r8` after the fix of section 16.
+
+| Pair | Why the comparison accepts it |
+| --- | --- |
+| The input holds one entry of `revieweds`, one annotation of type `REVIEW`, and one annotation of type `OTHER` whose annotator is not an actor. `A` holds a loss at `annotations`. The result holds one more annotation of type `REVIEW` that no part of the input gives. | The conversion back writes every review as an annotation. A member of `annotations` of the result with no equal in the input is covered by the loss of `A` at `annotations`. Without that loss the comparison prints `undeclared=3`. |
+| The input holds a review with the comment `approved`. The result holds the review with the comment `REJECTED`. `B` lists `REJECTED` as synthesized at `annotations` and holds a loss at the document node. `A` holds a loss at the document. | A value that `B` lists as synthesized at `annotations` may stand in an entry of `revieweds`. On a real round trip the only value that the conversion back synthesizes there is `""`. |
+| The input holds `p PATCH_APPLIED q`, at which `A` holds a loss. The result holds `p PATCH_FOR q` and a relationship `q DEPENDS_ON p` with a comment that no part of the input gives. | Section 4 accepts a relationship of the result with no equal in the input when `A` holds a loss at a relationship of the input with the same two ends, in either order. |
+
+One more case is left out by the rule itself. A file with no checksum that SPDX 2.3 can write comes back as a package, and `B` holds `unsupported-element` at the file. The comparison leaves out the file and the package that stands for it, so a changed name or license of that package is not reported.
+
+No check found a result of the conversion that has one of these shapes. Checks R7 and R8 would not report one.
+
+Possible answers.
+
+- (a) A loss of `A` names the member it is about, and the comparison covers only that member. The type `Loss23` and E3 change.
+- (b) The comparison computes, for each lossy member of the input, the members that the two conversions give for it, and accepts only those. The comparison then repeats the rules of both conversions.
+- (c) The cases stay limits of checks R7 and R8.
+
+Provisional answer. None. E4 did not change the comparison for these pairs. Waiting for the user's decision.
