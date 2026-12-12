@@ -1109,7 +1109,17 @@ Two namespaces that differ only in a final `#` are one namespace. An entry has t
 - Each other hash of a map is `unsupported-property` at the document node, with the detail `import/verifiedUsing <algorithm>:<value>`.
 - A `locationHint` that differs from the namespace in more than a final `#` is `unsupported-property`, with the detail `import/locationHint <value>` (row G34 of `docs/ambiguities.md`).
 
-A reference to an element of another document is `DocumentRef-d:<local part>`. `DocumentRef-d` names the namespace that is the longest prefix of the IRI, and the first name in text order when the namespace has two. The local part is the rest of the IRI when it is `SPDXRef-DOCUMENT` or `SPDXRef-` followed by ASCII letters, digits, `.`, and `-`. Otherwise the local part is `SPDXRef-<16 hex>`, the hash of section 1 over the IRI, and the relationship has the loss `element-id`. An IRI that is the `externalSpdxId` of a map and starts with no namespace gets the same made-up local part. Only an end with no class in the input can be an element of another document.
+A reference to an element of another document is `DocumentRef-d:<local part>`. The element belongs to the other document whose namespace is the longest prefix of its IRI. An IRI that starts with no namespace and is the `externalSpdxId` of a map belongs to the document of that map. `DocumentRef-d` is the first name of that document in text order. Only an IRI with no class in the input can be an element of another document.
+
+The elements of one other document get their local parts by the rules of the subsection on identifiers, with the namespace of that document as the base (row G42 of `docs/ambiguities.md`). No two elements of one document get one local part.
+
+- `SPDXRef-DOCUMENT` stays.
+- An IRI that is the namespace followed by `SPDXRef-` and one or more ASCII letters, digits, `.`, and `-` keeps that local part.
+- Every other element gets `SPDXRef-<16 hex>`, the hash of section 1 over the IRI. When another element of the same document already holds that local part, the hash is over the IRI and a counter. These elements get their local parts in the text order of their IRIs.
+
+The elements of a document are the IRIs of the input that no node with a class holds: each subject, each value of a property other than the class, and each `externalSpdxId` of a map. So an element that no relationship names can hold a local part, and another element then gets a counter.
+
+Each relationship that names an element with a made local part has the loss `element-id`, with the local part as the detail. A member of `documentDescribes` with a made local part has no loss of its own. The report lists that member in `synthesized` when no `describes` relationship names it.
 
 #### NamespaceMap
 
