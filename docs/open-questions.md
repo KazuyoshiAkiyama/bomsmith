@@ -263,9 +263,9 @@ Provisional answer. E3 chose one reading per case and declares a loss wherever i
 
 ## B27. Gaps in the SPDX 3.0.1 to SPDX 2.3 mapping that E4 found
 
-Problem. `docs/mapping/spdx2-spdx3.md` sections 6 to 8 and 10 give no rule for 22 cases that the conversion to SPDX 2.3 meets, or give a rule that loses a value without a loss.
+Problem. `docs/mapping/spdx2-spdx3.md` sections 6 to 8 and 10 give no rule for 25 cases that the conversion to SPDX 2.3 meets, or give a rule that loses a value without a loss.
 
-Provisional answer. E4 chose one reading per case. Each reading declares a loss or a synthesized value. The cases and the readings are rows G22 to G43 of `docs/ambiguities.md`. Row G28 adds the loss pattern `spdx3-to-spdx2/external-document-checksum`, which the loss list of 0.1 does not have. The mapping document itself is unchanged. Waiting for the user's decision on each row.
+Provisional answer. E4 chose one reading per case. Each reading declares a loss or a synthesized value. The cases and the readings are rows G22 to G46 of `docs/ambiguities.md`. Row G28 adds the loss pattern `spdx3-to-spdx2/external-document-checksum`, which the loss list of 0.1 does not have. The mapping document itself is unchanged. Waiting for the user's decision on each row.
 
 ## B28. A round trip changes fields without a declared loss
 
