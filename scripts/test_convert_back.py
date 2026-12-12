@@ -898,6 +898,31 @@ class ExternalDocumentIds(Case):
         self.check(o, taken, "DocumentRef-" + hash16(self.B, "1"), [])
 
 
+class ExternalElementIds(Case):
+    """Contract section 16: the elements of one other document get identifiers by the rule of
+    row G42. An element keeps the identifier it has under its namespace, and an identifier made
+    for another element is made again with a counter when one is taken, so two relationships to
+    two elements stay two."""
+
+    def test_made_identifier_that_another_element_holds(self):
+        a, p1 = "https://a.example/docA#", NS + "SPDXRef-p1"
+        odd, holder = a + "SPDXRef-a!b", a + "SPDXRef-" + hash16(a + "SPDXRef-a!b")
+        doc = document(NS, p1)
+        doc["namespaceMap"] = [{"type": "NamespaceMap", "prefix": "DocumentRef-x", "namespace": a}]
+        doc["import"] = [{"type": "ExternalMap", "externalSpdxId": a + "SPDXRef-DOCUMENT",
+                          "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}]},
+                         {"type": "ExternalMap", "externalSpdxId": odd},
+                         {"type": "ExternalMap", "externalSpdxId": holder}]
+        rels = [element("Relationship", NS + f"SPDXRef-r{i}", **{"from": p1}, relationshipType="dependsOn", to=[t])
+                for i, t in enumerate([odd, holder])]
+        o = convert("ext-element-ids", graph(*base_nodes(), doc, *rels))
+        self.assertEqual(o.code, 0, o.stderr)
+        made = "SPDXRef-" + hash16(odd, "1")
+        self.assertEqual(sorted(r["relatedSpdxElement"] for r in o.doc()["relationships"]),
+                         sorted(["DocumentRef-x:" + made, "DocumentRef-x:" + holder[len(a):]]))
+        self.assertEqual(o.losses(), [("element-id", NS + "SPDXRef-r0", made)])
+
+
 class TextValue(LabelFree):
     """Section 3 of the spec: a field of text takes a literal only. Any other value is
     `unsupported-property` at the owner, and a blank node is then declared by the sweep."""

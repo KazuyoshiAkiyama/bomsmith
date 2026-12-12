@@ -24,22 +24,11 @@ structure EndRes where
 
 def keyword (s : String) : Bool := s == "NONE" || s == "NOASSERTION"
 
-/-- The element of another document (D6, D8). -/
+/-- The element of another document (D6, D8, `extReferences`). -/
 def Ctx.extEnd (c : Ctx) (s : String) : EndRes :=
-  match c.extsLongestFirst.find? (fun e => s.startsWith e.base) with
-  | some e =>
-    let l := (s.drop e.base.length).toString
-    let name := e.names.headD ""
-    if (naturalId? e.base "SPDXRef" s).isSome || l == "SPDXRef-DOCUMENT" then ⟨some (name ++ ":" ++ l), none⟩
-    else
-      let h := "SPDXRef-" ++ hash16 [s]
-      ⟨some (name ++ ":" ++ h), some h⟩
-  | none =>
-    match c.extByElement.get? s with
-    | some e =>
-      let h := "SPDXRef-" ++ hash16 [s]
-      ⟨some (e.names.headD "" ++ ":" ++ h), some h⟩
-    | none => ⟨none, none⟩
+  match c.extEnds.get? s with
+  | some (r, h) => ⟨some r, h⟩
+  | none => ⟨none, none⟩
 
 /-- D8 and D10: the reference SPDX 2.3 writes for an end. An element with a type that is
 not written here, and a term with no node that is not another document's, cannot be written. -/

@@ -39,6 +39,15 @@ def labelFreeText (m : Nodes) : String :=
   String.intercalate "\n" (sortOn id ((encode m).map fun t =>
     NTriples.renderTriple { t with subject := blank t.subject, object := blank t.object }))
 
+/-- The IRIs that can name an element of another document: each subject and value of the graph,
+and each `externalSpdxId` of a map, that no node with a class holds (D8). -/
+def namedIris (byKey : Std.HashMap Term Node) (nodes : List Node) (exts : List ExtDoc) : List String :=
+  let terms := nodes.flatMap fun n => n.subject :: (n.props.filter (·.1 != rdfType)).map (·.2)
+  let iris := terms.filterMap fun t => match t with
+    | .iri s => some s
+    | _ => none
+  (iris ++ exts.flatMap (·.elementIds)).filter fun s => !(byKey.get? (.iri s)).any (!·.types.isEmpty)
+
 def Ctx.ofNodes (m : Nodes) : Ctx :=
   let nodes := sortOn (·.subject.key) m.nodes
   let byKey := nodes.foldl (init := (∅ : Std.HashMap Term Node)) fun b n => b.insert n.subject n
@@ -72,8 +81,7 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
     creation? := docNode?.bind (·.first? P.creationInfo),
     roots := (docNode?.map (rootsOf byKey)).getD [],
     exts,
-    extsLongestFirst := exts.mergeSort fun a b => a.base.length ≥ b.base.length,
-    extByElement := exts.foldl (init := ∅) fun m e => e.elementIds.foldl (fun m i => m.insert i e) m,
+    extEnds := extReferences exts (namedIris byKey nodes exts),
     written := kinds.fold (init := kinds) fun k t _ => if absorbedFiles.contains t then k.erase t else k,
     ids := ids.fold (init := ids) fun i t _ => if absorbedFiles.contains t then i.erase t else i,
     idLosses, licenseIds, licenseIdLosses,

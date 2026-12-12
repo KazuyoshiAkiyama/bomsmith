@@ -68,10 +68,8 @@ structure Ctx where
   creation? : Option Term
   roots : List Term
   exts : List ExtDoc
-  /-- `exts` with the longest namespace first, for the longest prefix of an IRI. -/
-  extsLongestFirst : List ExtDoc
-  /-- The other document that an `externalSpdxId` of an `ExternalMap` belongs to. -/
-  extByElement : Std.HashMap String ExtDoc
+  /-- The reference of each element of another document, and the identifier made for it. -/
+  extEnds : Std.HashMap String (String × Option String)
   written : Std.HashMap Term Written
   ids : Std.HashMap Term String
   idLosses : List (Term × String)

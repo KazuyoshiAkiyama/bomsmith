@@ -86,4 +86,26 @@ def extDocs (byKey : Std.HashMap Term Node) (doc : Node) : List ExtDoc :=
       elementIds := sortedStrings (mine.filterMap fun m => m.2.1.lit? P.externalSpdxId),
       checksum }
 
+/-- The reference of each element of another document that `iris` names (D6, D8, contract
+section 16), and the identifier made for it, if any. An IRI belongs to the other document with the
+longest namespace that starts it, and otherwise to the document of the map whose `externalSpdxId`
+it is. The local part is `SPDXRef-DOCUMENT` or the identifier under the namespace, and otherwise
+one made by `assignIds`, so that no two elements of one document share one. -/
+def extReferences (exts : List ExtDoc) (iris : List String) : Std.HashMap String (String × Option String) :=
+  let longestFirst := exts.mergeSort fun a b => a.base.length ≥ b.base.length
+  let byElement : Std.HashMap String ExtDoc :=
+    exts.foldl (init := ∅) fun m e => e.elementIds.foldl (fun m i => m.insert i e) m
+  let owned := (sortedStrings iris).filterMap fun s =>
+    ((longestFirst.find? fun e => s.startsWith e.base).orElse fun _ => byElement.get? s).map (·.base, s)
+  exts.foldl (init := ∅) fun m e =>
+    let name := e.names.headD ""
+    let (docs, elems) := ((owned.filter (·.1 == e.base)).map (·.2)).partition
+      (· == e.base ++ "SPDXRef-DOCUMENT")
+    let m := docs.foldl (fun m s => m.insert s (name ++ ":SPDXRef-DOCUMENT", none)) m
+    let (ids, made) := assignIds e.base "SPDXRef" (elems.map fun s => (Term.iri s, s))
+    elems.foldl (init := m) fun m s =>
+      match ids.get? (.iri s) with
+      | some l => m.insert s (name ++ ":" ++ l, if made.any (·.1 == .iri s) then some l else none)
+      | none => m
+
 end Bomsmith.Spdx3To2
