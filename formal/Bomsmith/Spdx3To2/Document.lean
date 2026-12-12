@@ -111,16 +111,13 @@ def rootLosses (c : Ctx) (described : Std.HashSet String) (n : Node) : M Unit :=
       unwritten.contains v
     unless held do propLoss c (Site.of n) P.rootElement v
 
-/-- A member of `element` that no node of the input holds and that is not an element of another
-document is a loss (contract section 16). -/
+/-- A member of `element` that no node of the input holds is a loss, also when it is an element
+of another document (contract sections 16 and 17). -/
 def elementRule {α : Type} (target : String) : PropRule α :=
   { predicate := P.element, target, losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       for v in vs do
-        let other := match v with
-          | .iri s => (c.extEnd s).text.isSome
-          | _ => false
-        unless (c.node? v).isSome || other do propLoss c site P.element v
+        unless (c.node? v).isSome do propLoss c site P.element v
       return a }
 
 def documentRules : List (PropRule DocAcc) :=

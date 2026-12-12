@@ -1097,5 +1097,24 @@ class BlankRoot(LabelFree):
         self.assertEqual(o.losses(), [("unsupported-element", NS + "SPDXRef-DOCUMENT", "rootElement/software_Package")])
 
 
+class ElementOfOtherDocument(Case):
+    """Contract section 17: a member of `element` that no node holds is `unsupported-property`, also
+    when it is an element of another document."""
+
+    A = "https://a.example/docA#"
+
+    def test_member_that_no_node_holds(self):
+        doc_iri, p1, member = NS + "SPDXRef-DOCUMENT", NS + "SPDXRef-p1", self.A + "SPDXRef-q"
+        doc = document(NS, p1)
+        doc["element"] = [p1, member]
+        doc["namespaceMap"] = [{"type": "NamespaceMap", "prefix": "DocumentRef-x", "namespace": self.A}]
+        doc["import"] = [{"type": "ExternalMap", "externalSpdxId": self.A + "SPDXRef-DOCUMENT",
+                          "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}]}]
+        o = convert("element-other-document", graph(*base_nodes(), doc))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(o.doc()["externalDocumentRefs"][0]["externalDocumentId"], "DocumentRef-x")
+        self.assertEqual(o.losses(), [("unsupported-property", doc_iri, "element " + member)])
+
+
 if __name__ == "__main__":
     unittest.main()
