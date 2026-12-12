@@ -954,7 +954,7 @@ A `hasConcludedLicense` or `hasDeclaredLicense` relationship from a package, a f
 | --- | --- |
 | `NoAssertionLicense`, `NoneLicense` | `NOASSERTION`, `NONE` |
 | `simplelicensing_LicenseExpression` | The value of `simplelicensing_licenseExpression` |
-| `expandedlicensing_ListedLicense`, `expandedlicensing_ListedLicenseException` | `<id>`, for the IRI `https://spdx.org/licenses/<id>` or `http://spdx.org/licenses/<id>` |
+| `expandedlicensing_ListedLicense`, `expandedlicensing_ListedLicenseException` | `<id>`, for the IRI `https://spdx.org/licenses/<id>` or `http://spdx.org/licenses/<id>` (row G35 of `docs/ambiguities.md`) |
 | `expandedlicensing_CustomLicense` | Its `licenseId`, by the subsection on identifiers |
 | `expandedlicensing_ConjunctiveLicenseSet`, `expandedlicensing_DisjunctiveLicenseSet` | The strings of the members in text order, joined by ` AND ` or ` OR ` |
 | `expandedlicensing_OrLaterOperator` | The string of `expandedlicensing_subjectLicense`, followed by `+` |
@@ -980,7 +980,7 @@ A `to` whose node has no string gives no value. It is `unsupported-property` at 
 - An entry of `simplelicensing_customIdToUri` declares nothing when it maps `LicenseRef-x` to the base followed by `LicenseRef-x`, or maps `DocumentRef-d:LicenseRef-x` to an IRI under the namespace of the other document `DocumentRef-d`. SPDX 2.3 keeps that mapping in the definition of the license. Any other entry is `unsupported-property`.
 - Each `expandedlicensing_CustomLicense` with an IRI is one entry of `hasExtractedLicensingInfos`. When it has no `simplelicensing_licenseText`, the guard writes the `extractedText` `NOASSERTION`.
 - A `LicenseRef-` that a written expression uses and that no custom license defines gets an entry with that `licenseId` and the `extractedText` `NOASSERTION`. The guard writes it, and the report lists it in `synthesized`.
-- The conversion reads a listed license or exception node whole. Its other properties, such as `expandedlicensing_isOsiApproved`, are not written, and the conversion declares no loss for them.
+- SPDX 2.3 names a listed license or exception by its `<id>` only. Each other property of the node, other than its type and its `creationInfo`, is `unsupported-property` at the license node, once for each value, such as `name MIT License` (row G39 of `docs/ambiguities.md`).
 
 #### simplelicensing_LicenseExpression
 
@@ -1237,5 +1237,4 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 - A snippet with two byte ranges is written with both, although clause 9.3 allows one byte range. Section 3 writes each SPDX 2.3 range as one value, so the round trip needs every range. The order of two ranges of one kind follows the labels of their blank nodes.
 - A snippet with only a line range is written with no byte range, which clause 9.3 requires (row G33 of `docs/ambiguities.md`).
 - When the document node or an annotation has two blank `creationInfo` nodes, the labels of the blank nodes decide which one the conversion reads.
-- The properties of a listed license or exception node are not written, and the conversion declares no loss for them.
 - `Spdx2.context` of the P0 projection makes up a namespace from a hash that depends on the labels of blank nodes. The conversion does not use that value.
