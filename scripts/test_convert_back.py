@@ -1116,5 +1116,44 @@ class ElementOfOtherDocument(Case):
         self.assertEqual(o.losses(), [("unsupported-property", doc_iri, "element " + member)])
 
 
+class LicenseRefOperand(Case):
+    """Contract section 17: no identifier made for a custom license equals a `LicenseRef-` operand of an
+    expression of the input. The counter of row G42 skips those operands, and an operand that nothing
+    defines keeps its entry with the text `NOASSERTION`."""
+
+    CUSTOM = "https://other.example/lic#mine"
+
+    def converted(self, name, operand):
+        p, q = NS + "SPDXRef-p", NS + "SPDXRef-q"
+        nodes = [element("software_Package", i, name=i[len(NS):], software_downloadLocation="NOASSERTION") for i in (p, q)]
+        nodes += [element("expandedlicensing_CustomLicense", self.CUSTOM, simplelicensing_licenseText="mkCustomText"),
+                  element("simplelicensing_LicenseExpression", NS + "SPDXRef-le", simplelicensing_licenseExpression=operand),
+                  element("Relationship", NS + "SPDXRef-r1", **{"from": p}, relationshipType="hasDeclaredLicense",
+                          to=[self.CUSTOM]),
+                  element("Relationship", NS + "SPDXRef-r2", **{"from": q}, relationshipType="hasDeclaredLicense",
+                          to=[NS + "SPDXRef-le"])]
+        o = convert(name, graph(*base_nodes()[:2], *nodes, document(NS, p, q)))
+        self.assertEqual(o.code, 0, o.stderr)
+        return o
+
+    def check(self, o, custom_id, operand):
+        d = o.doc()
+        self.assertEqual({x["name"]: x["licenseDeclared"] for x in d["packages"]},
+                         {"SPDXRef-p": custom_id, "SPDXRef-q": operand})
+        self.assertEqual({x["licenseId"]: x["extractedText"] for x in d["hasExtractedLicensingInfos"]},
+                         {custom_id: "mkCustomText", operand: "NOASSERTION"})
+        self.assertEqual(o.losses(), [("element-id", self.CUSTOM, custom_id)])
+        self.assertEqual(sorted((s["location"]["field"], s["value"]) for s in o.report()["synthesized"]
+                                if s["location"].get("kind") == "license"),
+                         [("extractedText", "NOASSERTION"), ("licenseId", operand)])
+
+    def test_operand_that_is_the_made_identifier(self):
+        taken = "LicenseRef-" + hash16(self.CUSTOM)
+        self.check(self.converted("licref-taken", taken), "LicenseRef-" + hash16(self.CUSTOM, "1"), taken)
+
+    def test_other_operand(self):
+        self.check(self.converted("licref-free", "LicenseRef-zzz"), "LicenseRef-" + hash16(self.CUSTOM), "LicenseRef-zzz")
+
+
 if __name__ == "__main__":
     unittest.main()

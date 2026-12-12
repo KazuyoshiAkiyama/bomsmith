@@ -48,6 +48,13 @@ def namedIris (byKey : Std.HashMap Term Node) (nodes : List Node) (exts : List E
     | _ => none
   (iris ++ exts.flatMap (·.elementIds)).filter fun s => !(byKey.get? (.iri s)).any (!·.types.isEmpty)
 
+/-- The `LicenseRef-` operands of the license expressions of the input. A made identifier of a
+custom license is none of them, so that an expression does not name a license it does not use
+(contract section 17). -/
+def licenseRefOperands (nodes : List Node) : List String :=
+  (nodes.flatMap fun n => (n.lits P.licenseExpression).flatMap Stage1.operands).filter
+    ("LicenseRef-".isPrefixOf ·)
+
 def Ctx.ofNodes (m : Nodes) : Ctx :=
   let nodes := sortOn (·.subject.key) m.nodes
   let byKey := nodes.foldl (init := (∅ : Std.HashMap Term Node)) fun b n => b.insert n.subject n
@@ -70,6 +77,7 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
       match n.subject with
       | .iri i => if isA n [C.customLicense] then some (n.subject, i) else none
       | _ => none)
+    (licenseRefOperands nodes)
   let absorbed := absorbables byKey nodes ns kinds ids
   let absorbedFiles := absorbed.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.file
   let absorbedRels := absorbed.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.rel

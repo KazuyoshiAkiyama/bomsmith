@@ -81,9 +81,9 @@ def freshId (taken : Std.HashSet String) (pre iri : String) : Nat → Nat → St
 /-- D8: an identifier for each element, and the elements that got one made
 from a hash. Natural identifiers come first, and the smallest IRI keeps one that
 two elements would share. Then each other element, in the order of its IRI, gets
-the first identifier made for it that no element holds, so no two elements share
-one and the result does not depend on the order of the input. -/
-def assignIds (ns pre : String) (elems : List (Term × String)) :
+the first identifier made for it that no element holds and that is not in `reserved`, so no two
+elements share one and the result does not depend on the order of the input. -/
+def assignIds (ns pre : String) (elems : List (Term × String)) (reserved : List String := []) :
     Std.HashMap Term String × List (Term × String) :=
   let sorted := sortOn (·.2) elems
   let (taken, ids, rest) := sorted.foldl
@@ -92,6 +92,7 @@ def assignIds (ns pre : String) (elems : List (Term × String)) :
       match naturalId? ns pre e.2 with
       | some l => if taken.contains l then (taken, ids, e :: rest) else (taken.insert l, ids.insert e.1 l, rest)
       | none => (taken, ids, e :: rest)
+  let taken := reserved.foldl (·.insert ·) taken
   let (_, ids, losses) := rest.reverse.foldl (init := (taken, ids, ([] : List (Term × String))))
     fun (taken, ids, losses) (t, iri) =>
       let h := freshId taken pre iri (taken.size + 1) 0
