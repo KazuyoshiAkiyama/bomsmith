@@ -19,12 +19,13 @@ inductive Written where
   | snippet
   deriving DecidableEq, Repr
 
-/-- Another document (D6): its namespace, the `DocumentRef-` names it is given,
-and the checksum of its reference. -/
+/-- Another document (D6): its namespace, the `DocumentRef-` names it is written with,
+the prefixes that `namespaceMap` gives it, and the checksum of its reference. -/
 structure ExtDoc where
   base : String
   names : List String
   hashed : Bool
+  prefixes : List String
   maps : List Term
   elementIds : List String
   checksum : Option Checksum := none

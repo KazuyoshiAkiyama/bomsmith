@@ -852,6 +852,52 @@ class DanglingMember(Case):
                 self.assertEqual(o.losses(), [("unsupported-property", sbom if in_sbom else doc_iri, detail)])
 
 
+class ExternalDocumentIds(Case):
+    """Contract section 16: no two entries of `externalDocumentRefs` share an identifier. The first
+    namespace in text order keeps a prefix that two namespaces hold, the other namespace gets a made
+    name, and the prefix it does not get is `unsupported-property` at the document node. A made name
+    that is taken is made again with a counter, as an element identifier is (row G42)."""
+
+    A, B = "https://a.example/docA#", "https://b.example/docB#"
+
+    def other_documents(self, name, prefixes):
+        a, b, p1 = self.A, self.B, NS + "SPDXRef-p1"
+        doc = document(NS, p1)
+        doc["namespaceMap"] = [{"type": "NamespaceMap", "prefix": p, "namespace": ns} for p, ns in prefixes]
+        doc["import"] = [{"type": "ExternalMap", "externalSpdxId": a + "SPDXRef-DOCUMENT",
+                          "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}]},
+                         {"type": "ExternalMap", "externalSpdxId": b + "SPDXRef-DOCUMENT",
+                          "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "b" * 40}]},
+                         {"type": "ExternalMap", "externalSpdxId": a + "SPDXRef-ea"},
+                         {"type": "ExternalMap", "externalSpdxId": b + "SPDXRef-eb"}]
+        rels = [element("Relationship", NS + f"SPDXRef-r{i}", **{"from": p1}, relationshipType="dependsOn", to=[t])
+                for i, t in enumerate([a + "SPDXRef-ea", b + "SPDXRef-eb"])]
+        o = convert(name, graph(*base_nodes(), doc, *rels))
+        self.assertEqual(o.code, 0, o.stderr)
+        return o
+
+    def check(self, o, id_a, id_b, losses):
+        d = o.doc()
+        self.assertEqual(sorted((r["externalDocumentId"], r["spdxDocument"]) for r in d["externalDocumentRefs"]),
+                         sorted([(id_a, self.A[:-1]), (id_b, self.B[:-1])]))
+        self.assertEqual(sorted(r["relatedSpdxElement"] for r in d["relationships"]),
+                         sorted([id_a + ":SPDXRef-ea", id_b + ":SPDXRef-eb"]))
+        self.assertEqual(o.losses(), losses)
+        made = [s["value"] for s in o.report()["synthesized"]
+                if s["location"] == {"kind": "document", "field": "externalDocumentRefs"}]
+        self.assertEqual(made, [id_b])
+
+    def test_one_prefix_for_two_namespaces(self):
+        o = self.other_documents("ext-dup-prefix", [("DocumentRef-x", self.A), ("DocumentRef-x", self.B)])
+        self.check(o, "DocumentRef-x", "DocumentRef-" + hash16(self.B),
+                   [("unsupported-property", NS + "SPDXRef-DOCUMENT", "namespaceMap DocumentRef-x " + self.B)])
+
+    def test_prefix_that_equals_a_made_name(self):
+        taken = "DocumentRef-" + hash16(self.B)
+        o = self.other_documents("ext-prefix-eq-hash", [(taken, self.A)])
+        self.check(o, taken, "DocumentRef-" + hash16(self.B, "1"), [])
+
+
 class TextValue(LabelFree):
     """Section 3 of the spec: a field of text takes a literal only. Any other value is
     `unsupported-property` at the owner, and a blank node is then declared by the sweep."""

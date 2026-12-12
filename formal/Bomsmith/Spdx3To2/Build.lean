@@ -263,7 +263,9 @@ def externalRefsOf (c : Ctx) : M (List ExternalDocumentRef) := do
       refs := { externalDocumentId := name, spdxDocument, checksum := e.checksum } :: refs
       if e.hashed then
         synthesize (.document "externalDocumentRefs") name
-          "No namespaceMap prefix of this namespace starts with DocumentRef-, so the name is made from a hash."
+          (if e.prefixes.isEmpty then
+            "No namespaceMap prefix of this namespace starts with DocumentRef-, so the name is made from a hash."
+          else "Another namespace keeps each namespaceMap prefix of this namespace, so the name is made from a hash.")
       if e.checksum.isNone then
         lose .externalDocumentChecksum c.docSubject (name ++ " " ++ spdxDocument)
   return sortOn (·.externalDocumentId) refs

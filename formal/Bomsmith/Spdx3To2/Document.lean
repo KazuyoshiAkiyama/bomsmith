@@ -35,20 +35,25 @@ def namespaceEntryRules : List (PropRule Unit) :=
   [consumed P.prefix "externalDocumentRefs/externalDocumentId",
    consumed P.namespace "externalDocumentRefs/spdxDocument"]
 
-/-- A prefix of `namespaceMap` that starts with `DocumentRef-` names another document. -/
+/-- A prefix of `namespaceMap` that starts with `DocumentRef-` names another document. A prefix
+that another namespace keeps (`extNames`) is a loss, with the prefix and the namespace as the
+detail (contract section 16). -/
 def namespaceMapRule : PropRule DocAcc :=
   { predicate := P.namespaceMap, target := "externalDocumentRefs/externalDocumentId",
     losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       for v in vs do
         let _ ← readChild namespaceEntryRules c site P.namespaceMap v ()
-        let ok := match c.node? v with
-          | some n =>
-            ((n.lit? P.prefix).any documentRefPrefix.isPrefixOf) &&
-              (n.lit? P.namespace).any namedDocument &&
-              (n.values P.prefix).length == 1 && (n.values P.namespace).length == 1
-          | none => false
-        unless ok do propLoss c site P.namespaceMap v
+        match c.node? v with
+        | some n =>
+          let ok := ((n.lit? P.prefix).any documentRefPrefix.isPrefixOf) &&
+            (n.lit? P.namespace).any namedDocument &&
+            (n.values P.prefix).length == 1 && (n.values P.namespace).length == 1
+          if !ok then propLoss c site P.namespaceMap v
+          else if let (some p, some ns) := (n.lit? P.prefix, n.lit? P.namespace) then
+            unless c.exts.any fun e => withoutHash e.base == withoutHash ns && e.names.contains p do
+              lose .unsupportedProperty site.owner (site.path ++ shortTerm P.namespaceMap ++ " " ++ p ++ " " ++ ns)
+        | none => propLoss c site P.namespaceMap v
       return a }
 
 /-- The hash of an `ExternalMap` that is the checksum of its reference is consumed; any other

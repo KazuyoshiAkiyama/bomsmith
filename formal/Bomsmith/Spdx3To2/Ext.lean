@@ -1,5 +1,4 @@
-import Bomsmith.Spdx3To2.Ctx
-import Bomsmith.Spdx3To2.Hashes
+import Bomsmith.Spdx3To2.Ids
 import Bomsmith.Spdx2.Project
 import Bomsmith.Convert.Hash
 
@@ -37,6 +36,22 @@ def intersectAll {α : Type} [BEq α] : List (List α) → List α
   | [] => []
   | l :: ls => ls.foldl (fun acc m => acc.filter m.contains) l
 
+/-- The `DocumentRef-` names of each namespace, by the rule of `assignIds` (contract section
+16): first each prefix of a `NamespaceMap`, which the first namespace in text order keeps when
+two hold it; then, for each namespace with no prefix left, in text order, the first name made from
+the namespace that no namespace holds. -/
+def extNames (prefixes : List (String × List String)) : List (List String) :=
+  let (taken, kept) := prefixes.foldl (init := ((∅ : Std.HashSet String), ([] : List (List String))))
+    fun (taken, kept) (_, ps) =>
+      let own := ps.filter (!taken.contains ·)
+      (own.foldl (·.insert ·) taken, kept ++ [own])
+  ((prefixes.zip kept).foldl (init := (taken, ([] : List (List String))))
+    fun (taken, acc) ((base, _), own) =>
+      if own.isEmpty then
+        let made := freshId taken "DocumentRef" base (taken.size + 1) 0
+        (taken.insert made, acc ++ [[made]])
+      else (taken, acc ++ [own])).2
+
 def extDocs (byKey : Std.HashMap Term Node) (doc : Node) : List ExtDoc :=
   let maps := (doc.sorted P.import).filterMap fun t => do
     let n ← byKey.get? t
@@ -50,11 +65,13 @@ def extDocs (byKey : Std.HashMap Term Node) (doc : Node) : List ExtDoc :=
     guard (documentRefPrefix.isPrefixOf p && namedDocument ns)
     return (p, ns)
   let keys := sortedStrings ((maps.map (withoutHash ·.2.2)) ++ (named.map (withoutHash ·.2)))
-  keys.map fun k =>
+  let groups := keys.map fun k =>
     let mine := maps.filter fun m => withoutHash m.2.2 == k
     let called := named.filter fun m => withoutHash m.2 == k
     let base := ((sortedStrings (mine.map (·.2.2) ++ called.map (·.2))).head?).getD k
-    let given := sortedStrings (called.map (·.1))
+    (mine, base, sortedStrings (called.map (·.1)))
+  let names := extNames (groups.map fun (_, base, given) => (base, given))
+  (groups.zip names).map fun ((mine, base, given), names) =>
     let checksum :=
       let docSums := sortedChecksums (mine.filter (isDocumentMap ·.2.1) |>.flatMap
         fun m => writableHashes byKey m.2.1)
@@ -64,8 +81,7 @@ def extDocs (byKey : Std.HashMap Term Node) (doc : Node) : List ExtDoc :=
         let elems := mine.filter (!isDocumentMap ·.2.1)
         if elems.isEmpty then none
         else (sortedChecksums (intersectAll (elems.map fun m => writableHashes byKey m.2.1))).head?
-    { base, hashed := given.isEmpty,
-      names := if given.isEmpty then [documentRefPrefix ++ hash16 [base]] else given,
+    { base, names, hashed := !names.any given.contains, prefixes := given,
       maps := mine.map (·.1),
       elementIds := sortedStrings (mine.filterMap fun m => m.2.1.lit? P.externalSpdxId),
       checksum }
