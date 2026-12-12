@@ -826,6 +826,32 @@ class UnwrittenRoot(Case):
                                               ("unsupported-property", sbom, "rootElement " + self.GHOST)])
 
 
+class DanglingMember(Case):
+    """Contract section 16 and section 7 of the spec: a blank node that no node holds, as a
+    member of `rootElement` or `element` of the document or of the root Sbom, and any member of
+    `import` that no node holds, is `unsupported-property` there. Its detail holds no label."""
+
+    def test_member_that_no_node_holds(self):
+        doc_iri, sbom, p1 = NS + "SPDXRef-DOCUMENT", NS + "SPDXRef-sbom", NS + "SPDXRef-p1"
+        for name, in_sbom, prop, value, detail in [
+                ("root", False, "rootElement", "_:zz", "rootElement "),
+                ("element", False, "element", "_:zz", "element "),
+                ("import-blank", False, "import", "_:zz", "import "),
+                ("import-iri", False, "import", "https://example.org/no-map", "import https://example.org/no-map"),
+                ("sbom-root", True, "rootElement", "_:zz", "rootElement "),
+                ("sbom-element", True, "element", "_:zz", "element ")]:
+            with self.subTest(member=name):
+                doc = document(NS, sbom if in_sbom else p1)
+                sbom_node = element("software_Sbom", sbom, rootElement=[p1], element=[p1])
+                doc["element"] = [sbom, p1] if in_sbom else [p1]
+                holder = sbom_node if in_sbom else doc
+                holder[prop] = holder.get(prop, []) + [value]
+                o = convert(f"dangling-{name}", graph(*base_nodes(), doc, *([sbom_node] if in_sbom else [])))
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
+                self.assertEqual(o.losses(), [("unsupported-property", sbom if in_sbom else doc_iri, detail)])
+
+
 class TextValue(LabelFree):
     """Section 3 of the spec: a field of text takes a literal only. Any other value is
     `unsupported-property` at the owner, and a blank node is then declared by the sweep."""

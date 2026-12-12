@@ -86,7 +86,7 @@ def importRule : PropRule DocAcc :=
           else
             visit v
             propLoss c site P.import v
-        | none => pure ()
+        | none => propLoss c site P.import v
       return a }
 
 /-- The SPDX 2.3 reference of an element that the document describes. -/
@@ -97,13 +97,13 @@ def Ctx.describable (c : Ctx) (r : Term) : Option String :=
 
 /-- A member of `rootElement` that the output does not hold is a loss (contract section 16).
 The output holds the document, the root Sbom, and each root that `documentDescribes` can name.
-A blank node keeps the loss that the sweep gives it. -/
+A blank node that a node holds keeps the loss that the sweep gives it. -/
 def rootRule {α : Type} : PropRule α :=
   { predicate := P.rootElement, target := "documentDescribes", losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       for v in vs do
         match v with
-        | .bnode _ => pure ()
+        | .bnode _ => unless (c.node? v).isSome do propLoss c site P.rootElement v
         | _ => unless c.isDocument v || (c.describable v).isSome do propLoss c site P.rootElement v
       return a }
 
@@ -113,9 +113,10 @@ def elementRule {α : Type} (target : String) : PropRule α :=
   { predicate := P.element, target, losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       for v in vs do
-        match v with
-        | .iri s => unless (c.node? v).isSome || (c.extEnd s).text.isSome do propLoss c site P.element v
-        | _ => pure ()
+        let other := match v with
+          | .iri s => (c.extEnd s).text.isSome
+          | _ => false
+        unless (c.node? v).isSome || other do propLoss c site P.element v
       return a }
 
 def documentRules : List (PropRule DocAcc) :=
