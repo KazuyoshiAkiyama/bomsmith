@@ -742,7 +742,7 @@ A file with no checksum that SPDX 2.3 can write becomes a package with the field
 - `software_packageUrl` is a reference of the category `PACKAGE-MANAGER` and the type `purl`.
 - An `externalIdentifier`, an `externalRef`, and a `software_contentIdentifier` are references by the reference table of section 3, read from right to left. The type of the SPDX 3 node selects the row.
 - An `externalIdentifier` or an `externalRef` of a type with no row is a reference of the category `OTHER`, with the local name of the SPDX 3 type as `referenceType`. The conversion declares no loss for it (row G23 of `docs/ambiguities.md`). A `software_contentIdentifier` of a type with no row is `unsupported-property`.
-- The node gives one reference for each value and each comment. The value is the `identifier`, each `locator`, or the `software_contentIdentifierValue`. Section 3 writes two references that differ only in the comment as one node, so a node with two comments gives two references.
+- The node gives one reference for each pair of a value and a comment, or one reference for each value when the node has no comment. The value is the `identifier`, each `locator`, or the `software_contentIdentifierValue`. Section 3 writes two references that differ only in the comment as one node, so a node with one value and two comments gives two references.
 - A value that is empty or holds white space is `unsupported-property`, with the detail `<property> <type> <value>`. A node with no type or no value is `unsupported-property`.
 
 `ExternalIdentifier` has these rules.
