@@ -45,6 +45,15 @@ def blankTerms (m : Nodes) : List Term :=
     (init := ((∅ : Std.HashSet Term), ([] : List Term))) fun (seen, acc) t =>
       if isBNode t && !seen.contains t then (seen.insert t, t :: acc) else (seen, acc)).2.reverse
 
+/-- A value as the text of a class writes it: `\`, U+001F, and line feed each become `\` and
+a letter, so the two characters that the text puts between values appear only there. -/
+def classField (s : String) : String :=
+  s.foldl (init := "") fun acc c =>
+    if c == '\\' then acc ++ "\\\\"
+    else if c == '\x1f' then acc ++ "\\u"
+    else if c == '\n' then acc ++ "\\n"
+    else acc.push c
+
 /-- The class of each blank node by colour refinement: a round gives each blank node the
 text of its class, its properties with their values, and the subject and property of each
 triple that names it, with each blank node in that text written as its class. Classes are
@@ -58,11 +67,12 @@ def blankClasses (m : Nodes) (blanks : List Term) : Std.HashMap Term Nat :=
       if isBNode o then acc.insert o ((n.subject, p) :: acc.getD o []) else acc
   let width := (toString blanks.length).length
   let text (cls : Std.HashMap Term Nat) (t : Term) : String :=
-    if isBNode t then "B" ++ padNat width (cls.getD t 0) else "\x1f".intercalate t.fields
+    if isBNode t then "B" ++ padNat width (cls.getD t 0)
+    else "\x1f".intercalate (t.fields.map classField)
   let signature (cls : Std.HashMap Term Nat) (t : Term) : String :=
     "\n".intercalate (padNat width (cls.getD t 0) ::
-      sortOn id ((props.getD t []).map fun (p, o) => ">" ++ p ++ "\x1f" ++ text cls o) ++
-      sortOn id ((incoming.getD t []).map fun (s, p) => "<" ++ text cls s ++ "\x1f" ++ p))
+      sortOn id ((props.getD t []).map fun (p, o) => ">" ++ classField p ++ "\x1f" ++ text cls o) ++
+      sortOn id ((incoming.getD t []).map fun (s, p) => "<" ++ text cls s ++ "\x1f" ++ classField p))
   let rec go : Nat → Nat → Std.HashMap Term Nat → Std.HashMap Term Nat
     | 0, _, cls => cls
     | fuel + 1, count, cls =>

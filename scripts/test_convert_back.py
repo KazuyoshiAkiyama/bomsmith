@@ -670,6 +670,23 @@ class BlankNodeOrder(LabelFree):
         self.assertEqual(o.doc()["creationInfo"]["created"], "2020-01-01T00:00:00Z")
 
 
+class ForgedClassText(LabelFree):
+    """Contract R14 and row G41: the class of a blank node encodes each value, so a literal that
+    holds the characters the class text puts between values gives no other node's class."""
+
+    def test_literal_with_separators(self):
+        forged = ("a\x1fhttp://www.w3.org/2001/XMLSchema#string\x1f\n>"
+                  "https://spdx.org/rdf/3.0.1/terms/Core/comment\x1fL\x1fb")
+        cis = ["_:a", "_:b"]
+        x = dict(creation("_:a", NS + "SPDXRef-acme"), comment=forged)
+        y = dict(creation("_:b", NS + "SPDXRef-acme"), comment=["a", "b"])
+        acme = element("Organization", NS + "SPDXRef-acme", ci=cis, name="acme")
+        p1 = element("software_Package", NS + "SPDXRef-p1", ci=cis, name="p1",
+                     software_downloadLocation="NOASSERTION")
+        doc = document(NS, NS + "SPDXRef-p1", ci=cis)
+        self.check("forged-class", graph(x, y, acme, doc, p1), {"_:a": "_:t", "_:b": "_:a"})
+
+
 class IdentifierCollision(Case):
     """D8 and contract R13: no two elements and no two license definitions get one identifier. An
     element keeps its natural identifier, and an element whose made identifier is taken gets the
