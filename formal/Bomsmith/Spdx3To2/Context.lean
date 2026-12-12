@@ -48,12 +48,15 @@ def namedIris (byKey : Std.HashMap Term Node) (nodes : List Node) (exts : List E
     | _ => none
   (iris ++ exts.flatMap (·.elementIds)).filter fun s => !(byKey.get? (.iri s)).any (!·.types.isEmpty)
 
-/-- The `LicenseRef-` operands of the license expressions of the input. A made identifier of a
-custom license is none of them, so that an expression does not name a license it does not use
-(contract section 17). -/
-def licenseRefOperands (nodes : List Node) : List String :=
-  (nodes.flatMap fun n => (n.lits P.licenseExpression).flatMap Stage1.operands).filter
-    ("LicenseRef-".isPrefixOf ·)
+/-- The operands of the license expressions of the input. No made `LicenseRef-` identifier and
+no made `DocumentRef-` name is one that they use, so that an expression does not name a license or
+a document it does not name in the input (contract section 17). -/
+def expressionOperands (nodes : List Node) : List String :=
+  nodes.flatMap fun n => (n.lits P.licenseExpression).flatMap Stage1.operands
+
+/-- The `DocumentRef-` name of an operand `DocumentRef-<name>:LicenseRef-<id>`. -/
+def documentRefName? (operand : String) : Option String :=
+  if documentRefPrefix.isPrefixOf operand then (operand.splitOn ":").head? else none
 
 def Ctx.ofNodes (m : Nodes) : Ctx :=
   let nodes := sortOn (·.subject.key) m.nodes
@@ -69,6 +72,7 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
   let rootSbom? := docNode?.bind fun d =>
     (d.sorted P.rootElement).find? fun t =>
       t != d.subject && (byKey.get? t).any (isA · [C.sbom])
+  let operands := expressionOperands nodes
   let kinds := writtenKinds byKey nodes
   let (ids, idLosses) := assignIds ns "SPDXRef"
     (nodes.filterMap fun n => (kinds.get? n.subject).map fun _ => (n.subject, n.subject.key))
@@ -77,11 +81,11 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
       match n.subject with
       | .iri i => if isA n [C.customLicense] then some (n.subject, i) else none
       | _ => none)
-    (licenseRefOperands nodes)
+    (operands.filter ("LicenseRef-".isPrefixOf ·))
   let absorbed := absorbables byKey nodes ns kinds ids
   let absorbedFiles := absorbed.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.file
   let absorbedRels := absorbed.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.rel
-  let exts := (docNode?.map (extDocs byKey)).getD []
+  let exts := (docNode?.map (extDocs byKey (operands.filterMap documentRefName?))).getD []
   { nodes, byKey, docNode?, docSubject, ns,
     nsGiven := docNode?.any fun d =>
       d.subject.key.startsWith ns && (ns.endsWith "#" || (d.subject.key.drop ns.length).startsWith "SPDXRef-"),

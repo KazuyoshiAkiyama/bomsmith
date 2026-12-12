@@ -1155,5 +1155,43 @@ class LicenseRefOperand(Case):
         self.check(self.converted("licref-free", "LicenseRef-zzz"), "LicenseRef-" + hash16(self.CUSTOM), "LicenseRef-zzz")
 
 
+class DocumentRefOperand(Case):
+    """Contract section 17: no name made for another document equals a `DocumentRef-` name that a
+    license expression of the input uses. The counter of row G46 skips those names, so an expression
+    that names no document of the input keeps the losses it has with any other name."""
+
+    A = "https://a.example/docA#"
+
+    def converted(self, name, operand):
+        q, le = NS + "SPDXRef-q", NS + "SPDXRef-le"
+        doc = document(NS, q)
+        doc["import"] = [{"type": "ExternalMap", "externalSpdxId": self.A + "SPDXRef-DOCUMENT",
+                          "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}]}]
+        value = graph(*base_nodes()[:2], doc,
+                      element("software_Package", q, name="q", software_downloadLocation="NOASSERTION"),
+                      element("simplelicensing_LicenseExpression", le, simplelicensing_licenseExpression=operand),
+                      element("Relationship", NS + "SPDXRef-r2", **{"from": q}, relationshipType="hasDeclaredLicense",
+                              to=[le]))
+        o = convert(name, value)
+        self.assertEqual(o.code, 0, o.stderr)
+        return o
+
+    def check(self, o, made):
+        d = o.doc()
+        self.assertEqual([r["externalDocumentId"] for r in d["externalDocumentRefs"]], [made])
+        self.assertNotIn("licenseDeclared", d["packages"][0])
+        self.assertEqual(sorted(o.losses()), [("unsupported-element", NS + "SPDXRef-le", "simplelicensing_LicenseExpression"),
+                                              ("unsupported-property", NS + "SPDXRef-r2", "to " + NS + "SPDXRef-le")])
+        self.assertEqual([s["value"] for s in o.report()["synthesized"]
+                          if s["location"] == {"kind": "document", "field": "externalDocumentRefs"}], [made])
+
+    def test_name_that_is_the_made_name(self):
+        taken = "DocumentRef-" + hash16(self.A)
+        self.check(self.converted("docref-taken", taken + ":LicenseRef-y"), "DocumentRef-" + hash16(self.A, "1"))
+
+    def test_other_name(self):
+        self.check(self.converted("docref-free", "DocumentRef-zzz:LicenseRef-y"), "DocumentRef-" + hash16(self.A))
+
+
 if __name__ == "__main__":
     unittest.main()

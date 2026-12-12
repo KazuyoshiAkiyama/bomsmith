@@ -38,20 +38,20 @@ def intersectAll {α : Type} [BEq α] : List (List α) → List α
 /-- The `DocumentRef-` names of each namespace, by the rule of `assignIds` (contract section
 16): first each prefix of a `NamespaceMap`, which the first namespace in text order keeps when
 two hold it; then, for each namespace with no prefix left, in text order, the first name made from
-the namespace that no namespace holds. -/
-def extNames (prefixes : List (String × List String)) : List (List String) :=
+the namespace that no namespace holds and that is not in `reserved` (contract section 17). -/
+def extNames (prefixes : List (String × List String)) (reserved : List String) : List (List String) :=
   let (taken, kept) := prefixes.foldl (init := ((∅ : Std.HashSet String), ([] : List (List String))))
     fun (taken, kept) (_, ps) =>
       let own := ps.filter (!taken.contains ·)
       (own.foldl (·.insert ·) taken, kept ++ [own])
-  ((prefixes.zip kept).foldl (init := (taken, ([] : List (List String))))
+  ((prefixes.zip kept).foldl (init := (reserved.foldl (·.insert ·) taken, ([] : List (List String))))
     fun (taken, acc) ((base, _), own) =>
       if own.isEmpty then
         let made := freshId taken "DocumentRef" base (taken.size + 1) 0
         (taken.insert made, acc ++ [[made]])
       else (taken, acc ++ [own])).2
 
-def extDocs (byKey : Std.HashMap Term Node) (doc : Node) : List ExtDoc :=
+def extDocs (byKey : Std.HashMap Term Node) (reserved : List String) (doc : Node) : List ExtDoc :=
   let maps := (doc.sorted P.import).filterMap fun t => do
     let n ← byKey.get? t
     let ns ← mapNamespace n
@@ -69,7 +69,7 @@ def extDocs (byKey : Std.HashMap Term Node) (doc : Node) : List ExtDoc :=
     let called := named.filter fun m => withoutHash m.2 == k
     let base := ((sortedStrings (mine.map (·.2.2) ++ called.map (·.2))).head?).getD k
     (mine, base, sortedStrings (called.map (·.1)))
-  let names := extNames (groups.map fun (_, base, given) => (base, given))
+  let names := extNames (groups.map fun (_, base, given) => (base, given)) reserved
   (groups.zip names).map fun ((mine, base, given), names) =>
     let checksum :=
       let docSums := sortedChecksums (mine.filter (isDocumentMap ·.2.1) |>.flatMap
