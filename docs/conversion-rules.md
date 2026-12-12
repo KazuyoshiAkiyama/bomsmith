@@ -506,7 +506,7 @@ This section states what bomsmith writes when it converts an SPDX 3.0.1 JSON-LD 
 - The input is one SPDX 3.0.1 JSON-LD document. It can hold nodes of any profile.
 - The output is one SPDX 2.3 JSON document and one report in JSON. On request, the command also writes the document as tag-value.
 - The implementation is `formal/Bomsmith/Spdx3To2/`, in Lean 4. The command `oracle rules-back` prints the tables of this section from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
-- The rules follow sections 8 and 10 of `docs/mapping/spdx2-spdx3.md`. 13 rules of this section fill gaps in it, and rows G22 to G34 of `docs/ambiguities.md` list them. Those rules can change after review.
+- The rules follow sections 6 to 8 and 10 of `docs/mapping/spdx2-spdx3.md`. Where the mapping gives no rule, this section states a chosen reading. The 22 rows G22 to G43 of `docs/ambiguities.md` record these readings, and each can change after review.
 - A clause number names a clause of the SPDX 2.3 specification (https://github.com/spdx/spdx-spec, tag `v2.3`). A class or a property is a term of the SPDX 3.0.1 model (`spec-sources/spdx-model.ttl`, https://spdx.org/rdf/3.0.1/terms/), written as the SPDX 3.0.1 JSON-LD context names it.
 
 The conversion follows two rules for every value.
@@ -532,12 +532,13 @@ The proof of `toSpdx2_valid` rests on a last step, the guard `sealDoc` of `forma
 | `creationInfo/created` | `1970-01-01T00:00:00Z` |
 | `creationInfo/creators` | `Tool: bomsmith-0.0.1` |
 | `name` of the document | `document` |
+| `documentNamespace` | `https://spdx.org/spdxdocs/bomsmith-document` |
 | `name` of a package, `fileName` of a file | `NOASSERTION` |
 | `downloadLocation` of a package | `NOASSERTION` |
 | `extractedText` of an extracted license | `NOASSERTION` |
 | `hasExtractedLicensingInfos` | One entry with the `extractedText` `NOASSERTION` for each `LicenseRef-` that a license expression uses and no custom license defines |
 
-The rules of this section leave the guard nothing to remove. Check R13 converts 20,000 random graphs and fails when the report of one holds `invalid-output`. One input is known to give `invalid-output`, and the subsection on limits names it.
+The rules of this section leave the guard nothing to remove. Check R13 converts 20,000 random graphs and fails when the report of one holds `invalid-output`. No known input gives `invalid-output`. Section 14 of `docs/p1/e4-contract.md` lists the inputs that reached the guard although R13 passed.
 
 ### The command
 
@@ -1235,6 +1236,5 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 - A snippet with two byte ranges is written with both, although clause 9.3 allows one byte range. Section 3 writes each SPDX 2.3 range as one value, so the round trip needs every range. The order of two ranges of one kind follows the labels of their blank nodes.
 - A snippet with only a line range is written with no byte range, which clause 9.3 requires (row G33 of `docs/ambiguities.md`).
 - When the document node or an annotation has two blank `creationInfo` nodes, the labels of the blank nodes decide which one the conversion reads.
-- A document node whose `name` is `NOASSERTION` gets the name `document` from the guard, because `Valid2` forbids that name. The report then holds `invalid-output`.
 - The properties of a listed license or exception node are not written, and the conversion declares no loss for them.
 - `Spdx2.context` of the P0 projection makes up a namespace from a hash that depends on the labels of blank nodes. The conversion does not use that value.
