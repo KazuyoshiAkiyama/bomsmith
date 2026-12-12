@@ -293,7 +293,7 @@ Provisional answer. None. The checks R7 and R8 of the E4 contract compare after 
 
 ## B29. Round trips that the E4 contract does not cover
 
-Problem. The adversarial review of the E4 implementation wrote SPDX 2.3 documents by hand that satisfy `Valid2` and that the generator of check R8 does not write. On each document below, `oracle roundtrip` exits 1. Checks R7 and R8 stay green, because their inputs hold none of these shapes. Each case was reproduced at commit `3c8243d`.
+Problem. The adversarial review of the E4 implementation wrote SPDX 2.3 documents by hand that satisfy `Valid2` and that the generator of check R8 does not write. On each document below, `oracle roundtrip` exits 1. Checks R7 and R8 stay green, because their inputs hold none of these shapes. Each case was reproduced at commit `3c8243d`. The last two rows are from the final review and were reproduced at commit `3e3541f`.
 
 | Input | What the round trip gives | Where the difference starts |
 | --- | --- | --- |
@@ -305,6 +305,8 @@ Problem. The adversarial review of the E4 implementation wrote SPDX 2.3 document
 | An entry of `revieweds` with no `reviewer` | The annotation does not come back. The conversion back declares `unsupported-element`, detail `no createdBy`. The conversion to SPDX 3 declares nothing. | `docs/conversion-rules.md` section 10 names the missing creator as a limit. |
 | A range whose start pointer holds `offset` and `lineNumber` and whose end pointer holds `offset` only | The `lineNumber` is gone. No loss in either report. | The conversion to SPDX 3 drops the line number. |
 | A member of `hasFiles` that names no element | The conversion back declares `unsupported-element` at the relationship. The conversion to SPDX 3 declares nothing. | `docs/conversion-rules.md` section 10 names the unchecked reference as a limit. |
+| A package whose `SPDXID` is `SPDXRef-Actor-Tool-<8 hex>`, the identifier that the conversion to SPDX 3 makes for the creator `Tool: t` | The package and the agent share one IRI. The creators come back as two tools, and the conversion back declares `unsupported-property` for the second name. The conversion to SPDX 3 declares nothing. | The conversion to SPDX 3 makes an IRI that an element of the input already has. |
+| An entry of `externalDocumentRefs` whose `spdxDocument` is the namespace of the document itself, and a relationship to `DocumentRef-self:SPDXRef-p` | The relationship comes back with the end `SPDXRef-p`. No loss in either report. | The conversion to SPDX 3 gives the element of the document and the element behind the reference one IRI. |
 
 Two more cases are gaps of the comparison and not of a conversion. An entry of `hasExtractedLicensingInfos` with only a `licenseId` can vanish from the result, because the list of fields that carry no information holds it. A review with no comment equals an annotation with the comment `""` in the comparison, although the two give different triples.
 
