@@ -653,6 +653,8 @@ An element of another document gets a reference of the form `DocumentRef-d:SPDXR
 
 A property with no row in the table of its node is `unsupported-property`, once for each value. The same holds for a value that the row does not accept. The subsections below name those values. A field that holds one value takes the first value in text order, and each other value is `unsupported-property`.
 
+Each table below gives the SPDX 2.3 field of each property of one kind of node. The `Losses` column names a loss pattern, without the prefix `spdx3-to-spdx2/`, that the row declares for a value it does not take. The column is not a complete list, and the prose beside the table gives the full rule. A row with an empty cell still gives `unsupported-property` for each value after the first of a field that holds one value, and for a value that is not a literal where the field takes text.
+
 Each element has a `creationInfo`. When it is the `CreationInfo` of the document node, or a `CreationInfo` with the same properties and values, the conversion declares nothing. Any other `creationInfo` is `unsupported-property` at the element, with the detail `creationInfo <created> <agents>`. When the input has no document node, every `creationInfo` of an element is such a loss.
 
 ### Packages
