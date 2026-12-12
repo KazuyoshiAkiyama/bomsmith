@@ -310,8 +310,9 @@ def buildM (c : Ctx) : M Doc := do
     if c.ids.contains t then lose .elementId t h
   for (t, h) in c.licenseIdLosses do lose .elementId t h
   sweep c
+  let unwritten := (← get).unwritten
   for n in c.docNode?.toList ++ (c.rootSbom?.bind c.node?).toList do
-    rootLosses c (describedBy rels) n
+    rootLosses c unwritten (describedBy rels) n
   return { spdxVersion := "SPDX-2.3", dataLicense := "CC0-1.0", spdxId := documentId, name,
            documentNamespace := Spdx2.trimEnd c.ns (· == '#'),
            externalDocumentRefs := refs,

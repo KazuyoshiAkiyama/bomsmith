@@ -107,11 +107,11 @@ def rootRule {α : Type} : PropRule α :=
 /-- A member of `rootElement` of `n` that the output does not hold is a loss (contract section
 16). The output holds the document, the root Sbom, each root that `documentDescribes` can name, and
 each end of a written `describes` relationship of the document (`described`), such as `NONE`. A
-node with a loss that says that no part of it is written (`loseNode`), such as a snippet with no
-range or a blank node that no rule reads, gets no second loss, and a blank node follows the same
-rule (contract section 17). -/
-def rootLosses (c : Ctx) (described : Std.HashSet String) (n : Node) : M Unit := do
-  let unwritten := (← get).unwritten
+node of `unwritten`, which has a loss that says that no part of it is written (`loseNode`), such as
+a snippet with no range or a blank node that no rule reads, gets no second loss, and a blank node
+follows the same rule (contract section 17). -/
+def rootLosses (c : Ctx) (unwritten : Std.HashSet Term) (described : Std.HashSet String) (n : Node) :
+    M Unit := do
   for v in n.sorted P.rootElement do
     let held := c.isDocument v || (c.describable v).isSome || (c.endOf v).text.any described.contains ||
       unwritten.contains v
