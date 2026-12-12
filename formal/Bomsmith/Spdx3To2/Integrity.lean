@@ -126,10 +126,15 @@ def contentIri : RefTarget → Option String
   | .content t => some t.iri
   | _ => none
 
+inductive UnlistedType where
+  | written
+  | lost
+  deriving DecidableEq
+
 /-- Each value and each comment of a blank node (identifier, locators, content value) is one
 entry: E3 writes references that differ only in the comment as one blank node. -/
 def refEntries {α : Type} (add : α → ExternalRef → α) (p : String) (rules : List (PropRule RefAcc))
-    (pick : RefTarget → Option String) (other : Bool) : PropRule α :=
+    (pick : RefTarget → Option String) (unlisted : UnlistedType) : PropRule α :=
   { predicate := p, target := "externalRefs", losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       let mut a := a
@@ -139,7 +144,7 @@ def refEntries {α : Type} (add : α → ExternalRef → α) (p : String) (rules
         | none => propLoss c site p v
         | some iri =>
           let (cat, ty) := refEntry pick iri
-          if cat == "OTHER" && !other then propLoss c site p v
+          if cat == "OTHER" && unlisted == .lost then propLoss c site p v
           else
             let comments : List (Option String) :=
               if r.comments.isEmpty then [none] else r.comments.map some
@@ -168,9 +173,9 @@ def purlRule {α : Type} (add : α → ExternalRef → α) : PropRule α :=
 
 def externalRefRules {α : Type} (add : α → ExternalRef → α) : List (PropRule α) :=
   [purlRule add,
-   refEntries add P.externalIdentifier identifierRules identifierIri true,
-   refEntries add P.contentIdentifier contentRules contentIri false,
-   refEntries add P.externalRef referenceRules referenceIri true]
+   refEntries add P.externalIdentifier identifierRules identifierIri .written,
+   refEntries add P.contentIdentifier contentRules contentIri .lost,
+   refEntries add P.externalRef referenceRules referenceIri .written]
 
 def refKey (r : ExternalRef) : String :=
   r.referenceCategory ++ "\x1f" ++ r.referenceType ++ "\x1f" ++ r.referenceLocator ++ "\x1f" ++
