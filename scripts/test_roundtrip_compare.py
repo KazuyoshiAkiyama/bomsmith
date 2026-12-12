@@ -950,6 +950,49 @@ class FollowsFromAnElementTheWayBackCouldNotWrite(Same):
         self.assertDiffers(d, e, lost, a=a, b=b)
         self.assertEqualDocs(d, copy.deepcopy(d), a=a, b=b)
 
+    def test_an_element_that_the_result_holds_is_compared(self):
+        """Section 16: `B` locates a loss about a blank node at the element that owns it, so `B` can hold
+        `unsupported-element` at an element that the result holds. Its fields are compared."""
+        p, q = "SPDXRef-p", "SPDXRef-q"
+        d = doc(packages=[pkg(p, filesAnalyzed=False, versionInfo="1.0", licenseConcluded="MIT",
+                              supplier="Organization: Acme"), pkg(q)],
+                documentDescribes=[p], relationships=[rel(p, "DEPENDS_ON", q, comment="needs q")])
+        a = report_a(loss_a(field("package", p, "filesAnalyzed"), "spdx2-to-spdx3/files-analyzed"))
+        b = report_b([loss_b(node(p)), loss_b(node(p), self.unsupported)],
+                     [synthesized(field("package", q, "filesAnalyzed"), "false")])
+        written = copy.deepcopy(d)
+        written["packages"][1]["filesAnalyzed"] = False
+        self.assertEqualDocs(d, written, a=a, b=b)
+        changed = copy.deepcopy(written)
+        changed["packages"][0].update(name="evil-name", versionInfo="6.6.6", licenseConcluded="GPL-3.0-only",
+                                      supplier="Organization: Mallory")
+        changed["relationships"] = [rel(q, "CONTAINS", p, comment="invented")]
+        names = ["name", "versionInfo", "licenseConcluded", "supplier"]
+        lost = [where("relationship", spdxElementId=p, relationshipType="DEPENDS_ON", relatedSpdxElement=q)]
+        invented = [where("relationship", spdxElementId=q, relationshipType="CONTAINS", relatedSpdxElement=p)]
+        r = compare(d, changed, a=a, b=b)
+        self.assertEqual((r.code, r.summary), (1, "undeclared=10"), r.lines)
+        for side, relationships in [("input-only", lost), ("result-only", invented)]:
+            self.assertEqual(sorted(map(canonical, r.places(side))),
+                             sorted(map(canonical, [field("package", p, n) for n in names] + relationships)))
+
+    def test_control_a_file_written_as_a_package_is_left_out(self):
+        """Section 9: a file whose one checksum has an unknown algorithm comes back as a package with the
+        same identifier. The result holds no file of that identifier, so the file is left out."""
+        p, f = "SPDXRef-p1", "SPDXRef-f1"
+        d = doc(packages=[pkg(p, hasFiles=[f])], documentDescribes=[p],
+                files=[{"SPDXID": f, "fileName": "./a.c", "licenseConcluded": "MIT",
+                        "checksums": [{"algorithm": "X-CUSTOM-1", "checksumValue": "00"}]}])
+        e = doc(packages=[pkg(p, filesAnalyzed=False),
+                          pkg(f, name="./a.c", licenseConcluded="MIT", filesAnalyzed=False,
+                              primaryPackagePurpose="FILE")],
+                documentDescribes=[p], relationships=[rel(p, "CONTAINS", f)])
+        a = report_a(loss_a(field("file", f, "checksums")))
+        b = report_b([loss_b(node(f)), loss_b(node(f), self.unsupported)],
+                     [synthesized(field("package", x, "filesAnalyzed"), "false") for x in (p, f)] +
+                     [synthesized(field("package", f, "primaryPackagePurpose"), "FILE")])
+        self.assertEqualDocs(d, e, a=a, b=b)
+
     files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]
     snippet = {"SPDXID": "SPDXRef-s1", "snippetFromFile": "SPDXRef-f1", "licenseInfoInSnippets": ["MIT"],
                "ranges": [{"startPointer": {"reference": "SPDXRef-f1", "offset": 1},

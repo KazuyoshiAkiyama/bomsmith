@@ -403,15 +403,19 @@ def keepsEveryPart (dv ev : JV) : Bool :=
 
 def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : List Undeclared :=
   let c := Spdx2To3.Ctx.ofDoc d
-  /- "When `B` holds the loss `unsupported-element` at an element, the comparison
-  leaves out the fields of that element, and the relationships and the members of
-  `documentDescribes` and `hasFiles` that name it. This rule does not apply to the
-  document, which is always written." -/
+  /- "When `B` holds the loss `unsupported-element` at an element and `e` does not
+  hold the element, the comparison leaves out the fields of that element, and the
+  relationships and the members of `documentDescribes` and `hasFiles` that name it.
+  This rule does not apply to the document, which is always written." `e` holds the
+  element when it holds an element of the same kind and identifier, so a file that
+  the conversion back writes as a package (section 9) is not held. -/
   let unsupported := ((b.losses.filter (·.pattern == LossKind.unsupportedElement.pattern)).map
     (·.subject.key)).filter fun n => n != c.docIri && n != c.sbomIri
+  let written := (elementIris e).map (·.2)
+  let unwritten := unsupported.filter fun n => !((elementIris d).lookup n).any written.contains
   let skipped := ((elementIris d).filterMap fun (iri, l) =>
-    if unsupported.contains iri then elementId? l else none)
-  let endSkipped (s : String) := skipped.contains s || (endIri c s).any unsupported.contains
+    if unwritten.contains iri then elementId? l else none)
+  let endSkipped (s : String) := skipped.contains s || (endIri c s).any unwritten.contains
   let kept (x : Field) :=
     match x.loc with
     | .relationship r => !(endSkipped r.spdxElementId || endSkipped r.relatedSpdxElement)
