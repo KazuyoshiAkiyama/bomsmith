@@ -923,6 +923,33 @@ class ExternalElementIds(Case):
         self.assertEqual(o.losses(), [("element-id", NS + "SPDXRef-r0", made)])
 
 
+class ReaderLabels(Case):
+    """Contract section 16: the JSON-LD reader gives a node object with no `@id` a label that the
+    input does not hold, so a label of the input never merges two nodes."""
+
+    def test_label_that_the_reader_would_make(self):
+        rich = json.loads((ROOT / "tests" / "convert" / "rich.spdx3.json").read_text())
+        outs = [convert(f"reader-label-{i}", v) for i, v in enumerate([rich, relabel(rich, {"_:ci": "_:g0"})])]
+        for o in outs:
+            self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(outs[1].bytes(), outs[0].bytes())
+
+    def test_order_of_the_graph(self):
+        def pkg(i, year):
+            return {"type": "software_Package", "spdxId": NS + "SPDXRef-" + i, "name": i,
+                    "software_downloadLocation": "NOASSERTION",
+                    "creationInfo": {"type": "CreationInfo", "created": year + "-01-01T00:00:00Z",
+                                     "specVersion": "3.0.1", "createdBy": [NS + "SPDXRef-t"]}}
+        value = graph(element("SpdxDocument", NS + "SPDXRef-DOCUMENT", "_:g1", name="d", rootElement=[NS + "SPDXRef-a"]),
+                      pkg("a", "2020"), pkg("b", "2021"),
+                      creation("_:g1", NS + "SPDXRef-t"), element("Tool", NS + "SPDXRef-t", "_:g1", name="t"))
+        outs = [convert(f"reader-order-{i}", v) for i, v in enumerate([value, reorder(value)])]
+        for o in outs:
+            self.assertEqual(o.code, 0, o.stderr)
+            self.assertEqual(o.doc()["creationInfo"]["created"], "2026-01-01T00:00:00Z")
+        self.assertEqual(outs[1].bytes(), outs[0].bytes())
+
+
 class TextValue(LabelFree):
     """Section 3 of the spec: a field of text takes a literal only. Any other value is
     `unsupported-property` at the owner, and a blank node is then declared by the sweep."""

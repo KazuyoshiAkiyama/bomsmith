@@ -57,6 +57,8 @@ def loadContext (j : Json) : Except String Context := do
 structure State where
   triples : Array Triple := #[]
   nextBlank : Nat := 0
+  /-- The blank node labels of the input (`inputLabels`), which `fresh` does not give. -/
+  taken : Std.HashSet String := {}
 
 abbrev M := StateT State (Except String)
 
@@ -70,10 +72,33 @@ def nodeRef (ctx : Context) (s : String) : Term :=
 
 def emit (t : Triple) : M Unit := modify fun st => { st with triples := st.triples.push t }
 
+/-- Each string of the input that starts with `_:`, without it. Any such string can be a blank
+node label of the input. -/
+partial def inputLabels (acc : Std.HashSet String) (j : Json) : Std.HashSet String :=
+  let add (acc : Std.HashSet String) (s : String) :=
+    if s.startsWith "_:" then acc.insert (s.drop 2).toString else acc
+  match j with
+  | .str s => add acc s
+  | .arr a => a.foldl inputLabels acc
+  | .obj _ =>
+    match j.getObj? with
+    | .ok fields => fields.toArray.foldl (fun acc ⟨k, v⟩ => inputLabels (add acc k) v) acc
+    | .error _ => acc
+  | _ => acc
+
+/-- The first `k` from `k` on whose label `g<k>` is not in `taken`. Of `fuel` tries one is free
+when `fuel` is more than the size of `taken`. -/
+def freeLabel (taken : Std.HashSet String) : Nat → Nat → Nat
+  | 0, k => k
+  | fuel + 1, k => if taken.contains s!"g{k}" then freeLabel taken fuel (k + 1) else k
+
+/-- A label for a node object with no `@id`: `g0`, `g1`, and so on, skipping each label of the
+input, so that the reader never merges two nodes (contract section 16). -/
 def fresh : M Term := do
   let st ← get
-  set { st with nextBlank := st.nextBlank + 1 }
-  return .bnode s!"g{st.nextBlank}"
+  let k := freeLabel st.taken (st.taken.size + 1) st.nextBlank
+  set { st with nextBlank := k + 1 }
+  return .bnode s!"g{k}"
 
 mutual
 /-- The triples of one node object; its subject. -/
@@ -115,7 +140,7 @@ end
 /-- Read a whole SPDX 3.0.1 JSON-LD document into triples. -/
 def read (ctx : Context) (doc : Json) : Except String (Array Triple) := do
   let graph ← (doc.getObjVal? "@graph") >>= Json.getArr?
-  let ((), st) ← (graph.forM fun o => discard (node ctx o)).run {}
+  let ((), st) ← (graph.forM fun o => discard (node ctx o)).run { taken := inputLabels {} doc }
   return st.triples
 
 end Bomsmith.Spdx3.JsonLd
