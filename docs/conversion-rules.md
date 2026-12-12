@@ -573,7 +573,8 @@ The fields of the document have these values.
 - `dataLicense` is `CC0-1.0`. The report lists it in `synthesized`, unless the `dataLicense` of the input is a `simplelicensing_LicenseExpression` whose expression is `CC0-1.0`. Any other `dataLicense` is `unsupported-property`.
 - `SPDXID` is `SPDXRef-DOCUMENT`. The report lists it in `synthesized`, unless the IRI of the document node is the base followed by `SPDXRef-DOCUMENT`.
 - `documentNamespace` is the base without a final `#`. When the base does not come from the document IRI, the report lists `documentNamespace` in `synthesized`.
-- `name` is the `name` of the document node. Without one, it is the `name` of the first root of the document in text order, and without that, the last path segment of `documentNamespace`. The report lists both of these values in `synthesized`.
+- `name` is the `name` of the document node. A `name` that is `""` or `NOASSERTION` is `unsupported-property`, with the detail `name <value>`, and the document is then read as one with no name (row G40 of `docs/ambiguities.md`).
+- Without a name, `name` is the `name` of the first root of the document in text order, and without that, the last path segment of `documentNamespace`. A root name or a segment that is `""` or `NOASSERTION` gives no value. The report lists both of these values in `synthesized`. When neither gives a value, the guard writes `document`.
 - `comment` is the `comment` of the document node.
 - `creationInfo/created` is the `created` of the `CreationInfo` of the document node. Without one, it is the first `created` in text order among all `CreationInfo` nodes of the input, and the report lists it in `synthesized`. When no `CreationInfo` has a `created`, the guard writes `1970-01-01T00:00:00Z`.
 - `creationInfo/creators` holds the string of each agent in `createdBy` and `createdUsing`, by the rules of the subsection on agents. An agent that has no string is `unsupported-property` at the document node, with the detail `createdBy <IRI>` or `createdUsing <IRI>`. When no creator has a string, the guard writes `Tool: bomsmith-0.0.1`.
@@ -652,7 +653,7 @@ Each element has a `creationInfo`. When it is the `CreationInfo` of the document
 
 ### Packages
 
-A text field of a package is a copy of its property: `name`, `versionInfo`, `sourceInfo`, `copyrightText`, `summary`, `description`, `comment`, `releaseDate`, `builtDate`, and `validUntilDate`. `attributionTexts` holds every value of `software_attributionText`. A text rule takes a literal only. A value that is an IRI or a blank node is `unsupported-property`. These rules apply to the other fields.
+A text field of a package is a copy of its property: `name`, `versionInfo`, `sourceInfo`, `copyrightText`, `summary`, `description`, `comment`, `releaseDate`, `builtDate`, and `validUntilDate`. `attributionTexts` holds every value of `software_attributionText`. A text rule takes a literal only. A value that is an IRI or a blank node is `unsupported-property` (row G36 of `docs/ambiguities.md`). A `name` that is `""` is `unsupported-property` too, and the guard then writes `NOASSERTION`, as for a package with no name (row G40). These rules apply to the other fields.
 
 - `filesAnalyzed` is `false` when the package has no `packageVerificationCode` and no `CONTAINS` relationship of the output goes from the package to a file written here. The report lists the value in `synthesized`. Otherwise the field is absent, and SPDX 2.3 reads it as `true` (clause 7.8).
 - `supplier` and `originator` take the string of a `Person` or an `Organization`, by the rules of the subsection on agents. Any other agent, and an agent that has no string, is `unsupported-property`.
@@ -794,7 +795,7 @@ The file and the relationship are then not written, and the conversion declares 
 
 A file has these fields.
 
-- `fileName` is the `name` of the file.
+- `fileName` is the `name` of the file. A `name` that is `""` follows the rule for the `name` of a package.
 - `fileTypes` holds the values of `software_primaryPurpose`, `software_additionalPurpose`, and `contentType`, by the file type table of section 3 read from right to left. A value with no row, such as the purpose `library` or the content type `application/json`, is `unsupported-property`.
 - `checksums` follows the rule for a package.
 - `copyrightText`, `comment`, and `attributionTexts` follow the text rules of a package.
@@ -827,7 +828,7 @@ A snippet has these fields.
 
 - `snippetFromFile` is the `SPDXID` of the file of `software_snippetFromFile`.
 - `ranges` holds one range for each `software_byteRange`, then one range for each `software_lineRange`. Both pointers of a range hold `reference`, the `SPDXID` of the file. A byte range gives `offset` values, and a line range gives `lineNumber` values. A range without two numbers is `unsupported-property`, with the detail `<property> <begin>-<end>`.
-- `name`, `copyrightText`, `comment`, and `attributionTexts` follow the text rules of a package.
+- `name`, `copyrightText`, `comment`, and `attributionTexts` follow the text rules of a package. A `name` that is `""` is written as it is, because invariant I7 of `docs/mapping/spdx2-spdx3.md` requires no name of a snippet.
 - `licenseConcluded` and `licenseInfoInSnippets` come from license relationships, as the subsection on licenses states.
 
 A `contains` relationship from the file to the snippet is not written when it has one `from`, one `to`, and no other property except `creationInfo`. The `snippetFromFile` of the snippet already says it.
