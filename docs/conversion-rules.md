@@ -1127,8 +1127,8 @@ Each relationship that names an element with a made local part has the loss `ele
 <!-- generated: back props NamespaceMap -->
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |
 | --- | --- | --- |
-| `prefix` | externalDocumentRefs/externalDocumentId |  |
-| `namespace` | externalDocumentRefs/spdxDocument |  |
+| `prefix` | externalDocumentRefs/externalDocumentId | `unsupported-property` |
+| `namespace` | externalDocumentRefs/spdxDocument | `unsupported-property` |
 <!-- /generated -->
 
 #### ExternalMap
@@ -1136,7 +1136,7 @@ Each relationship that names an element with a made local part has the loss `ele
 <!-- generated: back props ExternalMap -->
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |
 | --- | --- | --- |
-| `externalSpdxId` | externalDocumentRefs/spdxDocument |  |
+| `externalSpdxId` | externalDocumentRefs/spdxDocument | `unsupported-property` |
 | `locationHint` | externalDocumentRefs/spdxDocument | `unsupported-property` |
 | `verifiedUsing` | externalDocumentRefs/checksum | `unsupported-property` |
 <!-- /generated -->

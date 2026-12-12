@@ -1193,5 +1193,46 @@ class DocumentRefOperand(Case):
         self.check(self.converted("docref-free", "DocumentRef-zzz:LicenseRef-y"), "DocumentRef-" + hash16(self.A))
 
 
+class ExternalMapValues(Case):
+    """Contract section 17: a map is read by its first `externalSpdxId` in text order, and each other
+    value is `unsupported-property` at the document node, by the rule for a field that holds one value.
+    So is each prefix and each namespace of a `NamespaceMap` after the first."""
+
+    A, B = "https://a.example/docA#", "https://b.example/docB#"
+
+    def test_two_identifiers(self):
+        doc_iri, p1 = NS + "SPDXRef-DOCUMENT", NS + "SPDXRef-p1"
+        for name, ids in [("in-order", [self.A, self.B]), ("reversed", [self.B, self.A])]:
+            with self.subTest(order=name):
+                doc = document(NS, p1)
+                doc["namespaceMap"] = [{"type": "NamespaceMap", "prefix": "DocumentRef-x", "namespace": self.A}]
+                doc["import"] = [{"type": "ExternalMap", "externalSpdxId": [i + "SPDXRef-DOCUMENT" for i in ids],
+                                  "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}]}]
+                o = convert(f"map-two-ids-{name}", graph(*base_nodes(), doc))
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual([(r["externalDocumentId"], r["spdxDocument"]) for r in o.doc()["externalDocumentRefs"]],
+                                 [("DocumentRef-x", self.A[:-1])])
+                self.assertEqual(o.losses(), [("unsupported-property", doc_iri,
+                                               "import/externalSpdxId " + self.B + "SPDXRef-DOCUMENT")])
+
+    def test_namespace_map_with_two_values(self):
+        doc_iri, p1 = NS + "SPDXRef-DOCUMENT", NS + "SPDXRef-p1"
+        for name, entry, detail in [
+                ("prefixes", {"prefix": ["DocumentRef-x", "DocumentRef-y"], "namespace": self.A},
+                 "namespaceMap/prefix DocumentRef-y"),
+                ("namespaces", {"prefix": "DocumentRef-x", "namespace": [self.A, self.B]},
+                 "namespaceMap/namespace " + self.B)]:
+            with self.subTest(values=name):
+                doc = document(NS, p1)
+                doc["namespaceMap"] = [dict(entry, type="NamespaceMap")]
+                doc["import"] = [{"type": "ExternalMap", "externalSpdxId": self.A + "SPDXRef-DOCUMENT",
+                                  "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}]}]
+                o = convert(f"namespace-map-two-{name}", graph(*base_nodes(), doc))
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual([(r["externalDocumentId"], r["spdxDocument"]) for r in o.doc()["externalDocumentRefs"]],
+                                 [("DocumentRef-x", self.A[:-1])])
+                self.assertEqual(o.losses(), [("unsupported-property", doc_iri, detail)])
+
+
 if __name__ == "__main__":
     unittest.main()

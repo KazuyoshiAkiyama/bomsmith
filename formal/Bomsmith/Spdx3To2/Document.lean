@@ -26,9 +26,18 @@ def dataLicenseRule : PropRule DocAcc :=
         else propLoss c site P.dataLicense v
       return a }
 
+/-- A field that holds one literal: the first in text order is read, and each other value is a
+loss (contract section 17). -/
+def oneLiteral {α : Type} (p target : String) : PropRule α :=
+  { predicate := p, target, losses := [.unsupportedProperty],
+    apply := fun c site _ vs a => do
+      let _ ← one c site p (← literals c site p vs)
+      return a }
+
+/-- `extDocs` reads an entry by its first prefix and its first namespace. -/
 def namespaceEntryRules : List (PropRule Unit) :=
-  [consumed P.prefix "externalDocumentRefs/externalDocumentId",
-   consumed P.namespace "externalDocumentRefs/spdxDocument"]
+  [oneLiteral P.prefix "externalDocumentRefs/externalDocumentId",
+   oneLiteral P.namespace "externalDocumentRefs/spdxDocument"]
 
 /-- A prefix of `namespaceMap` that starts with `DocumentRef-` names another document. A prefix
 that another namespace keeps (`extNames`) is a loss, with the prefix and the namespace as the
@@ -42,8 +51,7 @@ def namespaceMapRule : PropRule DocAcc :=
         match c.node? v with
         | some n =>
           let ok := ((n.lit? P.prefix).any documentRefPrefix.isPrefixOf) &&
-            (n.lit? P.namespace).any namedDocument &&
-            (n.values P.prefix).length == 1 && (n.values P.namespace).length == 1
+            (n.lit? P.namespace).any namedDocument
           if !ok then propLoss c site P.namespaceMap v
           else if let (some p, some ns) := (n.lit? P.prefix, n.lit? P.namespace) then
             unless c.exts.any fun e => withoutHash e.base == withoutHash ns && e.names.contains p do
@@ -64,8 +72,9 @@ def mapHashRule : PropRule Unit :=
           propLoss c site P.verifiedUsing v
       return a }
 
+/-- `mapNamespace` reads a map by its first literal `externalSpdxId`. -/
 def mapRules : List (PropRule Unit) :=
-  [consumed P.externalSpdxId "externalDocumentRefs/spdxDocument",
+  [oneLiteral P.externalSpdxId "externalDocumentRefs/spdxDocument",
    { predicate := P.locationHint, target := "externalDocumentRefs/spdxDocument",
      losses := [.unsupportedProperty],
      apply := fun c site n vs a => do
