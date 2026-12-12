@@ -85,8 +85,7 @@ def licBody (env : LicEnv) : Nat → List Term → Bool → Term → Option (Str
 /-- Every operand `DocumentRef-x:…` names a document of the reference list. -/
 def operandsDefined (names : List String) (s : String) : Bool :=
   (Stage1.operands s).all fun o =>
-    !(documentRefPrefixText.isPrefixOf o) || names.any fun n => (n ++ ":").isPrefixOf o
-where documentRefPrefixText : String := "DocumentRef-"
+    !(documentRefPrefix.isPrefixOf o) || names.any fun n => (n ++ ":").isPrefixOf o
 
 def computeLicenses (byKey : Std.HashMap Term Node) (customIds : Std.HashMap Term String)
     (names : List String) (nodes : List Node) : Std.HashMap Term Lic :=

@@ -35,8 +35,6 @@ def LossKind.all : List LossKind :=
   [.unsupportedElement, .unsupportedProperty, .relationshipType, .elementId,
    .externalDocumentChecksum, .invalidOutput]
 
-theorem LossKind.mem_all (k : LossKind) : k ∈ LossKind.all := by cases k <;> decide
-
 def LossKind.pattern (k : LossKind) : String := "spdx3-to-spdx2/" ++ k.name
 
 def LossKind.at (k : LossKind) (subject : Rdf.Term) (detail : String := "") : Spdx2.Loss :=

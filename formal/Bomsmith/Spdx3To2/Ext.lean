@@ -32,8 +32,6 @@ def withoutHash (s : String) : String := trimEnd s (· == '#')
 no document. -/
 def namedDocument (ns : String) : Bool := !(withoutHash ns).isEmpty
 
-def documentRefPrefix : String := "DocumentRef-"
-
 /-- The members of every list. -/
 def intersectAll {α : Type} [BEq α] : List (List α) → List α
   | [] => []

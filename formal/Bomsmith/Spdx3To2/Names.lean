@@ -61,9 +61,6 @@ open Bomsmith.Spdx2To3.Terms in
 def packageClasses : List String := [C.package, aiPackage, datasetPackage]
 
 open Bomsmith.Spdx2To3.Terms in
-def agentClasses : List String := [C.person, C.organization, C.tool, C.softwareAgent, agent]
-
-open Bomsmith.Spdx2To3.Terms in
 def relationshipClasses : List String := [C.relationship, C.lifecycleScopedRelationship]
 
 open Bomsmith.Spdx2To3.Terms in
@@ -80,6 +77,8 @@ end N
 def isA (n : Node) (classes : List String) : Bool := n.types.any classes.contains
 
 def hasSpace (s : String) : Bool := s.any Char.isWhitespace
+
+def documentRefPrefix : String := "DocumentRef-"
 
 end Bomsmith.Spdx3To2
 
@@ -104,8 +103,6 @@ def sorted (n : Node) (p : String) : List Term := sortedTerms (n.values p)
 def first? (n : Node) (p : String) : Option Term := (n.sorted p).head?
 
 def text? (n : Node) (p : String) : Option String := (n.first? p).map (·.text)
-
-def texts (n : Node) (p : String) : List String := sortedStrings ((n.values p).map (·.text))
 
 /-- The smallest literal value of a property. -/
 def lit? (n : Node) (p : String) : Option String := (n.sorted p).findSome? Term.lit?

@@ -34,8 +34,7 @@ def rangesOf (byKey : Std.HashMap Term Node) (n : Node) : List (Nat × Nat) :=
   ((n.sorted P.byteRange) ++ (n.sorted P.lineRange)).filterMap (rangeOf byKey)
 
 /-- D7 for a snippet: a file that is written as a file, and a range. -/
-def snippetFile? (kinds : Std.HashMap Term Written)
-    (n : Node) : Option Term :=
+def snippetFile? (kinds : Std.HashMap Term Written) (n : Node) : Option Term :=
   (n.first? P.snippetFromFile).filter fun f => kinds.get? f == some .file
 
 def isSnippetWritten (byKey : Std.HashMap Term Node) (kinds : Std.HashMap Term Written)

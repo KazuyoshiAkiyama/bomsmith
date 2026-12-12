@@ -38,8 +38,7 @@ def cancel : List Item → List Item → List Item × List Item
   | b :: bs, g :: gs =>
     if sameItem b g then cancel bs gs
     else if gs.any (sameItem b) then
-      let (bo, go) := cancel bs (g :: gs.eraseP (sameItem b))
-      (bo, go)
+      cancel bs (g :: gs.eraseP (sameItem b))
     else
       let (bo, go) := cancel bs (g :: gs)
       (b :: bo, go)
