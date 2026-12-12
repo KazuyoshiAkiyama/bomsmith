@@ -456,7 +456,10 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
       ms.all fun m =>
         let places := x.memberOrigins.filter (·.1 == jvText m)
         held.contains (jvText m) || (!places.isEmpty && places.all (holdsAt a ·.2))
-    | _, _ => x.origins.any (holdsAt a)
+    /- Section 19: "A loss of `A` covers a relationship that the rewrite makes from
+    several fields of the input only when `A` holds a loss at each of them." Any other
+    field has one origin, its own location. -/
+    | _, _ => !x.origins.isEmpty && x.origins.all (holdsAt a)
   let synthAt (l : Loc) := (b.synthesized.filter (sameReportedLoc ·.loc l)).map (·.value)
   let synthOf (x : Field) := x.synthesizedAt.flatMap synthAt
   /- "A synthesized value of a location is the `value` of an entry of

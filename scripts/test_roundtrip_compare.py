@@ -1169,6 +1169,66 @@ class ReviewThatTheInputHoldsTwice(Same):
                 self.assertEqualDocs(d, e, **reports)
 
 
+class RelationshipFromSeveralFields(Same):
+    """Section 19: a loss of `A` covers a relationship that the rewrite makes from several fields of the input only
+    when `A` holds a loss at each of them."""
+    p, q, f = "SPDXRef-p1", "SPDXRef-p2", "SPDXRef-f1"
+    missing = "DocumentRef-missing:SPDXRef-x"
+    files = MemberThatNamesAnUnwrittenSnippet.files
+
+    def inputs(self):
+        """Each input, the relationship of the result that the rewrite makes from two fields, the origin at which `A`
+        holds a loss, and the other origin."""
+        described = rel("SPDXRef-DOCUMENT", "DESCRIBES", self.p)
+        contained = rel(self.p, "CONTAINS", self.f)
+        depends, dependency = rel(self.p, "DEPENDS_ON", self.q), rel(self.q, "DEPENDENCY_OF", self.p)
+        location = lambda r: ChangedRelationship.location(self, r)
+        return [
+            ("described", doc(packages=[pkg()], documentDescribes=[self.p, self.missing], relationships=[described]),
+             described, doc_field("documentDescribes"), location(described)),
+            ("has-files", doc(packages=[pkg(hasFiles=[self.f, self.missing])], files=self.files,
+                              documentDescribes=[self.p], relationships=[contained]),
+             contained, field("package", self.p, "hasFiles"), location(contained)),
+            ("exchanged", doc(packages=[pkg(), pkg(self.q)], documentDescribes=[self.p], relationships=[depends, dependency]),
+             depends, location(dependency), location(depends)),
+        ]
+
+    def dropped(self, name, d, r, lossy):
+        """The real result without `r` in either form, and the real reports with a loss of `A` at `lossy`."""
+        source, result, a, b = real_reports(d, "several-fields-" + name)
+        e = json.loads(pathlib.Path(result).read_text())
+        reports = dict(a=json.loads(pathlib.Path(a).read_text()), b=json.loads(pathlib.Path(b).read_text()))
+        if lossy not in [l["location"] for l in reports["a"]["losses"]]:
+            reports["a"]["losses"].append(loss_a(lossy, "spdx2-to-spdx3/relationship-type"))
+        ends = lambda x: (x["spdxElementId"], x["relationshipType"], x["relatedSpdxElement"])
+        e["relationships"] = [x for x in e.get("relationships", []) if ends(x) != ends(r)]
+        if r["relationshipType"] == "DESCRIBES":
+            e["documentDescribes"] = [m for m in e.get("documentDescribes", []) if m != r["relatedSpdxElement"]]
+        for package in e.get("packages", []):
+            if r["relationshipType"] == "CONTAINS" and package["SPDXID"] == r["spdxElementId"]:
+                package["hasFiles"] = [m for m in package.get("hasFiles", []) if m != r["relatedSpdxElement"]]
+        return e, reports
+
+    def test_a_loss_at_one_field_does_not_cover_the_dropped_relationship(self):
+        for name, d, r, lossy, other in self.inputs():
+            with self.subTest(name):
+                e, reports = self.dropped(name, d, r, lossy)
+                self.assertDiffers(d, e, [ChangedRelationship.location(self, r)], side="input-only", **reports)
+
+    def test_control_a_loss_at_each_field_covers_the_dropped_relationship(self):
+        for name, d, r, lossy, other in self.inputs():
+            with self.subTest(name):
+                e, reports = self.dropped(name, d, r, lossy)
+                reports["a"]["losses"].append(loss_a(other, "spdx2-to-spdx3/relationship-type"))
+                self.assertEqualDocs(d, e, **reports)
+
+    def test_control_the_real_round_trips_are_accepted(self):
+        for name, d, *_ in self.inputs():
+            with self.subTest(name):
+                r = compare_r8(d, "several-fields-real-" + name)
+                self.assertEqual((r.code, r.diffs, r.summary), (0, [], "undeclared=0"), r.lines)
+
+
 def fnv(*parts):
     """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325
