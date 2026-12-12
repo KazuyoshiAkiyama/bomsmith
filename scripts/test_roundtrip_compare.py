@@ -1098,6 +1098,35 @@ class InventedElementUnderTheIdentifierOfAnUnwrittenSnippet(Same):
         self.assertEqual((r.code, r.diffs, r.summary), (0, [], "undeclared=0"), r.lines)
 
 
+class RelationshipToTheLocalNameOfAnUnwrittenRelationship(Same):
+    """Section 17: a loss of `B` covers a relationship of the result only when it stands at an element that is an
+    end of the relationship. A loss at a relationship node covers no other relationship."""
+    f, s, p = MemberThatNamesAnUnwrittenSnippet.f, MemberThatNamesAnUnwrittenSnippet.s, "SPDXRef-p1"
+
+    def real(self):
+        d = doc(files=MemberThatNamesAnUnwrittenSnippet.files, packages=[pkg()],
+                snippets=MemberThatNamesAnUnwrittenSnippet.snippets, documentDescribes=[self.f, self.p])
+        source, result, a, b = real_reports(d, "relationship-to-unwritten-relationship")
+        e = json.loads(pathlib.Path(result).read_text())
+        return d, e, dict(a=json.loads(pathlib.Path(a).read_text()), b=json.loads(pathlib.Path(b).read_text()))
+
+    def test_relationships_to_the_local_name_of_the_relationship_node_are_reported(self):
+        d, e, reports = self.real()
+        unwritten = relationship_iri(rel(self.f, "CONTAINS", self.s))
+        self.assertIn(("spdx3-to-spdx2/unsupported-element", unwritten),
+                      [(l["pattern"], l["location"]["id"]) for l in reports["b"]["losses"]])
+        name = unwritten.split("#")[1]
+        invented = [rel(self.p, "DEPENDS_ON", name, comment="invented"), rel(name, "CONTAINS", self.f)]
+        changed = copy.deepcopy(e)
+        changed["relationships"] = changed.get("relationships", []) + invented
+        self.assertDiffers(d, changed, [ChangedRelationship.location(self, r) for r in invented], side="result-only",
+                           **reports)
+
+    def test_control_the_real_result_is_accepted(self):
+        d, e, reports = self.real()
+        self.assertEqualDocs(d, e, **reports)
+
+
 def fnv(*parts):
     """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325

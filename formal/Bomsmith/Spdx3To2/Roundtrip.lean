@@ -422,7 +422,13 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   let unwritten := unsupported.filter fun n => !((elementIris d).lookup n).any written.contains
   let unwrittenLocs := (elementIris d).filterMap fun (iri, l) => if unwritten.contains iri then some l else none
   let skipped := unwrittenLocs.filterMap elementId?
-  let endSkipped (s : String) := skipped.contains s || (endIri c s).any unwritten.contains
+  /- Section 17: "A loss of `B` covers a relationship of the result only when it stands
+  at an element that is an end of the relationship. A loss at a relationship node
+  covers no other relationship." -/
+  let endSkipped (s : String) := skipped.contains s ||
+    match c.resolve s with
+    | .external i _ => unwritten.contains i
+    | _ => false
   /- Section 17: "An element of the result is left out of the comparison only when it
   is a package, the input holds a file with the same identifier, and `B` holds
   `unsupported-element` at that file." -/
