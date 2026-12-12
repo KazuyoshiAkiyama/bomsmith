@@ -137,11 +137,10 @@ def refEntries {α : Type} (add : α → ExternalRef → α) (p cls : String) (r
     apply := fun c site _ vs a => do
       let mut a := a
       for v in vs do
-        let r? ← readChild rules c site p cls v {}
-        match r?.bind (·.type) with
+        let r := (← readChild rules c site p cls v {}).getD {}
+        match r.type with
         | none => propLoss c site p v
         | some iri =>
-          let r := r?.getD {}
           let (cat, ty) := refEntry pick iri
           if cat == "OTHER" && unlisted == .lost then propLoss c site p v
           else
