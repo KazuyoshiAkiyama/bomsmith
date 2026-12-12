@@ -583,12 +583,17 @@ The fields of the document have these values.
 - `creationInfo/licenseListVersion` comes from the `simplelicensing_licenseListVersion` of the license expressions that a written field uses. A value `a.b.0` is written `a.b`. When the expressions hold different values, the first value in text order is written. Each expression whose value differs from the written one in more than a final `.0` is `unsupported-property` at that expression (row G22 of `docs/ambiguities.md`).
 - `documentDescribes` holds the roots of the document. A root is a member of the `rootElement` of the document node. A root that is a `software_Sbom`, a `Bom`, a `Bundle`, or an `ElementCollection` stands for the members of its own `rootElement`. A member is a root that is written here or that is an element of another document. The document itself, `NoneElement`, and `NoAssertionElement` are never members. The report lists in `synthesized` each member that no `describes` relationship from the document names.
 - When no root is a member, `documentDescribes` holds each package and file written here that is not the `relatedSpdxElement` of a `CONTAINS` relationship of the output. The report lists each of these members in `synthesized`.
+- A member of the `rootElement` of the document node or of its root Sbom that the output does not hold is `unsupported-property` at that node, with the detail `rootElement <IRI>` (row G44 of `docs/ambiguities.md`). Examples are an IRI that no node holds, a `Person` that a creator string names, and a `Relationship`.
+- The output holds the document, the root Sbom, each member of `documentDescribes`, and each element that a written `DESCRIBES` relationship from the document names. So a root `NoneElement` is no loss when the output holds `SPDXRef-DOCUMENT DESCRIBES NONE`, and is a loss otherwise.
+- A root that the output does not hold gets no such loss when it has an `unsupported-element` loss of its own, such as a snippet with no range or a `Bundle`. A blank node that a node holds gets none either. The subsection on which nodes are written gives its loss.
+- A member of the `element` of the document node or of its root Sbom that no node holds is `unsupported-property` at that node, with the detail `element <IRI>`, unless it is an element of another document (row G45). A member that a node holds is written or declared by the rules of its node.
+- A blank node that no node holds has an empty short text, so its detail is `rootElement ` or `element `, with a final space.
 - `externalDocumentRefs` holds the other documents, as the subsection on other documents states.
 - `annotations` holds the annotations of the document, as the subsection on annotations states.
 - `hasExtractedLicensingInfos` holds one entry for each `expandedlicensing_CustomLicense` with an IRI, whether a field uses it or not.
 - `revieweds` is never written. An annotation of type `review` is written as an annotation of type `REVIEW`.
 
-The `software_Sbom` that comes first in text order among the members of the `rootElement` of the document node is part of the document. A relationship end or an annotation subject that names this Sbom is written `SPDXRef-DOCUMENT`. Its `name` is `unsupported-property`, unless the output holds that value as the `name` of the document. Every property with no row in its table, such as `software_sbomType`, is `unsupported-property`. Every other collection is `unsupported-element`.
+The `software_Sbom` that comes first in text order among the members of the `rootElement` of the document node is part of the document. A relationship end or an annotation subject that names this Sbom is written `SPDXRef-DOCUMENT`. Its `name` is `unsupported-property`, unless the output holds that value as the `name` of the document. Its `rootElement` and `element` follow the rules of the document node above. Every property with no row in its table, such as `software_sbomType`, is `unsupported-property`. Every other collection is `unsupported-element`.
 
 #### SpdxDocument
 
@@ -1089,7 +1094,7 @@ SPDX 2.3 writes an agent as a string. `creators`, `supplier`, `originator`, and 
 
 Each namespace of another document gives one entry of `externalDocumentRefs` for each name of the namespace. The document node names other documents in two properties.
 
-- Each `ExternalMap` in `import` has a namespace. It is the part of `externalSpdxId` before `SPDXRef-` when that part ends in `#` or `/`, and the `locationHint` otherwise. A map with neither is `unsupported-property` at the document node.
+- Each `ExternalMap` in `import` has a namespace. It is the part of `externalSpdxId` before `SPDXRef-` when that part ends in `#` or `/`, and the `locationHint` otherwise. A map with neither is `unsupported-property` at the document node. So is a member of `import` that no node holds, with the detail `import <IRI>`, or `import ` for a blank node (row G45 of `docs/ambiguities.md`).
 - Each `NamespaceMap` in `namespaceMap` with one `prefix` that starts with `DocumentRef-` and one `namespace` names the other document of that namespace. Any other `NamespaceMap` is `unsupported-property`.
 
 Two namespaces that differ only in a final `#` are one namespace. An entry has these fields.
