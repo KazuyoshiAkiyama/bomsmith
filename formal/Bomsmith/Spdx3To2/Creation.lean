@@ -24,7 +24,7 @@ def agentRules (emailKept : Bool) : List (PropRule Unit) :=
      apply := fun c site n vs a => do
        let address := if emailKept then (c.agents.get? n.subject).bind (·.email) else none
        for v in vs do
-         readChild agentIdentifierRules c site P.externalIdentifier v ()
+         discard <| readChild agentIdentifierRules c site P.externalIdentifier C.externalIdentifier v ()
          let ok : Bool := match c.node? v with
            | some e =>
              isA e [C.externalIdentifier] &&
@@ -88,8 +88,8 @@ def ciRules (owner : CiOwner) : List (PropRule CiAcc) :=
   else [])
 
 def readCreation (c : Ctx) (site : Site) (owner : CiOwner) (vs : List Term) : M CiAcc := do
-  match ← one c site P.creationInfo vs with
-  | some t => readChild (ciRules owner) c site P.creationInfo t {}
+  match ← one c site P.creationInfo (← children c site P.creationInfo C.creationInfo vs) with
+  | some t => return (← readChild (ciRules owner) c site P.creationInfo C.creationInfo t {}).getD {}
   | none => pure {}
 
 end Bomsmith.Spdx3To2

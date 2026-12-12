@@ -155,7 +155,7 @@ def rangeRule (p : String) (bytes : Bool) : PropRule Snippet :=
       let mut a := a
       let file := (n.first? P.snippetFromFile).bind c.ids.get?
       for v in vs do
-        readChild rangeChildRules c site p v ()
+        discard <| readChild rangeChildRules c site p C.positiveIntegerRange v ()
         match rangeOf c.byKey v with
         | some (b, e) =>
           let ptr (k : Nat) : Pointer :=

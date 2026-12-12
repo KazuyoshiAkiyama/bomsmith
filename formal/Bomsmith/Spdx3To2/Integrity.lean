@@ -35,7 +35,7 @@ def hashRule {α : Type} (loc : α → String → Loc) (add : α → Checksum �
       let mut a := a
       for v in vs do
         if c.hasType v [C.hash] then
-          let read ← readChild hashRules c site P.verifiedUsing v {}
+          let read := (← readChild hashRules c site P.verifiedUsing C.hash v {}).getD {}
           match read.algorithm.bind Hash2.ofIri?, read.value with
           | some h, some x =>
             let sum : Checksum := { algorithm := ctorName h, checksumValue := x.toLower }
@@ -44,9 +44,7 @@ def hashRule {α : Type} (loc : α → String → Loc) (add : α → Checksum �
             a := add a sum
           | _, _ => propLoss c site P.verifiedUsing v
         else if handlesCode && c.hasType v [C.packageVerificationCode] then pure ()
-        else
-          visit v
-          propLoss c site P.verifiedUsing v
+        else propLoss c site P.verifiedUsing v
       return a }
 
 def pvcChildRules : List (PropRule HashAcc) :=
@@ -60,7 +58,7 @@ def pvcRule {α : Type} (set : α → PackageVerificationCode → α) : PropRule
       let mut found : List (Term × PackageVerificationCode) := []
       for v in vs do
         if c.hasType v [C.packageVerificationCode] then
-          let read ← readChild pvcChildRules c site P.verifiedUsing v {}
+          let read := (← readChild pvcChildRules c site P.verifiedUsing C.packageVerificationCode v {}).getD {}
           let excluded := ((c.node? v).map (·.lits P.packageVerificationCodeExcludedFile)).getD []
           match read.algorithm, read.value with
           | some a, some x =>
@@ -133,16 +131,17 @@ inductive UnlistedType where
 
 /-- Each value and each comment of a blank node (identifier, locators, content value) is one
 entry: E3 writes references that differ only in the comment as one blank node. -/
-def refEntries {α : Type} (add : α → ExternalRef → α) (p : String) (rules : List (PropRule RefAcc))
+def refEntries {α : Type} (add : α → ExternalRef → α) (p cls : String) (rules : List (PropRule RefAcc))
     (pick : RefTarget → Option String) (unlisted : UnlistedType) : PropRule α :=
   { predicate := p, target := "externalRefs", losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       let mut a := a
       for v in vs do
-        let r ← readChild rules c site p v {}
-        match r.type with
+        let r? ← readChild rules c site p cls v {}
+        match r?.bind (·.type) with
         | none => propLoss c site p v
         | some iri =>
+          let r := r?.getD {}
           let (cat, ty) := refEntry pick iri
           if cat == "OTHER" && unlisted == .lost then propLoss c site p v
           else
@@ -173,9 +172,9 @@ def purlRule {α : Type} (add : α → ExternalRef → α) : PropRule α :=
 
 def externalRefRules {α : Type} (add : α → ExternalRef → α) : List (PropRule α) :=
   [purlRule add,
-   refEntries add P.externalIdentifier identifierRules identifierIri .written,
-   refEntries add P.contentIdentifier contentRules contentIri .lost,
-   refEntries add P.externalRef referenceRules referenceIri .written]
+   refEntries add P.externalIdentifier C.externalIdentifier identifierRules identifierIri .written,
+   refEntries add P.contentIdentifier C.contentIdentifier contentRules contentIri .lost,
+   refEntries add P.externalRef C.externalRef referenceRules referenceIri .written]
 
 def refKey (r : ExternalRef) : String :=
   r.referenceCategory ++ "\x1f" ++ r.referenceType ++ "\x1f" ++ r.referenceLocator ++ "\x1f" ++

@@ -54,11 +54,13 @@ def extNames (prefixes : List (String × List String)) (reserved : List String) 
 def extDocs (byKey : Std.HashMap Term Node) (reserved : List String) (doc : Node) : List ExtDoc :=
   let maps := (doc.sorted P.import).filterMap fun t => do
     let n ← byKey.get? t
+    guard (isA n [C.externalMap])
     let ns ← mapNamespace n
     guard (namedDocument ns)
     return (t, n, ns)
   let named := (doc.sorted P.namespaceMap).filterMap fun t => do
     let n ← byKey.get? t
+    guard (isA n [C.namespaceMap])
     let p ← n.lit? P.prefix
     let ns ← n.lit? P.namespace
     guard (documentRefPrefix.isPrefixOf p && namedDocument ns)

@@ -26,6 +26,7 @@ def validEmail (s : String) : Bool := isEmail s.toList
 def emailOf (byKey : Std.HashMap Term Node) (n : Node) : Option String :=
   let ids := (n.sorted P.externalIdentifier).filterMap fun t => do
     let e ← byKey.get? t
+    guard (isA e [C.externalIdentifier])
     guard ((e.first? P.externalIdentifierType) == some (.iri V.ExternalIdentifierType.email.iri))
     e.lit? P.identifier
   (sortedStrings (ids.filter validEmail)).head?

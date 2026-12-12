@@ -1234,5 +1234,44 @@ class ExternalMapValues(Case):
                 self.assertEqual(o.losses(), [("unsupported-property", doc_iri, detail)])
 
 
+class ChildOfOtherClass(Case):
+    """Contract section 17: a value of a property that takes a child node is read as that child only
+    when it is a node of that class. Any other value is `unsupported-property` at the property, and
+    the node it names keeps its own rule and its own losses."""
+
+    def test_root_sbom_that_a_creator_names_as_creation_information(self):
+        sbom, p1 = NS + "SPDXRef-sbom", NS + "SPDXRef-p1"
+        sbom_losses = [("unsupported-property", sbom, "comment mkSbomComment"),
+                       ("unsupported-property", sbom, "name mkSbomName"),
+                       ("unsupported-property", sbom,
+                        "software_sbomType https://spdx.org/rdf/3.0.1/terms/Software/SbomType/build")]
+        for name, ci, want in [
+                ("creator", sbom, [("unsupported-property", NS + "SPDXRef-acme", "creationInfo " + sbom)] + sbom_losses),
+                ("control", "_:ci", sbom_losses)]:
+            with self.subTest(creation=name):
+                doc = document(NS, sbom)
+                doc["element"] = [sbom, p1]
+                nodes = [creation("_:ci", NS + "SPDXRef-acme"), element("Organization", NS + "SPDXRef-acme", ci, name="acme"),
+                         base_nodes()[2], doc,
+                         element("software_Sbom", sbom, name="mkSbomName", comment="mkSbomComment",
+                                 software_sbomType=["build"], rootElement=[p1], element=[p1])]
+                o = convert(f"child-sbom-{name}", graph(*nodes))
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual(sorted(o.losses()), sorted(want))
+
+    def test_person_that_a_package_names(self):
+        bob, p1 = NS + "SPDXRef-bob", NS + "SPDXRef-p1"
+        person = element("Person", bob, name="mkBob", comment="mkBobComment")
+        for name, fields, want in [
+                ("creation-information", {"creationInfo": bob}, [("unsupported-property", p1, "creationInfo " + bob)]),
+                ("verified-using", {"verifiedUsing": [bob]}, [("unsupported-property", p1, "verifiedUsing " + bob)]),
+                ("control", {}, [])]:
+            with self.subTest(property=name):
+                p = dict(base_nodes()[2], **fields)
+                o = convert(f"child-person-{name}", graph(*base_nodes()[:2], p, person, document(NS, p1)))
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual(sorted(o.losses()), sorted(want + [("unsupported-element", bob, "Person")]))
+
+
 if __name__ == "__main__":
     unittest.main()

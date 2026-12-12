@@ -35,7 +35,7 @@ def absorbFile (c : Ctx) (n : Node) (p : Package) (ab : Absorbed) : M Package :=
   | some f =>
     let _ ← readNode distributionFileRules c (Site.of f) f ()
     for h in f.sorted P.verifiedUsing do
-      visit h
+      if c.hasType h [C.hash] then visit h
       match checksumOf c.byKey h, (c.node? h).bind (·.lit? P.hashValue) with
       | some _, some v =>
         if v != v.toLower then
@@ -82,7 +82,8 @@ def skipSnippet (c : Ctx) (n : Node) : M Unit := do
   for p in [P.byteRange, P.lineRange] do
     for v in n.sorted p do
       for q in [P.beginIntegerRange, P.endIntegerRange] do
-        let _ ← numbers c ((Site.of n).under p v) q (((c.node? v).map (·.sorted q)).getD [])
+        let range := (c.node? v).filter (isA · [C.positiveIntegerRange])
+        let _ ← numbers c ((Site.of n).under p v) q ((range.map (·.sorted q)).getD [])
   unless (n.first? P.snippetFromFile).any fun f => c.written.get? f == some .file do
     loseNode n.subject "no software_snippetFromFile"
   if (rangesOf c.byKey n).isEmpty then loseNode n.subject "no software_byteRange"

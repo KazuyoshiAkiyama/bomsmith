@@ -31,6 +31,7 @@ def numberOf : Term → Option Nat
 /-- The two numbers of a range node, when both are there: of each, the first number in text order. -/
 def rangeOf (byKey : Std.HashMap Term Node) (t : Term) : Option (Nat × Nat) := do
   let n ← byKey.get? t
+  guard (isA n [C.positiveIntegerRange])
   let b ← (n.sorted P.beginIntegerRange).findSome? numberOf
   let e ← (n.sorted P.endIntegerRange).findSome? numberOf
   return (b, e)

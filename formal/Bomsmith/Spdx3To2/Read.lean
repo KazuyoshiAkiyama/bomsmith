@@ -161,13 +161,21 @@ def visitWhole (c : Ctx) (t : Term) : M Unit := do
   visit t
   go (c.nodes.foldl (fun k n => k + n.props.length) 1) (blanks t)
 
-/-- Read the node of `t` below a property of the owner (a blank node keeps the
-owner's location). A term with no node reads nothing. -/
-def readChild {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (p : String)
-    (t : Term) (init : α) : M α :=
+/-- Read the node of `t`, a value of the property `p` that takes a child node of the class `cls`,
+below the owner (a blank node keeps the owner's location). A value that is not a node of that class
+is not read: the caller declares it, and the node it names keeps its own rule and its own losses
+(contract section 17). -/
+def readChild {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (p cls : String)
+    (t : Term) (init : α) : M (Option α) :=
   match c.node? t with
-  | some n => readNode rules c (site.under p t) n init
-  | none => pure init
+  | some n => if isA n [cls] then some <$> readNode rules c (site.under p t) n init else pure none
+  | none => pure none
+
+/-- The values that are nodes of the class `cls`. Each other value is `unsupported-property`. -/
+def children (c : Ctx) (site : Site) (p cls : String) (vs : List Term) : M (List Term) := do
+  for v in vs do
+    unless c.hasType v [cls] do propLoss c site p v
+  return vs.filter (c.hasType · [cls])
 
 def readOnce {α : Type} (rules : List (PropRule α)) (c : Ctx) (n : Node) (init : α) : M α := do
   if ← visited? n.subject then return init
@@ -239,9 +247,10 @@ def creationRule {α : Type} : PropRule α :=
     losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       for v in vs do
-        visit v
-        unless sameCreation c v do
-          lose .unsupportedProperty site.owner (site.path ++ c.detail P.creationInfo v)
+        if c.hasType v [C.creationInfo] then
+          visit v
+          unless sameCreation c v do propLoss c site P.creationInfo v
+        else propLoss c site P.creationInfo v
       return a }
 
 end Bomsmith.Spdx3To2

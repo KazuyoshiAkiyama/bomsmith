@@ -21,8 +21,8 @@ def customIdRule : PropRule Unit :=
     losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       for v in vs do
-        let n? := c.node? v
-        readChild dictionaryEntryRules c site P.customIdToUri v ()
+        let n? := (c.node? v).filter (isA · [C.dictionaryEntry])
+        discard <| readChild dictionaryEntryRules c site P.customIdToUri C.dictionaryEntry v ()
         let single (p : String) : Option String :=
           n?.bind fun e => if (e.values p).length == 1 then e.lit? p else none
         let ok : Bool := match single P.key, single P.value with
