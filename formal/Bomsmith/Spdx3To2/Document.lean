@@ -34,7 +34,6 @@ def oneLiteral {α : Type} (p target : String) : PropRule α :=
       let _ ← one c site p (← literals c site p vs)
       return a }
 
-/-- `extDocs` reads an entry by its first prefix and its first namespace. -/
 def namespaceEntryRules : List (PropRule Unit) :=
   [oneLiteral P.prefix "externalDocumentRefs/externalDocumentId",
    oneLiteral P.namespace "externalDocumentRefs/spdxDocument"]
@@ -71,7 +70,6 @@ def mapHashRule : PropRule Unit :=
           propLoss c site P.verifiedUsing v
       return a }
 
-/-- `mapNamespace` reads a map by its first literal `externalSpdxId`. -/
 def mapRules : List (PropRule Unit) :=
   [oneLiteral P.externalSpdxId "externalDocumentRefs/spdxDocument",
    { predicate := P.locationHint, target := "externalDocumentRefs/spdxDocument",
@@ -111,7 +109,7 @@ def rootRule {α : Type} : PropRule α :=
 each end of a written `describes` relationship of the document (`described`), such as `NONE`. A
 node with a loss that says that no part of it is written (`loseNode`), such as a snippet with no
 range or a blank node that no rule reads, gets no second loss, and a blank node follows the same
-rule (contract section 17). It runs after the sweep. -/
+rule (contract section 17). -/
 def rootLosses (c : Ctx) (described : Std.HashSet String) (n : Node) : M Unit := do
   let unwritten := (← get).unwritten
   for v in n.sorted P.rootElement do

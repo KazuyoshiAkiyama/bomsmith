@@ -28,7 +28,6 @@ abbrev M := StateM St
 def lose (k : LossKind) (subject : Term) (detail : String) : M Unit :=
   modify fun s => { s with losses := s.losses.push (k.at subject detail) }
 
-/-- The loss `unsupported-element` that says that no part of the node is written. -/
 def loseNode (subject : Term) (detail : String) : M Unit := do
   lose .unsupportedElement subject detail
   modify fun s => { s with unwritten := s.unwritten.insert subject }
@@ -171,7 +170,6 @@ def readChild {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (
   | some n => if isA n [cls] then some <$> readNode rules c (site.under p t) n init else pure none
   | none => pure none
 
-/-- The values that are nodes of the class `cls`. Each other value is `unsupported-property`. -/
 def children (c : Ctx) (site : Site) (p cls : String) (vs : List Term) : M (List Term) := do
   for v in vs do
     unless c.hasType v [cls] do propLoss c site p v

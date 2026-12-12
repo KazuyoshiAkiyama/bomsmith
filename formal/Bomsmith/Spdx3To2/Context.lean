@@ -54,7 +54,6 @@ a document it does not name in the input (contract section 17). -/
 def expressionOperands (nodes : List Node) : List String :=
   nodes.flatMap fun n => (n.lits P.licenseExpression).flatMap Stage1.operands
 
-/-- The `DocumentRef-` name of an operand `DocumentRef-<name>:LicenseRef-<id>`. -/
 def documentRefName? (operand : String) : Option String :=
   if documentRefPrefix.isPrefixOf operand then (operand.splitOn ":").head? else none
 
