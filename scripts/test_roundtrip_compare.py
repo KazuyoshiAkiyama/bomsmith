@@ -628,6 +628,27 @@ class CommentOfALossyRelationship(Same):
             with self.subTest(name):
                 self.assertReported(d, doc(files=self.files, relationships=[r]), noted, a=self.lossy())
 
+    def test_the_comment_must_be_the_comment_of_the_lossy_relationship(self):
+        """Section 16: the comment of `e` must be the comment of a relationship of `d` at which `A` holds a loss."""
+        d = doc(files=self.files, relationships=[self.applied, self.plain])
+        invented = rel("SPDXRef-f", "PATCH_FOR", "SPDXRef-DOCUMENT", comment="INVENTED")
+        self.assertDiffers(d, doc(files=self.files, relationships=[invented]), [self.location(self.plain)],
+                           a=self.lossy())
+
+    def test_an_invented_comment_at_a_relationship_beside_a_lossy_one(self):
+        packages = [pkg("SPDXRef-p"), pkg("SPDXRef-q")]
+        plain = rel("SPDXRef-p", "DEPENDS_ON", "SPDXRef-q")
+        applied = rel("SPDXRef-p", "PATCH_APPLIED", "SPDXRef-q")
+        kept = rel("SPDXRef-q", "DEPENDS_ON", "SPDXRef-p", comment="keep")
+        d = doc(packages=packages, relationships=[plain, applied, kept])
+        a = report_a(loss_a(self.location(applied), "spdx2-to-spdx3/relationship-type"))
+        for name, comment in [("invented", "INVENTED: this dependency is optional"),
+                              ("of a relationship without a loss", "keep")]:
+            with self.subTest(name):
+                e = doc(packages=packages, relationships=[rel("SPDXRef-p", "DEPENDS_ON", "SPDXRef-q", comment=comment),
+                                                          rel("SPDXRef-p", "PATCH_FOR", "SPDXRef-q"), kept])
+                self.assertDiffers(d, e, [self.location(plain)], a=a)
+
 
 class LossesOfTheWayBack(Same):
     def test_r7_fails_on_any_loss(self):

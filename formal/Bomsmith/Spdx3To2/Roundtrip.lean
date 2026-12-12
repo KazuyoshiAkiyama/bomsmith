@@ -449,16 +449,19 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   let keptWithSynthesized (x : Field) :=
     (fe.find? (·.loc == x.loc)).any fun y =>
       keepsEveryPart x.value y.value && onlySynthesized (synthOf x) y.value (some x.value)
-  /- Section 15: "For a relationship of `d` that has no comment and no equal in `e`, it
-  is enough that `e` holds a relationship with the same two ends, in the same order, the
-  same type, and a comment, and that `A` holds a loss at a relationship of `d` with the
-  same two ends, in either order." -/
+  /- Sections 15 and 16: "For a relationship of `d` that has no comment and no equal in
+  `e`, it is enough that `e` holds a relationship with the same two ends, in the same
+  order, the same type, and a comment, and that the comment is the comment of a
+  relationship of `d` with the same two ends, in either order, at which `A` holds a
+  loss." -/
   let commentOfLossy (x : Field) :=
     match x.loc with
     | .relationship r =>
-      r.comment.isNone && holdsAtEnds a r &&
+      r.comment.isNone &&
       fe.any fun y => match y.loc with
-        | .relationship s => relEnds s == relEnds r && s.comment.isSome
+        | .relationship s =>
+          relEnds s == relEnds r && s.comment.isSome &&
+          d.relationships.any fun z => sameEnds z r && z.comment == s.comment && holdsAt a (.relationship z)
         | _ => false
     | _ => false
   /- "Each field of `d` must have an equal field in `e`. Otherwise `A` must hold a
