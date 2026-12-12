@@ -1173,7 +1173,7 @@ class RelationshipFromSeveralFields(Same):
     """Section 19: a loss of `A` covers a relationship that the rewrite makes from several fields of the input only
     when `A` holds a loss at each of them."""
     p, q, f = "SPDXRef-p1", "SPDXRef-p2", "SPDXRef-f1"
-    missing = "DocumentRef-missing:SPDXRef-x"
+    unresolved_member = "DocumentRef-missing:SPDXRef-x"
     files = MemberThatNamesAnUnwrittenSnippet.files
 
     def inputs(self):
@@ -1182,9 +1182,9 @@ class RelationshipFromSeveralFields(Same):
         depends, dependency = rel(self.p, "DEPENDS_ON", self.q), rel(self.q, "DEPENDENCY_OF", self.p)
         location = lambda r: ChangedRelationship.location(self, r)
         return [
-            ("described", doc(packages=[pkg()], documentDescribes=[self.p, self.missing], relationships=[described]),
+            ("described", doc(packages=[pkg()], documentDescribes=[self.p, self.unresolved_member], relationships=[described]),
              described, doc_field("documentDescribes"), location(described)),
-            ("has-files", doc(packages=[pkg(hasFiles=[self.f, self.missing])], files=self.files,
+            ("has-files", doc(packages=[pkg(hasFiles=[self.f, self.unresolved_member])], files=self.files,
                               documentDescribes=[self.p], relationships=[contained]),
              contained, field("package", self.p, "hasFiles"), location(contained)),
             ("exchanged", doc(packages=[pkg(), pkg(self.q)], documentDescribes=[self.p], relationships=[depends, dependency]),
