@@ -524,7 +524,7 @@ The conversion is the function `toSpdx2` from an RDF graph to a document and a l
 - `toSpdx2_valid`: the document satisfies `Valid2` of `formal/Bomsmith/Spdx3To2/Types.lean`. The document and each element have the fields that SPDX 2.3 requires. Every reference in the document names an element of the document or of a listed other document. Every `LicenseRef-` and `DocumentRef-` that a license expression uses is defined. No identifier repeats.
 - `toSpdx2_respects_equiv`: two graphs that hold the same triples give the same document, up to the order of array members. The order of the triples does not matter.
 
-No theorem says that the report is complete, and no theorem covers a round trip. `scripts/check_back.sh` runs checks R5 to R15 of `docs/p1/e4-contract.md` instead. R12 checks on a fixture that each literal of the input is in the output or in a loss at its node. R14 checks that the bytes of the document, the report, and the tag-value text do not depend on the order of the triples or on the labels of blank nodes. R7 and R8 check round trips from SPDX 2.3.
+No theorem says that the report is complete, and no theorem covers a round trip. `scripts/check_back.sh` runs checks R5 to R15 of `docs/p1/e4-contract.md` instead. R12 checks on a fixture that each literal of the input is in the output, or in a loss at its node that names its property. R14 checks that the bytes of the document, the report, and the tag-value text do not depend on the order of the triples or on the labels of blank nodes. R7 and R8 check round trips from SPDX 2.3.
 
 The proof of `toSpdx2_valid` rests on a last step, the guard `sealDoc` of `formal/Bomsmith/Spdx3To2/Seal.lean`. The guard fills each required field that is absent or empty, and it removes each part that would break `Valid2`. The conversion compares the document before and after the guard. It lists each filled field in `synthesized`, with the reason `SPDX 2.3 requires this field, and the node has no value for it.` It declares each value that the guard removed or replaced as the loss `invalid-output` at the document node. The detail is the location of the field as JSON text, `: `, and the change. The guard fills these values.
 
@@ -1241,12 +1241,14 @@ Both lists are sorted by the compact JSON text of their entries, and no entry oc
 
 ### What a round trip changes
 
-A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document again, with four kinds of exception: the fields with a loss in either report, the fields of section 9, the values in the `synthesized` list of the report back, and the ten rewrites below. In each rewrite, the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion back returns one of the two. Section 4 of `docs/p1/e4-contract.md` lists the rewrites as equivalences. Checks R7 and R8 compare the two documents after the rewrites. For a relationship, a loss in the first report at a relationship with the same two ends, in either order, counts as its loss. So a relationship with no comment can come back with the comment of another relationship at the same ends, as section 15 of `docs/p1/e4-contract.md` states.
+A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document again, with four kinds of exception: the fields with a loss in either report, the fields of section 9, the values in the `synthesized` list of the report back, and the ten rewrites below. In each rewrite, the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion back returns one of the two. Section 4 of `docs/p1/e4-contract.md` lists the rewrites as equivalences. Checks R7 and R8 compare the two documents after the rewrites. For a relationship, a loss in the first report at a relationship with the same two ends, in either order, counts as its loss. So a relationship with no comment can come back with a comment, when the input holds that comment at a relationship with the same two ends and the first report holds a loss there. Sections 15 and 16 of `docs/p1/e4-contract.md` state the rule.
+
+When the report back holds `unsupported-element` at an element and the result does not hold that element, the checks leave out the fields of the element, and the relationships and the members of `documentDescribes` and `hasFiles` that name it. The result holds the element when it holds an element of the same kind with the same identifier. A file that comes back as a package is not held, and the checks also leave out that package. When the result holds the element, the checks compare its fields.
 
 1. A member of `documentDescribes` comes back as a member and also as a `DESCRIBES` relationship from the document. A `DESCRIBES` relationship from the document comes back the same way.
 2. A member of the `hasFiles` of a package comes back as a `CONTAINS` relationship from the package.
 3. `CONTAINED_BY`, `DEPENDENCY_OF`, `DESCRIBED_BY`, `GENERATED_FROM`, and `PREREQUISITE_FOR` come back as `CONTAINS`, `DEPENDS_ON`, `DESCRIBES`, `GENERATES`, and `HAS_PREREQUISITE`, with the ends exchanged.
-4. An entry of `revieweds` comes back as an annotation of the document with the type `REVIEW`. The reviewer is the annotator, the review date is the date, and the comment is the same.
+4. An entry of `revieweds` comes back as an annotation of the document with the type `REVIEW`. The reviewer is the annotator, the review date is the date, and the comment is the same. A loss at `revieweds` covers an entry of `revieweds` only, and a loss at `annotations` covers an annotation of type `REVIEW` only.
 5. A `CONTAINS` relationship with no comment, from the file of the `snippetFromFile` of a snippet to that snippet, does not come back.
 6. A range whose pointers hold both an `offset` and a `lineNumber` comes back as two ranges, one with the offsets and one with the line numbers.
 7. Of two relationships that differ only in that one has a comment, only the one with the comment comes back.
@@ -1254,7 +1256,7 @@ A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document a
 9. Of two external references of a package that differ only in that one has a comment, only the one with the comment comes back.
 10. A range pointer with no `reference` comes back with the `reference` that names the file of `snippetFromFile`.
 
-The approved statement `norm23_losses` requires a loss at each field of these rewrites. `docs/open-questions.md` B28 records the difference for review. B29 lists round trips that checks R7 and R8 do not cover.
+The approved statement `norm23_losses` requires a loss at each field of these rewrites. `docs/open-questions.md` B28 records the difference for review. B29 lists round trips that checks R7 and R8 do not cover. B31 lists three wrong results that the comparison of R7 and R8 still accepts, because a loss names a field and not one member of it.
 
 ### Limits
 
