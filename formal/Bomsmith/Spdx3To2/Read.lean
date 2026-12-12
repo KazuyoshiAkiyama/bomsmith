@@ -162,13 +162,13 @@ def visitWhole (c : Ctx) (t : Term) : M Unit := do
 
 /-- Read the node of `t`, a value of the property `p` that takes a child node of the class `cls`,
 below the owner (a blank node keeps the owner's location). A value that is not a node of that class
-is not read: the caller declares it, and the node it names keeps its own rule and its own losses
-(contract section 17). -/
+is not read and is `unsupported-property` at the property; the node it names keeps its own rule and
+its own losses (contract section 17). -/
 def readChild {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (p cls : String)
     (t : Term) (init : α) : M (Option α) :=
-  match c.node? t with
-  | some n => if isA n [cls] then some <$> readNode rules c (site.under p t) n init else pure none
-  | none => pure none
+  match (c.node? t).filter (isA · [cls]) with
+  | some n => some <$> readNode rules c (site.under p t) n init
+  | none => do propLoss c site p t; pure none
 
 def children (c : Ctx) (site : Site) (p cls : String) (vs : List Term) : M (List Term) := do
   for v in vs do

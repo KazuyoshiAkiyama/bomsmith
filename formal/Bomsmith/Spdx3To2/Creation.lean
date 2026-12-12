@@ -24,13 +24,11 @@ def agentRules (emailKept : Bool) : List (PropRule Unit) :=
      apply := fun c site n vs a => do
        let address := if emailKept then (c.agents.get? n.subject).bind (·.email) else none
        for v in vs do
-         discard <| readChild agentIdentifierRules c site P.externalIdentifier C.externalIdentifier v ()
-         let ok : Bool := match c.node? v with
-           | some e =>
-             isA e [C.externalIdentifier] &&
-               e.first? P.externalIdentifierType == some (.iri V.ExternalIdentifierType.email.iri) &&
-               e.text? P.identifier == address && address.isSome
-           | none => false
+         let some _ ← readChild agentIdentifierRules c site P.externalIdentifier C.externalIdentifier v ()
+           | continue
+         let ok : Bool := (c.node? v).any fun e =>
+           e.first? P.externalIdentifierType == some (.iri V.ExternalIdentifierType.email.iri) &&
+             e.text? P.identifier == address && address.isSome
          unless ok do propLoss c site P.externalIdentifier v
        return a },
    creationRule]

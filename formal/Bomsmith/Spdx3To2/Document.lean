@@ -46,15 +46,14 @@ def namespaceMapRule : PropRule DocAcc :=
     losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       for v in vs do
-        match ← readChild namespaceEntryRules c site P.namespaceMap C.namespaceMap v (), c.node? v with
-        | some _, some n =>
+        let some _ ← readChild namespaceEntryRules c site P.namespaceMap C.namespaceMap v () | continue
+        if let some n := c.node? v then
           let ok := ((n.lit? P.prefix).any documentRefPrefix.isPrefixOf) &&
             (n.lit? P.namespace).any namedDocument
           if !ok then propLoss c site P.namespaceMap v
           else if let (some p, some ns) := (n.lit? P.prefix, n.lit? P.namespace) then
             unless c.exts.any fun e => withoutHash e.base == withoutHash ns && e.names.contains p do
               lose .unsupportedProperty site.owner (site.path ++ shortTerm P.namespaceMap ++ " " ++ p ++ " " ++ ns)
-        | _, _ => propLoss c site P.namespaceMap v
       return a }
 
 /-- The hash of an `ExternalMap` that is the checksum of its reference is consumed; any other
@@ -65,7 +64,7 @@ def mapHashRule : PropRule Unit :=
     apply := fun c site n vs a => do
       let ext := c.exts.find? (·.maps.contains n.subject)
       for v in vs do
-        discard <| readChild hashRules c site P.verifiedUsing C.hash v ({} : HashAcc)
+        let some _ ← readChild hashRules c site P.verifiedUsing C.hash v ({} : HashAcc) | continue
         unless (checksumOf c.byKey v).isSome && (checksumOf c.byKey v) == ext.bind (·.checksum) do
           propLoss c site P.verifiedUsing v
       return a }
@@ -85,14 +84,11 @@ def importRule : PropRule DocAcc :=
   { predicate := P.import, target := "externalDocumentRefs", losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       for v in vs do
-        match (c.node? v).filter (isA · [C.externalMap]) with
-        | some n =>
-          if (mapNamespace n).any namedDocument then
-            discard <| readChild mapRules c site P.import C.externalMap v ()
-          else
-            visit v
-            propLoss c site P.import v
-        | none => propLoss c site P.import v
+        if (c.node? v).any fun n => isA n [C.externalMap] && !(mapNamespace n).any namedDocument then
+          visit v
+          propLoss c site P.import v
+        else
+          discard <| readChild mapRules c site P.import C.externalMap v ()
       return a }
 
 def Ctx.describable (c : Ctx) (r : Term) : Option String :=
