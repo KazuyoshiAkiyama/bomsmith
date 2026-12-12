@@ -147,6 +147,15 @@ def rangeChildRules : List (PropRule Unit) :=
       { predicate := p, target,
         apply := fun c site _ vs a => do let _ ← one c site p (← numbers c site p vs); pure a }
 
+/-- A value of a range of a snippet, in a snippet that is written or not (contract section 19):
+the range it gives (`rangeOf`). A value that gives none is `unsupported-property`, after the
+losses of its numbers. -/
+def readRange (c : Ctx) (site : Site) (p : String) (v : Term) : M (Option (Nat × Nat)) := do
+  let some _ ← readChild rangeChildRules c site p C.positiveIntegerRange v () | return none
+  let r := rangeOf c.byKey v
+  if r.isNone then propLoss c site p v
+  return r
+
 /-- One range of a snippet: both pointers hold `offset` (byte range) or
 `lineNumber` (line range) and the identifier of the file. -/
 def rangeRule (p : String) (bytes : Bool) : PropRule Snippet :=
@@ -155,14 +164,11 @@ def rangeRule (p : String) (bytes : Bool) : PropRule Snippet :=
       let mut a := a
       let file := (n.first? P.snippetFromFile).bind c.ids.get?
       for v in vs do
-        let some _ ← readChild rangeChildRules c site p C.positiveIntegerRange v () | continue
-        match rangeOf c.byKey v with
-        | some (b, e) =>
+        if let some (b, e) ← readRange c site p v then
           let ptr (k : Nat) : Pointer :=
             { reference := file, offset := if bytes then some k else none,
               lineNumber := if bytes then none else some k }
           a := { a with ranges := a.ranges ++ [{ startPointer := ptr b, endPointer := ptr e }] }
-        | none => propLoss c site p v
       return a }
 
 def snippetRules : List (PropRule Snippet) :=

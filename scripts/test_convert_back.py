@@ -720,7 +720,8 @@ class IdentifierCollision(Case):
 class RangeNumber(Case):
     """D7 and contract R13: a snippet is written only with a range that the rule can write. A number
     of a range that is not a literal is `unsupported-property` at the snippet, and a snippet with no
-    other range is not written, with the losses of a snippet with no range."""
+    other range is not written, with the losses of a snippet with no range. The range is also
+    `unsupported-property`, as in a written snippet (contract section 19)."""
 
     def snippet(self, begin):
         f = element("software_File", NS + "SPDXRef-f", name="f",
@@ -737,6 +738,7 @@ class RangeNumber(Case):
         self.assertNotIn("snippets", o.doc())
         snippet = [l for l in o.losses() if l[1] == NS + "SPDXRef-s"]
         self.assertEqual(sorted(snippet), [("unsupported-element", NS + "SPDXRef-s", "no software_byteRange"),
+                                           ("unsupported-property", NS + "SPDXRef-s", "software_byteRange 5-9"),
                                            ("unsupported-property", NS + "SPDXRef-s",
                                             "software_byteRange/beginIntegerRange 5")])
 
@@ -758,6 +760,8 @@ class RangeDigits(Case):
                 self.assertNotIn("snippets", o.doc())
                 snippet = [l for l in o.losses() if l[1] == NS + "SPDXRef-s"]
                 self.assertEqual(sorted(snippet), [("unsupported-element", NS + "SPDXRef-s", "no software_byteRange"),
+                                                   ("unsupported-property", NS + "SPDXRef-s",
+                                                    "software_byteRange " + text + "-9"),
                                                    ("unsupported-property", NS + "SPDXRef-s",
                                                     "software_byteRange/beginIntegerRange " + text)])
 
@@ -1304,6 +1308,53 @@ class MapWithNoNamespace(Case):
         self.assertEqual([r["spdxDocument"] for r in o.doc()["externalDocumentRefs"]], ["https://a.example/docA"])
         self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-DOCUMENT",
                                        "import/externalSpdxId " + self.B)])
+
+
+class UnwrittenSnippetRange(Case):
+    """Contract section 19: a snippet that is not written declares, for each value of
+    `software_byteRange` and of `software_lineRange` that gives no range, the losses that a written
+    snippet declares for that value. The blank node of such a value is a part of the snippet and has
+    no loss of its own, and a complete range has no loss."""
+
+    F, S = NS + "SPDXRef-f1", NS + "SPDXRef-s1"
+    COMPLETE = {"type": "PositiveIntegerRange", "beginIntegerRange": 1, "endIntegerRange": 2}
+    VALUES = [("untyped", {"beginIntegerRange": 4711, "endIntegerRange": 4722}, ["software_byteRange 4711 4722"]),
+              ("other-class", {"type": "Hash", "algorithm": "sha1", "hashValue": "4711"},
+               ["software_byteRange sha1:4711"]),
+              ("not-a-number", {"type": "PositiveIntegerRange", "beginIntegerRange": "+5", "endIntegerRange": 4722},
+               ["software_byteRange +5-4722", "software_byteRange/beginIntegerRange +5"]),
+              ("one-number", {"type": "PositiveIntegerRange", "endIntegerRange": 4744}, ["software_byteRange -4744"])]
+
+    def converted(self, name, ranges, file=True):
+        fields = {"software_byteRange": ranges}
+        if file:
+            fields["software_snippetFromFile"] = self.F
+        f = element("software_File", self.F, name="./f1",
+                    verifiedUsing=[{"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}])
+        o = convert(name, graph(*base_nodes(), f, element("software_Snippet", self.S, **fields),
+                                document(NS, NS + "SPDXRef-p1", self.F, self.S)))
+        self.assertEqual(o.code, 0, o.stderr)
+        return o
+
+    def test_value_that_gives_no_range(self):
+        for name, value, details in self.VALUES:
+            for case, ranges, file, unwritten in [
+                    ("only", [value], True, ["no software_byteRange"]),
+                    ("no-file", [value], False, ["no software_byteRange", "no software_snippetFromFile"]),
+                    ("beside-complete", [self.COMPLETE, value], False, ["no software_snippetFromFile"])]:
+                with self.subTest(value=name, snippet=case):
+                    o = self.converted(f"unwritten-range-{name}-{case}", ranges, file)
+                    self.assertNotIn("snippets", o.doc())
+                    self.assertEqual(sorted(o.losses()), sorted([("unsupported-property", self.S, d) for d in details] +
+                                                                [("unsupported-element", self.S, d) for d in unwritten]))
+
+    def test_control_written_snippet(self):
+        for name, value, details in self.VALUES:
+            with self.subTest(value=name):
+                o = self.converted(f"written-range-{name}", [self.COMPLETE, value])
+                self.assertEqual(len(o.doc()["snippets"]), 1)
+                self.assertEqual(sorted(l for l in o.losses() if l[0] == "unsupported-property"),
+                                 sorted(("unsupported-property", self.S, d) for d in details))
 
 
 if __name__ == "__main__":
