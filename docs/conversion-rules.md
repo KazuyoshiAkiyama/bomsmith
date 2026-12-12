@@ -588,7 +588,7 @@ The fields of the document have these values.
 - `hasExtractedLicensingInfos` holds one entry for each `expandedlicensing_CustomLicense` with an IRI, whether a field uses it or not.
 - `revieweds` is never written. An annotation of type `review` is written as an annotation of type `REVIEW`.
 
-The `software_Sbom` that comes first in text order among the members of the `rootElement` of the document node is part of the document. A relationship end or an annotation subject that names this Sbom is written `SPDXRef-DOCUMENT`. Its `name` is `unsupported-property` unless it equals the first `name` of the document node in text order. Every property with no row in its table, such as `software_sbomType`, is `unsupported-property`. Every other collection is `unsupported-element`.
+The `software_Sbom` that comes first in text order among the members of the `rootElement` of the document node is part of the document. A relationship end or an annotation subject that names this Sbom is written `SPDXRef-DOCUMENT`. Its `name` is `unsupported-property`, unless the output holds that value as the `name` of the document. Every property with no row in its table, such as `software_sbomType`, is `unsupported-property`. Every other collection is `unsupported-element`.
 
 #### SpdxDocument
 
@@ -1246,5 +1246,4 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 - `Spdx2.context` of the P0 projection makes up a namespace from a hash that depends on the labels of blank nodes. The conversion does not use that value.
 - A document whose IRI is `#SPDXRef-DOCUMENT` has the base `#` and an empty namespace. The guard then writes the namespace `https://spdx.org/spdxdocs/bomsmith-document`, and the report lists it in `synthesized`. Each element whose IRI does not start with `#` gets a made identifier. The rule for the namespace is D2 of the P0 projection, and B30 of `docs/open-questions.md` records the case.
 - Two blank nodes with equal content and equal owners get labels that differ by a counter in input order. Check R14 and the tests of `scripts/test_convert_back.py` found no output that depends on the counter. No proof says that none exists (row G41 of `docs/ambiguities.md`, and B30 of `docs/open-questions.md`).
-- The `name` of the root Sbom has no loss when it equals the first `name` of the document node, also when that name is `""` or `NOASSERTION` and the output does not hold it. Only the document node declares the value.
 - A `licenseListVersion` `a.b.0` is written `a.b` with no entry in `synthesized`, because section 4 of `docs/p1/e4-contract.md` treats both spellings as one value.
