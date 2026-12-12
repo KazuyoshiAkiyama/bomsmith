@@ -1069,5 +1069,33 @@ class PartlyWrittenRoot(Case):
                                               ("unsupported-property", doc_iri, "rootElement " + r)])
 
 
+class BlankRoot(LabelFree):
+    """Contract section 17: the rule for a root does not ask whether the root is a blank node. A
+    blank node that another rule reads keeps the loss of the row, with a detail that holds no label."""
+
+    def converted(self, name, root, *nodes):
+        ci = creation("_:ci", NS + "SPDXRef-acme", "_:jane")
+        jane = {"type": "Person", "@id": "_:jane", "creationInfo": "_:ci", "name": "Jane"}
+        doc = document(NS, NS + "SPDXRef-p1", root)
+        doc["element"] = [NS + "SPDXRef-p1"]
+        o = self.check(name, graph(ci, *base_nodes()[1:], jane, *nodes, doc),
+                       {"_:jane": "_:x", "_:ci": "_:c2", "_:bp": "_:zz"})
+        self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
+        return o
+
+    def test_creator(self):
+        o = self.converted("blank-root-creator", "_:jane")
+        self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-DOCUMENT", "rootElement Person")])
+
+    def test_creation_information(self):
+        o = self.converted("blank-root-creation", "_:ci")
+        self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-DOCUMENT",
+                                       "rootElement 2026-01-01T00:00:00Z Person " + NS + "SPDXRef-acme")])
+
+    def test_blank_node_that_no_rule_reads(self):
+        o = self.converted("blank-root-unread", "_:bp", dict(BlankElement.BLANK))
+        self.assertEqual(o.losses(), [("unsupported-element", NS + "SPDXRef-DOCUMENT", "rootElement/software_Package")])
+
+
 if __name__ == "__main__":
     unittest.main()
