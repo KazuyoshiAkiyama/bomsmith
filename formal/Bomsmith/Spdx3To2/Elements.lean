@@ -142,13 +142,13 @@ def fileRules : List (PropRule File) :=
    textsRule P.attributionText "attributionTexts" fun f v => { f with attributionTexts := v },
    contributorRule, fileKindRule, creationRule]
 
-/-- The losses of the two numbers of a range: each value that is not a literal, and each literal
+/-- The losses of the two numbers of a range: each value that is not a number, and each number
 other than the smallest, which `rangeOf` reads. -/
 def rangeChildRules : List (PropRule Unit) :=
   [(P.beginIntegerRange, "ranges/startPointer"), (P.endIntegerRange, "ranges/endPointer")].map
     fun (p, target) =>
       { predicate := p, target,
-        apply := fun c site _ vs a => do let _ ← one c site p (← literals c site p vs); pure a }
+        apply := fun c site _ vs a => do let _ ← one c site p (← numbers c site p vs); pure a }
 
 /-- One range of a snippet: both pointers hold `offset` (byte range) or
 `lineNumber` (line range) and the identifier of the file. -/

@@ -181,6 +181,12 @@ def literals (c : Ctx) (site : Site) (p : String) (vs : List Term) : M (List Ter
     if v.lit?.isNone then propLoss c site p v
   return vs.filter (·.lit?.isSome)
 
+/-- The numbers among the values (`numberOf`). Each other value is `unsupported-property`. -/
+def numbers (c : Ctx) (site : Site) (p : String) (vs : List Term) : M (List Term) := do
+  for v in vs do
+    if (numberOf v).isNone then propLoss c site p v
+  return vs.filter fun v => (numberOf v).isSome
+
 /-- A property whose literal values are consumed with the node. -/
 def consumedLiterals {α : Type} (p target : String) : PropRule α :=
   { predicate := p, target, losses := [.unsupportedProperty],

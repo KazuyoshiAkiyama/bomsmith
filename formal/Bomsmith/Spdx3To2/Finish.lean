@@ -74,14 +74,15 @@ def finishSnippet (c : Ctx) (n : Node) (s : Snippet) (lic : Licensed) (annots : 
   return { s with licenseConcluded := concluded, licenseInfoInSnippets := declared,
                   annotations := sortedAnnotations (annots.getD n.subject []) }
 
-/-- A snippet that lacks a part SPDX 2.3 requires is not written (D7). A number of a range that
-is not a literal is `unsupported-property`, as in a snippet that is written. -/
+/-- A snippet that lacks a part SPDX 2.3 requires is not written (D7). A value of a number of a
+range that is not a number (`numberOf`) is `unsupported-property`, as in a snippet that is
+written. -/
 def skipSnippet (c : Ctx) (n : Node) : M Unit := do
   visitWhole c n.subject
   for p in [P.byteRange, P.lineRange] do
     for v in n.sorted p do
       for q in [P.beginIntegerRange, P.endIntegerRange] do
-        let _ ← literals c ((Site.of n).under p v) q (((c.node? v).map (·.sorted q)).getD [])
+        let _ ← numbers c ((Site.of n).under p v) q (((c.node? v).map (·.sorted q)).getD [])
   unless (n.first? P.snippetFromFile).any fun f => c.written.get? f == some .file do
     lose .unsupportedElement n.subject "no software_snippetFromFile"
   if (rangesOf c.byKey n).isEmpty then lose .unsupportedElement n.subject "no software_byteRange"

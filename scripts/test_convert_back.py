@@ -748,6 +748,22 @@ class RangeNumber(Case):
         self.assertEqual([r["startPointer"]["offset"] for r in o.doc()["snippets"][0]["ranges"]], [5])
 
 
+class RangeDigits(Case):
+    """Contract section 16: a number of a range is a literal of one or more ASCII digits. Any other
+    literal is declared as a number that is not a literal is."""
+
+    def test_literal_that_is_not_digits(self):
+        for i, (begin, text) in enumerate([("1_0", "1_0"), ("+5", "+5"), ("\u0665", "\u0665")]):
+            with self.subTest(begin=begin):
+                o = convert(f"range-digits-{i}", RangeNumber.snippet(self, begin))
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertNotIn("snippets", o.doc())
+                snippet = [l for l in o.losses() if l[1] == NS + "SPDXRef-s"]
+                self.assertEqual(sorted(snippet), [("unsupported-element", NS + "SPDXRef-s", "no software_byteRange"),
+                                                   ("unsupported-property", NS + "SPDXRef-s",
+                                                    "software_byteRange/beginIntegerRange " + text)])
+
+
 class TextValue(LabelFree):
     """Section 3 of the spec: a field of text takes a literal only. Any other value is
     `unsupported-property` at the owner, and a blank node is then declared by the sweep."""
