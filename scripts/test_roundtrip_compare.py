@@ -1026,6 +1026,44 @@ class FollowsFromAnElementTheWayBackCouldNotWrite(Same):
         self.assertEqual(r.places("back-loss"), [node("SPDXRef-s1")])
 
 
+class MemberThatNamesAnUnwrittenSnippet(Same):
+    """Section 17: the rule for a loss of `B` at a relationship node holds for a relationship that stands
+    for a member of `documentDescribes` or of `hasFiles` as it holds for a written relationship."""
+    f, s = "SPDXRef-f1", "SPDXRef-s1"
+    files = [{"SPDXID": f, "fileName": "./f1",
+              "checksums": [{"algorithm": "SHA1", "checksumValue": "da39a3ee5e6b4b0d3255bfef95601890afd80709"}]}]
+    snippets = [{"SPDXID": s, "snippetFromFile": f,
+                 "ranges": [{"startPointer": {"offset": 0, "reference": f}, "endPointer": {"offset": 2, "reference": f}}]}]
+
+    def forms(self):
+        described = rel("SPDXRef-DOCUMENT", "DESCRIBES", self.s)
+        contained = rel("SPDXRef-p1", "CONTAINS", self.s)
+        return [("described-member", dict(documentDescribes=[self.s, self.f])),
+                ("described-relationship", dict(documentDescribes=[self.f], relationships=[described])),
+                ("has-files-member", dict(documentDescribes=[self.f, "SPDXRef-p1"], packages=[pkg(hasFiles=[self.s])])),
+                ("has-files-relationship", dict(documentDescribes=[self.f, "SPDXRef-p1"], packages=[pkg()],
+                                                relationships=[contained]))]
+
+    def test_both_forms_of_the_member_come_back_with_the_real_reports(self):
+        for name, fields in self.forms():
+            with self.subTest(name):
+                d = doc(files=self.files, snippets=self.snippets, **fields)
+                r = compare_r8(d, "unwritten-snippet-" + name)
+                self.assertEqual((r.code, r.diffs, r.summary), (0, [], "undeclared=0"), r.lines)
+
+    def test_control_a_loss_at_a_member_relationship_whose_ends_have_no_loss(self):
+        unsupported = "spdx3-to-spdx2/unsupported-element"
+        for name, d, r in [
+                ("described", doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"]),
+                 rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1")),
+                ("has-files", doc(files=self.files, packages=[pkg(hasFiles=[self.f])], documentDescribes=["SPDXRef-p1"]),
+                 rel("SPDXRef-p1", "CONTAINS", self.f))]:
+            with self.subTest(name):
+                where_ = {"kind": "node", "id": relationship_iri(r)}
+                self.assertDiffers(d, copy.deepcopy(d), [where_], side="back-loss",
+                                   b=report_b([loss_b(where_, unsupported)]))
+
+
 def fnv(*parts):
     """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325
@@ -1035,7 +1073,7 @@ def fnv(*parts):
 
 
 def relationship_iri(r):
-    types = {"DEPENDS_ON": "dependsOn", "OTHER": "other", "CONTAINS": "contains"}
+    types = {"DEPENDS_ON": "dependsOn", "OTHER": "other", "CONTAINS": "contains", "DESCRIBES": "describes"}
     return f"{NS}#SPDXRef-Relationship-" + fnv(
         f"{NS}#{r['spdxElementId']}", types[r["relationshipType"]], "", f"{NS}#{r['relatedSpdxElement']}")
 
