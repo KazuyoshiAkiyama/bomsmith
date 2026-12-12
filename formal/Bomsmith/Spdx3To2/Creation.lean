@@ -41,13 +41,18 @@ def readAgent (c : Ctx) (t : Term) (contributor : Bool := false) : M Unit :=
     readOnce (agentRules (contributor || a.kind == .person || a.kind == .organization)) c n ()
   | _, _ => pure ()
 
+structure Creator where
+  string : String
+  agent : Term
+  predicate : String
+
 structure CiAcc where
   created : Option String := none
-  creators : List (String × Term × String) := []
+  creators : List Creator := []
   unwritable : List String := []
   comment : Option String := none
 
-def CiAcc.strings (a : CiAcc) : List String := sortedStrings (a.creators.map (·.1))
+def CiAcc.strings (a : CiAcc) : List String := sortedStrings (a.creators.map (·.string))
 
 def creatorsRule (p target : String) : PropRule CiAcc :=
   { predicate := p, target, losses := [.unsupportedProperty],
@@ -55,7 +60,7 @@ def creatorsRule (p target : String) : PropRule CiAcc :=
       let mut a := a
       for v in vs do
         match (c.agents.get? v).bind (·.string?) with
-        | some s => a := { a with creators := (s, v, p) :: a.creators }
+        | some s => a := { a with creators := { string := s, agent := v, predicate := p } :: a.creators }
         | none =>
           lose .unsupportedProperty site.owner (c.detail p v)
           a := { a with unwritable := c.detail p v :: a.unwritable }

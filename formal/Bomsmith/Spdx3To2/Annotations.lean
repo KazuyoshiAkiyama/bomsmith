@@ -64,15 +64,15 @@ def readAnnotation (c : Ctx) (n : Node) : M (Option (Term × Annotation)) := do
      else if ci.unwritable.isEmpty then ["no createdBy"]
      else sortedStrings ci.unwritable) ++
     (if acc.type.isNone then ["no annotationType"] else [])
-  match owner?, ci.created, acc.type, sortOn (·.1) ci.creators with
-  | some owner, some created, some type, (annotator, _, _) :: _ =>
-    for (s, agent, p) in ci.creators do
-      if s == annotator then readAgent c agent
-      else lose .unsupportedProperty n.subject (c.detail p agent)
+  match owner?, ci.created, acc.type, sortOn (·.string) ci.creators with
+  | some owner, some created, some type, first :: _ =>
+    for creator in ci.creators do
+      if creator.string == first.string then readAgent c creator.agent
+      else lose .unsupportedProperty n.subject (c.detail creator.predicate creator.agent)
     if acc.statement.isNone then
       synthesize (c.ownerLoc owner "annotations") ""
         "SPDX 2.3 requires the comment of an annotation, and the annotation has no statement."
-    return some (owner, { annotationDate := created, annotationType := type, annotator,
+    return some (owner, { annotationDate := created, annotationType := type, annotator := first.string,
                           comment := acc.statement.getD "" })
   | _, _, _, _ =>
     set st0

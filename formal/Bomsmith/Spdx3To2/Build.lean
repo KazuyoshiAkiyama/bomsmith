@@ -283,7 +283,7 @@ def buildM (c : Ctx) : M Doc := do
     | some d => readNode documentRules c (Site.of d) d {}
     | none => pure {}
   let ci := acc.ci.getD {}
-  for (_, agent, _) in ci.creators do readAgent c agent
+  for creator in ci.creators do readAgent c creator.agent
   let name ← documentName c acc
   if let some n := c.rootSbom?.bind c.node? then discard <| readOnce sbomRules c n name
   let created ← match ci.created with
