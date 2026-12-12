@@ -443,16 +443,19 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     | l => !leftOut l
   let fd := (fields d).filter kept
   let fe := (fields e).filter kept
-  /- A loss of `A` at the location of the field. For the rewritten `revieweds`, each
-  member that `other` does not hold needs a loss at the field it comes from. -/
+  /- A loss of `A` at the location of the field. For the rewritten `revieweds`, section
+  17: "A loss of `A` covers a member that the result lacks only when it stands at the
+  field from which the result lacks it. An entry of `revieweds` that the input holds
+  once in `revieweds` and once as an equal annotation is counted twice." -/
   let lossOfA (x : Field) (other : Option Field) :=
     match x.value, x.memberOrigins with
     | .arr ms, _ :: _ =>
       let held := match other.map (·.value) with
         | some (.arr ns) => ns.map jvText
         | _ => []
-      ms.all fun m => held.contains (jvText m) ||
-        x.memberOrigins.any fun (t, l) => t == jvText m && holdsAt a l
+      ms.all fun m =>
+        let places := x.memberOrigins.filter (·.1 == jvText m)
+        held.contains (jvText m) || (!places.isEmpty && places.all (holdsAt a ·.2))
     | _, _ => x.origins.any (holdsAt a)
   let synthAt (l : Loc) := (b.synthesized.filter (sameReportedLoc ·.loc l)).map (·.value)
   let synthOf (x : Field) := x.synthesizedAt.flatMap synthAt

@@ -1127,6 +1127,48 @@ class RelationshipToTheLocalNameOfAnUnwrittenRelationship(Same):
         self.assertEqualDocs(d, e, **reports)
 
 
+class ReviewThatTheInputHoldsTwice(Same):
+    """Section 17: a loss of `A` covers a member that the result lacks only when it stands at the field from which
+    the result lacks it. An entry of `revieweds` that the input holds once in `revieweds` and once as an equal
+    annotation is counted twice."""
+    review = {"reviewer": "Person: A", "reviewDate": "2026-02-01T00:00:00Z", "comment": "ok"}
+    equal = {"annotationType": "REVIEW", "annotator": "Person: A", "annotationDate": "2026-02-01T00:00:00Z",
+             "comment": "ok"}
+    another = {"annotationType": "REVIEW", "annotator": "Person: B", "annotationDate": "2026-02-02T00:00:00Z",
+               "comment": "fine"}
+    lossy = {"annotationType": "OTHER", "annotator": "nobody", "annotationDate": "2026-03-01T00:00:00Z",
+             "comment": "other"}
+    inputs = [("equal-review-annotation", [equal, lossy]), ("another-review-annotation", [another, lossy]),
+              ("no-review-annotation", [lossy])]
+
+    def real(self, name, annotations):
+        d = doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"], revieweds=[self.review], annotations=annotations)
+        source, result, a, b = real_reports(d, "review-held-twice-" + name)
+        e = json.loads(pathlib.Path(result).read_text())
+        reports = dict(a=json.loads(pathlib.Path(a).read_text()), b=json.loads(pathlib.Path(b).read_text()))
+        self.assertIn(doc_field("annotations"), [l["location"] for l in reports["a"]["losses"]])
+        dropped = copy.deepcopy(e)
+        dropped["annotations"] = [x for x in e.get("annotations", [])
+                                  if not (x["annotationType"] == "REVIEW" and x["annotator"] == "Person: A")]
+        return d, e, dropped, reports
+
+    def test_a_dropped_review_beside_an_equal_annotation_is_reported(self):
+        d, _, dropped, reports = self.real(*self.inputs[0])
+        self.assertDiffers(d, dropped, [doc_field("revieweds")], side="input-only", **reports)
+
+    def test_control_a_dropped_review_without_an_equal_annotation_is_reported(self):
+        for name, annotations in self.inputs[1:]:
+            with self.subTest(name):
+                d, _, dropped, reports = self.real(name, annotations)
+                self.assertDiffers(d, dropped, [doc_field("revieweds")], side="input-only", **reports)
+
+    def test_control_the_real_results_are_accepted(self):
+        for name, annotations in self.inputs:
+            with self.subTest(name):
+                d, e, _, reports = self.real(name, annotations)
+                self.assertEqualDocs(d, e, **reports)
+
+
 def fnv(*parts):
     """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325
