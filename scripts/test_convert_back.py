@@ -836,6 +836,15 @@ class UnwrittenRoot(Case):
                 self.assertEqual(o.code, 0, o.stderr)
                 self.assertEqual([l for l in o.losses() if l[2].startswith("rootElement")], want)
 
+    def test_root_with_its_own_loss(self):
+        s = NS + "SPDXRef-s"
+        snippet = element("software_Snippet", s, software_snippetFromFile=NS + "SPDXRef-p1")
+        o = convert("root-unwritten-snippet", graph(*base_nodes(), snippet, document(NS, NS + "SPDXRef-p1", s)))
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual([l for l in o.losses() if l[2].startswith("rootElement") or l[1] == s],
+                         [("unsupported-element", s, "no software_byteRange"),
+                          ("unsupported-element", s, "no software_snippetFromFile")])
+
 
 class DanglingMember(Case):
     """Contract section 16 and section 7 of the spec: a blank node that no node holds, as a

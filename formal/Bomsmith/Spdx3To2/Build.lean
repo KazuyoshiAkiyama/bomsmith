@@ -286,8 +286,6 @@ def buildM (c : Ctx) : M Doc := do
   for (_, agent, _) in ci.creators do readAgent c agent
   let name ← documentName c acc
   if let some n := c.rootSbom?.bind c.node? then discard <| readOnce sbomRules c n name
-  for n in c.docNode?.toList ++ (c.rootSbom?.bind c.node?).toList do
-    rootLosses c (describedBy rels) n
   let created ← match ci.created with
     | some t => pure (some t)
     | none =>
@@ -312,6 +310,8 @@ def buildM (c : Ctx) : M Doc := do
     if c.ids.contains t then lose .elementId t h
   for (t, h) in c.licenseIdLosses do lose .elementId t h
   sweep c
+  for n in c.docNode?.toList ++ (c.rootSbom?.bind c.node?).toList do
+    rootLosses c (describedBy rels) n
   return { spdxVersion := "SPDX-2.3", dataLicense := "CC0-1.0", spdxId := documentId, name,
            documentNamespace := Spdx2.trimEnd c.ns (· == '#'),
            externalDocumentRefs := refs,
