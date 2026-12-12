@@ -274,3 +274,20 @@ The second reviewer also found two round trips from SPDX 2.3 that R8 reports and
 
 The prose review of the same commit found one more difference that stays. A `licenseListVersion` `a.b.0` is written `a.b` with no entry in `synthesized`. Row G22 of `docs/ambiguities.md` chose that spelling, and the limits of `docs/conversion-rules.md` section 11 state it.
 
+## 17. The amendment after the review of the fixes
+
+Two reviewers attacked the code that the fixes of section 16 changed, at commit `96afe3e`. Each finding below was rerun in this tree on the converter of that commit before it was accepted.
+
+| Finding | Evidence | Change |
+| --- | --- | --- |
+| A root that is a `Relationship` with two `to` values, one of which no node holds, has the loss `unsupported-element` for that value. The second bullet of section 16 then gave the root no `rootElement` loss, although the loss is about one value and the relationship is written. | `oracle convert spdx3` on that document: one loss, `to https://nowhere.example/x`, and no loss that names the root | A root gets no `rootElement` loss for a loss of its own only when that loss says that the whole node is not written: a node that no rule reads, or an element that is not written. Any other root that the output does not hold keeps the loss of the row. |
+| A root that is a blank node that another rule reads has no loss: a `Person` that the creation information names, or the `CreationInfo` node itself. Section 16 gave a blank node no second loss, and such a node has no first one. | `oracle convert spdx3` on a document whose root is the blank node of a creator: `losses=0`. With an IRI in place of the label: one loss | The rule for a root does not ask whether the root is a blank node. A blank node keeps the loss of the row unless it has a loss that says that the whole node is not written. |
+| A member of `element` that is an element of another document has no loss, also when the output names that element nowhere. The row of section 16 has no such exception. | `oracle convert spdx3` on a document whose `element` holds one IRI under the namespace of another document: `losses=0` | A member of `element` that no node holds is `unsupported-property`, with no exception. |
+| The identifier that the conversion makes for a custom license can equal a `LicenseRef-` operand that a license expression of the input uses with no definition. The expression then names the custom license, and the entry with the text `NOASSERTION` that the operand gets otherwise is gone. | `oracle convert spdx3` on a custom license with a made identifier, beside a package whose expression is that identifier: one entry of `hasExtractedLicensingInfos`, with the text of the custom license | No made identifier equals an operand of an expression of the input. The counter of row G42 skips those operands too. |
+| The name that the conversion makes for another document can equal a `DocumentRef-` name that a license expression of the input uses. The expression then resolves to that document with no loss. | `oracle convert spdx3` on an import with no prefix, beside an expression `DocumentRef-<made name>:LicenseRef-y`: `losses=0`. With another name in the expression: two losses | No made name equals a `DocumentRef-` name that an expression of the input uses. The counter of row G46 skips those names too. |
+| An `ExternalMap` with two `externalSpdxId` values is read by its first value. The second vanishes. | `oracle convert spdx3` on a map with the identifiers of two documents: `losses=0`, and one entry of `externalDocumentRefs` | Each `externalSpdxId` after the first in text order is `unsupported-property` at the document node. |
+
+`scripts/test_convert_back.py` holds one test for each row. The test builds the input and fails on the converter of commit `96afe3e`.
+
+One more finding of the same review is not changed. A root that is an element of another document and whose local part is made from a hash has no `element-id` loss, and the report lists the member of `documentDescribes` as synthesized. B30 of `docs/open-questions.md` records it.
+
