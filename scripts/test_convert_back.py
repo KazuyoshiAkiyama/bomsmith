@@ -1273,5 +1273,38 @@ class ChildOfOtherClass(Case):
                 self.assertEqual(sorted(o.losses()), sorted(want + [("unsupported-element", bob, "Person")]))
 
 
+class MapWithNoNamespace(Case):
+    """Contract section 19: an `ExternalMap` that names no document is one loss, whose detail names its
+    first `externalSpdxId` in text order. Each other `externalSpdxId` is `unsupported-property` at the
+    document node, with the detail it has in a map that names a document."""
+
+    B = "https://b.example/docB#SPDXRef-DOCUMENT"
+
+    def converted(self, name, ids):
+        doc = document(NS, NS + "SPDXRef-p1")
+        doc["import"] = [{"type": "ExternalMap", "externalSpdxId": ids,
+                          "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}]}]
+        o = convert(name, graph(*base_nodes(), doc))
+        self.assertEqual(o.code, 0, o.stderr)
+        return o
+
+    def test_second_identifier(self):
+        doc_iri, first = NS + "SPDXRef-DOCUMENT", "https://a.example/x"
+        for name, ids in [("in-order", [first, self.B]), ("reversed", [self.B, first])]:
+            with self.subTest(order=name):
+                o = self.converted(f"map-no-namespace-{name}", ids)
+                self.assertNotIn("externalDocumentRefs", o.doc())
+                self.assertEqual(sorted(o.losses()), [
+                    ("unsupported-element", doc_iri, "import/verifiedUsing/Hash"),
+                    ("unsupported-property", doc_iri, "import " + first),
+                    ("unsupported-property", doc_iri, "import/externalSpdxId " + self.B)])
+
+    def test_control_map_with_a_namespace(self):
+        o = self.converted("map-no-namespace-control", ["https://a.example/docA#SPDXRef-DOCUMENT", self.B])
+        self.assertEqual([r["spdxDocument"] for r in o.doc()["externalDocumentRefs"]], ["https://a.example/docA"])
+        self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-DOCUMENT",
+                                       "import/externalSpdxId " + self.B)])
+
+
 if __name__ == "__main__":
     unittest.main()

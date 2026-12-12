@@ -81,13 +81,19 @@ def mapRules : List (PropRule Unit) :=
        return a },
    mapHashRule]
 
+/-- A map that names no document is one loss, whose detail names its first `externalSpdxId` in
+text order (`Ctx.unit`). Each other `externalSpdxId` is a loss at the place it has in a map that
+names one (contract section 19). -/
 def importRule : PropRule DocAcc :=
   { predicate := P.import, target := "externalDocumentRefs", losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       for v in vs do
-        if (c.node? v).any fun n => isA n [C.externalMap] && !(mapNamespace n).any namedDocument then
+        if let some n := (c.node? v).filter fun n =>
+            isA n [C.externalMap] && !(mapNamespace n).any namedDocument then
           visit v
           propLoss c site P.import v
+          for i in (n.sorted P.externalSpdxId).drop 1 do
+            propLoss c (site.under P.import v) P.externalSpdxId i
         else
           discard <| readChild mapRules c site P.import C.externalMap v ()
       return a }
