@@ -129,7 +129,7 @@ def documentRules : List (PropRule DocAcc) :=
   [textRuleExcept P.name "name" ["", noAssertion] fun a v => { a with name := some v },
    textRule P.comment "comment" fun a v => { a with comment := some v },
    { predicate := P.creationInfo, target := "creationInfo", losses := [.unsupportedProperty],
-     apply := fun c site _ vs a => do return { a with ci := some (← readCreation c site true vs) } },
+     apply := fun c site _ vs a => do return { a with ci := some (← readCreation c site .document vs) } },
    dataLicenseRule,
    rootRule,
    elementRule "(none: the elements are written by their own rules)",

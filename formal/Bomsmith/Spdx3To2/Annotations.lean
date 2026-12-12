@@ -34,7 +34,7 @@ def annRules : List (PropRule AnnAcc) :=
        | none => return a },
    textRule P.statement "comment" fun a v => { a with statement := some v },
    { predicate := P.creationInfo, target := "annotationDate, annotator", losses := [.unsupportedProperty],
-     apply := fun c site _ vs a => do return { a with ci := some (← readCreation c site false vs) } }]
+     apply := fun c site _ vs a => do return { a with ci := some (← readCreation c site .annotation vs) } }]
 
 def Ctx.annotationOwner (c : Ctx) (t : Term) : Option Term :=
   if c.isDocument t then some c.docSubject else if c.written.contains t then some t else none

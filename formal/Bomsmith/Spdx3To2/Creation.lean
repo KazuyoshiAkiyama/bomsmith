@@ -72,7 +72,13 @@ def specVersionRule : PropRule CiAcc :=
       for v in vs do unless v.lit? == some "3.0.1" do propLoss c site P.specVersion v
       return a }
 
-def ciRules (doc : Bool) : List (PropRule CiAcc) :=
+inductive CiOwner where
+  | document
+  | annotation
+  deriving DecidableEq
+
+def ciRules (owner : CiOwner) : List (PropRule CiAcc) :=
+  let doc := owner == .document
   let creators := if doc then "creationInfo/creators" else "annotator"
   [textRule P.created (if doc then "creationInfo/created" else "annotationDate")
      fun a v => { a with created := some v },
@@ -81,9 +87,9 @@ def ciRules (doc : Bool) : List (PropRule CiAcc) :=
     [textRule P.comment "creationInfo/comment" fun a v => { a with comment := some v }]
   else [])
 
-def readCreation (c : Ctx) (site : Site) (doc : Bool) (vs : List Term) : M CiAcc := do
+def readCreation (c : Ctx) (site : Site) (owner : CiOwner) (vs : List Term) : M CiAcc := do
   match ← one c site P.creationInfo vs with
-  | some t => readChild (ciRules doc) c site P.creationInfo t {}
+  | some t => readChild (ciRules owner) c site P.creationInfo t {}
   | none => pure {}
 
 end Bomsmith.Spdx3To2

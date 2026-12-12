@@ -18,8 +18,8 @@ structure Registry where
 def backRegistries : List Registry :=
   [⟨"SpdxDocument", documentRules.map PropRule.info⟩,
    ⟨"software_Sbom (root)", sbomRules.map PropRule.info⟩,
-   ⟨"CreationInfo (document)", (ciRules true).map PropRule.info⟩,
-   ⟨"CreationInfo (annotation)", (ciRules false).map PropRule.info⟩,
+   ⟨"CreationInfo (document)", (ciRules .document).map PropRule.info⟩,
+   ⟨"CreationInfo (annotation)", (ciRules .annotation).map PropRule.info⟩,
    ⟨"NamespaceMap", namespaceEntryRules.map PropRule.info⟩,
    ⟨"ExternalMap", mapRules.map PropRule.info⟩,
    ⟨"software_Package", packageRules.map PropRule.info⟩,
