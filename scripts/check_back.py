@@ -163,7 +163,7 @@ UNMARKED = {
     " tests/convert/rich.spdx3.json name; SPDX 2.3 writes that document once with one checksum, so the two"
     " values must be equal, and a hex value cannot hold a marker",
 }
-WHOLE_NODE_LOSSES =("unsupported-element", "relationship-type")
+WHOLE_NODE_LOSSES = ("unsupported-element", "relationship-type")
 NOT_LITERAL_KEYS = ("type", "@type", "@id", "spdxId")
 
 
