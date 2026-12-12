@@ -220,7 +220,8 @@ random document with a random part of its triples removed or repeated. Each grap
 is also converted with its triples in another order and with its blank node
 labels in reverse order (R14). In a part of the graphs one blank node has a copy
 beside it under the same property (R13); the command prints how many graphs got
-one, by property and type of the owner. -/
+one, by property and type of the owner. A run of `minDocumentsForCoverage` graphs or
+more fails when no graph got one. -/
 def backFuzz (n seed : Nat) : IO UInt32 := do
   IO.setRandSeed seed
   let kinds := ["invalid-output", "order-document", "order-report", "label-document", "label-report",
@@ -272,6 +273,8 @@ def backFuzz (n seed : Nat) : IO UInt32 := do
   IO.println ("label-document-by-copy\t" ++ line labelByCopy)
   IO.println (s!"graphs={n}\tcopies={copyCount}\t" ++
     "\t".intercalate (kinds.map fun k => s!"{k}={f.count.getD k 0}"))
-  return if total == 0 then 0 else 1
+  let noCopy := n ≥ minDocumentsForCoverage && copyCount == 0
+  if noCopy then IO.eprintln s!"no graph of {n} holds a copied blank node"
+  return if total == 0 && !noCopy then 0 else 1
 
 end Bomsmith.Spdx3To2.RoundtripCli
