@@ -874,7 +874,7 @@ Each other `Relationship` and `LifecycleScopedRelationship` is written as SPDX 2
 - A type and scope with no row is `relationship-type`, with the detail `<type>` or `<type> <scope>`, and nothing is written. The same holds when every row of the type would put `NONE` or `NOASSERTION` in `spdxElementId`.
 - When the type has a row without a scope and no row with the scope of the relationship, the row without a scope is written. The scope is `unsupported-property`, with the detail `scope <IRI>` (row G26 of `docs/ambiguities.md`).
 - An end is written as `SPDXRef-DOCUMENT` for the document node and its root Sbom, as the `SPDXID` of an element written here, as `NONE` for `NoneElement`, as `NOASSERTION` for `NoAssertionElement`, and as `DocumentRef-d:SPDXRef-x` for an element of another document.
-- Any other end cannot be written. Such an end is a node with a class that is not written here, or an IRI that no node and no other document holds. A `to` that cannot be written is `unsupported-element` at the relationship, with the detail `to <IRI>`, and the other `to` values are still written. A `from` that cannot be written gives one loss `unsupported-element`, with the detail `from <IRI>`, followed by ` (<n> targets)` when the relationship has two or more `to` values. Nothing is written.
+- Any other end cannot be written. Such an end is a node with a class that is not written here, a blank node (row G37 of `docs/ambiguities.md`), or an IRI that no node and no other document holds. A `to` that cannot be written is `unsupported-element` at the relationship, with the detail `to <IRI>`, or `to` and the short text of a blank node, and the other `to` values are still written. A `from` that cannot be written gives one loss `unsupported-element`, with the detail `from <IRI>`, followed by ` (<n> targets)` when the relationship has two or more `to` values. Nothing is written.
 - A relationship with no `from`, no `to`, or no `relationshipType` is `unsupported-element`, with the detail `no from`, `no to`, or `no relationshipType`.
 - `completeness` `complete` declares nothing when every relationship that the node gives goes to `NONE`. `completeness` `noAssertion` declares nothing when every relationship that the node gives goes to `NOASSERTION`. Any other `completeness` is `unsupported-property`.
 - A relationship node that gives no relationship declares only the losses above. Its other properties give no loss of their own.
@@ -1087,7 +1087,7 @@ SPDX 2.3 writes an agent as a string. `creators`, `supplier`, `originator`, and 
 
 ### Other documents
 
-Each namespace of another document gives one entry of `externalDocumentRefs`. The document node names other documents in two properties.
+Each namespace of another document gives one entry of `externalDocumentRefs` for each name of the namespace. The document node names other documents in two properties.
 
 - Each `ExternalMap` in `import` has a namespace. It is the part of `externalSpdxId` before `SPDXRef-` when that part ends in `#` or `/`, and the `locationHint` otherwise. A map with neither is `unsupported-property` at the document node.
 - Each `NamespaceMap` in `namespaceMap` with one `prefix` that starts with `DocumentRef-` and one `namespace` names the other document of that namespace. Any other `NamespaceMap` is `unsupported-property`.
