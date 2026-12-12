@@ -298,7 +298,9 @@ def hardCaseNames : List String :=
    "package-with-file-name", "package-without-file-name", "distribution-artifact-file",
    "file-with-unknown-checksum", "purpose-with-underscore", "checksum-in-upper-case",
    "external-document-with-hash", "pointer-without-reference", "file-type-in-lower-case",
-   "purpose-in-lower-case", "category-in-lower-case", "category-with-underscore", "declared-loss"]
+   "purpose-in-lower-case", "category-in-lower-case", "category-with-underscore",
+   "license-list-version-with-final-zero", "namespace-with-hash", "actor-with-empty-parentheses",
+   "declared-loss"]
 
 def actors (d : Doc) : List String :=
   d.creationInfo.creators ++ d.packages.flatMap (fun p => p.supplier.toList ++ p.originator.toList) ++
@@ -354,6 +356,10 @@ def hardCases (d : Doc) (a : List Loss23) : List String :=
      ("purpose-in-lower-case", d.packages.any fun p => p.primaryPackagePurpose.any hasLower),
      ("category-in-lower-case", d.packages.any fun p => p.externalRefs.any (hasLower ·.referenceCategory)),
      ("category-with-underscore", d.packages.any fun p => p.externalRefs.any (·.referenceCategory.contains '_')),
+     ("license-list-version-with-final-zero", d.creationInfo.licenseListVersion.any fun v =>
+        v.endsWith ".0" && (v.toList.filter (· == '.')).length == 2),
+     ("namespace-with-hash", d.documentNamespace.endsWith "#"),
+     ("actor-with-empty-parentheses", people.any fun s => Roundtrip.dropEmptyParens s != s),
      ("declared-loss", !a.isEmpty)]
   (checks.filter (·.2)).map (·.1)
 
