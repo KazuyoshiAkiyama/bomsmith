@@ -1064,6 +1064,40 @@ class MemberThatNamesAnUnwrittenSnippet(Same):
                                    b=report_b([loss_b(where_, unsupported)]))
 
 
+class InventedElementUnderTheIdentifierOfAnUnwrittenSnippet(Same):
+    """Section 17: an element of the result is left out only when it is a package, the input holds a file with
+    the same identifier, and `B` holds `unsupported-element` at that file."""
+    f, s = MemberThatNamesAnUnwrittenSnippet.f, MemberThatNamesAnUnwrittenSnippet.s
+    files = MemberThatNamesAnUnwrittenSnippet.files
+    snippets = [dict(MemberThatNamesAnUnwrittenSnippet.snippets[0], name="the snippet", copyrightText="c")]
+    invented = [("packages", {"SPDXID": s, "name": "invented", "downloadLocation": "https://evil.example/x",
+                              "versionInfo": "6.6.6", "licenseConcluded": "GPL-3.0-only",
+                              "supplier": "Organization: Nobody"}),
+                ("files", {"SPDXID": s, "fileName": "./evil", "copyrightText": "invented",
+                           "checksums": [{"algorithm": "SHA1", "checksumValue": "0" * 40}]})]
+
+    def test_an_invented_element_with_the_identifier_of_the_snippet_is_reported(self):
+        d = doc(files=self.files, snippets=self.snippets, documentDescribes=[self.f])
+        source, result, a, b = real_reports(d, "invented-under-snippet")
+        e = json.loads(pathlib.Path(result).read_text())
+        reports = dict(a=json.loads(pathlib.Path(a).read_text()), b=json.loads(pathlib.Path(b).read_text()))
+        self.assertEqualDocs(d, e, **reports)
+        for key, element in self.invented:
+            with self.subTest(key):
+                changed = copy.deepcopy(e)
+                changed[key] = changed.get(key, []) + [element]
+                self.assertDiffers(d, changed, [field(key[:-1], self.s, k) for k in element], side="result-only",
+                                   **reports)
+
+    def test_control_a_file_that_comes_back_as_a_package_is_left_out_with_the_real_reports(self):
+        p, f = "SPDXRef-p1", "SPDXRef-f1"
+        d = doc(packages=[pkg(p, hasFiles=[f])], documentDescribes=[p],
+                files=[{"SPDXID": f, "fileName": "./a.c", "licenseConcluded": "MIT",
+                        "checksums": [{"algorithm": "X-CUSTOM-1", "checksumValue": "00"}]}])
+        r = compare_r8(d, "file-as-package")
+        self.assertEqual((r.code, r.diffs, r.summary), (0, [], "undeclared=0"), r.lines)
+
+
 def fnv(*parts):
     """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325

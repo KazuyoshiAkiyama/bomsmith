@@ -420,13 +420,21 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     (·.subject.key)).filter fun n => n != c.docIri && n != c.sbomIri
   let written := (elementIris e).map (·.2)
   let unwritten := unsupported.filter fun n => !((elementIris d).lookup n).any written.contains
-  let skipped := ((elementIris d).filterMap fun (iri, l) =>
-    if unwritten.contains iri then elementId? l else none)
+  let unwrittenLocs := (elementIris d).filterMap fun (iri, l) => if unwritten.contains iri then some l else none
+  let skipped := unwrittenLocs.filterMap elementId?
   let endSkipped (s : String) := skipped.contains s || (endIri c s).any unwritten.contains
+  /- Section 17: "An element of the result is left out of the comparison only when it
+  is a package, the input holds a file with the same identifier, and `B` holds
+  `unsupported-element` at that file." -/
+  let leftOut (l : Loc) :=
+    unwrittenLocs.contains (owner l) ||
+    match l with
+    | .package id _ => unwrittenLocs.contains (.file id "")
+    | _ => false
   let kept (x : Field) :=
     match x.loc with
     | .relationship r => !(endSkipped r.spdxElementId || endSkipped r.relatedSpdxElement)
-    | l => !((elementId? l).any skipped.contains)
+    | l => !leftOut l
   let fd := (fields d).filter kept
   let fe := (fields e).filter kept
   /- A loss of `A` at the location of the field. For the rewritten `revieweds`, each
