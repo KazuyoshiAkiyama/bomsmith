@@ -599,8 +599,8 @@ The `software_Sbom` that comes first in text order among the members of the `roo
 | `comment` | comment |  |
 | `creationInfo` | creationInfo | `unsupported-property` |
 | `dataLicense` | dataLicense | `unsupported-property` |
-| `rootElement` | documentDescribes |  |
-| `element` | (none: the elements are written by their own rules) |  |
+| `rootElement` | documentDescribes | `unsupported-property` |
+| `element` | (none: the elements are written by their own rules) | `unsupported-property` |
 | `namespaceMap` | externalDocumentRefs/externalDocumentId | `unsupported-property` |
 | `import` | externalDocumentRefs | `unsupported-property` |
 <!-- /generated -->
@@ -610,8 +610,8 @@ The `software_Sbom` that comes first in text order among the members of the `roo
 <!-- generated: back props software_Sbom (root) -->
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |
 | --- | --- | --- |
-| `rootElement` | documentDescribes |  |
-| `element` | (none) |  |
+| `rootElement` | documentDescribes | `unsupported-property` |
+| `element` | (none) | `unsupported-property` |
 | `name` | (none: the name of the document) | `unsupported-property` |
 | `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
 <!-- /generated -->

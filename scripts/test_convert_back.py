@@ -790,6 +790,42 @@ class RootSbomName(Case):
         self.assertEqual(o.losses(), [])
 
 
+class UnwrittenRoot(Case):
+    """D9 and contract section 16: a member of `rootElement` of the document or of the root Sbom
+    that the output does not hold is `unsupported-property` there, and so is a member of `element`
+    that no node holds and no other document lists. The root Sbom and a written root are no loss."""
+
+    GHOST = NS + "SPDXRef-ghost"
+
+    def test_root_of_the_document(self):
+        rel = element("Relationship", NS + "SPDXRef-r", **{"from": NS + "SPDXRef-p1"},
+                      relationshipType="dependsOn", to=[NS + "SPDXRef-p1"])
+        doc_iri = NS + "SPDXRef-DOCUMENT"
+        for name, root, nodes, want in [
+                ("ghost", self.GHOST, [], {("rootElement", self.GHOST), ("element", self.GHOST)}),
+                ("person", NS + "SPDXRef-acme", [], {("rootElement", NS + "SPDXRef-acme")}),
+                ("relationship", NS + "SPDXRef-r", [rel], {("rootElement", NS + "SPDXRef-r")})]:
+            with self.subTest(root=name):
+                o = convert(f"root-{name}", graph(*base_nodes(), *nodes, document(NS, NS + "SPDXRef-p1", root)))
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
+                found = {tuple(d.split(" ", 1)) for k, at, d in o.losses()
+                         if k == "unsupported-property" and at == doc_iri}
+                self.assertEqual(found, want)
+
+    def test_root_of_the_sbom(self):
+        sbom, p1 = NS + "SPDXRef-sbom", NS + "SPDXRef-p1"
+        doc = document(NS, sbom)
+        doc["element"] = [sbom, p1]
+        value = graph(*base_nodes(), doc,
+                      element("software_Sbom", sbom, rootElement=[p1, self.GHOST], element=[p1, NS + "SPDXRef-ghost2"]))
+        o = convert("root-sbom", value)
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
+        self.assertEqual(sorted(o.losses()), [("unsupported-property", sbom, "element " + NS + "SPDXRef-ghost2"),
+                                              ("unsupported-property", sbom, "rootElement " + self.GHOST)])
+
+
 class TextValue(LabelFree):
     """Section 3 of the spec: a field of text takes a literal only. Any other value is
     `unsupported-property` at the owner, and a blank node is then declared by the sweep."""

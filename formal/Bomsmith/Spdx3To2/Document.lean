@@ -89,21 +89,50 @@ def importRule : PropRule DocAcc :=
         | none => pure ()
       return a }
 
+/-- The SPDX 2.3 reference of an element that the document describes. -/
+def Ctx.describable (c : Ctx) (r : Term) : Option String :=
+  match (c.endOf r).text with
+  | some s => if s == documentId || keyword s then none else some s
+  | none => none
+
+/-- A member of `rootElement` that the output does not hold is a loss (contract section 16).
+The output holds the document, the root Sbom, and each root that `documentDescribes` can name.
+A blank node keeps the loss that the sweep gives it. -/
+def rootRule {α : Type} : PropRule α :=
+  { predicate := P.rootElement, target := "documentDescribes", losses := [.unsupportedProperty],
+    apply := fun c site _ vs a => do
+      for v in vs do
+        match v with
+        | .bnode _ => pure ()
+        | _ => unless c.isDocument v || (c.describable v).isSome do propLoss c site P.rootElement v
+      return a }
+
+/-- A member of `element` that no node of the input holds and that is not an element of another
+document is a loss (contract section 16). -/
+def elementRule {α : Type} (target : String) : PropRule α :=
+  { predicate := P.element, target, losses := [.unsupportedProperty],
+    apply := fun c site _ vs a => do
+      for v in vs do
+        match v with
+        | .iri s => unless (c.node? v).isSome || (c.extEnd s).text.isSome do propLoss c site P.element v
+        | _ => pure ()
+      return a }
+
 def documentRules : List (PropRule DocAcc) :=
   [textRuleExcept P.name "name" ["", noAssertion] fun a v => { a with name := some v },
    textRule P.comment "comment" fun a v => { a with comment := some v },
    { predicate := P.creationInfo, target := "creationInfo", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do return { a with ci := some (← readCreation c site true vs) } },
    dataLicenseRule,
-   consumed P.rootElement "documentDescribes",
-   consumed P.element "(none: the elements are written by their own rules)",
+   rootRule,
+   elementRule "(none: the elements are written by their own rules)",
    namespaceMapRule, importRule]
 
 /-- The Sbom that is a root of the document is the document (D11). The rules read the Sbom with
 the name that the document is written with. -/
 def sbomRules : List (PropRule String) :=
-  [consumed P.rootElement "documentDescribes",
-   consumed P.element "(none)",
+  [rootRule,
+   elementRule "(none)",
    { predicate := P.name, target := "(none: the name of the document)", losses := [.unsupportedProperty],
      apply := fun c site _ vs name => do
        for v in vs do

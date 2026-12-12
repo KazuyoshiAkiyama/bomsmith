@@ -121,12 +121,6 @@ def earliestCreated (c : Ctx) : Option String :=
   (sortedStrings (c.nodes.flatMap fun n =>
     if isA n [C.creationInfo] then n.lits P.created else [])).head?
 
-/-- The SPDX 2.3 reference of an element that the document describes. -/
-def Ctx.describable (c : Ctx) (r : Term) : Option String :=
-  match (c.endOf r).text with
-  | some s => if s == documentId || keyword s then none else some s
-  | none => none
-
 /-- D9. A member that no `describes` relationship from the document names is synthesized. -/
 def describesOf (c : Ctx) (rels : List Relationship) : M (List String) := do
   let rooted := sortedStrings (c.roots.filterMap c.describable)
