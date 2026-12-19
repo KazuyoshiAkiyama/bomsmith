@@ -12,6 +12,7 @@ Each subcommand exits 0 or 1.
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -342,6 +343,7 @@ def predicted_iri(node):
 
 def cmd_predict(args):
     g = Graph(load_json(args.output))
+    ids = [n.get("spdxId") for n in g.nodes if isinstance(n.get("spdxId"), str)]
     count, bad = 0, 0
     for node in g.nodes:
         spec = predicted_iri(node)
@@ -355,6 +357,9 @@ def cmd_predict(args):
             continue
         want = iri[:cut] + spec.marker + fnv1a64(spec.fields)[:spec.digits]
         count += 1
+        if spec.digits == 8 and re.fullmatch(re.escape(want) + r"-[1-9][0-9]*", iri) \
+                and (want in ids or sum(i.startswith(want + "-") for i in ids) > 1):
+            continue
         if iri != want:
             bad += 1
             print(f"IRI differs for {types_of(node)}\n    in the output: {iri}\n    recomputed:    {want}")

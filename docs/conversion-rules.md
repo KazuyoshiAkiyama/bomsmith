@@ -39,6 +39,8 @@ Some SPDX 3 elements have no SPDX 2.3 identifier. The conversion mints an IRI fo
 
 The hash is FNV-1a, 64 bits. The offset basis is `0xcbf29ce484222325` and the prime is `0x100000001b3`. The input is the UTF-8 bytes of the fields in the order above, joined by the single byte `0x1F`. `<16 hex>` is the result as 16 lowercase hexadecimal digits. `<8 hex>` is the first 8 of those digits.
 
+An actor IRI collides when two actors of one kind have the same `<8 hex>`, or when an `SPDXID` or a reference of the input is that IRI. Then each actor of that IRI adds `-1`, `-2`, and so on, in the order of name and then email. The numbering skips a number whose IRI is an identifier of the input. An actor IRI that does not collide has no suffix.
+
 Two inputs that hash the same fields share one element. For example, `A DEPENDS_ON B` and `B DEPENDENCY_OF A` give one `dependsOn` relationship.
 
 A hash, an external identifier, an external map, and a range are not elements. Each is a blank node. The JSON-LD output nests each one inside its owner.

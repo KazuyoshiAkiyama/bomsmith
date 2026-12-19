@@ -164,9 +164,52 @@ def parseActor (s : String) : Option Actor :=
   | _, _, some r => some ⟨.tool, r, none⟩
   | _, _, _ => none
 
+/-- The actors that `creators`, `actorRule`, and `fileContributors` write
+for `d`, as (kind, name, email). -/
+def actorKeys (d : Doc) : List (String × String × String) :=
+  let key (a : Actor) : String × String × String := match a.kind with
+    | .person => ("Person", a.name, a.email.getD "")
+    | .organization => ("Organization", a.name, a.email.getD "")
+    | .tool => ("Tool", a.name, "")
+  let ofCreators (list : List String) : List (String × String × String) :=
+    let parsed := list.filterMap parseActor
+    let hasAgent := parsed.any (·.kind != .tool)
+    parsed.flatMap fun a =>
+      key a :: if a.kind == .tool && !hasAgent then [("SoftwareAgent", a.name, "")] else []
+  let annotations := d.annotations ++ d.packages.flatMap (·.annotations) ++
+    d.files.flatMap (·.annotations) ++ d.snippets.flatMap (·.annotations)
+  ofCreators d.creationInfo.creators ++
+  (annotations.map (·.annotator) ++ d.revieweds.filterMap (·.reviewer)).flatMap (ofCreators [·]) ++
+  ((d.packages.flatMap fun p => p.supplier.toList ++ p.originator.toList).filterMap parseActor
+    |>.filter (·.kind != .tool) |>.map key) ++
+  d.files.flatMap fun f => f.fileContributors.map (("Person", ·, ""))
+
+/-- The identifiers of the input that the conversion makes IRIs of. -/
+def inputIds (d : Doc) : List String :=
+  d.spdxId :: d.documentDescribes ++ d.packages.flatMap (fun p => p.spdxId :: p.hasFiles) ++
+  d.files.map (·.spdxId) ++ d.snippets.flatMap (fun s => [s.spdxId, s.snippetFromFile]) ++
+  d.relationships.flatMap fun r => [r.spdxElementId, r.relatedSpdxElement]
+
+/-- G2: `SPDXRef-Actor-<kind>-<8 hex>`. When another actor of the kind has
+the same digits, or an identifier of the input is that name, the actors of
+the name take `-1`, `-2`, … in the order of (name, email), and skip each
+identifier of the input. -/
+def actorId (d : Doc) (kind name email : String) : String :=
+  let base := "SPDXRef-Actor-" ++ kind ++ "-" ++ hash8 [name, email]
+  let rivals := ((name, email) :: (actorKeys d).filterMap fun (k, n, e) =>
+    if k == kind && hash8 [n, e] == hash8 [name, email] then some (n, e) else none).eraseDups
+  let taken := inputIds d
+  if rivals.length == 1 && !taken.contains base then base
+  else
+    let ordered := rivals.mergeSort fun a b => decide (a.1 < b.1 ∨ (a.1 = b.1 ∧ a.2 ≤ b.2))
+    let free := (List.range (rivals.length + taken.length)).filterMap fun j =>
+      let id := base ++ "-" ++ toString (j + 1)
+      if taken.contains id then none else some id
+    free.getD (ordered.idxOf (name, email)) base
+
 def actor (c : Ctx) (kind : String) (cls : String) (name : String) (email : Option String) :
     String × List Triple :=
-  let a := c.iri ("SPDXRef-Actor-" ++ kind ++ "-" ++ hash8 [name, email.getD ""])
+  let a := c.iri (actorId c.doc kind name (email.getD ""))
   let s : Term := .iri a
   let ext : List Triple := match email with
     | some m =>

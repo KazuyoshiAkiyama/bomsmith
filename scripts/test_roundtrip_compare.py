@@ -1226,6 +1226,40 @@ class RelationshipFromSeveralFields(Same):
                 self.assertEqual((r.code, r.diffs, r.summary), (0, [], "undeclared=0"), r.lines)
 
 
+class ActorIriCollision(unittest.TestCase):
+    def roundtrip_keeps(self, d, name):
+        _, result, _, _ = real_reports(d, name)
+        graph = json.loads((WORK / f"{name}.spdx3.json").read_text())["@graph"]
+        ids = [n["spdxId"] for n in graph if "spdxId" in n]
+        self.assertEqual(sorted(ids), sorted(set(ids)))
+        e = json.loads(pathlib.Path(result).read_text())
+        self.assertCountEqual(e["creationInfo"]["creators"], d["creationInfo"]["creators"])
+        self.assertCountEqual([p["SPDXID"] for p in e["packages"]], [p["SPDXID"] for p in d["packages"]])
+
+    def test_two_people_whose_hashes_share_8_digits(self):
+        self.assertEqual(actor_iri("Person", "Contributor 109534"), actor_iri("Person", "Contributor 384830"))
+        creators = ["Tool: t-1", "Person: Contributor 109534", "Person: Contributor 384830"]
+        d = doc(creationInfo={"created": "2026-01-01T00:00:00Z", "creators": creators},
+                packages=[pkg()], documentDescribes=["SPDXRef-p1"])
+        self.roundtrip_keeps(d, "actor-hash-collision")
+
+    def test_a_package_with_the_identifier_of_the_creator_tool(self):
+        tool = actor_iri("Tool", "t-1").split("#")[1]
+        d = doc(packages=[pkg(), pkg(tool)], documentDescribes=["SPDXRef-p1"],
+                relationships=[rel("SPDXRef-p1", "DEPENDS_ON", tool)])
+        self.roundtrip_keeps(d, "package-named-as-tool")
+
+    def test_an_actor_that_is_not_written_takes_no_iri(self):
+        creators = ["Tool: Contributor 109534"]
+        d = doc(creationInfo={"created": "2026-01-01T00:00:00Z", "creators": creators},
+                packages=[pkg(supplier="Tool: Contributor 384830")], documentDescribes=["SPDXRef-p1"])
+        real_reports(d, "unwritten-actor")
+        graph = json.loads((WORK / "unwritten-actor.spdx3.json").read_text())["@graph"]
+        ids = {n["spdxId"] for n in graph if "spdxId" in n}
+        self.assertLessEqual({actor_iri("Tool", "Contributor 109534"),
+                              actor_iri("SoftwareAgent", "Contributor 109534")}, ids)
+
+
 def fnv(*parts):
     """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325
