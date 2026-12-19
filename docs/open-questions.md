@@ -275,7 +275,7 @@ The ten places are the rows of the table in `docs/p1/e4-contract.md` section 4. 
 
 The design review of E4 found three more cases in E3, each reproduced with `oracle convert json`.
 
-- The IRI of an actor holds 8 hexadecimal digits of the hash. `Person: Contributor 109534` and `Person: Contributor 384830` get one IRI, so the node holds two names. No loss is declared.
+- The IRI of an actor holds 8 hexadecimal digits of the hash. `Person: Contributor 109534` and `Person: Contributor 384830` get one IRI, so the node holds two names. No loss is declared. Resolved on 2026-12-19. The two actors get the suffixes `-1` and `-2` (G2), and the round trip gives both names back.
 - A `licenseInfoInFiles` list that holds both `NOASSERTION` and `NONE` gives two relationships, and neither says which members the list had. No loss is declared.
 - Two relationships that differ only in the comment share one node (G17).
 
@@ -305,7 +305,7 @@ Problem. The adversarial review of the E4 implementation wrote SPDX 2.3 document
 | An entry of `revieweds` with no `reviewer` | The annotation does not come back. The conversion back declares `unsupported-element`, detail `no createdBy`. The conversion to SPDX 3 declares nothing. | `docs/conversion-rules.md` section 10 names the missing creator as a limit. |
 | A range whose start pointer holds `offset` and `lineNumber` and whose end pointer holds `offset` only | The `lineNumber` is gone. No loss in either report. | The conversion to SPDX 3 drops the line number. |
 | A member of `hasFiles` that names no element | The conversion back declares `unsupported-element` at the relationship. The conversion to SPDX 3 declares nothing. | `docs/conversion-rules.md` section 10 names the unchecked reference as a limit. |
-| A package whose `SPDXID` is `SPDXRef-Actor-Tool-<8 hex>`, the identifier that the conversion to SPDX 3 makes for the creator `Tool: t` | The package and the agent share one IRI. The creators come back as two tools, and the conversion back declares `unsupported-property` for the second name. The conversion to SPDX 3 declares nothing. | The conversion to SPDX 3 makes an IRI that an element of the input already has. |
+| A package whose `SPDXID` is `SPDXRef-Actor-Tool-<8 hex>`, the identifier that the conversion to SPDX 3 makes for the creator `Tool: t` | The package and the agent share one IRI. The creators come back as two tools, and the conversion back declares `unsupported-property` for the second name. The conversion to SPDX 3 declares nothing. | The conversion to SPDX 3 makes an IRI that an element of the input already has. Resolved on 2026-12-19. The agent gets the suffix `-1` (G2), and the round trip gives the package and the creator back. |
 | An entry of `externalDocumentRefs` whose `spdxDocument` is the namespace of the document itself, and a relationship to `DocumentRef-self:SPDXRef-p` | The relationship comes back with the end `SPDXRef-p`. No loss in either report. | The conversion to SPDX 3 gives the element of the document and the element behind the reference one IRI. |
 
 Two more cases are gaps of the comparison and not of a conversion. An entry of `hasExtractedLicensingInfos` with only a `licenseId` can vanish from the result, because the list of fields that carry no information holds it. A review with no comment equals an annotation with the comment `""` in the comparison, although the two give different triples.
