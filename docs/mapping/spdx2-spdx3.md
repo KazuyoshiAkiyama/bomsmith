@@ -29,7 +29,7 @@
 | `creationInfo.comment` | `CreationInfo.comment` | Judgment |
 | `licenseListVersion` (`3.x`) | `licenseListVersion` of the `LicenseExpression` that was created. A patch version `.0` is filled in. | Migration (filling in the patch version) |
 
-The IRI of a person (`Person` and the other actor types) is `<namespace>#SPDXRef-Actor-<kind>-<8 hex digits of a hash of the name and email>`. This is a judgment.
+The IRI of a person (`Person` and the other actor types) is `<namespace>#SPDXRef-Actor-<kind>-<8 hex digits of a hash of the name and email>`. This is a judgment. Only an IRI that collides gets the suffix `-1`, `-2`, and so on. An IRI collides when two actors of one kind get it, or when an identifier of the input is that IRI. The rule is G2 of `docs/ambiguities.md`.
 
 ## 3. Package
 
