@@ -190,22 +190,30 @@ def inputIds (d : Doc) : List String :=
   d.files.map (·.spdxId) ++ d.snippets.flatMap (fun s => [s.spdxId, s.snippetFromFile]) ++
   d.relationships.flatMap fun r => [r.spdxElementId, r.relatedSpdxElement]
 
+def actorBase (kind name email : String) : String :=
+  "SPDXRef-Actor-" ++ kind ++ "-" ++ hash8 [name, email]
+
+def actorRivals (d : Doc) (kind name email : String) : List (String × String) :=
+  ((name, email) :: (actorKeys d).filterMap fun (k, n, e) =>
+    if k == kind && hash8 [n, e] == hash8 [name, email] then some (n, e) else none).eraseDups
+
+def actorOrder (a b : String × String) : Bool := decide (a.1 < b.1 ∨ (a.1 = b.1 ∧ a.2 ≤ b.2))
+
+def suffixed (base : String) (n : Nat) (taken : List String) : List String :=
+  ((List.range n).map fun j => base ++ "-" ++ toString (j + 1)).filter (!taken.contains ·)
+
 /-- G2: `SPDXRef-Actor-<kind>-<8 hex>`. When another actor of the kind has
 the same digits, or an identifier of the input is that name, the actors of
 the name take `-1`, `-2`, … in the order of (name, email), and skip each
 identifier of the input. -/
 def actorId (d : Doc) (kind name email : String) : String :=
-  let base := "SPDXRef-Actor-" ++ kind ++ "-" ++ hash8 [name, email]
-  let rivals := ((name, email) :: (actorKeys d).filterMap fun (k, n, e) =>
-    if k == kind && hash8 [n, e] == hash8 [name, email] then some (n, e) else none).eraseDups
+  let base := actorBase kind name email
+  let rivals := actorRivals d kind name email
   let taken := inputIds d
   if rivals.length == 1 && !taken.contains base then base
   else
-    let ordered := rivals.mergeSort fun a b => decide (a.1 < b.1 ∨ (a.1 = b.1 ∧ a.2 ≤ b.2))
-    let free := (List.range (rivals.length + taken.length)).filterMap fun j =>
-      let id := base ++ "-" ++ toString (j + 1)
-      if taken.contains id then none else some id
-    free.getD (ordered.idxOf (name, email)) base
+    (suffixed base (rivals.length + taken.length) taken).getD
+      ((rivals.mergeSort actorOrder).idxOf (name, email)) base
 
 def actor (c : Ctx) (kind : String) (cls : String) (name : String) (email : Option String) :
     String × List Triple :=

@@ -24,6 +24,7 @@ import Bomsmith.Spdx2To3.Build
 import Bomsmith.Spdx2To3.Fields
 import Bomsmith.Spdx2To3.Convert
 import Bomsmith.Proofs.Spdx2To3
+import Bomsmith.Proofs.ActorIri
 import Bomsmith.Rdf.NTriplesWrite
 import Bomsmith.Spdx2To3.Report
 import Bomsmith.Spdx3To2.Types
