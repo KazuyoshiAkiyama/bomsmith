@@ -931,7 +931,7 @@ A relationship can hold the entries of the SPDX 2.3 document that it was made fr
 - The rules of section 6, applied to the entries with the `DocumentRef-` names of the output, give one node with the `from`, `to`, `relationshipType`, `scope`, `completeness`, and `comment` of the node, with no value more and no value less.
 - Each end of an entry is the reference that the rules above write for that end. Only the `DocumentRef-` name can differ.
 
-Otherwise somebody edited the node or the names of the documents. The rules above then write the relationship, and each kept entry is `unsupported-property` at the relationship, with the detail `extension/extension_cdxProperty bomsmith:spdx2:relationship <entry>`. A `CdxPropertyEntry` with another name is `unsupported-property` in both cases, in the same form.
+Otherwise somebody edited the node or the names of the documents. The rules above then write the relationship, and each kept entry is `unsupported-property` at the relationship, with the detail `extension/extension_cdxProperty bomsmith:spdx2:relationship <entry>`. A `CdxPropertyEntry` with another name is `unsupported-property` in both cases, in the same form. A relationship node that gives no relationship has only the losses of the subsection on relationships, and those cover its kept entries.
 
 `documentDescribes` and `filesAnalyzed` do not depend on the spelling of a kept entry.
 

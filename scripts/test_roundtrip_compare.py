@@ -1332,6 +1332,27 @@ class RetreatedRelationship(unittest.TestCase):
         entry = self.edited("renamed-document", rename)
         self.assertEqual(entry, rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-a:SPDXRef-One", comment="old"))
 
+    def test_an_end_that_the_document_no_longer_holds_is_not_written_back(self):
+        d = self.aliased([("DocumentRef-self", NS)], [rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")])
+        real_reports(d, "removed-end")
+
+        def remove(graph):
+            graph[:] = [n for n in graph if n.get("spdxId") != f"{NS}#SPDXRef-p2"]
+        relationships, losses = self.convert_back("removed-end", remove)
+        self.assertIn(rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-self:SPDXRef-p2"), relationships)
+        self.assertTrue(any("bomsmith:spdx2:relationship" in l["detail"] for l in losses), losses)
+
+    def test_a_relationship_that_is_not_written_back_declares_its_type(self):
+        real_reports(self.two_names(rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-b:SPDXRef-One")), "unwritable-type")
+
+        def retype(graph):
+            (node,) = [n for n in graph if n.get("relationshipType") == "dependsOn"]
+            node["relationshipType"] = "republishes"
+        relationships, losses = self.convert_back("unwritable-type", retype)
+        self.assertEqual([r["relationshipType"] for r in relationships], ["DESCRIBES"])
+        self.assertEqual([(l["pattern"], l["detail"]) for l in losses],
+                         [("spdx3-to-spdx2/relationship-type", "republishes")])
+
     def test_an_original_entry_with_a_member_added_is_a_loss(self):
         def add_member(node, _):
             entry = node["extension"][0]["extension_cdxProperty"]
