@@ -43,6 +43,7 @@ Status legend.
 | B28 | A round trip from SPDX 2.3 changes fields for which the conversion to SPDX 3 declares no loss | Needs review |
 | B29 | Round trips from SPDX 2.3 that the E4 contract does not cover | Needs review |
 | B30 | Limits of the conversion to SPDX 2.3 that the review of the implementation found | Needs review |
+| B33 | The statement of the theorem that kept relationship entries come back | Proposed, waiting for the user's decision |
 
 ## B1. Mapping between SPDX 3.0.1 and CycloneDX 1.6
 
@@ -378,3 +379,38 @@ Possible answers.
 - (b) The rules stay prose, and a reviewer reads the diff.
 
 Provisional answer. None. E4 added no check for these and did not edit `CLAUDE.md`. Waiting for the user's decision.
+
+## B33. The statement of the theorem that kept relationship entries come back
+
+Problem. Since G49 of `docs/ambiguities.md`, the conversion to SPDX 3 keeps some entries of `relationships` in the relationship node, and the conversion back writes them when nobody edited the node. Tests and the harness probe check this. No theorem states it, and `docs/worklog.md` names that gap.
+
+Proposed statement, for `formal/Bomsmith/Proofs/`, namespace `Bomsmith.Stage1`.
+
+```lean
+/-- The conversion to SPDX 3 keeps the entry `r` in its relationship node. -/
+def Kept (d : Doc) (r : Relationship) : Prop :=
+  ∃ t ∈ (Spdx2To3.relationshipRule (Spdx2To3.Ctx.ofDoc d) (.relationship r) r).triples,
+    t.predicate = Spdx2To3.Terms.P.cdxPropValue
+
+/-- G49: a kept entry of a valid document comes back unchanged when the graph is not edited. -/
+theorem kept_relationships_restored (d : Doc) (h : Valid2 d) :
+    ∃ o, toSpdx2 (toSpdx3 d).graph = some o ∧
+      ∀ r ∈ d.relationships, Kept d r → r ∈ o.doc.relationships
+```
+
+What it says.
+
+- For a document that satisfies `Valid2`, the conversion back of the graph that `toSpdx3` makes gives a result.
+- Each entry that the conversion to SPDX 3 keeps is a member of the relationships of that result, with the same ends, type, and comment.
+
+What it does not say.
+
+- It is about the graph. The JSON-LD text, its reader, and the command line are not in it.
+- It says nothing about an entry that is not kept, such as an inverse type before the next unit of the restoration round. Rewrite 3 of section 11 of `docs/conversion-rules.md` still applies to those.
+- It does not say that the result holds no other relationship at the same node. A second part can state that each relationship of the result that the kept node gives is an entry of `d`. That part needs a way to name the node of a relationship of the result, which the statement above avoids.
+- It says nothing about an edited graph. The rule that an edit gives the ordinary entry and a loss stays a tested rule.
+- It does not say that the report of the conversion back is empty.
+
+Size. The proof goes through `relabelBlanks`, `Ctx.ofNodes`, the reading of every relationship node, and `sealDoc`. It needs the fact that a valid document names each end that the kept entry uses, and that `sealDoc` keeps the entry. The proofs of T4 and T6 do not unfold the reading of nodes, so no lemma of them is reused. The estimate is several units of work.
+
+Provisional answer. None. The user decides on the statement before any proof starts.
