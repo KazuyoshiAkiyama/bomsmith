@@ -34,6 +34,8 @@ def backRegistries : List Registry :=
    ⟨"ExternalRef", referenceRules.map PropRule.info⟩,
    ⟨"software_ContentIdentifier", contentRules.map PropRule.info⟩,
    ⟨"Relationship", relRules.map PropRule.info⟩,
+   ⟨"CdxPropertiesExtension (of a relationship)", extensionRules.map PropRule.info⟩,
+   ⟨"CdxPropertyEntry", propertyEntryRules.map PropRule.info⟩,
    ⟨"Relationship (field of its owner)", foldedRules.map PropRule.info⟩,
    ⟨"Annotation", annRules.map PropRule.info⟩,
    ⟨"Person, Organization, Tool, SoftwareAgent", (agentRules true).map PropRule.info⟩,

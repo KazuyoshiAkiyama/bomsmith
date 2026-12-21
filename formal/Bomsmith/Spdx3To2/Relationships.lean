@@ -1,6 +1,8 @@
 import Bomsmith.Spdx3To2.LicenseNodes
 import Bomsmith.Spdx3To2.Elements
 import Bomsmith.Mapping.Relationship
+import Bomsmith.Spdx3To2.Retreat
+import Bomsmith.Spdx2To3.Convert
 
 /-!
 Relationships (D10; `docs/conversion-rules.md` section 11, "Relationships" and "Licenses"): the SPDX 2.3 type is the row
@@ -13,7 +15,7 @@ of an element come from the relationships `hasConcludedLicense` and
 namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Rdf Bomsmith.Model Bomsmith.Mapping Bomsmith.Stage1 Bomsmith.Spdx2.Json Bomsmith.Convert
-open Bomsmith.Spdx2To3 (ctorName localName shortTerm)
+open Bomsmith.Spdx2To3 (ctorName localName originalText shortTerm)
 open Bomsmith.Spdx2To3.Terms
 
 /-- The reference of a relationship end, and the identifier made from a hash
@@ -59,6 +61,7 @@ structure Plan where
   written : List Relationship := []
   losses : List (LossKind × String) := []
   idLosses : List String := []
+  restored : Option (List Relationship) := none
 
 /-- The rows of the table for the type and the scope. A scope with no row for the type is
 dropped when the type has a row without one (row G26 of `docs/ambiguities.md`). -/
@@ -157,6 +160,51 @@ def foldedRules : List (PropRule Unit) :=
      apply := fun c site _ vs a => do let _ ← one c site P.relationshipType vs; pure a },
    creationRule]
 
+def entryProperties : List String :=
+  [P.from, P.to, P.relationshipType, P.scope, P.completeness, P.comment]
+
+def Ctx.referenceDoc (c : Ctx) : Doc :=
+  { spdxVersion := "", dataLicense := "", spdxId := documentId, name := "", creationInfo := {},
+    documentNamespace := c.ns,
+    externalDocumentRefs := c.exts.flatMap fun e => e.names.map fun name =>
+      { externalDocumentId := name, spdxDocument := e.base } }
+
+def externalLocalPart? (r : String) : Option String :=
+  if documentRefPrefix.isPrefixOf r then (Spdx2To3.splitColon r).map (·.2) else none
+
+/-- Each end of an entry is a reference that SPDX 2.3 writes for an end of `n`, up to the name of the document. -/
+def Ctx.namesEndsOf (c : Ctx) (n : Node) (entries : List Relationship) : Bool :=
+  let ends := (n.values P.from ++ n.values P.to).filterMap (c.endOf · |>.text)
+  let named (r : String) := ends.contains r ||
+    (externalLocalPart? r).any fun l => ends.any fun x => (externalLocalPart? x).getD x == l
+  entries.all fun r => named r.spdxElementId && named r.relatedSpdxElement
+
+/-- The conversion to SPDX 3 of the entries gives one node, with the values that `n` has. -/
+def Ctx.regenerates (c : Ctx) (n : Node) (entries : List Relationship) : Bool :=
+  let e3 := Spdx2To3.Ctx.ofDoc c.referenceDoc
+  let made := entries.map fun r =>
+    (Spdx2To3.relationshipRule e3 (.relationship r) r).triples.filter (entryProperties.contains ·.predicate)
+  made.all (!·.isEmpty) && (made.flatten.map (·.subject)).eraseDups.length == 1 &&
+  entryProperties.all fun p =>
+    sortedTerms ((made.flatten.filter (·.predicate == p)).map (·.object)) == n.sorted p
+
+def retreatRule : PropRule Plan :=
+  { predicate := P.extension, target := "the entry as SPDX 2.3 had it", losses := [.unsupportedProperty],
+    apply := fun c site n vs a => do
+      if a.written.isEmpty then return a
+      let found ← readRetreated c site vs
+      let read := found.map fun x =>
+        if x.name == Spdx2To3.retreatedRelationship then
+          ((parseOriginal x.value >>= Relationship.read).toOption).filter (originalText ·.write == x.value)
+        else none
+      let entries := read.filterMap id
+      if !entries.isEmpty && c.regenerates n entries && c.namesEndsOf n entries then
+        for (x, r) in found.zip read do
+          if r.isNone then propLoss c x.site P.cdxProperty x.node
+        return { a with restored := some entries }
+      for x in found do propLoss c x.site P.cdxProperty x.node
+      return a }
+
 def relRules : List (PropRule Plan) :=
   [{ predicate := P.from, target := "spdxElementId, relatedSpdxElement", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do let _ ← one c site P.from vs; pure a },
@@ -177,6 +225,7 @@ def relRules : List (PropRule Plan) :=
              (v.text == V.RelationshipCompleteness.noAssertion.iri && r.relatedSpdxElement == "NOASSERTION")
            unless ok do propLoss c site P.completeness v
        return a },
+   retreatRule,
    creationRule]
 
 def readRelationship (c : Ctx) (n : Node) : M Plan := do

@@ -374,6 +374,17 @@ The key `*` stands for one entry of `relationships`.
 - An end that is in another document adds an `ExternalMap` to the `import` list of the document. Its `externalSpdxId` is the IRI of that end, its `locationHint` is the `spdxDocument` of the other document, and its `verifiedUsing` is the checksum of the `externalDocumentRefs` entry.
 - Each `externalDocumentRefs` entry itself adds an `ExternalMap` for the other document, with the same checksum, and a `NamespaceMap` from the `DocumentRef-` name to the base of the other document.
 - A `describes` relationship from the document also adds its `to` to the roots of the Sbom.
+- An end can have more than one name in the document. Two entries of `externalDocumentRefs` can hold one namespace, or an entry can hold the namespace of the document itself. The relationship then also keeps the original entry, as the next subsection states.
+
+### Original entries
+
+SPDX 3 has one IRI for an element, so an IRI does not say which of two names an entry used. An end has a second name when two or more of the bases of section 1 (the base of the document and the base of each `externalDocumentRefs` entry) equal the base of that end. The conversion then keeps the entry in the relationship node. A base that is only the start of another base gives no second name.
+
+- The relationship has an `extension`, a `CdxPropertiesExtension` of the Extension profile.
+- Each entry of `relationships` that gives the node is one `CdxPropertyEntry` in its `cdxProperty`. The `cdxPropName` is `bomsmith:spdx2:relationship`. The `cdxPropValue` is the compact JSON text of the whole entry.
+- The report declares nothing, because the conversion back can return the entry. Section 11 states when it does.
+
+### Fields and annotations
 
 Fields that name other elements become relationships of the same form: `hasFiles` and `snippetFromFile` give `contains`, `documentDescribes` gives `describes`, and `packageFileName` gives `hasDistributionArtifact`.
 
@@ -912,6 +923,18 @@ Each other `Relationship` and `LifecycleScopedRelationship` is written as SPDX 2
 
 A `describes` relationship from the document is written as a `DESCRIBES` relationship. It adds no member to `documentDescribes`. Only a root does.
 
+#### Original entries
+
+A relationship can hold the entries of the SPDX 2.3 document that it was made from, as the subsection "Original entries" of section 6 states. The conversion writes those entries when the node still says what they say. All of these conditions hold then.
+
+- At least one `cdxPropValue` with the name `bomsmith:spdx2:relationship` is the text that section 6 writes for a relationship. Each such value is an entry. A value in any other form, such as one with a member added, is no entry and is `unsupported-property`.
+- The rules of section 6, applied to the entries with the `DocumentRef-` names of the output, give one node with the `from`, `to`, `relationshipType`, `scope`, `completeness`, and `comment` of the node, with no value more and no value less.
+- Each end of an entry is the reference that the rules above write for that end. Only the `DocumentRef-` name can differ.
+
+Otherwise somebody edited the node or the names of the documents. The rules above then write the relationship, and each kept entry is `unsupported-property` at the relationship, with the detail `extension/extension_cdxProperty bomsmith:spdx2:relationship <entry>`. A `CdxPropertyEntry` with another name is `unsupported-property` in both cases, in the same form.
+
+`documentDescribes` and `filesAnalyzed` do not depend on the spelling of a kept entry.
+
 #### Relationship
 
 <!-- generated: back props Relationship -->
@@ -923,7 +946,23 @@ A `describes` relationship from the document is written as a `DESCRIBES` relatio
 | `scope` | relationshipType | `unsupported-property` |
 | `comment` | comment | `unsupported-property` |
 | `completeness` | (none: NONE or NOASSERTION) | `unsupported-property` |
+| `extension` | the entry as SPDX 2.3 had it | `unsupported-property` |
 | `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
+<!-- /generated -->
+
+#### CdxPropertiesExtension of a relationship
+
+<!-- generated: back props CdxPropertiesExtension (of a relationship) -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `extension_cdxProperty` | (the original entries) | `unsupported-property` |
+<!-- /generated -->
+
+<!-- generated: back props CdxPropertyEntry -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `extension_cdxPropName` | (the kind of the entry) |  |
+| `extension_cdxPropValue` | (the original entry) |  |
 <!-- /generated -->
 
 #### Relationship types
@@ -1242,6 +1281,7 @@ The detail of `unsupported-property` is the term of the property, a space, and t
 | `ExternalMap` | `<externalSpdxId>` |
 | `NamespaceMap` | `<prefix> <namespace>` |
 | `DictionaryEntry` | `<key> <value>` |
+| `CdxPropertyEntry` | `<cdxPropName> <cdxPropValue>` |
 | `PositiveIntegerRange` | `<beginIntegerRange>-<endIntegerRange>` |
 | `CreationInfo` | `<created>`, followed by each IRI of `createdBy` and `createdUsing` in text order, each after a space |
 | A node with no class | The values of its properties in text order, joined by a space |
@@ -1282,6 +1322,8 @@ When the report back holds `unsupported-element` at an element and the result do
 8. A value comes back in one spelling. `fileTypes`, `primaryPackagePurpose`, and `referenceCategory` are in upper case, and `primaryPackagePurpose` and `referenceCategory` use `-` and not `_`. `licenseListVersion` has no final `.0`. A `Person` or an `Organization` has no final empty `()` when the text before it does not end in `)`. `documentNamespace` and `spdxDocument` have no final `#`. A `checksumValue` is in lowercase.
 9. Of two external references of a package that differ only in that one has a comment, only the one with the comment comes back.
 10. A range pointer with no `reference` comes back with the `reference` that names the file of `snippetFromFile`.
+
+A relationship that keeps its original entries (section 6) comes back as those entries, so rewrites 3 and 7 do not change it.
 
 Rewrites 1 to 3 can give one relationship for two fields of the input, such as a member of `documentDescribes` beside the `DESCRIBES` relationship from the document. A loss of the conversion to SPDX 3 covers that relationship only when the report holds a loss at each of the two fields.
 

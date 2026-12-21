@@ -18,6 +18,7 @@ def core (n : String) : String := terms ++ "Core/" ++ n
 def software (n : String) : String := terms ++ "Software/" ++ n
 def simpleLicensing (n : String) : String := terms ++ "SimpleLicensing/" ++ n
 def expandedLicensing (n : String) : String := terms ++ "ExpandedLicensing/" ++ n
+def extensionTerm (n : String) : String := terms ++ "Extension/" ++ n
 
 namespace Xsd
 def ns : String := "http://www.w3.org/2001/XMLSchema#"
@@ -52,6 +53,8 @@ def licenseExpression : String := Class.simplelicensing_LicenseExpression.iri
 def positiveIntegerRange : String := Class.PositiveIntegerRange.iri
 def contentIdentifier : String := Class.software_ContentIdentifier.iri
 def customLicense : String := expandedLicensing "CustomLicense"
+def cdxPropertiesExtension : String := extensionTerm "CdxPropertiesExtension"
+def cdxPropertyEntry : String := extensionTerm "CdxPropertyEntry"
 end C
 
 namespace I
@@ -77,6 +80,7 @@ def dataLicense  : String := core "dataLicense"
 def description  : String := core "description"
 def element  : String := core "element"
 def endIntegerRange  : String := core "endIntegerRange"
+def extension  : String := core "extension"
 def externalIdentifier  : String := core "externalIdentifier"
 def externalIdentifierType  : String := core "externalIdentifierType"
 def externalRef  : String := core "externalRef"
@@ -126,6 +130,10 @@ def packageVersion  : String := software "packageVersion"
 def primaryPurpose  : String := software "primaryPurpose"
 def snippetFromFile  : String := software "snippetFromFile"
 def sourceInfo  : String := software "sourceInfo"
+
+def cdxProperty  : String := extensionTerm "cdxProperty"
+def cdxPropName  : String := extensionTerm "cdxPropName"
+def cdxPropValue  : String := extensionTerm "cdxPropValue"
 
 def customIdToUri  : String := simpleLicensing "customIdToUri"
 def licenseExpression  : String := simpleLicensing "licenseExpression"

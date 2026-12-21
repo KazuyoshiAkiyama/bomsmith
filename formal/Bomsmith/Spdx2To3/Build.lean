@@ -100,6 +100,25 @@ def Ctx.resolve (c : Ctx) (r : String) : Ref :=
     | none => .here (c.iri r)
   else .here (c.iri r)
 
+def Ctx.hasSecondName (c : Ctx) (r : Ref) : Bool :=
+  let named (b : String) : Bool :=
+    ((c.nsBase :: c.doc.externalDocumentRefs.map (base ·.spdxDocument)).filter (· == b)).length ≥ 2
+  match r with
+  | .here _ => named c.nsBase
+  | .external _ e => named (base e.spdxDocument)
+  | .unresolved => false
+
+def retreatedRelationship : String := "bomsmith:spdx2:relationship"
+
+def originalText (original : JV) : String := (toLean original).compress
+
+def retreat (elementIri name : String) (original : JV) : List Triple :=
+  let value := originalText original
+  let x : Term := .bnode ("extension-" ++ hash16 [elementIri])
+  let entry : Term := .bnode ("extprop-" ++ hash16 [elementIri, name, value])
+  [linkN (.iri elementIri) P.extension x, isA x C.cdxPropertiesExtension, linkN x P.cdxProperty entry,
+   isA entry C.cdxPropertyEntry, lit entry P.cdxPropName name, lit entry P.cdxPropValue value]
+
 def hashOn (loc : Loc) (owner : Term) (cs : Checksum) : Emit :=
   let known := (lookupCI hash2Table cs.algorithm).map (·.toSpdx3)
   let h : Term := .bnode ("hash-" ++ hash16 [owner.key, cs.algorithm, cs.checksumValue])
@@ -276,12 +295,16 @@ def licenseTarget (c : Ctx) (s : String) : String × List Triple :=
       | none => []
     (e, element c e C.licenseExpression ++ [lit node P.licenseExpression s] ++ version ++ custom)
 
+def relationshipIri (c : Ctx) (frm : String) (type : V.RelationshipType)
+    (scope : Option V.LifecycleScopeType) (to : String) : String :=
+  c.iri ("SPDXRef-Relationship-" ++
+    hash16 [frm, localName type.iri, (scope.map (localName ·.iri)).getD "", to])
+
 def relationship (c : Ctx) (frm : String) (type : V.RelationshipType)
     (scope : Option V.LifecycleScopeType) (to : String)
     (completeness : Option V.RelationshipCompleteness := none) (comment : Option String := none) :
     List Triple :=
-  let r := c.iri ("SPDXRef-Relationship-" ++
-    hash16 [frm, localName type.iri, (scope.map (localName ·.iri)).getD "", to])
+  let r := relationshipIri c frm type scope to
   let node : Term := .iri r
   element c r (if scope.isSome then C.lifecycleScopedRelationship else C.relationship) ++
   [link node P.«from» frm, link node P.to to, link node P.relationshipType type.iri] ++

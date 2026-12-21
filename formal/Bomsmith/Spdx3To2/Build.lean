@@ -208,8 +208,12 @@ def readElements (c : Ctx) (rels : List Relationship) (licensed : Std.HashMap Te
   return { packages := sortOn (·.spdxId) out.packages, files := sortOn (·.spdxId) out.files,
            snippets := sortOn (·.spdxId) out.snippets }
 
-def readRelationships (c : Ctx) : M (List Relationship × Std.HashMap Term Licensed) := do
-  let mut rels : List Relationship := []
+structure Relationships where
+  canonical : List Relationship := []
+  output : List Relationship := []
+
+def readRelationships (c : Ctx) : M (Relationships × Std.HashMap Term Licensed) := do
+  let mut rels : Relationships := {}
   let mut licensed : Std.HashMap Term Licensed := {}
   for n in c.nodes do
     if isA n N.relationshipClasses then
@@ -221,8 +225,11 @@ def readRelationships (c : Ctx) : M (List Relationship × Std.HashMap Term Licen
         licensed := licensed.insert owner
           (if concluded then { l with concluded := l.concluded ++ cands }
            else { l with declared := l.declared ++ cands })
-      | .general => rels := (← readRelationship c n).written ++ rels
-  return (relationshipSorted rels, licensed)
+      | .general =>
+        let plan ← readRelationship c n
+        rels := { canonical := plan.written ++ rels.canonical,
+                  output := plan.restored.getD plan.written ++ rels.output }
+  return ({ canonical := relationshipSorted rels.canonical, output := relationshipSorted rels.output }, licensed)
 
 def readAnnotations (c : Ctx) : M Annotated := do
   let mut annots : Annotated := {}
@@ -277,7 +284,7 @@ def externalRefsOf (c : Ctx) : M (List ExternalDocumentRef) := do
 def buildM (c : Ctx) : M Doc := do
   let annots ← readAnnotations c
   let (rels, licensed) ← readRelationships c
-  let elems ← readElements c rels licensed annots
+  let elems ← readElements c rels.canonical licensed annots
   let customs ← readCustomLicenses c
   let acc ← match c.docNode? with
     | some d => readNode documentRules c (Site.of d) d {}
@@ -295,7 +302,7 @@ def buildM (c : Ctx) : M Doc := do
           "The document has no creation time, so it takes the earliest of the graph."
         pure (some t)
       | none => pure none
-  let describes ← describesOf c rels
+  let describes ← describesOf c rels.canonical
   let refs ← externalRefsOf c
   let version ← licenseListVersionOf c
   synthesize (.document "spdxVersion") "SPDX-2.3" "SPDX 2.3 requires the version."
@@ -312,7 +319,7 @@ def buildM (c : Ctx) : M Doc := do
   sweep c
   let unwritten := (← get).unwritten
   for n in c.docNode?.toList ++ (c.rootSbom?.bind c.node?).toList do
-    rootLosses c unwritten (describedBy rels) n
+    rootLosses c unwritten (describedBy rels.canonical) n
   return { spdxVersion := "SPDX-2.3", dataLicense := "CC0-1.0", spdxId := documentId, name,
            documentNamespace := Spdx2.trimEnd c.ns (· == '#'),
            externalDocumentRefs := refs,
@@ -322,7 +329,7 @@ def buildM (c : Ctx) : M Doc := do
            annotations := sortedAnnotations (annots.getD c.docSubject []),
            hasExtractedLicensingInfos := customs,
            packages := elems.packages, files := elems.files, snippets := elems.snippets,
-           relationships := rels }
+           relationships := rels.output }
 
 def build (m : Nodes) : Built :=
   let c := Ctx.ofNodes m

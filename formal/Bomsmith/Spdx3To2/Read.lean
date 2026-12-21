@@ -84,6 +84,7 @@ def Ctx.unit (c : Ctx) (t : Term) : String :=
       else if isA n [C.externalMap] then v P.externalSpdxId
       else if isA n [C.namespaceMap] then v P.prefix ++ " " ++ v P.namespace
       else if isA n [C.dictionaryEntry] then v P.key ++ " " ++ v P.value
+      else if isA n [C.cdxPropertyEntry] then v P.cdxPropName ++ " " ++ v P.cdxPropValue
       else if isA n [C.positiveIntegerRange] then
         v P.beginIntegerRange ++ "-" ++ v P.endIntegerRange
       else if isA n [C.creationInfo] then

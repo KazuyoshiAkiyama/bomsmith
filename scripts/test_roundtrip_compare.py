@@ -1260,6 +1260,113 @@ class ActorIriCollision(unittest.TestCase):
                               actor_iri("SoftwareAgent", "Contributor 109534")}, ids)
 
 
+class RetreatedRelationship(unittest.TestCase):
+    other = "https://example.org/other"
+
+    def aliased(self, namespaces, relationships):
+        refs = [{"externalDocumentId": name, "spdxDocument": namespace,
+                 "checksum": {"algorithm": "SHA1", "checksumValue": "e1" * 20}} for name, namespace in namespaces]
+        return doc(externalDocumentRefs=refs, packages=[pkg(), pkg("SPDXRef-p2")],
+                   documentDescribes=["SPDXRef-p1"],
+                   relationships=[rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1"), *relationships])
+
+    def two_names(self, *relationships):
+        return self.aliased([("DocumentRef-a", self.other), ("DocumentRef-b", self.other)], relationships)
+
+    def convert_back(self, name, edit=lambda graph: None):
+        spdx3 = WORK / f"{name}.edited.spdx3.json"
+        data = json.loads((WORK / f"{name}.spdx3.json").read_text())
+        edit(data["@graph"])
+        spdx3.write_text(json.dumps(data))
+        out, report = WORK / f"{name}.edited.spdx.json", WORK / f"{name}.edited.report.json"
+        context = ROOT / "spec-sources" / "spdx-context.jsonld"
+        subprocess.run([ORACLE, "convert", "spdx3", context, spdx3, out, report], check=True, capture_output=True)
+        return json.loads(out.read_text())["relationships"], json.loads(report.read_text())["losses"]
+
+    def restored(self, d, name):
+        real_reports(d, name)
+        relationships, losses = self.convert_back(name)
+        self.assertCountEqual(relationships, d["relationships"])
+        self.assertEqual(losses, [])
+
+    def test_each_name_of_one_document_comes_back(self):
+        self.restored(self.two_names(rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-a:SPDXRef-One"),
+                                     rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-b:SPDXRef-Two")), "two-names")
+
+    def test_entries_that_share_a_node_keep_their_own_name_type_and_comment(self):
+        self.restored(self.two_names(rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-a:SPDXRef-One"),
+                                     rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-b:SPDXRef-One", comment="second"),
+                                     rel("DocumentRef-b:SPDXRef-One", "DEPENDENCY_OF", "SPDXRef-p1")), "shared-node")
+
+    def test_a_reference_to_the_document_itself_comes_back(self):
+        self.restored(self.aliased([("DocumentRef-self", NS)],
+                                   [rel("SPDXRef-p2", "DEPENDS_ON", "DocumentRef-self:SPDXRef-p1"),
+                                    rel("SPDXRef-p2", "DEPENDS_ON", "SPDXRef-p1")]), "self-reference")
+
+    def edited(self, name, edit):
+        real_reports(self.two_names(rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-b:SPDXRef-One", comment="old")), name)
+
+        def change(graph):
+            (node,) = [n for n in graph if n.get("relationshipType") == "dependsOn"]
+            (document,) = [n for n in graph if n["type"] == "SpdxDocument"]
+            edit(node, document)
+        relationships, losses = self.convert_back(name, change)
+        (entry,) = [r for r in relationships if r["relationshipType"] != "DESCRIBES"]
+        self.assertEqual([l["pattern"] for l in losses], ["spdx3-to-spdx2/unsupported-property"], losses)
+        self.assertIn("bomsmith:spdx2:relationship", losses[0]["detail"])
+        return entry
+
+    def test_an_edited_comment_wins_over_the_original_entry(self):
+        entry = self.edited("edited-comment", lambda node, _: node.update(comment="new"))
+        self.assertEqual(entry, rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-a:SPDXRef-One", comment="new"))
+
+    def test_an_edited_end_wins_over_the_original_entry(self):
+        entry = self.edited("edited-end", lambda node, _: node.update(to=[f"{NS}#SPDXRef-p2"]))
+        self.assertEqual(entry, rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2", comment="old"))
+
+    def test_an_original_name_that_the_document_no_longer_holds_is_not_written(self):
+        def rename(_, document):
+            for entry in document["namespaceMap"]:
+                if entry["prefix"] == "DocumentRef-b":
+                    entry["prefix"] = "DocumentRef-c"
+        entry = self.edited("renamed-document", rename)
+        self.assertEqual(entry, rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-a:SPDXRef-One", comment="old"))
+
+    def test_an_original_entry_with_a_member_added_is_a_loss(self):
+        def add_member(node, _):
+            entry = node["extension"][0]["extension_cdxProperty"]
+            entry["extension_cdxPropValue"] = entry["extension_cdxPropValue"][:-1] + ',"note":"x"}'
+        entry = self.edited("added-member", add_member)
+        self.assertEqual(entry, rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-a:SPDXRef-One", comment="old"))
+
+    def test_a_comment_that_a_merge_gives_to_both_ends_is_written_at_both(self):
+        real_reports(self.two_names(rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-a:SPDXRef-One", comment="one"),
+                                    rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-b:SPDXRef-Two")), "merged-nodes")
+
+        def merge(graph):
+            kept, gone = sorted((n for n in graph if n.get("relationshipType") == "dependsOn"),
+                                key=lambda n: "comment" not in n)
+            kept["to"] += gone["to"]
+            kept["extension"] += gone["extension"]
+            graph.remove(gone)
+        relationships, losses = self.convert_back("merged-nodes", merge)
+        self.assertCountEqual([r for r in relationships if r["relationshipType"] != "DESCRIBES"], [
+            rel("SPDXRef-p1", "DEPENDS_ON", f"DocumentRef-a:SPDXRef-{x}", comment="one") for x in ["One", "Two"]])
+        self.assertEqual(sum("bomsmith:spdx2:relationship" in l["detail"] for l in losses), 2, losses)
+
+    def test_a_namespace_below_another_gives_no_second_name(self):
+        for name, namespace in [("below", f"{NS}/other"), ("above", "https://example.org/")]:
+            with self.subTest(name):
+                self.restored(self.aliased([("DocumentRef-a", namespace)],
+                                           [rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-a:SPDXRef-One")]), name)
+                self.assertNotIn("extension", (WORK / f"{name}.spdx3.json").read_text())
+
+    def test_an_entry_with_one_name_is_not_kept_twice(self):
+        d = self.aliased([("DocumentRef-a", self.other)], [rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-a:SPDXRef-One")])
+        self.restored(d, "one-name")
+        self.assertNotIn("extension", (WORK / "one-name.spdx3.json").read_text())
+
+
 def fnv(*parts):
     """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325

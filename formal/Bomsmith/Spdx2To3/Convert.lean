@@ -67,7 +67,10 @@ def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
       Emit.cat maps ++
       { triples := relationship c frm rule.type rule.scope to completeness r.comment ++
           (if rule.type == V.RelationshipType.describes && frm == c.docIri && to != c.docIri
-           then [link (.iri c.sbomIri) P.rootElement to] else []) } ++
+           then [link (.iri c.sbomIri) P.rootElement to] else []) ++
+          (if c.hasSecondName a || c.hasSecondName b
+           then retreat (relationshipIri c frm rule.type rule.scope to) retreatedRelationship r.write
+           else []) } ++
       (if r.relationshipType == "PATCH_APPLIED" then LossKind.relationshipType.emit loc "PATCH_APPLIED" else {})
 
 structure RelationshipRow where
