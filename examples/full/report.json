@@ -55,6 +55,15 @@
       "detail": "SPDXRef-Other"
     },
     {
+      "pattern": "spdx2-to-spdx3/snippet-range",
+      "location": {
+        "kind": "snippet",
+        "id": "SPDXRef-Snip",
+        "field": "ranges"
+      },
+      "detail": "the conversion back writes the range in another form"
+    },
+    {
       "pattern": "spdx2-to-spdx3/license-info-joined",
       "location": {
         "kind": "snippet",

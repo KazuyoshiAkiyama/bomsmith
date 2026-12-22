@@ -162,7 +162,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | SPDX 2.3 field | SPDX 3.0.1 output | Losses |
 | --- | --- | --- |
 | `SPDXID` | (none) |  |
-| `snippetFromFile` | software_snippetFromFile, contains relationship | `unresolved-reference` |
+| `snippetFromFile` | software_snippetFromFile, contains relationship | `unresolved-reference`, `snippet-range` |
 | `ranges` | software_byteRange, software_lineRange | `snippet-range` |
 | `licenseConcluded` | relationship hasConcludedLicense to a LicenseExpression |  |
 | `licenseInfoInSnippets` | relationship hasDeclaredLicense to a LicenseExpression | `no-assertion`, `license-info-joined` |
@@ -176,10 +176,13 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 
 SPDX 3.0.1 allows one byte range and one line range for each snippet, and both count from 1. One entry of `ranges` gives a byte range from its two `offset` values and a line range from its two `lineNumber` values. An entry can hold both. The conversion writes the first byte range and the first line range. Each of these cases declares `snippet-range`.
 
-- A later range of a kind that is already written is not written. The detail is `byte B-E` or `line B-E`.
+- A later range of a kind that is already written is not written. The detail is `byte B-E` or `line B-E`. A later range equal to the written one is not declared, because the comparison ignores repetition.
 - A range that starts or ends at 0 is not written. The detail has the same form.
 - An entry with no complete pair of offsets and no complete pair of line numbers is not written. The detail is `no offset or line number`.
-- A pointer of a written range whose `reference` is not the file of `snippetFromFile` is declared, and the range is still written. The detail is that reference. A pointer with no reference is not declared.
+- A pointer of a written range whose `reference` is not the file of `snippetFromFile` is declared, and the range is still written. The detail is that reference.
+- The conversion back writes each written range as an entry of its own, with `reference` on both pointers and only the numbers of its kind (section 11). An entry that would come back in another form is declared when no case above declares it. Examples are an entry with both pairs, a pointer with no `reference`, and a `lineNumber` on one pointer of a byte range. The detail is `the conversion back writes the range in another form`.
+- A snippet whose `snippetFromFile` names a file of another document, such as `DocumentRef-x:SPDXRef-far`, is declared at `snippetFromFile`, because the conversion back writes no such snippet (row G33 of `docs/ambiguities.md`). The detail is the value of `snippetFromFile`.
+- A snippet with no entry in `ranges` is declared at `ranges`, because the conversion back writes no snippet without a range. The detail is `no range`.
 
 ### Enumerated values
 
@@ -302,7 +305,7 @@ A license field holds an SPDX license expression as a string. The conversion kee
 `licenseInfoInFiles` and `licenseInfoInSnippets` are lists, and SPDX 3 has one declared license. The conversion removes `NONE` and `NOASSERTION` from the list and joins the remaining members with ` AND `. When it joins two or more members, it first wraps a member that holds a space in parentheses.
 
 - Two or more joined members declare `license-info-joined`. The member boundaries are not in the output.
-- A keyword removed beside other members declares `no-assertion`.
+- A keyword removed beside other members declares `no-assertion`. So does a list with both `NONE` and `NOASSERTION`, because the output keeps only `NOASSERTION`.
 - A list of only keywords points at `expandedlicensing_NoAssertionLicense` when it holds `NOASSERTION`, and at `expandedlicensing_NoneLicense` otherwise.
 
 ## 6. Relationships and annotations
@@ -462,7 +465,7 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | `spdx2-to-spdx3/unknown-value` | An enumerated value is outside the mapping table, so it is replaced by other or dropped. |
 | `spdx2-to-spdx3/actor` | An actor string is not Person, Organization or Tool followed by a name, or is not allowed in this field, so it is dropped. |
 | `spdx2-to-spdx3/license-info-joined` | Several license expressions of one file or snippet are joined into one expression with AND. |
-| `spdx2-to-spdx3/snippet-range` | A snippet range has no SPDX 3 form, is a second range of its kind, or names another file, so it is dropped. |
+| `spdx2-to-spdx3/snippet-range` | A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion back writes in another way, or a snippet is of a file of another document, so the range or the snippet is dropped or rewritten. |
 | `spdx2-to-spdx3/unmapped-field` | No rule maps this field or its value has an unexpected type, so it is dropped. |
 | `spdx2-to-spdx3/unread-input` | The reader did not read this part of the input, so it is not converted. |
 <!-- /generated -->

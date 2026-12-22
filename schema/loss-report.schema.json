@@ -446,7 +446,7 @@
               }
             },
             "then": {
-              "description": "A snippet range has no SPDX 3 form, is a second range of its kind, or names another file, so it is dropped.",
+              "description": "A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion back writes in another way, or a snippet is of a file of another document, so the range or the snippet is dropped or rewritten.",
               "properties": {
                 "action": {
                   "enum": [

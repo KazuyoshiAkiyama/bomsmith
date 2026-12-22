@@ -1684,6 +1684,74 @@ class SpellingLoss(unittest.TestCase):
         self.assertEqual(self.spellings(d, "spelled-review"), [])
 
 
+class ReshapedLoss(unittest.TestCase):
+    f, s = "SPDXRef-f1", "SPDXRef-s1"
+    sha1 = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+    reshaped = "the conversion back writes the range in another form"
+
+    def document(self, ranges=None, licenses=None, snippet_file=None, **fields):
+        d = doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"],
+                files=[{"SPDXID": self.f, "fileName": "./f1", "licenseInfoInFiles": licenses or ["MIT"],
+                        "checksums": [{"algorithm": "SHA1", "checksumValue": self.sha1}]}],
+                snippets=[{"SPDXID": self.s, "snippetFromFile": snippet_file or self.f,
+                           "ranges": [self.range(offset=(10, 20))] if ranges is None else ranges}])
+        d.update(fields)
+        return d
+
+    def range(self, reference=True, **kinds):
+        name = {"offset": "offset", "line": "lineNumber"}
+        start, end = {}, {}
+        for kind, (b, e) in kinds.items():
+            start[name[kind]], end[name[kind]] = b, e
+        if reference:
+            start["reference"] = end["reference"] = self.f
+        return {"startPointer": start, "endPointer": end}
+
+    def cases(self):
+        snippet, file = field("snippet", self.s, ""), field("file", self.f, "")
+        at = lambda base, name: dict(base, field=name)
+        far = "DocumentRef-x:SPDXRef-far"
+        ext = [{"externalDocumentId": "DocumentRef-x", "spdxDocument": "https://example.org/x",
+                "checksum": {"algorithm": "SHA1", "checksumValue": self.sha1}}]
+        one_line = self.range(offset=(10, 20))
+        one_line["startPointer"]["lineNumber"] = 1
+        return [
+            ("offset-and-line", dict(ranges=[self.range(offset=(10, 20), line=(1, 2))]),
+             dict(ranges=[self.range(offset=(10, 20)), self.range(line=(1, 2))]), "snippet-range",
+             at(snippet, "ranges"), self.reshaped),
+            ("no-reference", dict(ranges=[self.range(reference=False, offset=(10, 20))]), dict(), "snippet-range",
+             at(snippet, "ranges"), self.reshaped),
+            ("line-on-one-pointer", dict(ranges=[one_line]), dict(), "snippet-range", at(snippet, "ranges"),
+             self.reshaped),
+            ("file-of-another-document",
+             dict(snippet_file=far, externalDocumentRefs=ext,
+                  ranges=[{"startPointer": {"offset": 10, "reference": far}, "endPointer": {"offset": 20, "reference": far}}]),
+             dict(externalDocumentRefs=ext), "snippet-range", at(snippet, "snippetFromFile"), far),
+            ("no-range", dict(ranges=[]), dict(), "snippet-range", at(snippet, "ranges"), "no range"),
+            ("two-keywords", dict(licenses=["NOASSERTION", "NONE"]), dict(licenses=["NOASSERTION"]), "no-assertion",
+             at(file, "licenseInfoInFiles"), "NOASSERTION, NONE"),
+        ]
+
+    def losses(self, d, name, kind):
+        _, _, a, _ = real_reports(d, name)
+        return [(l["location"], l["detail"]) for l in json.loads(pathlib.Path(a).read_text())["losses"]
+                if l["pattern"] == "spdx2-to-spdx3/" + kind and l["location"]["kind"] != "package"]
+
+    def test_a_reshaped_value_is_declared_at_its_field(self):
+        for name, shaped, _, kind, location, detail in self.cases():
+            with self.subTest(name):
+                self.assertEqual(self.losses(self.document(**shaped), "reshaped-" + name, kind), [(location, detail)])
+
+    def test_an_equal_range_twice_is_no_loss(self):
+        twice = [self.range(offset=(10, 20)), self.range(line=(1, 2))] * 2
+        self.assertEqual(self.losses(self.document(ranges=twice), "range-twice", "snippet-range"), [])
+
+    def test_control_the_form_that_comes_back_is_no_loss(self):
+        for name, _, written, kind, *_ in self.cases():
+            with self.subTest(name):
+                self.assertEqual(self.losses(self.document(**written), "kept-" + name, kind), [])
+
+
 def fnv(*parts):
     """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325

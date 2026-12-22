@@ -61,7 +61,7 @@ def LossKind.meaning : LossKind → String
   | .unknownValue => "An enumerated value is outside the mapping table, so it is replaced by other or dropped."
   | .actor => "An actor string is not Person, Organization or Tool followed by a name, or is not allowed in this field, so it is dropped."
   | .licenseInfoJoined => "Several license expressions of one file or snippet are joined into one expression with AND."
-  | .snippetRange => "A snippet range has no SPDX 3 form, is a second range of its kind, or names another file, so it is dropped."
+  | .snippetRange => "A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion back writes in another way, or a snippet is of a file of another document, so the range or the snippet is dropped or rewritten."
   | .unmappedField => "No rule maps this field or its value has an unexpected type, so it is dropped."
   | .unreadInput => "The reader did not read this part of the input, so it is not converted."
 

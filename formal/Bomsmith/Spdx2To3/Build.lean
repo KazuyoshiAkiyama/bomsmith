@@ -388,7 +388,8 @@ def licenseJoin (list : List String) : String :=
 def licenseList (c : Ctx) (loc : Loc) (owner : String) (list : List String) : Emit :=
   let (removed, rest) := list.partition isNoneOrNoAssertion
   { triples := licenseRel c owner V.RelationshipType.hasDeclaredLicense (licenseJoin list) } ++
-  (if !removed.isEmpty && !rest.isEmpty then LossKind.noAssertion.emit loc (", ".intercalate removed) else {}) ++
+  (if !removed.isEmpty && (!rest.isEmpty || removed.eraseDups.length ≥ 2)
+   then LossKind.noAssertion.emit loc (", ".intercalate removed) else {}) ++
   (if rest.length ≥ 2 then LossKind.licenseInfoJoined.emit loc (", ".intercalate rest) else {})
 
 def annotationIri (c : Ctx) (key : List String) : String := c.iri ("SPDXRef-Annotation-" ++ hash16 key)
@@ -508,14 +509,16 @@ def snippetRanges (c : Ctx) (loc : Loc) (owner : String) (ranges : List Range) :
     [r.startPointer, r.endPointer].findSome? fun p => match p.reference, file with
       | some f, some g => if f != "" && f != g then some f else none
       | _, _ => none
-  let part (kind : String) (prop : String) (pair : Option (Nat × Nat)) (seen : Bool) :
-      Bool × Bool × Emit :=
+  let part (kind : String) (prop : String) (pair : Option (Nat × Nat)) (seen : Option (Nat × Nat)) :
+      Option (Nat × Nat) × Bool × Emit :=
     match pair with
     | none => (seen, false, {})
     | some (b, e) =>
-      if b == 0 || e == 0 || seen then (seen, false, LossKind.snippetRange.emit loc s!"{kind} {b}-{e}")
-      else (true, true, { triples := range kind prop b e })
-  let step (st : Bool × Bool × Emit) (r : Range) : Bool × Bool × Emit :=
+      if seen == some (b, e) then (seen, true, {})
+      else if b == 0 || e == 0 || seen.isSome then (seen, false, LossKind.snippetRange.emit loc s!"{kind} {b}-{e}")
+      else (some (b, e), true, { triples := range kind prop b e })
+  let step (st : Option (Nat × Nat) × Option (Nat × Nat) × Emit) (r : Range) :
+      Option (Nat × Nat) × Option (Nat × Nat) × Emit :=
     let (seenByte, seenLine, acc) := st
     let bytes := match r.startPointer.offset, r.endPointer.offset with
       | some b, some e => some (b, e)
@@ -530,7 +533,14 @@ def snippetRanges (c : Ctx) (loc : Loc) (owner : String) (ranges : List Range) :
       | none => {}
     let missing := if bytes.isNone && lines.isNone
       then LossKind.snippetRange.emit loc "no offset or line number" else {}
-    (seenByte', seenLine', acc ++ note ++ byteEmit ++ lineEmit ++ missing)
-  (ranges.foldl step (false, false, {})).2.2
+    let backForm (pair : Option (Nat × Nat)) (pointer : Nat → Pointer) : List Range :=
+      (pair.map fun (b, e) => { startPointer := pointer b, endPointer := pointer e }).toList
+    let back := (if wroteByte then backForm bytes fun n => { reference := file, offset := some n } else []) ++
+      (if wroteLine then backForm lines fun n => { reference := file, lineNumber := some n } else [])
+    let declared := note.losses ++ byteEmit.losses ++ lineEmit.losses ++ missing.losses
+    let reshaped := if declared.isEmpty && back != [r]
+      then LossKind.snippetRange.emit loc "the conversion back writes the range in another form" else {}
+    (seenByte', seenLine', acc ++ note ++ byteEmit ++ lineEmit ++ missing ++ reshaped)
+  (ranges.foldl step (none, none, {})).2.2
 
 end Bomsmith.Spdx2To3

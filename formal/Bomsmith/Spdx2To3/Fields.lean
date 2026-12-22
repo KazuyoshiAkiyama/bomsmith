@@ -260,10 +260,16 @@ def fileFields : List FieldRule :=
 def snippetFields : List FieldRule :=
   [noInfo "SPDXID",
    { key := "snippetFromFile", target := "software_snippetFromFile, contains relationship",
-     losses := [LossKind.unresolvedReference],
+     losses := [LossKind.unresolvedReference, LossKind.snippetRange],
      apply := onStr fun c s v => withRef s.loc c v fun t =>
        { triples := link (owner s) P.snippetFromFile t ::
-           relationship c t V.RelationshipType.contains none s.iri } },
+           relationship c t V.RelationshipType.contains none s.iri } ++
+       (if v.startsWith "DocumentRef-" then LossKind.snippetRange.emit s.loc v else {}) ++
+       match s.loc with
+       | .snippet id _ =>
+         if (c.snippet? id).any (·.ranges.isEmpty) then LossKind.snippetRange.emit (.snippet id "ranges") "no range"
+         else {}
+       | _ => {} },
    { key := "ranges", target := "software_byteRange, software_lineRange", losses := [LossKind.snippetRange],
      apply := onList Range.read fun c s xs => snippetRanges c s.loc s.iri xs },
    licenseRelRule "licenseConcluded" V.RelationshipType.hasConcludedLicense,
