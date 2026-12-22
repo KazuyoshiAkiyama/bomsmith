@@ -1,4 +1,6 @@
 import Bomsmith.Spdx3To2.Creation
+import Bomsmith.Spdx3To2.Retreat
+import Bomsmith.Spdx2To3.Build
 
 /-!
 Annotations (`docs/conversion-rules.md` section 11, "Annotations"): an `Annotation` of the document, the root
@@ -7,7 +9,7 @@ Sbom, or an element written here is an entry of the `annotations` of that owner.
 
 namespace Bomsmith.Spdx3To2
 
-open Bomsmith.Rdf Bomsmith.Model Bomsmith.Stage1 Bomsmith.Spdx2.Json
+open Bomsmith.Rdf Bomsmith.Model Bomsmith.Stage1 Bomsmith.Spdx2.Json Bomsmith.Json
 open Bomsmith.Spdx2To3.Terms
 
 structure AnnAcc where
@@ -15,6 +17,7 @@ structure AnnAcc where
   type : Option String := none
   statement : Option String := none
   ci : Option CiAcc := none
+  kept : List Retreated := []
 
 def annotationTypeOf (v : Term) : Option String :=
   if v.text == V.AnnotationType.review.iri then some "REVIEW"
@@ -34,7 +37,41 @@ def annRules : List (PropRule AnnAcc) :=
        | none => return a },
    textRule P.statement "comment" fun a v => { a with statement := some v },
    { predicate := P.creationInfo, target := "annotationDate, annotator", losses := [.unsupportedProperty],
-     apply := fun c site _ vs a => do return { a with ci := some (← readCreation c site .annotation vs) } }]
+     apply := fun c site _ vs a => do return { a with ci := some (← readCreation c site .annotation vs) } },
+   { predicate := P.extension, target := "the entry as SPDX 2.3 had it", losses := [.unsupportedProperty],
+     apply := fun c site _ vs a => do return { a with kept := a.kept ++ (← readRetreated c site vs) } }]
+
+inductive KeptEntry where
+  | review (r : Review)
+  | annotation (a : Annotation)
+
+def exactOriginal {α : Type} (read : JV → R α) (write : α → JV) (value : String) : Option α :=
+  ((parseOriginal value >>= read).toOption).filter fun x => Spdx2To3.originalText (write x) == value
+
+def KeptEntry.parse (x : Retreated) : Option KeptEntry :=
+  if x.name == Spdx2To3.retreatedReview then (exactOriginal Review.read Review.write x.value).map .review
+  else if x.name == Spdx2To3.retreatedAnnotation then
+    (exactOriginal Annotation.read Annotation.write x.value).map .annotation
+  else none
+
+def sameActor (written : Option String) (ci : CiAcc) : Bool :=
+  ci.unwritable.isEmpty &&
+    (ci.creators.map (Spdx2To3.parseActor ·.string)).eraseDups == (written.bind Spdx2To3.parseActor).toList.map some
+
+def KeptEntry.comment : KeptEntry → Option String
+  | .review r => r.comment
+  | .annotation a => some a.comment
+
+def KeptEntry.agreesWith (c : Ctx) (acc : AnnAcc) (ci : CiAcc) (e : KeptEntry) : Bool :=
+  let (date, type, who) := match e with
+    | .review r => (r.reviewDate, "REVIEW", r.reviewer)
+    | .annotation a => (a.annotationDate, a.annotationType, some a.annotator)
+  acc.subject.any c.isDocument && acc.type == some type && ci.created == some date && sameActor who ci
+
+structure AnnRead where
+  owner : Option Term := none
+  annotations : List Annotation := []
+  reviews : List Review := []
 
 def Ctx.annotationOwner (c : Ctx) (t : Term) : Option Term :=
   if c.isDocument t then some c.docSubject else if c.written.contains t then some t else none
@@ -48,11 +85,22 @@ def Ctx.ownerLoc (c : Ctx) (owner : Term) (key : String) : Loc :=
     | some .snippet => .snippet id key
     | _ => .package id key
 
-/-- The annotation and its owner when SPDX 2.3 can hold it; otherwise the node is a loss. -/
-def readAnnotation (c : Ctx) (n : Node) : M (Option (Term × Annotation)) := do
+/-- The kept entries when the annotation still says what they say; otherwise the annotation and its owner
+when SPDX 2.3 can hold it; otherwise the node is a loss. -/
+def readAnnotation (c : Ctx) (n : Node) : M AnnRead := do
   let st0 ← get
   let acc ← readNode annRules c (Site.of n) n {}
   let ci := acc.ci.getD {}
+  let found := acc.kept.map fun x => (x, KeptEntry.parse x)
+  let entries := found.filterMap (·.2)
+  if !entries.isEmpty && entries.all (·.agreesWith c acc ci) &&
+      (entries.filterMap (·.comment)).eraseDups == acc.statement.toList then
+    for (x, e) in found do
+      if e.isNone then propLoss c x.site P.cdxProperty x.node
+    for creator in ci.creators do readAgent c creator.agent
+    return { owner := some c.docSubject,
+             annotations := entries.filterMap fun | .annotation a => some a | _ => none,
+             reviews := entries.filterMap fun | .review r => some r | _ => none }
   let owner? := acc.subject.bind c.annotationOwner
   let missing : List String :=
     (match acc.subject, owner? with
@@ -72,17 +120,24 @@ def readAnnotation (c : Ctx) (n : Node) : M (Option (Term × Annotation)) := do
     if acc.statement.isNone then
       synthesize (c.ownerLoc owner "annotations") ""
         "SPDX 2.3 requires the comment of an annotation, and the annotation has no statement."
-    return some (owner, { annotationDate := created, annotationType := type, annotator := first.string,
-                          comment := acc.statement.getD "" })
+    for x in acc.kept do propLoss c x.site P.cdxProperty x.node
+    return { owner := some owner,
+             annotations := [{ annotationDate := created, annotationType := type, annotator := first.string,
+                               comment := acc.statement.getD "" }] }
   | _, _, _, _ =>
     set st0
     visitWhole c n.subject
     for d in missing do loseNode n.subject d
-    return none
+    return {}
 
 def annotationKey (a : Annotation) : String :=
   a.annotationDate ++ "\x1f" ++ a.annotationType ++ "\x1f" ++ a.annotator ++ "\x1f" ++ a.comment
 
 def sortedAnnotations (l : List Annotation) : List Annotation := sortedOn annotationKey l
+
+def reviewSortKey (r : Review) : String :=
+  r.reviewDate ++ "\x1f" ++ r.reviewer.getD "" ++ "\x1f" ++ r.comment.getD ""
+
+def sortedReviews (l : List Review) : List Review := sortedOn reviewSortKey l
 
 end Bomsmith.Spdx3To2

@@ -397,7 +397,7 @@ The output does not say whether a `describes` or a `contains` relationship came 
 - An entry that gives a `describes` relationship from the document to an element with no member in `documentDescribes` has the loss at `documentDescribes`, with that element as the detail. The conversion back adds the member. An entry whose other end is the document, `NONE`, or `NOASSERTION` has no such loss, because the conversion back adds no member for it.
 - Each member of `hasFiles` has the loss at `hasFiles`, with the member as the detail. The conversion back never writes `hasFiles`.
 
-An annotation becomes an `Annotation` element. `comment` is `statement`. `annotationType` `REVIEW` is `review`, `OTHER` is `other`, and any other value is `other` with the loss `unknown-value`. Each annotation has its own `CreationInfo`, whose `created` is `annotationDate` and whose creator is `annotator`, by the rules of section 4. Annotations with the same date and annotator share one `CreationInfo`. An entry of `revieweds` becomes an annotation of type `review` on the document.
+An annotation becomes an `Annotation` element. `comment` is `statement`. `annotationType` `REVIEW` is `review`, `OTHER` is `other`, and any other value is `other` with the loss `unknown-value`. Each annotation has its own `CreationInfo`, whose `created` is `annotationDate` and whose creator is `annotator`, by the rules of section 4. Annotations with the same date and annotator share one `CreationInfo`. An entry of `revieweds` becomes an annotation of type `review` on the document. The annotation keeps the entry in a `CdxPropertiesExtension`, under the name `bomsmith:spdx2:reviewed`, in the form of the subsection "Original entries". When an annotation of the document gives the same node, because it has the type `REVIEW` and the same date, annotator, and comment, the node keeps that annotation too, under the name `bomsmith:spdx2:annotation`. Section 11 states when the conversion back returns the entries.
 
 ## 7. NOASSERTION, NONE, and absent fields
 
@@ -616,7 +616,7 @@ The fields of the document have these values.
 - `externalDocumentRefs` holds the other documents, as the subsection on other documents states.
 - `annotations` holds the annotations of the document, as the subsection on annotations states.
 - `hasExtractedLicensingInfos` holds one entry for each `expandedlicensing_CustomLicense` with an IRI, whether a field uses it or not.
-- `revieweds` is never written. An annotation of type `review` is written as an annotation of type `REVIEW`.
+- `revieweds` is written only from kept entries (subsection "Original entries of an annotation" below). An annotation of type `review` is otherwise written as an annotation of type `REVIEW`.
 
 The `software_Sbom` that comes first in text order among the members of the `rootElement` of the document node is part of the document. A relationship end or an annotation subject that names this Sbom is written `SPDXRef-DOCUMENT`. Its `name` is `unsupported-property`, unless the output holds that value as the `name` of the document. Its `rootElement` and `element` follow the rules of the document node above. Every property with no row in its table, such as `software_sbomType`, is `unsupported-property`. Every other collection is `unsupported-element`.
 
@@ -960,9 +960,9 @@ Otherwise somebody edited the node or the names of the documents. The rules abov
 | `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
 <!-- /generated -->
 
-#### CdxPropertiesExtension of a relationship
+#### CdxPropertiesExtension of a relationship or an annotation
 
-<!-- generated: back props CdxPropertiesExtension (of a relationship) -->
+<!-- generated: back props CdxPropertiesExtension (of a relationship or an annotation) -->
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |
 | --- | --- | --- |
 | `extension_cdxProperty` | (the original entries) | `unsupported-property` |
@@ -1233,6 +1233,18 @@ An annotation that SPDX 2.3 cannot hold is not written. The loss is `unsupported
 - `no createdBy` when the `CreationInfo` names no agent. When it names agents and none has a string, one detail `createdBy <IRI>` or `createdUsing <IRI>` for each agent.
 - `no annotationType` when the type is absent, or is not `review` or `other`.
 
+#### Original entries of an annotation
+
+An annotation can hold the entries of the SPDX 2.3 document that it was made from, as the subsection "Fields and annotations" of section 6 states. The conversion writes those entries, and not the annotation, when the node still says what each entry says. All of these conditions hold then.
+
+- At least one `cdxPropValue` with the name `bomsmith:spdx2:reviewed` or `bomsmith:spdx2:annotation` is the text that section 6 writes for an entry of `revieweds` or of the `annotations` of the document. A value in any other form is no entry and is `unsupported-property`.
+- The `subject` is the document node.
+- For each entry, the `annotationType` is `review` and the entry has the type `REVIEW`, and the `created` is the date of the entry.
+- The `statement` is the comment of the entries. An entry of `revieweds` with no comment gives no comment, so a node whose entries have no comment needs no `statement`.
+- The agents of the `CreationInfo` are the reviewer or the annotator of each entry, read as section 4 reads an actor, or no agent when the entry has none or has one that section 4 cannot read. Two agents with one string, such as the `SoftwareAgent` and the `Tool` that section 4 writes for a `Tool:` actor, count once.
+
+Then each entry of `revieweds` is an entry of `revieweds`, and each other entry is an annotation of the document. Otherwise the rules above write the annotation, and each kept entry is `unsupported-property` at the annotation, with the detail `extension/extension_cdxProperty <name> <entry>`. An annotation that SPDX 2.3 cannot hold has only the losses above, and those cover its kept entries.
+
 #### Annotation
 
 <!-- generated: back props Annotation -->
@@ -1242,6 +1254,7 @@ An annotation that SPDX 2.3 cannot hold is not written. The loss is `unsupported
 | `annotationType` | annotationType | `unsupported-property` |
 | `statement` | comment |  |
 | `creationInfo` | annotationDate, annotator | `unsupported-property` |
+| `extension` | the entry as SPDX 2.3 had it | `unsupported-property` |
 <!-- /generated -->
 
 #### CreationInfo (annotation)
@@ -1333,7 +1346,7 @@ When the report back holds `unsupported-element` at an element and the result do
 9. Of two external references of a package that differ only in that one has a comment, only the one with the comment comes back.
 10. A range pointer with no `reference` comes back with the `reference` that names the file of `snippetFromFile`.
 
-A relationship that keeps its original entries (section 6) comes back as those entries, so rewrites 3 and 7 do not change it.
+A relationship that keeps its original entries (section 6) comes back as those entries, so rewrites 3 and 7 do not change it. An entry of `revieweds` that its annotation keeps comes back as itself, so rewrite 4 does not change it.
 
 Rewrites 1 to 3 can give one relationship for two fields of the input, such as a member of `documentDescribes` beside the `DESCRIBES` relationship from the document. A loss of the conversion to SPDX 3 covers that relationship only when the report holds a loss at each of the two fields.
 

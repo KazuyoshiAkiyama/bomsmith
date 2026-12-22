@@ -231,13 +231,16 @@ def readRelationships (c : Ctx) : M (Relationships × Std.HashMap Term Licensed)
                   output := plan.restored.getD plan.written ++ rels.output }
   return ({ canonical := relationshipSorted rels.canonical, output := relationshipSorted rels.output }, licensed)
 
-def readAnnotations (c : Ctx) : M Annotated := do
+def readAnnotations (c : Ctx) : M (Annotated × List Review) := do
   let mut annots : Annotated := {}
+  let mut reviews : List Review := []
   for n in c.nodes do
     if isA n [C.annotation] then
-      if let some (owner, a) ← readAnnotation c n then
-        annots := annots.insert owner (a :: annots.getD owner [])
-  return annots
+      let r ← readAnnotation c n
+      if let some owner := r.owner then
+        annots := annots.insert owner (r.annotations ++ annots.getD owner [])
+      reviews := r.reviews ++ reviews
+  return (annots, sortedReviews reviews)
 
 /-- D3. -/
 def documentName (c : Ctx) (acc : DocAcc) : M String := do
@@ -282,7 +285,7 @@ def externalRefsOf (c : Ctx) : M (List ExternalDocumentRef) := do
   return sortOn (·.externalDocumentId) refs
 
 def buildM (c : Ctx) : M Doc := do
-  let annots ← readAnnotations c
+  let (annots, reviews) ← readAnnotations c
   let (rels, licensed) ← readRelationships c
   let elems ← readElements c rels.canonical licensed annots
   let customs ← readCustomLicenses c
@@ -326,7 +329,7 @@ def buildM (c : Ctx) : M Doc := do
            creationInfo := { comment := ci.comment, created, creators := ci.strings,
                              licenseListVersion := version },
            comment := acc.comment, documentDescribes := describes,
-           annotations := sortedAnnotations (annots.getD c.docSubject []),
+           annotations := sortedAnnotations (annots.getD c.docSubject []), revieweds := reviews,
            hasExtractedLicensingInfos := customs,
            packages := elems.packages, files := elems.files, snippets := elems.snippets,
            relationships := rels.output }

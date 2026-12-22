@@ -107,6 +107,8 @@ def Ctx.hasSecondName (c : Ctx) (r : Ref) : Bool :=
   | .unresolved => false
 
 def retreatedRelationship : String := "bomsmith:spdx2:relationship"
+def retreatedReview : String := "bomsmith:spdx2:reviewed"
+def retreatedAnnotation : String := "bomsmith:spdx2:annotation"
 
 def originalText (original : JV) : String := (toLean original).compress
 
@@ -147,6 +149,7 @@ structure Actor where
   kind : ActorKind
   name : String
   email : Option String
+  deriving DecidableEq
 
 def dropPrefix? (p s : String) : Option String :=
   if p.isPrefixOf s then some (String.ofList (s.toList.drop p.length)) else none
@@ -362,9 +365,17 @@ def licenseList (c : Ctx) (loc : Loc) (owner : String) (list : List String) : Em
   (if !removed.isEmpty && !rest.isEmpty then LossKind.noAssertion.emit loc (", ".intercalate removed) else {}) ++
   (if rest.length ≥ 2 then LossKind.licenseInfoJoined.emit loc (", ".intercalate rest) else {})
 
+def annotationIri (c : Ctx) (key : List String) : String := c.iri ("SPDXRef-Annotation-" ++ hash16 key)
+
+def annotationKey (subject : String) (a : Annotation) : List String :=
+  [subject, a.annotationDate, a.annotationType, a.annotator, a.comment]
+
+def reviewKey (c : Ctx) (rv : Review) : List String :=
+  [c.docIri, rv.reviewDate, "REVIEW", rv.reviewer.getD "", rv.comment.getD ""]
+
 def annotate (c : Ctx) (loc : Loc) (subject : String) (date : String) (annotator : Option String)
     (type : V.AnnotationType) (statement : Option String) (key : List String) : Emit :=
-  let a := c.iri ("SPDXRef-Annotation-" ++ hash16 key)
+  let a := annotationIri c key
   let node : Term := .iri a
   let info : Term := .bnode ("creationinfo-" ++ hash16 [date, annotator.getD ""])
   { triples := [isA info Terms.C.creationInfo, lit info P.specVersion "3.0.1",
@@ -381,13 +392,15 @@ def annotation (c : Ctx) (loc : Loc) (subject : String) (a : Annotation) : Emit 
     | "REVIEW" => (V.AnnotationType.review, false)
     | "OTHER" => (V.AnnotationType.other, false)
     | _ => (V.AnnotationType.other, true)
-  annotate c loc subject a.annotationDate (some a.annotator) type (some a.comment)
-    [subject, a.annotationDate, a.annotationType, a.annotator, a.comment] ++
-  (if unknown then LossKind.unknownValue.emit loc a.annotationType else {})
+  let key := annotationKey subject a
+  annotate c loc subject a.annotationDate (some a.annotator) type (some a.comment) key ++
+  (if unknown then LossKind.unknownValue.emit loc a.annotationType else {}) ++
+  { triples := if c.doc.revieweds.any (reviewKey c · == key)
+      then retreat (annotationIri c key) retreatedAnnotation a.write else [] }
 
 def review (c : Ctx) (loc : Loc) (rv : Review) : Emit :=
-  annotate c loc c.docIri rv.reviewDate rv.reviewer V.AnnotationType.review rv.comment
-    [c.docIri, rv.reviewDate, "REVIEW", rv.reviewer.getD "", rv.comment.getD ""]
+  annotate c loc c.docIri rv.reviewDate rv.reviewer V.AnnotationType.review rv.comment (reviewKey c rv) ++
+  { triples := retreat (annotationIri c (reviewKey c rv)) retreatedReview rv.write }
 
 def externalRefs (loc : Loc) (p : String) (refs : List ExternalRef) : Emit :=
   let owner : Term := .iri p

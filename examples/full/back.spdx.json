@@ -18,6 +18,10 @@
      "annotationType": "OTHER",
      "annotationDate": "2026-02-03T00:00:00Z"}],
    "SPDXID": "SPDXRef-Snip"}],
+ "revieweds":
+ [{"reviewer": "Person: MARK-doc-reviewer",
+   "reviewDate": "2026-03-02T00:00:00Z",
+   "comment": "MARK-doc-review"}],
  "relationships":
  [{"spdxElementId": "SPDXRef-DOCUMENT",
    "relationshipType": "DESCRIBES",
@@ -137,9 +141,5 @@
  [{"comment": "MARK-doc-annotation",
    "annotator": "Person: MARK-doc-annotator (annotator@example.org)",
    "annotationType": "REVIEW",
-   "annotationDate": "2026-03-01T00:00:00Z"},
-  {"comment": "MARK-doc-review",
-   "annotator": "Person: MARK-doc-reviewer",
-   "annotationType": "REVIEW",
-   "annotationDate": "2026-03-02T00:00:00Z"}],
+   "annotationDate": "2026-03-01T00:00:00Z"}],
  "SPDXID": "SPDXRef-DOCUMENT"}

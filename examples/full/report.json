@@ -201,6 +201,18 @@
       ]
     },
     {
+      "node": "_:extension-3c7c300079cbac7b",
+      "type": [
+        "extension_CdxPropertiesExtension"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "revieweds"
+        }
+      ]
+    },
+    {
       "node": "_:extension-ad32cf601c5a8729",
       "type": [
         "extension_CdxPropertiesExtension"
@@ -320,6 +332,18 @@
           "relatedSpdxElement": "DocumentRef-other:SPDXRef-Recipe",
           "relationshipType": "GENERATED_FROM",
           "spdxElementId": "SPDXRef-File"
+        }
+      ]
+    },
+    {
+      "node": "_:extprop-7627ee343728b2d3",
+      "type": [
+        "extension_CdxPropertyEntry"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "revieweds"
         }
       ]
     },

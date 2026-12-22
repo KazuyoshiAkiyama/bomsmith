@@ -130,6 +130,16 @@
         ],
         "specVersion": "3.0.1"
       },
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": {
+            "type": "extension_CdxPropertyEntry",
+            "extension_cdxPropName": "bomsmith:spdx2:reviewed",
+            "extension_cdxPropValue": "{\"comment\":\"MARK-doc-review\",\"reviewDate\":\"2026-03-02T00:00:00Z\",\"reviewer\":\"Person: MARK-doc-reviewer\"}"
+          }
+        }
+      ],
       "statement": "MARK-doc-review",
       "subject": "https://example.org/spdx/full#SPDXRef-DOCUMENT"
     },

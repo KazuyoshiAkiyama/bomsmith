@@ -1150,6 +1150,7 @@ class ReviewThatTheInputHoldsTwice(Same):
         dropped = copy.deepcopy(e)
         dropped["annotations"] = [x for x in e.get("annotations", [])
                                   if not (x["annotationType"] == "REVIEW" and x["annotator"] == "Person: A")]
+        dropped["revieweds"] = [x for x in e.get("revieweds", []) if x.get("reviewer") != "Person: A"]
         return d, e, dropped, reports
 
     def test_a_dropped_review_beside_an_equal_annotation_is_reported(self):
@@ -1472,6 +1473,138 @@ class RetreatedRelationship(unittest.TestCase):
             with self.subTest(name):
                 self.restored(self.plain(*relationships), name)
                 self.assertNotIn("extension", (WORK / f"{name}.spdx3.json").read_text())
+
+
+class RetreatedReview(unittest.TestCase):
+    review = {"reviewer": "Person: Rev One", "reviewDate": "2026-02-01T00:00:00Z", "comment": "a review"}
+    same_annotation = {"annotationDate": "2026-02-01T00:00:00Z", "annotationType": "REVIEW",
+                       "annotator": "Person: Rev One", "comment": "a review"}
+    other_annotation = {"annotationDate": "2026-02-02T00:00:00Z", "annotationType": "REVIEW",
+                        "annotator": "Person: Ann Two", "comment": "an annotation of type review"}
+
+    def document(self, revieweds, annotations=()):
+        d = doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"], revieweds=list(revieweds))
+        if annotations:
+            d["annotations"] = list(annotations)
+        return d
+
+    def convert_back(self, d, name, edit=lambda graph: None):
+        real_reports(d, name)
+        data = json.loads((WORK / f"{name}.spdx3.json").read_text())
+        edit(data["@graph"])
+        spdx3 = WORK / f"{name}.edited.spdx3.json"
+        spdx3.write_text(json.dumps(data))
+        out, report = WORK / f"{name}.edited.spdx.json", WORK / f"{name}.edited.report.json"
+        context = ROOT / "spec-sources" / "spdx-context.jsonld"
+        subprocess.run([ORACLE, "convert", "spdx3", context, spdx3, out, report], check=True, capture_output=True)
+        return json.loads(out.read_text()), json.loads(report.read_text())["losses"]
+
+    def restored(self, d, name):
+        back, losses = self.convert_back(d, name)
+        self.assertCountEqual(back.get("revieweds", []), d.get("revieweds", []))
+        self.assertCountEqual(back.get("annotations", []), d.get("annotations", []))
+        self.assertEqual(losses, [])
+
+    def test_an_entry_of_revieweds_comes_back(self):
+        self.restored(self.document([self.review]), "reviewed")
+
+    def test_an_entry_with_no_reviewer_or_comment_comes_back(self):
+        self.restored(self.document([{"reviewDate": "2026-02-01T00:00:00Z"}]), "reviewed-bare")
+
+    def test_an_entry_by_a_tool_comes_back(self):
+        self.restored(self.document([dict(self.review, reviewer="Tool: tool-1.0")]), "reviewed-tool")
+
+    def test_entries_with_no_comment_and_an_empty_comment_both_come_back(self):
+        date = {"reviewer": "Person: R", "reviewDate": "2026-03-02T00:00:00Z"}
+        self.restored(self.document([date, dict(date, comment="")]), "reviewed-empty-comment")
+
+    def test_an_entry_beside_another_review_annotation_comes_back(self):
+        self.restored(self.document([self.review], [self.other_annotation]), "reviewed-and-annotation")
+
+    def test_an_entry_and_an_annotation_that_give_one_node_both_come_back(self):
+        self.restored(self.document([self.review], [self.same_annotation]), "reviewed-same-node")
+
+    def edited(self, name, edit):
+        def change(graph):
+            (node,) = [n for n in graph if n.get("type") == "Annotation"]
+            edit(node, graph)
+        back, losses = self.convert_back(self.document([self.review]), name, change)
+        self.assertNotIn("revieweds", back)
+        self.assertEqual([l["pattern"] for l in losses], ["spdx3-to-spdx2/unsupported-property"], losses)
+        self.assertIn("bomsmith:spdx2:reviewed", losses[0]["detail"])
+        (annotation,) = back["annotations"]
+        return annotation
+
+    def test_an_edited_statement_wins_over_the_original_entry(self):
+        annotation = self.edited("reviewed-statement", lambda node, _: node.update(statement="changed"))
+        self.assertEqual(annotation["comment"], "changed")
+
+    def test_an_edited_type_wins_over_the_original_entry(self):
+        annotation = self.edited("reviewed-type", lambda node, _: node.update(annotationType="other"))
+        self.assertEqual(annotation["annotationType"], "OTHER")
+
+    def test_an_edited_date_wins_over_the_original_entry(self):
+        def redate(node, _):
+            node["creationInfo"]["created"] = "2026-03-01T00:00:00Z"
+        annotation = self.edited("reviewed-date", redate)
+        self.assertEqual(annotation["annotationDate"], "2026-03-01T00:00:00Z")
+
+    def test_an_original_entry_with_a_member_added_is_a_loss(self):
+        def add_member(node, _):
+            entry = node["extension"][0]["extension_cdxProperty"]
+            entry["extension_cdxPropValue"] = entry["extension_cdxPropValue"][:-1] + ',"note":"x"}'
+        annotation = self.edited("reviewed-added-member", add_member)
+        self.assertEqual(annotation["comment"], "a review")
+
+    def test_an_edited_creator_wins_over_the_original_entry(self):
+        def recreate(graph):
+            (node,) = [n for n in graph if n.get("type") == "Annotation"]
+            (tool,) = [n["spdxId"] for n in graph if n.get("type") == "SoftwareAgent"]
+            node["creationInfo"]["createdBy"] = [tool]
+        back, losses = self.convert_back(self.document([self.review]), "reviewed-creator", recreate)
+        self.assertNotIn("revieweds", back)
+        (annotation,) = back["annotations"]
+        self.assertNotEqual(annotation["annotator"], "Person: Rev One")
+        kept = [l for l in losses if "bomsmith:spdx2:reviewed" in l["detail"]]
+        self.assertEqual([l["pattern"] for l in kept], ["spdx3-to-spdx2/unsupported-property"], losses)
+        self.assertEqual([l["detail"] for l in losses if l not in kept], ["Person"], losses)
+
+    def test_an_edited_subject_moves_the_annotation_and_declares_the_entry(self):
+        def move(node, _):
+            node["subject"] = f"{NS}#SPDXRef-p1"
+        back, losses = self.convert_back(self.document([self.review]), "reviewed-subject",
+                                         lambda graph: move([n for n in graph if n.get("type") == "Annotation"][0], graph))
+        self.assertNotIn("revieweds", back)
+        self.assertNotIn("annotations", back)
+        (package,) = back["packages"]
+        self.assertEqual([a["comment"] for a in package["annotations"]], ["a review"])
+        self.assertEqual([l["pattern"] for l in losses], ["spdx3-to-spdx2/unsupported-property"], losses)
+        self.assertIn("bomsmith:spdx2:reviewed", losses[0]["detail"])
+
+    def test_an_edited_node_of_an_entry_and_an_annotation_declares_both(self):
+        def change(graph):
+            [n for n in graph if n.get("type") == "Annotation"][0]["statement"] = "changed"
+        back, losses = self.convert_back(self.document([self.review], [self.same_annotation]), "reviewed-same-edited", change)
+        self.assertNotIn("revieweds", back)
+        self.assertEqual([a["comment"] for a in back["annotations"]], ["changed"])
+        self.assertCountEqual([l["detail"].split()[1] for l in losses], ["bomsmith:spdx2:reviewed", "bomsmith:spdx2:annotation"])
+
+    def test_an_entry_of_another_name_is_a_loss_and_the_review_still_comes_back(self):
+        def foreign(graph):
+            node = [n for n in graph if n.get("type") == "Annotation"][0]
+            entry = node["extension"][0]["extension_cdxProperty"]
+            node["extension"][0]["extension_cdxProperty"] = [entry, {"type": "extension_CdxPropertyEntry",
+                                                                    "extension_cdxPropName": "other", "extension_cdxPropValue": "x"}]
+        d = self.document([self.review])
+        back, losses = self.convert_back(d, "reviewed-foreign", foreign)
+        self.assertEqual(back["revieweds"], d["revieweds"])
+        self.assertEqual([l["pattern"] for l in losses], ["spdx3-to-spdx2/unsupported-property"], losses)
+        self.assertIn("other x", losses[0]["detail"])
+
+    def test_an_annotation_with_no_review_is_not_kept(self):
+        d = self.document([], [self.other_annotation])
+        self.restored(d, "annotation-only")
+        self.assertNotIn("extension", (WORK / "annotation-only.spdx3.json").read_text())
 
 
 def fnv(*parts):
