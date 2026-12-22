@@ -128,4 +128,20 @@ theorem Rel2.ofSpdx3_toSpdx3_of_not_loss (a : Rel2) (h : a.lossOnRead = false) :
     Rel2.ofSpdx3 a.toSpdx3 = some a := by
   revert h; cases a <;> decide
 
+def keyword (s : String) : Bool := s == "NONE" || s == "NOASSERTION"
+
+/-- A scope with no row for the type is dropped when the type has a row without one (row G26
+of `docs/ambiguities.md`). -/
+def relRows (type : String) (scope : Option String) : List Rel2 × Bool :=
+  let base := Rel2.all.filter fun r => r != .«PATCH_APPLIED» && r.toSpdx3.type.iri == type
+  let exact := base.filter fun r => (r.toSpdx3.scope.map (·.iri)) == scope
+  if exact.isEmpty && scope.isSome then (base.filter (·.toSpdx3.scope.isNone), true)
+  else (exact, false)
+
+/-- Row G30 of `docs/ambiguities.md`: the row whose `spdxElementId` is not a keyword. -/
+def pickRow (rows : List Rel2) (frm to : String) : Option (Rel2 × String × String) :=
+  ((rows.filter (!·.toSpdx3.swap)) ++ (rows.filter (·.toSpdx3.swap))).findSome? fun r =>
+    let (a, b) := if r.toSpdx3.swap then (to, frm) else (frm, to)
+    if keyword a then none else some (r, a, b)
+
 end Bomsmith.Mapping

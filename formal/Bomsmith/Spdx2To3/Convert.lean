@@ -45,28 +45,42 @@ def Ref.iri? : Ref → Option String
   | .unresolved => none
 
 structure RelNode where
-  rule : Bomsmith.Mapping.RelRule
+  row : Bomsmith.Mapping.Rel2
   a : Ref
   b : Ref
   frm : String
   to : String
   iri : String
 
-def RelNode.of? (c : Ctx) (rule : Bomsmith.Mapping.RelRule) (a b : Ref) : Option RelNode := do
+def RelNode.of? (c : Ctx) (row : Bomsmith.Mapping.Rel2) (a b : Ref) : Option RelNode := do
+  let rule := row.toSpdx3
   let (x, y) := (← a.iri?, ← b.iri?)
   let (frm, to) := if rule.swap then (y, x) else (x, y)
-  return { rule, a, b, frm, to, iri := relationshipIri c frm rule.type rule.scope to }
+  return { row, a, b, frm, to, iri := relationshipIri c frm rule.type rule.scope to }
+
+def RelNode.rule (n : RelNode) : Bomsmith.Mapping.RelRule := n.row.toSpdx3
+
+def RelNode.writesBack (n : RelNode) (r : Relationship) : Bool :=
+  let (f, t) := if n.rule.swap then (r.relatedSpdxElement, r.spdxElementId)
+    else (r.spdxElementId, r.relatedSpdxElement)
+  Bomsmith.Mapping.pickRow (Bomsmith.Mapping.relRows n.rule.type.iri (n.rule.scope.map (·.iri))).1 f t ==
+    some (n.row, r.spdxElementId, r.relatedSpdxElement)
 
 def Ctx.relNode? (c : Ctx) (r : Relationship) : Option RelNode := do
   let (_, t) ← rel2Table.find? (·.1 == r.relationshipType)
-  RelNode.of? c t.toSpdx3 (c.resolve r.spdxElementId) (c.resolve r.relatedSpdxElement)
+  RelNode.of? c t (c.resolve r.spdxElementId) (c.resolve r.relatedSpdxElement)
 
 /-- The relationship nodes that keep their original entries (G49). -/
 def Ctx.findKeptNodes (c : Ctx) : Std.HashSet String :=
-  c.doc.relationships.foldl (init := ∅) fun s r =>
-    match c.relNode? r with
-    | some n => if c.hasSecondName n.a || c.hasSecondName n.b then s.insert n.iri else s
-    | none => s
+  let byNode := c.doc.relationships.foldl (init := (∅ : Std.HashMap String (List (RelNode × Relationship))))
+    fun m r => match c.relNode? r with
+      | some n => m.alter n.iri fun o => some ((n, r) :: o.getD [])
+      | none => m
+  byNode.fold (init := ∅) fun s iri es =>
+    let commented := es.map (·.2.comment.isSome)
+    if es.any (fun (n, r) => c.hasSecondName n.a || c.hasSecondName n.b || !n.writesBack r) ||
+        (commented.contains true && commented.contains false)
+    then s.insert iri else s
 
 def Ctx.ofDoc (d : Doc) : Ctx :=
   let nsBase := base d.documentNamespace
@@ -88,7 +102,7 @@ def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
     let maps := [a, b].map fun x => match x with
       | .external i e => externalMap loc c i e
       | _ => {}
-    match RelNode.of? c rule a b with
+    match RelNode.of? c t a b with
     | none => { losses := unresolved }
     | some n =>
       let (frm, to) := (n.frm, n.to)

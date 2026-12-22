@@ -1183,22 +1183,23 @@ class RelationshipFromSeveralFields(Same):
         location = lambda r: ChangedRelationship.location(self, r)
         return [
             ("described", doc(packages=[pkg()], documentDescribes=[self.p, self.unresolved_member], relationships=[described]),
-             described, doc_field("documentDescribes"), location(described)),
+             [described], doc_field("documentDescribes"), location(described)),
             ("has-files", doc(packages=[pkg(hasFiles=[self.f, self.unresolved_member])], files=self.files,
                               documentDescribes=[self.p], relationships=[contained]),
-             contained, field("package", self.p, "hasFiles"), location(contained)),
+             [contained], field("package", self.p, "hasFiles"), location(contained)),
             ("exchanged", doc(packages=[pkg(), pkg(self.q)], documentDescribes=[self.p], relationships=[depends, dependency]),
-             depends, location(dependency), location(depends)),
+             [depends, dependency], location(dependency), location(depends)),
         ]
 
-    def dropped(self, name, d, r, lossy):
+    def dropped(self, name, d, gone, lossy):
+        r = gone[0]
         source, result, a, b = real_reports(d, "several-fields-" + name)
         e = json.loads(pathlib.Path(result).read_text())
         reports = dict(a=json.loads(pathlib.Path(a).read_text()), b=json.loads(pathlib.Path(b).read_text()))
         if lossy not in [l["location"] for l in reports["a"]["losses"]]:
             reports["a"]["losses"].append(loss_a(lossy, "spdx2-to-spdx3/relationship-type"))
         ends = lambda x: (x["spdxElementId"], x["relationshipType"], x["relatedSpdxElement"])
-        e["relationships"] = [x for x in e.get("relationships", []) if ends(x) != ends(r)]
+        e["relationships"] = [x for x in e.get("relationships", []) if ends(x) not in map(ends, gone)]
         if r["relationshipType"] == "DESCRIBES":
             e["documentDescribes"] = [m for m in e.get("documentDescribes", []) if m != r["relatedSpdxElement"]]
         for package in e.get("packages", []):
@@ -1207,15 +1208,15 @@ class RelationshipFromSeveralFields(Same):
         return e, reports
 
     def test_a_loss_at_one_field_does_not_cover_the_dropped_relationship(self):
-        for name, d, r, lossy, other in self.inputs():
+        for name, d, gone, lossy, other in self.inputs():
             with self.subTest(name):
-                e, reports = self.dropped(name, d, r, lossy)
-                self.assertDiffers(d, e, [ChangedRelationship.location(self, r)], side="input-only", **reports)
+                e, reports = self.dropped(name, d, gone, lossy)
+                self.assertDiffers(d, e, [ChangedRelationship.location(self, gone[0])], side="input-only", **reports)
 
     def test_control_a_loss_at_each_field_covers_the_dropped_relationship(self):
-        for name, d, r, lossy, other in self.inputs():
+        for name, d, gone, lossy, other in self.inputs():
             with self.subTest(name):
-                e, reports = self.dropped(name, d, r, lossy)
+                e, reports = self.dropped(name, d, gone, lossy)
                 reports["a"]["losses"].append(loss_a(other, "spdx2-to-spdx3/relationship-type"))
                 self.assertEqualDocs(d, e, **reports)
 
@@ -1386,6 +1387,30 @@ class RetreatedRelationship(unittest.TestCase):
         d = self.aliased([("DocumentRef-a", self.other)], [rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-a:SPDXRef-One")])
         self.restored(d, "one-name")
         self.assertNotIn("extension", (WORK / "one-name.spdx3.json").read_text())
+
+    def plain(self, *relationships):
+        return self.aliased([], relationships)
+
+    def test_an_inverse_type_comes_back_as_written(self):
+        self.restored(self.plain(rel("SPDXRef-p2", "DEPENDENCY_OF", "SPDXRef-p1")), "inverse-type")
+
+    def test_entries_with_and_without_a_comment_both_come_back(self):
+        self.restored(self.plain(rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2"),
+                                 rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2", comment="why")), "with-and-without-comment")
+
+    def test_patch_applied_comes_back_beside_patch_for(self):
+        self.restored(self.plain(rel("SPDXRef-p2", "PATCH_APPLIED", "SPDXRef-p1"),
+                                 rel("SPDXRef-p2", "PATCH_FOR", "SPDXRef-p1")), "patch-applied")
+
+    def test_entries_that_spdx2_writes_back_are_not_kept(self):
+        for name, relationships in [
+            ("written-back", [rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2", comment="why")]),
+            ("written-back-two-comments", [rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2", comment="one"),
+                                           rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2", comment="two")]),
+        ]:
+            with self.subTest(name):
+                self.restored(self.plain(*relationships), name)
+                self.assertNotIn("extension", (WORK / f"{name}.spdx3.json").read_text())
 
 
 def fnv(*parts):

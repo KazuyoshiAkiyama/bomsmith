@@ -6,6 +6,7 @@ namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Rdf Bomsmith.Model Bomsmith.Stage1 Bomsmith.Spdx2.Json
 open Bomsmith.Spdx2To3 (ctorName localName shortTerm)
+open Bomsmith.Mapping (keyword)
 open Bomsmith.Spdx2To3.Terms
 
 structure DocAcc where

@@ -278,11 +278,11 @@ The design review of E4 found three more cases in E3, each reproduced with `orac
 
 - The IRI of an actor holds 8 hexadecimal digits of the hash. `Person: Contributor 109534` and `Person: Contributor 384830` get one IRI, so the node holds two names. No loss is declared. Resolved on 2026-12-19. The two actors get the suffixes `-1` and `-2` (G2), and the round trip gives both names back.
 - A `licenseInfoInFiles` list that holds both `NOASSERTION` and `NONE` gives two relationships, and neither says which members the list had. No loss is declared.
-- Two relationships that differ only in the comment share one node (G17).
+- Two relationships that differ only in the comment share one node (G17). Resolved on 2026-12-22. The node keeps both entries (G49), and the round trip gives both back.
 
 The generator of check R8 found one more case after it wrote more spellings.
 
-- A `PATCH_APPLIED` relationship with a comment and a `PATCH_FOR` relationship with no comment, at the same two ends, give one `patchedBy` relationship with the comment. The conversion to SPDX 3 declares `relationship-type` at the `PATCH_APPLIED` relationship. Nothing says that the `PATCH_FOR` relationship had no comment. Section 15 of the contract makes the comparison accept the case.
+- A `PATCH_APPLIED` relationship with a comment and a `PATCH_FOR` relationship with no comment, at the same two ends, give one `patchedBy` relationship with the comment. The conversion to SPDX 3 declares `relationship-type` at the `PATCH_APPLIED` relationship. Nothing says that the `PATCH_FOR` relationship had no comment. Section 15 of the contract makes the comparison accept the case. Resolved on 2026-12-22. The node keeps both entries (G49), and the round trip gives both back.
 
 Possible answers.
 
@@ -290,7 +290,7 @@ Possible answers.
 - (b) `norm23` rewrites both documents by the equivalences, and `norm23_losses` is stated on the rewritten documents. The statement changes, which needs the user's approval.
 - (c) E3 keeps the spelling of the input in an extension property, so that the conversion back returns it.
 
-Decision of 2026-12-22. The user chose (c), with a `CdxPropertiesExtension` as the place. It is in use for the relationships of row G49 of `docs/ambiguities.md` only. The other places of this item still wait for it.
+Decision of 2026-12-22. The user chose (c), with a `CdxPropertiesExtension` as the place. It is in use for the relationships of row G49 of `docs/ambiguities.md`: a node whose end has a second name, and a node whose entries the conversion back does not write from the node alone, such as `A DEPENDENCY_OF B`. The other places of this item still wait for it.
 
 State before the decision. The checks R7 and R8 of the E4 contract compare after the rewrite of (b), and say so. The theorems `roundtrip_2_3_2` and `norm23_losses`, and the definitions `norm23` and `KnownValues`, stay unproved and unfilled in `formal/Drafts/Stage1.lean`. Waiting for the user's decision.
 
@@ -310,6 +310,7 @@ Problem. The adversarial review of the E4 implementation wrote SPDX 2.3 document
 | A member of `hasFiles` that names no element | The conversion back declares `unsupported-element` at the relationship. The conversion to SPDX 3 declares nothing. | `docs/conversion-rules.md` section 10 names the unchecked reference as a limit. |
 | A package whose `SPDXID` is `SPDXRef-Actor-Tool-<8 hex>`, the identifier that the conversion to SPDX 3 makes for the creator `Tool: t` | The package and the agent share one IRI. The creators come back as two tools, and the conversion back declares `unsupported-property` for the second name. The conversion to SPDX 3 declares nothing. | The conversion to SPDX 3 makes an IRI that an element of the input already has. Resolved on 2026-12-19. The agent gets the suffix `-1` (G2), and the round trip gives the package and the creator back. |
 | An entry of `externalDocumentRefs` whose `spdxDocument` is the namespace of the document itself, and a relationship to `DocumentRef-self:SPDXRef-p` | The relationship comes back with the end `SPDXRef-p`. No loss in either report. | The conversion to SPDX 3 gives the element of the document and the element behind the reference one IRI. The IRI is correct, because both names mean one element. Resolved on 2026-12-22. The relationship keeps the original entry (G49), and the entry comes back. |
+| A relationship `F CONTAINS S`, where the snippet `S` has `snippetFromFile` `F` | The relationship does not come back. No loss in either report. Found by the adversarial review of 2026-12-22, and reproduced at commit `5bbc707` and with the change of unit A1. | The conversion back reads the node as the relationship that `snippetFromFile` gives, and the conversion to SPDX 3 does not keep the entry. |
 
 The fourth and the last row have one cause, found on 2026-12-22. The conversion to SPDX 3 drops the `DocumentRef-` name of a reference. Three inputs that differ only in the names `DocumentRef-a` and `DocumentRef-b` of the ends give the same SPDX 3 file, byte for byte. A document that holds both the relationship to `DocumentRef-self:SPDXRef-p` and the relationship to `SPDXRef-p` gives the same file as a document that holds only the first. So no change to the conversion back alone can return the input. The suffix of G2 does not apply, because no two elements share an IRI here. The paragraph describes the conversion before G49. A `DocumentRef-` name in `documentDescribes` or in `snippetFromFile` is not kept yet.
 

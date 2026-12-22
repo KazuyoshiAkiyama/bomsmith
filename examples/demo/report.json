@@ -53,6 +53,20 @@
       ]
     },
     {
+      "node": "_:extension-8f41aecf799d962b",
+      "type": [
+        "extension_CdxPropertiesExtension"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-app",
+          "relationshipType": "DEPENDENCY_OF",
+          "spdxElementId": "SPDXRef-lib"
+        }
+      ]
+    },
+    {
       "node": "_:extid-090da1f934c1448c",
       "type": [
         "ExternalIdentifier"
@@ -74,6 +88,20 @@
           "kind": "package",
           "id": "SPDXRef-app",
           "field": "externalRefs"
+        }
+      ]
+    },
+    {
+      "node": "_:extprop-b5e714bf9171ab62",
+      "type": [
+        "extension_CdxPropertyEntry"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-app",
+          "relationshipType": "DEPENDENCY_OF",
+          "spdxElementId": "SPDXRef-lib"
         }
       ]
     },

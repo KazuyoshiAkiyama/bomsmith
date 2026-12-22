@@ -487,6 +487,16 @@
       "type": "Relationship",
       "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-70579427c54a6453",
       "creationInfo": "_:creationinfo",
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": {
+            "type": "extension_CdxPropertyEntry",
+            "extension_cdxPropName": "bomsmith:spdx2:relationship",
+            "extension_cdxPropValue": "{\"relatedSpdxElement\":\"DocumentRef-other:SPDXRef-Recipe\",\"relationshipType\":\"GENERATED_FROM\",\"spdxElementId\":\"SPDXRef-File\"}"
+          }
+        }
+      ],
       "from": "https://example.org/spdx/other#SPDXRef-Recipe",
       "relationshipType": "generates",
       "to": [
@@ -558,6 +568,16 @@
       "type": "Relationship",
       "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-e8e9ba35f9591781",
       "creationInfo": "_:creationinfo",
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": {
+            "type": "extension_CdxPropertyEntry",
+            "extension_cdxPropName": "bomsmith:spdx2:relationship",
+            "extension_cdxPropValue": "{\"relatedSpdxElement\":\"DocumentRef-other:SPDXRef-Recipe\",\"relationshipType\":\"GENERATED_FROM\",\"spdxElementId\":\"SPDXRef-Pkg\"}"
+          }
+        }
+      ],
       "from": "https://example.org/spdx/other#SPDXRef-Recipe",
       "relationshipType": "generates",
       "to": [

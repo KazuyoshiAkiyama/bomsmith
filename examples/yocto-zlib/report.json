@@ -31,6 +31,20 @@
       ]
     },
     {
+      "node": "_:extension-aee93a54c68dac74",
+      "type": [
+        "extension_CdxPropertiesExtension"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "DocumentRef-recipe-zlib:SPDXRef-Recipe-zlib",
+          "relationshipType": "GENERATED_FROM",
+          "spdxElementId": "SPDXRef-Package-zlib"
+        }
+      ]
+    },
+    {
       "node": "_:extmap-16bafca21cdf2773",
       "type": [
         "ExternalMap"
@@ -46,6 +60,20 @@
       "node": "_:extmap-eabca88840669bd2",
       "type": [
         "ExternalMap"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "DocumentRef-recipe-zlib:SPDXRef-Recipe-zlib",
+          "relationshipType": "GENERATED_FROM",
+          "spdxElementId": "SPDXRef-Package-zlib"
+        }
+      ]
+    },
+    {
+      "node": "_:extprop-bd2d46c93d6f2dc9",
+      "type": [
+        "extension_CdxPropertyEntry"
       ],
       "from": [
         {

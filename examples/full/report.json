@@ -178,6 +178,34 @@
       ]
     },
     {
+      "node": "_:extension-20382f6b3cd5386f",
+      "type": [
+        "extension_CdxPropertiesExtension"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "DocumentRef-other:SPDXRef-Recipe",
+          "relationshipType": "GENERATED_FROM",
+          "spdxElementId": "SPDXRef-Pkg"
+        }
+      ]
+    },
+    {
+      "node": "_:extension-ad32cf601c5a8729",
+      "type": [
+        "extension_CdxPropertiesExtension"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "DocumentRef-other:SPDXRef-Recipe",
+          "relationshipType": "GENERATED_FROM",
+          "spdxElementId": "SPDXRef-File"
+        }
+      ]
+    },
+    {
       "node": "_:extid-1489d5fb708e5848",
       "type": [
         "ExternalIdentifier"
@@ -269,6 +297,34 @@
           "relatedSpdxElement": "DocumentRef-other:SPDXRef-Recipe",
           "relationshipType": "GENERATED_FROM",
           "spdxElementId": "SPDXRef-File"
+        }
+      ]
+    },
+    {
+      "node": "_:extprop-100c362fa4f71e94",
+      "type": [
+        "extension_CdxPropertyEntry"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "DocumentRef-other:SPDXRef-Recipe",
+          "relationshipType": "GENERATED_FROM",
+          "spdxElementId": "SPDXRef-File"
+        }
+      ]
+    },
+    {
+      "node": "_:extprop-c39c86b1527d9fa0",
+      "type": [
+        "extension_CdxPropertyEntry"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "DocumentRef-other:SPDXRef-Recipe",
+          "relationshipType": "GENERATED_FROM",
+          "spdxElementId": "SPDXRef-Pkg"
         }
       ]
     },

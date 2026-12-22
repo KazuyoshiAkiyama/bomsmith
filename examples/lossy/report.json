@@ -347,6 +347,20 @@
       ]
     },
     {
+      "node": "_:extension-153958df91a3dec4",
+      "type": [
+        "extension_CdxPropertiesExtension"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-P2",
+          "relationshipType": "PATCH_APPLIED",
+          "spdxElementId": "SPDXRef-P1"
+        }
+      ]
+    },
+    {
       "node": "_:extmap-20226ca6fd4f7ccd",
       "type": [
         "ExternalMap"
@@ -369,6 +383,20 @@
           "relatedSpdxElement": "DocumentRef-ext:SPDXRef-Z",
           "relationshipType": "DEPENDS_ON",
           "spdxElementId": "SPDXRef-P2"
+        }
+      ]
+    },
+    {
+      "node": "_:extprop-738d58afe80b93bb",
+      "type": [
+        "extension_CdxPropertyEntry"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-P2",
+          "relationshipType": "PATCH_APPLIED",
+          "spdxElementId": "SPDXRef-P1"
         }
       ]
     },

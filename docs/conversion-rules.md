@@ -378,11 +378,14 @@ The key `*` stands for one entry of `relationships`.
 
 ### Original entries
 
-SPDX 3 has one IRI for an element, so an IRI does not say which of two names an entry used. An end has a second name when two or more of the bases of section 1 (the base of the document and the base of each `externalDocumentRefs` entry) equal the base of that end. The conversion then keeps the entry in the relationship node. A base that is only the start of another base gives no second name.
+The conversion keeps the entries of `relationships` that give a relationship node when the conversion back cannot write those entries from the node alone. That is the case in two ways.
+
+- An end has a second name. SPDX 3 has one IRI for an element, so an IRI does not say which of two names an entry used. An end has a second name when two or more of the bases of section 1 (the base of the document and the base of each `externalDocumentRefs` entry) equal the base of that end. A base that is only the start of another base gives no second name.
+- The entries that give the node are not the entries that section 11 writes for it. Section 11 chooses one row of the relationship table and one order of the ends, and writes one entry for each comment of the node, or one entry with no comment. So an entry with another row or order, such as `CONTAINED_BY`, `DEPENDENCY_OF`, or `PATCH_APPLIED`, is kept. Entries with a comment and entries with none that give one node are kept too.
 
 - The relationship has an `extension`, a `CdxPropertiesExtension` of the Extension profile.
 - Each entry of `relationships` that gives the node is one `CdxPropertyEntry` in its `cdxProperty`. The `cdxPropName` is `bomsmith:spdx2:relationship`. The `cdxPropValue` is the compact JSON text of the whole entry.
-- The report declares nothing, because the conversion back can return the entry. Section 11 states when it does.
+- Keeping an entry adds no loss to the report, because the conversion back can return the entry. Section 11 states when it does. A loss that the rules above declare for the entry stays, such as `relationship-type` for `PATCH_APPLIED`.
 
 ### Fields and annotations
 
@@ -912,7 +915,7 @@ A field of its owner takes three kinds of relationship node. A `hasConcludedLice
 Each other `Relationship` and `LifecycleScopedRelationship` is written as SPDX 2.3 relationships, one for each `to` and each `comment`.
 
 - The table "Relationship types" gives the SPDX 2.3 type for each SPDX 3 type and lifecycle scope. `spdxElementId` is `from` and `relatedSpdxElement` is `to`. When the Swap column is `true`, the two ends change places.
-- When two rows give one SPDX 3 type and scope, the table holds the row that keeps `from` as `spdxElementId`. The row that exchanges the ends is used when the other row would put `NONE` or `NOASSERTION` in `spdxElementId` (row G30 of `docs/ambiguities.md`). For example, `A dependsOn B` gives `A DEPENDS_ON B`, and `NoAssertionElement dependsOn B` gives `B DEPENDENCY_OF NOASSERTION`. `PATCH_APPLIED` is never written.
+- When two rows give one SPDX 3 type and scope, the table holds the row that keeps `from` as `spdxElementId`. The row that exchanges the ends is used when the other row would put `NONE` or `NOASSERTION` in `spdxElementId` (row G30 of `docs/ambiguities.md`). For example, `A dependsOn B` gives `A DEPENDS_ON B`, and `NoAssertionElement dependsOn B` gives `B DEPENDENCY_OF NOASSERTION`. These rules never write `PATCH_APPLIED`. A kept entry (subsection "Original entries" below) can.
 - A type and scope with no row is `relationship-type`, with the detail `<type>` or `<type> <scope>`, and nothing is written. The same holds when every row of the type would put `NONE` or `NOASSERTION` in `spdxElementId`.
 - When the type has a row without a scope and no row with the scope of the relationship, the row without a scope is written. The scope is `unsupported-property`, with the detail `scope <IRI>` (row G26 of `docs/ambiguities.md`).
 - An end is written as `SPDXRef-DOCUMENT` for the document node and its root Sbom, as the `SPDXID` of an element written here, as `NONE` for `NoneElement`, as `NOASSERTION` for `NoAssertionElement`, and as `DocumentRef-d:SPDXRef-x` for an element of another document.

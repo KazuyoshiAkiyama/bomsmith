@@ -16,7 +16,7 @@
    "relationshipType": "DESCRIBES",
    "relatedSpdxElement": "SPDXRef-P1"},
   {"spdxElementId": "SPDXRef-P1",
-   "relationshipType": "PATCH_FOR",
+   "relationshipType": "PATCH_APPLIED",
    "relatedSpdxElement": "SPDXRef-P2"},
   {"spdxElementId": "SPDXRef-P2",
    "relationshipType": "DEPENDS_ON",
