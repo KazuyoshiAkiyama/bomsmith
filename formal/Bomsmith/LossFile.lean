@@ -32,18 +32,22 @@ structure Entry where
 
 def Entry.location (e : Entry) : String := e.elementId ++ "\x1f" ++ e.field
 
-def Entry.key (e : Entry) : String :=
-  "\x1f".intercalate [e.kind, e.action.name, e.originalJson.getD "", e.convertedJson.getD "",
-    toString e.restorable, e.detail]
-
-def dedupSorted : List Entry → List Entry
-  | x :: y :: rest => if x == y then dedupSorted (y :: rest) else x :: dedupSorted (y :: rest)
-  | l => l
-
 def order (es : List Entry) : List Entry :=
   let locations := (es.map (·.location)).eraseDups
-  locations.flatMap fun loc =>
-    dedupSorted ((es.filter (·.location == loc)).mergeSort fun a b => a.key ≤ b.key)
+  locations.flatMap fun loc => (es.filter (·.location == loc)).mergeSort fun a b => a.kind ≤ b.kind
+
+def nodeId (n : Json) : Option Json := (n.getObjVal? "spdxId").toOption <|> (n.getObjVal? "@id").toOption
+
+def asWritten (graph : Array Json) (fragment : Json) : Json :=
+  match fragment with
+  | .arr ns => .arr (ns.map fun n =>
+    match nodeId n, n.getObj? with
+    | some id, .ok kvs =>
+      match graph.find? (nodeId · == some id) with
+      | some w => Json.mkObj (kvs.toList.map fun (k, v) => (k, (w.getObjVal? k).toOption.getD v))
+      | none => n
+    | _, _ => n)
+  | j => j
 
 def counted (es : List Entry) : List Entry := es.filter (·.action != .defaulted)
 

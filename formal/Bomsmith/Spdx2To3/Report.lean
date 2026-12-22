@@ -159,7 +159,8 @@ def Report.toJson (r : Report) : Json :=
 
 def mergedKinds : List LossKind := [.relationshipSource, .licenseInfoJoined]
 
-def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple → String) :
+def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple → String)
+    (inputLine : Nat → Option String) :
     List LossFile.Entry :=
   let c := Ctx.ofDoc d
   let results : List (Item × List Triple) := (items d).map fun i => (i, (ruleWith c i).triples)
@@ -167,7 +168,7 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
     let k := LossKind.all.find? (·.pattern == l.pattern)
     let base : LossFile.Entry :=
       { kind := (k.map (·.name)).getD l.pattern, action := .dropped, elementId := d.documentNamespace,
-        field := "", restorable := false, detail := (k.map (·.meaning)).getD "" }
+        field := "", originalJson := some "null", restorable := false, detail := (k.map (·.meaning)).getD "" }
     match l.loc with
     | .loc loc =>
       let found := results.find? (·.1.loc == loc)
@@ -182,9 +183,10 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
         | _ => ((locSite c loc).iri, (locParts loc).2.2)
       let original := (found.map fun (p : Item × List Triple) => (toLean p.1.value).compress).getD "null"
       { base with action := action, elementId := elementId, field := field, convertedJson := converted,
-                  restorable := true, originalJson := some original }
+                  restorable := action == .dropped || converted.isSome, originalJson := some original }
     | .inputPath path => { base with field := path, originalJson := some l.detail, restorable := true }
-    | .inputLine n => { base with field := s!"line {n}", originalJson := some (Lean.Json.str l.detail).compress }
+    | .inputLine n =>
+      { base with field := s!"line {n}", originalJson := some (Lean.Json.str ((inputLine n).getD l.detail)).compress }
     | .input | .structural => base
 
 end Bomsmith.Spdx2To3

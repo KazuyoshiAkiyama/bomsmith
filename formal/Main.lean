@@ -396,8 +396,10 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
     let ctx ← IO.ofExcept
       (Lean.Json.parse (← IO.FS.readFile ctxPath) >>= Bomsmith.Spdx3.JsonLd.loadContext)
     let graph := (toSpdx3 d).graph
-    let text := Bomsmith.Spdx3.JsonLd.render Bomsmith.Spdx3.JsonLd.keyOrder
-      (Bomsmith.Spdx3.JsonLd.write ctx graph) ++ "\n"
+    let doc3 := Bomsmith.Spdx3.JsonLd.write ctx graph
+    let text := Bomsmith.Spdx3.JsonLd.render Bomsmith.Spdx3.JsonLd.keyOrder doc3 ++ "\n"
+    let inputLines := ((← IO.FS.readFile inPath).splitOn "\n").toArray
+    let written := ((doc3.getObjValD "@graph").getArr?).toOption.getD #[]
     IO.FS.writeFile outPath text
     let report := Report.build d reader
     IO.FS.writeFile reportPath (Bomsmith.Spdx3.JsonLd.render Report.keyOrder report.toJson ++ "\n")
@@ -407,8 +409,10 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
         target := Bomsmith.LossFile.spdx3JsonLd,
         inputId := d.documentNamespace, inputBytes := ← IO.FS.readBinFile inPath,
         outputId := (Bomsmith.Spdx2To3.Ctx.ofDoc d).docIri, outputBytes := text.toUTF8 }
-      (report.lossEntries d fun ts =>
-        ((Bomsmith.Spdx3.JsonLd.write ctx ts).getObjValD "@graph").compress)
+      (report.lossEntries d
+        (fun ts => (Bomsmith.LossFile.asWritten written
+          ((Bomsmith.Spdx3.JsonLd.write ctx ts).getObjValD "@graph")).compress)
+        (fun n => inputLines[n - 1]?))
     if let some f := opts.nt then IO.FS.writeFile f (Bomsmith.Rdf.NTriples.renderSorted graph)
     unless opts.verify do return lossCode
     match readBack ctx graph text with

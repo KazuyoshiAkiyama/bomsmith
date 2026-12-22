@@ -160,6 +160,45 @@ class LossReport(unittest.TestCase):
         [joined] = self.at(losses, "SPDXRef-f", "licenseInfoInFiles")
         self.assertEqual((joined["action"], joined["original"]), ("merged", ["MIT", "Apache-2.0"]))
 
+    def test_converted_nodes_occur_in_the_output(self):
+        def contained(a, b):
+            return all(k in b and (contained(v, b[k]) if isinstance(v, dict) else v == b[k]) for k, v in a.items())
+        for name, source in [("in-lossy", lossy()), ("in-yocto", str(ROOT / "examples" / "yocto-zlib" / "input.spdx.json"))]:
+            run = Run(name, ["--loss-report", "FILE"], source)
+            graph = {n.get("spdxId") or n.get("@id"): n for n in json.loads(run.output.read_text())["@graph"]}
+            converted = [n for x in run.json()["losses"] for n in x.get("converted") or []]
+            with self.subTest(name):
+                self.assertTrue(converted)
+                for n in converted:
+                    self.assertTrue(contained(n, graph[n.get("spdxId") or n.get("@id")]), n)
+
+    def test_a_merged_entry_without_a_written_form_is_not_restorable(self):
+        d = lossless()
+        del d["documentDescribes"]
+        losses = Run("merged-none", ["--loss-report", "FILE"], d).json()["losses"]
+        [describes] = self.at(losses, "SPDXRef-DOCUMENT", "documentDescribes")
+        self.assertEqual((describes["action"], describes["original"], describes["restorable"]), ("merged", None, False))
+        self.assertNotIn("converted", describes)
+
+    def test_entries_at_one_location_keep_the_input_order(self):
+        d = lossless()
+        rel = {"spdxElementId": "SPDXRef-p1", "relatedSpdxElement": "SPDXRef-DOCUMENT"}
+        d["relationships"] += [dict(rel, relationshipType="ZZZ_TYPE"), dict(rel, relationshipType="AAA_TYPE"),
+                               dict(rel, relationshipType="ZZZ_TYPE")]
+        losses = Run("rel-order", ["--loss-report", "FILE"], d).json()["losses"]
+        self.assertEqual([x["original"]["relationshipType"] for x in losses if x["kind"] == "relationship-type"],
+                         ["ZZZ_TYPE", "AAA_TYPE", "ZZZ_TYPE"])
+
+    def test_a_tag_value_line_keeps_the_text_of_the_line(self):
+        source = ROOT / "tests" / "convert" / "lossy.spdx"
+        lines = source.read_text().split("\n")
+        losses = Run("tv-lines", ["--loss-report", "FILE"], str(source), direction="tv").json()["losses"]
+        at_lines = [x for x in losses if x["location"]["field"].startswith("line ")]
+        self.assertTrue(at_lines)
+        for x in at_lines:
+            self.assertEqual(x["original"], lines[int(x["location"]["field"].split()[1]) - 1])
+        self.assertTrue(all("original" in x for x in losses))
+
     def test_losses_follow_the_input_and_sort_by_kind_at_one_location(self):
         losses = Run("order", ["--loss-report", "FILE"], lossy()).json()["losses"]
         packages = [(x["location"]["elementId"], x["location"]["field"], x["kind"]) for x in losses
