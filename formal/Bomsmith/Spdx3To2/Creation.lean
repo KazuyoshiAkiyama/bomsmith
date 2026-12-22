@@ -60,7 +60,7 @@ def creatorsRule (p target : String) : PropRule CiAcc :=
         match (c.agents.get? v).bind (·.string?) with
         | some s => a := { a with creators := { string := s, agent := v, predicate := p } :: a.creators }
         | none =>
-          lose .unsupportedProperty site.owner (c.detail p v)
+          lose .unsupportedProperty site.owner (c.detail p v) (site.top <|> some p)
           a := { a with unwritable := c.detail p v :: a.unwritable }
       return a }
 

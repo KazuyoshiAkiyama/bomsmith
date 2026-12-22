@@ -111,7 +111,8 @@
               "unsupported-property",
               "element-id",
               "external-document-checksum",
-              "invalid-output"
+              "invalid-output",
+              "synthesized"
             ]
           },
           "location": {
@@ -586,6 +587,25 @@
                 "action": {
                   "enum": [
                     "dropped"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "synthesized"
+                }
+              }
+            },
+            "then": {
+              "description": "SPDX 2.3 requires a field that the input does not give, so the conversion writes a value.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "defaulted"
                   ]
                 }
               }

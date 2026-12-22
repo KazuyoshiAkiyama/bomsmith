@@ -116,7 +116,7 @@ def readAnnotation (c : Ctx) (n : Node) : M AnnRead := do
   | some owner, some created, some type, first :: _ =>
     for creator in ci.creators do
       if creator.string == first.string then readAgent c creator.agent
-      else lose .unsupportedProperty n.subject (c.detail creator.predicate creator.agent)
+      else lose .unsupportedProperty n.subject (c.detail creator.predicate creator.agent) (some P.creationInfo)
     if acc.statement.isNone then
       synthesize (c.ownerLoc owner "annotations") ""
         "SPDX 2.3 requires the comment of an annotation, and the annotation has no statement."

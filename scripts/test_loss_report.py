@@ -68,7 +68,7 @@ def subset_violations(value, schema, path="$"):
 class Run:
     def __init__(self, name, args, source=None, direction="json"):
         WORK.mkdir(parents=True, exist_ok=True)
-        if source is not None:
+        if isinstance(source, dict):
             path = WORK / f"{name}.in.json"
             path.write_text(json.dumps(source, indent=1))
             source = str(path)
@@ -194,10 +194,51 @@ class LossReport(unittest.TestCase):
         self.assertTrue(element and all("no createdBy" in x["detail"] or "Detail: " in x["detail"] for x in element))
 
 
+    def back_of(self, name, d):
+        fwd = Run(name + "-fwd", [], d)
+        return Run(name, ["--loss-report", "FILE", "--fail-on-loss"], str(fwd.output), direction="spdx3")
+
+    def test_back_defaulted_values_hold_the_written_value_and_do_not_count(self):
+        r = self.back_of("defaulted", lossless())
+        data, out = r.json(), json.loads(r.output.read_text())
+        defaulted = [x for x in data["losses"] if x["action"] == "defaulted"]
+        self.assertTrue(defaulted)
+        for x in defaulted:
+            loc = x["location"]
+            owner = out if loc["elementId"] == out["SPDXID"] else next(p for p in out["packages"] if p["SPDXID"] == loc["elementId"])
+            self.assertEqual((x["kind"], x["original"], x["converted"]), ("synthesized", None, owner[loc["field"]]))
+        self.assertEqual(data["summary"]["total"], 0)
+        self.assertEqual((r.code, r.stderr), (0, ""))
+
+    def input_nodes(self):
+        return {n.get("spdxId") or n.get("@id"): n for n in json.loads(pathlib.Path(LOSSY3).read_text())["@graph"]}
+
+    def test_back_property_loss_keeps_the_property_of_the_input_node(self):
+        nodes = self.input_nodes()
+        losses = Run("back-prop", ["--loss-report", "FILE"], direction="spdx3").json()["losses"]
+        props = [x for x in losses if x["kind"] == "unsupported-property" and "original" in x]
+        self.assertTrue(props)
+        for x in props:
+            owner = next(n for n in x["original"] if x["location"]["field"] in n)
+            value = owner[x["location"]["field"]]
+            if isinstance(value, str):
+                self.assertEqual(value, nodes[owner["spdxId"]][x["location"]["field"]])
+            self.assertTrue(x["restorable"])
+
+    def test_back_dropped_element_keeps_the_whole_node(self):
+        nodes = self.input_nodes()
+        losses = Run("back-node", ["--loss-report", "FILE"], direction="spdx3").json()["losses"]
+        dropped = [x for x in losses if x["kind"] == "unsupported-element" and "original" in x]
+        self.assertTrue(dropped)
+        for x in dropped:
+            node = next(n for n in x["original"] if n.get("spdxId") == x["location"]["elementId"])
+            self.assertEqual(set(node), set(nodes[x["location"]["elementId"]]))
+
     def test_back_direction_follows_the_nodes_of_the_input(self):
         graph = json.loads(pathlib.Path(LOSSY3).read_text())["@graph"]
         ids = [n.get("spdxId") or n.get("@id") for n in graph]
-        locations = [x["location"]["elementId"] for x in Run("back-order", ["--loss-report", "FILE"], direction="spdx3").json()["losses"]]
+        locations = [x["location"]["elementId"] for x in Run("back-order", ["--loss-report", "FILE"], direction="spdx3").json()["losses"]
+                     if x["action"] != "defaulted"]
         seen = [loc for i, loc in enumerate(locations) if loc in ids and loc not in locations[:i]]
         self.assertGreater(len(seen), 2)
         self.assertEqual(seen, sorted(seen, key=ids.index))

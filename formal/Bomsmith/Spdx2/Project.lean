@@ -132,10 +132,10 @@ def lossPattern : String := "spdx3-to-spdx2/unsupported-element"
 def relOut (c : Ctx) (n : Node) : List Relationship × List Loss :=
   let tos := n.values (coreT "to")
   let lossAll : List Loss :=
-    if tos.length > 1 then [⟨lossPattern, n.subject, s!"relationship to {tos.length} elements"⟩]
-    else tos.map fun t => ⟨lossPattern, n.subject, s!"relationship to {t.text}"⟩
+    if tos.length > 1 then [⟨lossPattern, n.subject, s!"relationship to {tos.length} elements", none⟩]
+    else tos.map fun t => ⟨lossPattern, n.subject, s!"relationship to {t.text}", none⟩
   match (n.values (coreT "from")).head? with
-  | none => ([], [⟨lossPattern, n.subject, "relationship without from"⟩])
+  | none => ([], [⟨lossPattern, n.subject, "relationship without from", none⟩])
   | some f =>
     match c.ref? f with
     | some rf =>
@@ -145,7 +145,7 @@ def relOut (c : Ctx) (n : Node) : List Relationship × List Loss :=
             { spdxElementId := rf, relationshipType := relType n, relatedSpdxElement := rt,
               source := n.subject, target := t },
          (tos.filter fun t => (c.ref? t).isNone).map fun t =>
-            ⟨lossPattern, n.subject, s!"relationship to {t.text}"⟩)
+            ⟨lossPattern, n.subject, s!"relationship to {t.text}", none⟩)
     | none => ([], lossAll)
 
 def isRel (n : Node) : Bool := n.cls? = some .Relationship || n.cls? = some .LifecycleScopedRelationship

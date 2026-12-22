@@ -241,7 +241,7 @@ def readLicenseRelationship (c : Ctx) (n : Node) : M (List LicCand) := do
   for t in n.sorted P.to do
     match (c.lic t).str with
     | some s => out := { str := s, rel := n.subject, to := t } :: out
-    | none => lose .unsupportedProperty n.subject ("to " ++ c.unit t)
+    | none => lose .unsupportedProperty n.subject ("to " ++ c.unit t) (some P.to)
   let _ ← readNode foldedRules c (Site.of n) n ()
   return out
 
@@ -252,7 +252,7 @@ def chooseOne (c : Ctx) (cands : List LicCand) : M (Option String) := do
   | [] => return none
   | x :: rest =>
     readLicense c x.to
-    for y in rest do lose .unsupportedProperty y.rel ("to " ++ c.unit y.to)
+    for y in rest do lose .unsupportedProperty y.rel ("to " ++ c.unit y.to) (some P.to)
     return some x.str
 
 def chooseAll (c : Ctx) (cands : List LicCand) : M (List String) := do

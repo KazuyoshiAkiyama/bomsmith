@@ -78,6 +78,7 @@ structure Loss where
   pattern : String
   subject : Rdf.Term
   detail : String
+  property : Option String := none
   deriving Repr, Inhabited
 
 structure Output where

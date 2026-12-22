@@ -151,7 +151,7 @@ def refEntries {α : Type} (add : α → ExternalRef → α) (p cls : String) (r
                                comment }
               else
                 lose .unsupportedProperty site.owner
-                  (site.path ++ shortTerm p ++ " " ++ localName iri ++ " " ++ x)
+                  (site.path ++ shortTerm p ++ " " ++ localName iri ++ " " ++ x) (site.top <|> some p)
             if r.values.isEmpty then propLoss c site p v
       return a }
 

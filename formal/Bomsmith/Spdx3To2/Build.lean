@@ -60,7 +60,7 @@ def blankSites (c : Ctx) : Std.HashMap Term Site :=
         | .bnode _ =>
           if p == rdfType || known.contains o then m
           else
-            let cand : Site := { owner := s.owner, path := s.path ++ shortTerm p ++ "/" }
+            let cand : Site := { owner := s.owner, path := s.path ++ shortTerm p ++ "/", top := s.top <|> some p }
             if (m.get? o).all (better cand ·) then m.insert o cand else m
         | _ => m
   let rec go : Nat → Std.HashMap Term Site → List (Node × Site) → Std.HashMap Term Site
@@ -89,7 +89,7 @@ def relocate (sites : Std.HashMap Term Site) (docAt : Term) (l : Spdx2.Loss) : S
   match l.subject with
   | .bnode _ =>
     match sites.get? l.subject with
-    | some s => { l with subject := s.owner, detail := s.path ++ l.detail }
+    | some s => { l with subject := s.owner, detail := s.path ++ l.detail, property := s.top <|> l.property }
     | none => { l with subject := docAt }
   | _ => l
 
@@ -106,7 +106,7 @@ def licenseListVersionOf (c : Ctx) : M (Option String) := do
   | some (_, chosen) =>
     for (t, v) in found do
       unless unpatchVersion v == unpatchVersion chosen do
-        lose .unsupportedProperty t ("simplelicensing_licenseListVersion " ++ v)
+        lose .unsupportedProperty t ("simplelicensing_licenseListVersion " ++ v) (some P.licenseListVersion)
     return some (unpatchVersion chosen)
 
 def Ctx.lastSegment (c : Ctx) : String :=

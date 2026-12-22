@@ -1,6 +1,6 @@
 import Bomsmith.LossFile
 import Bomsmith.Spdx2To3.Report
-import Bomsmith.Spdx3To2.Losses
+import Bomsmith.Spdx3To2.Report
 
 /-!
 The JSON Schema (draft 2020-12, https://json-schema.org/draft/2020-12/schema) of the loss
@@ -37,7 +37,9 @@ def mergeByName (all : List KindRow) : List KindRow :=
     { name := n, actions := (rs.flatMap (·.actions)).eraseDups,
       meaning := " ".intercalate (rs.map (·.meaning)) }
 
-def rows : List KindRow := mergeByName (forwardRows ++ backRows)
+def rows : List KindRow :=
+  mergeByName (forwardRows ++ backRows ++
+    [{ name := Spdx3To2.synthesizedKind, actions := [.defaulted], meaning := Spdx3To2.synthesizedMeaning }])
 
 def kindRule (r : KindRow) : Json :=
   obj [("if", obj [("properties", obj [("kind", obj [("const", str r.name)])])]),

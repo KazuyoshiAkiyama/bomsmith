@@ -25,8 +25,9 @@ structure St where
 
 abbrev M := StateM St
 
-def lose (k : LossKind) (subject : Term) (detail : String) : M Unit :=
-  modify fun s => { s with losses := s.losses.push (k.at subject detail) }
+def lose (k : LossKind) (subject : Term) (detail : String) (property : Option String := none) :
+    M Unit :=
+  modify fun s => { s with losses := s.losses.push { k.at subject detail with property } }
 
 def loseNode (subject : Term) (detail : String) : M Unit := do
   lose .unsupportedElement subject detail
@@ -45,12 +46,13 @@ the detail (`docs/conversion-rules.md` section 11, "The report"). -/
 structure Site where
   owner : Term
   path : String := ""
+  top : Option String := none
 
 def Site.of (n : Node) : Site := { owner := n.subject }
 
 def Site.under (s : Site) (p : String) (t : Term) : Site :=
   match t with
-  | .bnode _ => { owner := s.owner, path := s.path ++ shortTerm p ++ "/" }
+  | .bnode _ => { owner := s.owner, path := s.path ++ shortTerm p ++ "/", top := s.top <|> some p }
   | _ => { owner := t }
 
 /-- A value inside the unit text of a blank node: a blank node is its types, never its label. -/
@@ -96,7 +98,7 @@ def Ctx.unit (c : Ctx) (t : Term) : String :=
 def Ctx.detail (c : Ctx) (p : String) (o : Term) : String := shortTerm p ++ " " ++ c.unit o
 
 def propLoss (c : Ctx) (site : Site) (p : String) (o : Term) : M Unit :=
-  lose .unsupportedProperty site.owner (site.path ++ c.detail p o)
+  lose .unsupportedProperty site.owner (site.path ++ c.detail p o) (site.top <|> some p)
 
 structure PropRule (α : Type) where
   predicate : String

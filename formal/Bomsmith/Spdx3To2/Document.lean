@@ -56,6 +56,7 @@ def namespaceMapRule : PropRule DocAcc :=
           else if let (some p, some ns) := (n.lit? P.prefix, n.lit? P.namespace) then
             unless c.exts.any fun e => withoutHash e.base == withoutHash ns && e.names.contains p do
               lose .unsupportedProperty site.owner (site.path ++ shortTerm P.namespaceMap ++ " " ++ p ++ " " ++ ns)
+                (site.top <|> some P.namespaceMap)
       return a }
 
 /-- The hash of an `ExternalMap` that is the checksum of its reference is consumed; any other

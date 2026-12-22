@@ -47,8 +47,10 @@ def parseResult (doc : Doc) (j : Json) : Except String Result := do
   let mut losses := []
   for l in ← entries j "losses" do
     let loc ← l.getObjVal? "location"
-    losses := losses ++ [Spdx2.Loss.mk (← l.getObjValAs? String "pattern")
-      (parseNode (← loc.getObjValAs? String "id")) (← l.getObjValAs? String "detail")]
+    let pattern ← l.getObjValAs? String "pattern"
+    let id ← loc.getObjValAs? String "id"
+    let detail ← l.getObjValAs? String "detail"
+    losses := losses ++ [{ pattern, subject := parseNode id, detail }]
   let mut synthesized := []
   for s in ← entries j "synthesized" do
     match ← parseLoc (← s.getObjVal? "location") with

@@ -46,15 +46,77 @@ def reportKeyOrder : List String :=
 def Result.reportText (r : Result) : String :=
   Spdx3.JsonLd.render reportKeyOrder r.reportJson ++ "\n"
 
-def Result.lossEntries (r : Result) (inputTriples : List Triple) : List LossFile.Entry :=
+def reach (byKey : Std.HashMap Term Node) : Nat → List Term → List Term → List Triple
+  | 0, _, _ | _, [], _ => []
+  | n + 1, t :: rest, seen =>
+    if seen.contains t then reach byKey n rest seen
+    else
+      let ts := ((byKey.get? t).map fun nd => nd.props.map fun (p, o) => Triple.mk t p o).getD []
+      ts ++ reach byKey n (rest ++ ts.filterMap fun x => match x.object with
+        | .bnode _ => some x.object
+        | _ => none) (t :: seen)
+
+def member? (v : Bomsmith.Json.JV) (k : String) : Option Bomsmith.Json.JV :=
+  match v with
+  | .obj kvs => kvs.lookup k
+  | _ => none
+
+def names (id : String) (v : Bomsmith.Json.JV) : Bool :=
+  ["SPDXID", "licenseId"].any fun k => match member? v k with
+    | some (.str s) => s == id
+    | _ => false
+
+def writtenField (d : Spdx2.Json.Doc) (id key : String) : Option Bomsmith.Json.JV :=
+  let j := d.write
+  let owner := if id == d.spdxId then some j else
+    ["packages", "files", "snippets", "hasExtractedLicensingInfos"].findSome? fun arr =>
+      match member? j arr with
+      | some (.arr xs) => xs.find? (names id)
+      | _ => none
+  owner.bind fun o => (key.splitOn "/").foldlM member? o
+
+def synthesizedKind : String := "synthesized"
+def synthesizedMeaning : String :=
+  "SPDX 2.3 requires a field that the input does not give, so the conversion writes a value."
+
+def Result.lossEntries (r : Result) (m : Nodes) (inputTriples : List Triple)
+    (renderOriginal : List Triple → String) : List LossFile.Entry :=
+  let c := Ctx.ofNodes m
+  let fuel := inputTriples.length + 1
+  let ownTriples (t : Term) (only : Option String) : List Triple :=
+    let ts := ((c.byKey.get? t).map fun nd =>
+      (nd.props.filter fun (p, _) => only.all (· == p)).map fun (p, o) => Triple.mk t p o).getD []
+    ts ++ reach c.byKey fuel (ts.filterMap fun x => match x.object with
+      | .bnode _ => some x.object
+      | _ => none) [t]
+  let render (ts : List Triple) : Option String := if ts.isEmpty then none else some (renderOriginal ts)
+  let outId (t : Term) : Option String := if t == c.docLocation then some r.doc.spdxId else c.ids.get? t
   let first : Std.HashMap Term Nat := inputTriples.zipIdx.foldl (init := {}) fun m (t, i) =>
     if m.contains t.subject then m else m.insert t.subject i
   let pos (l : Spdx2.Loss) := first.getD l.subject inputTriples.length
-  (r.losses.mergeSort fun a b => pos a ≤ pos b).map fun l =>
+  let losses := (r.losses.mergeSort fun a b => pos a ≤ pos b).map fun l =>
     let k := LossKind.all.find? (·.pattern == l.pattern)
-    { kind := (k.map (·.name)).getD l.pattern,
-      action := if k == some .elementId then .rewritten else .dropped,
-      elementId := l.subject.key, field := "", restorable := false,
-      detail := (k.map (·.meaning)).getD "" ++ (if l.detail.isEmpty then "" else " Detail: " ++ l.detail ++ ".") }
+    let original : Option String := match k with
+      | some .unsupportedElement | some .relationshipType => render (ownTriples l.subject none)
+      | some .unsupportedProperty => l.property.bind fun p => render (ownTriples l.subject (some p))
+      | some .elementId => some (Json.str l.subject.key).compress
+      | _ => none
+    ({ kind := (k.map (·.name)).getD l.pattern,
+       action := if k == some .elementId then .rewritten else .dropped,
+       elementId := (outId l.subject).getD l.subject.key,
+       field := (l.property.map Spdx2To3.shortTerm).getD "",
+       originalJson := original,
+       convertedJson := if k == some .elementId then (outId l.subject).map (Json.str · |>.compress) else none,
+       restorable := original.isSome,
+       detail := (k.map (·.meaning)).getD "" ++
+         (if l.detail.isEmpty then "" else " Detail: " ++ l.detail ++ ".") } : LossFile.Entry)
+  let defaulted := r.synthesized.map fun s =>
+    let (_, id, key) := Stage1.locParts s.loc
+    let id := if id.isEmpty then r.doc.spdxId else id
+    let written := (writtenField r.doc id key).map (Bomsmith.Json.toLean · |>.compress)
+    ({ kind := synthesizedKind, action := .defaulted, elementId := id,
+       field := key, originalJson := some "null", convertedJson := written <|> some (Json.str s.value).compress,
+       restorable := true, detail := synthesizedMeaning ++ " " ++ s.reason } : LossFile.Entry)
+  losses ++ defaulted
 
 end Bomsmith.Spdx3To2

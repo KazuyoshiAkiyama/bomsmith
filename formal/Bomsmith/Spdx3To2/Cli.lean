@@ -95,7 +95,8 @@ def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt3
               t.object == .iri Spdx2To3.Terms.C.spdxDocument).map (·.subject.key)).getD "",
           inputBytes := ← IO.FS.readBinFile inPath,
           outputId := r.doc.documentNamespace, outputBytes := jsonText.toUTF8 }
-        (r.lossEntries graph)
+        (r.lossEntries ((Rdf.decode (Rdf.canon graph)).map relabelBlanks |>.getD { nodes := [] }) graph fun ts =>
+          ((Spdx3.JsonLd.write ctx ts).getObjValD "@graph").compress)
       let tvOk := Spdx2.TagValue.tvOk r.doc
       let tvWritten ← match opts.tv with
         | some f => writeTagValue f tvText tvOk
