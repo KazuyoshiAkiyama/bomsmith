@@ -39,6 +39,41 @@ def ruleFor? (l : Loc) : Option FieldRule :=
   let (kind, _, key) := locParts l
   ((registries.find? (·.1 == kind)).bind fun (_, rs) => rs.find? (·.key == key))
 
+def Ref.iri? : Ref → Option String
+  | .here i => some i
+  | .external i _ => some i
+  | .unresolved => none
+
+structure RelNode where
+  rule : Bomsmith.Mapping.RelRule
+  a : Ref
+  b : Ref
+  frm : String
+  to : String
+  iri : String
+
+def RelNode.of? (c : Ctx) (rule : Bomsmith.Mapping.RelRule) (a b : Ref) : Option RelNode := do
+  let (x, y) := (← a.iri?, ← b.iri?)
+  let (frm, to) := if rule.swap then (y, x) else (x, y)
+  return { rule, a, b, frm, to, iri := relationshipIri c frm rule.type rule.scope to }
+
+def Ctx.relNode? (c : Ctx) (r : Relationship) : Option RelNode := do
+  let (_, t) ← rel2Table.find? (·.1 == r.relationshipType)
+  RelNode.of? c t.toSpdx3 (c.resolve r.spdxElementId) (c.resolve r.relatedSpdxElement)
+
+/-- The relationship nodes that keep their original entries (G49). -/
+def Ctx.findKeptNodes (c : Ctx) : Std.HashSet String :=
+  c.doc.relationships.foldl (init := ∅) fun s r =>
+    match c.relNode? r with
+    | some n => if c.hasSecondName n.a || c.hasSecondName n.b then s.insert n.iri else s
+    | none => s
+
+def Ctx.ofDoc (d : Doc) : Ctx :=
+  let nsBase := base d.documentNamespace
+  let c : Ctx := { doc := d, nsBase, docIri := nsBase ++ d.spdxId, sbomIri := nsBase ++ "sbom",
+                   keptNodes := Thunk.pure ∅ }
+  { c with keptNodes := Thunk.mk fun _ => c.findKeptNodes }
+
 def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
   match (rel2Table.find? (·.1 == r.relationshipType)) with
   | none => LossKind.relationshipType.emit loc r.relationshipType
@@ -50,16 +85,13 @@ def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
       match x with
       | .unresolved => some (LossKind.unresolvedReference.at loc n)
       | _ => none
-    let iriOf : Ref → String
-      | .here i => i
-      | .external i _ => i
-      | .unresolved => ""
     let maps := [a, b].map fun x => match x with
       | .external i e => externalMap loc c i e
       | _ => {}
-    if !unresolved.isEmpty then { losses := unresolved }
-    else
-      let (frm, to) := if rule.swap then (iriOf b, iriOf a) else (iriOf a, iriOf b)
+    match RelNode.of? c rule a b with
+    | none => { losses := unresolved }
+    | some n =>
+      let (frm, to) := (n.frm, n.to)
       let completeness :=
         if r.relatedSpdxElement == "NONE" then some V.RelationshipCompleteness.complete
         else if r.relatedSpdxElement == "NOASSERTION" then some V.RelationshipCompleteness.noAssertion
@@ -68,9 +100,7 @@ def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
       { triples := relationship c frm rule.type rule.scope to completeness r.comment ++
           (if rule.type == V.RelationshipType.describes && frm == c.docIri && to != c.docIri
            then [link (.iri c.sbomIri) P.rootElement to] else []) ++
-          (if c.hasSecondName a || c.hasSecondName b
-           then retreat (relationshipIri c frm rule.type rule.scope to) retreatedRelationship r.write
-           else []) } ++
+          (if c.keptNodes.get.contains n.iri then retreat n.iri retreatedRelationship r.write else []) } ++
       (if r.relationshipType == "PATCH_APPLIED" then LossKind.relationshipType.emit loc "PATCH_APPLIED" else {})
 
 structure RelationshipRow where
@@ -81,8 +111,7 @@ def relationshipRow : RelationshipRow :=
   { target := "Relationship or LifecycleScopedRelationship, by the relationship table",
     losses := [LossKind.relationshipType, LossKind.unresolvedReference] }
 
-def fieldRule (d : Doc) (i : Item) : Emit :=
-  let c := Ctx.ofDoc d
+def fieldRule (c : Ctx) (i : Item) : Emit :=
   match i.loc with
   | .relationship r => relationshipRule c i.loc r
   | l => match ruleFor? l with
@@ -131,16 +160,18 @@ def structural (d : Doc) : List Rdf.Triple :=
   d.hasExtractedLicensingInfos.flatMap (fun l => element c (c.iri l.licenseId) Terms.C.customLicense) ++
   roots.map (link sbom Terms.P.rootElement)
 
+def ruleWith (c : Spdx2To3.Ctx) (i : Item) : Emit :=
+  let e := fieldRule c i
+  if e.triples.isEmpty && e.losses.isEmpty && !noInformation i then
+    { losses := [LossKind.unmappedField.at i.loc (Bomsmith.Json.toLean i.value).compress] }
+  else e
+
 /-- The mapping tables §1–§7 of
 `docs/mapping/spdx2-spdx3.md`, one case per row; the enumerations are
 `Mapping/Relationship.lean` and `Mapping/Enums.lean`. The document is the
 context (a package's `checksums` go to its file when it has a
 `packageFileName`). -/
-def rule (d : Doc) (i : Item) : Emit :=
-  let e := fieldRule d i
-  if e.triples.isEmpty && e.losses.isEmpty && !noInformation i then
-    { losses := [LossKind.unmappedField.at i.loc (Bomsmith.Json.toLean i.value).compress] }
-  else e
+def rule (d : Doc) (i : Item) : Emit := ruleWith (Spdx2To3.Ctx.ofDoc d) i
 
 /-- The fields that say nothing SPDX 3 has to hold: exactly the rows of `noInfoRules`. -/
 def NoInformation (_d : Doc) (i : Item) : Prop := noInformation i = true
@@ -148,8 +179,9 @@ def NoInformation (_d : Doc) (i : Item) : Prop := noInformation i = true
 /-- The conversion: what the rules make of the fields, and the structure.
 Losses are returned, not acted on: annotate/drop/fail is a later layer. -/
 def toSpdx3 (d : Doc) : Out3 :=
-  { graph := structural d ++ (items d).flatMap fun i => (rule d i).triples,
-    losses := (items d).flatMap fun i => (rule d i).losses }
+  let c := Spdx2To3.Ctx.ofDoc d
+  { graph := structural d ++ (items d).flatMap fun i => (ruleWith c i).triples,
+    losses := (items d).flatMap fun i => (ruleWith c i).losses }
 
 end Bomsmith.Stage1
 

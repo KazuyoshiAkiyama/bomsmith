@@ -436,8 +436,9 @@ def fuzz (n seed : Nat) : IO UInt32 := do
   let mut losses := 0
   for k in [0:n] do
     let d ← TvFuzz.doc
+    let c := Bomsmith.Spdx2To3.Ctx.ofDoc d
     for i in items d do
-      let e := Bomsmith.Stage1.rule d i
+      let e := Bomsmith.Stage1.ruleWith c i
       for l in e.losses do
         losses := losses + 1
         let name := shortName l.pattern

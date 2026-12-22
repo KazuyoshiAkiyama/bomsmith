@@ -119,7 +119,8 @@ def synthesizedNodes (d : Doc) (parts : List (ReportLoc × List Triple)) : List 
     { node, types := (types.toArray.qsort (· < ·)).toList, origins := os }
 
 def Report.build (d : Doc) (reader : List ReportLoss) : Report :=
-  let results := (items d).map fun i => (i, rule d i)
+  let c := Ctx.ofDoc d
+  let results := (items d).map fun i => (i, ruleWith c i)
   { losses := results.flatMap (fun (_, e) => e.losses.map fun l =>
       { pattern := l.pattern, loc := .loc l.loc, detail := l.detail }) ++ reader,
     synthesized := synthesizedNodes d

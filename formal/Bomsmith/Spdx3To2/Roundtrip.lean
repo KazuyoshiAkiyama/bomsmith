@@ -302,10 +302,11 @@ holds for a written relationship". -/
 def nodeOrigins (d : Doc) : Std.HashMap String (List Loc) :=
   let add (m : Std.HashMap String (List Loc)) (l : Loc) (ts : List Rdf.Triple) :=
     ts.foldl (fun m t => m.alter t.subject.key fun o => some (l :: o.getD [])) m
+  let c := Spdx2To3.Ctx.ofDoc d
   let members := (relSources d).flatMap fun x => x.standsForMembers.map fun (l, m) =>
-    (Loc.relationship x.rel, (rule d ⟨l, .arr [.str m]⟩).triples)
+    (Loc.relationship x.rel, (ruleWith c ⟨l, .arr [.str m]⟩).triples)
   members.foldl (fun m (l, ts) => add m l ts)
-    ((items d).foldl (fun m i => add m i.loc (rule d i).triples)
+    ((items d).foldl (fun m i => add m i.loc (ruleWith c i).triples)
       (add {} (.document "") (structural d)))
 
 def holdsAt (a : List Loss23) (l : Loc) : Bool := a.any (sameReportedLoc ·.loc l)

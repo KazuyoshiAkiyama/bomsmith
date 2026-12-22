@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Check that the approved declarations of Stage 1 did not change.
 
-The baseline is `formal/Drafts/Stage1.lean` at commit aa2fb3b. Each approved
-declaration must appear exactly once under formal/ with the same text, after
-doc comments are removed and runs of white space are collapsed. For a theorem
-only the statement (from `theorem` to the first `:=`) is compared.
+Each approved declaration must appear exactly once under formal/ with the
+same text, after doc comments are removed and runs of white space are
+collapsed. For a theorem only the statement (from `theorem` to the first `:=`)
+is compared.
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-BASELINE_COMMIT = "aa2fb3b"
-BASELINE_PATH = "formal/Drafts/Stage1.lean"
+BASELINE_COMMIT = "b2ce81b"
+BASELINE_PATH = "formal/Drafts/Stage1.approved.txt"
 NAMESPACE = "Bomsmith.Stage1"
 CONTEXT_TOKENS = 4
 
@@ -36,7 +36,7 @@ STATEMENTS = (
 # to review again when it is filled. Move a name from UNFILLED to
 # PENDING_REVIEW when you fill it, and to DEFINITIONS, with a new baseline,
 # when the user approves it.
-PENDING_REVIEW = ("structural", "rule", "NoInformation", "toSpdx2")
+PENDING_REVIEW = ("structural", "rule", "ruleWith", "NoInformation", "toSpdx2")
 UNFILLED = ("norm23", "KnownValues")
 
 DOC_COMMENT = re.compile(r"/-[-!].*?-/", re.DOTALL)

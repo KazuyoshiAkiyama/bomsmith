@@ -1,3 +1,4 @@
+import Std.Data.HashSet
 import Bomsmith.Spdx2To3.Types
 import Bomsmith.Spdx2To3.Losses
 import Bomsmith.Spdx2To3.Terms
@@ -42,12 +43,9 @@ structure Ctx where
   nsBase : String
   docIri : String
   sbomIri : String
+  keptNodes : Thunk (Std.HashSet String)
 
 def base (ns : String) : String := if ns.endsWith "#" || ns.endsWith "/" then ns else ns ++ "#"
-
-def Ctx.ofDoc (d : Doc) : Ctx :=
-  let nsBase := base d.documentNamespace
-  { doc := d, nsBase, docIri := nsBase ++ d.spdxId, sbomIri := nsBase ++ "sbom" }
 
 def Ctx.iri (c : Ctx) (id : String) : String := c.nsBase ++ id
 

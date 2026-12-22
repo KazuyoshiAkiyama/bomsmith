@@ -1,4 +1,4 @@
-import Bomsmith.Spdx2To3.Build
+import Bomsmith.Spdx2To3.Convert
 
 namespace Bomsmith.Spdx2To3
 

@@ -6,12 +6,12 @@ open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Spdx2To3
 
 theorem rule_informative (d : Doc) (i : Item) :
     (rule d i).triples ≠ [] ∨ (rule d i).losses ≠ [] ∨ NoInformation d i := by
-  dsimp only [rule, NoInformation]
+  dsimp only [rule, ruleWith, NoInformation]
   split
   · right; left; simp
   · rename_i h
-    by_cases h1 : (fieldRule d i).triples = []
-    · by_cases h2 : (fieldRule d i).losses = []
+    by_cases h1 : (fieldRule (Ctx.ofDoc d) i).triples = []
+    · by_cases h2 : (fieldRule (Ctx.ofDoc d) i).losses = []
       · right; right
         cases hn : noInformation i
         · exact absurd (by simp [h1, h2, hn]) h
