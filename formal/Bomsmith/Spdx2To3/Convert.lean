@@ -60,15 +60,18 @@ def RelNode.of? (c : Ctx) (row : Bomsmith.Mapping.Rel2) (a b : Ref) : Option Rel
 
 def RelNode.rule (n : RelNode) : Bomsmith.Mapping.RelRule := n.row.toSpdx3
 
-def RelNode.writesBack (n : RelNode) (r : Relationship) : Bool :=
-  let (f, t) := if n.rule.swap then (r.relatedSpdxElement, r.spdxElementId)
-    else (r.spdxElementId, r.relatedSpdxElement)
-  Bomsmith.Mapping.pickRow (Bomsmith.Mapping.relRows n.rule.type.iri (n.rule.scope.map (·.iri))).1 f t ==
-    some (n.row, r.spdxElementId, r.relatedSpdxElement)
-
 def Ctx.relNode? (c : Ctx) (r : Relationship) : Option RelNode := do
   let (_, t) ← rel2Table.find? (·.1 == r.relationshipType)
   RelNode.of? c t (c.resolve r.spdxElementId) (c.resolve r.relatedSpdxElement)
+
+def Ctx.writesBack (c : Ctx) (n : RelNode) (r : Relationship) : Bool :=
+  let (f, t) := if n.rule.swap then (r.relatedSpdxElement, r.spdxElementId)
+    else (r.spdxElementId, r.relatedSpdxElement)
+  let repeatsSnippetFile := r.relationshipType == "CONTAINS" && r.comment.isNone &&
+    c.doc.snippets.any fun s => s.spdxId == r.relatedSpdxElement && s.snippetFromFile == r.spdxElementId
+  !repeatsSnippetFile &&
+    Bomsmith.Mapping.pickRow (Bomsmith.Mapping.relRows n.rule.type.iri (n.rule.scope.map (·.iri))).1 f t ==
+      some (n.row, r.spdxElementId, r.relatedSpdxElement)
 
 /-- The relationship nodes that keep their original entries (G49). -/
 def Ctx.findKeptNodes (c : Ctx) : Std.HashSet String :=
@@ -78,7 +81,7 @@ def Ctx.findKeptNodes (c : Ctx) : Std.HashSet String :=
       | none => m
   byNode.fold (init := ∅) fun s iri es =>
     let commented := es.map (·.2.comment.isSome)
-    if es.any (fun (n, r) => c.hasSecondName n.a || c.hasSecondName n.b || !n.writesBack r) ||
+    if es.any (fun (n, r) => c.hasSecondName n.a || c.hasSecondName n.b || !c.writesBack n r) ||
         (commented.contains true && commented.contains false)
     then s.insert iri else s
 

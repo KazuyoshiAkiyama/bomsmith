@@ -1402,6 +1402,21 @@ class RetreatedRelationship(unittest.TestCase):
         self.restored(self.plain(rel("SPDXRef-p2", "PATCH_APPLIED", "SPDXRef-p1"),
                                  rel("SPDXRef-p2", "PATCH_FOR", "SPDXRef-p1")), "patch-applied")
 
+    def with_snippet(self, *relationships):
+        d = self.plain(*relationships)
+        f = "SPDXRef-f1"
+        d["files"] = MemberThatNamesAnUnwrittenSnippet.files
+        d["snippets"] = [{"SPDXID": "SPDXRef-s1", "snippetFromFile": f, "ranges": [
+            {"startPointer": {"offset": 1, "reference": f}, "endPointer": {"offset": 5, "reference": f}}]}]
+        return d
+
+    def test_a_file_that_contains_its_own_snippet_comes_back(self):
+        self.restored(self.with_snippet(rel("SPDXRef-f1", "CONTAINS", "SPDXRef-s1")), "snippet-contains")
+
+    def test_a_snippet_relationship_with_a_comment_is_not_kept(self):
+        self.restored(self.with_snippet(rel("SPDXRef-f1", "CONTAINS", "SPDXRef-s1", comment="why")), "snippet-comment")
+        self.assertNotIn("extension", (WORK / "snippet-comment.spdx3.json").read_text())
+
     def test_entries_that_spdx2_writes_back_are_not_kept(self):
         for name, relationships in [
             ("written-back", [rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2", comment="why")]),
