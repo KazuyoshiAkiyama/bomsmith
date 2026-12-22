@@ -298,6 +298,40 @@ def relationshipIri (c : Ctx) (frm : String) (type : V.RelationshipType)
   c.iri ("SPDXRef-Relationship-" ++
     hash16 [frm, localName type.iri, (scope.map (localName ·.iri)).getD "", to])
 
+def Ref.iri? : Ref → Option String
+  | .here i => some i
+  | .external i _ => some i
+  | .unresolved => none
+
+structure RelNode where
+  row : Bomsmith.Mapping.Rel2
+  a : Ref
+  b : Ref
+  frm : String
+  to : String
+  iri : String
+
+def RelNode.of? (c : Ctx) (row : Bomsmith.Mapping.Rel2) (a b : Ref) : Option RelNode := do
+  let rule := row.toSpdx3
+  let (x, y) := (← a.iri?, ← b.iri?)
+  let (frm, to) := if rule.swap then (y, x) else (x, y)
+  return { row, a, b, frm, to, iri := relationshipIri c frm rule.type rule.scope to }
+
+def RelNode.rule (n : RelNode) : Bomsmith.Mapping.RelRule := n.row.toSpdx3
+
+def Ctx.relNode? (c : Ctx) (r : Relationship) : Option RelNode := do
+  let (_, t) ← rel2Table.find? (·.1 == r.relationshipType)
+  RelNode.of? c t (c.resolve r.spdxElementId) (c.resolve r.relatedSpdxElement)
+
+def Ctx.describesFromDocument (c : Ctx) (n : RelNode) : Bool :=
+  n.rule.type == V.RelationshipType.describes && n.frm == c.docIri && n.to != c.docIri
+
+def Ctx.describesByEntry (c : Ctx) (to : String) : Bool :=
+  c.doc.relationships.any fun r => (c.relNode? r).any fun n => c.describesFromDocument n && n.to == to
+
+def Ctx.describesByMember (c : Ctx) (to : String) : Bool :=
+  c.doc.documentDescribes.any fun m => (c.resolve m).iri? == some to
+
 def relationship (c : Ctx) (frm : String) (type : V.RelationshipType)
     (scope : Option V.LifecycleScopeType) (to : String)
     (completeness : Option V.RelationshipCompleteness := none) (comment : Option String := none) :

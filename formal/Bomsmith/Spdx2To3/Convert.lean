@@ -39,31 +39,6 @@ def ruleFor? (l : Loc) : Option FieldRule :=
   let (kind, _, key) := locParts l
   ((registries.find? (·.1 == kind)).bind fun (_, rs) => rs.find? (·.key == key))
 
-def Ref.iri? : Ref → Option String
-  | .here i => some i
-  | .external i _ => some i
-  | .unresolved => none
-
-structure RelNode where
-  row : Bomsmith.Mapping.Rel2
-  a : Ref
-  b : Ref
-  frm : String
-  to : String
-  iri : String
-
-def RelNode.of? (c : Ctx) (row : Bomsmith.Mapping.Rel2) (a b : Ref) : Option RelNode := do
-  let rule := row.toSpdx3
-  let (x, y) := (← a.iri?, ← b.iri?)
-  let (frm, to) := if rule.swap then (y, x) else (x, y)
-  return { row, a, b, frm, to, iri := relationshipIri c frm rule.type rule.scope to }
-
-def RelNode.rule (n : RelNode) : Bomsmith.Mapping.RelRule := n.row.toSpdx3
-
-def Ctx.relNode? (c : Ctx) (r : Relationship) : Option RelNode := do
-  let (_, t) ← rel2Table.find? (·.1 == r.relationshipType)
-  RelNode.of? c t (c.resolve r.spdxElementId) (c.resolve r.relatedSpdxElement)
-
 def Ctx.writesBack (c : Ctx) (n : RelNode) (r : Relationship) : Bool :=
   let (f, t) := if n.rule.swap then (r.relatedSpdxElement, r.spdxElementId)
     else (r.spdxElementId, r.relatedSpdxElement)
@@ -115,10 +90,16 @@ def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
         else none
       Emit.cat maps ++
       { triples := relationship c frm rule.type rule.scope to completeness r.comment ++
-          (if rule.type == V.RelationshipType.describes && frm == c.docIri && to != c.docIri
+          (if c.describesFromDocument n
            then [link (.iri c.sbomIri) P.rootElement to] else []) ++
           (if c.keptNodes.get.contains n.iri then retreat n.iri retreatedRelationship r.write else []) } ++
-      (if r.relationshipType == "PATCH_APPLIED" then LossKind.relationshipType.emit loc "PATCH_APPLIED" else {})
+      (if r.relationshipType == "PATCH_APPLIED" then LossKind.relationshipType.emit loc "PATCH_APPLIED" else {}) ++
+      (if c.describesFromDocument n &&
+          !isNoneOrNoAssertion r.spdxElementId && !isNoneOrNoAssertion r.relatedSpdxElement &&
+          !c.describesByMember to
+       then LossKind.relationshipSource.emit (.document "documentDescribes")
+         (if n.rule.swap then r.spdxElementId else r.relatedSpdxElement)
+       else {})
 
 structure RelationshipRow where
   target : String
@@ -126,7 +107,7 @@ structure RelationshipRow where
 
 def relationshipRow : RelationshipRow :=
   { target := "Relationship or LifecycleScopedRelationship, by the relationship table",
-    losses := [LossKind.relationshipType, LossKind.unresolvedReference] }
+    losses := [LossKind.relationshipType, LossKind.unresolvedReference, LossKind.relationshipSource] }
 
 def fieldRule (c : Ctx) (i : Item) : Emit :=
   match i.loc with

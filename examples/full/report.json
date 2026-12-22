@@ -19,6 +19,15 @@
       "detail": "MARK-pkg-licenseComments"
     },
     {
+      "pattern": "spdx2-to-spdx3/relationship-source",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-Pkg",
+        "field": "hasFiles"
+      },
+      "detail": "SPDXRef-File"
+    },
+    {
       "pattern": "spdx2-to-spdx3/license-comments",
       "location": {
         "kind": "file",

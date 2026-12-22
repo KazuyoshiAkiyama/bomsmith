@@ -8,6 +8,14 @@
         "field": "downloadLocation"
       },
       "detail": "NOASSERTION"
+    },
+    {
+      "pattern": "spdx2-to-spdx3/relationship-source",
+      "location": {
+        "kind": "document",
+        "field": "documentDescribes"
+      },
+      "detail": "SPDXRef-Recipe-zlib"
     }
   ],
   "synthesized": [

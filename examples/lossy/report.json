@@ -9,6 +9,14 @@
       "detail": "WHIRLPOOL"
     },
     {
+      "pattern": "spdx2-to-spdx3/relationship-source",
+      "location": {
+        "kind": "document",
+        "field": "documentDescribes"
+      },
+      "detail": "SPDXRef-P1"
+    },
+    {
       "pattern": "spdx2-to-spdx3/unresolved-reference",
       "location": {
         "kind": "document",

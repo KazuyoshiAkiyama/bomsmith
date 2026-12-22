@@ -72,7 +72,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `name` | name |  |
 | `externalDocumentRefs` | import (ExternalMap), namespaceMap (NamespaceMap) | `unknown-value` |
 | `comment` | comment |  |
-| `documentDescribes` | describes relationship, Sbom rootElement | `unresolved-reference` |
+| `documentDescribes` | describes relationship, Sbom rootElement | `unresolved-reference`, `relationship-source` |
 | `annotations` | Annotation | `unknown-value`, `actor` |
 | `revieweds` | Annotation (review) | `actor` |
 <!-- /generated -->
@@ -132,7 +132,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `builtDate` | builtTime |  |
 | `validUntilDate` | validUntilTime |  |
 | `annotations` | Annotation | `unknown-value`, `actor` |
-| `hasFiles` | contains relationship | `unresolved-reference` |
+| `hasFiles` | contains relationship | `unresolved-reference`, `relationship-source` |
 <!-- /generated -->
 
 ### File
@@ -364,7 +364,7 @@ The key `*` stands for one entry of `relationships`.
 <!-- generated: fields relationship -->
 | SPDX 2.3 field | SPDX 3.0.1 output | Losses |
 | --- | --- | --- |
-| `*` | Relationship or LifecycleScopedRelationship, by the relationship table | `relationship-type`, `unresolved-reference` |
+| `*` | Relationship or LifecycleScopedRelationship, by the relationship table | `relationship-type`, `unresolved-reference`, `relationship-source` |
 <!-- /generated -->
 
 - `relatedSpdxElement` `NONE` sets `completeness` to `complete`. `NOASSERTION` sets it to `noAssertion`.
@@ -390,6 +390,12 @@ The conversion keeps the entries of `relationships` that give a relationship nod
 ### Fields and annotations
 
 Fields that name other elements become relationships of the same form: `hasFiles` and `snippetFromFile` give `contains`, `documentDescribes` gives `describes`, and `packageFileName` gives `hasDistributionArtifact`.
+
+The output does not say whether a `describes` or a `contains` relationship came from a field or from an entry of `relationships`, because the conversion writes the same relationship for both. These nodes keep no original entries. The report declares `relationship-source` where the conversion back writes something that the input did not have (section 11).
+
+- A member of `documentDescribes` with no entry that gives the same `describes` relationship from the document has the loss at `documentDescribes`, with the member as the detail. The conversion back adds a `DESCRIBES` relationship for it.
+- An entry that gives a `describes` relationship from the document to an element with no member in `documentDescribes` has the loss at `documentDescribes`, with that element as the detail. The conversion back adds the member. An entry whose other end is the document, `NONE`, or `NOASSERTION` has no such loss, because the conversion back adds no member for it.
+- Each member of `hasFiles` has the loss at `hasFiles`, with the member as the detail. The conversion back never writes `hasFiles`.
 
 An annotation becomes an `Annotation` element. `comment` is `statement`. `annotationType` `REVIEW` is `review`, `OTHER` is `other`, and any other value is `other` with the loss `unknown-value`. Each annotation has its own `CreationInfo`, whose `created` is `annotationDate` and whose creator is `annotator`, by the rules of section 4. Annotations with the same date and annotator share one `CreationInfo`. An entry of `revieweds` becomes an annotation of type `review` on the document.
 
@@ -450,6 +456,7 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | `spdx2-to-spdx3/notice-text` | SPDX 3 has no property for noticeText, so the text is dropped. |
 | `spdx2-to-spdx3/deprecated-field` | A deprecated SPDX 2.3 field has no SPDX 3 counterpart, so it is dropped. |
 | `spdx2-to-spdx3/relationship-type` | The relationship type is outside the mapping table, or SPDX 3 cannot tell it from another type (PATCH_APPLIED and PATCH_FOR). |
+| `spdx2-to-spdx3/relationship-source` | The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion back adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles. |
 | `spdx2-to-spdx3/unresolved-reference` | A reference names no element of the document or of a listed external document, so what would point at it is dropped. |
 | `spdx2-to-spdx3/unknown-value` | An enumerated value is outside the mapping table, so it is replaced by other or dropped. |
 | `spdx2-to-spdx3/actor` | An actor string is not Person, Organization or Tool followed by a name, or is not allowed in this field, so it is dropped. |

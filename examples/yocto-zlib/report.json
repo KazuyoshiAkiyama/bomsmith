@@ -8,6 +8,23 @@
         "field": "downloadLocation"
       },
       "detail": "NOASSERTION"
+    },
+    {
+      "pattern": "spdx2-to-spdx3/relationship-source",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-Package-zlib",
+        "field": "hasFiles"
+      },
+      "detail": "SPDXRef-PackagedFile-zlib-1"
+    },
+    {
+      "pattern": "spdx2-to-spdx3/relationship-source",
+      "location": {
+        "kind": "document",
+        "field": "documentDescribes"
+      },
+      "detail": "SPDXRef-Package-zlib"
     }
   ],
   "synthesized": [

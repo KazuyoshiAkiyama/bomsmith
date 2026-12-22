@@ -18,15 +18,15 @@ The bomsmith project wrote every input. No input comes from a third party. The f
 
 | Example | Input | Elements in the output | Losses | Loss patterns | Losses back | Loss patterns back | Synthesized back |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [`yocto-recipe-zlib`](yocto-recipe-zlib/) | `tests/regression/files/tests-data/yocto/recipe-zlib.spdx.json` | 11 | 1 | `no-assertion` 1 | 0 | none | 3 |
-| [`yocto-zlib`](yocto-zlib/) | `tests/regression/files/tests-data/yocto/zlib.spdx.json` | 16 | 1 | `no-assertion` 1 | 0 | none | 2 |
+| [`yocto-recipe-zlib`](yocto-recipe-zlib/) | `tests/regression/files/tests-data/yocto/recipe-zlib.spdx.json` | 11 | 2 | `no-assertion` 1, `relationship-source` 1 | 0 | none | 3 |
+| [`yocto-zlib`](yocto-zlib/) | `tests/regression/files/tests-data/yocto/zlib.spdx.json` | 16 | 3 | `no-assertion` 1, `relationship-source` 2 | 0 | none | 2 |
 | [`merge-a`](merge-a/) | `tests/regression/files/tests-data/merge/a.spdx.json` | 16 | 3 | `files-analyzed` 2, `no-assertion` 1 | 0 | none | 4 |
-| [`document-ref-names`](document-ref-names/) | `tests/regression/inline/crates_bomsmith-fmt-spdx2_tests_spdx2__document_ref_names_survive__L1259.spdx2.json` | 9 | 2 | `files-analyzed` 1, `no-assertion` 1 | 0 | none | 3 |
+| [`document-ref-names`](document-ref-names/) | `tests/regression/inline/crates_bomsmith-fmt-spdx2_tests_spdx2__document_ref_names_survive__L1259.spdx2.json` | 9 | 3 | `files-analyzed` 1, `no-assertion` 1, `relationship-source` 1 | 0 | none | 3 |
 | [`demo`](demo/) | `tests/regression/inline/crates_bomsmith-fmt-spdx2_tests_spdx2__top__L11.spdx2.json` | 25 | 2 | `files-analyzed` 1, `no-assertion` 1 | 0 | none | 3 |
 | [`cli-convert`](cli-convert/) | `tests/regression/inline/crates_bomsmith_tests_cli__convert_cyclonedx__L258.spdx2.json` | 8 | 1 | `no-assertion` 1 | 0 | none | 4 |
 | [`cli-policy`](cli-policy/) | `tests/regression/inline/crates_bomsmith_tests_cli__convert_with_policy__L156.spdx2.json` | 8 | 2 | `files-analyzed` 1, `no-assertion` 1 | 0 | none | 4 |
-| [`lossy`](lossy/) | `tests/convert/lossy.spdx.json` | 21 | 35 | `actor` 3, `deprecated-field` 2, `external-ref-type` 2, `file-content-type` 1, `files-analyzed` 1, `license-comments` 3, `license-info-from-files` 1, `license-info-joined` 1, `no-assertion` 4, `notice-text` 1, `relationship-type` 2, `snippet-range` 3, `unknown-value` 5, `unread-input` 2, `unresolved-reference` 4 | 9 | `external-document-checksum` 1, `unsupported-element` 5, `unsupported-property` 3 | 5 |
-| [`full`](full/) | `tests/convert/full.spdx.json` | 47 | 7 | `deprecated-field` 1, `license-comments` 3, `license-info-from-files` 1, `license-info-joined` 1, `notice-text` 1 | 0 | none | 1 |
+| [`lossy`](lossy/) | `tests/convert/lossy.spdx.json` | 21 | 36 | `actor` 3, `deprecated-field` 2, `external-ref-type` 2, `file-content-type` 1, `files-analyzed` 1, `license-comments` 3, `license-info-from-files` 1, `license-info-joined` 1, `no-assertion` 4, `notice-text` 1, `relationship-source` 1, `relationship-type` 2, `snippet-range` 3, `unknown-value` 5, `unread-input` 2, `unresolved-reference` 4 | 9 | `external-document-checksum` 1, `unsupported-element` 5, `unsupported-property` 3 | 5 |
+| [`full`](full/) | `tests/convert/full.spdx.json` | 47 | 8 | `deprecated-field` 1, `license-comments` 3, `license-info-from-files` 1, `license-info-joined` 1, `notice-text` 1, `relationship-source` 1 | 0 | none | 1 |
 
 ## How to regenerate
 

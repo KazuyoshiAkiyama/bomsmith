@@ -290,7 +290,7 @@ Possible answers.
 - (b) `norm23` rewrites both documents by the equivalences, and `norm23_losses` is stated on the rewritten documents. The statement changes, which needs the user's approval.
 - (c) E3 keeps the spelling of the input in an extension property, so that the conversion back returns it.
 
-Decision of 2026-12-22. The user chose (c), with a `CdxPropertiesExtension` as the place. It is in use for the relationships of row G49 of `docs/ambiguities.md`: a node whose end has a second name, and a node whose entries the conversion back does not write from the node alone, such as `A DEPENDENCY_OF B`. The other places of this item still wait for it.
+Decision of 2026-12-22. The user chose (c), with a `CdxPropertiesExtension` as the place. It is in use for the relationships of row G49 of `docs/ambiguities.md`: a node whose end has a second name, and a node whose entries the conversion back does not write from the node alone, such as `A DEPENDENCY_OF B`. On 2026-12-22 the user chose a declared loss, not a kept entry, for `documentDescribes` and `hasFiles` (rows 1 and 2 of the contract table): the report declares `relationship-source`. The other places of this item still wait for a decision.
 
 State before the decision. The checks R7 and R8 of the E4 contract compare after the rewrite of (b), and say so. The theorems `roundtrip_2_3_2` and `norm23_losses`, and the definitions `norm23` and `KnownValues`, stay unproved and unfilled in `formal/Drafts/Stage1.lean`. Waiting for the user's decision.
 

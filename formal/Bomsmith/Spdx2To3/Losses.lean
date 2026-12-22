@@ -14,6 +14,7 @@ inductive LossKind where
   | noticeText
   | deprecatedField
   | relationshipType
+  | relationshipSource
   | unresolvedReference
   | unknownValue
   | actor
@@ -33,6 +34,7 @@ def LossKind.name : LossKind → String
   | .noticeText => "notice-text"
   | .deprecatedField => "deprecated-field"
   | .relationshipType => "relationship-type"
+  | .relationshipSource => "relationship-source"
   | .unresolvedReference => "unresolved-reference"
   | .unknownValue => "unknown-value"
   | .actor => "actor"
@@ -51,6 +53,7 @@ def LossKind.meaning : LossKind → String
   | .noticeText => "SPDX 3 has no property for noticeText, so the text is dropped."
   | .deprecatedField => "A deprecated SPDX 2.3 field has no SPDX 3 counterpart, so it is dropped."
   | .relationshipType => "The relationship type is outside the mapping table, or SPDX 3 cannot tell it from another type (PATCH_APPLIED and PATCH_FOR)."
+  | .relationshipSource => "The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion back adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles."
   | .unresolvedReference => "A reference names no element of the document or of a listed external document, so what would point at it is dropped."
   | .unknownValue => "An enumerated value is outside the mapping table, so it is replaced by other or dropped."
   | .actor => "An actor string is not Person, Organization or Tool followed by a name, or is not allowed in this field, so it is dropped."
@@ -61,7 +64,7 @@ def LossKind.meaning : LossKind → String
 
 def LossKind.all : List LossKind :=
   [.noAssertion, .filesAnalyzed, .licenseInfoFromFiles, .licenseComments, .externalRefType,
-   .fileContentType, .noticeText, .deprecatedField, .relationshipType, .unresolvedReference,
+   .fileContentType, .noticeText, .deprecatedField, .relationshipType, .relationshipSource, .unresolvedReference,
    .unknownValue, .actor, .licenseInfoJoined, .snippetRange, .unmappedField, .unreadInput]
 
 theorem LossKind.mem_all (k : LossKind) : k ∈ LossKind.all := by cases k <;> decide

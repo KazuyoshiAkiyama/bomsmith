@@ -109,11 +109,12 @@ def externalDocumentRefsRule : FieldRule :=
 
 def documentDescribesRule : FieldRule :=
   { key := "documentDescribes", target := "describes relationship, Sbom rootElement",
-    losses := [LossKind.unresolvedReference],
+    losses := [LossKind.unresolvedReference, LossKind.relationshipSource],
     apply := onStrs fun c s xs => Emit.cat <| xs.map fun member =>
       withRef s.loc c member fun t =>
         { triples := relationship c c.docIri V.RelationshipType.describes none t ++
-            (if t != c.docIri then [link (.iri c.sbomIri) P.rootElement t] else []) } }
+            (if t != c.docIri then [link (.iri c.sbomIri) P.rootElement t] else []),
+          losses := if c.describesByEntry t then [] else [LossKind.relationshipSource.at s.loc member] } }
 
 def documentAnnotationsRule : FieldRule :=
   { annotationsRule with
@@ -220,10 +221,12 @@ def packageFields : List FieldRule :=
    litRule "builtDate" P.builtTime Xsd.dateTimeStamp,
    litRule "validUntilDate" P.validUntilTime Xsd.dateTimeStamp,
    annotationsRule,
-   { key := "hasFiles", target := "contains relationship", losses := [LossKind.unresolvedReference],
+   { key := "hasFiles", target := "contains relationship",
+     losses := [LossKind.unresolvedReference, LossKind.relationshipSource],
      apply := onStrs fun c s xs => Emit.cat <| xs.map fun member =>
        withRef s.loc c member fun t =>
-         { triples := relationship c s.iri V.RelationshipType.contains none t } }]
+         { triples := relationship c s.iri V.RelationshipType.contains none t,
+           losses := [LossKind.relationshipSource.at s.loc member] } }]
 
 def fileFields : List FieldRule :=
   [noInfo "SPDXID",
