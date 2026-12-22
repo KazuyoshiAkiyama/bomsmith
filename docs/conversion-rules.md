@@ -500,7 +500,25 @@ oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss
 {
   "version": 1,
   "tool": "bomsmith",
-  "direction": "spdx2-to-spdx3",
+  "toolVersion": "0.0.1",
+  "from": {
+    "format": "SPDX",
+    "version": "2.3",
+    "serialization": "JSON"
+  },
+  "to": {
+    "format": "SPDX",
+    "version": "3.0.1",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/d",
+    "sha256": "<64 hexadecimal digits>"
+  },
+  "output": {
+    "documentId": "https://example.org/d#SPDXRef-DOCUMENT",
+    "sha256": "<64 hexadecimal digits>"
+  },
   "summary": {
     "total": 1,
     "byKind": {
@@ -520,7 +538,10 @@ oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss
 
 - The command writes the file also when there is no loss. `losses` is then `[]` and `total` is `0`.
 - The text is JSON in UTF-8, with an indent of two spaces and a final line break. It holds no time. The same input gives the same bytes.
-- `direction` is `spdx2-to-spdx3` or `spdx3-to-spdx2`.
+- `toolVersion` is the `version` of `formal/lakefile.toml`.
+- `from` and `to` name the formats. For `oracle convert json` they are SPDX 2.3 JSON and SPDX 3.0.1 JSON-LD, and for `oracle convert spdx3` the reverse. For `oracle convert tv`, the `serialization` of `from` is `tag-value`.
+- `input` and `output` bind the file to the two documents. `sha256` is the SHA-256 (FIPS 180-4) of the bytes of the input file and of the written output file. `documentId` is the `documentNamespace` of an SPDX 2.3 document, and the IRI of the `SpdxDocument` of an SPDX 3 document.
+- The direction `spdx2-to-spdx3` is the conversion from SPDX 2.3 to SPDX 3.0.1, and `spdx3-to-spdx2` is the reverse.
 - `kind` is the pattern of the loss without its first part. The kinds are the patterns of the table of the section Losses above for `spdx2-to-spdx3`, and of the section Loss patterns of section 11 for `spdx3-to-spdx2`.
 - `detail` is the meaning of the kind from those tables. In the direction `spdx3-to-spdx2`, the kinds `unsupported-element` and `invalid-output` add `Reason: ` and the reason, such as `no createdBy`.
 - `original` is the detail of the report: the value as the input wrote it. An entry has no `original` when the report gives no detail, or when the detail is a reason.

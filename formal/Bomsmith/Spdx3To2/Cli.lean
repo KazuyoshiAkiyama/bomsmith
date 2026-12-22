@@ -89,7 +89,13 @@ def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt3
       let tvText := Spdx2.TagValue.writeText r.doc
       writeWithParents outPath jsonText
       writeWithParents reportPath r.reportText
-      let lossCode ← LossFile.emit opts.loss "spdx3-to-spdx2" (r.lossEntries graph)
+      let lossCode ← LossFile.emit opts.loss
+        { direction := "spdx3-to-spdx2", source := LossFile.spdx3JsonLd, target := LossFile.spdx2Json,
+          inputId := ((graph.find? fun t => t.predicate == Rdf.rdfType &&
+              t.object == .iri Spdx2To3.Terms.C.spdxDocument).map (·.subject.key)).getD "",
+          inputBytes := ← IO.FS.readBinFile inPath,
+          outputId := r.doc.documentNamespace, outputBytes := jsonText.toUTF8 }
+        (r.lossEntries graph)
       let tvOk := Spdx2.TagValue.tvOk r.doc
       let tvWritten ← match opts.tv with
         | some f => writeTagValue f tvText tvOk

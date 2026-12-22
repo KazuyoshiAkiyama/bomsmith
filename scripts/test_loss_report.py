@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
+import hashlib
 import json
+import re
 import pathlib
 import subprocess
 import sys
@@ -32,6 +34,8 @@ class Run:
             path = WORK / f"{name}.in.json"
             path.write_text(json.dumps(source, indent=1))
             source = str(path)
+        self.source = pathlib.Path(source or LOSSY3)
+        self.output = WORK / f"{name}.out.json"
         self.file = WORK / f"{name}.losses.json"
         self.file.unlink(missing_ok=True)
         out = [str(WORK / f"{name}.out.json"), str(WORK / f"{name}.report.json")]
@@ -49,14 +53,35 @@ class Run:
 class LossReport(unittest.TestCase):
     def test_no_loss_writes_a_file_with_an_empty_list(self):
         r = Run("none", ["--loss-report", "FILE"], lossless())
-        self.assertEqual(r.json(), {"version": 1, "tool": "bomsmith", "direction": "spdx2-to-spdx3",
-                                    "summary": {"total": 0, "byKind": {}}, "losses": []})
+        data = r.json()
+        self.assertEqual((data["summary"], data["losses"]), ({"total": 0, "byKind": {}}, []))
         self.assertEqual(r.code, 0)
+
+    def test_the_header_binds_the_input_and_the_output(self):
+        r = Run("header", ["--loss-report", "FILE"], lossless())
+        data = r.json()
+        sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+        lake = (ROOT / "formal" / "lakefile.toml").read_text()
+        self.assertEqual({k: data[k] for k in ["version", "tool", "toolVersion", "from", "to", "input", "output"]}, {
+            "version": 1, "tool": "bomsmith", "toolVersion": re.search(r'^version = "(.*)"', lake, re.M).group(1),
+            "from": {"format": "SPDX", "version": "2.3", "serialization": "JSON"},
+            "to": {"format": "SPDX", "version": "3.0.1", "serialization": "JSON-LD"},
+            "input": {"documentId": "https://example.org/t", "sha256": sha(r.source)},
+            "output": {"documentId": "https://example.org/t#SPDXRef-DOCUMENT", "sha256": sha(r.output)}})
+
+    def test_back_direction_header_names_both_documents(self):
+        r = Run("back-header", ["--loss-report", "FILE"], direction="spdx3")
+        data = r.json()
+        sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+        back = json.loads(r.output.read_text())
+        self.assertEqual((data["from"]["version"], data["to"]["version"], data["to"]["serialization"]), ("3.0.1", "2.3", "JSON"))
+        self.assertEqual(data["input"], {"documentId": "https://example.org/spdx/lossy#SPDXRef-DOCUMENT", "sha256": sha(r.source)})
+        self.assertEqual(data["output"], {"documentId": back["documentNamespace"], "sha256": sha(r.output)})
 
     def test_the_file_is_two_space_json_in_utf8_with_a_final_newline(self):
         text = Run("format", ["--loss-report", "FILE"], lossy()).text()
         data = json.loads(text)
-        self.assertEqual(list(data), ["version", "tool", "direction", "summary", "losses"])
+        self.assertEqual(list(data), ["version", "tool", "toolVersion", "from", "to", "input", "output", "summary", "losses"])
         self.assertEqual(text, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
         self.assertIn("Person: Zoë ()", text)
 
@@ -100,7 +125,6 @@ class LossReport(unittest.TestCase):
 
     def test_back_direction_appends_the_reason_and_keeps_the_value_as_original(self):
         data = Run("back", ["--loss-report", "FILE"], direction="spdx3").json()
-        self.assertEqual(data["direction"], "spdx3-to-spdx2")
         element = [x for x in data["losses"] if x["kind"] == "unsupported-element"]
         self.assertTrue(element and all("original" not in x and "Reason: " in x["detail"] for x in element))
         prop = [x for x in data["losses"] if x["kind"] == "unsupported-property"]

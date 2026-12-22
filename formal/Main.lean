@@ -401,7 +401,13 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
     IO.FS.writeFile outPath text
     let report := Report.build d reader
     IO.FS.writeFile reportPath (Bomsmith.Spdx3.JsonLd.render Report.keyOrder report.toJson ++ "\n")
-    let lossCode ← Bomsmith.LossFile.emit opts.loss "spdx2-to-spdx3" report.lossEntries
+    let lossCode ← Bomsmith.LossFile.emit opts.loss
+      { direction := "spdx2-to-spdx3",
+        source := { Bomsmith.LossFile.spdx2Json with serialization := if tv then "tag-value" else "JSON" },
+        target := Bomsmith.LossFile.spdx3JsonLd,
+        inputId := d.documentNamespace, inputBytes := ← IO.FS.readBinFile inPath,
+        outputId := (Bomsmith.Spdx2To3.Ctx.ofDoc d).docIri, outputBytes := text.toUTF8 }
+      report.lossEntries
     if let some f := opts.nt then IO.FS.writeFile f (Bomsmith.Rdf.NTriples.renderSorted graph)
     unless opts.verify do return lossCode
     match readBack ctx graph text with
