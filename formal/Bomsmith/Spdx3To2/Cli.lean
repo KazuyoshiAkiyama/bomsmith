@@ -15,15 +15,18 @@ open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Stage1
 structure Options where
   tv : Option String := none
   verify : Bool := false
+  loss : LossFile.Options := {}
 
 def Options.parse : List String → Option Options
   | [] => some {}
   | "--tv" :: f :: rest => (Options.parse rest).map ({ · with tv := some f })
   | "--verify" :: rest => (Options.parse rest).map ({ · with verify := true })
+  | "--loss-report" :: f :: rest => (Options.parse rest).map fun o => { o with loss.path := some f }
+  | "--fail-on-loss" :: rest => (Options.parse rest).map fun o => { o with loss.failOnLoss := true }
   | _ => none
 
 def usage : String :=
-  "usage: oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv FILE] [--verify]"
+  "usage: oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv FILE] [--verify] [--loss-report FILE] [--fail-on-loss]"
 
 def differingFields (a b : Doc) : List String :=
   let fa := a.fields
@@ -86,6 +89,7 @@ def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt3
       let tvText := Spdx2.TagValue.writeText r.doc
       writeWithParents outPath jsonText
       writeWithParents reportPath r.reportText
+      let lossCode ← LossFile.emit opts.loss "spdx3-to-spdx2" (r.lossEntries graph)
       let tvOk := Spdx2.TagValue.tvOk r.doc
       let tvWritten ← match opts.tv with
         | some f => writeTagValue f tvText tvOk
@@ -94,7 +98,7 @@ def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt3
       IO.println s!"valid2={valid2}\ttvOk={tvOk}\tlosses={r.reportLosses.length}\tsynthesized={r.reportSynthesized.length}"
       let problems := if opts.verify then verifyProblems r.doc jsonText tvText else []
       for p in problems do IO.eprintln s!"{outPath}: {p}"
-      return if valid2 && problems.isEmpty && tvWritten then 0 else 1
+      return if valid2 && problems.isEmpty && tvWritten then lossCode else 1
 
 /-- `oracle rules-back`: the tables of the rules, as TSV. -/
 def rulesBack : IO UInt32 := do

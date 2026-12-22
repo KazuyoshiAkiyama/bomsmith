@@ -362,11 +362,14 @@ def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss
 structure Options where
   nt : Option String := none
   verify : Bool := false
+  loss : Bomsmith.LossFile.Options := {}
 
 def Options.parse : List String → Option Options
   | [] => some {}
   | "--nt" :: f :: rest => (Options.parse rest).map ({ · with nt := some f })
   | "--verify" :: rest => (Options.parse rest).map ({ · with verify := true })
+  | "--loss-report" :: f :: rest => (Options.parse rest).map fun o => { o with loss.path := some f }
+  | "--fail-on-loss" :: rest => (Options.parse rest).map fun o => { o with loss.failOnLoss := true }
   | _ => none
 
 structure ReadBack where
@@ -396,16 +399,17 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
     let text := Bomsmith.Spdx3.JsonLd.render Bomsmith.Spdx3.JsonLd.keyOrder
       (Bomsmith.Spdx3.JsonLd.write ctx graph) ++ "\n"
     IO.FS.writeFile outPath text
-    IO.FS.writeFile reportPath
-      (Bomsmith.Spdx3.JsonLd.render Report.keyOrder (Report.build d reader).toJson ++ "\n")
+    let report := Report.build d reader
+    IO.FS.writeFile reportPath (Bomsmith.Spdx3.JsonLd.render Report.keyOrder report.toJson ++ "\n")
+    let lossCode ← Bomsmith.LossFile.emit opts.loss "spdx2-to-spdx3" report.lossEntries
     if let some f := opts.nt then IO.FS.writeFile f (Bomsmith.Rdf.NTriples.renderSorted graph)
-    unless opts.verify do return 0
+    unless opts.verify do return lossCode
     match readBack ctx graph text with
     | .error e => IO.eprintln s!"{outPath}: the written text does not read: {e}"; return 1
     | .ok back =>
       for t in back.missing.take 10 do IO.eprintln s!"{outPath}: not read back: {repr t}"
       for t in back.extra.take 10 do IO.eprintln s!"{outPath}: read back but not converted: {repr t}"
-      return if back.missing.isEmpty && back.extra.isEmpty then 0 else 1
+      return if back.missing.isEmpty && back.extra.isEmpty then lossCode else 1
 
 def lossesText (losses : List Bomsmith.Spdx2To3.LossKind) : String :=
   if losses.isEmpty then "-" else ",".intercalate (losses.map (·.name))
@@ -488,7 +492,7 @@ def main (args : List String) : IO UInt32 := do
     match fmt == "json" || fmt == "tv", ConvertCmd.Options.parse rest with
     | true, some opts => ConvertCmd.convert (fmt == "tv") ctx input out report opts
     | _, _ =>
-      IO.eprintln "usage: oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify]"
+      IO.eprintln "usage: oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify] [--loss-report FILE] [--fail-on-loss]"
       return 2
   | ["compare-docs", d, e, a, b, mode] => Bomsmith.Spdx3To2.RoundtripCli.compareDocs d e a b mode
   | ["roundtrip", input] => Bomsmith.Spdx3To2.RoundtripCli.roundtrip input false

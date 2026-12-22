@@ -162,4 +162,5 @@ run python3 scripts/test_check_back.py
 run python3 scripts/test_check_spdx2_schema.py
 run python3 scripts/test_roundtrip_compare.py
 run python3 scripts/test_convert_back.py
-echo "tests ok: test_check_back.py, test_check_spdx2_schema.py, test_roundtrip_compare.py, test_convert_back.py"
+run python3 scripts/test_loss_report.py
+echo "tests ok: test_check_back.py, test_check_spdx2_schema.py, test_roundtrip_compare.py, test_convert_back.py, test_loss_report.py"

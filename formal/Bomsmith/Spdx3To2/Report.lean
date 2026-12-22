@@ -1,6 +1,7 @@
 import Lean.Data.Json
 import Bomsmith.Spdx3.JsonLdWrite
 import Bomsmith.Spdx3To2.Convert
+import Bomsmith.LossFile
 
 /-!
 The report of the conversion to SPDX 2.3. A loss is located in the input, at a
@@ -44,5 +45,19 @@ def reportKeyOrder : List String :=
 
 def Result.reportText (r : Result) : String :=
   Spdx3.JsonLd.render reportKeyOrder r.reportJson ++ "\n"
+
+def givesReason (k : LossKind) : Bool := k == .unsupportedElement || k == .invalidOutput
+
+def Result.lossEntries (r : Result) (inputTriples : List Triple) : List LossFile.Entry :=
+  let first : Std.HashMap Term Nat := inputTriples.zipIdx.foldl (init := {}) fun m (t, i) =>
+    if m.contains t.subject then m else m.insert t.subject i
+  let pos (l : Spdx2.Loss) := first.getD l.subject inputTriples.length
+  (r.losses.mergeSort fun a b => pos a ≤ pos b).map fun l =>
+    let k := LossKind.all.find? (·.pattern == l.pattern)
+    let reason := k.any givesReason
+    { kind := (k.map (·.name)).getD l.pattern, location := l.subject.key,
+      detail := (k.map (·.meaning)).getD "" ++
+        (if reason && !l.detail.isEmpty then " Reason: " ++ l.detail ++ "." else ""),
+      original := if reason || l.detail.isEmpty then none else some l.detail }
 
 end Bomsmith.Spdx3To2

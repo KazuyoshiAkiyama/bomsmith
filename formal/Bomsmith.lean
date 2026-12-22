@@ -1,4 +1,5 @@
 import Bomsmith.Basic
+import Bomsmith.LossFile
 import Bomsmith.Model.Facts
 import Bomsmith.Rdf.Nodes
 import Bomsmith.Rdf.NTriples
@@ -25,6 +26,7 @@ import Bomsmith.Spdx2To3.Fields
 import Bomsmith.Spdx2To3.Convert
 import Bomsmith.Proofs.Spdx2To3
 import Bomsmith.Proofs.ActorIri
+import Bomsmith.Proofs.LossFile
 import Bomsmith.Rdf.NTriplesWrite
 import Bomsmith.Spdx2To3.Report
 import Bomsmith.Spdx3To2.Types

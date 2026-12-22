@@ -35,4 +35,7 @@ open Bomsmith.Stage1 in
 open Bomsmith.Spdx2To3 in
 #assert_standard_axioms Terms.P.all_known registry_keys_nodup
 
+open Bomsmith.LossFile in
+#assert_standard_axioms mem_order_iff
+
 def main : IO UInt32 := pure 0

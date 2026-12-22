@@ -486,7 +486,50 @@ The last three kinds come from the readers, before the conversion.
 - A tag-value line that the reader accepts but does not keep is `unread-input` at its line, with the line as detail. The conversion finds these lines by comparing the lines of the input with the lines of the document that was read. It compares each value as the reader parses it. A line that differs from the written form only in spelling, such as a `Relationship` line with two spaces, is not a loss. The common case is a repeated tag that can occur once. The reader keeps the last value of such a tag, and each earlier line is a loss, even when it holds the same value.
 - The deprecated `artifactOfs` field, and the tag-value tags that start with `ArtifactOf`, are `deprecated-field` in place of `unread-input`.
 
-The conversion returns losses and does not act on them. It applies no policy, such as failing on a pattern or keeping the lost value in an annotation.
+The conversion returns losses and does not act on them. It applies no policy, such as failing on a pattern or keeping the lost value in an annotation. The option `--fail-on-loss` of the command, in the next section, is the one exception: it changes the exit code.
+
+### The loss list file
+
+`oracle convert json` and `oracle convert spdx3` write the loss list file when you give `--loss-report FILE`. The file lists the losses of the report in a form for a person and for a program.
+
+```sh
+oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss-report losses.json
+```
+
+```json
+{
+  "version": 1,
+  "tool": "bomsmith",
+  "direction": "spdx2-to-spdx3",
+  "summary": {
+    "total": 1,
+    "byKind": {
+      "spelling": 1
+    }
+  },
+  "losses": [
+    {
+      "kind": "spelling",
+      "location": "SPDXRef-p/supplier",
+      "detail": "The conversion back writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back.",
+      "original": "Person: A ()"
+    }
+  ]
+}
+```
+
+- The command writes the file also when there is no loss. `losses` is then `[]` and `total` is `0`.
+- The text is JSON in UTF-8, with an indent of two spaces and a final line break. It holds no time. The same input gives the same bytes.
+- `direction` is `spdx2-to-spdx3` or `spdx3-to-spdx2`.
+- `kind` is the pattern of the loss without its first part. The kinds are the patterns of the table of the section Losses above for `spdx2-to-spdx3`, and of the section Loss patterns of section 11 for `spdx3-to-spdx2`.
+- `detail` is the meaning of the kind from those tables. In the direction `spdx3-to-spdx2`, the kinds `unsupported-element` and `invalid-output` add `Reason: ` and the reason, such as `no createdBy`.
+- `original` is the detail of the report: the value as the input wrote it. An entry has no `original` when the report gives no detail, or when the detail is a reason.
+- `location` names the place in the input. In the direction `spdx2-to-spdx3`, it is the `SPDXID` or `licenseId`, `/`, and the field, such as `SPDXRef-p/supplier`. A field of the document is `document/` and the field, such as `document/creationInfo/creators`. A relationship is `relationship`, its `spdxElementId`, its `relationshipType`, and its `relatedSpdxElement`, separated by spaces. A part of the input that the reader did not read is `input` and its path, `input line` and its line number, or `input`. In the direction `spdx3-to-spdx2`, it is the IRI of the node, or the label of a blank node.
+- The entries follow the input. In the direction `spdx2-to-spdx3`, that is the order in which the conversion reads the input: the fields of the document, the creation information, the extracted licenses, the packages, the files, the snippets, and the relationships, each list in its order in the input, then the parts that the reader did not read. JSON gives no order to the members of an object, so the fields of one element come in the order of the field tables of section 3. In the direction `spdx3-to-spdx2`, that is the order in which the nodes first occur in the input. The entries at one location are sorted by `kind`, then by `original` and `detail`. An entry occurs once.
+
+Without `--loss-report`, the command writes no such file. When there is a loss, it prints one line on standard error, such as `bomsmith: spdx2-to-spdx3: 3 losses (no-assertion 1, spelling 2)`.
+
+`--fail-on-loss` makes the command exit with 3 when there is a loss and no other condition of a non-zero exit code holds. Without it, a loss does not change the exit code.
 
 ### Synthesized nodes
 
@@ -570,7 +613,7 @@ The rules of this section leave the guard nothing to remove. Check R13 converts 
 `oracle convert spdx3` runs the conversion.
 
 ```sh
-oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv FILE] [--verify]
+oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv FILE] [--verify] [--loss-report FILE] [--fail-on-loss]
 ```
 
 - `CONTEXT` is the SPDX 3.0.1 JSON-LD context file, such as `spec-sources/spdx-context.jsonld`. The reader uses this file and does not fetch the `@context` that the input names.
@@ -578,11 +621,13 @@ oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv
 - The command writes the document to `OUTPUT.spdx.json` and the report to `REPORT.json`. It creates a directory of either path that does not exist.
 - With `--tv FILE`, the command also writes the document as tag-value to `FILE`. When tag-value cannot hold the document, the command writes no file at `FILE` and removes a file that is already there. It then prints `FILE: the document cannot be written as tag-value` on standard error. A license expression that holds a line break and `</text>` is one such case.
 - With `--verify`, the command reads the written JSON text back and compares it with the document. When tag-value can hold the document, the command also reads the tag-value text back. The command prints each difference on standard error.
+- `--loss-report FILE` and `--fail-on-loss` work as section 8 says.
 - The command prints one line on standard output. The line holds `valid2=`, `tvOk=`, `losses=`, and `synthesized=`, each with its value, separated by tabs. `valid2` is always `true`, because of `toSpdx2_valid`. `tvOk` says whether tag-value can hold the document. `losses` and `synthesized` count the entries of the report.
 
 | Exit code | Condition |
 | --- | --- |
 | 0 | The command wrote the document and the report, and no condition of exit code 1 holds. |
+| 3 | `--fail-on-loss` is given, the report holds a loss, and no condition of exit code 1 holds. The command has written the document, the report, and the loss list file. |
 | 1 | `--tv` is given and tag-value cannot hold the document, or `--verify` finds a difference. The command has written the document and the report. |
 | 1 | A subject of the input graph is a literal, or the context file cannot be read. The command writes nothing. |
 | 2 | The arguments do not match the usage, the input file cannot be read, or the JSON-LD reader rejects the input. The command writes nothing. |

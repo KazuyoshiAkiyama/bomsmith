@@ -2,6 +2,7 @@ import Bomsmith.Spdx2To3.Convert
 import Bomsmith.Spdx2.TagValue
 import Lean.Data.Json
 import Std.Data.HashMap
+import Bomsmith.LossFile
 
 namespace Bomsmith.Spdx2To3
 
@@ -155,5 +156,22 @@ def Report.toJson (r : Report) : Json :=
     ("synthesized", Json.arr (r.synthesized.map fun s =>
       Json.mkObj [("node", s.node), ("type", Json.arr (s.types.map Json.str).toArray),
                   ("from", Json.arr (s.origins.map ReportLoc.toJson).toArray)]).toArray)]
+
+def ReportLoc.text : ReportLoc → String
+  | .loc (.document k) => "document/" ++ k
+  | .loc (.package id k) | .loc (.file id k) | .loc (.snippet id k) | .loc (.license id k) =>
+    id ++ "/" ++ k
+  | .loc (.relationship r) => s!"relationship {r.spdxElementId} {r.relationshipType} {r.relatedSpdxElement}"
+  | .inputPath p => "input" ++ p
+  | .inputLine n => s!"input line {n}"
+  | .input => "input"
+  | .structural => "structure"
+
+def Report.lossEntries (r : Report) : List LossFile.Entry :=
+  r.losses.map fun l =>
+    let k := LossKind.all.find? (·.pattern == l.pattern)
+    { kind := (k.map (·.name)).getD l.pattern, location := l.loc.text,
+      detail := (k.map (·.meaning)).getD "",
+      original := if l.detail.isEmpty then none else some l.detail }
 
 end Bomsmith.Spdx2To3
