@@ -1675,6 +1675,10 @@ class SpellingLoss(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(self.spellings(self.document(**written), "written-" + name), [])
 
+    def test_a_content_type_that_is_not_written_declares_no_spelling(self):
+        d = self.document(file={"fileTypes": ["AUDIO", "video"]})
+        self.assertEqual(self.spellings(d, "unwritten-content-type"), [])
+
     def test_a_kept_review_declares_no_spelling(self):
         d = self.document(revieweds=[{"reviewer": "Person: A ()", "reviewDate": "2026-02-01T00:00:00Z"}])
         self.assertEqual(self.spellings(d, "spelled-review"), [])

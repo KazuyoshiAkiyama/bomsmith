@@ -479,13 +479,15 @@ def fileTypes (loc : Loc) (owner : String) (types : List String) : Emit :=
   let contents := targets.filterMap fun (n, t) => match t with
     | some (.contentType m) => some (n, m)
     | _ => none
+  let written := (targets.filterMap fun (n, t) => match t with
+    | some (.purpose _) => some n
+    | _ => none) ++ (contents.take 1).map (·.1)
   { triples := (purposes.zipIdx.map fun (p, i) =>
         link s (if i == 0 then P.primaryPurpose else P.additionalPurpose) p.iri) ++
       (contents.take 1).map (lit s P.contentType ·.2),
     losses := (targets.filterMap fun (t, r) =>
-        if r.isNone then some (LossKind.unknownValue.at loc t)
-        else if fileType2Table.any (·.1 == t) then none
-        else some (LossKind.spelling.at loc t)) ++
+        if r.isNone then some (LossKind.unknownValue.at loc t) else none) ++
+      (written.filter fun t => !fileType2Table.any (·.1 == t)).map (LossKind.spelling.at loc ·) ++
       (contents.drop 1).map (LossKind.fileContentType.at loc ·.1) }
 
 def primaryPurpose (loc : Loc) (owner : String) (v : String) : Emit :=
