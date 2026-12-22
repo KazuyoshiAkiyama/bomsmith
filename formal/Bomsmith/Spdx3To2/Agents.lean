@@ -41,20 +41,14 @@ def agentInfos (byKey : Std.HashMap Term Node) (nodes : List Node) :
     | some a => m.insert n.subject a
     | none => m
 
-/-- `Person: <name> (<email>)`, `Organization: …`, and `Tool: <name>`. With no
-address, ` ()` follows a name that E3's reader would take for another name
-and address. -/
 def AgentInfo.string? (a : AgentInfo) : Option String := do
   let name ← a.name
-  match a.kind with
-  | .plain => none
-  | .tool | .softwareAgent => some ("Tool: " ++ name)
-  | k =>
-    let head := if k == .person then "Person: " else "Organization: "
-    match a.email with
-    | some e => some (head ++ name ++ " (" ++ e ++ ")")
-    | none =>
-      some (head ++ name ++ (if splitEmail name == (name, none) then "" else " ()"))
+  let kind ← match a.kind with
+    | .plain => none
+    | .tool | .softwareAgent => some Spdx2To3.ActorKind.tool
+    | .person => some .person
+    | .organization => some .organization
+  return Spdx2To3.Actor.text ⟨kind, name, a.email⟩
 
 def AgentInfo.contributor? (a : AgentInfo) : Option String := do
   let name ← a.name

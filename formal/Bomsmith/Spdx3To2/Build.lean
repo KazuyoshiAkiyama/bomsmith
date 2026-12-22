@@ -8,7 +8,7 @@ What the rules make of the nodes of a graph, before the guard `sealDoc`
 namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Stage1 Bomsmith.Rdf Bomsmith.Spdx2.Json Bomsmith.Model
-open Bomsmith.Spdx2To3 (shortTerm)
+open Bomsmith.Spdx2To3 (shortTerm unpatchVersion)
 open Bomsmith.Spdx2To3.Terms
 
 structure Built where
@@ -93,14 +93,8 @@ def relocate (sites : Std.HashMap Term Site) (docAt : Term) (l : Spdx2.Loss) : S
     | none => { l with subject := docAt }
   | _ => l
 
-/-- `3.25.0` is written `3.25` (E3 appends `.0`). -/
-def listVersion (v : String) : String :=
-  match v.splitOn "." with
-  | [a, b, "0"] => a ++ "." ++ b
-  | _ => v
-
 /-- The version of the License List, from the expressions that a written field uses. The
-smallest value wins; a node whose value `listVersion` writes otherwise is a loss. -/
+smallest value wins; a node whose value `unpatchVersion` writes otherwise is a loss. -/
 def licenseListVersionOf (c : Ctx) : M (Option String) := do
   let mut found : List (Term × String) := []
   for n in c.nodes do
@@ -111,9 +105,9 @@ def licenseListVersionOf (c : Ctx) : M (Option String) := do
   | none => return none
   | some (_, chosen) =>
     for (t, v) in found do
-      unless listVersion v == listVersion chosen do
+      unless unpatchVersion v == unpatchVersion chosen do
         lose .unsupportedProperty t ("simplelicensing_licenseListVersion " ++ v)
-    return some (listVersion chosen)
+    return some (unpatchVersion chosen)
 
 def Ctx.lastSegment (c : Ctx) : String :=
   ((Spdx2.trimEnd c.ns (fun ch => ch == '#' || ch == '/')).splitOn "/").getLast?.getD ""

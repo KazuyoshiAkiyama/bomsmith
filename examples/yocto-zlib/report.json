@@ -1,6 +1,15 @@
 {
   "losses": [
     {
+      "pattern": "spdx2-to-spdx3/spelling",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-Package-zlib",
+        "field": "supplier"
+      },
+      "detail": "Organization: OpenEmbedded ()"
+    },
+    {
       "pattern": "spdx2-to-spdx3/no-assertion",
       "location": {
         "kind": "package",

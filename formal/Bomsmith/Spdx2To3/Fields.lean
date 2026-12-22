@@ -1,4 +1,5 @@
 import Bomsmith.Spdx2To3.Build
+import Bomsmith.Spdx2.Project
 
 namespace Bomsmith.Spdx2To3
 
@@ -85,16 +86,16 @@ def licenseListRule (key : String) : FieldRule :=
 
 def annotationsRule : FieldRule :=
   { key := "annotations", target := "Annotation",
-    losses := [LossKind.unknownValue, LossKind.actor],
+    losses := [LossKind.spelling, LossKind.unknownValue, LossKind.actor],
     apply := onList Annotation.read fun c s xs => Emit.cat (xs.map (annotation c s.loc s.iri)) }
 
 def checksumsRule (target : Ctx → Site → Term) : FieldRule :=
-  { key := "checksums", target := "verifiedUsing (Hash)", losses := [LossKind.unknownValue],
+  { key := "checksums", target := "verifiedUsing (Hash)", losses := [LossKind.spelling, LossKind.unknownValue],
     apply := onList Checksum.read fun c s xs => Emit.cat (xs.map (hashOn s.loc (target c s))) }
 
 def externalDocumentRefsRule : FieldRule :=
   { key := "externalDocumentRefs", target := "import (ExternalMap), namespaceMap (NamespaceMap)",
-    losses := [LossKind.unknownValue],
+    losses := [LossKind.spelling, LossKind.unknownValue],
     apply := onList ExternalDocumentRef.read fun _ s xs => Emit.cat <| xs.map fun e =>
       let x := base e.spdxDocument ++ "SPDXRef-DOCUMENT"
       let m : Term := .bnode ("extmap-" ++ hash16 [x])
@@ -103,6 +104,7 @@ def externalDocumentRefsRule : FieldRule :=
                     linkN (owner s) P.namespaceMap n, isA n C.namespaceMap,
                     lit n P.«prefix» e.externalDocumentId,
                     lit n P.«namespace» (base e.spdxDocument) Xsd.anyURI] } ++
+      spelling s.loc (Spdx2.trimEnd e.spdxDocument (· == '#')) e.spdxDocument ++
       (match e.checksum with
        | some cs => hashOn s.loc m cs
        | none => {}) }
@@ -121,7 +123,9 @@ def documentAnnotationsRule : FieldRule :=
     apply := onList Annotation.read fun c s xs => Emit.cat (xs.map (annotation c s.loc c.docIri)) }
 
 def documentFields : List FieldRule :=
-  [noInfo "spdxVersion", noInfo "SPDXID", noInfo "documentNamespace",
+  [noInfo "spdxVersion", noInfo "SPDXID",
+   { key := "documentNamespace", target := "(none)", losses := [LossKind.spelling],
+     apply := onStr fun _ s v => spelling s.loc (Spdx2.trimEnd v (· == '#')) v },
    { key := "dataLicense", target := "dataLicense (a LicenseExpression)",
      apply := onStr fun c _ v =>
        let (t, ts) := licenseTarget c v
@@ -143,15 +147,17 @@ def writtenExpressions (d : Doc) : List String :=
 def creationInfoFields : List FieldRule :=
   [{ key := "creationInfo/created", target := "created",
      apply := onStr fun _ _ v => { triples := [lit creationInfoNode P.created v Xsd.dateTimeStamp] } },
-   { key := "creationInfo/creators", target := "createdBy, createdUsing", losses := [LossKind.actor],
-     apply := onStrs fun c s xs => creators c s.loc creationInfoNode xs },
+   { key := "creationInfo/creators", target := "createdBy, createdUsing", losses := [LossKind.spelling, LossKind.actor],
+     apply := onStrs fun c s xs =>
+       creators c s.loc creationInfoNode xs ++ Emit.cat (xs.map (actorSpelling s.loc)) },
    { key := "creationInfo/comment", target := "comment",
      apply := onStr fun _ _ v => { triples := [lit creationInfoNode P.comment v] } },
    { key := "creationInfo/licenseListVersion", target := "licenseListVersion of every LicenseExpression",
-     losses := [LossKind.unmappedField],
-     apply := onStr fun c _ _ =>
+     losses := [LossKind.spelling, LossKind.unmappedField],
+     apply := onStr fun c s v =>
        { triples := (writtenExpressions c.doc).flatMap fun e =>
-           (licenseTarget c e).2.filter (·.predicate == P.licenseListVersion) } }]
+           (licenseTarget c e).2.filter (·.predicate == P.licenseListVersion) } ++
+       spelling s.loc (unpatchVersion (patchVersion v)) v }]
 
 def licenseFields : List FieldRule :=
   [noInfo "licenseId",
@@ -164,13 +170,13 @@ def packageFileIri (c : Ctx) (id : String) (fileName : String) : String :=
   c.iri ("SPDXRef-File-" ++ hash16 [id, fileName])
 
 def actorRule (key : String) (p : String) : FieldRule :=
-  { key, target := shortTerm p, losses := [LossKind.noAssertion, LossKind.actor],
+  { key, target := shortTerm p, losses := [LossKind.spelling, LossKind.noAssertion, LossKind.actor],
     apply := onStr fun c s v =>
       if v == "NOASSERTION" then LossKind.noAssertion.emit s.loc v
       else match parseActor v with
         | some a =>
           if a.kind == .tool then LossKind.actor.emit s.loc v
-          else
+          else spelling s.loc a.text v ++
             let (iri, ts) := a.element c
             { triples := ts ++ [link (owner s) p iri] }
         | none => LossKind.actor.emit s.loc v }
@@ -212,10 +218,10 @@ def packageFields : List FieldRule :=
    litRule "description" P.description,
    litRule "comment" P.comment,
    { key := "externalRefs", target := "packageUrl, externalIdentifier, contentIdentifier, externalRef",
-     losses := [LossKind.externalRefType],
+     losses := [LossKind.spelling, LossKind.externalRefType],
      apply := onList ExternalRef.read fun _ s xs => externalRefs s.loc s.iri xs },
    litListRule "attributionTexts" P.attributionText,
-   { key := "primaryPackagePurpose", target := "software_primaryPurpose", losses := [LossKind.unknownValue],
+   { key := "primaryPackagePurpose", target := "software_primaryPurpose", losses := [LossKind.spelling, LossKind.unknownValue],
      apply := onStr fun _ s v => primaryPurpose s.loc s.iri v },
    litRule "releaseDate" P.releaseTime Xsd.dateTimeStamp,
    litRule "builtDate" P.builtTime Xsd.dateTimeStamp,
@@ -234,7 +240,7 @@ def fileFields : List FieldRule :=
      apply := onStr fun _ s v =>
        { triples := [lit (owner s) P.name v, link (owner s) P.fileKind V.software_FileKindType.file.iri] } },
    { key := "fileTypes", target := "software_primaryPurpose, software_additionalPurpose, contentType",
-     losses := [LossKind.fileContentType, LossKind.unknownValue],
+     losses := [LossKind.spelling, LossKind.fileContentType, LossKind.unknownValue],
      apply := onStrs fun _ s xs => fileTypes s.loc s.iri xs },
    checksumsRule fun _ s => owner s,
    licenseRelRule "licenseConcluded" V.RelationshipType.hasConcludedLicense,

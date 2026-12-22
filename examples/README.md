@@ -18,8 +18,8 @@ The bomsmith project wrote every input. No input comes from a third party. The f
 
 | Example | Input | Elements in the output | Losses | Loss patterns | Losses back | Loss patterns back | Synthesized back |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [`yocto-recipe-zlib`](yocto-recipe-zlib/) | `tests/regression/files/tests-data/yocto/recipe-zlib.spdx.json` | 11 | 2 | `no-assertion` 1, `relationship-source` 1 | 0 | none | 3 |
-| [`yocto-zlib`](yocto-zlib/) | `tests/regression/files/tests-data/yocto/zlib.spdx.json` | 16 | 3 | `no-assertion` 1, `relationship-source` 2 | 0 | none | 2 |
+| [`yocto-recipe-zlib`](yocto-recipe-zlib/) | `tests/regression/files/tests-data/yocto/recipe-zlib.spdx.json` | 11 | 3 | `no-assertion` 1, `relationship-source` 1, `spelling` 1 | 0 | none | 3 |
+| [`yocto-zlib`](yocto-zlib/) | `tests/regression/files/tests-data/yocto/zlib.spdx.json` | 16 | 4 | `no-assertion` 1, `relationship-source` 2, `spelling` 1 | 0 | none | 2 |
 | [`merge-a`](merge-a/) | `tests/regression/files/tests-data/merge/a.spdx.json` | 16 | 3 | `files-analyzed` 2, `no-assertion` 1 | 0 | none | 4 |
 | [`document-ref-names`](document-ref-names/) | `tests/regression/inline/crates_bomsmith-fmt-spdx2_tests_spdx2__document_ref_names_survive__L1259.spdx2.json` | 9 | 3 | `files-analyzed` 1, `no-assertion` 1, `relationship-source` 1 | 0 | none | 3 |
 | [`demo`](demo/) | `tests/regression/inline/crates_bomsmith-fmt-spdx2_tests_spdx2__top__L11.spdx2.json` | 25 | 2 | `files-analyzed` 1, `no-assertion` 1 | 0 | none | 3 |

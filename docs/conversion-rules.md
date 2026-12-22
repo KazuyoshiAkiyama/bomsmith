@@ -67,13 +67,13 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | --- | --- | --- |
 | `spdxVersion` | (none) |  |
 | `SPDXID` | (none) |  |
-| `documentNamespace` | (none) |  |
+| `documentNamespace` | (none) | `spelling` |
 | `dataLicense` | dataLicense (a LicenseExpression) |  |
 | `name` | name |  |
-| `externalDocumentRefs` | import (ExternalMap), namespaceMap (NamespaceMap) | `unknown-value` |
+| `externalDocumentRefs` | import (ExternalMap), namespaceMap (NamespaceMap) | `spelling`, `unknown-value` |
 | `comment` | comment |  |
 | `documentDescribes` | describes relationship, Sbom rootElement | `unresolved-reference`, `relationship-source` |
-| `annotations` | Annotation | `unknown-value`, `actor` |
+| `annotations` | Annotation | `spelling`, `unknown-value`, `actor` |
 | `revieweds` | Annotation (review) | `actor` |
 <!-- /generated -->
 
@@ -83,9 +83,9 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | SPDX 2.3 field | SPDX 3.0.1 output | Losses |
 | --- | --- | --- |
 | `creationInfo/created` | created |  |
-| `creationInfo/creators` | createdBy, createdUsing | `actor` |
+| `creationInfo/creators` | createdBy, createdUsing | `spelling`, `actor` |
 | `creationInfo/comment` | comment |  |
-| `creationInfo/licenseListVersion` | licenseListVersion of every LicenseExpression | `unmapped-field` |
+| `creationInfo/licenseListVersion` | licenseListVersion of every LicenseExpression | `spelling`, `unmapped-field` |
 <!-- /generated -->
 
 ### Extracted license
@@ -109,12 +109,12 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `name` | name |  |
 | `versionInfo` | software_packageVersion |  |
 | `packageFileName` | software_File, hasDistributionArtifact relationship |  |
-| `supplier` | suppliedBy | `no-assertion`, `actor` |
-| `originator` | originatedBy | `no-assertion`, `actor` |
+| `supplier` | suppliedBy | `spelling`, `no-assertion`, `actor` |
+| `originator` | originatedBy | `spelling`, `no-assertion`, `actor` |
 | `downloadLocation` | software_downloadLocation | `no-assertion` |
 | `filesAnalyzed` | (none) | `files-analyzed` |
 | `packageVerificationCode` | verifiedUsing (PackageVerificationCode) |  |
-| `checksums` | verifiedUsing (Hash) | `unknown-value` |
+| `checksums` | verifiedUsing (Hash) | `spelling`, `unknown-value` |
 | `homepage` | software_homePage | `no-assertion` |
 | `sourceInfo` | software_sourceInfo |  |
 | `licenseConcluded` | relationship hasConcludedLicense to a LicenseExpression |  |
@@ -125,13 +125,13 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `summary` | summary |  |
 | `description` | description |  |
 | `comment` | comment |  |
-| `externalRefs` | packageUrl, externalIdentifier, contentIdentifier, externalRef | `external-ref-type` |
+| `externalRefs` | packageUrl, externalIdentifier, contentIdentifier, externalRef | `spelling`, `external-ref-type` |
 | `attributionTexts` | software_attributionText |  |
-| `primaryPackagePurpose` | software_primaryPurpose | `unknown-value` |
+| `primaryPackagePurpose` | software_primaryPurpose | `spelling`, `unknown-value` |
 | `releaseDate` | releaseTime |  |
 | `builtDate` | builtTime |  |
 | `validUntilDate` | validUntilTime |  |
-| `annotations` | Annotation | `unknown-value`, `actor` |
+| `annotations` | Annotation | `spelling`, `unknown-value`, `actor` |
 | `hasFiles` | contains relationship | `unresolved-reference`, `relationship-source` |
 <!-- /generated -->
 
@@ -142,8 +142,8 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | --- | --- | --- |
 | `SPDXID` | (none) |  |
 | `fileName` | name, software_fileKind |  |
-| `fileTypes` | software_primaryPurpose, software_additionalPurpose, contentType | `file-content-type`, `unknown-value` |
-| `checksums` | verifiedUsing (Hash) | `unknown-value` |
+| `fileTypes` | software_primaryPurpose, software_additionalPurpose, contentType | `spelling`, `file-content-type`, `unknown-value` |
+| `checksums` | verifiedUsing (Hash) | `spelling`, `unknown-value` |
 | `licenseConcluded` | relationship hasConcludedLicense to a LicenseExpression |  |
 | `licenseInfoInFiles` | relationship hasDeclaredLicense to a LicenseExpression | `no-assertion`, `license-info-joined` |
 | `licenseComments` | (none) | `license-comments` |
@@ -152,7 +152,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `noticeText` | (none) | `notice-text` |
 | `fileContributors` | originatedBy (Person) |  |
 | `attributionTexts` | software_attributionText |  |
-| `annotations` | Annotation | `unknown-value`, `actor` |
+| `annotations` | Annotation | `spelling`, `unknown-value`, `actor` |
 | `fileDependencies` | (none) | `deprecated-field` |
 <!-- /generated -->
 
@@ -171,7 +171,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `comment` | comment |  |
 | `name` | name |  |
 | `attributionTexts` | software_attributionText |  |
-| `annotations` | Annotation | `unknown-value`, `actor` |
+| `annotations` | Annotation | `spelling`, `unknown-value`, `actor` |
 <!-- /generated -->
 
 SPDX 3.0.1 allows one byte range and one line range for each snippet, and both count from 1. One entry of `ranges` gives a byte range from its two `offset` values and a line range from its two `lineNumber` values. An entry can hold both. The conversion writes the first byte range and the first line range. Each of these cases declares `snippet-range`.
@@ -457,6 +457,7 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | `spdx2-to-spdx3/deprecated-field` | A deprecated SPDX 2.3 field has no SPDX 3 counterpart, so it is dropped. |
 | `spdx2-to-spdx3/relationship-type` | The relationship type is outside the mapping table, or SPDX 3 cannot tell it from another type (PATCH_APPLIED and PATCH_FOR). |
 | `spdx2-to-spdx3/relationship-source` | The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion back adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles. |
+| `spdx2-to-spdx3/spelling` | The conversion back writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back. |
 | `spdx2-to-spdx3/unresolved-reference` | A reference names no element of the document or of a listed external document, so what would point at it is dropped. |
 | `spdx2-to-spdx3/unknown-value` | An enumerated value is outside the mapping table, so it is replaced by other or dropped. |
 | `spdx2-to-spdx3/actor` | An actor string is not Person, Organization or Tool followed by a name, or is not allowed in this field, so it is dropped. |

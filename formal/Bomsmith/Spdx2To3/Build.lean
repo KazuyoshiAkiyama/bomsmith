@@ -119,12 +119,19 @@ def retreat (elementIri name : String) (original : JV) : List Triple :=
   [linkN (.iri elementIri) P.extension x, isA x C.cdxPropertiesExtension, linkN x P.cdxProperty entry,
    isA entry C.cdxPropertyEntry, lit entry P.cdxPropName name, lit entry P.cdxPropValue value]
 
+def spelling (loc : Loc) (written original : String) : Emit :=
+  if written == original then {} else LossKind.spelling.emit loc original
+
 def hashOn (loc : Loc) (owner : Term) (cs : Checksum) : Emit :=
   let known := (lookupCI hash2Table cs.algorithm).map (·.toSpdx3)
   let h : Term := .bnode ("hash-" ++ hash16 [owner.key, cs.algorithm, cs.checksumValue])
   { triples := [linkN owner P.verifiedUsing h, isA h C.hash,
                 link h P.algorithm (known.getD .other).iri, lit h P.hashValue cs.checksumValue],
-    losses := if known.isNone then [LossKind.unknownValue.at loc cs.algorithm] else [] }
+    losses := if known.isNone then [LossKind.unknownValue.at loc cs.algorithm] else [] } ++
+  (if known.isSome then
+    (if hash2Table.any (·.1 == cs.algorithm) then {} else LossKind.spelling.emit loc cs.algorithm) ++
+    spelling loc cs.checksumValue.toLower cs.checksumValue
+  else {})
 
 def externalMap (loc : Loc) (c : Ctx) (elementIri : String) (e : ExternalDocumentRef) : Emit :=
   let m : Term := .bnode ("extmap-" ++ hash16 [elementIri])
@@ -183,6 +190,20 @@ def parseActor (s : String) : Option Actor :=
   | _, some r, _ => let (n, e) := splitEmail r; some ⟨.organization, n, e⟩
   | _, _, some r => some ⟨.tool, r, none⟩
   | _, _, _ => none
+
+def Actor.text (a : Actor) : String :=
+  match a.kind with
+  | .tool => "Tool: " ++ a.name
+  | k =>
+    (if k == .person then "Person: " else "Organization: ") ++ a.name ++
+      match a.email with
+      | some e => " (" ++ e ++ ")"
+      | none => if splitEmail a.name == (a.name, none) then "" else " ()"
+
+def actorSpelling (loc : Loc) (s : String) : Emit :=
+  match parseActor s with
+  | some a => spelling loc a.text s
+  | none => {}
 
 /-- The actors that `creators`, `actorRule`, and `fileContributors` write
 for `d`, as (kind, name, email). -/
@@ -273,6 +294,11 @@ def creators (c : Ctx) (loc : Loc) (info : Term) (list : List String) : Emit :=
 
 def patchVersion (v : String) : String :=
   if (v.toList.filter (· == '.')).length == 1 then v ++ ".0" else v
+
+def unpatchVersion (v : String) : String :=
+  match v.splitOn "." with
+  | [a, b, "0"] => a ++ "." ++ b
+  | _ => v
 
 def licenseTarget (c : Ctx) (s : String) : String × List Triple :=
   if s == "NOASSERTION" then (I.noAssertionLicense, [])
@@ -395,8 +421,9 @@ def annotation (c : Ctx) (loc : Loc) (subject : String) (a : Annotation) : Emit 
   let key := annotationKey subject a
   annotate c loc subject a.annotationDate (some a.annotator) type (some a.comment) key ++
   (if unknown then LossKind.unknownValue.emit loc a.annotationType else {}) ++
-  { triples := if c.doc.revieweds.any (reviewKey c · == key)
-      then retreat (annotationIri c key) retreatedAnnotation a.write else [] }
+  if c.doc.revieweds.any (reviewKey c · == key)
+  then { triples := retreat (annotationIri c key) retreatedAnnotation a.write }
+  else actorSpelling loc a.annotator
 
 def review (c : Ctx) (loc : Loc) (rv : Review) : Emit :=
   annotate c loc c.docIri rv.reviewDate rv.reviewer V.AnnotationType.review rv.comment (reviewKey c rv) ++
@@ -437,7 +464,11 @@ def externalRefs (loc : Loc) (p : String) (refs : List ExternalRef) : Emit :=
     let categoryDiffers := match RefTarget.known.find? (·.1 == x.referenceType) with
       | some (_, cat, _) => normEnum x.referenceCategory != normEnum (ctorName cat)
       | none => false
-    body ++ (if categoryDiffers then LossKind.externalRefType.emit loc detail else {})
+    let categorySpelled := match RefTarget.known.find? (·.1 == x.referenceType) with
+      | some (_, cat, _) => !categoryDiffers && x.referenceCategory != ctorName cat
+      | none => false
+    body ++ (if categoryDiffers then LossKind.externalRefType.emit loc detail else {}) ++
+      (if categorySpelled then LossKind.spelling.emit loc x.referenceCategory else {})
 
 def fileTypes (loc : Loc) (owner : String) (types : List String) : Emit :=
   let s : Term := .iri owner
@@ -452,12 +483,15 @@ def fileTypes (loc : Loc) (owner : String) (types : List String) : Emit :=
         link s (if i == 0 then P.primaryPurpose else P.additionalPurpose) p.iri) ++
       (contents.take 1).map (lit s P.contentType ·.2),
     losses := (targets.filterMap fun (t, r) =>
-        if r.isNone then some (LossKind.unknownValue.at loc t) else none) ++
+        if r.isNone then some (LossKind.unknownValue.at loc t)
+        else if fileType2Table.any (·.1 == t) then none
+        else some (LossKind.spelling.at loc t)) ++
       (contents.drop 1).map (LossKind.fileContentType.at loc ·.1) }
 
 def primaryPurpose (loc : Loc) (owner : String) (v : String) : Emit :=
   match lookupCI purpose2Table (normEnum v) with
-  | some p => { triples := [link (.iri owner) P.primaryPurpose p.toSpdx3.iri] }
+  | some p => { triples := [link (.iri owner) P.primaryPurpose p.toSpdx3.iri] } ++
+    spelling loc (ctorName p) v
   | none => LossKind.unknownValue.emit loc v
 
 def snippetRanges (c : Ctx) (loc : Loc) (owner : String) (ranges : List Range) : Emit :=

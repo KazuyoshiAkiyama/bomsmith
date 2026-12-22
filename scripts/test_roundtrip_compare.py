@@ -1607,6 +1607,79 @@ class RetreatedReview(unittest.TestCase):
         self.assertNotIn("extension", (WORK / "annotation-only.spdx3.json").read_text())
 
 
+class SpellingLoss(unittest.TestCase):
+    f, p = "SPDXRef-f1", "SPDXRef-p1"
+    sha1 = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+    other = "https://example.org/other"
+
+    def document(self, package=None, file=None, **fields):
+        d = doc(packages=[pkg(**(package or {}))], documentDescribes=[self.p],
+                files=[dict({"SPDXID": self.f, "fileName": "./f1",
+                             "checksums": [{"algorithm": "SHA1", "checksumValue": self.sha1}]}, **(file or {}))])
+        d.update(fields)
+        return d
+
+    def cases(self):
+        purl = lambda category: {"referenceCategory": category, "referenceType": "purl", "referenceLocator": "pkg:x/y"}
+        ext = lambda namespace: [{"externalDocumentId": "DocumentRef-o", "spdxDocument": namespace,
+                                  "checksum": {"algorithm": "SHA1", "checksumValue": self.sha1}}]
+        info = lambda **kw: dict({"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t-1"]}, **kw)
+        note = lambda annotator: [{"annotationDate": "2026-01-01T00:00:00Z", "annotationType": "OTHER",
+                                   "annotator": annotator, "comment": "c"}]
+        package, file = field("package", self.p, ""), field("file", self.f, "")
+        at = lambda base, name: dict(base, field=name)
+        return [
+            ("file-type", dict(file={"fileTypes": ["source"]}), dict(file={"fileTypes": ["SOURCE"]}),
+             at(file, "fileTypes"), "source"),
+            ("purpose-case", dict(package={"primaryPackagePurpose": "library"}),
+             dict(package={"primaryPackagePurpose": "LIBRARY"}), at(package, "primaryPackagePurpose"), "library"),
+            ("purpose-underscore", dict(package={"primaryPackagePurpose": "OPERATING_SYSTEM"}),
+             dict(package={"primaryPackagePurpose": "OPERATING-SYSTEM"}), at(package, "primaryPackagePurpose"),
+             "OPERATING_SYSTEM"),
+            ("category", dict(package={"externalRefs": [purl("package_manager")]}),
+             dict(package={"externalRefs": [purl("PACKAGE-MANAGER")]}), at(package, "externalRefs"), "package_manager"),
+            ("checksum-value", dict(file={"checksums": [{"algorithm": "SHA1", "checksumValue": self.sha1.upper()}]}),
+             dict(), at(file, "checksums"), self.sha1.upper()),
+            ("checksum-algorithm", dict(file={"checksums": [{"algorithm": "sha1", "checksumValue": self.sha1}]}),
+             dict(), at(file, "checksums"), "sha1"),
+            ("namespace", dict(documentNamespace=NS + "#"), dict(), doc_field("documentNamespace"), NS + "#"),
+            ("spdx-document", dict(externalDocumentRefs=ext(self.other + "#")),
+             dict(externalDocumentRefs=ext(self.other)), doc_field("externalDocumentRefs"), self.other + "#"),
+            ("list-version", dict(creationInfo=info(licenseListVersion="3.21.0")),
+             dict(creationInfo=info(licenseListVersion="3.21")), doc_field("creationInfo/licenseListVersion"),
+             "3.21.0"),
+            ("creator-parens", dict(creationInfo=info(creators=["Tool: t-1", "Person: A ()"])),
+             dict(creationInfo=info(creators=["Tool: t-1", "Person: A"])), doc_field("creationInfo/creators"),
+             "Person: A ()"),
+            ("supplier-no-space", dict(package={"supplier": "Organization: Acme(info@acme.example)"}),
+             dict(package={"supplier": "Organization: Acme (info@acme.example)"}), at(package, "supplier"),
+             "Organization: Acme(info@acme.example)"),
+            ("supplier-empty-name", dict(package={"supplier": "Person: ()"}), dict(package={"supplier": "Person: P"}),
+             at(package, "supplier"), "Person: ()"),
+            ("annotator", dict(package={"annotations": note("Person: A ()")}),
+             dict(package={"annotations": note("Person: A")}), at(package, "annotations"), "Person: A ()"),
+        ]
+
+    def spellings(self, d, name):
+        _, _, a, _ = real_reports(d, name)
+        return [(l["location"], l["detail"]) for l in json.loads(pathlib.Path(a).read_text())["losses"]
+                if l["pattern"] == "spdx2-to-spdx3/spelling"]
+
+    def test_another_spelling_is_declared_with_the_original(self):
+        for name, spelled, _, location, original in self.cases():
+            with self.subTest(name):
+                self.assertEqual(self.spellings(self.document(**spelled), "spelled-" + name), [(location, original)])
+
+    def test_control_the_written_spelling_is_no_loss(self):
+        for name, _, written, *_ in self.cases():
+            with self.subTest(name):
+                self.assertEqual(self.spellings(self.document(**written), "written-" + name), [])
+
+    def test_a_kept_review_declares_no_spelling(self):
+        d = self.document(revieweds=[{"reviewer": "Person: A ()", "reviewDate": "2026-02-01T00:00:00Z"}])
+        self.assertEqual(self.spellings(d, "spelled-review"), [])
+
+
 def fnv(*parts):
     """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325
