@@ -163,7 +163,7 @@ When `relatedSpdxElement` is `NONE`, `to` is `NoneElement` and `completeness` is
 | TEST_TOOL_OF | usesTool | Y | test |
 | VARIANT_OF | hasVariant | Y | |
 
-`PATCH_APPLIED` becomes the same `patchedBy` (a swap) as `PATCH_FOR`, and SPDX 3 cannot tell them apart (3 to 2.3 returns `PATCH_FOR`). Therefore 2.3 to 3 treats `PATCH_APPLIED` as a loss (`spdx2-to-spdx3/relationship-type`. annotate keeps the original type in an annotation). Decided 2026-12-03, with the user's approval.
+`PATCH_APPLIED` becomes the same `patchedBy` (a swap) as `PATCH_FOR`, and SPDX 3 cannot tell them apart (3 to 2.3 returns `PATCH_FOR`, except for a kept entry, G49 of `docs/ambiguities.md`). Therefore 2.3 to 3 treats `PATCH_APPLIED` as a loss (`spdx2-to-spdx3/relationship-type`. annotate keeps the original type in an annotation). Decided 2026-12-03, with the user's approval.
 
 A row that the appendix marks "various lifecycle scope" gets no scope (judgment). DYNAMIC_LINK's "build, runtime" also gets no scope (judgment).
 
