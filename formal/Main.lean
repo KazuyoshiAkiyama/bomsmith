@@ -407,7 +407,8 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
         target := Bomsmith.LossFile.spdx3JsonLd,
         inputId := d.documentNamespace, inputBytes := ← IO.FS.readBinFile inPath,
         outputId := (Bomsmith.Spdx2To3.Ctx.ofDoc d).docIri, outputBytes := text.toUTF8 }
-      report.lossEntries
+      (report.lossEntries d fun ts =>
+        ((Bomsmith.Spdx3.JsonLd.write ctx ts).getObjValD "@graph").compress)
     if let some f := opts.nt then IO.FS.writeFile f (Bomsmith.Rdf.NTriples.renderSorted graph)
     unless opts.verify do return lossCode
     match readBack ctx graph text with
@@ -489,6 +490,7 @@ def main (args : List String) : IO UInt32 := do
   | ["spdx2-tv-fuzz", n, seed] => TvFuzz.run n.toNat! seed.toNat!
   | ["rules"] => ConvertCmd.rules
   | ["rules-back"] => Bomsmith.Spdx3To2.Cli.rulesBack
+  | ["loss-schema"] => do IO.print Bomsmith.LossSchema.text; return 0
   | ["convert-fuzz", n, seed] => ConvertCmd.fuzz n.toNat! seed.toNat!
   | "convert" :: "spdx3" :: ctx :: input :: out :: report :: rest =>
     match Bomsmith.Spdx3To2.Cli.Options.parse rest with

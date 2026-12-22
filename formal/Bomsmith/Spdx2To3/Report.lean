@@ -157,21 +157,34 @@ def Report.toJson (r : Report) : Json :=
       Json.mkObj [("node", s.node), ("type", Json.arr (s.types.map Json.str).toArray),
                   ("from", Json.arr (s.origins.map ReportLoc.toJson).toArray)]).toArray)]
 
-def ReportLoc.text : ReportLoc → String
-  | .loc (.document k) => "document/" ++ k
-  | .loc (.package id k) | .loc (.file id k) | .loc (.snippet id k) | .loc (.license id k) =>
-    id ++ "/" ++ k
-  | .loc (.relationship r) => s!"relationship {r.spdxElementId} {r.relationshipType} {r.relatedSpdxElement}"
-  | .inputPath p => "input" ++ p
-  | .inputLine n => s!"input line {n}"
-  | .input => "input"
-  | .structural => "structure"
+def mergedKinds : List LossKind := [.relationshipSource, .licenseInfoJoined]
 
-def Report.lossEntries (r : Report) : List LossFile.Entry :=
+def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple → String) :
+    List LossFile.Entry :=
+  let c := Ctx.ofDoc d
+  let results : List (Item × List Triple) := (items d).map fun i => (i, (ruleWith c i).triples)
   r.losses.map fun l =>
     let k := LossKind.all.find? (·.pattern == l.pattern)
-    { kind := (k.map (·.name)).getD l.pattern, location := l.loc.text,
-      detail := (k.map (·.meaning)).getD "",
-      original := if l.detail.isEmpty then none else some l.detail }
+    let base : LossFile.Entry :=
+      { kind := (k.map (·.name)).getD l.pattern, action := .dropped, elementId := d.documentNamespace,
+        field := "", restorable := false, detail := (k.map (·.meaning)).getD "" }
+    match l.loc with
+    | .loc loc =>
+      let found := results.find? (·.1.loc == loc)
+      let triples : List Triple := (found.map (·.2)).getD []
+      let converted := if triples.isEmpty then none else some (renderConverted triples)
+      let action : LossFile.Action :=
+        if k.any (mergedKinds.contains ·) then .merged else if converted.isSome then .rewritten else .dropped
+      let (elementId, field) := match loc with
+        | .relationship rel =>
+          let node := triples.find? fun (t : Triple) => t.predicate == rdfType && t.object == Term.iri Terms.C.relationship
+          ((node.map fun (t : Triple) => t.subject.key).getD (c.iri rel.spdxElementId), "relationships")
+        | _ => ((locSite c loc).iri, (locParts loc).2.2)
+      let original := (found.map fun (p : Item × List Triple) => (toLean p.1.value).compress).getD "null"
+      { base with action := action, elementId := elementId, field := field, convertedJson := converted,
+                  restorable := true, originalJson := some original }
+    | .inputPath path => { base with field := path, originalJson := some l.detail, restorable := true }
+    | .inputLine n => { base with field := s!"line {n}", originalJson := some (Lean.Json.str l.detail).compress }
+    | .input | .structural => base
 
 end Bomsmith.Spdx2To3

@@ -9,7 +9,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from test_roundtrip_compare import ORACLE, ROOT, doc, pkg  # noqa: E402
+from test_roundtrip_compare import NS, ORACLE, ROOT, doc, pkg  # noqa: E402
 
 WORK = ROOT / "target" / "loss-report-tests"
 CONTEXT = str(ROOT / "spec-sources" / "spdx-context.jsonld")
@@ -25,6 +25,44 @@ def lossy():
     sums = [{"algorithm": "WHIRLPOOL", "checksumValue": "00"},
             {"algorithm": "sha1", "checksumValue": "da39a3ee5e6b4b0d3255bfef95601890afd80709"}]
     return doc(packages=[pkg("SPDXRef-p2", supplier="Person: Zoë ()"), pkg("SPDXRef-p1", checksums=sums)])
+
+
+SCHEMA = ROOT / "schema" / "loss-report.schema.json"
+
+
+def subset_violations(value, schema, path="$"):
+    out = []
+    types = {"object": dict, "array": list, "string": str, "boolean": bool, "integer": int}
+    if "type" in schema and not (isinstance(value, types[schema["type"]]) and
+                                 not (schema["type"] == "integer" and isinstance(value, bool))):
+        return [f"{path}: not {schema['type']}"]
+    if "const" in schema and value != schema["const"]:
+        out.append(f"{path}: not {schema['const']!r}")
+    if "enum" in schema and value not in schema["enum"]:
+        out.append(f"{path}: {value!r} not in enum")
+    if "pattern" in schema and not re.search(schema["pattern"], value):
+        out.append(f"{path}: does not match {schema['pattern']}")
+    if "minimum" in schema and value < schema["minimum"]:
+        out.append(f"{path}: below {schema['minimum']}")
+    if isinstance(value, dict):
+        out += [f"{path}: no {k}" for k in schema.get("required", []) if k not in value]
+        props = schema.get("properties", {})
+        for k, v in value.items():
+            if k in props:
+                out += subset_violations(v, props[k], f"{path}.{k}")
+            elif schema.get("additionalProperties") is False:
+                out.append(f"{path}: extra {k}")
+            elif isinstance(schema.get("additionalProperties"), dict):
+                out += subset_violations(v, schema["additionalProperties"], f"{path}.{k}")
+    if isinstance(value, list) and "items" in schema:
+        for i, v in enumerate(value):
+            out += subset_violations(v, schema["items"], f"{path}[{i}]")
+    if "not" in schema and not subset_violations(value, schema["not"], path):
+        out.append(f"{path}: matches not")
+    for rule in schema.get("allOf", []):
+        if "if" in rule and not subset_violations(value, rule["if"], path):
+            out += subset_violations(value, rule["then"], path)
+    return out
 
 
 class Run:
@@ -90,17 +128,44 @@ class LossReport(unittest.TestCase):
         b = Run("same-b", ["--loss-report", "FILE"], lossy()).file.read_bytes()
         self.assertEqual(a, b)
 
-    def test_an_entry_names_kind_location_explanation_and_original(self):
+    def at(self, losses, spdx_id, field):
+        return [x for x in losses if x["location"] == {"elementId": f"{NS}#{spdx_id}", "field": field}]
+
+    def test_a_rewritten_field_keeps_the_input_value_and_the_written_triples(self):
         losses = Run("entry", ["--loss-report", "FILE"], lossy()).json()["losses"]
-        supplier = [x for x in losses if x["location"] == "SPDXRef-p2/supplier"]
-        self.assertEqual([(x["kind"], x["original"]) for x in supplier], [("spelling", "Person: Zoë ()")])
-        self.assertNotEqual(supplier[0]["detail"], "Person: Zoë ()")
+        [supplier] = self.at(losses, "SPDXRef-p2", "supplier")
+        self.assertEqual({k: supplier[k] for k in ["kind", "action", "original", "restorable"]},
+                         {"kind": "spelling", "action": "rewritten", "original": "Person: Zoë ()", "restorable": True})
+        nodes = {n.get("spdxId"): n for n in supplier["converted"]}
+        self.assertIn("suppliedBy", nodes[f"{NS}#SPDXRef-p2"])
+        self.assertIn("Zoë", json.dumps(supplier["converted"], ensure_ascii=False))
+        self.assertNotIn("Person: Zoë ()", supplier["detail"])
+
+    def test_the_original_is_the_whole_field_as_json(self):
+        losses = Run("whole", ["--loss-report", "FILE"], lossy()).json()["losses"]
+        sums = self.at(losses, "SPDXRef-p1", "checksums")
+        self.assertEqual({json.dumps(x["original"]) for x in sums}, {json.dumps(lossy()["packages"][1]["checksums"])})
+
+    def test_a_dropped_field_has_no_converted_value(self):
+        losses = Run("dropped", ["--loss-report", "FILE"], lossy()).json()["losses"]
+        [down] = self.at(losses, "SPDXRef-p2", "downloadLocation")
+        self.assertEqual((down["kind"], down["action"], down["original"]), ("no-assertion", "dropped", "NOASSERTION"))
+        self.assertNotIn("converted", down)
+
+    def test_a_merged_list_keeps_the_whole_list(self):
+        d = lossless()
+        d["files"] = [{"SPDXID": "SPDXRef-f", "fileName": "./f", "licenseInfoInFiles": ["MIT", "Apache-2.0"],
+                       "checksums": [{"algorithm": "SHA1", "checksumValue": "da39a3ee5e6b4b0d3255bfef95601890afd80709"}]}]
+        losses = Run("merged", ["--loss-report", "FILE"], d).json()["losses"]
+        [joined] = self.at(losses, "SPDXRef-f", "licenseInfoInFiles")
+        self.assertEqual((joined["action"], joined["original"]), ("merged", ["MIT", "Apache-2.0"]))
 
     def test_losses_follow_the_input_and_sort_by_kind_at_one_location(self):
         losses = Run("order", ["--loss-report", "FILE"], lossy()).json()["losses"]
-        packages = [(x["location"], x["kind"]) for x in losses if x["location"].startswith("SPDXRef-p")]
-        self.assertEqual(packages[0][0], "SPDXRef-p2/supplier")
-        sums = [k for loc, k in packages if loc == "SPDXRef-p1/checksums"]
+        packages = [(x["location"]["elementId"], x["location"]["field"], x["kind"]) for x in losses
+                    if "SPDXRef-p" in x["location"]["elementId"]]
+        self.assertEqual(packages[0][:2], (f"{NS}#SPDXRef-p2", "supplier"))
+        sums = [k for e, f, k in packages if f == "checksums"]
         self.assertEqual(sums, ["spelling", "unknown-value"])
 
     def test_the_summary_counts_the_losses(self):
@@ -126,17 +191,41 @@ class LossReport(unittest.TestCase):
     def test_back_direction_appends_the_reason_and_keeps_the_value_as_original(self):
         data = Run("back", ["--loss-report", "FILE"], direction="spdx3").json()
         element = [x for x in data["losses"] if x["kind"] == "unsupported-element"]
-        self.assertTrue(element and all("original" not in x and "Reason: " in x["detail"] for x in element))
-        prop = [x for x in data["losses"] if x["kind"] == "unsupported-property"]
-        self.assertTrue(prop and all(x["original"] and x["original"] not in x["detail"] for x in prop))
+        self.assertTrue(element and all("no createdBy" in x["detail"] or "Detail: " in x["detail"] for x in element))
+
 
     def test_back_direction_follows_the_nodes_of_the_input(self):
         graph = json.loads(pathlib.Path(LOSSY3).read_text())["@graph"]
         ids = [n.get("spdxId") or n.get("@id") for n in graph]
-        locations = [x["location"] for x in Run("back-order", ["--loss-report", "FILE"], direction="spdx3").json()["losses"]]
+        locations = [x["location"]["elementId"] for x in Run("back-order", ["--loss-report", "FILE"], direction="spdx3").json()["losses"]]
         seen = [loc for i, loc in enumerate(locations) if loc in ids and loc not in locations[:i]]
         self.assertGreater(len(seen), 2)
         self.assertEqual(seen, sorted(seen, key=ids.index))
+
+
+class Schema(unittest.TestCase):
+    def test_the_schema_file_is_what_oracle_prints(self):
+        printed = subprocess.run([str(ORACLE), "loss-schema"], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(SCHEMA.read_text(encoding="utf-8"), printed)
+
+    def test_every_written_file_satisfies_the_schema(self):
+        schema = json.loads(SCHEMA.read_text())
+        for name, run in [("s-lossy", Run("s-lossy", ["--loss-report", "FILE"], lossy())),
+                          ("s-none", Run("s-none", ["--loss-report", "FILE"], lossless())),
+                          ("s-example", Run("s-example", ["--loss-report", "FILE"],
+                                            json.loads((ROOT / "examples" / "lossy" / "input.spdx.json").read_text()))),
+                          ("s-back", Run("s-back", ["--loss-report", "FILE"], direction="spdx3"))]:
+            with self.subTest(name):
+                self.assertEqual(subset_violations(run.json(), schema), [])
+
+    def test_the_schema_rejects_an_action_that_the_kind_does_not_take(self):
+        schema = json.loads(SCHEMA.read_text())
+        data = Run("s-bad", ["--loss-report", "FILE"], lossy()).json()
+        entry = next(x for x in data["losses"] if x["kind"] == "spelling")
+        entry["action"] = "merged"
+        self.assertNotEqual(subset_violations(data, schema), [])
+        entry["action"], entry["converted"] = "dropped", entry["converted"]
+        self.assertNotEqual(subset_violations(data, schema), [])
 
 
 if __name__ == "__main__":

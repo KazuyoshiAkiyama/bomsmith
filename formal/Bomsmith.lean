@@ -1,5 +1,6 @@
 import Bomsmith.Basic
 import Bomsmith.LossFile
+import Bomsmith.LossSchema
 import Bomsmith.Model.Facts
 import Bomsmith.Rdf.Nodes
 import Bomsmith.Rdf.NTriples

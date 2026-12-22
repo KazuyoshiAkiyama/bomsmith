@@ -6,15 +6,35 @@ namespace Bomsmith.LossFile
 
 open Lean (Json)
 
-structure Entry where
-  kind : String
-  location : String
-  detail : String
-  original : Option String := none
+inductive Action where
+  | dropped
+  | rewritten
+  | merged
+  | defaulted
   deriving DecidableEq
 
+def Action.name : Action → String
+  | .dropped => "dropped"
+  | .rewritten => "rewritten"
+  | .merged => "merged"
+  | .defaulted => "defaulted"
+
+structure Entry where
+  kind : String
+  action : Action
+  elementId : String
+  field : String
+  originalJson : Option String := none
+  convertedJson : Option String := none
+  restorable : Bool
+  detail : String
+  deriving DecidableEq
+
+def Entry.location (e : Entry) : String := e.elementId ++ "\x1f" ++ e.field
+
 def Entry.key (e : Entry) : String :=
-  e.kind ++ "\x1f" ++ (e.original.getD "") ++ "\x1f" ++ e.detail
+  "\x1f".intercalate [e.kind, e.action.name, e.originalJson.getD "", e.convertedJson.getD "",
+    toString e.restorable, e.detail]
 
 def dedupSorted : List Entry → List Entry
   | x :: y :: rest => if x == y then dedupSorted (y :: rest) else x :: dedupSorted (y :: rest)
@@ -25,13 +45,20 @@ def order (es : List Entry) : List Entry :=
   locations.flatMap fun loc =>
     dedupSorted ((es.filter (·.location == loc)).mergeSort fun a b => a.key ≤ b.key)
 
+def counted (es : List Entry) : List Entry := es.filter (·.action != .defaulted)
+
 def byKind (es : List Entry) : List (String × Nat) :=
   let kinds := ((es.map (·.kind)).eraseDups.toArray.qsort (· < ·)).toList
   kinds.map fun k => (k, (es.filter (·.kind == k)).length)
 
+def jsonOfText (t : String) : Json := (Json.parse t).toOption.getD (Json.str t)
+
 def Entry.toJson (e : Entry) : Json :=
-  Json.mkObj ([("kind", Json.str e.kind), ("location", e.location), ("detail", e.detail)] ++
-    (e.original.map fun o => [("original", Json.str o)]).getD [])
+  Json.mkObj ([("kind", Json.str e.kind), ("action", e.action.name),
+    ("location", Json.mkObj [("elementId", e.elementId), ("field", e.field)])] ++
+    (e.originalJson.map fun o => [("original", jsonOfText o)]).getD [] ++
+    (e.convertedJson.map fun o => [("converted", jsonOfText o)]).getD [] ++
+    [("restorable", Json.bool e.restorable), ("detail", Json.str e.detail)])
 
 def toolVersion : String := "0.0.1"
 
@@ -60,8 +87,8 @@ def docJson (id : String) (bytes : ByteArray) : Json :=
 
 def keyOrder : List String :=
   ["version", "tool", "toolVersion", "from", "to", "input", "output", "summary", "losses",
-   "format", "serialization", "documentId", "sha256", "total", "byKind", "kind", "location",
-   "detail", "original"]
+   "format", "serialization", "documentId", "sha256", "total", "byKind", "kind", "action",
+   "location", "elementId", "field", "original", "converted", "restorable", "detail"]
 
 def render (h : Header) (es : List Entry) : String :=
   let es := order es
@@ -69,12 +96,12 @@ def render (h : Header) (es : List Entry) : String :=
     ("version", (1 : Nat)), ("tool", "bomsmith"), ("toolVersion", toolVersion),
     ("from", h.source.toJson), ("to", h.target.toJson),
     ("input", docJson h.inputId h.inputBytes), ("output", docJson h.outputId h.outputBytes),
-    ("summary", Json.mkObj [("total", es.length),
+    ("summary", Json.mkObj [("total", (counted es).length),
       ("byKind", Json.mkObj ((byKind es).map fun (k, n) => (k, Json.num n)))]),
     ("losses", Json.arr (es.map Entry.toJson).toArray)]) ++ "\n"
 
 def summaryLine (direction : String) (es : List Entry) : String :=
-  let es := order es
+  let es := counted (order es)
   s!"bomsmith: {direction}: {es.length} losses (" ++
     ", ".intercalate ((byKind es).map fun (k, n) => s!"{k} {n}") ++ ")"
 
@@ -87,7 +114,7 @@ def emit (opts : Options) (h : Header) (es : List Entry) : IO UInt32 := do
   | some p =>
     if let some dir := (System.FilePath.mk p).parent then IO.FS.createDirAll dir
     IO.FS.writeFile p (render h es)
-  | none => unless es.isEmpty do IO.eprintln (summaryLine h.direction es)
-  return if opts.failOnLoss && !es.isEmpty then 3 else 0
+  | none => unless (counted es).isEmpty do IO.eprintln (summaryLine h.direction es)
+  return if opts.failOnLoss && !(counted es).isEmpty then 3 else 0
 
 end Bomsmith.LossFile

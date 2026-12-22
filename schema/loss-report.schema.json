@@ -1,0 +1,726 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "bomsmith loss list file, version 1",
+  "description": "A new kind is a compatible change. A change of the meaning of a kind or of a member raises version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "tool",
+    "toolVersion",
+    "from",
+    "to",
+    "input",
+    "output",
+    "summary",
+    "losses"
+  ],
+  "properties": {
+    "from": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "version",
+        "serialization"
+      ],
+      "properties": {
+        "format": {
+          "const": "SPDX"
+        },
+        "serialization": {
+          "enum": [
+            "JSON",
+            "JSON-LD",
+            "tag-value"
+          ]
+        },
+        "version": {
+          "enum": [
+            "2.3",
+            "3.0.1"
+          ]
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentId",
+        "sha256"
+      ],
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "losses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "action",
+          "location",
+          "restorable",
+          "detail"
+        ],
+        "properties": {
+          "action": {
+            "enum": [
+              "dropped",
+              "rewritten",
+              "merged",
+              "defaulted"
+            ]
+          },
+          "converted": {
+            "description": "What the output holds at the location, in the form of the output."
+          },
+          "detail": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "no-assertion",
+              "files-analyzed",
+              "license-info-from-files",
+              "license-comments",
+              "external-ref-type",
+              "file-content-type",
+              "notice-text",
+              "deprecated-field",
+              "relationship-type",
+              "relationship-source",
+              "spelling",
+              "unresolved-reference",
+              "unknown-value",
+              "actor",
+              "license-info-joined",
+              "snippet-range",
+              "unmapped-field",
+              "unread-input",
+              "unsupported-element",
+              "unsupported-property",
+              "element-id",
+              "external-document-checksum",
+              "invalid-output"
+            ]
+          },
+          "location": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "elementId",
+              "field"
+            ],
+            "properties": {
+              "elementId": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              }
+            }
+          },
+          "original": {
+            "description": "The value of the field in the input, as JSON; null when the input has no such field."
+          },
+          "restorable": {
+            "type": "boolean"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "no-assertion"
+                }
+              }
+            },
+            "then": {
+              "description": "A NONE or NOASSERTION keyword has no SPDX 3 property to sit in, so it is dropped.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "files-analyzed"
+                }
+              }
+            },
+            "then": {
+              "description": "SPDX 3 has no property for filesAnalyzed, so the value false is dropped.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "license-info-from-files"
+                }
+              }
+            },
+            "then": {
+              "description": "SPDX 3 has no property for licenseInfoFromFiles, so the list is dropped.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "license-comments"
+                }
+              }
+            },
+            "then": {
+              "description": "SPDX 3 has no property for licenseComments, so the text is dropped.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "external-ref-type"
+                }
+              }
+            },
+            "then": {
+              "description": "The external reference type is outside the mapping table, so it is written as a plain external reference of type other, or it is in the table under another category, so it is written by its type and only the category is dropped.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "file-content-type"
+                }
+              }
+            },
+            "then": {
+              "description": "A file has more than one content type and SPDX 3 keeps only the first.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "notice-text"
+                }
+              }
+            },
+            "then": {
+              "description": "SPDX 3 has no property for noticeText, so the text is dropped.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "deprecated-field"
+                }
+              }
+            },
+            "then": {
+              "description": "A deprecated SPDX 2.3 field has no SPDX 3 counterpart, so it is dropped.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "relationship-type"
+                }
+              }
+            },
+            "then": {
+              "description": "The relationship type is outside the mapping table, or SPDX 3 cannot tell it from another type (PATCH_APPLIED and PATCH_FOR). SPDX 2.3 has no relationship type for this SPDX 3 type and direction, so the relationship is not written.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "relationship-source"
+                }
+              }
+            },
+            "then": {
+              "description": "The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion back adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "merged"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "spelling"
+                }
+              }
+            },
+            "then": {
+              "description": "The conversion back writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "unresolved-reference"
+                }
+              }
+            },
+            "then": {
+              "description": "A reference names no element of the document or of a listed external document, so what would point at it is dropped.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "unknown-value"
+                }
+              }
+            },
+            "then": {
+              "description": "An enumerated value is outside the mapping table, so it is replaced by other or dropped.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "actor"
+                }
+              }
+            },
+            "then": {
+              "description": "An actor string is not Person, Organization or Tool followed by a name, or is not allowed in this field, so it is dropped.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "license-info-joined"
+                }
+              }
+            },
+            "then": {
+              "description": "Several license expressions of one file or snippet are joined into one expression with AND.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "merged"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "snippet-range"
+                }
+              }
+            },
+            "then": {
+              "description": "A snippet range has no SPDX 3 form, is a second range of its kind, or names another file, so it is dropped.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "unmapped-field"
+                }
+              }
+            },
+            "then": {
+              "description": "No rule maps this field or its value has an unexpected type, so it is dropped.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "unread-input"
+                }
+              }
+            },
+            "then": {
+              "description": "The reader did not read this part of the input, so it is not converted.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "unsupported-element"
+                }
+              }
+            },
+            "then": {
+              "description": "SPDX 2.3 cannot hold this element, or a relationship has such an element at one end, so it is not written. A file with no checksum that SPDX 2.3 can write is written as a package.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "unsupported-property"
+                }
+              }
+            },
+            "then": {
+              "description": "SPDX 2.3 has no field for this property or for this value, or the field holds one value and the node has more, so the value is not written.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "element-id"
+                }
+              }
+            },
+            "then": {
+              "description": "The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier made from a hash of the IRI.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "external-document-checksum"
+                }
+              }
+            },
+            "then": {
+              "description": "The input gives no checksum that SPDX 2.3 can write for another document, so the reference is written without the checksum that SPDX 2.3 requires.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "invalid-output"
+                }
+              }
+            },
+            "then": {
+              "description": "The conversion removed or replaced a part of its own output that would make the document invalid. This is a defect of the conversion.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "dropped"
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "converted"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "rewritten"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "converted"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "defaulted"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "converted"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "merged"
+                }
+              }
+            },
+            "then": {}
+          }
+        ]
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentId",
+        "sha256"
+      ],
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "byKind"
+      ],
+      "properties": {
+        "byKind": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "to": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "version",
+        "serialization"
+      ],
+      "properties": {
+        "format": {
+          "const": "SPDX"
+        },
+        "serialization": {
+          "enum": [
+            "JSON",
+            "JSON-LD",
+            "tag-value"
+          ]
+        },
+        "version": {
+          "enum": [
+            "2.3",
+            "3.0.1"
+          ]
+        }
+      }
+    },
+    "tool": {
+      "const": "bomsmith"
+    },
+    "toolVersion": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    }
+  }
+}

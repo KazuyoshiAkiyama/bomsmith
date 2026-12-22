@@ -528,9 +528,20 @@ oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss
   "losses": [
     {
       "kind": "spelling",
-      "location": "SPDXRef-p/supplier",
-      "detail": "The conversion back writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back.",
-      "original": "Person: A ()"
+      "action": "rewritten",
+      "location": {
+        "elementId": "https://example.org/d#SPDXRef-p",
+        "field": "supplier"
+      },
+      "original": "Person: A ()",
+      "converted": [
+        {
+          "spdxId": "https://example.org/d#SPDXRef-p",
+          "suppliedBy": "https://example.org/d#SPDXRef-Actor-Person-<8 hexadecimal digits>"
+        }
+      ],
+      "restorable": true,
+      "detail": "The conversion back writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back."
     }
   ]
 }
@@ -542,15 +553,22 @@ oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss
 - `from` and `to` name the formats. For `oracle convert json` they are SPDX 2.3 JSON and SPDX 3.0.1 JSON-LD, and for `oracle convert spdx3` the reverse. For `oracle convert tv`, the `serialization` of `from` is `tag-value`.
 - `input` and `output` bind the file to the two documents. `sha256` is the SHA-256 (FIPS 180-4) of the bytes of the input file and of the written output file. `documentId` is the `documentNamespace` of an SPDX 2.3 document, and the IRI of the `SpdxDocument` of an SPDX 3 document.
 - The direction `spdx2-to-spdx3` is the conversion from SPDX 2.3 to SPDX 3.0.1, and `spdx3-to-spdx2` is the reverse.
-- `kind` is the pattern of the loss without its first part. The kinds are the patterns of the table of the section Losses above for `spdx2-to-spdx3`, and of the section Loss patterns of section 11 for `spdx3-to-spdx2`.
-- `detail` is the meaning of the kind from those tables. In the direction `spdx3-to-spdx2`, the kinds `unsupported-element` and `invalid-output` add `Reason: ` and the reason, such as `no createdBy`.
-- `original` is the detail of the report: the value as the input wrote it. An entry has no `original` when the report gives no detail, or when the detail is a reason.
-- `location` names the place in the input. In the direction `spdx2-to-spdx3`, it is the `SPDXID` or `licenseId`, `/`, and the field, such as `SPDXRef-p/supplier`. A field of the document is `document/` and the field, such as `document/creationInfo/creators`. A relationship is `relationship`, its `spdxElementId`, its `relationshipType`, and its `relatedSpdxElement`, separated by spaces. A part of the input that the reader did not read is `input` and its path, `input line` and its line number, or `input`. In the direction `spdx3-to-spdx2`, it is the IRI of the node, or the label of a blank node.
-- The entries follow the input. In the direction `spdx2-to-spdx3`, that is the order in which the conversion reads the input: the fields of the document, the creation information, the extracted licenses, the packages, the files, the snippets, and the relationships, each list in its order in the input, then the parts that the reader did not read. JSON gives no order to the members of an object, so the fields of one element come in the order of the field tables of section 3. In the direction `spdx3-to-spdx2`, that is the order in which the nodes first occur in the input. The entries at one location are sorted by `kind`, then by `original` and `detail`. An entry occurs once.
+- `schema/loss-report.schema.json` is the JSON Schema of the file. `oracle loss-schema` prints it. It lists each `kind` with its meaning and the actions it can take. A new kind is a compatible change. A change of the meaning of a kind or of a member raises `version`.
+- `kind` is the pattern of the loss without its first part. The kinds are the patterns of the table of the section Losses above for `spdx2-to-spdx3`, and of the section Loss patterns of section 11 for `spdx3-to-spdx2`. `relationship-type` is a kind of both directions.
+- `action` says what the conversion did. `dropped`: the output holds nothing for the location, and the entry has no `converted`. `rewritten`: the output holds the value in another form, in `converted`. `merged`: the output holds one value for several inputs, as `license-info-joined` and `relationship-source` do. `defaulted`: the output holds a value that the input did not give, in `converted`.
+- `location` names the place. `elementId` is the IRI of the element in the output, and the `documentNamespace` of the input for a part that the reader did not read. `field` is the field of the input, such as `supplier` or `creationInfo/creators`, `relationships` for a relationship, a JSON pointer for a part that the reader did not read, and `line` and the number for a line of tag-value.
+- `original` is the whole value of the field in the input, as JSON: the whole list of `checksums`, and the whole object of a relationship. It is `null` when the input has no such field.
+- `converted` is what the rule of the field wrote in the output: the nodes of the SPDX 3 JSON-LD `@graph` that hold the triples of the rule.
+- `restorable` says whether the restore mode can put `original` back. It is `false` for a line of tag-value and for a loss of the whole input.
+- `detail` is the meaning of the kind from those tables.
+- In the direction `spdx3-to-spdx2`, this version gives `elementId` as the IRI of the node of the input, `field` empty, no `original`, and `restorable` false. The detail of the report follows `Detail: `.
+- The entries follow the input. In the direction `spdx2-to-spdx3`, that is the order in which the conversion reads the input: the fields of the document, the creation information, the extracted licenses, the packages, the files, the snippets, and the relationships, each list in its order in the input, then the parts that the reader did not read. JSON gives no order to the members of an object, so the fields of one element come in the order of the field tables of section 3. In the direction `spdx3-to-spdx2`, that is the order in which the nodes first occur in the input. A location is an `elementId` and a `field`. The entries at one location are sorted by `kind`, then by `action`, `original`, `converted`, and `detail`. An entry occurs once.
 
 Without `--loss-report`, the command writes no such file. When there is a loss, it prints one line on standard error, such as `bomsmith: spdx2-to-spdx3: 3 losses (no-assertion 1, spelling 2)`.
 
-`--fail-on-loss` makes the command exit with 3 when there is a loss and no other condition of a non-zero exit code holds. Without it, a loss does not change the exit code.
+`summary.total`, the line on standard error, and `--fail-on-loss` count the entries whose `action` is not `defaulted`. `byKind` counts every entry.
+
+`--fail-on-loss` makes the command exit with 3 when there is such an entry and no other condition of a non-zero exit code holds. Without it, a loss does not change the exit code.
 
 ### Synthesized nodes
 
