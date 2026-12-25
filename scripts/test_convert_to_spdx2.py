@@ -594,6 +594,18 @@ class LostParts(Case):
                                  [("unread-input", NS + "SPDXRef-DOCUMENT", lost)])
 
 
+    def test_an_escape_with_no_partner_is_a_loss(self):
+        value = self.input(package={"comment": "a\ud800b"})
+        i = next(i for i, n in enumerate(value["@graph"]) if n.get("comment") == "a\ud800b")
+        self.assertEqual(self.losses_of("lone-surrogate", value),
+                         [("lone-surrogate", NS + "SPDXRef-DOCUMENT", f'/@graph/{i}/comment "a\\\\ud800b"')])
+        value = self.input()
+        value["@context"] = [value["@context"], {"zz": "\udc00"}]
+        value["@graph"][3]["zz\ud800"] = "x"
+        found = [l[2] for l in self.losses_of("lone-surrogate-places", value) if l[0] == "lone-surrogate"]
+        self.assertEqual(sorted(found), [r'/@context/1/zz "\\udc00"', r'/@graph/3/zz\ud800 "x"'])
+        self.assertEqual(self.losses_of("surrogate-pair", self.input(package={"comment": "a\U0001f600b"})), [])
+
     def test_a_node_that_has_only_an_identifier(self):
         for name, iri, comment, lost in (("known", NS + "SPDXRef-p", "x", 0), ("unknown", "urn:zz", "x", 1),
                                          ("literal", "urn:zz", "urn:zz", 1)):

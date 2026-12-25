@@ -489,6 +489,7 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | `spdx2-to-spdx3/snippet-range` | A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion to SPDX 2.3 writes in another way, or a snippet is of a file of an external document, so the range or the snippet is dropped or rewritten. |
 | `spdx2-to-spdx3/unmapped-field` | No rule maps this field or its value has an unexpected type, so it is dropped. |
 | `spdx2-to-spdx3/unread-input` | The reader did not read this part of the input, so it is not converted. |
+| `spdx2-to-spdx3/lone-surrogate` | The input has a Unicode escape from \ud800 to \udfff that is not part of a pair, which is no character, so U+FFFD takes its place. The original value shows the escape as text. |
 <!-- /generated -->
 
 A location has one of these forms.
@@ -499,17 +500,18 @@ A location has one of these forms.
 | `package`, `file`, `snippet` | `id`, `field` | A field of the element with that `SPDXID`. |
 | `license` | `id`, `field` | A field of the extracted license with that `licenseId`. |
 | `relationship` | `spdxElementId`, `relationshipType`, `relatedSpdxElement` | One relationship. |
-| `input-path` | `path` | A JSON Pointer to a key of the JSON input that the reader did not read. |
+| `input-path` | `path` | A JSON Pointer to a part of the JSON input that the reader did not read, or that holds a lone surrogate. |
 | `input-line` | `line` | A line of the tag-value input that the reader did not read. |
 | `input` | none | The tag-value input as a whole, for a reader message that names no line. |
 
-The last three kinds come from the readers, before the conversion.
+The last three kinds of location come from the readers, before the conversion.
 
 - A JSON key that the SPDX 2.3 model does not have is `unread-input` at its JSON Pointer. A key whose value is an empty array is not reported, because an empty array and an absent key mean the same.
 - A tag-value line that the reader rejects is `unread-input` at its line. The detail is the message of the reader, then `: `, then the line.
 - A tag-value line that the reader accepts but does not keep is `unread-input` at its line, with the line as detail. The conversion finds these lines by comparing the lines of the input with the lines of the document that was read. It compares each value as the reader parses it. A line that differs from the written form only in spelling, such as a `Relationship` line with two spaces, is not a loss. The common case is a repeated tag that can occur once. The reader keeps the last value of such a tag, and each earlier line is a loss, even when it holds the same value.
 - The detail of a value in `<text>` has each line of the value.
 - Text after `</text>` on the same line is `unread-input` at that line.
+- A lone surrogate is a Unicode escape from `\ud800` to `\udfff` that is not part of a pair. A JSON string or key that holds one is `lone-surrogate` at its JSON Pointer. Such an escape names no character, and the output has U+FFFD in its place. In the pointer, in the detail, and in `original`, each lone surrogate is text: a backslash, `u`, and the four digits. A key with a lone surrogate is one loss with its whole value. When two keys of an object in that value are equal in this form, `original` holds one of them, and another loss of the same part holds both. The `action` is `dropped`, because the output does not hold the escape, and the entry is not restorable.
 - A tag-value line that starts with `#` is a comment of the file and not a field of the document, so it is not reported.
 - The deprecated `artifactOfs` field, and the tag-value tags that start with `ArtifactOf`, are `deprecated-field` in place of `unread-input`.
 
@@ -1515,6 +1517,7 @@ Both lists are sorted by the compact JSON text of their entries, and no entry oc
 | `spdx3-to-spdx2/node-iri` | SPDX 2.3 keeps no identifier for this node, or gives the document another one, so the IRI is not written. |
 | `spdx3-to-spdx2/external-document-checksum` | The input gives no checksum that SPDX 2.3 can write for an external document, so the reference is written without the checksum that SPDX 2.3 requires. |
 | `spdx3-to-spdx2/unread-input` | The JSON-LD reader does not read this part of the input, so nothing is converted. |
+| `spdx3-to-spdx2/lone-surrogate` | The input has a Unicode escape from \ud800 to \udfff that is not part of a pair, which is no character, so U+FFFD takes its place. The original value shows the escape as text. |
 | `spdx3-to-spdx2/invalid-output` | The conversion removed or replaced a part of its own output that would make the document invalid. This is a defect of the conversion. |
 <!-- /generated -->
 
@@ -1545,6 +1548,7 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 - The conversion copies a malformed value as it is: a license expression with a line break, a hash value that is not hexadecimal, or a `created` that is not a date. `Valid2` and the SPDX 2.3 JSON Schema accept the output. Section 10 states the same limit for the conversion to SPDX 3.
 - The JSON-LD reader of `formal/Bomsmith/Spdx3/JsonLd.lean` reads a value object, `{"@value": …}` with or without `@language`, as a blank node. The conversion then sees no literal. The property is `unsupported-property`, and the blank node is `unsupported-element` (row G36 of `docs/ambiguities.md`).
 - The JSON-LD reader reads the members of `@graph`. Everything else is `unread-input` at the document, with the JSON Pointer and the value as detail: a key beside `@graph`, a `@context` other than `https://spdx.org/rdf/3.0.1/spdx-context.jsonld`, a term that `@context` defines in the file, a second identifier of a node, a node that has only an identifier that nothing else names, and a member of `type` that is not a string. A key whose value is an empty array is not reported.
+- A string or a key with a lone surrogate is `lone-surrogate` at the document, as in section 7.
 - Some inputs differ only in form, and they give one output and one report. The conversion declares nothing for them, because the maintainer decided that such inputs say the same thing (B36 of `docs/open-questions.md`). The conversion does not tell apart:
   - Values of a property that differ in order or are repeated.
   - A number and the string of the same digits, and a range `007` and `7`.

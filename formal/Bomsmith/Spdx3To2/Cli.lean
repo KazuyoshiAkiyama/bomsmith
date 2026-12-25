@@ -1,5 +1,6 @@
 import Bomsmith.Spdx2.TagValue
 import Bomsmith.Spdx3.JsonLd
+import Bomsmith.Json.Surrogates
 import Bomsmith.Spdx3To2.Decide
 import Bomsmith.Spdx3To2.Report
 import Bomsmith.Spdx3To2.Rules
@@ -42,13 +43,15 @@ def writeWithParents (path text : String) : IO Unit := do
   IO.FS.writeFile path text
 
 /-- The text comes back too: a pipe cannot be read a second time. -/
-def readInput (ctx : Spdx3.JsonLd.Context) (path : String) : IO (Except String (Rdf.Graph × List (String × Lean.Json) × String)) := do
+def readInput (ctx : Spdx3.JsonLd.Context) (path : String) : IO (Except String (Rdf.Graph × List (LossKind × String × Lean.Json) × String)) := do
   try
     let text ← IO.FS.readFile path
     return do
       let json ← Lean.Json.parse text
       let triples ← Spdx3.JsonLd.read ctx json
-      return (triples.toList, Spdx3.JsonLd.unread ctx json triples, text)
+      let losses := (Spdx3.JsonLd.unread ctx json triples).map (LossKind.unreadInput, ·) ++
+        (loneSurrogateParts text json).map (LossKind.loneSurrogate, ·)
+      return (triples.toList, losses, text)
   catch e => return .error (toString e)
 
 def verifyProblems (doc : Doc) (jsonText tvText : String) : List String :=
@@ -85,8 +88,8 @@ def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt3
     (Lean.Json.parse (← IO.FS.readFile ctxPath) >>= Spdx3.JsonLd.loadContext)
   match ← readInput ctx inPath with
   | .error e => IO.eprintln s!"{inPath}: {e}"; return 2
-  | .ok (graph, unread, inputText) =>
-    match (convertGraph graph).map (·.withUnread unread) with
+  | .ok (graph, readerLosses, inputText) =>
+    match (convertGraph graph).map (·.withUnread readerLosses) with
     | none => IO.eprintln s!"{inPath}: a subject is a literal"; return 1
     | some r =>
       let jsonText := (toLean r.doc.write).pretty ++ "\n"

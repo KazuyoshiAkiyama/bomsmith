@@ -32,6 +32,9 @@ open Bomsmith.Stage1 in
 open Bomsmith.Spdx2To3 in
 #assert_standard_axioms actorTables_id actor_iri
 
+open Bomsmith.Json in
+#assert_standard_axioms loneSurrogateParts_eq_nil
+
 open Bomsmith.Stage1 in
 #assert_standard_axioms toSpdx2_valid toSpdx2_respects_equiv
 

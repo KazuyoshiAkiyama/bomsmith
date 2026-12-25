@@ -250,6 +250,12 @@ class RestoreSpdx2(unittest.TestCase):
         self.assertEqual((r.code, r.doc.get("hasExtractedLicensingInfos", [])), (0, []))
         self.assertEqual(Restored("no-name", doc(packages=[dict(pkg(), name="")])).code, 0)
 
+    def test_an_escape_with_no_partner_is_not_restored(self):
+        r = Restored("surrogate", doc(packages=[dict(pkg(), comment="a\ud800b")]))
+        self.assertEqual(r.code, 0)
+        self.assertEqual(r.doc["packages"][0]["comment"], "a\ufffdb")
+        self.assertEqual([(e["kind"], e["field"]) for e in r.report["notApplied"]], [("lone-surrogate", "/comment")])
+
     def test_a_lost_relationship_to_a_removed_element_is_reported(self):
         p, q = "SPDXRef-p1", "SPDXRef-p2"
 
@@ -284,6 +290,8 @@ class RestoreSpdx3(unittest.TestCase):
         self.assertEqual(got[RICH_NS + "SPDXRef-DOCUMENT"]["dataLicense"], RICH_NS + "SPDXRef-data-license")
         for n in r.doc["@graph"]:
             self.assertIn("type", n)
+        self.assertEqual([e["field"] for e in r.report["notApplied"] if "not Unicode text" in e["reason"]],
+                         ["/https:~1~1example.org~1unread"])
 
     def minimal(self, *nodes):
         data = json.loads(RICH3.read_text())
@@ -379,7 +387,7 @@ class RestoreSpdx3(unittest.TestCase):
 
     def test_the_report_names_each_entry_that_is_not_applied(self):
         r = Restored("rich-report", str(RICH3), direction="spdx3")
-        self.assertEqual((r.report["applied"], len(r.report["notApplied"])), (43, 40))
+        self.assertEqual((r.report["applied"], len(r.report["notApplied"])), (43, 41))
         self.assertIn("The entry is about a part of the file that the reader does not read.", r.reasons().values())
         self.assertEqual(sum(e["kind"] == "node-iri" for e in r.report["notApplied"]), 30)
         self.assertIn("SPDX 2.3 keeps no identifier for the node, so the restored document does not hold it.",

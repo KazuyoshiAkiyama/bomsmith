@@ -14,6 +14,7 @@ inductive LossKind where
   | nodeIri
   | externalDocumentChecksum
   | unreadInput
+  | loneSurrogate
   | invalidOutput
   deriving DecidableEq, Repr
 
@@ -25,6 +26,7 @@ def LossKind.name : LossKind → String
   | .nodeIri => "node-iri"
   | .externalDocumentChecksum => "external-document-checksum"
   | .unreadInput => "unread-input"
+  | .loneSurrogate => "lone-surrogate"
   | .invalidOutput => "invalid-output"
 
 def LossKind.meaning : LossKind → String
@@ -35,11 +37,12 @@ def LossKind.meaning : LossKind → String
   | .nodeIri => "SPDX 2.3 keeps no identifier for this node, or gives the document another one, so the IRI is not written."
   | .externalDocumentChecksum => "The input gives no checksum that SPDX 2.3 can write for an external document, so the reference is written without the checksum that SPDX 2.3 requires."
   | .unreadInput => "The JSON-LD reader does not read this part of the input, so nothing is converted."
+  | .loneSurrogate => "The input has a Unicode escape from \\ud800 to \\udfff that is not part of a pair, which is no character, so U+FFFD takes its place. The original value shows the escape as text."
   | .invalidOutput => "The conversion removed or replaced a part of its own output that would make the document invalid. This is a defect of the conversion."
 
 def LossKind.all : List LossKind :=
   [.unsupportedElement, .unsupportedProperty, .relationshipType, .generatedIdentifier,
-   .nodeIri, .externalDocumentChecksum, .unreadInput, .invalidOutput]
+   .nodeIri, .externalDocumentChecksum, .unreadInput, .loneSurrogate, .invalidOutput]
 
 theorem LossKind.mem_all (k : LossKind) : k ∈ LossKind.all := by cases k <;> decide
 

@@ -35,7 +35,7 @@ def mergeByName (all : List KindRow) : List KindRow :=
   (all.map (·.name)).eraseDups.map fun n =>
     let rs := all.filter (·.name == n)
     { name := n, actions := (rs.flatMap (·.actions)).eraseDups,
-      meaning := " ".intercalate (rs.map (·.meaning)) }
+      meaning := " ".intercalate (rs.map (·.meaning)).eraseDups }
 
 def rows : List KindRow :=
   mergeByName (toSpdx3Rows ++ toSpdx2Rows ++

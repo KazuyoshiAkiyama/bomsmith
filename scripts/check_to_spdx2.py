@@ -376,7 +376,7 @@ def relabel(input_path, output_path):
     document = load_json(input_path)
     document["@graph"] = relabel_graph(document["@graph"], context)
     with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(document, f, indent=1, ensure_ascii=False)
+        json.dump(document, f, indent=1)
         f.write("\n")
 
 

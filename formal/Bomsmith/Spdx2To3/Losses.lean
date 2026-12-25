@@ -23,6 +23,7 @@ inductive LossKind where
   | snippetRange
   | unmappedField
   | unreadInput
+  | loneSurrogate
   deriving DecidableEq, Repr
 
 def LossKind.name : LossKind → String
@@ -44,6 +45,7 @@ def LossKind.name : LossKind → String
   | .snippetRange => "snippet-range"
   | .unmappedField => "unmapped-field"
   | .unreadInput => "unread-input"
+  | .loneSurrogate => "lone-surrogate"
 
 def LossKind.meaning : LossKind → String
   | .noAssertion => "A NONE or NOASSERTION keyword has no SPDX 3 property to hold it, so it is dropped."
@@ -64,11 +66,12 @@ def LossKind.meaning : LossKind → String
   | .snippetRange => "A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion to SPDX 2.3 writes in another way, or a snippet is of a file of an external document, so the range or the snippet is dropped or rewritten."
   | .unmappedField => "No rule maps this field or its value has an unexpected type, so it is dropped."
   | .unreadInput => "The reader did not read this part of the input, so it is not converted."
+  | .loneSurrogate => "The input has a Unicode escape from \\ud800 to \\udfff that is not part of a pair, which is no character, so U+FFFD takes its place. The original value shows the escape as text."
 
 def LossKind.all : List LossKind :=
   [.noAssertion, .filesAnalyzed, .licenseInfoFromFiles, .licenseComments, .externalRefType,
    .fileContentType, .noticeText, .deprecatedField, .relationshipType, .relationshipSource, .spelling, .unresolvedReference,
-   .unknownValue, .actor, .licenseInfoJoined, .snippetRange, .unmappedField, .unreadInput]
+   .unknownValue, .actor, .licenseInfoJoined, .snippetRange, .unmappedField, .unreadInput, .loneSurrogate]
 
 theorem LossKind.mem_all (k : LossKind) : k ∈ LossKind.all := by cases k <;> decide
 

@@ -109,6 +109,7 @@ def whyNotRestorable (e : LossFile.Entry) : String :=
     else "The field can hold values of the input too, and the entry does not say which value the conversion synthesized."
   else if e.originalJson.isNone then "The entry has no original value."
   else if e.kind == Spdx3To2.LossKind.unreadInput.name then "The entry is about a part of the file that the reader does not read."
+  else if e.kind == Spdx3To2.LossKind.loneSurrogate.name then "The original text is not Unicode text, and the entry shows its escapes as text."
   else if e.kind == Spdx3To2.LossKind.nodeIri.name then "SPDX 2.3 keeps no identifier for the node."
   else if e.kind == Spdx3To2.LossKind.generatedIdentifier.name then "The entry is about an end of a relationship."
   else if e.field == shortTerm P.element then

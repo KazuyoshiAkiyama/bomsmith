@@ -3,6 +3,7 @@ import Bomsmith.Spdx2.TagValue
 import Lean.Data.Json
 import Std.Data.HashMap
 import Bomsmith.LossFile
+import Bomsmith.Json.Surrogates
 
 namespace Bomsmith.Spdx2To3
 
@@ -53,6 +54,10 @@ def jsonReaderLosses (raw : JV) (d : Doc) : List ReportLoss :=
   (unreadKeys "" raw d.write).map fun u =>
     { pattern := (if u.key == "artifactOfs" then LossKind.deprecatedField else LossKind.unreadInput).pattern,
       loc := .inputPath u.path, detail := (toLean u.value).compress }
+
+def surrogateLosses (text : String) (read : Lean.Json) : List ReportLoss :=
+  (loneSurrogateParts text read).map fun (path, v) =>
+    { pattern := LossKind.loneSurrogate.pattern, loc := .inputPath path, detail := v.compress }
 
 def readerDropsTrailingText (value : List Char) (r : ExternalDocumentRef) : Bool :=
   r.checksum.isNone && (Spdx2.TagValue.words value).length > 2
@@ -256,11 +261,12 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
       { base with action := action, elementId := elementId, field := field, convertedJson := converted,
                   restorable := first.map (·.1.value) == found.map (·.1.value) && (action == .dropped || converted.isSome), originalJson := some original }
     | .inputPath path =>
+      let readable := l.pattern != LossKind.loneSurrogate.pattern
       let inList (p : String) := (p.splitOn "/").dropLast.any (·.isNat)
       match elementPointer d c path with
       | some e => { base with elementId := e.elementId, field := e.pointer, originalJson := some l.detail,
-                              restorable := counts.get? e.elementId == some 1 && !inList e.pointer }
-      | none => { base with field := path, originalJson := some l.detail, restorable := !inList path }
+                              restorable := readable && counts.get? e.elementId == some 1 && !inList e.pointer }
+      | none => { base with field := path, originalJson := some l.detail, restorable := readable && !inList path }
     | .inputLine n =>
       { base with field := s!"line {n}", originalJson := some (Lean.Json.str ((inputLine n).getD l.detail)).compress }
     | .input | .structural => base

@@ -240,6 +240,52 @@ class LossReport(unittest.TestCase):
         self.assertEqual(entries("Person: a", "Person: b ()"), [("Person: b ()", False)])
         self.assertEqual({e for e in entries("Person: a ()", "Person: a ()")}, {("Person: a ()", True)})
 
+    def surrogate_losses(self, name, change, text):
+        value = lossless()
+        change(value)
+        path = WORK / f"{name}.in.json"
+        path.write_text(json.dumps(value).replace("HERE", text))
+        r = Run(name, ["--loss-list", "FILE"], str(path))
+        self.assertEqual(r.code, 0, r.stderr)
+        return [(x["location"]["field"], x["original"], x["restorable"]) for x in r.json()["losses"]
+                if x["kind"] == "lone-surrogate"], r.output.read_text()
+
+    def test_an_escape_with_no_partner_is_a_loss(self):
+        def comment(value):
+            value["packages"][0]["comment"] = "aHEREb"
+        for text, original in ((r"\ud800", r"\ud800"), (r"\uDFFF", r"\uDFFF"), (r"\ud800\ud800", r"\ud800\ud800"),
+                               (r"\ude00\ud83d", r"\ude00\ud83d"), (r"\ud800\ud83d\ude00", r"\ud800" "\U0001f600"),
+                               (r"\ud800\n", "\\ud800\n"), (r"\\\ud800", "\\\\ud800"), (r"\ud800\u0041", r"\ud800" "A"),
+                               ("\u00e9\\udbff", "\u00e9\\udbff"),
+                               ("\ue000\\ud800", "\ue000\\ud800"), (r"\uE000\ud800", "\ue000\\ud800")):
+            with self.subTest(text):
+                losses, output = self.surrogate_losses("surrogate", comment, text)
+                self.assertEqual(losses, [("/comment", f"a{original}b", False)])
+                self.assertIn("\ufffd", output)
+        for text in (r"\ud83d\ude00", r"\\ud800", r"\ufffd", r"\ud7ff", r"\ue000"):
+            with self.subTest(text):
+                self.assertEqual(self.surrogate_losses("surrogate-none", comment, text)[0], [])
+
+    def test_an_escape_with_no_partner_in_each_place(self):
+        def two(value):
+            value["name"] = "HERE"
+            value["packages"][0].update({"attributionTexts": ["ok", "HERE"], "x/HERE": 1})
+        self.assertEqual(sorted(self.surrogate_losses("surrogate-places", two, r"\udc00")[0]),
+                         [("/attributionTexts/1", r"\udc00", False), ("/name", r"\udc00", False), (r"/x~1\udc00", 1, False)])
+
+    def test_a_key_that_equals_an_escape_as_text(self):
+        value = lossless()
+        value["packages"][0].update({"comment": "HERE", "HERE": 1, r"\\ue000 \ud800": 2})
+        value["name"] = "\ue000"
+        losses, _ = self.surrogate_losses("surrogate-collision", lambda v: v.update(value), r"\ud800")
+        self.assertEqual(sorted(losses, key=str), [("/\\ud800", 1, False), ("/comment", r"\ud800", False)])
+
+    def test_equal_escapes_at_one_place_are_counted(self):
+        value = lossless()
+        value["packages"] = [dict(value["packages"][0], comment="\ud800")] * 2
+        entries = Run("surrogate-count", ["--loss-list", "FILE"], value).json()["losses"]
+        self.assertEqual([x["count"] for x in entries if x["kind"] == "lone-surrogate"], [2])
+
     def test_a_lost_line_with_text_after_its_end_is_one_loss(self):
         first = "DocumentComment: <text>one</text> tail"
         self.assertEqual(self.lost_lines("line-once", first, "DocumentComment: last"), [first])

@@ -72,5 +72,6 @@ spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-with	expandedlicen
 spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-rel-01	Relationship
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-data	type dataset_DatasetPackage
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-model	type ai_AIPackage
-spdx3-to-spdx2/unread-input	https://example.org/spdx/rich#SPDXRef-DOCUMENT	/https:~1~1example.org~1unread "The reader skips a key beside the graph."
+spdx3-to-spdx2/unread-input	https://example.org/spdx/rich#SPDXRef-DOCUMENT	/https:~1~1example.org~1unread "The reader skips a key beside the graph. �"
+spdx3-to-spdx2/lone-surrogate	https://example.org/spdx/rich#SPDXRef-DOCUMENT	/https:~1~1example.org~1unread "The reader skips a key beside the graph. \\ud800"
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-rel-04	type LifecycleScopedRelationship

@@ -113,6 +113,7 @@
               "snippet-range",
               "unmapped-field",
               "unread-input",
+              "lone-surrogate",
               "unsupported-element",
               "unsupported-property",
               "generated-identifier",
@@ -494,6 +495,26 @@
             },
             "then": {
               "description": "The reader did not read this part of the input, so it is not converted. The JSON-LD reader does not read this part of the input, so nothing is converted.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped",
+                    "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "lone-surrogate"
+                }
+              }
+            },
+            "then": {
+              "description": "The input has a Unicode escape from \\ud800 to \\udfff that is not part of a pair, which is no character, so U+FFFD takes its place. The original value shows the escape as text.",
               "properties": {
                 "action": {
                   "enum": [
