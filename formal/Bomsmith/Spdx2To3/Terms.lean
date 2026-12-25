@@ -53,8 +53,8 @@ def licenseExpression : String := Class.simplelicensing_LicenseExpression.iri
 def positiveIntegerRange : String := Class.PositiveIntegerRange.iri
 def contentIdentifier : String := Class.software_ContentIdentifier.iri
 def customLicense : String := expandedLicensing "CustomLicense"
-def cdxPropertiesExtension : String := extensionTerm "CdxPropertiesExtension"
-def cdxPropertyEntry : String := extensionTerm "CdxPropertyEntry"
+def cdxPropertiesExtension : String := Class.extension_CdxPropertiesExtension.iri
+def cdxPropertyEntry : String := Class.extension_CdxPropertyEntry.iri
 end C
 
 namespace I
@@ -156,6 +156,7 @@ def all : List String := [
     description,
     element,
     endIntegerRange,
+    extension,
     externalIdentifier,
     externalIdentifierType,
     externalRef,
@@ -202,6 +203,9 @@ def all : List String := [
     primaryPurpose,
     snippetFromFile,
     sourceInfo,
+    cdxProperty,
+    cdxPropName,
+    cdxPropValue,
     customIdToUri,
     licenseExpression,
     licenseListVersion,

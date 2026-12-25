@@ -44,7 +44,7 @@ Status legend.
 | B29 | Round trips from SPDX 2.3 that `docs/p1/e4-contract.md` does not cover | Needs review |
 | B30 | Limits of the conversion to SPDX 2.3 that the review of the implementation found | Needs review |
 | B33 | The statement of the theorem that retreated relationship entries come back | Proposed, waiting for the maintainer's decision |
-| B34 | Check C11 does not know the predicates of the retreated entries | Decided (answer (a). Answer (b) is a later unit) |
+| B34 | Check C11 does not know the predicates of the retreated entries | Decided (answer (b), after answer (a) on 2026-12-25) |
 | B35 | How to choose a conversion rule, and a route through another format | Decided (2026-12-25) |
 
 ## B1. Mapping between SPDX 3.0.1 and CycloneDX 1.6
@@ -434,7 +434,7 @@ Possible answers.
 - (a) The fuzz of `formal/Main.lean` accepts the four predicates beside `seeAlso`.
 - (b) `P.all` lists the four predicates, so that the theorem `all_known` covers them. The generated model holds `Core/extension` and does not hold the three properties of the `Extension` profile, so the generator must read that profile first.
 
-Decision. Answer (a), on 2026-12-25, by the policy of B35: the retreated entries are a lossless conversion, so their predicates are part of the output. Answer (b) is a later unit.
+Decision. Answer (a), on 2026-12-25, by the policy of B35: the retreated entries are a lossless conversion, so their predicates are part of the output. Answer (b) followed on 2026-12-26. `gen-lean` reads the Extension profile, `P.all` lists the four predicates, and `all_known` covers them. The fuzz no longer names them.
 
 ## B35. How to choose a conversion rule, and a route through another format
 
@@ -485,7 +485,7 @@ Decision. The maintainer decided two points on 2026-12-25.
 1. The conversion accepts a JSON text with a Unicode escape from `\ud800` to `\udfff` that is not part of a pair, and declares the loss `lone-surrogate`. RFC 8259 (<https://www.rfc-editor.org/rfc/rfc8259>, section 8.2) allows the text and calls the behavior of a reader unpredictable. `Lean.Json.parse` reads U+FFFD, and a Lean string cannot hold the escape. The conversion still refuses two keys of one object that become equal in this way, as it refuses every repeated key. `loneSurrogateParts_eq_nil` proves that the list of these losses is empty exactly when `loneSurrogateOffsets` finds no such escape. A text that holds each of the 6,400 characters from U+E000 to U+F8FF gives one loss with an empty pointer, because the search for the places needs one that the text does not hold. Tests, and no proof, cover the scan itself, the place of each loss, and the way from the list to the report.
 2. The conversion stays in Lean. bomsmith shares test data and the tables of the model with the SPDX 3 core that is written in Rust, and uses the core only as the other side of a comparison in tests.
    - `tests/spdx3-reader/cases.json` holds inputs for a reader of SPDX 3 JSON-LD, with what a reader must do. `scripts/test_spdx3_reader.py` runs them on bomsmith.
-   - `formal/Bomsmith/Generated/model.json` holds the tables of `Model.lean` as JSON, for the profiles Core, Software, and SimpleLicensing. `gen-lean` writes `Model.lean` and `model.json` from `spec-sources/spdx-model.ttl`.
+   - `formal/Bomsmith/Generated/model.json` holds the tables of `Model.lean` as JSON, for the profiles Core, Software, SimpleLicensing, and Extension. `gen-lean` writes `Model.lean` and `model.json` from `spec-sources/spdx-model.ttl`.
    - No comparison with the core runs yet, because the core has no API as of 2026-12-25.
 
 ## B39. Input that no SBOM holds

@@ -14,6 +14,7 @@ theorem mem_all (c : Class) : c ∈ all := by
   cases c <;> simp [all]
 
 theorem ofIri?_iri (c : Class) : ofIri? c.iri = some c := by
-  cases c <;> rfl
+  have h : ∀ c ∈ all, ofIri? c.iri = some c := by decide +kernel
+  exact h c (mem_all c)
 
 end Bomsmith.Model.Class

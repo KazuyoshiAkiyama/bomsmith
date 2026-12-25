@@ -191,11 +191,13 @@
       "extension": [
         {
           "type": "extension_CdxPropertiesExtension",
-          "extension_cdxProperty": {
-            "type": "extension_CdxPropertyEntry",
-            "extension_cdxPropName": "bomsmith:spdx2:relationship",
-            "extension_cdxPropValue": "{\"relatedSpdxElement\":\"SPDXRef-app\",\"relationshipType\":\"DEPENDENCY_OF\",\"spdxElementId\":\"SPDXRef-lib\"}"
-          }
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:spdx2:relationship",
+              "extension_cdxPropValue": "{\"relatedSpdxElement\":\"SPDXRef-app\",\"relationshipType\":\"DEPENDENCY_OF\",\"spdxElementId\":\"SPDXRef-lib\"}"
+            }
+          ]
         }
       ],
       "from": "https://example.org/spdx/demo-1#SPDXRef-app",

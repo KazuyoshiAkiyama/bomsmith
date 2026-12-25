@@ -1187,6 +1187,65 @@
       "shapes": []
     },
     {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Extension/CdxPropertiesExtension",
+      "name": "extension_CdxPropertiesExtension",
+      "nodeKind": "blankNodeOrIri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Extension/Extension",
+      "shapes": [
+        {
+          "class": "https://spdx.org/rdf/3.0.1/terms/Extension/CdxPropertyEntry",
+          "datatype": null,
+          "in": [],
+          "maxCount": null,
+          "minCount": 1,
+          "nodeKind": "blankNodeOrIri",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty",
+          "pattern": null
+        }
+      ]
+    },
+    {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Extension/CdxPropertyEntry",
+      "name": "extension_CdxPropertyEntry",
+      "nodeKind": "blankNodeOrIri",
+      "parent": null,
+      "shapes": [
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#string",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName",
+          "pattern": null
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#string",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropValue",
+          "pattern": null
+        }
+      ]
+    },
+    {
+      "abstract": true,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Extension/Extension",
+      "name": "extension_Extension",
+      "nodeKind": "blankNodeOrIri",
+      "parent": null,
+      "shapes": []
+    },
+    {
       "abstract": true,
       "iri": "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/AnyLicenseInfo",
       "name": "simplelicensing_AnyLicenseInfo",
@@ -1586,7 +1645,8 @@
   "profiles": [
     "Core",
     "Software",
-    "SimpleLicensing"
+    "SimpleLicensing",
+    "Extension"
   ],
   "properties": [
     {
@@ -1868,6 +1928,21 @@
       "iri": "https://spdx.org/rdf/3.0.1/terms/Core/verifiedUsing",
       "kind": "object",
       "range": "https://spdx.org/rdf/3.0.1/terms/Core/IntegrityMethod"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#string"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropValue",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#string"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty",
+      "kind": "object",
+      "range": "https://spdx.org/rdf/3.0.1/terms/Extension/CdxPropertyEntry"
     },
     {
       "iri": "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/customIdToUri",

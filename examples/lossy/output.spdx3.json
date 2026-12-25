@@ -158,11 +158,13 @@
       "extension": [
         {
           "type": "extension_CdxPropertiesExtension",
-          "extension_cdxProperty": {
-            "type": "extension_CdxPropertyEntry",
-            "extension_cdxPropName": "bomsmith:spdx2:relationship",
-            "extension_cdxPropValue": "{\"relatedSpdxElement\":\"SPDXRef-P2\",\"relationshipType\":\"PATCH_APPLIED\",\"spdxElementId\":\"SPDXRef-P1\"}"
-          }
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:spdx2:relationship",
+              "extension_cdxPropValue": "{\"relatedSpdxElement\":\"SPDXRef-P2\",\"relationshipType\":\"PATCH_APPLIED\",\"spdxElementId\":\"SPDXRef-P1\"}"
+            }
+          ]
         }
       ],
       "from": "https://example.org/spdx/lossy#SPDXRef-P2",

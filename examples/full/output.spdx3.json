@@ -133,11 +133,13 @@
       "extension": [
         {
           "type": "extension_CdxPropertiesExtension",
-          "extension_cdxProperty": {
-            "type": "extension_CdxPropertyEntry",
-            "extension_cdxPropName": "bomsmith:spdx2:reviewed",
-            "extension_cdxPropValue": "{\"comment\":\"MARK-doc-review\",\"reviewDate\":\"2026-03-02T00:00:00Z\",\"reviewer\":\"Person: MARK-doc-reviewer\"}"
-          }
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:spdx2:reviewed",
+              "extension_cdxPropValue": "{\"comment\":\"MARK-doc-review\",\"reviewDate\":\"2026-03-02T00:00:00Z\",\"reviewer\":\"Person: MARK-doc-reviewer\"}"
+            }
+          ]
         }
       ],
       "statement": "MARK-doc-review",
@@ -509,11 +511,13 @@
       "extension": [
         {
           "type": "extension_CdxPropertiesExtension",
-          "extension_cdxProperty": {
-            "type": "extension_CdxPropertyEntry",
-            "extension_cdxPropName": "bomsmith:spdx2:relationship",
-            "extension_cdxPropValue": "{\"relatedSpdxElement\":\"DocumentRef-other:SPDXRef-Recipe\",\"relationshipType\":\"GENERATED_FROM\",\"spdxElementId\":\"SPDXRef-File\"}"
-          }
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:spdx2:relationship",
+              "extension_cdxPropValue": "{\"relatedSpdxElement\":\"DocumentRef-other:SPDXRef-Recipe\",\"relationshipType\":\"GENERATED_FROM\",\"spdxElementId\":\"SPDXRef-File\"}"
+            }
+          ]
         }
       ],
       "from": "https://example.org/spdx/other#SPDXRef-Recipe",
@@ -590,11 +594,13 @@
       "extension": [
         {
           "type": "extension_CdxPropertiesExtension",
-          "extension_cdxProperty": {
-            "type": "extension_CdxPropertyEntry",
-            "extension_cdxPropName": "bomsmith:spdx2:relationship",
-            "extension_cdxPropValue": "{\"relatedSpdxElement\":\"DocumentRef-other:SPDXRef-Recipe\",\"relationshipType\":\"GENERATED_FROM\",\"spdxElementId\":\"SPDXRef-Pkg\"}"
-          }
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:spdx2:relationship",
+              "extension_cdxPropValue": "{\"relatedSpdxElement\":\"DocumentRef-other:SPDXRef-Recipe\",\"relationshipType\":\"GENERATED_FROM\",\"spdxElementId\":\"SPDXRef-Pkg\"}"
+            }
+          ]
         }
       ],
       "from": "https://example.org/spdx/other#SPDXRef-Recipe",

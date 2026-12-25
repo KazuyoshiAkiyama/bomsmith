@@ -454,9 +454,7 @@ def fuzz (n seed : Nat) : IO UInt32 := do
   IO.setRandSeed seed
   let known := lossPatterns.map (·.1)
   let predicates : Std.HashSet String := Std.HashSet.ofList
-    (Bomsmith.Spdx2To3.Terms.P.all ++ [Bomsmith.Spdx2To3.Terms.P.seeAlso, Bomsmith.Rdf.rdfType,
-      Bomsmith.Spdx2To3.Terms.P.extension, Bomsmith.Spdx2To3.Terms.P.cdxProperty,
-      Bomsmith.Spdx2To3.Terms.P.cdxPropName, Bomsmith.Spdx2To3.Terms.P.cdxPropValue])
+    (Bomsmith.Spdx2To3.Terms.P.all ++ [Bomsmith.Spdx2To3.Terms.P.seeAlso, Bomsmith.Rdf.rdfType])
   let mut unmapped := 0
   let mut unlisted := 0
   let mut badPredicate := 0

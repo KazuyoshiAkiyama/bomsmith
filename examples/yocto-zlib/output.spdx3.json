@@ -131,11 +131,13 @@
       "extension": [
         {
           "type": "extension_CdxPropertiesExtension",
-          "extension_cdxProperty": {
-            "type": "extension_CdxPropertyEntry",
-            "extension_cdxPropName": "bomsmith:spdx2:relationship",
-            "extension_cdxPropValue": "{\"relatedSpdxElement\":\"DocumentRef-recipe-zlib:SPDXRef-Recipe-zlib\",\"relationshipType\":\"GENERATED_FROM\",\"spdxElementId\":\"SPDXRef-Package-zlib\"}"
-          }
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:spdx2:relationship",
+              "extension_cdxPropValue": "{\"relatedSpdxElement\":\"DocumentRef-recipe-zlib:SPDXRef-Recipe-zlib\",\"relationshipType\":\"GENERATED_FROM\",\"spdxElementId\":\"SPDXRef-Package-zlib\"}"
+            }
+          ]
         }
       ],
       "from": "http://spdx.org/spdxdocs/recipe-zlib-1#SPDXRef-Recipe-zlib",

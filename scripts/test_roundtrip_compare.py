@@ -1459,7 +1459,7 @@ class RetreatedRelationship(unittest.TestCase):
 
     def test_an_original_entry_with_a_member_added_is_a_loss(self):
         def add_member(node, _):
-            entry = node["extension"][0]["extension_cdxProperty"]
+            [entry] = node["extension"][0]["extension_cdxProperty"]
             entry["extension_cdxPropValue"] = entry["extension_cdxPropValue"][:-1] + ',"note":"x"}'
         entry = self.edited("added-member", add_member)
         self.assertEqual(entry, rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-a:SPDXRef-One", comment="old"))
@@ -1607,7 +1607,7 @@ class RetreatedReview(unittest.TestCase):
 
     def test_an_original_entry_with_a_member_added_is_a_loss(self):
         def add_member(node, _):
-            entry = node["extension"][0]["extension_cdxProperty"]
+            [entry] = node["extension"][0]["extension_cdxProperty"]
             entry["extension_cdxPropValue"] = entry["extension_cdxPropValue"][:-1] + ',"note":"x"}'
         annotation = self.edited("reviewed-added-member", add_member)
         self.assertEqual(annotation["comment"], "a review")
@@ -1648,7 +1648,7 @@ class RetreatedReview(unittest.TestCase):
     def test_an_entry_of_another_name_is_a_loss_and_the_review_still_comes_back(self):
         def foreign(graph):
             node = [n for n in graph if n.get("type") == "Annotation"][0]
-            entry = node["extension"][0]["extension_cdxProperty"]
+            [entry] = node["extension"][0]["extension_cdxProperty"]
             node["extension"][0]["extension_cdxProperty"] = [entry, {"type": "extension_CdxPropertyEntry",
                                                                     "extension_cdxPropName": "other", "extension_cdxPropValue": "x"}]
         d = self.document([self.review])
@@ -1656,6 +1656,16 @@ class RetreatedReview(unittest.TestCase):
         self.assertEqual(back["revieweds"], d["revieweds"])
         self.assertEqual([l["pattern"] for l in losses], ["spdx3-to-spdx2/unsupported-property"], losses)
         self.assertIn("other x", losses[0]["detail"])
+
+    def test_an_entry_outside_an_array_still_comes_back(self):
+        def unwrap(graph):
+            [node] = [n for n in graph if n.get("type") == "Annotation"]
+            [extension] = node["extension"]
+            [extension["extension_cdxProperty"]] = extension["extension_cdxProperty"]
+        d = self.document([self.review])
+        back, losses = self.convert_to_spdx2(d, "reviewed-object", unwrap)
+        self.assertEqual(back["revieweds"], d["revieweds"])
+        self.assertEqual(losses, [])
 
     def test_an_annotation_with_no_review_is_not_kept(self):
         d = self.document([], [self.other_annotation])

@@ -404,7 +404,7 @@ The conversion keeps the entries of `relationships` that give a relationship nod
 - The entries that give the node are not the entries that section 11 writes for it. Section 11 chooses one row of the relationship table and one order of the ends, and writes one entry for each comment of the node, or one entry with no comment. So an entry with another row or order, such as `CONTAINED_BY`, `DEPENDENCY_OF`, or `PATCH_APPLIED`, is kept. Entries with a comment and entries with none that give one node are kept too. So is a `CONTAINS` entry with no comment from the file of a snippet to the snippet: section 11 reads its node as `snippetFromFile` and writes no relationship for it.
 
 - The relationship has an `extension`, a `CdxPropertiesExtension` of the Extension profile.
-- Each entry of `relationships` that gives the node is one `CdxPropertyEntry` in its `cdxProperty`. The `cdxPropName` is `bomsmith:spdx2:relationship`. The `cdxPropValue` is the compact JSON text of the whole entry.
+- Each entry of `relationships` that gives the node is one `CdxPropertyEntry` in its `cdxProperty`. The JSON-LD file writes `extension_cdxProperty` as an array also when it holds one entry. The `cdxPropName` is `bomsmith:spdx2:relationship`. The `cdxPropValue` is the compact JSON text of the whole entry.
 - Keeping an entry adds no loss to the report, because the conversion to SPDX 2.3 can return the entry. Section 11 states when it does. A loss that the rules above declare for the entry stays, such as `relationship-type` for `PATCH_APPLIED`.
 
 ### Fields and annotations
