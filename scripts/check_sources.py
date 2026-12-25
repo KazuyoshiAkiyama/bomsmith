@@ -16,7 +16,7 @@ from pathlib import Path
 LEAN_BANS = (
     ("native_decide", re.compile(r"native_decide")),
     ("decide +native", re.compile(r"decide \+native")),
-    ("axiom declaration", re.compile(r"(?m)^axiom\s")),
+    ("axiom declaration", re.compile(r"(?m)^\s*(?:@\[[^\]]*\]\s*)?(?:(?:public|private|protected|meta|noncomputable|unsafe|partial|nonrec)\s+)*axiom\s")),
 )
 RUST_BANS = (
     ("unwrap", re.compile(r"\.unwrap\(")),

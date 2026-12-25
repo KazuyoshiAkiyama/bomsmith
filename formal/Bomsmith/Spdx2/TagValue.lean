@@ -240,11 +240,14 @@ def opt (t : String) : Option String → List Line
 
 def many (t : String) (vs : List String) : List Line := vs.map (ln t)
 
+/-- The lines of one annotation of the element `target`. -/
+def annLines (target : String) (a : Annotation) : List Line :=
+  [ln "Annotator" a.annotator, ln "AnnotationDate" a.annotationDate,
+   ln "AnnotationType" a.annotationType, ln "SPDXREF" target,
+   ln "AnnotationComment" a.comment]
+
 def annotationLines (target : String) (anns : List Annotation) : List Line :=
-  anns.flatMap fun a =>
-    [ln "Annotator" a.annotator, ln "AnnotationDate" a.annotationDate,
-     ln "AnnotationType" a.annotationType, ln "SPDXREF" target,
-     ln "AnnotationComment" a.comment]
+  anns.flatMap (annLines target)
 
 def reviewLines (r : Review) : List Line :=
   [ln "Reviewer" (r.reviewer.getD ""), ln "ReviewDate" r.reviewDate] ++
@@ -253,7 +256,8 @@ def reviewLines (r : Review) : List Line :=
 def relationshipLines (r : Relationship) : List Line :=
   [ln "Relationship" (relationshipText r)] ++ opt "RelationshipComment" r.comment
 
-def packageLines (p : Package) : List Line :=
+/-- The lines of a package without those of its annotations. -/
+def pkgHead (p : Package) : List Line :=
   [ln "PackageName" p.name, ln "SPDXID" p.spdxId] ++
   opt "PackageVersion" p.versionInfo ++ opt "PackageFileName" p.packageFileName ++
   opt "PackageSupplier" p.supplier ++ opt "PackageOriginator" p.originator ++
@@ -272,26 +276,36 @@ def packageLines (p : Package) : List Line :=
     [ln "ExternalRef" (externalRefText r)] ++ opt "ExternalRefComment" r.comment) ++
   many "PackageAttributionText" p.attributionTexts ++
   opt "PrimaryPackagePurpose" p.primaryPackagePurpose ++ opt "ReleaseDate" p.releaseDate ++
-  opt "BuiltDate" p.builtDate ++ opt "ValidUntilDate" p.validUntilDate ++
-  annotationLines p.spdxId p.annotations
+  opt "BuiltDate" p.builtDate ++ opt "ValidUntilDate" p.validUntilDate
 
-def fileLines (f : File) : List Line :=
+def packageLines (p : Package) : List Line :=
+  pkgHead p ++ annotationLines p.spdxId p.annotations
+
+/-- The lines of a file without those of its annotations. -/
+def fileHead (f : File) : List Line :=
   [ln "FileName" f.fileName, ln "SPDXID" f.spdxId] ++ many "FileType" f.fileTypes ++
   many "FileChecksum" (f.checksums.map checksumText) ++
   opt "LicenseConcluded" f.licenseConcluded ++ many "LicenseInfoInFile" f.licenseInfoInFiles ++
   opt "LicenseComments" f.licenseComments ++ opt "FileCopyrightText" f.copyrightText ++
   opt "FileComment" f.comment ++ opt "FileNotice" f.noticeText ++
   many "FileContributor" f.fileContributors ++ many "FileAttributionText" f.attributionTexts ++
-  many "FileDependency" f.fileDependencies ++ annotationLines f.spdxId f.annotations
+  many "FileDependency" f.fileDependencies
 
-def snippetLines (s : Snippet) : List Line :=
+def fileLines (f : File) : List Line :=
+  fileHead f ++ annotationLines f.spdxId f.annotations
+
+/-- The lines of a snippet without those of its annotations. -/
+def snippetHead (s : Snippet) : List Line :=
   [ln "SnippetSPDXID" s.spdxId, ln "SnippetFromFileSPDXID" s.snippetFromFile] ++
   s.ranges.filterMap rangeLine ++
   opt "SnippetLicenseConcluded" s.licenseConcluded ++
   many "LicenseInfoInSnippet" s.licenseInfoInSnippets ++
   opt "SnippetLicenseComments" s.licenseComments ++ opt "SnippetCopyrightText" s.copyrightText ++
   opt "SnippetComment" s.comment ++ opt "SnippetName" s.name ++
-  many "SnippetAttributionText" s.attributionTexts ++ annotationLines s.spdxId s.annotations
+  many "SnippetAttributionText" s.attributionTexts
+
+def snippetLines (s : Snippet) : List Line :=
+  snippetHead s ++ annotationLines s.spdxId s.annotations
 
 def licenseLines (l : ExtractedLicensingInfo) : List Line :=
   [ln "LicenseID" l.licenseId] ++ opt "ExtractedText" l.extractedText ++
@@ -327,14 +341,18 @@ def orphans (d : Doc) : List File := d.files.filter fun f => (ownerOf d f).isNon
 
 def owned (d : Doc) (i : Nat) : List File := d.files.filter fun f => ownerOf d f == some i
 
-def toLines (d : Doc) : List Line :=
+/-- The lines of the document's own fields. -/
+def headerLines (d : Doc) : List Line :=
   [ln "SPDXVersion" d.spdxVersion, ln "DataLicense" d.dataLicense, ln "SPDXID" d.spdxId,
    ln "DocumentName" d.name, ln "DocumentNamespace" d.documentNamespace] ++
   many "ExternalDocumentRef" (d.externalDocumentRefs.map externalDocumentRefText) ++
   opt "DocumentComment" d.comment ++
   opt "LicenseListVersion" d.creationInfo.licenseListVersion ++
   many "Creator" d.creationInfo.creators ++ opt "Created" d.creationInfo.created ++
-  opt "CreatorComment" d.creationInfo.comment ++
+  opt "CreatorComment" d.creationInfo.comment
+
+def toLines (d : Doc) : List Line :=
+  headerLines d ++
   annotationLines d.spdxId d.annotations ++ d.revieweds.flatMap reviewLines ++
   (describesRels d).flatMap relationshipLines ++
   (orphans d).flatMap fileLines ++

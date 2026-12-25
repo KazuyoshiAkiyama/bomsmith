@@ -21,10 +21,7 @@ def hashRules : List (PropRule HashAcc) :=
   [{ predicate := P.algorithm, target := "checksums/algorithm", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do
        return { a with algorithm := (← one c site P.algorithm vs).map (·.text) } },
-   { predicate := P.hashValue, target := "checksums/checksumValue",
-     apply := fun c site _ vs a => do
-       let value ← one c site P.hashValue (← literals c site P.hashValue vs)
-       return { a with value := value.map (·.text) } }]
+   textRule P.hashValue "checksums/checksumValue" fun a v => { a with value := some v }]
 
 /-- A hash SPDX 2.3 can write, or the loss `unsupported-property`. The value is
 written in lowercase; a value that changes is synthesized. -/
@@ -87,9 +84,7 @@ def refTypeRule (p : String) : PropRule RefAcc :=
       return { a with type := (← one c site p (vs.filter (·.iri?.isSome))).map (·.text) } }
 
 def refValuesRule (p : String) : PropRule RefAcc :=
-  { predicate := p, target := "externalRefs/referenceLocator",
-    apply := fun c site _ vs a => do
-      return { a with values := sortedStrings ((← literals c site p vs).map (·.text)) } }
+  textsRule p "externalRefs/referenceLocator" fun a v => { a with values := v }
 
 def refCommentRule : PropRule RefAcc :=
   textsRule P.comment "externalRefs/comment" fun a v => { a with comments := v }

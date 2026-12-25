@@ -108,28 +108,6 @@ theorem reads_externalRef (st : St) (q : Package) (r : ExternalRef)
     rw [e]
     simp
 
-/-- The lines of a package without those of its annotations. -/
-def pkgHead (p : Package) : List Line :=
-  [ln "PackageName" p.name, ln "SPDXID" p.spdxId] ++
-  opt "PackageVersion" p.versionInfo ++ opt "PackageFileName" p.packageFileName ++
-  opt "PackageSupplier" p.supplier ++ opt "PackageOriginator" p.originator ++
-  opt "PackageDownloadLocation" p.downloadLocation ++
-  opt "FilesAnalyzed" (p.filesAnalyzed.map fun b => if b then "true" else "false") ++
-  opt "PackageVerificationCode" (p.packageVerificationCode.map verificationCodeText) ++
-  many "PackageChecksum" (p.checksums.map checksumText) ++
-  opt "PackageHomePage" p.homepage ++ opt "PackageSourceInfo" p.sourceInfo ++
-  opt "PackageLicenseConcluded" p.licenseConcluded ++
-  many "PackageLicenseInfoFromFiles" p.licenseInfoFromFiles ++
-  opt "PackageLicenseDeclared" p.licenseDeclared ++
-  opt "PackageLicenseComments" p.licenseComments ++
-  opt "PackageCopyrightText" p.copyrightText ++ opt "PackageSummary" p.summary ++
-  opt "PackageDescription" p.description ++ opt "PackageComment" p.comment ++
-  (p.externalRefs.flatMap fun r =>
-    [ln "ExternalRef" (externalRefText r)] ++ opt "ExternalRefComment" r.comment) ++
-  many "PackageAttributionText" p.attributionTexts ++
-  opt "PrimaryPackagePurpose" p.primaryPackagePurpose ++ opt "ReleaseDate" p.releaseDate ++
-  opt "BuiltDate" p.builtDate ++ opt "ValidUntilDate" p.validUntilDate
-
 theorem packageLines_eq (p : Package) :
     packageLines p = pkgHead p ++ annotationLines p.spdxId p.annotations := rfl
 
@@ -230,16 +208,6 @@ theorem step_FileChecksum (st : St) (q : File) (c : Checksum) (n : Nat) (h : che
     fun _ => rfl
   rw [e, checksumOf_checksumText c h]
 
-/-- The lines of a file without those of its annotations. -/
-def fileHead (f : File) : List Line :=
-  [ln "FileName" f.fileName, ln "SPDXID" f.spdxId] ++ many "FileType" f.fileTypes ++
-  many "FileChecksum" (f.checksums.map checksumText) ++
-  opt "LicenseConcluded" f.licenseConcluded ++ many "LicenseInfoInFile" f.licenseInfoInFiles ++
-  opt "LicenseComments" f.licenseComments ++ opt "FileCopyrightText" f.copyrightText ++
-  opt "FileComment" f.comment ++ opt "FileNotice" f.noticeText ++
-  many "FileContributor" f.fileContributors ++ many "FileAttributionText" f.attributionTexts ++
-  many "FileDependency" f.fileDependencies
-
 theorem fileLines_eq (f : File) :
     fileLines f = fileHead f ++ annotationLines f.spdxId f.annotations := rfl
 
@@ -312,16 +280,6 @@ theorem reads_range (st : St) (q : Snippet) (r : Range) (h : rangeOk q.snippetFr
     show step (withSnippet st q) n ⟨"SnippetLineRange", v⟩ = _
     rw [e, hr]
 
-/-- The lines of a snippet without those of its annotations. -/
-def snippetHead (s : Snippet) : List Line :=
-  [ln "SnippetSPDXID" s.spdxId, ln "SnippetFromFileSPDXID" s.snippetFromFile] ++
-  s.ranges.filterMap rangeLine ++
-  opt "SnippetLicenseConcluded" s.licenseConcluded ++
-  many "LicenseInfoInSnippet" s.licenseInfoInSnippets ++
-  opt "SnippetLicenseComments" s.licenseComments ++ opt "SnippetCopyrightText" s.copyrightText ++
-  opt "SnippetComment" s.comment ++ opt "SnippetName" s.name ++
-  many "SnippetAttributionText" s.attributionTexts
-
 theorem snippetLines_eq (s : Snippet) :
     snippetLines s = snippetHead s ++ annotationLines s.spdxId s.annotations := rfl
 
@@ -385,12 +343,6 @@ theorem reads_license (st : St) (l : ExtractedLicensingInfo) :
     |>.app rOpt(withLicense, "LicenseComment", l.comment, comment, licenseUpTo 4 l)
     ).congr rfl
 
-/-- The lines of one annotation of the element `target`. -/
-def annLines (target : String) (a : Annotation) : List Line :=
-  [ln "Annotator" a.annotator, ln "AnnotationDate" a.annotationDate,
-   ln "AnnotationType" a.annotationType, ln "SPDXREF" target,
-   ln "AnnotationComment" a.comment]
-
 theorem annotationLines_eq (target : String) (anns : List Annotation) :
     annotationLines target anns = anns.flatMap (annLines target) := rfl
 
@@ -434,16 +386,6 @@ theorem step_ExternalDocumentRef (st : St) (d : Doc) (r : ExternalDocumentRef) (
         | some r => withDoc st { d with externalDocumentRefs := d.externalDocumentRefs ++ [r] }
         | none => (withDoc st d).warn n s!"malformed ExternalDocumentRef `{v}`") := fun _ => rfl
   rw [e, externalDocumentRefOf_text r h]
-
-/-- The lines of the document's own fields. -/
-def headerLines (d : Doc) : List Line :=
-  [ln "SPDXVersion" d.spdxVersion, ln "DataLicense" d.dataLicense, ln "SPDXID" d.spdxId,
-   ln "DocumentName" d.name, ln "DocumentNamespace" d.documentNamespace] ++
-  many "ExternalDocumentRef" (d.externalDocumentRefs.map externalDocumentRefText) ++
-  opt "DocumentComment" d.comment ++
-  opt "LicenseListVersion" d.creationInfo.licenseListVersion ++
-  many "Creator" d.creationInfo.creators ++ opt "Created" d.creationInfo.created ++
-  opt "CreatorComment" d.creationInfo.comment
 
 def docUpTo (k : Nat) (d : Doc) : Doc :=
   { spdxVersion := d.spdxVersion, dataLicense := d.dataLicense, spdxId := d.spdxId, name := d.name,

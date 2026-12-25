@@ -73,7 +73,7 @@ local macro "tags" : tactic =>
 
 theorem tags_annotationLines (t : String) (anns : List Annotation) :
     Tags (annotationLines t anns) := by
-  unfold annotationLines; tags
+  unfold annotationLines annLines; tags
 
 theorem tags_reviewLines (r : Review) : Tags (reviewLines r) := by
   unfold reviewLines; tags
@@ -85,17 +85,17 @@ theorem tags_licenseLines (l : ExtractedLicensingInfo) : Tags (licenseLines l) :
   unfold licenseLines; tags
 
 theorem tags_packageLines (p : Package) : Tags (packageLines p) := by
-  unfold packageLines
+  unfold packageLines pkgHead
   refine Tags.app ?_ (tags_annotationLines _ _)
   tags
 
 theorem tags_fileLines (f : File) : Tags (fileLines f) := by
-  unfold fileLines
+  unfold fileLines fileHead
   refine Tags.app ?_ (tags_annotationLines _ _)
   tags
 
 theorem tags_snippetLines (s : Snippet) : Tags (snippetLines s) := by
-  unfold snippetLines
+  unfold snippetLines snippetHead
   refine Tags.app ?_ (tags_annotationLines _ _)
   tags
 

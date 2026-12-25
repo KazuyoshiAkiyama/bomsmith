@@ -264,13 +264,7 @@ def sameReportedLoc : Loc → Loc → Bool
   | .relationship r, .relationship s => relEnds r == relEnds s
   | a, b => a == b
 
-def owner : Loc → Loc
-  | .document _ => .document ""
-  | .package id _ => .package id ""
-  | .file id _ => .file id ""
-  | .snippet id _ => .snippet id ""
-  | .license id _ => .license id ""
-  | .relationship r => .relationship r
+def owner (l : Loc) : Loc := (elementOf l).getD (.document "")
 
 def elementId? : Loc → Option String
   | .package id _ | .file id _ | .snippet id _ | .license id _ => some id
