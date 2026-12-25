@@ -32,7 +32,7 @@ class Restored:
             p.unlink(missing_ok=True)
         p = subprocess.run([str(ORACLE), "restore", CONTEXT, str(run.output), str(run.file), str(out), str(report)],
                            capture_output=True, text=True)
-        self.code, self.stderr = p.returncode, p.stderr
+        self.code, self.stderr, self.output = p.returncode, p.stderr, run.output.read_text()
         self.doc = json.loads(out.read_text()) if out.exists() else None
         self.report = json.loads(report.read_text()) if report.exists() else None
 
@@ -144,6 +144,176 @@ class RestoreSpdx2(unittest.TestCase):
             with self.subTest(name):
                 r = Restored("bad-" + name, lossy(), change_losses=change)
                 self.assertEqual((r.code, r.doc), (2, None))
+
+    def test_an_edit_of_a_node_that_an_entry_wrote_is_kept(self):
+        def mail(data):
+            next(n for n in data["@graph"] if n["type"] == "Person")["externalIdentifier"] = [
+                {"type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": "a@e.org"}]
+        r = Restored("mail", doc(packages=[dict(pkg(), supplier="Person: A ()")]), mail)
+        self.assertEqual(r.element("packages", "SPDXRef-p1")["supplier"], "Person: A (a@e.org)")
+        self.assertEqual(r.reasons(), {("SPDXRef-p1", "supplier"): CHANGED})
+
+    def test_an_edited_range_is_kept_and_no_placeholder_stays(self):
+        f = {"SPDXID": "SPDXRef-f", "fileName": "./f", "checksums": [{"algorithm": "SHA1", "checksumValue": "aa" * 20}]}
+        s = {"SPDXID": "SPDXRef-s", "snippetFromFile": "SPDXRef-f", "name": "part",
+             "ranges": [{"startPointer": {"reference": "SPDXRef-f", "lineNumber": 3},
+                         "endPointer": {"reference": "SPDXRef-f"}}]}
+        source = doc(packages=[pkg()], files=[f], snippets=[s])
+        rename = Restored("range-rename", source, lambda d: node(d, "SPDXRef-p1").update(name="new"))
+        self.assertEqual(rename.element("snippets", "SPDXRef-s")["ranges"], s["ranges"])
+        own = {"type": "PositiveIntegerRange", "beginIntegerRange": 7, "endIntegerRange": 9}
+        edited = Restored("range-edit", source, lambda d: node(d, "SPDXRef-s").update(software_byteRange=own))
+        self.assertEqual([(x["startPointer"]["offset"], x["endPointer"]["offset"])
+                          for x in edited.element("snippets", "SPDXRef-s")["ranges"]], [(7, 9)])
+        self.assertIn(("SPDXRef-s", "ranges"), edited.reasons())
+
+    def test_a_file_whose_checksum_was_replaced_gets_no_placeholder(self):
+        f = {"SPDXID": "SPDXRef-f", "fileName": "./f", "checksums": [{"algorithm": "X-1", "checksumValue": "00"}]}
+        change = lambda d: node(d, "SPDXRef-f").update(
+            verifiedUsing=[{"type": "Hash", "algorithm": "sha256", "hashValue": "ab" * 32}])
+        r = Restored("checksum-edit", doc(packages=[pkg()], files=[f]), change)
+        self.assertEqual(r.element("files", "SPDXRef-f")["checksums"],
+                         [{"algorithm": "SHA256", "checksumValue": "ab" * 32}])
+
+    def test_unread_members_come_back_only_into_the_same_document(self):
+        d = doc(packages=[pkg()], top=1, nothing=None)
+        d["documentNamespace"] = NS + "#"
+        r = Restored("hash-namespace", d)
+        self.assertEqual((r.doc["top"], "nothing" in r.doc, r.report["notApplied"]), (1, True, []))
+
+        def other(data):
+            text = json.dumps(data).replace(NS + "#", "https://other.example/z#")
+            data.clear()
+            data.update(json.loads(text))
+        moved = Restored("other-namespace", doc(packages=[pkg()], top=1), other)
+        self.assertNotIn("top", moved.doc)
+        self.assertEqual(moved.reasons()[(NS, "/top")], "The output is another document.")
+
+    def test_a_made_up_license_and_a_required_name(self):
+        r = Restored("license", doc(packages=[dict(pkg(), licenseConcluded="LicenseRef-b")]))
+        self.assertEqual((r.code, r.doc.get("hasExtractedLicensingInfos", [])), (0, []))
+        self.assertEqual(Restored("no-name", doc(packages=[dict(pkg(), name="")])).code, 0)
+
+    def test_a_lost_relationship_to_a_removed_element_is_reported(self):
+        p, q = "SPDXRef-p1", "SPDXRef-p2"
+
+        def remove(data):
+            gone = f"{NS}#{q}"
+            data["@graph"] = [n for n in data["@graph"] if n.get("spdxId") != gone]
+        source = doc(packages=[pkg(p), pkg(q)], relationships=[rel(p, "FOO_BAR", q)])
+        self.assertEqual(Restored("rel-kept", source).doc["relationships"], source["relationships"])
+        r = Restored("rel-gone", source, remove)
+        self.assertEqual([e["reason"] for e in r.report["notApplied"] if e["field"] == "relationships"],
+                         ["The output does not hold an end of the relationship."])
+
+
+RICH3 = ROOT / "tests" / "convert" / "rich.spdx3.json"
+RICH_NS = "https://example.org/spdx/rich#"
+
+
+class RestoreSpdx3(unittest.TestCase):
+    def nodes(self, data):
+        return {n.get("spdxId", n.get("@id")): n for n in data["@graph"]}
+
+    def test_dropped_elements_and_properties_come_back(self):
+        r = Restored("rich", str(RICH3), direction="spdx3")
+        self.assertEqual((r.code, r.report["outputMatches"]), (0, True))
+        want, got = self.nodes(json.loads(RICH3.read_text())), self.nodes(r.doc)
+        for name in ("SPDXRef-build", "SPDXRef-dir", "SPDXRef-supplier-tool", "AdditionRef-mk051"):
+            for k, v in want[RICH_NS + name].items():
+                if k != "creationInfo":
+                    self.assertEqual(got[RICH_NS + name][k], v, name)
+        self.assertEqual(got[RICH_NS + "SPDXRef-data"]["dataset_intendedUse"], "mk033-intended-use")
+        self.assertIn("urn:uuid:11111111-2222-3333-4444-555555555555", got)
+        self.assertEqual(got[RICH_NS + "SPDXRef-DOCUMENT"]["dataLicense"], RICH_NS + "SPDXRef-data-license")
+        for n in r.doc["@graph"]:
+            self.assertIn("type", n)
+
+    def minimal(self, *nodes):
+        data = json.loads(RICH3.read_text())
+        keep = {"SPDXRef-DOCUMENT", "SPDXRef-acme", "SPDXRef-alice", "SPDXRef-tool", "SPDXRef-pkg", "SPDXRef-sbom"}
+        data["@graph"] = [n for n in data["@graph"] if "spdxId" not in n or n["spdxId"].split("#")[-1] in keep]
+        data["@graph"] += nodes
+        return data
+
+    def test_a_converted_node_does_not_take_the_iri_of_a_lost_node(self):
+        plain = self.nodes(Restored("taken-plain", self.minimal(), direction="spdx3").doc)
+        made = next(i for i, n in plain.items() if n["type"] == "Person")
+        lost = [{"type": "security_Vulnerability", "spdxId": made + s, "creationInfo": "_:ci", "name": "v" + s}
+                for s in ("", "-2")]
+        got = self.nodes(Restored("taken", self.minimal(*lost), direction="spdx3").doc)
+        self.assertEqual([got[made + s]["type"] for s in ("", "-2", "-3")],
+                         ["security_Vulnerability", "security_Vulnerability", "Person"])
+        self.assertIn(made, got[RICH_NS + "SPDXRef-DOCUMENT"]["element"])
+
+    def test_a_value_that_a_person_removed_does_not_come_back(self):
+        def change(data):
+            for p in data["packages"]:
+                p.pop("externalRefs", None)
+        r = Restored("removed-value", str(RICH3), change, direction="spdx3")
+        text = json.dumps(r.doc)
+        whole = json.loads(Restored("whole", str(RICH3), direction="spdx3").output)
+        locators = [x["referenceLocator"] for p in whole["packages"] for x in p.get("externalRefs", [])]
+        self.assertTrue(locators)
+        self.assertEqual([x for x in locators if x in text], [])
+
+    def test_a_renamed_namespace_is_reported(self):
+        change = lambda d: d.update(documentNamespace="https://example.org/other")
+        r = Restored("renamed", str(RICH3), change, direction="spdx3")
+        self.assertEqual(r.reasons()[("SPDXRef-data", "dataset_intendedUse")],
+                         "The entry names the node by an identifier that the output does not give it.")
+
+    def test_a_nested_node_that_two_entries_hold_comes_back_once(self):
+        value = {"type": "software_ContentIdentifier", "software_contentIdentifierType": "gitoid",
+                 "software_contentIdentifierValue": "gitoid:blob:sha1:aa"}
+        file = {"type": "software_File", "spdxId": RICH_NS + "SPDXRef-nested", "creationInfo": "_:ci", "name": "./n",
+                "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "aa" * 20}],
+                "software_contentIdentifier": [value]}
+        got = self.nodes(Restored("nested", self.minimal(file), direction="spdx3").doc)
+        self.assertEqual(got[file["spdxId"]]["software_contentIdentifier"], [value])
+
+    def test_two_equal_nested_nodes_stay_two(self):
+        value = {"type": "Hash", "algorithm": "crystalsKyber", "hashValue": "aa"}
+        data = self.minimal()
+        package = next(n for n in data["@graph"] if n.get("spdxId") == RICH_NS + "SPDXRef-pkg")
+        package["verifiedUsing"] = [value, value]
+        got = self.nodes(Restored("twins", data, direction="spdx3").doc)
+        self.assertEqual(got[RICH_NS + "SPDXRef-pkg"]["verifiedUsing"], [value, value])
+
+    def test_an_original_identifier_of_another_element_is_refused(self):
+        for iri in ("", RICH_NS + "SPDXRef-pkg"):
+            with self.subTest(iri=iri):
+                def change(losses):
+                    for e in losses["losses"]:
+                        if e["kind"] == "element-id":
+                            e["original"] = iri
+                r = Restored("identifier", str(RICH3), change_losses=change, direction="spdx3")
+                self.assertIn("The original identifier is empty, or another element has it.",
+                              r.reasons().values())
+                self.assertTrue(all(isinstance(n.get("name", ""), str) for n in r.doc["@graph"]))
+
+    def test_the_report_names_each_entry_that_is_not_applied(self):
+        r = Restored("rich-report", str(RICH3), direction="spdx3")
+        self.assertEqual((r.report["applied"], len(r.report["notApplied"])), (41, 8))
+        self.assertIn("SPDX 2.3 keeps no identifier for the node, so the restored document does not hold it.",
+                      r.reasons().values())
+
+    def test_a_changed_output_keeps_the_change(self):
+        def change(data):
+            p = next(p for p in data["packages"] if p["SPDXID"] == "SPDXRef-data")
+            p["name"], p["filesAnalyzed"] = "renamed", True
+        r = Restored("rich-edit", str(RICH3), change, direction="spdx3")
+        self.assertEqual((r.code, r.report["outputMatches"]), (0, False))
+        self.assertIn("warning", r.stderr)
+        got, reasons = self.nodes(r.doc), r.reasons()
+        self.assertEqual(got[RICH_NS + "SPDXRef-data"]["name"], "renamed")
+        self.assertEqual(got[RICH_NS + "SPDXRef-data"]["dataset_intendedUse"], "mk033-intended-use")
+        self.assertNotIn(RICH_NS + "SPDXRef-build", got)
+        self.assertEqual(reasons[("SPDXRef-build", "")],
+                         "The output was changed, and it does not name the node of the entry.")
+        self.assertEqual(reasons[("SPDXRef-data", "creationInfo")],
+                         "The output was changed, and it holds a value for the property.")
+        self.assertEqual(reasons[("SPDXRef-data", "filesAnalyzed")], CHANGED)
 
 
 if __name__ == "__main__":

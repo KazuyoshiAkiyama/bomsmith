@@ -62,4 +62,5 @@ import Bomsmith.Spdx3To2.Document
 import Bomsmith.Spdx3To2.Finish
 import Bomsmith.Spdx3To2.Rules
 import Bomsmith.Restore
+import Bomsmith.RestoreSpdx3
 import Bomsmith.Proofs.Restore

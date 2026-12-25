@@ -1,20 +1,18 @@
-import Bomsmith.Restore
+import Bomsmith.RestoreSpdx3
 
 namespace Bomsmith.Restore
 
 open Bomsmith.Json
 
-/-- Every entry of the loss list has one outcome, in the order of the list. -/
 theorem applyAll_entries {α : Type} (apply : α → LossFile.Entry → Except String α) (a : α)
     (es : List LossFile.Entry) : (applyAll apply a es).2.map (·.entry) = es := by
   induction es generalizing a with
   | nil => rfl
   | cons e es ih => simp only [applyAll]; split <;> simp [ih]
 
-/-- The result is what the applied entries alone give: an entry with a reason changes nothing. -/
 theorem applyAll_applied {α : Type} (apply : α → LossFile.Entry → Except String α) (a : α)
     (es : List LossFile.Entry) :
-    ((applyAll apply a es).2.filter (·.reason.isNone)).foldlM (fun a o => apply a o.entry) a =
+    ((applyAll apply a es).2.filter (·.reasonNotApplied.isNone)).foldlM (fun a o => apply a o.entry) a =
       .ok (applyAll apply a es).1 := by
   induction es generalizing a with
   | nil => rfl
@@ -46,7 +44,6 @@ theorem get?_setField_other {k k' : String} (h : k' ≠ k) (v : Option JV) (j : 
       · by_cases hy : x.1 = k' <;> simp [hx, hy, h, ih]
   cases v <;> simp [setField, fields, Obj.get?, List.find?_append, h1, Ne.symm h]
 
-/-- A value that the restore puts at a path is the value at that path. -/
 theorem getAt_setAt (ks : List String) (hk : ks ≠ []) (v : JV) (j : JV) :
     getAt ks (setAt ks (some v) j) = some v := by
   induction ks generalizing j with
@@ -55,5 +52,53 @@ theorem getAt_setAt (ks : List String) (hk : ks ≠ []) (v : JV) (j : JV) :
     cases ks with
     | nil => simp [setAt, getAt, get?_setField]
     | cons k' ks => rw [setAt, getAt, get?_setField]; exact ih (by simp) _; simp
+
+section
+open Bomsmith.Rdf
+open Spdx3To2 (isBNode)
+open Spdx2To3 (creationInfoNode)
+
+theorem mem_reachable {graph : List Triple} {t : Triple} (h : t ∈ graph) (hs : isBNode t.subject = false) :
+    t ∈ reachable graph := by
+  simp only [reachable, List.mem_filter]
+  exact ⟨h, by simp [hs]⟩
+
+theorem mem_shareCreationInfo {graph : List Triple} {t : Triple} (h : t ∈ graph)
+    (hs : isBNode t.subject = false) (ho : isBNode t.object = false) : t ∈ shareCreationInfo graph := by
+  simp only [shareCreationInfo, List.mem_filterMap]
+  exact ⟨t, h, by simp [hs, ho]⟩
+
+theorem mem_documentCreationInfo {documentIri : String} {graph : List Triple} {t : Triple} (h : t ∈ graph)
+    (hs : isBNode t.subject = false) (ho : isBNode t.object = false) :
+    t ∈ documentCreationInfo documentIri graph := by
+  have ne {x : Term} {l : String} (hx : isBNode x = false) : (x == Term.bnode l) = false := by
+    cases x <;> simp_all [isBNode]
+  unfold documentCreationInfo
+  split
+  · split
+    · exact h
+    · simp only [List.mem_map, List.mem_filter]
+      refine ⟨t, ⟨h, ?_⟩, ?_⟩
+      · have : (t.subject == creationInfoNode) = false := ne hs
+        simp [bne, this]
+      · simp [ne hs, ne ho]
+  · exact h
+
+theorem mem_assemble {env : Env3} {changes : List Change} {c : Change} {t ty : Triple}
+    (hc : c ∈ changes) (ht : t ∈ c.added) (hty : ty ∈ c.added) (hp : ty.predicate = rdfType)
+    (hsub : ty.subject = t.subject) (hs : isBNode t.subject = false) (ho : isBNode t.object = false) :
+    t ∈ assemble env changes := by
+  unfold assemble
+  refine mem_reachable (mem_shareCreationInfo (mem_documentCreationInfo ?_ hs ho) hs ho) hs
+  have added {x : Triple} (hx : x ∈ c.added) : x ∈ changes.reverse.flatMap (·.added) :=
+    List.mem_flatMap.2 ⟨c, List.mem_reverse.2 hc, hx⟩
+  simp only [List.mem_filter, List.mem_append]
+  refine ⟨Or.inr (added ht), ?_⟩
+  rw [Bool.or_eq_true]
+  right
+  rw [Std.HashSet.contains_ofList, List.contains_iff_mem, List.mem_map]
+  exact ⟨ty, List.mem_filter.2 ⟨List.mem_append.2 (Or.inr (added hty)), by simp [hp]⟩, hsub⟩
+
+end
 
 end Bomsmith.Restore

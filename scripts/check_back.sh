@@ -165,4 +165,5 @@ run python3 scripts/test_convert_back.py
 run python3 scripts/test_loss_report.py
 run python3 scripts/test_restore.py
 run "$oracle" restore-fuzz spec-sources/spdx-context.jsonld 1000 1
+run "$oracle" restore-fuzz spec-sources/spdx-context.jsonld spdx3 1000 1
 echo "tests ok: test_check_back.py, test_check_spdx2_schema.py, test_roundtrip_compare.py, test_convert_back.py, test_loss_report.py, test_restore.py"

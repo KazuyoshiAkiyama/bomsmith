@@ -567,7 +567,7 @@ oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss
 - `location` names the place. `elementId` is the IRI of the element in the output, and the `documentNamespace` of the input for a part that the reader did not read. `field` is the field of the input, such as `supplier` or `creationInfo/creators`, `relationships` for a relationship, a JSON pointer for a part that the reader did not read, and `line` and the number for a line of tag-value.
 - `original` is the whole value of the field in the input, as JSON: the whole list of `checksums`, and the whole object of a relationship. It is `null` when the input has no such field and for a loss of the whole input. For a line of tag-value, it is the text of the line.
 - `converted` is what the rule of the field wrote in the output. It holds each node of the SPDX 3 JSON-LD `@graph` that holds a triple of the rule. Each node keeps the members that the rule wrote, with the values that the output gives them, so each node of `converted` is part of the node of the output with the same identifier.
-- `restorable` says whether the restore mode can put `original` back. It is `false` for a line of tag-value, for a JSON pointer into a list, because the number of an element in the input does not name an element of the output, for a loss of the whole input, and for an entry that is `merged` or `rewritten` and has no `converted`.
+- `restorable` says whether the restore mode can put `original` back. It is `false` for a line of tag-value, for a JSON pointer with a number in it, because the number of a list element in the input does not name an element of the output, for a loss of the whole input, and for an entry that is `merged` or `rewritten` and has no `converted`.
 - `detail` is the meaning of the kind from those tables.
 - In the direction `spdx3-to-spdx2`, `elementId` is the `SPDXID` that the output gives the node, or the IRI of the node when the output does not hold it. `field` is the property of the input, as the context names it, for `unsupported-property`, and empty for a loss of a whole node. For `unsupported-property`, `original` is the JSON-LD nodes of the property and of the parts under it. A part is a blank node, or a node with an IRI and no `creationInfo`, such as an `ExternalRef` that has an IRI. For `unsupported-element` and `relationship-type`, `original` is the JSON-LD nodes of the node and of its parts. For `element-id`, `original` is the IRI, `converted` is the `SPDXID`, and `action` is `rewritten`. Other kinds have no `original`. `restorable` is true when the entry has `original`. The detail of the report follows `Detail: `.
 - In the direction `spdx3-to-spdx2`, each entry of `synthesized` in the report is an entry of the kind `synthesized` with the `action` `defaulted`. `location` is the element and the field of the output, `original` is `null`, `converted` is the value that the output holds at that field, and `restorable` is true. The reason follows the meaning of the kind.
@@ -591,24 +591,34 @@ The restore is not a lossless conversion, and no result is guaranteed to equal t
 
 For a conversion from SPDX 2.3 to SPDX 3.0.1:
 
-- An entry is applied when `restorable` is true, the output still holds `converted`, and the conversion back writes the element. The output holds `converted` when each member of each node of `converted` has the same value in the node of the output with the same identifier. The `element` list of the document can hold more.
+- An entry is applied when `restorable` is true, the output still holds `converted`, and the conversion back writes the element. The output holds `converted` when each member of each node of `converted` has the same value in the node of the output with the same identifier. The `element` list of the document can hold more. When the output was changed, a node that `converted` holds with its `type` must also have no other member.
 - An `original` takes the whole field. For a relationship, it takes the place of the relationship that the conversion back writes for the node of the entry. A lost relationship is added.
 - The conversion back writes no file without a checksum and no snippet without a range. When the loss list holds that field, the restore writes the element with the `original` of the field.
-- SPDX 2.3 has fields that the conversion back fills when the output has no value, such as `filesAnalyzed`. When the output is the file that the loss list file names, and no entry names the field, the input did not have it, and the restore leaves it out.
+- SPDX 2.3 has fields that the conversion back fills when the output has no value, such as `filesAnalyzed`. When the output is the file that the loss list file names, and no entry names the field, the input did not have it, and the restore leaves it out. A field that an SPDX 2.3 reader requires stays.
 - The restored document is SPDX 2.3 JSON, also when the input was tag-value.
 
-When the SHA-256 of the output is not `output.sha256`, the command prints a warning. It then applies only the entries that still match by the identifier of the element. An entry with no `converted` is not applied where the output holds a value of its own.
+For a conversion from SPDX 3.0.1 to SPDX 2.3:
+
+- The restore converts the output to SPDX 3 and adds the nodes of `original` of each entry. The values of `original` replace the values that the conversion wrote for the same property.
+- An `element-id` entry gives the element its first IRI again.
+- A `synthesized` entry removes the value, when the output still holds `converted`. The entries for `checksums` and `externalDocumentRefs` are not applied, because the field can also hold values of the input. The entry for `documentNamespace` is not applied, because the file does not hold the namespace of the input.
+- SPDX 2.3 keeps no identifier for an agent, an annotation, a relationship, or a license expression. The restored document gives these nodes the IRIs of sections 2 to 7. An entry for one property of such a node is not applied, because no node of the restored document has its IRI. An `original` can name such a node by its first IRI, and the restored document then does not hold that node.
+- An entry for `element` is not applied for the same reason.
+- When the conversion gives a node the IRI of a node that an entry puts back, the converted node gets a suffix, `-2` or the next free number.
+- When the output was changed, an entry is applied only when the output holds the element of the entry under the same identifier, the output has no value for the property, and `original` holds one value that is not a nested node. With more values, the file does not say which of them the output held, and a value that a person removed would come back.
+
+When the SHA-256 of the output is not `output.sha256`, the command prints a warning. It then applies only the entries that still match by the identifier of the element. An entry with no `converted` is not applied where the output holds a value of its own, and a lost relationship is not added when the output does not hold one of its ends.
 
 `REPORT.json` holds these members:
 
 - `outputMatches` says whether the SHA-256 is the same.
 - `applied` is the number of entries that are applied.
 - `notApplied` lists each other entry with its `kind`, `elementId`, `field`, and the `reason`.
-- `synthesized` and `losses` are the lists of the conversion back (section 11), without the values that an entry replaced.
+- For a conversion from SPDX 2.3, `synthesized` and `losses` are the lists of the conversion back (section 11), without the values that an entry replaced.
 
-The command exits with 2 when a file does not read, and with 1 when the restored document does not read as SPDX 2.3. An entry that is not applied does not change the exit code.
+The command exits with 2 when a file does not read or cannot be written, and with 1 when the restored document does not read as SPDX 2.3. An entry that is not applied does not change the exit code.
 
-`formal/Bomsmith/Proofs/Restore.lean` proves that each entry has one outcome in the report, that an entry with a reason changes nothing, and that a field holds the value that the restore puts there. That the restored document equals the input is not proved. `oracle restore-fuzz CONTEXT N SEED` checks it on random documents, with the comparison of section 11.
+`formal/Bomsmith/Proofs/Restore.lean` proves that each entry has one outcome in the report, that an entry with a reason changes nothing, that a field holds the value that the restore puts there, and that the restored SPDX 3 document holds each value of an applied entry that has no blank node, when the entry also holds the type of the node. That the restored document equals the input is not proved. `oracle restore-fuzz CONTEXT N SEED` checks it on random SPDX 2.3 documents, with the comparison of section 11. `oracle restore-fuzz CONTEXT spdx3 N SEED` converts random SPDX 3 documents to SPDX 2.3, restores them, and converts them again. It checks that the second SPDX 2.3 document is the same, except for a made-up document name, and that no loss of an applied entry is missing.
 
 ### Synthesized nodes
 

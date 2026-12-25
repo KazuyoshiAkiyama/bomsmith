@@ -500,6 +500,7 @@ def main (args : List String) : IO UInt32 := do
   | ["rules-back"] => Bomsmith.Spdx3To2.Cli.rulesBack
   | ["restore", ctx, output, losses, restored, report] => Bomsmith.RestoreCli.run ctx output losses restored report
   | "restore" :: _ => IO.eprintln Bomsmith.RestoreCli.usage; return 2
+  | ["restore-fuzz", ctx, "spdx3", n, seed] => Bomsmith.RestoreCli.fuzzBack ctx n.toNat! seed.toNat!
   | ["restore-fuzz", ctx, n, seed] => Bomsmith.RestoreCli.fuzz ctx n.toNat! seed.toNat!
   | ["loss-schema"] => do IO.print Bomsmith.LossSchema.text; return 0
   | ["convert-fuzz", n, seed] => ConvertCmd.fuzz n.toNat! seed.toNat!

@@ -1,0 +1,212 @@
+import Bomsmith.Restore
+import Bomsmith.Spdx3.JsonLd
+
+namespace Bomsmith.Restore
+
+open Lean (Json)
+open Bomsmith.Json Bomsmith.Stage1 Bomsmith.Spdx2.Json Bomsmith.Rdf
+open Spdx2To3 (Ctx link creationInfoNode shortTerm)
+open Spdx2To3.Terms
+open Spdx3To2 (isBNode)
+
+abbrev NodeProperty := String × String
+
+structure Change where
+  absentField : Option Loc := none
+  lostNode : Option String := none
+  replaced : List NodeProperty := []
+  added : List Triple := []
+
+structure Env3 where
+  context : Spdx3.JsonLd.Context
+  outputMatches : Bool
+  document : Doc
+  names : Ctx
+  written : Parts
+  documentIri : String
+  locations : Std.HashMap String Loc
+  iris : Std.HashMap String String
+  nodes : Std.HashSet String
+  converted : Std.HashSet NodeProperty
+
+def originalIris (outputMatches : Bool) (inputId : String) (d : Doc) (es : List LossFile.Entry) :
+    Std.HashMap String String :=
+  let c := Ctx.ofDoc d
+  let ids : Std.HashSet String := Std.HashSet.ofList ((Spdx3To2.Roundtrip.elementIris d).filterMap (Spdx3To2.Roundtrip.elementId? ·.2))
+  let document := if outputMatches && inputId != "" then [(c.docIri, inputId)] else []
+  let taken : Std.HashSet String := Std.HashSet.ofList ((toSpdx3 d).graph.map (·.subject.key))
+  let step (acc : Std.HashSet String × Std.HashMap String String) (e : LossFile.Entry) :=
+    match e.kind == Spdx3To2.LossKind.elementId.name, ids.contains e.elementId, e.originalJson.map Json.parse with
+    | true, true, some (.ok (.str iri)) =>
+      if iri.isEmpty || acc.1.contains iri then acc else (acc.1.insert iri, acc.2.insert (c.iri e.elementId) iri)
+    | _, _, _ => acc
+  (es.foldl step (taken, Std.HashMap.ofList document)).2
+
+def withIris (iris : Std.HashMap String String) (t : Triple) : Triple :=
+  let f : Term → Term
+    | .iri s => .iri (iris.getD s s)
+    | x => x
+  { t with subject := f t.subject, object := f t.object }
+
+def Env3.of (context : Spdx3.JsonLd.Context) (outputMatches : Bool) (inputId : String) (d : Doc)
+    (es : List LossFile.Entry) : Env3 :=
+  let c := Ctx.ofDoc d
+  let iris := originalIris outputMatches inputId d es
+  let elements := (Spdx3To2.Roundtrip.elementIris d).filterMap fun (_, l) =>
+    (Spdx3To2.Roundtrip.elementId? l).map (·, l)
+  let whole := es.filterMap fun e =>
+    if e.restorable && e.field.isEmpty && e.kind != Spdx3To2.LossKind.elementId.name then some e.elementId else none
+  let graph := (toSpdx3 d).graph.map (withIris iris)
+  { context, outputMatches, document := d, names := c, written := Parts.of d.write, iris,
+    documentIri := iris.getD c.docIri c.docIri,
+    locations := Std.HashMap.ofList ((d.spdxId, .document "") :: elements),
+    nodes := Std.HashSet.ofList (whole ++ graph.map (·.subject.key)),
+    converted := Std.HashSet.ofList (graph.map fun t => (t.subject.key, t.predicate)) }
+
+def Env3.iriOf (env : Env3) (id : String) : String :=
+  match env.locations.get? id with
+  | some (.document _) => env.documentIri
+  | some _ => let i := env.names.iri id; env.iris.getD i i
+  | none => id
+
+def bySubject (graph : List Triple) : Std.HashMap Term (List Triple) :=
+  graph.foldl (init := {}) fun m t => m.alter t.subject fun o => some (t :: o.getD [])
+
+def contentText (nodes : Std.HashMap Term (List Triple)) : Nat → Term → String
+  | n + 1, .bnode b =>
+    let parts := (nodes.getD (.bnode b) []).map fun t => s!"{t.predicate} {contentText nodes n t.object}"
+    "[" ++ "\n".intercalate parts.mergeSort ++ "]"
+  | _, t => t.key
+
+def numberEqual (named : List (Term × String)) : List (Term × String) :=
+  (named.foldl (init := (([] : List (Term × String)), (∅ : Std.HashMap String Nat))) fun (acc, counts) (t, label) =>
+    let k := counts.getD label 0
+    ((t, s!"{label}-{k}") :: acc, counts.insert label (k + 1))).1
+
+def withLabelsSharedByEntries (graph : List Triple) : List Triple :=
+  let nodes := bySubject graph
+  let fuel := graph.length + 1
+  let text := contentText nodes fuel
+  let rec go : Nat → List (Term × String) → Std.HashMap Term String → Std.HashMap Term String
+    | 0, _, labels | _, [], labels => labels
+    | n + 1, (t, path) :: rest, labels =>
+      let found := numberEqual (((nodes.getD t []).filter fun x => isBNode x.object && !labels.contains x.object).map
+        fun x => (x.object, s!"r{hash (path, x.predicate, text x.object)}"))
+      go n (found ++ rest) (labels.insertMany found)
+  let named := ((graph.map (·.subject)).filter (!isBNode ·)).eraseDups
+  let labels := go fuel (named.map fun t => (t, t.key)) {}
+  let f (t : Term) := if isBNode t then .bnode (labels.getD t s!"r{hash (text t)}") else t
+  graph.map fun t => { t with subject := f t.subject, object := f t.object }
+
+def readNodes (env : Env3) (nodes : Json) : Except String (List Triple) := do
+  return withLabelsSharedByEntries (← Spdx3.JsonLd.read env.context (Json.mkObj [("@graph", nodes)])).toList
+
+def severalValues : List String := ["externalDocumentRefs", "checksums"]
+
+def plan (env : Env3) (changes : List Change) (e : LossFile.Entry) : Except String (List Change) := do
+  unless e.restorable do throw "The loss list file says that the value cannot be put back."
+  let some text := e.originalJson | throw "The entry has no original value."
+  let original ← Json.parse text
+  if e.kind == Spdx3To2.LossKind.elementId.name then
+    unless env.locations.contains e.elementId do throw "The output does not hold the element."
+    let .str iri := original | throw "The entry has no original value."
+    unless env.iris.get? (env.names.iri e.elementId) == some iri do
+      throw "The original identifier is empty, or another element has it."
+    return changes
+  if e.kind == Spdx3To2.synthesizedKind then
+    let some l := env.locations.get? e.elementId | throw "The output does not hold the element."
+    if severalValues.contains e.field then
+      throw "The field can hold values of the input too, and the entry does not say which value was made up."
+    if e.field == "documentNamespace" then
+      throw "The loss list file does not hold the namespace of the input."
+    let now := ((env.written.holder l).bind (getAt (e.field.splitOn "/"))).map (toLean · |>.compress)
+    unless now == e.convertedJson do
+      throw "The output does not hold the converted value, so it was changed after the conversion."
+    return { absentField := some (withField l e.field) } :: changes
+  let node := env.iriOf e.elementId
+  let known := env.locations.contains e.elementId
+  unless env.outputMatches || known do
+    throw "The output was changed, and it does not name the node of the entry."
+  if e.field == shortTerm P.element then
+    throw "The list names elements of the input, and SPDX 2.3 does not keep the identifier of each."
+  let added ← readNodes env original
+  unless e.field.isEmpty || env.nodes.contains node do
+    throw "SPDX 2.3 keeps no identifier for the node, so the restored document does not hold it."
+  let ownValues := added.filter fun t => t.subject == .iri node && t.predicate != P.element
+  if ownValues.isEmpty then
+    throw "The entry names the node by an identifier that the output does not give it."
+  let listed := if e.field.isEmpty && added.any fun t => t.subject == .iri node && t.predicate == P.creationInfo
+    then [link (.iri env.documentIri) P.element node] else []
+  let replaced := (ownValues.map fun t => (node, t.predicate)).eraseDups
+  if !env.outputMatches && replaced.any env.converted.contains then
+    throw "The output was changed, and it holds a value for the property."
+  if !env.outputMatches && (ownValues.length != 1 || ownValues.any (isBNode ·.object)) then
+    throw "The output was changed, and the entry does not say which part of the value was lost."
+  return { lostNode := if e.field.isEmpty && !known then some node else none,
+           replaced, added := listed ++ added } :: changes
+
+def reachable (graph : List Triple) : List Triple :=
+  let nodes := bySubject graph
+  let rec go : Nat → List Term → Std.HashSet Term → Std.HashSet Term
+    | 0, _, seen | _, [], seen => seen
+    | n + 1, t :: rest, seen =>
+      let next := ((nodes.getD t []).map (·.object)).filter fun o => isBNode o && !seen.contains o
+      go n (next ++ rest) (seen.insertMany next)
+  let named := (graph.map (·.object)).filter isBNode
+  let roots := (graph.filter (!isBNode ·.subject)).map (·.object) |>.filter isBNode
+  let kept := go (graph.length + named.length + 1) roots (Std.HashSet.ofList roots)
+  graph.filter fun t => !isBNode t.subject || kept.contains t.subject
+
+def documentCreationInfo (documentIri : String) (graph : List Triple) : List Triple :=
+  match graph.find? fun t => t.subject == .iri documentIri && t.predicate == P.creationInfo with
+  | some { object := .bnode label, .. } =>
+    if .bnode label == creationInfoNode then graph else
+    let f (t : Term) := if t == .bnode label then creationInfoNode else t
+    (graph.filter (·.subject != creationInfoNode)).map fun t => { t with subject := f t.subject, object := f t.object }
+  | _ => graph
+
+def shareCreationInfo (graph : List Triple) : List Triple :=
+  let infos : Std.HashSet Term := Std.HashSet.ofList (graph.filterMap fun t =>
+    if t.predicate == rdfType && t.object == .iri C.creationInfo then some t.subject else none)
+  let texts := graph.foldl (init := (∅ : Std.HashMap Term (List String))) fun m t =>
+    if infos.contains t.subject then m.insert t.subject (s!"{t.predicate} {t.object.key}" :: m.getD t.subject []) else m
+  let content (t : Term) := (texts.getD t []).mergeSort
+  let shared := content creationInfoNode
+  let isCopy (t : Term) := t != creationInfoNode && content t == shared
+  let copies : Std.HashSet Term := Std.HashSet.ofList (infos.toList.filter isCopy)
+  graph.filterMap fun t =>
+    if isBNode t.subject && copies.contains t.subject then none
+    else some (if isBNode t.object && copies.contains t.object then { t with object := creationInfoNode } else t)
+
+def freshIri (used : Std.HashSet String) (iri : String) : String :=
+  let candidates := (List.range (used.size + 1)).map fun k => s!"{iri}-{k + 2}"
+  (candidates.find? (!used.contains ·)).getD iri
+
+def irisApartFrom (lostNodes : Std.HashSet String) (added base : List Triple) : Std.HashMap String String :=
+  let sameInBoth : Std.HashSet Triple := Std.HashSet.ofList added
+  let used : Std.HashSet String := Std.HashSet.ofList ((base ++ added).map (·.subject.key))
+  Std.HashMap.ofList ((base.filter fun t => lostNodes.contains t.subject.key && t.predicate != P.creationInfo &&
+    !sameInBoth.contains t).map fun t => (t.subject.key, freshIri used t.subject.key))
+
+def assemble (env : Env3) (changes : List Change) : List Triple :=
+  let absent : Std.HashSet String := Std.HashSet.ofList (changes.filterMap (·.absentField.map locText))
+  let base := structural env.document ++ (items env.document).flatMap fun i =>
+    let ts := (ruleWith env.names i).triples
+    if absent.contains (locText i.loc) then ts.filter (·.predicate == P.rootElement) else ts
+  let replaced : Std.HashSet NodeProperty := Std.HashSet.ofList (changes.flatMap (·.replaced))
+  let added := changes.reverse.flatMap (·.added)
+  let lostNodes : Std.HashSet String := Std.HashSet.ofList (changes.filterMap (·.lostNode))
+  let base := base.map (withIris env.iris)
+  let newIris := irisApartFrom lostNodes added base
+  let kept := (base.filter fun t => !replaced.contains (t.subject.key, t.predicate) || lostNodes.contains t.subject.key).map
+    (withIris newIris)
+  let graph := kept.filter (fun t => !lostNodes.contains t.subject.key) ++ added
+  let typed : Std.HashSet Term := Std.HashSet.ofList ((graph.filter (·.predicate == rdfType)).map (·.subject))
+  reachable (shareCreationInfo (documentCreationInfo env.documentIri (graph.filter fun t =>
+    isBNode t.subject || typed.contains t.subject)))
+
+def toSpdx3Document (env : Env3) (es : List LossFile.Entry) : List Triple × List Outcome :=
+  let (changes, outcomes) := applyAll (plan env) [] es
+  (assemble env changes, outcomes)
+
+end Bomsmith.Restore

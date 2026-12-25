@@ -39,6 +39,6 @@ open Bomsmith.LossFile in
 #assert_standard_axioms mem_order_iff
 
 open Bomsmith.Restore in
-#assert_standard_axioms applyAll_entries applyAll_applied get?_setField get?_setField_other getAt_setAt
+#assert_standard_axioms applyAll_entries applyAll_applied get?_setField get?_setField_other getAt_setAt mem_assemble
 
 def main : IO UInt32 := pure 0
