@@ -52,7 +52,7 @@ def firstOf (m : Nodes) (c : Class) : Option Node :=
       | none => some n
       | some a => if n.subject.key < a.subject.key then some n else some a) none
 
-/-- Another document (D6), with the namespace prefix its elements have. -/
+/-- An external document (D6), with the namespace prefix its elements have. -/
 structure ExtDoc where
   ref : ExternalDocumentRef
   base : String

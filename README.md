@@ -16,4 +16,4 @@ over its tests and its functional specification, not its code or interfaces.
 - `xtask/`: the generator of Lean definitions from the official SPDX 3 model
 - `spec-sources/`: the official SPDX 3.0.1 model and context, and the rule packs
 - `tests/regression/`: inputs carried over from bomsmith 0.1
-- `docs/`: specification, mappings, open questions, and the ambiguity ledger (Japanese)
+- `docs/`: specification, mappings, open questions, and the ambiguity ledger. The terms of the project are in section 12 of `docs/conversion-rules.md`

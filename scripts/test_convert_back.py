@@ -879,7 +879,7 @@ class RootSbomName(Case):
 class UnwrittenRoot(Case):
     """D9 and `docs/p1/e4-contract.md` section 16: a member of `rootElement` of the document or of the root Sbom
     that the output does not hold is `unsupported-property` there, and so is a member of `element`
-    that no node holds and no external document lists. The root Sbom and a written root are no loss."""
+    that is the subject of no triple and no external document lists. The root Sbom and a written root are no loss."""
 
     GHOST = NS + "SPDXRef-ghost"
 
@@ -933,9 +933,9 @@ class UnwrittenRoot(Case):
 
 
 class DanglingMember(Case):
-    """Contract section 16: a blank node that no node holds, as a
+    """Contract section 16: a blank node that is the subject of no triple, as a
     member of `rootElement` or `element` of the document or of the root Sbom, and any member of
-    `import` that no node holds, is `unsupported-property` there. Its detail holds no label."""
+    `import` that is the subject of no triple, is `unsupported-property` there. Its detail holds no label."""
 
     def test_member_that_no_node_holds(self):
         doc_iri, sbom, p1 = NS + "SPDXRef-DOCUMENT", NS + "SPDXRef-sbom", NS + "SPDXRef-p1"
@@ -1186,7 +1186,7 @@ class BlankRoot(LabelFree):
 
 
 class ElementOfOtherDocument(Case):
-    """Contract section 17: a member of `element` that no node holds is `unsupported-property`, also
+    """Contract section 17: a member of `element` that is the subject of no triple is `unsupported-property`, also
     when it is an external element."""
 
     A = "https://a.example/docA#"

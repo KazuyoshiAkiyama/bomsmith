@@ -7,7 +7,7 @@
 
 ## 1. Done predicate
 
-E3 is done when every check in section 2 exits 0 at one commit, and every check in section 3 has failed on its seeded failure.
+E3 is done when every check in section 2 exits 0 at one commit, and every check in section 3 has failed on its seeded defect.
 
 A check that did not run is not a pass. A check whose input count differs from the expected count in section 2 is a failure.
 
@@ -42,7 +42,7 @@ The 7 sample inputs are the SPDX 2 JSON documents under `tests/regression/`.
 - `inline/crates_bomsmith_tests_cli__convert_cyclonedx__L258.spdx2.json`
 - `inline/crates_bomsmith_tests_cli__convert_with_policy__L156.spdx2.json`
 
-## 3. Seeded failures
+## 3. Seeded defects
 
 A check counts only after it has failed on a seeded defect. The failure text must name the defect.
 

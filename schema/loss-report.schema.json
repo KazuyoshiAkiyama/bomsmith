@@ -563,7 +563,7 @@
               }
             },
             "then": {
-              "description": "The input gives no checksum that SPDX 2.3 can write for another document, so the reference is written without the checksum that SPDX 2.3 requires.",
+              "description": "The input gives no checksum that SPDX 2.3 can write for an external document, so the reference is written without the checksum that SPDX 2.3 requires.",
               "properties": {
                 "action": {
                   "enum": [

@@ -2,7 +2,7 @@ import Bomsmith.Spdx2.Json
 import Bomsmith.Spdx3To2.Read
 
 /-!
-The retreated entry that the conversion to SPDX 3 retreats into a `CdxPropertiesExtension`
+The rules that read the retreated entries of a `CdxPropertiesExtension`
 (`docs/conversion-rules.md` section 11, "Retreated entries").
 -/
 

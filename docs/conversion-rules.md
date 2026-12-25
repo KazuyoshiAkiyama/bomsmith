@@ -1,6 +1,6 @@
 # Conversion rules: SPDX 2.3 to SPDX 3.0.1
 
-This page states what bomsmith writes when it converts an SPDX 2.3 document to SPDX 3.0.1 JSON-LD. The rules are exact. Given an input, you can predict every node, every identifier, and every entry of the loss report. Sections 1 to 10 state that conversion. Section 11 states the conversion to SPDX 2.3, from SPDX 3.0.1 to SPDX 2.3.
+This page states what bomsmith writes when it converts an SPDX 2.3 document to SPDX 3.0.1 JSON-LD. The rules are exact. Given an input, you can predict every node, every identifier, and every entry of the loss report. Sections 1 to 10 state that conversion. Section 11 states the conversion from SPDX 3.0.1 to SPDX 2.3. Section 12 defines the words that this project uses in a sense of its own.
 
 - The input is SPDX 2.3 JSON or tag-value. SPDX 2.2 documents are read the same way.
 - The output is one SPDX 3.0.1 JSON-LD document and one loss report in JSON.
@@ -284,7 +284,7 @@ An actor string has the form `Person: name (email)`, `Organization: name (email)
 - An email becomes an `externalIdentifier` of type `email` on the actor.
 - A string of any other form is the loss `actor`.
 
-`creators` fills the `CreationInfo`. Each person and organization is an element in `createdBy`. Each tool is a `Tool` element in `createdUsing`. When the list names no person and no organization, each tool is also a `SoftwareAgent` of the same name in `createdBy`, because SPDX 3.0.1 requires an actor there.
+`creators` fills the `CreationInfo`. Each person and organization is an element in `createdBy`. Each tool is a `Tool` element in `createdUsing`. When the list names no person and no organization, each tool is also a `SoftwareAgent` of the same name in `createdBy`, because SPDX 3.0.1 requires an `Agent` there.
 
 `supplier` and `originator` accept a person or an organization. `NOASSERTION` is the loss `no-assertion`. A tool, or a string of another form, is the loss `actor`.
 
@@ -378,13 +378,13 @@ The key `*` stands for one entry of `relationships`.
 - An end that is in an external document adds an `ExternalMap` to the `import` list of the document. Its `externalSpdxId` is the IRI of that end, its `locationHint` is the `spdxDocument` of the external document, and its `verifiedUsing` is the checksum of the `externalDocumentRefs` entry.
 - Each `externalDocumentRefs` entry itself adds an `ExternalMap` for the external document, with the same checksum, and a `NamespaceMap` from the `DocumentRef-` name to the base of the external document.
 - A `describes` relationship from the document also adds its `to` to the roots of the Sbom.
-- An end can have more than one name in the document. Two entries of `externalDocumentRefs` can hold one namespace, or an entry can hold the namespace of the document itself. The relationship then also keeps the retreated entry, as the next subsection states.
+- An end can have more than one name in the document. Two entries of `externalDocumentRefs` can hold one namespace, or an entry can hold the namespace of the document itself. The relationship then also retreats the entry, as the next subsection states.
 
 ### Retreated entries
 
 The conversion keeps the entries of `relationships` that give a relationship node when the conversion to SPDX 2.3 cannot write those entries from the node alone. That is the case in two ways.
 
-- An end has an ambiguous `DocumentRef-` name. SPDX 3 has one IRI for an element, so an IRI does not say which of two names an entry used. An end has an ambiguous name when two or more of the bases of section 1 (the base of the document and the base of each `externalDocumentRefs` entry) equal the base of that end. A base that is only the start of another base gives no ambiguous name.
+- The name of an end is ambiguous. SPDX 3 has one IRI for an element, so an IRI does not say which of two names an entry used. The name of an end is ambiguous when two or more of the bases of section 1 (the base of the document and the base of each `externalDocumentRefs` entry) equal the base of that end. A base that is only the start of another base does not make a name ambiguous.
 - The entries that give the node are not the entries that section 11 writes for it. Section 11 chooses one row of the relationship table and one order of the ends, and writes one entry for each comment of the node, or one entry with no comment. So an entry with another row or order, such as `CONTAINED_BY`, `DEPENDENCY_OF`, or `PATCH_APPLIED`, is kept. Entries with a comment and entries with none that give one node are kept too. So is a `CONTAINS` entry with no comment from the file of a snippet to the snippet: section 11 reads its node as `snippetFromFile` and writes no relationship for it.
 
 - The relationship has an `extension`, a `CdxPropertiesExtension` of the Extension profile.
@@ -663,7 +663,7 @@ This section states what bomsmith writes when it converts an SPDX 3.0.1 JSON-LD 
 - The output is one SPDX 2.3 JSON document and one report in JSON. On request, the command also writes the document as tag-value.
 - The implementation is `formal/Bomsmith/Spdx3To2/`, in Lean 4. The command `oracle rules-back` prints the tables of this section from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
 - The rules follow sections 6 to 8 and 10 of `docs/mapping/spdx2-spdx3.md`. Where the mapping gives no rule, this section states a chosen interpretation. The 27 rows G22 to G48 of `docs/ambiguities.md` record these interpretations, and each can change after review.
-- Text order compares IRIs and the lexical forms of literals character by character, by code point. Before the conversion reads the graph, it gives each blank node a label made from the properties and values of the node and from the nodes and properties that point at it. In code point order, a blank node counts by that label, so no output depends on the labels of the input (row G41 of `docs/ambiguities.md`).
+- Code point order compares IRIs and the lexical forms of literals character by character, by code point. Before the conversion reads the graph, it gives each blank node a label made from the properties and values of the node and from the nodes and properties that point at it. In code point order, a blank node counts by that label, so no output depends on the labels of the input (row G41 of `docs/ambiguities.md`).
 - A clause number names a clause of the SPDX 2.3 specification (https://github.com/spdx/spdx-spec, tag `v2.3`). A class or a property is a term of the SPDX 3.0.1 model (`spec-sources/spdx-model.ttl`, https://spdx.org/rdf/3.0.1/terms/), written as the SPDX 3.0.1 JSON-LD context names it.
 
 The conversion follows two rules for every value.
@@ -1155,7 +1155,7 @@ Otherwise somebody edited the node or the names of the documents. The rules abov
 
 ### Licenses
 
-A `hasConcludedLicense` or `hasDeclaredLicense` relationship from a package, a file, or a written snippet gives a field of that element. Each `to` gives the string of its license node.
+A `hasConcludedLicense` or `hasDeclaredLicense` relationship from a written package, file, or snippet gives a field of that element. Each `to` gives the string of its license node.
 
 | License node | String |
 | --- | --- |
@@ -1249,7 +1249,7 @@ A `to` whose node has no string gives no value. It is `unsupported-property` at 
 | `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
 <!-- /generated -->
 
-### Agents
+### Actors
 
 SPDX 2.3 writes an actor as a string. `creators`, `supplier`, `originator`, and `annotator` hold such strings.
 
@@ -1298,7 +1298,7 @@ Two namespaces that differ only in a final `#` are one namespace. An entry has t
 
 - `spdxDocument` is the namespace without a final `#`.
 - `externalDocumentId` is the `prefix` of a `NamespaceMap` of the namespace. A namespace that two maps give two prefixes gives two entries.
-- No two entries share an `externalDocumentId` (row G46 of `docs/ambiguities.md`). When two namespaces hold one prefix, the first namespace in code point order keeps it. Text order compares the namespaces without a final `#`. The prefix that the other namespace does not keep is `unsupported-property` at the document node, with the detail `namespaceMap <prefix> <namespace>`. The namespace in the detail is the one that the input writes.
+- No two entries share an `externalDocumentId` (row G46 of `docs/ambiguities.md`). When two namespaces hold one prefix, the first namespace in code point order keeps it. Code point order compares the namespaces without a final `#`. The prefix that the other namespace does not keep is `unsupported-property` at the document node, with the detail `namespaceMap <prefix> <namespace>`. The namespace in the detail is the one that the input writes.
 - A namespace that keeps no prefix gets `DocumentRef-<16 hex>`, the hash of section 1 over the namespace as the input writes it. When that name is already a prefix or another generated name, `<16 hex>` is the hash over the namespace and a counter, by the rule for an element identifier (row G42). The namespaces get their generated names in code point order.
 - A generated name is also none of the `DocumentRef-` names that the license expressions of the input use, and the counter skips them too (row G46). Such a name is the part before the first `:` of an operand that starts with `DocumentRef-`, or the whole operand when it holds no `:`. The subsection on identifiers defines an operand. Every value of `simplelicensing_licenseExpression` of the input counts, also one that no written field uses. So an expression that names a document by a name that the input does not give keeps the losses of the subsection on licenses. A prefix is not affected. An expression that uses a `namespaceMap` prefix names the document of that prefix.
 - The report lists each generated name in `synthesized`. The reason is `No namespaceMap prefix of this namespace starts with DocumentRef-, so the name is generated from a hash.` When the namespace has a prefix that another namespace keeps, the reason is `Another namespace keeps each namespaceMap prefix of this namespace, so the name is generated from a hash.`
@@ -1469,15 +1469,15 @@ Both lists are sorted by the compact JSON text of their entries, and no entry oc
 | `spdx3-to-spdx2/unsupported-property` | SPDX 2.3 has no field for this property or for this value, or the field holds one value and the node has more, so the value is not written. |
 | `spdx3-to-spdx2/relationship-type` | SPDX 2.3 has no relationship type for this SPDX 3 type and direction, so the relationship is not written. |
 | `spdx3-to-spdx2/element-id` | The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier generated from a hash of the IRI. |
-| `spdx3-to-spdx2/external-document-checksum` | The input gives no checksum that SPDX 2.3 can write for another document, so the reference is written without the checksum that SPDX 2.3 requires. |
+| `spdx3-to-spdx2/external-document-checksum` | The input gives no checksum that SPDX 2.3 can write for an external document, so the reference is written without the checksum that SPDX 2.3 requires. |
 | `spdx3-to-spdx2/invalid-output` | The conversion removed or replaced a part of its own output that would make the document invalid. This is a defect of the conversion. |
 <!-- /generated -->
 
 ### What a round trip changes
 
-A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document again, with four kinds of exception: the fields with a loss in either report, the fields of section 9, the values in the `synthesized` list of the report back, and the nine rewrites below. In each rewrite, the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion to SPDX 2.3 returns one of the two. Section 4 of `docs/p1/e4-contract.md` lists the rewrites as equivalences. Checks R7 and R8 compare the two documents after the rewrites. For a relationship, a loss in the first report at a relationship with the same two ends, in either order, counts as its loss. So a relationship with no comment can come back with a comment, when the input holds that comment at a relationship with the same two ends and the first report holds a loss there. Sections 15 and 16 of `docs/p1/e4-contract.md` state the rule.
+A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document again, with four kinds of exception: the fields with a loss in either report, the fields of section 9, the values in the `synthesized` list of the report of the conversion to SPDX 2.3, and the nine rewrites below. In each rewrite, the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion to SPDX 2.3 returns one of the two. Section 4 of `docs/p1/e4-contract.md` lists the rewrites as equivalences. Checks R7 and R8 compare the two documents after the rewrites. For a relationship, a loss in the first report at a relationship with the same two ends, in either order, counts as its loss. So a relationship with no comment can come back with a comment, when the input holds that comment at a relationship with the same two ends and the first report holds a loss there. Sections 15 and 16 of `docs/p1/e4-contract.md` state the rule.
 
-When the report back holds `unsupported-element` at an element and the result does not hold that element, the checks leave out the fields of the element, and the relationships and the members of `documentDescribes` and `hasFiles` that name it. The result holds the element when it holds an element of the same kind with the same identifier. When the result holds the element, the checks compare its fields. The checks always compare the document.
+When the report of the conversion to SPDX 2.3 holds `unsupported-element` at an element and the result does not hold that element, the checks leave out the fields of the element, and the relationships and the members of `documentDescribes` and `hasFiles` that name it. The result holds the element when it holds an element of the same kind with the same identifier. When the result holds the element, the checks compare its fields. The checks always compare the document.
 
 1. A member of `documentDescribes` comes back as a member and also as a `DESCRIBES` relationship from the document. A `DESCRIBES` relationship from the document comes back the same way.
 2. A member of the `hasFiles` of a package comes back as a `CONTAINS` relationship from the package.
@@ -1507,3 +1507,74 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 - A `licenseListVersion` `a.b.0` is written `a.b` with no entry in `synthesized`, because section 4 of `docs/p1/e4-contract.md` treats both spellings as one value.
 - An `ExternalMap` with no namespace has one loss for the whole map, with the detail `import` and the first `externalSpdxId`, and one loss for each other `externalSpdxId`. A `locationHint` that gives no namespace, a `definingArtifact`, and a `comment` of that map are in no loss of their own. A map with a namespace declares each of them. A hash of that map is `unsupported-element` (row G47 of `docs/ambiguities.md`).
 - A range with two numbers of a snippet that is not written has no loss. A further value of its `beginIntegerRange` or of its `endIntegerRange`, and any other property of the range, is then in no loss, although a written snippet declares each (section 19 of `docs/p1/e4-contract.md`).
+
+## 12. Terms
+
+This section defines the words that bomsmith uses in a sense of its own. It is for a reader of these documents, of the code, and of the files that bomsmith writes. A word that SPDX, RDF, SHACL, or Lean defines keeps that meaning and is not listed here.
+
+The column "Not" lists names that the project used before for the same thing. `scripts/check_sources.py` reads that column and fails when one of them comes back. `docs/worklog.md`, `docs/spec.md`, and `docs/mapping/` are outside this check, because they are a record or need a separate approval.
+
+### Conversion
+
+| Term | Meaning | Not |
+| --- | --- | --- |
+| conversion to SPDX 3 | The conversion from SPDX 2.3 to SPDX 3.0.1 (sections 1 to 10). | |
+| conversion to SPDX 2.3 | The conversion from SPDX 3.0.1 to SPDX 2.3 (section 11), whether or not the input was SPDX 2.3 before. | conversion back; way back; return trip |
+| round trip | A conversion to SPDX 3 and then a conversion to SPDX 2.3, unless the text names another order. | |
+| conversion rule | What the conversion does with one field or one property. | |
+| external document | Another document that this document refers to: by `externalDocumentRefs` in SPDX 2.3, by `import` or `namespaceMap` in SPDX 3. | |
+| external element | An element of an external document. | element of another document; elements of another document |
+| retreat, retreated entry | To retreat a value is to keep its original form in an extension of the SPDX 3 output, so that the conversion to SPDX 2.3 returns it unchanged. A retreated entry is the JSON text of one entry of `relationships`, `revieweds`, or `annotations` that is kept in this way (section 6). | kept entry; kept entries |
+| ambiguous name | The name of an end when the SPDX 2.3 document has more than one name for that element, for example two `DocumentRef-` names of one namespace. | |
+| actor | A person, an organization, or a tool, both as the SPDX 2.3 string and as the SPDX 3 element. In SPDX 3, a `Tool` is not an `Agent`. | |
+| end | One side of a relationship: `from` or `to` in SPDX 3, `spdxElementId` or `relatedSpdxElement` in SPDX 2.3. To swap the ends is to exchange the two sides. | |
+| owner | The element that holds a field, or that reaches a blank node. | |
+| base | The text before the local part of an IRI, with its final `#` or `/` (section 1). | |
+| root Sbom | The `software_Sbom` in `rootElement` of the document. | |
+| substitute document | The first `software_Sbom`, used as the document when the graph has no `SpdxDocument`. | stand-in |
+| distribution file | The `software_File` that `packageFileName` gives, joined to its package by `hasDistributionArtifact`. | |
+| generated identifier | An identifier or a name that the conversion computes from a hash, because the input gives none that fits. | made-up; mint; mints; minted; hash id |
+| validity step | The last step of the conversion to SPDX 2.3, `makeValid`. It fills required fields and removes what would break `Valid2`. | sealDoc |
+| structural triple | A triple of the SPDX 3 output that comes from no single field (section 2). | |
+| code point order | The order of strings by their Unicode code points. Blank nodes are ordered by their content. | text order |
+| short text | The printed form of a blank node in a `detail` (section 11). | |
+
+### Losses and reports
+
+| Term | Meaning | Not |
+| --- | --- | --- |
+| loss | Information of the input that the output does not hold, or holds in a form that does not return in a round trip. | |
+| declared loss | A loss that the report lists. An undeclared loss is a defect. | |
+| loss kind, loss pattern | The category of a loss. The loss list file gives the kind, such as `spelling`. The report gives the pattern, which is the kind with the direction in front, such as `spdx2-to-spdx3/spelling`. | |
+| report | The file `REPORT.json` of `oracle convert`, with `losses` and `synthesized` (section 8). | |
+| loss list file | The file of `--loss-report` (section 8). It holds the original values, so that `oracle restore` can use it. | loss file; loss files |
+| restore | To rebuild the input from the output and the loss list file with `oracle restore`. A value that returns without the loss list file is not restored: the round trip preserves it. | |
+| synthesized | Said of a value or a node of the output that has no value or identifier of its own in the input. The loss list file of a conversion to SPDX 2.3 lists such a value with the action `defaulted`. | |
+| spelling | One of several written forms of the same value, for example in another letter case. | |
+| no information | Said of a field that the rest of the output implies. It gives no output and no loss (section 9). | |
+
+### Proofs and checks
+
+| Term | Meaning | Not |
+| --- | --- | --- |
+| `oracle` | The executable of the Lean project. It holds the conversions and the developer commands. | |
+| `Valid2` | The invariants I1 to I5 and I7, which each SPDX 2.3 output satisfies (`toSpdx2_valid`). It is not a check of the SPDX 2.3 JSON schema. | |
+| `tvOk`, `tvNorm` | The condition under which a tag-value round trip of `d` returns exactly `tvNorm d`, and that document (`docs/p1/stage1.md` section 5). | |
+| approved statement | A Lean statement whose text the maintainer accepted. `scripts/check_approved_statements.py` compares it with that text. | |
+| contract | The list of checks that a conversion must pass: `docs/p1/e3-contract.md` and `docs/p1/e4-contract.md`. | |
+| seeded defect | A defect put in on purpose, to see that a check fails. | planted failure; planted defect |
+| marker | A unique value in a test input that must reach the output or the report. | |
+| waiver | A validation result that a check accepts, with a written reason. | |
+
+### Labels
+
+| Label | Meaning | Defined in |
+| --- | --- | --- |
+| B1 and up | An open question or a decision | `docs/open-questions.md` |
+| C1 to C14 | A check of the conversion to SPDX 3 | `docs/p1/e3-contract.md` section 2 |
+| D1 to D11 | A rule for the document level | `docs/mapping/spdx2-spdx3.md` section 10.1 |
+| E0 to E9 | A work item. E3 is the conversion to SPDX 3, and E4 is the conversion to SPDX 2.3 | `docs/p1/stage1.md` |
+| G1 and up | A gap in the mapping | `docs/ambiguities.md` |
+| R1 to R16 | A check of the conversion to SPDX 2.3 | `docs/p1/e4-contract.md` section 2 |
+| I1 to I7 | An invariant of the SPDX 2.3 output. I6 is about the losses and is not a part of `Valid2` | `docs/mapping/spdx2-spdx3.md` section 10.2 |
+| T1 to T4, T6 | A theorem statement | `docs/p1/stage1.md` section 6 |

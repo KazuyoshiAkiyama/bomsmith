@@ -191,7 +191,6 @@ theorem makeValid_I4 (d : Doc) : I4 (makeValid d) := by
       exact expressionsOk_spec (d := makeValid d) hok.2 e hes o ho hp
   · exact of_decide_eq_true (List.mem_filter.mp hr).2
 
-/-- The document after the validity step satisfies `Valid2`. -/
 theorem makeValid_valid (d : Doc) : Valid2 (makeValid d) :=
   ⟨makeValid_I1 d, makeValid_I2 d, makeValid_I3 d, makeValid_I4 d, makeValid_I5 d, makeValid_I7 d⟩
 

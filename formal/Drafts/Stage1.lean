@@ -43,7 +43,7 @@ def KnownValues (d : Doc) : Prop := sorry
 def WellFormed2 (d : Doc) : Prop := Valid2 d ∧ KnownValues d
 
 /-- T3 (round trip): a valid SPDX 2.3 document converted to SPDX 3 and back
-is `norm23` of itself, and the way back loses nothing. -/
+is `norm23` of itself, and the conversion to SPDX 2.3 loses nothing. -/
 theorem roundtrip_2_3_2 (d : Doc) (h : WellFormed2 d) :
     ∃ o, toSpdx2 (toSpdx3 d).graph = some o ∧ o.doc ≅ norm23 d ∧ o.losses = [] := by
   sorry

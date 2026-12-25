@@ -1,7 +1,7 @@
 import Bomsmith.Spdx2To3.Types
 
 /-!
-What the validity step changed. `validityChanges built guarded` compares two documents field by
+What the validity step changed. `validityChanges built valid` compares two documents field by
 field through `Stage1.items`, so it knows nothing about the steps of `makeValid`.
 -/
 
@@ -65,8 +65,8 @@ structure Acc where
   unmatched : List Item
   gone : List Loc := []
 
-/-- A field of the built document with no equal in the guarded one. `kept`
-holds the elements that the guarded document still has. -/
+/-- A field of the built document with no equal in the valid one. `kept`
+holds the elements that the valid document still has. -/
 def Acc.step (kept : List Loc) (a : Acc) (b : Item) : Acc :=
   match a.unmatched.find? (·.loc == b.loc) with
   | some g =>
@@ -85,14 +85,14 @@ def Acc.step (kept : List Loc) (a : Acc) (b : Item) : Acc :=
       else { a with validityChanges := .dropped e "element removed" :: a.validityChanges, gone := e :: a.gone }
     | none => { a with validityChanges := .dropped b.loc s!"removed {valueText b.value}" :: a.validityChanges }
 
-/-- `built` is the document before the validity step and `guarded` the one after it.
-A field that only the guarded document has, or that the built document holds as
+/-- `built` is the document before the validity step and `valid` the one after it.
+A field that only the valid document has, or that the built document holds as
 the empty string or the empty array, is `filled`. Any other difference is `dropped`; an element
 that is gone gives one `dropped`. -/
-def validityChanges (built guarded : Doc) : List ValidityChange :=
-  let (builtOnly, guardedOnly) := removeEqualPairs (items built) (items guarded)
-  let kept := (items guarded).filterMap (elementOf ·.loc)
-  let a := builtOnly.foldl (Acc.step kept) { unmatched := guardedOnly }
+def validityChanges (built valid : Doc) : List ValidityChange :=
+  let (builtOnly, validOnly) := removeEqualPairs (items built) (items valid)
+  let kept := (items valid).filterMap (elementOf ·.loc)
+  let a := builtOnly.foldl (Acc.step kept) { unmatched := validOnly }
   a.validityChanges.reverse ++ a.unmatched.map fun g => .filled g.loc (valueText g.value)
 
 end Bomsmith.Spdx3To2

@@ -62,7 +62,6 @@ theorem reads_block (st : St) (b : Block) (h : b.Ok) : Reads st b.lines (b.readi
   | review r => exact reads_review st r h
   | rel r => exact reads_relationship st r h
 
-/-- Reading a block and closing it. -/
 def readBlock (s : St) (b : Block) : St := flush (b.reading s)
 
 theorem flush_flush (st : St) : flush (flush st) = flush st := by
@@ -174,7 +173,7 @@ def snippetBlocks (s : Snippet) : List Block := .snippet s :: s.annotations.map 
 /-- The blocks `toLines` writes, in its order. -/
 def blocks (d : Doc) : List Block :=
   d.annotations.map (.ann d.spdxId) ++ d.revieweds.map .review ++ (describesRels d).map .rel ++
-  (filesWithoutPackage d).flatMap fileBlocks ++
+  (orphans d).flatMap fileBlocks ++
   (d.packages.zipIdx.flatMap fun x => pkgBlocks x.1 ++ (owned d x.2).flatMap fileBlocks) ++
   d.snippets.flatMap snippetBlocks ++ d.hasExtractedLicensingInfos.map .license ++
   (d.relationships ++ hasFilesRels d).map .rel
@@ -200,7 +199,7 @@ theorem toLines_eq (d : Doc) : toLines d = headerLines d ++ (blocks d).flatMap B
     simp only [lines_fileBlocks]
   have e : toLines d = headerLines d ++ (annotationLines d.spdxId d.annotations ++
       (d.revieweds.flatMap reviewLines ++ ((describesRels d).flatMap relationshipLines ++
-      ((filesWithoutPackage d).flatMap fileLines ++
+      ((orphans d).flatMap fileLines ++
       ((d.packages.zipIdx.flatMap fun x => packageLines x.1 ++ (owned d x.2).flatMap fileLines) ++
       (d.snippets.flatMap snippetLines ++ (d.hasExtractedLicensingInfos.flatMap licenseLines ++
       (d.relationships ++ hasFilesRels d).flatMap relationshipLines))))))) := by
@@ -252,7 +251,7 @@ theorem pkgsOf_blocks (d : Doc) : pkgsOf (blocks d) = d.packages.map pkgRead := 
   rw [zipIdx_flatMap_fst (fun p => [pkgRead p]), flatMap_singleton'']
 
 theorem filesOf_blocks (d : Doc) :
-    filesOf (blocks d) = (filesWithoutPackage d ++ (List.range d.packages.length).flatMap (owned d)).map fileRead := by
+    filesOf (blocks d) = (orphans d ++ (List.range d.packages.length).flatMap (owned d)).map fileRead := by
   simp only [filesOf, blocks, List.filterMap_append, List.filterMap_map, Function.comp_def, List.filterMap_flatMap, pkgBlocks,
     fileBlocks, snippetBlocks, List.filterMap_cons, filterMap_none', flatMap_nil', List.append_nil,
     List.nil_append, flatMap_singleton'']
@@ -284,7 +283,7 @@ theorem relsOf_blocks (d : Doc) :
 order written. -/
 def annsDoc (d : Doc) : List (String × Annotation) :=
   d.annotations.map (fun a => (d.spdxId, a)) ++
-  (filesWithoutPackage d).flatMap (fun f => f.annotations.map fun a => (f.spdxId, a)) ++
+  (orphans d).flatMap (fun f => f.annotations.map fun a => (f.spdxId, a)) ++
   (d.packages.zipIdx.flatMap fun x =>
     (x.1.annotations.map fun a => (x.1.spdxId, a)) ++
       (owned d x.2).flatMap fun f => f.annotations.map fun a => (f.spdxId, a)) ++
@@ -377,8 +376,8 @@ theorem impliedOf_blocks (d : Doc) : impliedOf none (blocks d) = impliedDoc d :=
   obtain ⟨r1, r2⟩ := implied_plain none (d.revieweds.map Block.review) (plain_map _ (fun _ => rfl) _)
   obtain ⟨d1, d2⟩ := implied_plain none ((describesRels d).map Block.rel)
     (plain_map _ (fun _ => rfl) _)
-  obtain ⟨o1, o2⟩ := implied_fileBlocks none (filesWithoutPackage d)
-  have o1' : impliedOf none ((filesWithoutPackage d).flatMap fileBlocks) = [] := by
+  obtain ⟨o1, o2⟩ := implied_fileBlocks none (orphans d)
+  have o1' : impliedOf none ((orphans d).flatMap fileBlocks) = [] := by
     rw [o1]; exact flatMap_nil' _
   have hs : ∀ o, impliedOf o (d.snippets.flatMap snippetBlocks) = [] :=
     fun o => (implied_plain o _ (plain_snippetBlocks _)).1

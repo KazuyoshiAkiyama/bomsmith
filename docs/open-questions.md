@@ -43,7 +43,7 @@ Status legend.
 | B28 | A round trip from SPDX 2.3 changes fields for which the conversion to SPDX 3 declares no loss | Needs review |
 | B29 | Round trips from SPDX 2.3 that `docs/p1/e4-contract.md` does not cover | Needs review |
 | B30 | Limits of the conversion to SPDX 2.3 that the review of the implementation found | Needs review |
-| B33 | The statement of the theorem that kept relationship entries come back | Proposed, waiting for the maintainer's decision |
+| B33 | The statement of the theorem that retreated relationship entries come back | Proposed, waiting for the maintainer's decision |
 | B34 | Check C11 does not know the predicates of the retreated entries | Decided (answer (a). Answer (b) is a later unit) |
 | B35 | How to choose a conversion rule, and a route through another format | Decided (2026-12-25) |
 
@@ -236,7 +236,7 @@ Problem. Following the maintainer's instruction on 2026-11-03 to make the VEX fe
 
 Provisional answer. Add the implementation, and do not rewrite spec.md. Once approved, add a row to the table in section 2: "CSAF 2.0, JSON, product status (write emits the VEX profile. Not an SBOM)". Do not ship the OASIS JSON Schema (ADR 0008).
 
-Decided on 2026-11-04, on the same user instruction as B23. Added to the format table in spec section 2 and to the crate diagram in section 3 (rebuilt on 2026-12-02, for the same reason as B23). The mapping table (`docs/mapping/spdx3-csaf.md`), and the decision not to ship the JSON Schema, still need review.
+Decided on 2026-11-04, on the same instruction of the maintainer as B23. Added to the format table in spec section 2 and to the crate diagram in section 3 (rebuilt on 2026-12-02, for the same reason as B23). The mapping table (`docs/mapping/spdx3-csaf.md`), and the decision not to ship the JSON Schema, still need review.
 
 ## B25. How to write, into SPDX 2.3, a relationship to an untyped element outside the document
 
@@ -268,7 +268,7 @@ Provisional answer. E3 chose one interpretation per case and declares a loss whe
 
 Problem. `docs/mapping/spdx2-spdx3.md` sections 6 to 8 and 10 give no rule for 27 cases that the conversion to SPDX 2.3 meets, or give a rule that loses a value without a loss.
 
-Provisional answer. E4 chose one interpretation per case. Each interpretation declares a loss or a synthesized value. The cases and the interpretations are rows G22 to G48 of `docs/ambiguities.md`. Row G28 adds the loss pattern `spdx3-to-spdx2/external-document-checksum`, which the loss list file of 0.1 does not have. The mapping document itself is unchanged. Waiting for the maintainer's decision on each row.
+Provisional answer. E4 chose one interpretation per case. Each interpretation declares a loss or a synthesized value. The cases and the interpretations are rows G22 to G48 of `docs/ambiguities.md`. Row G28 adds the loss pattern `spdx3-to-spdx2/external-document-checksum`, which the loss-pattern catalog of 0.1 does not have. The mapping document itself is unchanged. Waiting for the maintainer's decision on each row.
 
 ## B28. A round trip changes fields without a declared loss
 
@@ -313,7 +313,7 @@ Problem. The review of the E4 implementation wrote SPDX 2.3 documents by hand th
 | An entry of `revieweds` with no `reviewer` | The annotation does not come back. The conversion to SPDX 2.3 declares `unsupported-element`, detail `no createdBy`. The conversion to SPDX 3 declares nothing. | `docs/conversion-rules.md` section 10 names the missing creator as a limit. Resolved on 2026-12-22. The annotation keeps the entry, and the round trip gives it back. |
 | A range whose start pointer holds `offset` and `lineNumber` and whose end pointer holds `offset` only | The `lineNumber` is gone. No loss in either report. | The conversion to SPDX 3 drops the line number. Resolved on 2026-12-22. The conversion to SPDX 3 declares `snippet-range`. |
 | A member of `hasFiles` that names no element | The conversion to SPDX 2.3 declares `unsupported-element` at the relationship. The conversion to SPDX 3 declares nothing. | `docs/conversion-rules.md` section 10 names the unchecked reference as a limit. |
-| A package whose `SPDXID` is `SPDXRef-Actor-Tool-<8 hex>`, the identifier that the conversion to SPDX 3 makes for the creator `Tool: t` | The package and the actor share one IRI. The creators come back as two tools, and the conversion to SPDX 2.3 declares `unsupported-property` for the ambiguous name. The conversion to SPDX 3 declares nothing. | The conversion to SPDX 3 makes an IRI that an element of the input already has. Resolved on 2026-12-19. The actor gets the suffix `-1` (G2), and the round trip gives the package and the creator back. |
+| A package whose `SPDXID` is `SPDXRef-Actor-Tool-<8 hex>`, the identifier that the conversion to SPDX 3 makes for the creator `Tool: t` | The package and the actor share one IRI. The creators come back as two tools, and the conversion to SPDX 2.3 declares `unsupported-property` for the second value of `name`. The conversion to SPDX 3 declares nothing. | The conversion to SPDX 3 makes an IRI that an element of the input already has. Resolved on 2026-12-19. The actor gets the suffix `-1` (G2), and the round trip gives the package and the creator back. |
 | An entry of `externalDocumentRefs` whose `spdxDocument` is the namespace of the document itself, and a relationship to `DocumentRef-self:SPDXRef-p` | The relationship comes back with the end `SPDXRef-p`. No loss in either report. | The conversion to SPDX 3 gives the element of the document and the element behind the reference one IRI. The IRI is correct, because both names mean one element. Resolved on 2026-12-22. The relationship keeps the retreated entry (G49), and the entry comes back. |
 | Two entries of `externalDocumentRefs` with the same `externalDocumentId` and `spdxDocument`, one of them with no `checksum` | The entry with no `checksum` does not come back. No loss in either report. Found on 2026-12-25, when the comparison became stricter. | Not resolved. SPDX 2.3 requires the `checksum`, so the input is not valid. |
 | A relationship `F CONTAINS S`, where the snippet `S` has `snippetFromFile` `F` | The relationship does not come back. No loss in either report. Found by the review of 2026-12-22, and reproduced at commit `5bbc707` and after the change of 2026-12-22. | The conversion to SPDX 2.3 reads the node as the relationship that `snippetFromFile` gives, and the conversion to SPDX 3 does not keep the entry. Resolved on 2026-12-22. The node keeps the entry (G49), and the round trip gives it back. |
@@ -336,7 +336,7 @@ Problem. The review of the E4 implementation showed behavior that E4 kept, becau
 
 - The conversion copies a malformed value as it is: a license expression with a newline, a hash value that is not hexadecimal, a `created` that is not a date. `Valid2` and the SPDX 2.3 JSON Schema accept the output. The conversion to SPDX 3 has the same limit (`docs/conversion-rules.md` section 10).
 - The JSON-LD reader of `formal/Bomsmith/Spdx3/JsonLd.lean` reads a value object (`{"@value": …}`, with or without `@language`) as a blank node. The conversion then sees no literal.
-- `Spdx2.context` of the document-level conversion (`Spdx2.project`) hashes the labels of blank nodes into the namespace that it generates for a graph with none. E4 no longer uses that value. The P0 projection still does.
+- `Spdx2.context` of the document-level conversion (`Spdx2.project`) hashes the labels of blank nodes into the namespace that it generates for a graph with none. E4 no longer uses that value. `Spdx2.project` still does.
 - A snippet with several byte ranges is written with all of them. SPDX 2.3 clause 9.3 gives the byte range the cardinality 1..1. The conversion to SPDX 3 writes each SPDX 2.3 range as one value, so one range in the output would break the round trip.
 - A document whose IRI is `#SPDXRef-DOCUMENT` has the namespace `#`. The conversion writes the namespace `https://spdx.org/spdxdocs/bomsmith-document` and lists it as synthesized. The rule for the namespace is D2 of the document-level conversion (`Spdx2.project`), which E4 does not change (`docs/p1/e4-contract.md` section 14).
 - The conversion orders blank nodes by a label that it makes from their content and their owners (row G41 of `docs/ambiguities.md`). Two blank nodes with equal content and equal owners get labels that differ by a counter in input order. Check R14 and the tests of the checks found no output that depends on the counter. The review of the fixes found one by hand: four equal blank `Annotation` nodes, each with two `creationInfo` values out of four equal blank `CreationInfo` nodes in a ring, and two equal blank `Person` nodes. With two labels swapped the report holds one more loss (`unsupported-element` for a `Person`), and the document and the tag-value text stay equal. Each annotation reads the `creationInfo` whose label sorts first, so the counter decides which `Person` is read. Such an input breaks the SHACL shape of `creationInfo`, which takes one value. The choices are a label that a search over the orders of equal nodes makes unique, a loss for every value of a field that holds one value when two of its values have the same label before the counter, or this limit as it is.
@@ -386,7 +386,7 @@ Possible answers.
 
 Provisional answer. None. E4 added no check for these and did not edit `CLAUDE.md`. Waiting for the maintainer's decision.
 
-## B33. The statement of the theorem that kept relationship entries come back
+## B33. The statement of the theorem that retreated relationship entries come back
 
 Problem. Since G49 of `docs/ambiguities.md`, the conversion to SPDX 3 keeps some entries of `relationships` in the relationship node, and the conversion to SPDX 2.3 writes them when nobody edited the node. Tests and the round-trip cases of the verification run check this. No theorem states it, and `docs/worklog.md` names that gap.
 
@@ -417,7 +417,7 @@ What it does not say.
 - It says nothing about an edited graph. The rule that an edit gives the ordinary entry and a loss stays a tested rule.
 - It does not say that the report of the conversion to SPDX 2.3 is empty.
 
-Size. The proof goes through `relabelBlanks`, `Ctx.ofNodes`, the interpretation of every relationship node, and `makeValid`. It needs the fact that a valid document names each end that the retreated entry uses, and that `makeValid` keeps the entry. The proofs of T4 and T6 do not unfold the interpretation of nodes, so no lemma of them is reused. The estimate is several units of work.
+Size. The proof goes through `relabelBlanks`, `Ctx.ofNodes`, the reading of every relationship node, and `makeValid`. It needs the fact that a valid document names each end that the retreated entry uses, and that `makeValid` keeps the entry. The proofs of T4 and T6 do not unfold the reading of nodes, so no lemma of them is reused. The estimate is several units of work.
 
 Provisional answer. None. The maintainer decides on the statement before any proof starts.
 

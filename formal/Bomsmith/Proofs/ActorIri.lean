@@ -54,10 +54,10 @@ theorem actorOrder_antisymm (a b : String × String) :
   · exact absurd (by rwa [e] at h') (Std.lt_irrefl)
   · exact Prod.ext e (Std.le_antisymm h h')
 
-theorem self_mem_actorRivals (d : Doc) (k n e : String) : (n, e) ∈ collidingActors d k n e := by
+theorem self_mem_collidingActors (d : Doc) (k n e : String) : (n, e) ∈ collidingActors d k n e := by
   simp [collidingActors, collidingIn, List.mem_eraseDups]
 
-theorem mem_actorRivals_iff (d : Doc) {k n e : String} (h : (k, n, e) ∈ actorKeys d)
+theorem mem_collidingActors_iff (d : Doc) {k n e : String} (h : (k, n, e) ∈ actorKeys d)
     (x : String × String) : x ∈ collidingActors d k n e ↔
       ∃ y ∈ actorKeys d, y.1 = k ∧ hash8 [y.2.1, y.2.2] = hash8 [n, e] ∧ x = (y.2.1, y.2.2) := by
   simp only [collidingActors, collidingIn, actorDigits, List.filterMap_map, Function.comp_def,
@@ -73,12 +73,12 @@ theorem mem_actorRivals_iff (d : Doc) {k n e : String} (h : (k, n, e) ∈ actorK
   · rintro ⟨⟨k', n', e'⟩, hy, rfl, hh, rfl⟩
     exact Or.inr ⟨_, hy, by simp [hh]⟩
 
-theorem actorRivals_perm (d : Doc) {k n e n' e' : String} (h : (k, n, e) ∈ actorKeys d)
+theorem collidingActors_perm (d : Doc) {k n e n' e' : String} (h : (k, n, e) ∈ actorKeys d)
     (h' : (k, n', e') ∈ actorKeys d) (hh : hash8 [n, e] = hash8 [n', e']) :
     (collidingActors d k n e).Perm (collidingActors d k n' e') :=
   (List.perm_ext_iff_of_nodup (nodup_eraseDups _) (nodup_eraseDups _)).mpr fun x => by
-    have a := mem_actorRivals_iff d h x
-    have b := mem_actorRivals_iff d h' x
+    have a := mem_collidingActors_iff d h x
+    have b := mem_collidingActors_iff d h' x
     rw [hh] at a
     exact a.trans b.symm
 
@@ -139,7 +139,7 @@ theorem actorId_cases (d : Doc) (k n e : String) :
     ∃ hi : actorIndex d k n e < (actorFree d k n e).length,
       actorId d k n e = (actorFree d k n e)[actorIndex d k n e] := by
   have hm : (n, e) ∈ (collidingActors d k n e).mergeSort actorOrder :=
-    (List.mergeSort_perm _ _).mem_iff.mpr (self_mem_actorRivals d k n e)
+    (List.mergeSort_perm _ _).mem_iff.mpr (self_mem_collidingActors d k n e)
   have hi : actorIndex d k n e < (actorFree d k n e).length := by
     have := List.idxOf_lt_length_of_mem hm
     rw [(List.mergeSort_perm _ _).length_eq] at this
@@ -190,11 +190,11 @@ theorem actorId_inj (d : Doc) {a b : String × String × String} (ha : a ∈ act
   obtain ⟨hh, rfl⟩ := List.append_inj hrest (by rw [hash8_length, hash8_length])
   have hh : hash8 [na, ea] = hash8 [nb, eb] := String.toList_inj.mp hh
   have bmem : (nb, eb) ∈ collidingActors d ka na ea :=
-    (mem_actorRivals_iff d ha _).mpr ⟨_, hb, rfl, hh.symm, rfl⟩
+    (mem_collidingActors_iff d ha _).mpr ⟨_, hb, rfl, hh.symm, rfl⟩
   rcases ca with ⟨rfl, one⟩ | ⟨ne, hia, ida⟩
   · rcases cb with ⟨-, -⟩ | ⟨ne, -⟩
     · obtain ⟨z, hz⟩ := List.length_eq_one_iff.mp one
-      have := self_mem_actorRivals d ka na ea
+      have := self_mem_collidingActors d ka na ea
       rw [hz] at this bmem
       simp only [List.mem_singleton] at this bmem
       rw [← bmem] at this
@@ -203,7 +203,7 @@ theorem actorId_inj (d : Doc) {a b : String × String × String} (ha : a ∈ act
     · exact absurd rfl ne
   · rcases cb with ⟨rfl, -⟩ | ⟨-, hib, idb⟩
     · exact absurd rfl ne
-    have perm := actorRivals_perm d ha hb hh
+    have perm := collidingActors_perm d ha hb hh
     have sorted (k n e : String) := List.pairwise_mergeSort actorOrder_trans actorOrder_total
       (collidingActors d k n e)
     have order : (collidingActors d ka na ea).mergeSort actorOrder =
@@ -219,9 +219,9 @@ theorem actorId_inj (d : Doc) {a b : String × String × String} (ha : a ∈ act
     have same : actorIndex d ka na ea = actorIndex d ka nb eb :=
       nodup.getElem_inj.mp (ida.symm.trans (h.trans (idb.trans back)))
     have ma := List.getElem_idxOf (List.idxOf_lt_length_of_mem
-      ((List.mergeSort_perm _ actorOrder).mem_iff.mpr (self_mem_actorRivals d ka na ea)))
+      ((List.mergeSort_perm _ actorOrder).mem_iff.mpr (self_mem_collidingActors d ka na ea)))
     have mb := List.getElem_idxOf (List.idxOf_lt_length_of_mem
-      ((List.mergeSort_perm _ actorOrder).mem_iff.mpr (self_mem_actorRivals d ka nb eb)))
+      ((List.mergeSort_perm _ actorOrder).mem_iff.mpr (self_mem_collidingActors d ka nb eb)))
     simp only [actorIndex] at same
     rw [order] at same
     simp only [order] at ma

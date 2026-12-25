@@ -41,7 +41,7 @@ that the reversed arrays of relabel give the conversion two checksums in another
 fails when no file holds two.
 
 patterns (R11): each loss pattern of the `pattern` rows of `oracle rules-back`, other than the validity step
-pattern invalid-output, is the first column of a row of one of the expected loss list files. The mode
+pattern invalid-output, is the first column of a row of one of the tables of expected losses. The mode
 fails when a pattern is in none of them, and when RULES.tsv lists no pattern.
 
 Each mode prints every difference and exits 1 when there is one. Exit 2: a file cannot be read.
@@ -307,14 +307,14 @@ def check_checksums(output_path):
     return len(files) == 0
 
 
-GUARD_PATTERN = "spdx3-to-spdx2/invalid-output"
+VALIDITY_STEP_PATTERN = "spdx3-to-spdx2/invalid-output"
 
 
 def check_patterns(rules_path, expected_paths):
     patterns = [
         parts[1]
         for parts in (line.split("\t") for line in load_lines(rules_path))
-        if parts[0] == "pattern" and len(parts) > 1 and parts[1] != GUARD_PATTERN
+        if parts[0] == "pattern" and len(parts) > 1 and parts[1] != VALIDITY_STEP_PATTERN
     ]
     covered = {line.split("\t", 1)[0] for path in expected_paths for line in load_lines(path)}
     uncovered = [p for p in patterns if p not in covered]

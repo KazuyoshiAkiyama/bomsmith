@@ -3,7 +3,7 @@ import Bomsmith.Spdx3To2.Hashes
 import Bomsmith.Generated.Model
 
 /-!
-Agents as the strings of SPDX 2.3 (`creators`, `supplier`, `originator`,
+Actors as the strings of SPDX 2.3 (`creators`, `supplier`, `originator`,
 `annotator`, `fileContributors`), `docs/conversion-rules.md` section 11, "Actors".
 -/
 

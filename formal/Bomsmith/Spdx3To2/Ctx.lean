@@ -17,7 +17,7 @@ inductive Written where
   | snippet
   deriving DecidableEq, Repr
 
-/-- Another document (D6): its namespace, the `DocumentRef-` names it is written with,
+/-- An external document (D6): its namespace, the `DocumentRef-` names it is written with,
 the prefixes that `namespaceMap` gives it, and the checksum of its reference. -/
 structure ExtDoc where
   base : String
@@ -47,8 +47,8 @@ structure Lic where
   str : Option String
   reached : List Term
 
-/-- A package that takes back the file `hasDistributionArtifact` joins it to
-(row G24 of `docs/ambiguities.md`). -/
+/-- The file that `hasDistributionArtifact` joins to a package, with the values that become fields of
+the package (row G24 of `docs/ambiguities.md`). -/
 structure DistributionFile where
   rel : Term
   file : Term

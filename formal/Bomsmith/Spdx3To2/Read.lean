@@ -121,8 +121,8 @@ inductive NoRulePolicy where
   deriving DecidableEq
 
 /-- Apply every rule whose property the node has. Each value of a property with
-no rule is `unsupported-property`, unless `unruled` is `readElsewhere`, which says the node is
-readElsewhere whole. -/
+no rule is `unsupported-property`, unless `unruled` is `readElsewhere`, which says that other code
+reads the whole node. -/
 def readNode {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (n : Node) (init : α)
     (unruled : NoRulePolicy := .lost) : M α := do
   visit n.subject

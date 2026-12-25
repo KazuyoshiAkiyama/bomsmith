@@ -4,8 +4,8 @@ import Bomsmith.Spdx3To2.Convert
 /-!
 The comparison of a round trip: `docs/p1/e4-contract.md` section 4. A document
 goes to SPDX 3 and back, and every difference between the input `d` and the
-result `e` must be declared by the report `A` of the way there or by the report
-`B` of the way back. The comparison reads the reports and the two documents. It
+result `e` must be declared by the report `A` of the conversion to SPDX 3 or by the
+report `B` of the conversion to SPDX 2.3. The comparison reads the reports and the two documents. It
 does not run a conversion.
 -/
 

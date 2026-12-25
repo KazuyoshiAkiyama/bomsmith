@@ -255,7 +255,7 @@ def backFuzz (n seed : Nat) : IO UInt32 := do
         let same := jvBeq x.write sealed.write
         if empty != same then
           f := f.add "seal-repairs" (describe
-            s!"validityChanges are {if empty then "empty" else "not empty"}, and the sealed document {if same then "equals" else "differs from"} the built one")
+            s!"validityChanges are {if empty then "empty" else "not empty"}, and the document after the validity step {if same then "equals" else "differs from"} the built one")
     | _, _, _ => f := f.add "no-result" (describe "a subject is a literal")
   let total := kinds.foldl (fun acc k => acc + f.count.getD k 0) 0
   for k in kinds do

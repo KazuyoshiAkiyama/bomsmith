@@ -337,7 +337,7 @@ since a file belongs to the package before it (5.2.3). -/
 def ownerOf (d : Doc) (f : File) : Option Nat :=
   d.packages.findIdx? fun p => containsFile (d.relationships ++ hasFilesRels d) p.spdxId f.spdxId
 
-def filesWithoutPackage (d : Doc) : List File := d.files.filter fun f => (ownerOf d f).isNone
+def orphans (d : Doc) : List File := d.files.filter fun f => (ownerOf d f).isNone
 
 def owned (d : Doc) (i : Nat) : List File := d.files.filter fun f => ownerOf d f == some i
 
@@ -355,7 +355,7 @@ def toLines (d : Doc) : List Line :=
   headerLines d ++
   annotationLines d.spdxId d.annotations ++ d.revieweds.flatMap reviewLines ++
   (describesRels d).flatMap relationshipLines ++
-  (filesWithoutPackage d).flatMap fileLines ++
+  (orphans d).flatMap fileLines ++
   (d.packages.zipIdx.flatMap fun (p, i) => packageLines p ++ (owned d i).flatMap fileLines) ++
   d.snippets.flatMap snippetLines ++ d.hasExtractedLicensingInfos.flatMap licenseLines ++
   (d.relationships ++ hasFilesRels d).flatMap relationshipLines
@@ -640,7 +640,7 @@ def tvNorm (d : Doc) : Doc :=
   { d with
     documentDescribes := [],
     packages := d.packages.map (fun p => { p with hasFiles := [] }),
-    files := filesWithoutPackage d ++ (List.range d.packages.length).flatMap (owned d),
+    files := orphans d ++ (List.range d.packages.length).flatMap (owned d),
     relationships := describesRels d ++ d.relationships ++ hasFilesRels d ++ impliedRels d }
 
 /-- A value written in `<text>` does not contain `</text>`. -/

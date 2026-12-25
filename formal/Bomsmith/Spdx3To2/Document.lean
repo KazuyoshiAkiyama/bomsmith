@@ -59,8 +59,8 @@ def namespaceMapRule : PropRule DocAcc :=
                 (site.top <|> some P.namespaceMap)
       return a }
 
-/-- The hash of an `ExternalMap` that is the checksum of its reference is readElsewhere; any other
-is a loss. -/
+/-- The hash of an `ExternalMap` that is the checksum of its reference is read with the reference; any
+other is a loss. -/
 def mapHashRule : PropRule Unit :=
   { predicate := P.verifiedUsing, target := "externalDocumentRefs/checksum",
     losses := [.unsupportedProperty],
