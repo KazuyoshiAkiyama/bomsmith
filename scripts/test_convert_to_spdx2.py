@@ -464,6 +464,14 @@ class LostParts(Case):
                 value = self.input(self.person(**change), package={"suppliedBy": NS + "s"})
                 self.assertEqual([l[2] for l in self.losses_of("address-" + name, value)], lost)
 
+    def test_the_first_type_and_the_first_value_decide_the_address(self):
+        for name, change in (("type", {"externalIdentifierType": ["cve", "email"]}), ("value", {"identifier": ["aaa", "b@e.org"]})):
+            with self.subTest(name):
+                o = convert("first-" + name, self.input(self.person(**change), package={"suppliedBy": NS + "s"}))
+                self.assertEqual(o.doc()["packages"][0]["supplier"], "Person: s")
+                details = [l[2] for l in o.losses_other_than_iris()]
+                self.assertEqual(len([d for d in details if d.startswith("externalIdentifier")]), 2, details)
+
     def test_a_custom_id_that_the_expression_does_not_use(self):
         def value(used):
             return self.input(
