@@ -107,6 +107,32 @@ class Limits(unittest.TestCase):
                           f"PackageName: p\nSPDXID: SPDXRef-{'i' * (32760 + n)}\nPackageDownloadLocation: NOASSERTION\n")
         self.assertLimit("tv", text(0), text(1), "32768 bytes in an identifier")
 
+    def test_a_tag_value_line_that_is_not_read(self):
+        head = f"SPDXVersion: SPDX-2.3\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: t\nDocumentNamespace: {NS}\n"
+        cases = {
+            "unknown-tag": lambda size: "Zz: " + "a" * (size - 4),
+            "no-tag": lambda size: "a" * size,
+            "open-text": lambda size: "Zz: <text>" + "\n" * (size - 10),
+            "text-after-the-end": lambda size: "DocumentComment: <text>x</text>" + "a" * (size - 31),
+            "end-of-text-in-the-tag": lambda size: "</text>: <text>\n" + "a" * (size - 16),
+        }
+        for name, line in cases.items():
+            with self.subTest(name):
+                self.assertLimit("tv", head + line(4 * 1024 * 1024), head + line(4 * 1024 * 1024 + 1),
+                                 "line 5: more than 4194304 bytes in a string")
+
+    def test_a_byte_order_mark_is_not_a_part_of_the_value(self):
+        line = lambda n: "\ufeffZz: " + "a" * (4 * 1024 * 1024 - 4 + n) + "\nSPDXID: SPDXRef-DOCUMENT\n"
+        self.assertLimit("tv", line(0), line(1), "line 1: more than 4194304 bytes in a string")
+
+    def test_a_number_of_a_snippet_range(self):
+        for tag in ("SnippetByteRange", "SnippetLineRange"):
+            with self.subTest(tag):
+                text = lambda digits: ("SPDXID: SPDXRef-DOCUMENT\nFileName: ./f\nSPDXID: SPDXRef-f\n"
+                                       f"SnippetSPDXID: SPDXRef-s\nSnippetFromFileSPDXID: SPDXRef-f\n{tag}: 1:{digits}\n")
+                self.assertLimit("tv", text("0" * 63 + "2"), text("0" * 64 + "2"), "line 6: more than 64 characters in a number")
+                self.assertIn("64 characters", self.convert("tv", text("2_" * 1_000_000 + "2"))[1])
+
     def test_a_text_that_would_stop_the_parser(self):
         self.assertIn("64 levels", self.convert("spdx3", "[" * 5_000_000)[1])
         self.assertIn("64 characters", self.convert("json", "1" * 5_000_000)[1])

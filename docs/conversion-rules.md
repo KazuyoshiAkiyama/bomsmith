@@ -1664,19 +1664,20 @@ These names changed on 2026-12-25. The old names no longer work.
 
 ## 13. Input limits
 
-`oracle convert` and `oracle restore` refuse an SBOM that is over one of these limits, with exit code 2 and no output. The message names the limit and the place. The place is a JSON Pointer, the offset of a byte, or the whole document. An input of exactly the limit is accepted. The maintainer chose the limits as a generous estimate of what an SBOM can hold (B39 of `docs/open-questions.md`).
+`oracle convert` and `oracle restore` refuse an SBOM that is over one of these limits, with exit code 2 and no output. The message names the limit and the place. The place is a JSON Pointer, the offset of a byte, the number of a line, or the whole document. An input of exactly the limit is accepted. The maintainer chose the limits as a generous estimate of what an SBOM can hold (B39 of `docs/open-questions.md`).
 
 | What | Limit |
 | --- | --- |
 | Objects and arrays inside each other, with the outermost one | 64 levels |
 | A string, in UTF-8 after its escapes are read | 4,194,304 bytes |
+| A value of a tag-value input that the reader does not read in full, with its tag and all its lines | 4,194,304 bytes. A carriage return at the end of a line counts. |
 | An identifier, which is the value of `spdxId`, `@id`, `SPDXID`, or `documentNamespace` | 32,768 bytes |
 | A property name | 1,024 bytes |
-| A number, as the input writes it | 64 characters |
+| A number, as the input writes it, also in a snippet range of a tag-value input | 64 characters |
 | The properties of one object | 256 |
 | The different property names of a document | 4,096 |
 | The members of `@graph`, or of `packages`, `files`, and `snippets` together | 8,388,608 |
 
-The length of any other list and the size of the file have no limit. For a tag-value input, the limits apply to the document as SPDX 2.3 JSON holds it, so an offset is one in that JSON text. A line that the tag-value reader does not read has no limit. The loss list file that `oracle restore` reads has no limits.
+The length of any other list and the size of the file have no limit. For a tag-value input, the other limits apply to the document as SPDX 2.3 JSON holds it, so an offset is one in that JSON text. A comment line, which starts with `#`, and white space that the reader drops have no limit. The loss list file that `oracle restore` reads has no limits.
 
 The context file of SPDX 3.0.1 defines more than 256 terms. An input whose `@context` is an object with all of them is therefore refused. SPDX 3.0.1 does not allow such an input, because `@context` refers to the context file by its URL (<https://spdx.github.io/spdx-spec/v3.0.1/serializations/>, "JSON-LD context file").

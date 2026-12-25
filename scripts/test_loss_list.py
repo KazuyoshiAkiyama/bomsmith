@@ -352,6 +352,8 @@ class LossReport(unittest.TestCase):
         first = "DocumentComment: <text>one\ntwo</text>"
         self.assertEqual(self.lost_lines("lines-repeated", first, "DocumentComment: last"), [first])
         self.assertEqual(self.lost_lines("lines-unknown", "FooTag: <text>one\ntwo</text>"), ["FooTag: <text>one\ntwo</text>"])
+        tag = "Foo</text>: <text>one\ntwo</text>"
+        self.assertEqual(self.lost_lines("lines-end-in-the-tag", tag), [tag])
         self.assertEqual(self.lost_lines("lines-open", "DocumentComment: <text>one", "two"),
                          ["DocumentComment: <text>one\ntwo\n"])
 

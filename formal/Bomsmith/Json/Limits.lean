@@ -51,10 +51,19 @@ private def pointer (path : List String) : String :=
   if path.isEmpty then "the document" else
   String.join (path.reverse.map fun k => "/" ++ (k.replace "~" "~0").replace "/" "~1")
 
+def Limits.checkString (l : Limits) (place s : String) : Except String Unit :=
+  if s.utf8ByteSize > l.stringBytes then exceeds "bytes in a string" l.stringBytes place else .ok ()
+
+/-- For text that `String.toNat?` reads, which takes time that grows with the square of the digits. -/
+def Limits.checkDigits (l : Limits) (place s : String) : Except String Unit :=
+  if (s.split fun c => !(c.isDigit || c == '_')).any (·.utf8ByteSize > l.numberChars) then
+    exceeds "characters in a number" l.numberChars place
+  else .ok ()
+
 private partial def checkValue (l : Limits) (path : List String) (seen : Std.HashSet String) :
     Json → Except String (Std.HashSet String)
   | .str s => do
-    if s.utf8ByteSize > l.stringBytes then exceeds "bytes in a string" l.stringBytes (pointer path)
+    l.checkString (pointer path) s
     if s.utf8ByteSize > l.idBytes && path.head?.any idNames.contains then
       exceeds "bytes in an identifier" l.idBytes (pointer path)
     return seen

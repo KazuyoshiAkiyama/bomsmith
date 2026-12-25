@@ -98,13 +98,13 @@ def valueText (lines : Array String) (n : Nat) : String :=
   open Spdx2.TagValue in
   let first := (lines[n - 1]?).getD ""
   let opened := ((splitOnce ':' first.toList).map (trimLeft ·.2)).bind (stripPrefix textOpen)
-  let isOpen (l : String) := (findSub textClose l.toList).isNone
-  if opened.isNone then first
+  let isOpen (cs : List Char) := (findSub textClose cs).isNone
+  if !opened.any isOpen then first
   else Id.run do
-    let mut text := #[]
-    for l in lines[n - 1:] do
+    let mut text := #[first]
+    for l in lines[n:] do
       text := text.push l
-      unless isOpen l do break
+      unless isOpen l.toList do break
     return "\n".intercalate text.toList
 
 def tvReaderLosses (text : String) (d : Doc) (warnings : List Spdx2.TagValue.Warning) :

@@ -178,8 +178,16 @@ def spdx2JsonCmd (paths : List String) : IO UInt32 := do
       IO.println s!"{path}\t{if ok then "OK" else "MISMATCH"}\tpackages={d.packages.length}\tfiles={d.files.length}\trelationships={d.relationships.length}\tignored={ignoredTop.eraseDups}\tpackageIgnored={ignoredPkg.eraseDups}\tfileIgnored={ignoredFile.eraseDups}"
   return if bad == 0 then 0 else 1
 
+def linesWithoutMark (text : String) : List String :=
+  (text.dropPrefix "\uFEFF").toString.splitOn "\n"
+
 open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Spdx2 in
 def readTagValue (text : String) : Except String (Doc × List TagValue.Warning) := do
+  let lines := linesWithoutMark text
+  let ranges := ["SnippetByteRange", "SnippetLineRange"]
+  if lines.any fun l => ranges.any (l.trimAsciiStart.startsWith ·) then
+    for (n, line) in (TagValue.lexLines lines).1 do
+      if ranges.contains line.tag then ({} : Limits).checkDigits s!"line {n}" line.value
   let (d, warnings) := TagValue.readText text
   discard (parseSbom (toLean d.write).compress)
   return (d, warnings)
@@ -361,7 +369,14 @@ open Bomsmith.Spdx2To3 (Report ReportLoss jsonReaderLosses surrogateLosses tvRea
 def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss × String)) := do
   let text ← IO.FS.readFile path
   if tv then
-    return (readTagValue text).map fun (d, warnings) => (d, tvReaderLosses text d warnings, text)
+    return do
+      let (d, warnings) ← readTagValue text
+      let losses := tvReaderLosses text d warnings
+      let lines := (linesWithoutMark text).toArray
+      for loss in losses do
+        if let .inputLine n := loss.loc then
+          ({} : Bomsmith.Json.Limits).checkString s!"line {n}" (Bomsmith.Spdx2To3.valueText lines n)
+      return (d, losses, text)
   else
     return do
       let json ← parseSbom text
