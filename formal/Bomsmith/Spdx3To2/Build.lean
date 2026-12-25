@@ -17,6 +17,7 @@ structure Built where
   synthesized : List Synthesized := []
   /-- Where a loss of the validity step is located. -/
   docSubject : Term
+  ctx : Ctx
 
 /-- Every node that no rule read is a loss (`docs/conversion-rules.md` section 11, "Which nodes
 are written"), except a blank node that a
@@ -320,6 +321,6 @@ def build (m : Nodes) : Built :=
   let (doc, st) := (buildM c).run {}
   let sites := blankSites c
   { doc, losses := st.losses.toList.map (relocate sites c.docLocation),
-    synthesized := st.synthesized.toList, docSubject := c.docLocation }
+    synthesized := st.synthesized.toList, docSubject := c.docLocation, ctx := c }
 
 end Bomsmith.Spdx3To2

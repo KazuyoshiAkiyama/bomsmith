@@ -57,6 +57,7 @@ structure DistributionFile where
 
 structure Ctx where
   nodes : List Node
+  propertyCount : Nat
   byKey : Std.HashMap Term Node
   docNode? : Option Node
   docSubject : Term

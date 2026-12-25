@@ -1,3 +1,5 @@
+import Std.Data.HashMap
+import Bomsmith.Distinct
 import Bomsmith.Spdx2.Json
 
 /-!
@@ -360,6 +362,123 @@ def toLines (d : Doc) : List Line :=
   d.snippets.flatMap snippetLines ++ d.hasExtractedLicensingInfos.flatMap licenseLines ++
   (d.relationships ++ hasFilesRels d).flatMap relationshipLines
 
+structure Containment where
+  package : String
+  file : String
+
+def containment (r : Relationship) : Option Containment :=
+  if r.relationshipType == "CONTAINS" then some ⟨r.spdxElementId, r.relatedSpdxElement⟩
+  else if r.relationshipType == "CONTAINED_BY" then some ⟨r.relatedSpdxElement, r.spdxElementId⟩
+  else none
+
+theorem containsFile_cons (r : Relationship) (rels : List Relationship) (p f : String) :
+    containsFile (r :: rels) p f = true ↔ containment r = some ⟨p, f⟩ ∨ containsFile rels p f = true := by
+  simp only [containsFile, List.any_cons, Bool.or_eq_true, containment, Bool.and_eq_true, beq_iff_eq]
+  refine or_congr ?_ Iff.rfl
+  by_cases h : r.relationshipType = "CONTAINS"
+  · simp [h]
+  · by_cases h' : r.relationshipType = "CONTAINED_BY"
+    · simp [h', and_comm]
+    · simp [h, h']
+
+def contents (rels : List Relationship) : Std.HashMap String (List String) :=
+  rels.foldr (init := ∅) fun r m =>
+    match containment r with
+    | some c => m.alter c.package fun fs => some (c.file :: fs.getD [])
+    | none => m
+
+theorem mem_contents (rels : List Relationship) (p f : String) :
+    f ∈ (contents rels).getD p [] ↔ containsFile rels p f = true := by
+  induction rels with
+  | nil => simp [contents, containsFile]
+  | cons r rels ih =>
+    rw [containsFile_cons, ← ih, contents, List.foldr_cons, ← contents]
+    split
+    · rename_i c h
+      obtain ⟨q, g⟩ := c
+      rw [Std.HashMap.getD_alter, h]
+      by_cases e : q = p
+      · subst e
+        simp [Std.HashMap.getD_eq_getD_getElem?, eq_comm (a := f)]
+      · simp [e]
+    · rename_i h; simp [h]
+
+def firstOwners (contents : Std.HashMap String (List String)) (packages : List Package) (first : Nat) :
+    Std.HashMap String Nat :=
+  (packages.zipIdx first).foldr (init := ∅) fun (p, i) m =>
+    (contents.getD p.spdxId []).foldl (·.insert · i) m
+
+theorem getElem?_foldl_insert (fs : List String) (m : Std.HashMap String Nat) (i : Nat) (f : String) :
+    (fs.foldl (·.insert · i) m)[f]? = if f ∈ fs then some i else m[f]? := by
+  induction fs generalizing m with
+  | nil => simp
+  | cons g fs ih =>
+    rw [List.foldl_cons, ih, Std.HashMap.getElem?_insert]
+    by_cases h : f ∈ fs
+    · simp [h]
+    · simp [h, eq_comm (a := f)]
+
+theorem getElem?_firstOwners (rels : List Relationship) (packages : List Package) (first : Nat) (f : String) :
+    (firstOwners (contents rels) packages first)[f]? =
+      (packages.findIdx? fun p => containsFile rels p.spdxId f).map (· + first) := by
+  induction packages generalizing first with
+  | nil => simp [firstOwners]
+  | cons p ps ih =>
+    have := ih (first + 1)
+    simp only [firstOwners, List.zipIdx_cons, List.foldr_cons] at this ⊢
+    rw [getElem?_foldl_insert, this, List.findIdx?_cons]
+    simp only [mem_contents]
+    split
+    · simp
+    · simp [Option.map_map, Function.comp_def, Nat.add_assoc, Nat.add_comm 1]
+
+def allOwners (d : Doc) : Std.HashMap String Nat :=
+  firstOwners (contents (d.relationships ++ hasFilesRels d)) d.packages 0
+
+theorem getElem?_allOwners (d : Doc) (f : File) : (allOwners d)[f.spdxId]? = ownerOf d f := by
+  simp [allOwners, getElem?_firstOwners, ownerOf]
+
+def orphansFast (d : Doc) : List File :=
+  let owner := allOwners d
+  d.files.filter fun f => owner[f.spdxId]?.isNone
+
+@[csimp] theorem orphans_eq_orphansFast : @orphans = @orphansFast := by
+  funext d; simp only [orphans, orphansFast, getElem?_allOwners]
+
+def filesByPackage (d : Doc) : Std.HashMap Nat (List File) :=
+  let owner := allOwners d
+  d.files.foldr (init := ∅) fun f m =>
+    match owner[f.spdxId]? with
+    | some i => m.alter i fun fs => some (f :: fs.getD [])
+    | none => m
+
+theorem getD_filesByPackage (d : Doc) (i : Nat) : (filesByPackage d).getD i [] = owned d i := by
+  simp only [filesByPackage, owned, getElem?_allOwners]
+  induction d.files with
+  | nil => simp
+  | cons f fs ih =>
+    rw [List.foldr_cons, List.filter_cons]
+    split
+    · rename_i j h
+      rw [Std.HashMap.getD_alter, h]
+      by_cases e : j = i
+      · subst e; simp [← ih, Std.HashMap.getD_eq_getD_getElem?]
+      · simp [e, ih]
+    · rename_i h; simp [h, ih]
+
+def toLinesFast (d : Doc) : List Line :=
+  let files := filesByPackage d
+  headerLines d ++
+  annotationLines d.spdxId d.annotations ++ d.revieweds.flatMap reviewLines ++
+  (describesRels d).flatMap relationshipLines ++
+  (orphans d).flatMap fileLines ++
+  (d.packages.zipIdx.flatMap fun (p, i) => packageLines p ++ (files.getD i []).flatMap fileLines) ++
+  d.snippets.flatMap snippetLines ++ d.hasExtractedLicensingInfos.flatMap licenseLines ++
+  (d.relationships ++ hasFilesRels d).flatMap relationshipLines
+
+@[csimp] theorem toLines_eq_toLinesFast : @toLines = @toLinesFast := by
+  funext d; simp only [toLines, toLinesFast, getD_filesByPackage]
+
 /-- The element being read. -/
 inductive Cur where
   | header
@@ -632,6 +751,18 @@ def impliedRels (d : Doc) : List Relationship :=
       else some { spdxElementId := p.spdxId, relatedSpdxElement := f.spdxId,
                   relationshipType := "CONTAINS" }
 
+def impliedRelsFast (d : Doc) : List Relationship :=
+  let files := filesByPackage d
+  d.packages.zipIdx.flatMap fun (p, i) =>
+    if p.spdxId == "" then []
+    else (files.getD i []).filterMap fun f =>
+      if f.spdxId == "" then none
+      else some { spdxElementId := p.spdxId, relatedSpdxElement := f.spdxId,
+                  relationshipType := "CONTAINS" }
+
+@[csimp] theorem impliedRels_eq_impliedRelsFast : @impliedRels = @impliedRelsFast := by
+  funext d; simp only [impliedRels, impliedRelsFast, getD_filesByPackage]
+
 /-- A document as tag-value holds it: no `documentDescribes` and `hasFiles`
 (they become relationships), the files in the order written (those of no
 package, then each package's), and a `CONTAINS` relationship for every file
@@ -642,6 +773,17 @@ def tvNorm (d : Doc) : Doc :=
     packages := d.packages.map (fun p => { p with hasFiles := [] }),
     files := orphans d ++ (List.range d.packages.length).flatMap (owned d),
     relationships := describesRels d ++ d.relationships ++ hasFilesRels d ++ impliedRels d }
+
+def tvNormFast (d : Doc) : Doc :=
+  let owned := filesByPackage d
+  { d with
+    documentDescribes := [],
+    packages := d.packages.map (fun p => { p with hasFiles := [] }),
+    files := orphans d ++ (List.range d.packages.length).flatMap (owned.getD · []),
+    relationships := describesRels d ++ d.relationships ++ hasFilesRels d ++ impliedRels d }
+
+@[csimp] theorem tvNorm_eq_tvNormFast : @tvNorm = @tvNormFast := by
+  funext d; simp only [tvNorm, tvNormFast, getD_filesByPackage]
 
 /-- A value written in `<text>` does not contain `</text>`. -/
 def valueOk (v : String) : Bool :=
@@ -686,6 +828,69 @@ def tvOk (d : Doc) : Bool :=
   d.snippets.all (fun s => s.ranges.all (rangeOk s.snippetFromFile)) &&
   d.relationships.all fun r =>
     isWord r.spdxElementId && isWord r.relationshipType && isWord r.relatedSpdxElement
+
+theorem length_eraseDups_le (l : List String) : l.eraseDups.length ≤ l.length := by
+  generalize hn : l.length = n
+  induction n using Nat.strongRecOn generalizing l with
+  | _ n ih =>
+    cases l with
+    | nil => simp
+    | cons a as =>
+      rw [List.eraseDups_cons]
+      simp only [List.length_cons] at hn ⊢
+      have hf : (as.filter fun b => !b == a).length ≤ as.length := List.length_filter_le _ _
+      have := ih (as.filter fun b => !b == a).length (by omega) (as.filter fun b => !b == a) rfl
+      omega
+
+theorem nodup_of_length_eraseDups (l : List String) (h : l.eraseDups.length = l.length) :
+    l.Nodup := by
+  induction l with
+  | nil => exact List.nodup_nil
+  | cons a as ih =>
+    rw [List.eraseDups_cons] at h
+    simp only [List.length_cons, Nat.add_right_cancel_iff] at h
+    have h1 := length_eraseDups_le (as.filter fun b => !b == a)
+    have h2 : (as.filter fun b => !b == a).length ≤ as.length := List.length_filter_le _ _
+    have hfl : (as.filter fun b => !b == a).length = as.length := by omega
+    have hall := List.length_filter_eq_length_iff.1 hfl
+    have hfe : (as.filter fun b => !b == a) = as := List.filter_eq_self.2 hall
+    rw [hfe] at h
+    refine List.nodup_cons.2 ⟨fun hm => ?_, ih h⟩
+    have := hall a hm
+    simp at this
+
+theorem length_eraseDups_beq (l : List String) : (l.eraseDups.length == l.length) = distinct ∅ l := by
+  rw [Bool.eq_iff_iff, distinct_empty_iff, beq_iff_eq]
+  refine ⟨nodup_of_length_eraseDups l, fun h => ?_⟩
+  induction l with
+  | nil => rfl
+  | cons a as ih =>
+    obtain ⟨h1, h2⟩ := List.nodup_cons.1 h
+    have hf : (as.filter fun b => !b == a) = as :=
+      List.filter_eq_self.2 fun b hb => by simpa using fun e : b = a => h1 (e ▸ hb)
+    rw [List.eraseDups_cons, hf, List.length_cons, ih h2, List.length_cons]
+
+def tvOkFast (d : Doc) : Bool :=
+  let ids := d.spdxId :: (d.packages.map (·.spdxId) ++ d.files.map (·.spdxId) ++
+    d.snippets.map (·.spdxId))
+  (toLines d).all (valueOk ·.value) &&
+  ids.all isWord && distinct ∅ ids &&
+  d.externalDocumentRefs.all (fun r =>
+    isWord r.externalDocumentId && isWord r.spdxDocument && r.checksum.all checksumOk) &&
+  d.documentDescribes.all isWord &&
+  d.revieweds.all (·.reviewer.isSome) &&
+  d.packages.all (fun p =>
+    p.checksums.all checksumOk && p.packageVerificationCode.all verificationCodeOk &&
+    p.hasFiles.all isWord &&
+    p.externalRefs.all fun r =>
+      isWord r.referenceCategory && isWord r.referenceType && isWord r.referenceLocator) &&
+  d.files.all (·.checksums.all checksumOk) &&
+  d.snippets.all (fun s => s.ranges.all (rangeOk s.snippetFromFile)) &&
+  d.relationships.all fun r =>
+    isWord r.spdxElementId && isWord r.relationshipType && isWord r.relatedSpdxElement
+
+@[csimp] theorem tvOk_eq_tvOkFast : @tvOk = @tvOkFast := by
+  funext d; simp only [tvOk, tvOkFast, length_eraseDups_beq]
 
 /-- The lines of a file: split at LF, without a byte order mark. A CR before
 the LF stays on the line: outside `<text>` it is trimmed as white space, inside

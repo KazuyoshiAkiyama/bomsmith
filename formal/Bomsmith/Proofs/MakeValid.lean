@@ -10,7 +10,7 @@ namespace Bomsmith.Spdx3To2
 open Bomsmith.Stage1 Bomsmith.Json Bomsmith.Spdx2.Json
 
 theorem keepNew_mem {α : Type} (key : α → String) :
-    ∀ (l : List α) (used : List String), ∀ a ∈ dedupByKey key used l, a ∈ l ∧ key a ∉ used
+    ∀ (l : List α) (used : Std.HashSet String), ∀ a ∈ dedupByKey key used l, a ∈ l ∧ key a ∉ used
   | [], _, a, h => by simp [dedupByKey] at h
   | b :: l, used, a, h => by
     unfold dedupByKey at h
@@ -19,11 +19,11 @@ theorem keepNew_mem {α : Type} (key : α → String) :
     · rename_i hb
       rcases List.mem_cons.mp h with rfl | h
       · exact ⟨List.mem_cons_self, hb⟩
-      · have := keepNew_mem key l (key b :: used) a h
-        exact ⟨List.mem_cons_of_mem _ this.1, fun hu => this.2 (List.mem_cons_of_mem _ hu)⟩
+      · have := keepNew_mem key l (used.insert (key b)) a h
+        exact ⟨List.mem_cons_of_mem _ this.1, fun hu => this.2 (Std.HashSet.mem_insert.2 (Or.inr hu))⟩
 
 theorem keepNew_nodup {α : Type} (key : α → String) :
-    ∀ (l : List α) (used : List String), ((dedupByKey key used l).map key).Nodup
+    ∀ (l : List α) (used : Std.HashSet String), ((dedupByKey key used l).map key).Nodup
   | [], _ => by simp [dedupByKey]
   | b :: l, used => by
     unfold dedupByKey
@@ -32,10 +32,10 @@ theorem keepNew_nodup {α : Type} (key : α → String) :
     · rw [List.map_cons, List.nodup_cons]
       refine ⟨fun h => ?_, keepNew_nodup key l _⟩
       obtain ⟨a, ha, hk⟩ := List.mem_map.mp h
-      exact (keepNew_mem key l _ a ha).2 (hk ▸ List.mem_cons_self)
+      exact (keepNew_mem key l _ a ha).2 (hk ▸ Std.HashSet.mem_insert_self)
 
 theorem keepNew_covers {α : Type} (key : α → String) :
-    ∀ (l : List α) (used : List String), ∀ a ∈ l,
+    ∀ (l : List α) (used : Std.HashSet String), ∀ a ∈ l,
       key a ∈ used ∨ key a ∈ (dedupByKey key used l).map key
   | [], _, a, h => by simp at h
   | b :: l, used, a, h => by
@@ -47,22 +47,19 @@ theorem keepNew_covers {α : Type} (key : α → String) :
       · exact keepNew_covers key l used a h
     · rcases List.mem_cons.mp h with rfl | h
       · exact Or.inr (by simp)
-      · rcases keepNew_covers key l (key b :: used) a h with hu | hk
-        · rcases List.mem_cons.mp hu with e | hu
-          · exact Or.inr (by simp [e])
+      · rcases keepNew_covers key l (used.insert (key b)) a h with hu | hk
+        · rcases Std.HashSet.mem_insert.1 hu with e | hu
+          · exact Or.inr (by simp [eq_of_beq e])
           · exact Or.inl hu
         · exact Or.inr (List.mem_cons_of_mem _ hk)
 
-theorem externalRefTo_spec {d : Doc} {x : String}
-    (h : externalRefTo d.externalDocumentRefs x = true) : ExternalRefTo d x := by
-  obtain ⟨r, hr, hp⟩ := List.any_eq_true.mp h
-  exact ⟨r, hr, hp⟩
+theorem externalRefTo_spec {d : Doc} {x : String} :
+    externalRefTo d.externalDocumentRefs x = true ↔ ExternalRefTo d x := List.any_eq_true
 
-theorem resolves_spec {d : Doc} {x : String}
-    (h : resolves (elementIds d) d.externalDocumentRefs x = true) : Stage1.Resolves d x := by
-  rcases Bool.or_eq_true _ _ ▸ h with h | h
-  · exact Or.inl (of_decide_eq_true h)
-  · exact Or.inr (externalRefTo_spec h)
+theorem resolves_spec {d : Doc} {x : String} :
+    resolves (.ofList (elementIds d)) d.externalDocumentRefs x = true ↔ Stage1.Resolves d x := by
+  rw [resolves, Bool.or_eq_true, externalRefTo_spec, Std.HashSet.contains_ofList, List.contains_iff_mem]
+  rfl
 
 theorem makeValid_I1 (d : Doc) : I1 (makeValid d) := by
   refine ⟨rfl, rfl, rfl, ?_, ?_, ?_, rfl, ?_⟩
@@ -84,16 +81,16 @@ theorem makeValid_I1 (d : Doc) : I1 (makeValid d) := by
     · rename_i h; exact h
 
 theorem makeValid_I2 (d : Doc) : I2 (makeValid d) := fun _ hx =>
-  resolves_spec (List.mem_filter.mp hx).2
+  resolves_spec.1 (List.mem_filter.mp hx).2
 
 theorem makeValid_I3 (d : Doc) : I3 (makeValid d) := by
   intro r hr
   have h := (List.mem_filter.mp hr).2
   simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
-  refine ⟨h.1.imp id resolves_spec, ?_⟩
+  refine ⟨h.1.imp id resolves_spec.1, ?_⟩
   rcases h.2 with ((h | h) | h) | h
   · exact Or.inl h
-  · exact Or.inr (Or.inl (resolves_spec h))
+  · exact Or.inr (Or.inl (resolves_spec.1 h))
   · exact Or.inr (Or.inr (Or.inl h))
   · exact Or.inr (Or.inr (Or.inr h))
 
@@ -105,7 +102,7 @@ theorem expressionsOk_spec {d : Doc} {es : List String}
   simp only [Bool.or_eq_true, Bool.not_eq_true'] at this
   rcases this with h | h
   · rw [h] at hp; cases hp
-  · exact externalRefTo_spec h
+  · exact externalRefTo_spec.1 h
 
 theorem makeValid_I5 (d : Doc) : I5 (makeValid d) := by
   refine ⟨?_, keepNew_nodup _ _ _⟩
@@ -115,10 +112,10 @@ theorem makeValid_I5 (d : Doc) : I5 (makeValid d) := by
   refine ⟨⟨keepNew_nodup _ _ _, keepNew_nodup _ _ _, ?_⟩, keepNew_nodup _ _ _, ?_⟩
   · intro a ha b hb e
     obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hb
-    exact (keepNew_mem _ _ _ f hf).2 (e ▸ ha)
+    exact (keepNew_mem _ _ _ f hf).2 (Std.HashSet.mem_ofList.2 (List.contains_iff_mem.2 (e ▸ ha)))
   · intro a ha b hb e
     obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hb
-    exact (keepNew_mem _ _ _ s hs).2 (e ▸ ha)
+    exact (keepNew_mem _ _ _ s hs).2 (Std.HashSet.mem_ofList.2 (List.contains_iff_mem.2 (e ▸ ha)))
 
 theorem makeValid_I7 (d : Doc) : I7 (makeValid d) := by
   refine ⟨fun p hp => ?_, fun f hf => ?_, fun s hs => ?_⟩
@@ -170,7 +167,7 @@ theorem makeValid_I4 (d : Doc) : I4 (makeValid d) := by
               ({ licenseId := o, extractedText := some noAssertion } : ExtractedLicensingInfo) := by
         refine List.mem_append_right _ (List.mem_map.mpr ⟨o, ?_, rfl⟩)
         exact List.mem_filter.mpr ⟨List.mem_flatMap.mpr ⟨e, he, ho⟩, hp⟩
-      rcases keepNew_covers (·.licenseId) _ [] _ hin with h | h
+      rcases keepNew_covers (·.licenseId) _ ∅ _ hin with h | h
       · simp at h
       · exact h
     exact hmem

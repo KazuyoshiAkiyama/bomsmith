@@ -19,6 +19,14 @@ open Bomsmith.Spdx2To3.Terms (core software simpleLicensing expandedLicensing te
 def sortOn {α : Type} (key : α → String) (l : List α) : List α :=
   l.mergeSort fun a b => key a ≤ key b
 
+def sortOnFast {α : Type} (key : α → String) (l : List α) : List α :=
+  ((l.map fun a => (key a, a)).mergeSort fun a b => a.1 ≤ b.1).map (·.2)
+
+@[csimp] theorem sortOn_eq_sortOnFast : @sortOn = @sortOnFast := by
+  funext α key l
+  rw [sortOnFast, sortOn, ← List.map_mergeSort (r := fun a b => key a ≤ key b) (by simp), List.map_map]
+  simp [Function.comp_def]
+
 def dedupAdjacent {α : Type} [BEq α] (l : List α) : List α :=
   let rec go : List α → List α → List α
     | acc, [] => acc.reverse

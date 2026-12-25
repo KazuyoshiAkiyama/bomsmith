@@ -10,36 +10,6 @@ namespace Bomsmith.Spdx2.TagValue
 
 open Bomsmith.Spdx2.Json
 
-theorem length_eraseDups_le (l : List String) : l.eraseDups.length ≤ l.length := by
-  generalize hn : l.length = n
-  induction n using Nat.strongRecOn generalizing l with
-  | _ n ih =>
-    cases l with
-    | nil => simp
-    | cons a as =>
-      rw [List.eraseDups_cons]
-      simp only [List.length_cons] at hn ⊢
-      have hf : (as.filter fun b => !b == a).length ≤ as.length := List.length_filter_le _ _
-      have := ih (as.filter fun b => !b == a).length (by omega) (as.filter fun b => !b == a) rfl
-      omega
-
-theorem nodup_of_length_eraseDups (l : List String) (h : l.eraseDups.length = l.length) :
-    l.Nodup := by
-  induction l with
-  | nil => exact List.nodup_nil
-  | cons a as ih =>
-    rw [List.eraseDups_cons] at h
-    simp only [List.length_cons, Nat.add_right_cancel_iff] at h
-    have h1 := length_eraseDups_le (as.filter fun b => !b == a)
-    have h2 : (as.filter fun b => !b == a).length ≤ as.length := List.length_filter_le _ _
-    have hfl : (as.filter fun b => !b == a).length = as.length := by omega
-    have hall := List.length_filter_eq_length_iff.1 hfl
-    have hfe : (as.filter fun b => !b == a) = as := List.filter_eq_self.2 hall
-    rw [hfe] at h
-    refine List.nodup_cons.2 ⟨fun hm => ?_, ih h⟩
-    have := hall a hm
-    simp at this
-
 section keys
 
 variable {α β κ : Type} [BEq κ] [LawfulBEq κ]

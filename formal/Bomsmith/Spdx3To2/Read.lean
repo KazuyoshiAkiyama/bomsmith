@@ -169,7 +169,7 @@ def reachBlanks (c : Ctx) (seen : Std.HashSet Term) (start : List Term) : Std.Ha
     | fuel + 1, seen, t :: rest =>
       if seen.contains t then go fuel seen rest
       else go fuel (seen.insert t) (c.blankParts t ++ rest)
-  go (c.nodes.foldl (fun k n => k + n.props.length) 1) seen start
+  go (c.propertyCount + 1) seen start
 
 /-- Mark as read a node that one loss declares whole, and the blank nodes it reaches through
 its parts. -/

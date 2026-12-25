@@ -1,3 +1,5 @@
+import Std.Data.HashMap
+import Std.Data.HashSet
 import Bomsmith.Spdx2To3.Types
 
 /-!
@@ -30,21 +32,6 @@ def valueText : JV → String
   | .str s => s
   | v => (toLean v).compress
 
-/-- The items only in the first list and the items only in the second, each
-equal pair taken out once. -/
-def removeEqualPairs : List Item → List Item → List Item × List Item
-  | [], gs => ([], gs)
-  | b :: bs, g :: gs =>
-    if sameItem b g then removeEqualPairs bs gs
-    else if gs.any (sameItem b) then
-      removeEqualPairs bs (g :: gs.eraseP (sameItem b))
-    else
-      let (bo, go) := removeEqualPairs bs (g :: gs)
-      (b :: bo, go)
-  | b :: bs, [] =>
-    let (bo, go) := removeEqualPairs bs []
-    (b :: bo, go)
-
 /-- The element that owns the field, as the location of that element with no field. -/
 def elementOf : Loc → Option Loc
   | .document _ => none
@@ -60,39 +47,64 @@ def isEmptyValue : JV → Bool
   | .arr [] => true
   | _ => false
 
+structure ValidItem where
+  item : Item
+  position : Nat
+
+abbrev Unmatched := Std.HashMap Loc (List ValidItem)
+
+/-- It always gives the map back: a caller that kept the old one would make each update copy it. -/
+def Unmatched.take (u : Unmatched) (loc : Loc) (p : Item → Bool) : Option Item × Unmatched :=
+  let there := u.getD loc []
+  match there.find? (p ·.item) with
+  | some g => (some g.item, u.insert loc (there.eraseP (p ·.item)))
+  | none => (none, u)
+
+def Unmatched.of (valid : List Item) : Unmatched :=
+  valid.zipIdx.foldr (init := ∅) fun (item, position) u =>
+    u.alter item.loc fun xs => some ({ item, position } :: xs.getD [])
+
+/-- The items only in the first list and the items only in the second, each
+equal pair taken out once. -/
+def removeEqualPairs (built valid : List Item) : List Item × Unmatched :=
+  let (only, unmatched) := built.foldl (init := (([] : List Item), Unmatched.of valid)) fun (only, u) b =>
+    let (found, u) := u.take b.loc (sameItem b)
+    (if found.isSome then only else b :: only, u)
+  (only.reverse, unmatched)
+
 structure Acc where
   validityChanges : List ValidityChange := []
-  unmatched : List Item
-  gone : List Loc := []
+  unmatched : Unmatched
+  gone : Std.HashSet Loc := {}
 
 /-- A field of the built document with no equal in the valid one. `kept`
 holds the elements that the valid document still has. -/
-def Acc.step (kept : List Loc) (a : Acc) (b : Item) : Acc :=
-  match a.unmatched.find? (·.loc == b.loc) with
+def Acc.step (kept : Std.HashSet Loc) (a : Acc) (b : Item) : Acc :=
+  let { validityChanges, unmatched, gone } := a
+  let (found, unmatched) := unmatched.take b.loc fun _ => true
+  let add (r : ValidityChange) : Acc := { validityChanges := r :: validityChanges, unmatched, gone }
+  match found with
   | some g =>
-    let unmatched := a.unmatched.eraseP (·.loc == b.loc)
-    if isEmptyValue b.value then
-      { a with unmatched, validityChanges := .filled g.loc (valueText g.value) :: a.validityChanges }
-    else
-      let detail := s!"value changed from {valueText b.value} to {valueText g.value}"
-      { a with unmatched, validityChanges := .dropped b.loc detail :: a.validityChanges }
+    if isEmptyValue b.value then add (.filled g.loc (valueText g.value))
+    else add (.dropped b.loc s!"value changed from {valueText b.value} to {valueText g.value}")
   | none =>
     match elementOf b.loc with
     | some e =>
-      if kept.contains e then
-        { a with validityChanges := .dropped b.loc s!"removed {valueText b.value}" :: a.validityChanges }
-      else if a.gone.contains e then a
-      else { a with validityChanges := .dropped e "element removed" :: a.validityChanges, gone := e :: a.gone }
-    | none => { a with validityChanges := .dropped b.loc s!"removed {valueText b.value}" :: a.validityChanges }
+      if kept.contains e then add (.dropped b.loc s!"removed {valueText b.value}")
+      else if gone.contains e then { validityChanges, unmatched, gone }
+      else { validityChanges := .dropped e "element removed" :: validityChanges, unmatched, gone := gone.insert e }
+    | none => add (.dropped b.loc s!"removed {valueText b.value}")
 
 /-- `built` is the document before the validity step and `valid` the one after it.
 A field that only the valid document has, or that the built document holds as
 the empty string or the empty array, is `filled`. Any other difference is `dropped`; an element
 that is gone gives one `dropped`. -/
 def validityChanges (built valid : Doc) : List ValidityChange :=
-  let (builtOnly, validOnly) := removeEqualPairs (items built) (items valid)
-  let kept := (items valid).filterMap (elementOf ·.loc)
-  let a := builtOnly.foldl (Acc.step kept) { unmatched := validOnly }
-  a.validityChanges.reverse ++ a.unmatched.map fun g => .filled g.loc (valueText g.value)
+  let validItems := items valid
+  let (builtOnly, unmatched) := removeEqualPairs (items built) validItems
+  let kept := Std.HashSet.ofList (validItems.filterMap (elementOf ·.loc))
+  let a := builtOnly.foldl (Acc.step kept) { unmatched }
+  let left := (a.unmatched.toList.flatMap (·.2)).mergeSort fun x y => x.position ≤ y.position
+  a.validityChanges.reverse ++ left.map fun g => .filled g.item.loc (valueText g.item.value)
 
 end Bomsmith.Spdx3To2

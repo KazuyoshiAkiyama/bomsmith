@@ -53,7 +53,7 @@ private def mkEnv (ctx : Context) (ts : List Triple) : Env :=
     | .bnode b => m.insert b (m.getD b 0 + 1)
     | _ => m
   let bySubject := ts.foldl (init := (∅ : Std.HashMap Term (Array Triple))) fun m t =>
-    m.insert t.subject ((m.getD t.subject #[]).push t)
+    m.alter t.subject fun ts => some ((ts.getD #[]).push t)
   { ctx, names := termNames ctx, single := singleValued, inline := inlineNodes bySubject indeg, bySubject }
 
 private def isIntegerType (dt : String) : Bool :=

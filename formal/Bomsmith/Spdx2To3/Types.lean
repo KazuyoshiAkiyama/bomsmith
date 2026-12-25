@@ -17,6 +17,8 @@ inductive Loc where
   | relationship (r : Relationship)
   deriving DecidableEq, Repr
 
+deriving instance Hashable for Relationship, Loc
+
 inductive OwnerKind where
   | document
   | license

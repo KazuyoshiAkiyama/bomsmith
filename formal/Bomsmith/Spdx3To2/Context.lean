@@ -84,7 +84,8 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
   let distributionFiles := findDistributionFiles byKey nodes ns kinds ids
   let distributionRels := distributionFiles.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.rel
   let exts := (docNode?.map (extDocs byKey (operands.filterMap documentRefName?))).getD []
-  { nodes, byKey, docNode?, docSubject, ns,
+  { nodes, propertyCount := nodes.foldl (fun k n => k + n.props.length) 0,
+    byKey, docNode?, docSubject, ns,
     nsGiven := docNode?.any fun d =>
       d.subject.key.startsWith ns && (ns.endsWith "#" || (d.subject.key.drop ns.length).startsWith "SPDXRef-"),
     rootSbom?,

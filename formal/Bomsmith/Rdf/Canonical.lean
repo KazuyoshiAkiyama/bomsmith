@@ -5,8 +5,9 @@ import Bomsmith.Convert.Hash
 
 namespace Bomsmith.Rdf
 
+/-- `Array.qsort` takes quadratic time here, because a graph repeats the triples of a shared node. -/
 def sortedUnique (g : Graph) : List Triple :=
-  let sorted := g.toArray.qsort (fun a b => compare a b == .lt)
+  let sorted := g.mergeSort (fun a b => (compare a b).isLE)
   (sorted.foldl (init := (#[] : Array Triple)) fun acc t =>
     if acc.back? == some t then acc else acc.push t).toList
 

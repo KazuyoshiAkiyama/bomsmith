@@ -42,7 +42,7 @@ def render (g : Graph) : String :=
   String.join (g.map fun t => renderTriple t ++ "\n")
 
 def sortedLines (g : Graph) : Array String :=
-  let lines := (g.map renderTriple).toArray.qsort (· < ·)
+  let lines := (g.map renderTriple).mergeSort (· ≤ ·)
   lines.foldl (init := #[]) fun acc l => if acc.back? == some l then acc else acc.push l
 
 def renderSorted (g : Graph) : String :=

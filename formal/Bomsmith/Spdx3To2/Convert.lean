@@ -14,6 +14,7 @@ structure Result where
   synthesized : List Synthesized
   /-- The input after `relabelBlanks`. The subjects of `losses` use its blank node labels. -/
   nodes : Nodes := { nodes := [] }
+  ctx : Ctx := Ctx.ofNodes nodes
   /-- The subjects of `toSpdx3 doc`. -/
   returned : Std.HashSet Term := {}
   docSubject : Term := .iri ""
@@ -110,10 +111,9 @@ def kindsThatDeclareAnIri : List LossKind :=
   [.unsupportedElement, .relationshipType, .generatedIdentifier, .nodeIri]
 
 /-- `docs/conversion-rules.md` section 11, "Identifiers". -/
-def nodeIriLosses (m : Nodes) (returned : Std.HashSet Term) (declared : List Spdx2.Loss) : List Spdx2.Loss :=
+def nodeIriLosses (c : Ctx) (m : Nodes) (returned : Std.HashSet Term) (declared : List Spdx2.Loss) : List Spdx2.Loss :=
   let named : Std.HashSet Term := Std.HashSet.ofList
     ((declared.filter (isAboutSubject kindsThatDeclareAnIri)).map (·.subject))
-  let c := Ctx.ofNodes m
   let isWrittenRelationship (n : Node) : Bool :=
     isA n N.relationshipClasses && !(c.plan (RelParts.of n)).written.isEmpty
   m.nodes.filterMap fun n =>
@@ -145,9 +145,9 @@ def convert (m : Nodes) : Result :=
   let losses := losses ++ externalIdLosses m again b.docSubject losses
   let returned := Std.HashSet.ofList (again.map (·.subject))
   { doc, returned, docSubject := b.docSubject,
-    losses := losses ++ nodeIriLosses m returned losses,
+    losses := losses ++ nodeIriLosses b.ctx m returned losses,
     synthesized := b.synthesized ++ rs.filterMap ValidityChange.synthesized,
-    nodes := m }
+    nodes := m, ctx := b.ctx }
 
 def convertGraph (g : Rdf.Graph) : Option Result :=
   (Rdf.decode (Rdf.canon g)).map convert

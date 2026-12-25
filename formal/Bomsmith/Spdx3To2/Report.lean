@@ -65,18 +65,23 @@ def member? (v : Bomsmith.Json.JV) (k : String) : Option Bomsmith.Json.JV :=
   | .obj kvs => kvs.lookup k
   | _ => none
 
-def names (id : String) (v : Bomsmith.Json.JV) : Bool :=
-  ["SPDXID", "licenseId"].any fun k => match member? v k with
-    | some (.str s) => s == id
-    | _ => false
+def names (element : Bomsmith.Json.JV) : Option String :=
+  match member? element "SPDXID" <|> member? element "licenseId" with
+  | some (.str id) => some id
+  | _ => none
 
-def writtenField (j : Bomsmith.Json.JV) (docId id key : String) : Option Bomsmith.Json.JV :=
-  let owner := if id == docId then some j else
-    ["packages", "files", "snippets", "hasExtractedLicensingInfos"].findSome? fun arr =>
-      match member? j arr with
-      | some (.arr xs) => xs.find? (names id)
-      | _ => none
-  owner.bind fun o => (key.splitOn "/").foldlM member? o
+/-- The written elements by their identifiers. The first one keeps an identifier that two have. -/
+def writtenElements (j : Bomsmith.Json.JV) : Std.HashMap String Bomsmith.Json.JV :=
+  ["packages", "files", "snippets", "hasExtractedLicensingInfos"].foldl (init := ∅) fun m arr =>
+    match member? j arr with
+    | some (.arr xs) => xs.foldl (init := m) fun m x =>
+      match names x with
+      | some id => m.insertIfNew id x
+      | none => m
+    | _ => m
+
+def writtenField (elements : Std.HashMap String Bomsmith.Json.JV) (id key : String) : Option Bomsmith.Json.JV :=
+  (elements.get? id).bind fun o => (key.splitOn "/").foldlM member? o
 
 def synthesizedKind : String := "synthesized"
 def synthesizedMeaning : String :=
@@ -87,7 +92,7 @@ def synthesizedFieldsThatStay : List String := ["checksums", "externalDocumentRe
 
 def Result.lossEntries (r : Result) (inputTriples : List Triple)
     (renderOriginal : List Triple → String) : List LossFile.Entry :=
-  let c := Ctx.ofNodes r.nodes
+  let c := r.ctx
   let fuel := inputTriples.length + 1
   let ownTriples (t : Term) (only : Option String) : List Triple :=
     let ts := ((c.byKey.get? t).map fun nd =>
@@ -141,10 +146,17 @@ def Result.lossEntries (r : Result) (inputTriples : List Triple)
        detail := (k.map (·.meaning)).getD "" ++
          (if l.detail.isEmpty then "" else " Detail: " ++ l.detail ++ ".") } : LossFile.Entry)
   let doc := r.doc.write
-  let synthesized := r.synthesized.map fun s =>
+  let elements := (writtenElements doc).insert r.doc.spdxId doc
+  let field (s : Synthesized) : String × String :=
     let (_, id, key) := Stage1.locParts s.loc
-    let id := if id.isEmpty then r.doc.spdxId else id
-    let written := (writtenField doc r.doc.spdxId id key).map (Bomsmith.Json.toLean · |>.compress)
+    (if id.isEmpty then r.doc.spdxId else id, key)
+  let writtenTexts : Std.HashMap (String × String) (Option String) := r.synthesized.foldl (init := ∅) fun m s =>
+    let (id, key) := field s
+    if m.contains (id, key) then m
+    else m.insert (id, key) ((writtenField elements id key).map (Bomsmith.Json.toLean · |>.compress))
+  let synthesized := r.synthesized.map fun s =>
+    let (id, key) := field s
+    let written := writtenTexts.getD (id, key) none
     ({ kind := synthesizedKind, action := .synthesized, elementId := id,
        field := key, originalJson := some "null", convertedJson := written <|> some (Json.str s.value).compress,
        restorable := !synthesizedFieldsThatStay.contains key, detail := synthesizedMeaning ++ " " ++ s.reason } : LossFile.Entry)

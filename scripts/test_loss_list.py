@@ -300,6 +300,7 @@ class LossReport(unittest.TestCase):
 
     def test_text_after_a_closed_text_tag_is_a_loss(self):
         self.assertEqual(self.lost_lines("text-closed", "DocumentComment: <text>one</text>", "# a comment line"), [])
+        self.assertEqual(self.lost_lines("text-comment", "# DocumentComment: <text>one</text> tail"), [])
         self.assertEqual(self.lost_lines("text-tail", "DocumentComment: <text>one</text> tail"),
                          ["DocumentComment: <text>one</text> tail"])
         self.assertEqual(self.lost_lines("text-tail-lines", "DocumentComment: <text>one", "two</text> tail"),

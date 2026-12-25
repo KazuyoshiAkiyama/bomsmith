@@ -21,7 +21,8 @@ open Bomsmith.Spdx2.Json in
 #assert_standard_axioms Doc.read_write
 
 open Bomsmith.Spdx2.TagValue in
-#assert_standard_axioms lexLines_renderLines readLines_writeLines
+#assert_standard_axioms lexLines_renderLines readLines_writeLines toLines_eq_toLinesFast
+  orphans_eq_orphansFast impliedRels_eq_impliedRelsFast tvNorm_eq_tvNormFast tvOk_eq_tvOkFast
 
 open Bomsmith.Stage1 in
 #assert_standard_axioms toSpdx3_sound toSpdx3_complete
@@ -59,7 +60,7 @@ open Bomsmith.LossFile in
 #guard !(Bomsmith.Json.parseSbom "{\"packages\": [1], \"files\": [2], \"snippets\": [3]}" { elements := 2 }).isOk
 
 open Bomsmith.Spdx3To2 in
-#assert_standard_axioms convert_declares_iris
+#assert_standard_axioms sortOn_eq_sortOnFast convert_declares_iris
 
 open Bomsmith.Restore in
 #assert_standard_axioms applyAll_entries applyAll_applied get?_setField get?_setField_other getAt_setAt mem_assemble

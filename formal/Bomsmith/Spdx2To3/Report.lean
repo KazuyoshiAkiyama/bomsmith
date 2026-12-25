@@ -15,7 +15,7 @@ inductive ReportLoc where
   | inputLine (line : Nat)
   | input
   | structural
-  deriving DecidableEq
+  deriving DecidableEq, Hashable
 
 structure ReportLoss where
   pattern : String
@@ -86,8 +86,8 @@ def tvLineKey (d : Doc) (tag v : String) : String × String :=
 def linesWithDroppedText (lines : List String) : List Nat :=
   open Spdx2.TagValue in
   let (_, _, found) := lines.foldl (init := (({} : LexSt), 1, ([] : List Nat))) fun (st, n, found) l =>
-    let next := lexStep st n l
-    let closes := next.out.length > st.out.length &&
+    let next := lexStep { st with out := [] } n l
+    let closes := !next.out.isEmpty &&
       (st.pending.isSome || (((splitOnce ':' l.toList).map (trimLeft ·.2)).bind (stripPrefix textOpen)).isSome)
     let dropped := closes && ((findSub textClose l.toList).any fun (_, rest) => !(trim rest).isEmpty)
     (next, n + 1, if dropped then n :: found else found)
@@ -140,19 +140,20 @@ def synthesizedNodes (d : Doc) (parts : List (ReportLoc × List Triple)) : List 
   let own : Std.HashSet String := Std.HashSet.ofList
     ([c.docIri] ++ d.packages.map (c.iri ·.spdxId) ++ d.files.map (c.iri ·.spdxId) ++
       d.snippets.map (c.iri ·.spdxId) ++ d.hasExtractedLicensingInfos.map (c.iri ·.licenseId))
-  let m := parts.foldl (init := (∅ : Std.HashMap String (List ReportLoc × List String)))
-    fun m (origin, ts) => ts.foldl (init := m) fun m t =>
+  let (m, _) := parts.foldl
+    (init := ((∅ : Std.HashMap String (List ReportLoc × List String)), (∅ : Std.HashSet (String × ReportLoc))))
+    fun acc (origin, ts) => ts.foldl (init := acc) fun (m, seen) t =>
       let k := t.subject.key
-      if own.contains k then m
+      if own.contains k then (m, seen)
       else
         let (os, types) := m.getD k ([], [])
-        let os := if os.contains origin then os else os ++ [origin]
+        let os := if seen.contains (k, origin) then os else origin :: os
         let types := match t.predicate == Rdf.rdfType, t.object with
           | true, .iri cls => if types.contains (shortTerm cls) then types else types ++ [shortTerm cls]
           | _, _ => types
-        m.insert k (os, types)
+        (m.insert k (os, types), seen.insert (k, origin))
   (m.toArray.qsort (fun a b => a.1 < b.1)).toList.map fun (node, os, types) =>
-    { node, types := (types.toArray.qsort (· < ·)).toList, origins := os }
+    { node, types := (types.toArray.qsort (· < ·)).toList, origins := os.reverse }
 
 def Report.build (d : Doc) (reader : List ReportLoss) : Report :=
   let c := Ctx.ofDoc d
@@ -222,7 +223,6 @@ def iriCounts (d : Doc) (c : Ctx) : Std.HashMap String Nat :=
 
 def mergedKinds : List LossKind := [.relationshipSource, .licenseInfoJoined]
 
-deriving instance Hashable for Relationship, Loc
 deriving instance BEq for JV
 
 def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple → String)
