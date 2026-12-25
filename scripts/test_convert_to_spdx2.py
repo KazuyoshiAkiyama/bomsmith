@@ -398,6 +398,32 @@ class LostParts(Case):
         self.assertEqual(self.losses_of("class-sbom", self.input(doc_type="software_Sbom")),
                          [("unsupported-property", NS + "SPDXRef-DOCUMENT", "type software_Sbom")])
 
+    def test_a_root_sbom_and_a_license_that_are_also_a_person_lose_the_person(self):
+        sbom = self.input(element("software_Sbom", NS + "sbom", rootElement=[NS + "SPDXRef-p"]))
+        sbom["@graph"][2]["rootElement"] = [NS + "sbom"]
+        license = self.input(
+            {"type": "simplelicensing_LicenseExpression", "@id": "_:e", "creationInfo": "_:ci",
+             "simplelicensing_licenseExpression": "MIT"},
+            element("Relationship", NS + "r", relationshipType="hasConcludedLicense", to=["_:e"],
+                    **{"from": NS + "SPDXRef-p"}))
+        for name, value, node in (("sbom", sbom, 4), ("license", license, 4)):
+            with self.subTest(name):
+                control = self.losses_of("two-classes-control-" + name, value)
+                value["@graph"][node]["type"] = [value["@graph"][node]["type"], "Person"]
+                added = [l for l in self.losses_of("two-classes-" + name, value) if l not in control]
+                self.assertEqual([l[2].split()[-1] for l in added], ["Person"])
+
+    def test_a_custom_license_that_is_also_a_set_loses_only_the_set(self):
+        for other in ("ConjunctiveLicenseSet", "DisjunctiveLicenseSet", "OrLaterOperator", "WithAdditionOperator"):
+            with self.subTest(other):
+                other = "expandedlicensing_" + other
+                losses = self.losses_of("custom-" + other, self.input(
+                    element("expandedlicensing_CustomLicense", NS + "LicenseRef-c", name="c",
+                            simplelicensing_licenseText="text", type=["expandedlicensing_CustomLicense", other]),
+                    element("Relationship", NS + "r", relationshipType="hasConcludedLicense", to=[NS + "LicenseRef-c"],
+                            **{"from": NS + "SPDXRef-p"})))
+                self.assertEqual([l[2] for l in losses], ["type " + other])
+
     def relationship(self, **fields):
         return dict({"type": "LifecycleScopedRelationship", "creationInfo": "_:ci", "from": NS + "SPDXRef-p",
                      "relationshipType": "dependsOn", "scope": "build", "to": [NS + "SPDXRef-DOCUMENT"]}, **fields)
@@ -529,7 +555,7 @@ class LostParts(Case):
 
 class EqualForms(Case):
     """B36 of `docs/open-questions.md`: `docs/conversion-rules.md` section 11, "Limits", lists forms that say
-    one thing. Two of them give the same bytes, and a real difference beside them does not."""
+    one thing."""
 
     SBOM, DOC, P, Q = (NS + i for i in ("SPDXRef-sbom", "SPDXRef-DOCUMENT", "SPDXRef-p", "SPDXRef-q"))
 

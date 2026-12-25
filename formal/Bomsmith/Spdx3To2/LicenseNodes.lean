@@ -60,12 +60,13 @@ with the definitions. -/
 def readLicense (c : Ctx) (t : Term) : M Unit := do
   for r in (c.lic t).reached do
     if let some n := c.node? r then
-      if isA n [C.licenseExpression] then readOnce expressionRules c n ()
-      else if isA n [N.listedLicense, N.listedLicenseException] then
-        readOnce listedRules c n ()
-      else if isA n [N.conjunctiveLicenseSet, N.disjunctiveLicenseSet] then readOnce setRules c n ()
-      else if isA n [N.orLaterOperator] then readOnce orLaterRules c n ()
-      else if isA n [N.withAdditionOperator] then readOnce withAdditionRules c n ()
+      let kinds := [([C.licenseExpression], expressionRules),
+        ([N.listedLicense, N.listedLicenseException], listedRules)] ++
+        if isA n [C.customLicense] then [] else [
+        ([N.conjunctiveLicenseSet, N.disjunctiveLicenseSet], setRules),
+        ([N.orLaterOperator], orLaterRules), ([N.withAdditionOperator], withAdditionRules)]
+      if let some (classes, rules) := kinds.find? (isA n ·.1) then
+        readOnce rules c n () (says := classes.find? n.types.contains)
 
 def customLicenseRules : List (PropRule ExtractedLicensingInfo) :=
   [textRule P.licenseText "extractedText" fun l v => { l with extractedText := some v },

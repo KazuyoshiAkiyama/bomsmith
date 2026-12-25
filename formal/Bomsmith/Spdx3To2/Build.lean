@@ -276,7 +276,7 @@ def buildM (c : Ctx) : M Doc := do
   let ci := acc.ci.getD {}
   for creator in ci.creators do readActor c creator.actor
   let name ← documentName c acc
-  if let some n := c.rootSbom?.bind c.node? then discard <| readOnce sbomRules c n name
+  if let some n := c.rootSbom?.bind c.node? then discard <| readOnce sbomRules c n name (says := C.sbom)
   let created ← match ci.created with
     | some t => pure (some t)
     | none =>

@@ -192,9 +192,10 @@ def children (c : Ctx) (site : Site) (p cls : String) (vs : List Term) : M (List
     unless c.hasType v [cls] do propLoss c site p v
   return vs.filter (c.hasType · [cls])
 
-def readOnce {α : Type} (rules : List (PropRule α)) (c : Ctx) (n : Node) (init : α) : M α := do
+def readOnce {α : Type} (rules : List (PropRule α)) (c : Ctx) (n : Node) (init : α)
+    (says : Option String := none) : M α := do
   if ← visited? n.subject then return init
-  readNode rules c (Site.of n) n init
+  readNode rules c (Site.of n) n init (says := says)
 
 /-- The value of a field that holds one: the smallest. Each other value is a loss. -/
 def one (c : Ctx) (site : Site) (p : String) (vs : List Term) : M (Option Term) :=

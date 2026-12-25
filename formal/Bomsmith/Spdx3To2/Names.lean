@@ -72,7 +72,7 @@ def licenseClasses : List String :=
 
 open Bomsmith.Spdx2To3.Terms in
 def writtenClasses : List String :=
-  [C.person, C.organization, C.tool, C.softwareAgent, agent, C.sbom, C.creationInfo] ++ licenseClasses
+  [C.person, C.organization, C.tool, C.softwareAgent, agent, C.creationInfo]
 
 end N
 
