@@ -71,6 +71,7 @@ def KeptEntry.agreesWith (c : Ctx) (acc : AnnAcc) (ci : CiAcc) (e : KeptEntry) :
 structure AnnRead where
   owner : Option Term := none
   annotations : List Annotation := []
+  licenseInfo : List String := []
   reviews : List Review := []
 
 def Ctx.annotationOwner (c : Ctx) (t : Term) : Option Term :=
@@ -85,9 +86,29 @@ def Ctx.ownerLoc (c : Ctx) (owner : Term) (key : String) : Loc :=
     | some .snippet => .snippet id key
     | _ => .package id key
 
+def licenseInfoRules : List (PropRule Unit) :=
+  [consumed P.subject "(the package)", consumed P.annotationType "(none: other)",
+   consumed P.statement "licenseInfoFromFiles", creationRule]
+
+/-- The package and the members when the node is the annotation that `Spdx2To3.licenseInfo` writes.
+`sealDoc` drops a package with a reference to an unknown document, so such a text stays an annotation. -/
+def Ctx.licenseInfo? (c : Ctx) (n : Node) : Option (Term × List String) :=
+  match n.sorted P.subject, n.sorted P.annotationType, n.sorted P.statement, n.sorted P.creationInfo with
+  | [package], [type], [statement], [creation] => do
+    guard (c.written.get? package == some .package && type.text == V.AnnotationType.other.iri &&
+      some creation == c.creation?)
+    let members ← statement.lit? >>= Spdx2To3.parseLicenseInfo
+    guard (members.all fun e => (operands e).all fun o => !"DocumentRef-".isPrefixOf o ||
+      c.exts.any fun x => x.base != "" && x.names.any fun name => (name ++ ":").isPrefixOf o)
+    return (package, members)
+  | _, _, _, _ => none
+
 /-- The kept entries when the annotation still says what they say; otherwise the annotation and its owner
 when SPDX 2.3 can hold it; otherwise the node is a loss. -/
 def readAnnotation (c : Ctx) (n : Node) : M AnnRead := do
+  if let some (package, members) := c.licenseInfo? n then
+    readNode licenseInfoRules c (Site.of n) n ()
+    return { owner := some package, licenseInfo := members }
   let st0 ← get
   let acc ← readNode annRules c (Site.of n) n {}
   let ci := acc.ci.getD {}

@@ -47,7 +47,8 @@ package:SPDXRef-Pkg:sourceInfo	prop	iri:https://example.org/spdx/full#SPDXRef-Pk
 package:SPDXRef-Pkg:licenseConcluded	rel	iri:https://example.org/spdx/full#SPDXRef-Pkg	hasConcludedLicense	expr:MIT AND LicenseRef-Mark	-
 package:SPDXRef-Pkg:licenseConcluded	prop	expr:MIT AND LicenseRef-Mark	simplelicensing_customIdToUri	has:key=LicenseRef-Mark
 package:SPDXRef-Pkg:licenseConcluded	prop	expr:MIT AND LicenseRef-Mark	simplelicensing_customIdToUri	has:value=https://example.org/spdx/full#LicenseRef-Mark
-package:SPDXRef-Pkg:licenseInfoFromFiles	loss	spdx2-to-spdx3/license-info-from-files
+package:SPDXRef-Pkg:licenseInfoFromFiles	prop	has:statement=SPDX 2.X LicenseInfoInFiles: MIT	subject	iri:https://example.org/spdx/full#SPDXRef-Pkg
+package:SPDXRef-Pkg:licenseInfoFromFiles	prop	has:statement=SPDX 2.X LicenseInfoInFiles: MIT	annotationType	lit:other
 package:SPDXRef-Pkg:licenseDeclared	rel	iri:https://example.org/spdx/full#SPDXRef-Pkg	hasDeclaredLicense	expr:Apache-2.0 OR MIT	-
 package:SPDXRef-Pkg:licenseComments	loss	spdx2-to-spdx3/license-comments
 package:SPDXRef-Pkg:copyrightText	prop	iri:https://example.org/spdx/full#SPDXRef-Pkg	software_copyrightText	lit:MARK-pkg-copyright

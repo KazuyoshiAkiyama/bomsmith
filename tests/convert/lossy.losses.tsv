@@ -8,7 +8,7 @@ spdx2-to-spdx3/no-assertion	package:SPDXRef-P1:downloadLocation	NOASSERTION
 spdx2-to-spdx3/files-analyzed	package:SPDXRef-P1:filesAnalyzed	false
 spdx2-to-spdx3/unknown-value	package:SPDXRef-P1:checksums	CRC32
 spdx2-to-spdx3/no-assertion	package:SPDXRef-P1:homepage	NONE
-spdx2-to-spdx3/license-info-from-files	package:SPDXRef-P1:licenseInfoFromFiles	MIT
+spdx2-to-spdx3/license-info-from-files	package:SPDXRef-P1:licenseInfoFromFiles	MIT, BSD-3-Clause, Zlib
 spdx2-to-spdx3/license-comments	package:SPDXRef-P1:licenseComments	package license comment
 spdx2-to-spdx3/external-ref-type	package:SPDXRef-P1:externalRefs	OTHER custom-type
 spdx2-to-spdx3/unknown-value	package:SPDXRef-P1:primaryPackagePurpose	GADGET

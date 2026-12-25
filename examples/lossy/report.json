@@ -93,7 +93,7 @@
         "id": "SPDXRef-P1",
         "field": "licenseInfoFromFiles"
       },
-      "detail": "MIT"
+      "detail": "MIT, BSD-3-Clause, Zlib"
     },
     {
       "pattern": "spdx2-to-spdx3/license-comments",
@@ -532,6 +532,19 @@
         {
           "kind": "document",
           "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/spdx/lossy#SPDXRef-Annotation-97e218f90f5946f3",
+      "type": [
+        "Annotation"
+      ],
+      "from": [
+        {
+          "kind": "package",
+          "id": "SPDXRef-P1",
+          "field": "licenseInfoFromFiles"
         }
       ]
     },

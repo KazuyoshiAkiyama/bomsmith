@@ -11,7 +11,11 @@ namespace Bomsmith.Spdx3To2
 open Bomsmith.Rdf Bomsmith.Model Bomsmith.Stage1 Bomsmith.Spdx2.Json
 open Bomsmith.Spdx2To3.Terms
 
-abbrev Annotated := Std.HashMap Term (List Annotation)
+structure Notes where
+  annotations : List Annotation := []
+  licenseInfo : List String := []
+
+abbrev Annotated := Std.HashMap Term Notes
 
 def lookupLicensed (m : Std.HashMap Term Licensed) (t : Term) : Licensed := (m.get? t).getD {}
 
@@ -53,26 +57,29 @@ def finishPackage (c : Ctx) (n : Node) (p : Package) (lic : Licensed)
   let p ← match c.absorbed.get? n.subject with
     | some ab => absorbFile c n p ab
     | none => pure p
+  let licenseInfo := (annots.getD n.subject {}).licenseInfo
   let filesAnalyzed :=
-    if p.packageVerificationCode.isNone && !filesIn.contains p.spdxId then some false else none
+    if p.packageVerificationCode.isNone && !filesIn.contains p.spdxId && licenseInfo.isEmpty then some false
+    else none
   if filesAnalyzed.isSome then
     synthesize (.package p.spdxId "filesAnalyzed") "false"
       "The package has no verification code and contains no file written here."
   return { p with licenseConcluded := concluded, licenseDeclared := declared, filesAnalyzed,
-                  annotations := sortedAnnotations (annots.getD n.subject []) }
+                  licenseInfoFromFiles := licenseInfo,
+                  annotations := sortedAnnotations (annots.getD n.subject {}).annotations }
 
 def finishFile (c : Ctx) (n : Node) (f : File) (lic : Licensed) (annots : Annotated) : M File := do
   let concluded ← chooseOne c lic.concluded
   let declared ← chooseAll c lic.declared
   return { f with licenseConcluded := concluded, licenseInfoInFiles := declared,
-                  annotations := sortedAnnotations (annots.getD n.subject []) }
+                  annotations := sortedAnnotations (annots.getD n.subject {}).annotations }
 
 def finishSnippet (c : Ctx) (n : Node) (s : Snippet) (lic : Licensed) (annots : Annotated) :
     M Snippet := do
   let concluded ← chooseOne c lic.concluded
   let declared ← chooseAll c lic.declared
   return { s with licenseConcluded := concluded, licenseInfoInSnippets := declared,
-                  annotations := sortedAnnotations (annots.getD n.subject []) }
+                  annotations := sortedAnnotations (annots.getD n.subject {}).annotations }
 
 /-- A snippet that lacks a part SPDX 2.3 requires is not written (D7). A value of a range that
 gives no range has the losses it has in a snippet that is written (`readRange`). A complete range

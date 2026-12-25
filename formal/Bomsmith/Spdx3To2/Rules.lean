@@ -38,6 +38,7 @@ def backRegistries : List Registry :=
    ⟨"CdxPropertyEntry", propertyEntryRules.map PropRule.info⟩,
    ⟨"Relationship (field of its owner)", foldedRules.map PropRule.info⟩,
    ⟨"Annotation", annRules.map PropRule.info⟩,
+   ⟨"Annotation (license information of a package)", licenseInfoRules.map PropRule.info⟩,
    ⟨"Person, Organization, Tool, SoftwareAgent", (agentRules true).map PropRule.info⟩,
    ⟨"ExternalIdentifier (of an agent)", agentIdentifierRules.map PropRule.info⟩,
    ⟨"simplelicensing_LicenseExpression", expressionRules.map PropRule.info⟩,

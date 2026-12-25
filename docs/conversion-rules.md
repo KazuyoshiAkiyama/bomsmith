@@ -35,6 +35,7 @@ Some SPDX 3 elements have no SPDX 2.3 identifier. The conversion mints an IRI fo
 | License expression | `<base>SPDXRef-LicenseExpression-<16 hex>` | the expression string |
 | Person, Organization, Tool, SoftwareAgent | `<base>SPDXRef-Actor-<kind>-<8 hex>` | name, email or the empty string |
 | Annotation | `<base>SPDXRef-Annotation-<16 hex>` | subject IRI, date, type, annotator, comment |
+| Annotation of `licenseInfoFromFiles` | `<base>SPDXRef-Annotation-<16 hex>` | package IRI, statement |
 | File made from `packageFileName` | `<base>SPDXRef-File-<16 hex>` | package `SPDXID`, file name |
 
 The hash is FNV-1a, 64 bits. The offset basis is `0xcbf29ce484222325` and the prime is `0x100000001b3`. The input is the UTF-8 bytes of the fields in the order above, joined by the single byte `0x1F`. `<16 hex>` is the result as 16 lowercase hexadecimal digits. `<8 hex>` is the first 8 of those digits.
@@ -118,7 +119,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `homepage` | software_homePage | `no-assertion` |
 | `sourceInfo` | software_sourceInfo |  |
 | `licenseConcluded` | relationship hasConcludedLicense to a LicenseExpression |  |
-| `licenseInfoFromFiles` | (none) | `license-info-from-files` |
+| `licenseInfoFromFiles` | Annotation (other) | `license-info-from-files` |
 | `licenseDeclared` | relationship hasDeclaredLicense to a LicenseExpression |  |
 | `licenseComments` | (none) | `license-comments` |
 | `copyrightText` | software_copyrightText |  |
@@ -402,6 +403,8 @@ The output does not say whether a `describes` or a `contains` relationship came 
 
 An annotation becomes an `Annotation` element. `comment` is `statement`. `annotationType` `REVIEW` is `review`, `OTHER` is `other`, and any other value is `other` with the loss `unknown-value`. Each annotation has its own `CreationInfo`, whose `created` is `annotationDate` and whose creator is `annotator`, by the rules of section 4. Annotations with the same date and annotator share one `CreationInfo`. An entry of `revieweds` becomes an annotation of type `review` on the document. The annotation keeps the entry in a `CdxPropertiesExtension`, under the name `bomsmith:spdx2:reviewed`, in the form of the subsection "Original entries". When an annotation of the document gives the same node, because it has the type `REVIEW` and the same date, annotator, and comment, the node keeps that annotation too, under the name `bomsmith:spdx2:annotation`. Section 11 states when the conversion back returns the entries.
 
+The `licenseInfoFromFiles` of a package becomes one `Annotation` of type `other` on the package, in the form that the SPDX guide from 2.3 to 3.0 recommends (B35 of `docs/open-questions.md`). The `statement` is `SPDX 2.X LicenseInfoInFiles: ` and the members in their order, joined by `, `. The annotation has the `CreationInfo` of the document, because no annotator wrote it. A list with a member that is empty or holds `, ` is written in the same way and has the loss `license-info-from-files`, because the statement does not show where each member ends.
+
 ## 7. NOASSERTION, NONE, and absent fields
 
 | Field | `NOASSERTION` | `NONE` | Absent |
@@ -454,7 +457,7 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | --- | --- |
 | `spdx2-to-spdx3/no-assertion` | A NONE or NOASSERTION keyword has no SPDX 3 property to sit in, so it is dropped. |
 | `spdx2-to-spdx3/files-analyzed` | SPDX 3 has no property for filesAnalyzed, so the value false is dropped. |
-| `spdx2-to-spdx3/license-info-from-files` | SPDX 3 has no property for licenseInfoFromFiles, so the list is dropped. |
+| `spdx2-to-spdx3/license-info-from-files` | A member of licenseInfoFromFiles is empty or holds the separator of the list, so the annotation that holds the list does not show its members. |
 | `spdx2-to-spdx3/license-comments` | SPDX 3 has no property for licenseComments, so the text is dropped. |
 | `spdx2-to-spdx3/external-ref-type` | The external reference type is outside the mapping table, so it is written as a plain external reference of type other, or it is in the table under another category, so it is written by its type and only the category is dropped. |
 | `spdx2-to-spdx3/file-content-type` | A file has more than one content type and SPDX 3 keeps only the first. |
@@ -802,14 +805,15 @@ Each element has a `creationInfo`. When it is the `CreationInfo` of the document
 
 A text field of a package is a copy of its property: `name`, `versionInfo`, `sourceInfo`, `copyrightText`, `summary`, `description`, `comment`, `releaseDate`, `builtDate`, and `validUntilDate`. `attributionTexts` holds every value of `software_attributionText`. A text rule takes a literal only. A value that is an IRI or a blank node is `unsupported-property` (row G36 of `docs/ambiguities.md`). A `name` that is `""` is `unsupported-property` too, and the guard then writes `NOASSERTION`, as for a package with no name (row G40). These rules apply to the other fields.
 
-- `filesAnalyzed` is `false` when the package has no `packageVerificationCode` and no `CONTAINS` relationship of the output goes from the package to a file written here. The report lists the value in `synthesized`. Otherwise the field is absent, and SPDX 2.3 reads it as `true` (clause 7.8).
+- `filesAnalyzed` is `false` when the package has no `packageVerificationCode`, no `licenseInfoFromFiles`, and no `CONTAINS` relationship of the output goes from the package to a file written here. The report lists the value in `synthesized`. Otherwise the field is absent, and SPDX 2.3 reads it as `true` (clause 7.8).
 - `supplier` and `originator` take the string of a `Person` or an `Organization`, by the rules of the subsection on agents. Any other agent, and an agent that has no string, is `unsupported-property`.
 - `downloadLocation` and `homepage` take a value that starts with a URI scheme, such as `https:` or `git+ssh:`, and the values `NONE` and `NOASSERTION`. Any other value is `unsupported-property`. When the package has no `downloadLocation`, the guard writes `NOASSERTION`.
 - `primaryPackagePurpose` is the purpose table of section 3 read from right to left. A purpose with no row, such as `model`, is `unsupported-property`. `software_additionalPurpose` has no row.
 - `checksums` holds the algorithm and the value of each `Hash` whose algorithm is in the hash table of section 3. The value is written in lowercase. When that changes the value, the report lists `checksums` of the package in `synthesized`, with the lowercase value and no algorithm as the `value`. A hash with another algorithm or with no value is `unsupported-property`, with the detail `verifiedUsing <algorithm>:<value>`. A second algorithm or a second value of one `Hash` is `unsupported-property` too.
 - `packageVerificationCode` takes a `PackageVerificationCode` with the algorithm `sha1`, with its value as it is and its excluded files. A code with another algorithm is `unsupported-property`. Of several codes, the first in text order of the value is written, and each other code is `unsupported-property`.
 - `licenseConcluded` and `licenseDeclared` come from license relationships, as the subsection on licenses states.
-- `licenseInfoFromFiles`, `licenseComments`, and `hasFiles` are never written. A `contains` relationship stays a `CONTAINS` relationship.
+- `licenseInfoFromFiles` comes from an annotation, as the subsection on annotations states.
+- `licenseComments` and `hasFiles` are never written. A `contains` relationship stays a `CONTAINS` relationship.
 
 #### software_Package
 
@@ -1325,6 +1329,17 @@ An annotation that SPDX 2.3 cannot hold is not written. The loss is `unsupported
 - `no createdBy` when the `CreationInfo` names no agent. When it names agents and none has a string, one detail `createdBy <IRI>` or `createdUsing <IRI>` for each agent.
 - `no annotationType` when the type is absent, or is not `review` or `other`.
 
+#### License information of a package
+
+An annotation gives `licenseInfoFromFiles` of a package, and no entry of `annotations`, when all of these conditions hold.
+
+- It has one `subject`, which is a `software_Package` written here, the one `annotationType` `other`, and one `statement`.
+- Its one `creationInfo` is the node that the document has. An annotation of an SPDX 2.3 document gets a `CreationInfo` of its own (section 6), so it stays an annotation even with the same text.
+- The `statement` is `SPDX 2.X LicenseInfoInFiles: ` and a list with the separator `, ` and no empty member.
+- Each `DocumentRef-` name in the list is the name of an entry of `externalDocumentRefs`. SPDX 2.3 cannot hold another name.
+
+The members of several such annotations of one package are written one after the other.
+
 #### Original entries of an annotation
 
 An annotation can hold the entries of the SPDX 2.3 document that it was made from, as the subsection "Fields and annotations" of section 6 states. The conversion writes those entries, and not the annotation, when the node still says what each entry says. All of these conditions hold then.
@@ -1347,6 +1362,17 @@ Then each entry of `revieweds` is an entry of `revieweds`, and each other entry 
 | `statement` | comment |  |
 | `creationInfo` | annotationDate, annotator | `unsupported-property` |
 | `extension` | the entry as SPDX 2.3 had it | `unsupported-property` |
+<!-- /generated -->
+
+#### Annotation (license information of a package)
+
+<!-- generated: back props Annotation (license information of a package) -->
+| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
+| --- | --- | --- |
+| `subject` | (the package) |  |
+| `annotationType` | (none: other) |  |
+| `statement` | licenseInfoFromFiles |  |
+| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
 <!-- /generated -->
 
 #### CreationInfo (annotation)

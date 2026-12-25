@@ -1,15 +1,6 @@
 {
   "losses": [
     {
-      "pattern": "spdx2-to-spdx3/license-info-from-files",
-      "location": {
-        "kind": "package",
-        "id": "SPDXRef-Pkg",
-        "field": "licenseInfoFromFiles"
-      },
-      "detail": "MIT"
-    },
-    {
       "pattern": "spdx2-to-spdx3/license-comments",
       "location": {
         "kind": "package",
@@ -703,6 +694,19 @@
           "kind": "file",
           "id": "SPDXRef-File",
           "field": "annotations"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/spdx/full#SPDXRef-Annotation-c103c4c7ba092b15",
+      "type": [
+        "Annotation"
+      ],
+      "from": [
+        {
+          "kind": "package",
+          "id": "SPDXRef-Pkg",
+          "field": "licenseInfoFromFiles"
         }
       ]
     },

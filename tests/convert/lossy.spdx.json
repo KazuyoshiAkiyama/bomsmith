@@ -29,7 +29,7 @@
       "filesAnalyzed": false,
       "checksums": [{ "algorithm": "CRC32", "checksumValue": "abcd" }],
       "homepage": "NONE",
-      "licenseInfoFromFiles": ["MIT"],
+      "licenseInfoFromFiles": ["MIT", "BSD-3-Clause, Zlib"],
       "licenseComments": "package license comment",
       "externalRefs": [
         { "referenceCategory": "OTHER", "referenceType": "custom-type", "referenceLocator": "x" }

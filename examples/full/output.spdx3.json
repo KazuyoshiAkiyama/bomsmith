@@ -176,6 +176,14 @@
     },
     {
       "type": "Annotation",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Annotation-c103c4c7ba092b15",
+      "annotationType": "other",
+      "creationInfo": "_:creationinfo",
+      "statement": "SPDX 2.X LicenseInfoInFiles: MIT",
+      "subject": "https://example.org/spdx/full#SPDXRef-Pkg"
+    },
+    {
+      "type": "Annotation",
       "spdxId": "https://example.org/spdx/full#SPDXRef-Annotation-c785cae98dc12c5c",
       "annotationType": "review",
       "creationInfo": {
@@ -229,6 +237,7 @@
         "https://example.org/spdx/full#SPDXRef-Annotation-61828d2671655271",
         "https://example.org/spdx/full#SPDXRef-Annotation-6ce4bdf4a50b6320",
         "https://example.org/spdx/full#SPDXRef-Annotation-b024dfe916a85c02",
+        "https://example.org/spdx/full#SPDXRef-Annotation-c103c4c7ba092b15",
         "https://example.org/spdx/full#SPDXRef-Annotation-c785cae98dc12c5c",
         "https://example.org/spdx/full#SPDXRef-Annotation-f833bd2560637691",
         "https://example.org/spdx/full#SPDXRef-File",

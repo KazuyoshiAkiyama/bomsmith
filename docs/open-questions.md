@@ -446,6 +446,7 @@ Decision. The user decided on 2026-12-25 how to choose a rule. The first line th
 - Do not reread the meaning of a value to make a conversion look lossless. Different data models lose some information, and the loss list says so.
 - Lossless means that bomsmith converts the result back. A conversion that also reads the loss list may restore more, and nothing guarantees it.
 - A route through another format, such as SPDX 3 to SPDX 2.3 to CycloneDX, is used when it loses less than the direct route. The choice needs the loss lists of both routes, with the number and the kinds of the losses, and `docs/conversion-rules.md` records the comparison. No conversion to CycloneDX exists in `formal/`, so no route has been compared yet. The loss file has no member for a route, and a change of its format needs the user's decision.
+- Applied on 2026-12-25, with the user's approval. An empty `homepage` is written (B29). `licenseInfoFromFiles` is the annotation of the SPDX guide. Three conversions that only the Java library makes are not followed, because they reread a meaning: `noticeText` as attribution text, `licenseComments` joined to `comment`, and an unlisted reference type as `buildSystem` or `securityOther` by its category. These values keep the losses `notice-text`, `license-comments`, and `external-ref-type`.
 - When an earlier decision about one case contradicts this policy, report it and keep the earlier decision until the user changes it.
 
 Sources read on 2026-12-25 for lines 1 and 3.

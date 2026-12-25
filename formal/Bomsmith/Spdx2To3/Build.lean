@@ -444,6 +444,33 @@ def review (c : Ctx) (loc : Loc) (rv : Review) : Emit :=
   annotate c loc c.docIri rv.reviewDate rv.reviewer V.AnnotationType.review rv.comment (reviewKey c rv) ++
   { triples := retreat (annotationIri c (reviewKey c rv)) retreatedReview rv.write }
 
+def licenseInfoPrefix : String := "SPDX 2.X LicenseInfoInFiles: "
+
+/-- The text that the SPDX guide from 2.3 to 3.0 recommends for `licenseInfoFromFiles`
+(B35 of `docs/open-questions.md`). -/
+def licenseInfoStatement (members : List String) : String := licenseInfoPrefix ++ ", ".intercalate members
+
+def parseLicenseInfo (statement : String) : Option (List String) :=
+  ((statement.dropPrefix? licenseInfoPrefix).map (·.toString.splitOn ", ")).filter (!·.contains "")
+
+/-- The annotation has the creation information of the document, which an annotation of the
+input never has, so the conversion back tells the two apart. -/
+def licenseInfo (c : Ctx) (loc : Loc) (package : String) (members : List String) : Emit :=
+  let statement := licenseInfoStatement members
+  let a := annotationIri c [package, statement]
+  let node : Term := .iri a
+  { triples := element c a C.annotation ++
+      [link node P.subject package, link node P.annotationType V.AnnotationType.other.iri,
+       lit node P.statement statement],
+    losses := if parseLicenseInfo statement == some members then []
+      else [LossKind.licenseInfoFromFiles.at loc (", ".intercalate members)] }
+
+theorem licenseInfo_exact {c : Ctx} {loc : Loc} {package : String} {members : List String}
+    (h : (licenseInfo c loc package members).losses = []) :
+    parseLicenseInfo (licenseInfoStatement members) = some members := by
+  simp only [licenseInfo] at h
+  split at h <;> simp_all
+
 def externalRefs (loc : Loc) (p : String) (refs : List ExternalRef) : Emit :=
   let owner : Term := .iri p
   let purls := refs.filter (·.referenceType == "purl")

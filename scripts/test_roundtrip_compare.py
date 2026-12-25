@@ -1805,6 +1805,71 @@ class Homepage(unittest.TestCase):
                          (["https://example.org/p"], [], [], "https://example.org/p"))
 
 
+class LicenseInfoFromFiles(unittest.TestCase):
+    """The annotation that the SPDX guide from 2.3 to 3.0 recommends (B35 of `docs/open-questions.md`)."""
+
+    KIND = "spdx2-to-spdx3/license-info-from-files"
+
+    def convert(self, name, package, **fields):
+        d = doc(packages=[pkg(**package)], **fields)
+        source, e, a, b = real_reports(d, name)
+        load = lambda path: json.loads(pathlib.Path(path).read_text())
+        graph = load(source.replace(".d.spdx.json", ".spdx3.json"))["@graph"]
+        statements = [n.get("statement") for n in graph if n["type"] == "Annotation"]
+        lost = [l["detail"] for l in load(a)["losses"] if l["pattern"] == self.KIND]
+        return statements, lost, load(e)
+
+    def edited(self, name, change):
+        """The package that the conversion back gives after `change` edits the graph of a list with one member."""
+        source, e, a, b = real_reports(doc(packages=[pkg(licenseInfoFromFiles=["MIT"])]), name)
+        path = pathlib.Path(source.replace(".d.spdx.json", ".spdx3.json"))
+        whole = json.loads(path.read_text())
+        change(whole["@graph"], next(n for n in whole["@graph"] if n["type"] == "Annotation"))
+        path.write_text(json.dumps(whole))
+        subprocess.run([str(ORACLE), "convert", "spdx3", str(ROOT / "spec-sources" / "spdx-context.jsonld"),
+                        str(path), e, b], capture_output=True, check=True)
+        return json.loads(pathlib.Path(e).read_text())["packages"], json.loads(pathlib.Path(b).read_text())
+
+    def test_the_list_is_the_annotation_of_the_guide_and_comes_back_in_its_order(self):
+        members = ["MIT", "LicenseRef-a", "(Apache-2.0 OR GPL-2.0-only)", "NOASSERTION"]
+        statements, lost, back = self.convert(
+            "license-info", {"licenseInfoFromFiles": members},
+            hasExtractedLicensingInfos=[{"licenseId": "LicenseRef-a", "extractedText": "text"}])
+        self.assertEqual(statements, ["SPDX 2.X LicenseInfoInFiles: " + ", ".join(members)])
+        self.assertEqual(lost, [])
+        p = back["packages"][0]
+        self.assertEqual(p["licenseInfoFromFiles"], members)
+        self.assertNotIn("annotations", p)
+        self.assertNotIn("filesAnalyzed", p)
+
+    def test_a_member_that_holds_the_separator_is_a_declared_loss(self):
+        statements, lost, _ = self.convert("license-info-comma", {"licenseInfoFromFiles": ["MIT, BSD", "Zlib"]})
+        self.assertEqual((statements, lost), (["SPDX 2.X LicenseInfoInFiles: MIT, BSD, Zlib"], ["MIT, BSD, Zlib"]))
+
+    def test_an_annotation_of_the_input_with_the_same_text_stays_an_annotation(self):
+        own = {"annotator": "Tool: t-1", "annotationDate": "2026-01-01T00:00:00Z", "annotationType": "OTHER",
+               "comment": "SPDX 2.X LicenseInfoInFiles: MIT"}
+        _, lost, back = self.convert("license-info-own", {"annotations": [own]})
+        p = back["packages"][0]
+        self.assertEqual((lost, p["annotations"], p.get("licenseInfoFromFiles")), ([], [own], None))
+
+    def test_a_reference_to_an_unknown_document_does_not_remove_the_package(self):
+        def change(graph, note):
+            note["statement"] = "SPDX 2.X LicenseInfoInFiles: DocumentRef-x:LicenseRef-1"
+        (p,), _ = self.edited("license-info-unknown", change)
+        self.assertNotIn("licenseInfoFromFiles", p)
+        self.assertEqual([a["comment"] for a in p["annotations"]],
+                         ["SPDX 2.X LicenseInfoInFiles: DocumentRef-x:LicenseRef-1"])
+
+    def test_another_value_of_the_annotation_is_a_declared_loss(self):
+        def change(graph, note):
+            note["name"] = "extra"
+        (p,), report = self.edited("license-info-extra", change)
+        self.assertEqual(p["licenseInfoFromFiles"], ["MIT"])
+        self.assertEqual([(l["pattern"], l["detail"]) for l in report["losses"]],
+                         [("spdx3-to-spdx2/unsupported-property", "name extra")])
+
+
 def fnv(*parts):
     """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325

@@ -232,7 +232,9 @@ def readAnnotations (c : Ctx) : M (Annotated × List Review) := do
     if isA n [C.annotation] then
       let r ← readAnnotation c n
       if let some owner := r.owner then
-        annots := annots.insert owner (r.annotations ++ annots.getD owner [])
+        let old := annots.getD owner {}
+        annots := annots.insert owner { annotations := r.annotations ++ old.annotations,
+                                        licenseInfo := old.licenseInfo ++ r.licenseInfo }
       reviews := r.reviews ++ reviews
   return (annots, sortedReviews reviews)
 
@@ -323,7 +325,7 @@ def buildM (c : Ctx) : M Doc := do
            creationInfo := { comment := ci.comment, created, creators := ci.strings,
                              licenseListVersion := version },
            comment := acc.comment, documentDescribes := describes,
-           annotations := sortedAnnotations (annots.getD c.docSubject []), revieweds := reviews,
+           annotations := sortedAnnotations (annots.getD c.docSubject {}).annotations, revieweds := reviews,
            hasExtractedLicensingInfos := customs,
            packages := elems.packages, files := elems.files, snippets := elems.snippets,
            relationships := rels.output }

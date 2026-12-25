@@ -23,7 +23,7 @@
    "relatedSpdxElement": "DocumentRef-ext:SPDXRef-Z"}],
  "packages":
  [{"name": "p1",
-   "filesAnalyzed": false,
+   "licenseInfoFromFiles": ["MIT", "BSD-3-Clause", "Zlib"],
    "externalRefs":
    [{"referenceType": "other",
      "referenceLocator": "x",

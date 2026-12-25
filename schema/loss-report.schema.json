@@ -188,7 +188,7 @@
               }
             },
             "then": {
-              "description": "SPDX 3 has no property for licenseInfoFromFiles, so the list is dropped.",
+              "description": "A member of licenseInfoFromFiles is empty or holds the separator of the list, so the annotation that holds the list does not show its members.",
               "properties": {
                 "action": {
                   "enum": [
