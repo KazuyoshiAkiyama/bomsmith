@@ -70,6 +70,10 @@ def licenseClasses : List String :=
    customLicenseAddition, conjunctiveLicenseSet, disjunctiveLicenseSet, orLaterOperator,
    withAdditionOperator]
 
+open Bomsmith.Spdx2To3.Terms in
+def writtenClasses : List String :=
+  [C.person, C.organization, C.tool, C.softwareAgent, agent, C.sbom, C.creationInfo] ++ licenseClasses
+
 end N
 
 def isA (n : Node) (classes : List String) : Bool := n.types.any classes.contains

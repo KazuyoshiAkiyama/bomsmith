@@ -19,7 +19,8 @@ abbrev Annotated := Std.HashMap Term Notes
 
 def lookupLicensed (m : Std.HashMap Term Licensed) (t : Term) : Licensed := (m.get? t).getD {}
 
-/-- The hashes are read by `addDistributionFile`: a hash SPDX 2.3 cannot write is a loss at the package. -/
+/-- The hashes are read by `addDistributionFile`: a hash SPDX 2.3 cannot write is a loss at the package,
+and a spelling that is not in lowercase is a loss at the file. -/
 def distributionFileRules : List (PropRule Unit) :=
   [readElsewhere P.name "packageFileName", readElsewhere P.fileKind "(none: file)",
    { readElsewhere P.verifiedUsing "checksums" with losses := [.unsupportedProperty] }, creationRule]
@@ -27,12 +28,13 @@ def distributionFileRules : List (PropRule Unit) :=
 def addDistributionFile (c : Ctx) (n : Node) (p : Package) (ab : DistributionFile) : M Package := do
   match c.node? ab.file with
   | some f =>
-    let _ ← readNode distributionFileRules c (Site.of f) f ()
+    let _ ← readNode distributionFileRules c (Site.of f) f () (says := C.file)
     for h in f.sorted P.verifiedUsing do
       if c.hasType h [C.hash] then visit h
       match checksumOf c.byKey h, (c.node? h).bind (·.lit? P.hashValue) with
       | some _, some v =>
         if v != v.toLower then
+          propLoss c (Site.of f) P.verifiedUsing h
           synthesize (.package p.spdxId "checksums") v.toLower
             "SPDX 2.3 writes the value of a checksum in lowercase."
       | _, _ => propLoss c (Site.of n) P.verifiedUsing h

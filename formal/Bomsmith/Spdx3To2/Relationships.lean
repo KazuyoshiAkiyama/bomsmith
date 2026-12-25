@@ -218,6 +218,8 @@ def readRelationship (c : Ctx) (n : Node) : M Plan := do
     if k == .unsupportedElement && plan.written.isEmpty then addNodeLoss n.subject d else addLoss k n.subject d
   for i in plan.generatedIds do addLoss .generatedIdentifier n.subject i
   let plan ← readNode relRules c (Site.of n) n plan (unruled := if plan.written.isEmpty then .readElsewhere else .lost)
+    (says := if (n.first? P.scope).isSome && !plan.losses.any (·.2.startsWith "scope ") then
+      C.lifecycleScopedRelationship else C.relationship)
   if plan.written.isEmpty then visitWithParts c n.subject
   return plan
 
@@ -242,7 +244,7 @@ def readLicenseRelationship (c : Ctx) (n : Node) : M (List LicCand) := do
     match (c.lic t).str with
     | some s => out := { str := s, rel := n.subject, to := t } :: out
     | none => addLoss .unsupportedProperty n.subject ("to " ++ c.unit t) (some P.to)
-  let _ ← readNode fieldRelationshipRules c (Site.of n) n ()
+  let _ ← readNode fieldRelationshipRules c (Site.of n) n () (says := C.relationship)
   return out
 
 /-- The smallest license of an element; each other relationship is a loss. -/

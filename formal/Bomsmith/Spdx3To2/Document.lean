@@ -59,16 +59,17 @@ def namespaceMapRule : PropRule DocAcc :=
                 (site.top <|> some P.namespaceMap)
       return a }
 
-/-- The hash of an `ExternalMap` that is the checksum of its reference is read with the reference; any
-other is a loss. -/
+/-- The hash of an `ExternalMap` that is the checksum of its reference is read with the reference. Any
+other is a loss, and so is a spelling that is not in lowercase. -/
 def mapHashRule : PropRule Unit :=
   { predicate := P.verifiedUsing, target := "externalDocumentRefs/checksum",
     losses := [.unsupportedProperty],
     apply := fun c site n vs a => do
       let ext := c.exts.find? (·.maps.contains n.subject)
       for v in vs do
-        let some _ ← readChild hashRules c site P.verifiedUsing C.hash v ({} : HashAcc) | continue
-        unless (checksumOf c.byKey v).isSome && (checksumOf c.byKey v) == ext.bind (·.checksum) do
+        let some read ← readChild hashRules c site P.verifiedUsing C.hash v ({} : HashAcc) | continue
+        unless (checksumOf c.byKey v).isSome && (checksumOf c.byKey v) == ext.bind (·.checksum) &&
+            read.value.all (fun x => x == x.toLower) do
           propLoss c site P.verifiedUsing v
       return a }
 

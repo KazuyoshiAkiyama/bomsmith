@@ -174,10 +174,11 @@ class Basics(Same):
                          sorted(map(canonical, [doc_field("documentNamespace")] * 2)))
         self.assertEqual(r.summary, "undeclared=2")
 
-    def test_fields_that_carry_no_information_may_differ(self):
-        d = doc(spdxVersion="SPDX-2.2")
-        e = doc()
-        self.assertDiffers(d, e, [doc_field("spdxVersion")], side="result-only")
+    def test_a_field_without_information_may_be_absent_from_the_result(self):
+        self.assertEqualDocs(doc(packages=[pkg(filesAnalyzed=True)]), doc(packages=[pkg()]))
+
+    def test_another_version_of_the_specification_is_information(self):
+        self.assertDiffers(doc(spdxVersion="SPDX-2.2"), doc(), [doc_field("spdxVersion")] * 2)
 
 
 class Equivalences(Same):

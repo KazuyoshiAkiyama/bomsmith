@@ -14,7 +14,9 @@ structure FieldRule where
 
 /-- `software_packageVersion`: the term of the official JSON-LD context. -/
 def shortTerm (iri : String) : String :=
-  match (iri.splitOn "/").reverse with
+  if iri == Rdf.rdfType then "type"
+  else if !iri.startsWith terms then iri
+  else match (iri.splitOn "/").reverse with
   | name :: "Core" :: _ => name
   | name :: profile :: _ => profile.toLower ++ "_" ++ name
   | _ => iri
@@ -119,7 +121,9 @@ def documentDescribesRule : FieldRule :=
           losses := if c.describesByEntry t then [] else [LossKind.relationshipSource.at s.loc member] } }
 
 def documentFields : List FieldRule :=
-  [noInfo "spdxVersion", noInfo "SPDXID",
+  [{ key := "spdxVersion", target := "(none)", losses := [LossKind.unknownValue],
+     apply := onStr fun _ s v => if v == "SPDX-2.3" || v.isEmpty then {} else LossKind.unknownValue.emit s.loc v },
+   noInfo "SPDXID",
    { key := "documentNamespace", target := "(none)", losses := [LossKind.spelling],
      apply := onStr fun _ s v => spelling s.loc (Spdx2.trimEnd v (· == '#')) v },
    { key := "dataLicense", target := "dataLicense (a LicenseExpression)",

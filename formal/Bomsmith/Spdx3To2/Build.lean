@@ -170,14 +170,14 @@ def readElements (c : Ctx) (rels : List Relationship) (licensed : Std.HashMap Te
     let lic := lookupLicensed licensed n.subject
     match c.written.get? n.subject, c.ids.get? n.subject with
     | some .package, some id =>
-      let p ← readNode packageRules c (Site.of n) n { spdxId := id, name := "" }
+      let p ← readNode packageRules c (Site.of n) n { spdxId := id, name := "" } (says := C.package)
       out := { out with packages := (← finishPackage c n p lic filesIn annots) :: out.packages }
     | some .file, some id =>
-      let f ← readNode fileRules c (Site.of n) n { spdxId := id, fileName := "" }
+      let f ← readNode fileRules c (Site.of n) n { spdxId := id, fileName := "" } (says := C.file)
       out := { out with files := (← finishFile c n f lic annots) :: out.files }
     | some .snippet, some id =>
       let file := ((n.first? P.snippetFromFile).bind c.ids.get?).getD ""
-      let s ← readNode snippetRules c (Site.of n) n { spdxId := id, snippetFromFile := file }
+      let s ← readNode snippetRules c (Site.of n) n { spdxId := id, snippetFromFile := file } (says := C.snippet)
       out := { out with snippets := (← finishSnippet c n s lic annots) :: out.snippets }
     | _, _ =>
       if isA n [C.snippet] then
@@ -197,7 +197,7 @@ def readRelationships (c : Ctx) : M (Relationships × Std.HashMap Term Licensed)
   for n in c.nodes do
     if isA n N.relationshipClasses then
       match c.relKind n with
-      | .distributionFiles | .snippetContains => discard <| readNode fieldRelationshipRules c (Site.of n) n ()
+      | .distributionFiles | .snippetContains => discard <| readNode fieldRelationshipRules c (Site.of n) n () (says := C.relationship)
       | .license concluded owner =>
         let cands ← readLicenseRelationship c n
         let l := lookupLicensed licensed owner
@@ -271,7 +271,7 @@ def buildM (c : Ctx) : M Doc := do
   let elems ← readElements c rels.canonical licensed annots
   let customs ← readCustomLicenses c
   let acc ← match c.docNode? with
-    | some d => readNode documentRules c (Site.of d) d {}
+    | some d => readNode documentRules c (Site.of d) d {} (says := C.spdxDocument)
     | none => pure {}
   let ci := acc.ci.getD {}
   for creator in ci.creators do readActor c creator.actor

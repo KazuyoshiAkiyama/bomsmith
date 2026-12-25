@@ -675,5 +675,6 @@
 			"statement": "mk064-doc-note",
 			"subject": "https://example.org/spdx/rich#SPDXRef-DOCUMENT"
 		}
-	]
+	],
+	"https://example.org/unread": "The reader skips a key beside the graph."
 }

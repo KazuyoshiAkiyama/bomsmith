@@ -120,17 +120,30 @@ inductive NoRulePolicy where
   | readElsewhere
   deriving DecidableEq
 
-/-- Apply every rule whose property the node has. Each value of a property with
+/-- The classes of `n` that its written form does not say. `says` is the class that it says; with
+`none` it is the first class of `n` in the order of `N.writtenClasses`. A `SoftwareAgent` becomes a
+`Tool`. With an IRI that is not the one of a generated `Tool`, the node comes back, or the loss
+`node-iri` names its class. -/
+def lostClasses (n : Node) (says : Option String) : List String :=
+  let becomesTool := match n.subject with
+    | .iri i => (i.splitOn "SPDXRef-Actor-Tool-").length > 1
+    | _ => true
+  let said := says <|> N.writtenClasses.find? fun t => n.types.contains t && !(t == C.softwareAgent && becomesTool)
+  (n.types.toArray.qsort (· < ·)).toList.filter fun t => some t != said
+
+/-- Apply every rule whose property the node has, and declare the classes of `lostClasses`. Each value of a property with
 no rule is `unsupported-property`, unless `unruled` is `readElsewhere`, which says that other code
 reads the whole node. -/
 def readNode {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (n : Node) (init : α)
-    (unruled : NoRulePolicy := .lost) : M α := do
+    (unruled : NoRulePolicy := .lost) (says : Option String := none) : M α := do
   visit n.subject
   let mut a := init
   for r in rules do
     let vs := n.sorted r.predicate
     unless vs.isEmpty do a ← r.apply c site n vs a
   if unruled == .lost then
+    for t in lostClasses n says do
+      addLoss .unsupportedProperty site.owner (site.path ++ "type " ++ shortTerm t) (site.top <|> some rdfType)
     for (p, o) in n.props do
       unless p == rdfType || rules.any (·.predicate == p) do propLoss c site p o
   return a
@@ -171,7 +184,7 @@ its own losses (`docs/p1/e4-contract.md` section 17). -/
 def readChild {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (p cls : String)
     (t : Term) (init : α) : M (Option α) :=
   match (c.node? t).filter (isA · [cls]) with
-  | some n => some <$> readNode rules c (site.under p t) n init
+  | some n => some <$> readNode rules c (site.under p t) n init (says := cls)
   | none => do propLoss c site p t; pure none
 
 def children (c : Ctx) (site : Site) (p cls : String) (vs : List Term) : M (List Term) := do

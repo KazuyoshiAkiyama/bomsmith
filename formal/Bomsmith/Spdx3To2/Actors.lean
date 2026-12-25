@@ -27,9 +27,9 @@ def emailOf (byKey : Std.HashMap Term Node) (n : Node) : Option String :=
   let ids := (n.sorted P.externalIdentifier).filterMap fun t => do
     let e ← byKey.get? t
     guard (isA e [C.externalIdentifier])
-    guard ((e.first? P.externalIdentifierType) == some (.iri V.ExternalIdentifierType.email.iri))
-    e.lit? P.identifier
-  (sortedStrings (ids.filter validEmail)).head?
+    guard ((e.values P.externalIdentifierType).contains (.iri V.ExternalIdentifierType.email.iri))
+    return e.lits P.identifier
+  (sortedStrings (ids.flatten.filter validEmail)).head?
 
 def actorInfo (byKey : Std.HashMap Term Node) (n : Node) : Option ActorInfo :=
   (actorKind? n).map fun kind => { kind, name := n.lit? P.name, email := emailOf byKey n }

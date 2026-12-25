@@ -116,7 +116,8 @@ def Result.lossEntries (r : Result) (inputTriples : List Triple)
     | _, none, some p => p != Spdx2To3.Terms.P.element &&
         (r.returned.contains l.subject || (outId l.subject).isSome || lostWhole.contains l.subject)
     | _, none, none => true
-  let losses := (r.losses.mergeSort fun a b => pos a ≤ pos b).map fun l =>
+  let converted := r.losses.filter (·.pattern != LossKind.unreadInput.pattern)
+  let losses := (converted.mergeSort fun a b => pos a ≤ pos b).map fun l =>
     let k := LossKind.all.find? (·.pattern == l.pattern)
     let node := l.unplaced.getD l.subject
     let original : Option String := match k with
@@ -141,6 +142,15 @@ def Result.lossEntries (r : Result) (inputTriples : List Triple)
     ({ kind := synthesizedKind, action := .synthesized, elementId := id,
        field := key, originalJson := some "null", convertedJson := written <|> some (Json.str s.value).compress,
        restorable := !synthesizedFieldsThatStay.contains key, detail := synthesizedMeaning ++ " " ++ s.reason } : LossFile.Entry)
-  losses ++ synthesized
+  let unread := r.unread.map fun (pointer, v) =>
+    ({ kind := LossKind.unreadInput.name, action := .dropped, elementId := (outId r.docSubject).getD r.docSubject.key,
+       field := pointer, originalJson := some v.compress, restorable := false,
+       detail := LossKind.unreadInput.meaning } : LossFile.Entry)
+  -- Two blank nodes with one content give the same entry, for example a hash that two maps hold.
+  let (_, distinct) := losses.foldl (init := ((∅ : Std.HashSet (List String)), ([] : List LossFile.Entry)))
+    fun (seen, out) e =>
+      let key := [e.kind, e.elementId, e.field, e.detail, e.originalJson.getD ""]
+      if seen.contains key then (seen, out) else (seen.insert key, e :: out)
+  distinct.reverse ++ unread ++ synthesized
 
 end Bomsmith.Spdx3To2

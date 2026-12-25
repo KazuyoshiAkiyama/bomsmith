@@ -364,7 +364,8 @@ class RestoreSpdx3(unittest.TestCase):
 
     def test_the_report_names_each_entry_that_is_not_applied(self):
         r = Restored("rich-report", str(RICH3), direction="spdx3")
-        self.assertEqual((r.report["applied"], len(r.report["notApplied"])), (41, 38))
+        self.assertEqual((r.report["applied"], len(r.report["notApplied"])), (43, 40))
+        self.assertIn("The entry is about a part of the file that the reader does not read.", r.reasons().values())
         self.assertEqual(sum(e["kind"] == "node-iri" for e in r.report["notApplied"]), 30)
         self.assertIn("SPDX 2.3 keeps no identifier for the node, so the restored document does not hold it.",
                       r.reasons().values())

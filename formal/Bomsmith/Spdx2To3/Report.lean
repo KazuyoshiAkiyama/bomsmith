@@ -30,8 +30,6 @@ structure Report where
   losses : List ReportLoss
   synthesized : List SynthesizedNode
 
-def pointerEscape (k : String) : String := (k.replace "~" "~0").replace "/" "~1"
-
 structure UnreadKey where
   path : String
   key : String
@@ -40,7 +38,7 @@ structure UnreadKey where
 partial def unreadKeys (path : String) (raw written : JV) : List UnreadKey :=
   match raw, written with
   | .obj rs, .obj ws => rs.flatMap fun (k, rv) =>
-    let p := path ++ "/" ++ pointerEscape k
+    let p := path ++ "/" ++ Spdx3.JsonLd.pointerEscape k
     match Obj.get? ws k with
     | some wv => unreadKeys p rv wv
     | none => match rv with | .arr [] => [] | _ => [{ path := p, key := k, value := rv }]
@@ -76,11 +74,32 @@ def tvLineKey (d : Doc) (tag v : String) : String × String :=
   | "SnippetLineRange" => (tag, (((rangeOf false "" cs).bind rangeLine).map (·.value)).getD v)
   | _ => (tag, v)
 
+/-- The numbers of the lines with text after `</text>`, which `lexStep` drops. -/
+def linesWithDroppedText (lines : List String) : List Nat :=
+  open Spdx2.TagValue in
+  let (_, _, found) := lines.foldl (init := (({} : LexSt), 1, ([] : List Nat))) fun (st, n, found) l =>
+    let next := lexStep st n l
+    let closes := next.out.length > st.out.length &&
+      (st.pending.isSome || (((splitOnce ':' l.toList).map (trimLeft ·.2)).bind (stripPrefix textOpen)).isSome)
+    let dropped := closes && ((findSub textClose l.toList).any fun (_, rest) => !(trim rest).isEmpty)
+    (next, n + 1, if dropped then n :: found else found)
+  found.reverse
+
+/-- The text of the value that starts on line `n`, up to the line with `</text>`. -/
+def valueText (lines : List String) (n : Nat) : String :=
+  open Spdx2.TagValue in
+  let rest := lines.drop (n - 1)
+  let opened := ((rest.head?.bind (splitOnce ':' ·.toList)).map (trimLeft ·.2)).bind (stripPrefix textOpen)
+  let isOpen (l : String) := (findSub textClose l.toList).isNone
+  let text := if opened.isNone then rest.take 1
+    else rest.takeWhile isOpen ++ (rest.dropWhile isOpen).take 1
+  "\n".intercalate text
+
 def tvReaderLosses (text : String) (d : Doc) (warnings : List Spdx2.TagValue.Warning) :
     List ReportLoss :=
   let text := if text.startsWith "﻿" then (text.drop 1).toString else text
   let lines := text.splitOn "\n"
-  let rawLine (n : Nat) : String := ((lines[n - 1]?).getD "").trimAscii.toString
+  let rawLine (n : Nat) : String := (valueText lines n).trimAscii.toString
   let warned := warnings.map fun (n, m) =>
     if n == 0 then { pattern := LossKind.unreadInput.pattern, loc := .input, detail := m }
     else
@@ -97,7 +116,8 @@ def tvReaderLosses (text : String) (d : Doc) (warnings : List Spdx2.TagValue.War
     let k := tvLineKey d l.tag l.value
     let c := left.getD k 0
     if c == 0 then (left, n :: dropped) else (left.insert k (c - 1), dropped)
-  warned ++ dropped.map fun n =>
+  let withText := (linesWithDroppedText lines).filter fun n => !dropped.contains n && !warnings.any (·.1 == n)
+  warned ++ (dropped ++ withText).map fun n =>
     { pattern := LossKind.unreadInput.pattern, loc := .inputLine n, detail := rawLine n }
 
 def synthesizedNodes (d : Doc) (parts : List (ReportLoc × List Triple)) : List SynthesizedNode :=

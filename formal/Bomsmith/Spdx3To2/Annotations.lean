@@ -95,10 +95,10 @@ def Ctx.licenseInfo? (c : Ctx) (n : Node) : Option (Term × List String) :=
 when SPDX 2.3 can hold it; otherwise the node is a loss. -/
 def readAnnotation (c : Ctx) (n : Node) : M AnnRead := do
   if let some (package, members) := c.licenseInfo? n then
-    readNode licenseInfoRules c (Site.of n) n ()
+    readNode licenseInfoRules c (Site.of n) n () (says := C.annotation)
     return { owner := some package, licenseInfo := members }
   let st0 ← get
-  let acc ← readNode annRules c (Site.of n) n {}
+  let acc ← readNode annRules c (Site.of n) n {} (says := C.annotation)
   let ci := acc.ci.getD {}
   let found := acc.kept.map fun x => (x, RetreatedEntry.parse x)
   let entries := found.filterMap (·.2)

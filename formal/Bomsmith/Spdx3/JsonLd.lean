@@ -143,4 +143,48 @@ def read (ctx : Context) (doc : Json) : Except String (Array Triple) := do
   let ((), st) ← (graph.forM fun o => discard (node ctx o)).run { taken := inputLabels {} doc }
   return st.triples
 
+def pointerEscape (k : String) : String := (k.replace "~" "~0").replace "/" "~1"
+
+mutual
+partial def unreadOfNode (known : String → Bool) (path : String) (isValue : Bool) (o : Json) : List (String × Json) :=
+  match o.getObj? with
+  | .error _ => []
+  | .ok kvs =>
+    let fields := kvs.toList.filter (·.2 != .arr #[])
+    let ids := fields.filter fun (k, _) => k == "spdxId" || k == "@id"
+    let readId := ids.find? (fun (k, v) => k == "spdxId" && v matches .str _) <|> ids.find? (·.2 matches .str _)
+    let onlyNames := !isValue && fields.length == ids.length
+    fields.flatMap fun (k, v) =>
+      let here := path ++ "/" ++ pointerEscape k
+      if k == "spdxId" || k == "@id" then
+        if readId.all (·.2 != v) || (onlyNames && !v.getStr?.toOption.any known) then [(here, v)] else []
+      else if k == "type" || k == "@type" then
+        match v with
+        | .str _ => []
+        | .arr a => (a.toList.zipIdx.filter (!·.1 matches Json.str _)).map fun (x, i) => (s!"{here}/{i}", x)
+        | x => [(here, x)]
+      else unreadOfValue known here v
+
+partial def unreadOfValue (known : String → Bool) (path : String) : Json → List (String × Json)
+  | .arr xs => xs.toList.zipIdx.flatMap fun (x, i) => unreadOfNode known s!"{path}/{i}" true x
+  | x => unreadOfNode known path true x
+end
+
+def contextUrl : String := "https://spdx.org/rdf/3.0.1/spdx-context.jsonld"
+
+/-- `docs/conversion-rules.md` section 11, "Limits". -/
+def unread (ctx : Context) (doc : Json) (triples : Array Triple) : List (String × Json) :=
+  let terms : Std.HashSet Term := triples.foldl (init := {}) fun s t =>
+    let s := s.insert t.subject
+    if t.object matches .literal .. then s else s.insert t.object
+  ((doc.getObj?.toOption.map (·.toList)).getD []).flatMap fun (k, v) =>
+    if k == "@graph" then
+      ((v.getArr?.toOption.getD #[]).toList.zipIdx).flatMap fun (n, i) => unreadOfNode (terms.contains <| nodeRef ctx ·) s!"/@graph/{i}" false n
+    else if k == "@context" then
+      match v with
+      | .arr a => (a.toList.zipIdx.filter (·.1 != .str contextUrl)).map fun (x, i) => (s!"/@context/{i}", x)
+      | x => if x == .str contextUrl then [] else [("/@context", x)]
+    else if v == .arr #[] then []
+    else [("/" ++ pointerEscape k, v)]
+
 end Bomsmith.Spdx3.JsonLd

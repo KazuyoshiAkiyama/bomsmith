@@ -362,3 +362,18 @@ The maintainer decided on 2026-12-25 that no loss stays undeclared, and approved
 | The loss of a blank node that no node names held the document in the loss list file (G50). | `test_a_lost_blank_node_that_no_node_names_comes_back` | `original` holds the blank node. |
 
 The names of the commands, the files, and the loss kind `element-id` changed on the same day. Section 12 of `docs/conversion-rules.md` lists them. The earlier sections use the new names.
+
+## 22. The amendment that declares the parts of a node and of the input
+
+The decision of section 21 covers every loss. A search for undeclared losses found the parts below in neither the output nor the report. The class `LostParts` of `scripts/test_convert_to_spdx2.py` tests the conversion to SPDX 2.3, and `scripts/test_loss_list.py` tests the conversion to SPDX 3.
+
+| Finding | Change |
+| --- | --- |
+| A class that the output does not say, such as `ai_AIPackage`, a second class of a node, or the `software_Sbom` that is the substitute document | `unsupported-property`, with the detail `type <class>` |
+| A second address or a second type of the `ExternalIdentifier` that gives the email of an actor | `unsupported-property` |
+| An entry of `simplelicensing_customIdToUri` that the expression does not use, or whose IRI does not end in the name of the license | `unsupported-property` |
+| The spelling of a hash value that is not in lowercase | `unsupported-property`, beside the entry in `synthesized` |
+| A part of the JSON-LD file that the reader skips | The pattern `spdx3-to-spdx2/unread-input` |
+| Text after `</text>` in a tag-value file | `unread-input` at the line |
+| A `spdxVersion` other than `SPDX-2.3` | `unknown-value` at `spdxVersion`. The value `SPDX-2.3` and the empty value stay without information. |
+| The lines after the first line of a lost `<text>` value in a tag-value file | The detail and `original` hold each line. |

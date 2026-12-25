@@ -400,7 +400,7 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
     let graph := (toSpdx3 d).graph
     let doc3 := Bomsmith.Spdx3.JsonLd.write ctx graph
     let text := Bomsmith.Spdx3.JsonLd.render Bomsmith.Spdx3.JsonLd.keyOrder doc3 ++ "\n"
-    let inputLines := (inputText.splitOn "\n").toArray
+    let inputLines := inputText.splitOn "\n"
     let written := ((doc3.getObjValD "@graph").getArr?).toOption.getD #[]
     IO.FS.writeFile outPath text
     let report := Report.build d reader
@@ -414,7 +414,7 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
       (report.lossEntries d
         (fun ts => (Bomsmith.LossFile.asWritten written
           ((Bomsmith.Spdx3.JsonLd.write ctx ts).getObjValD "@graph")).compress)
-        (fun n => inputLines[n - 1]?))
+        (fun n => some (Bomsmith.Spdx2To3.valueText inputLines n)))
     if let some f := opts.nt then IO.FS.writeFile f (Bomsmith.Rdf.NTriples.renderSorted graph)
     unless opts.verify do return lossCode
     match readBack ctx graph text with

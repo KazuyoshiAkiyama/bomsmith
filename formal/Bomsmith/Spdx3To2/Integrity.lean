@@ -24,7 +24,7 @@ def hashRules : List (PropRule HashAcc) :=
    textRule P.hashValue "checksums/checksumValue" fun a v => { a with value := some v }]
 
 /-- A hash SPDX 2.3 can write, or the loss `unsupported-property`. The value is
-written in lowercase; a value that changes is synthesized. -/
+written in lowercase; a value that changes is synthesized, and its spelling is a loss. -/
 def hashRule {α : Type} (loc : α → String → Loc) (add : α → Checksum → α) (handlesCode : Bool) :
     PropRule α :=
   { predicate := P.verifiedUsing, target := "checksums", losses := [.unsupportedProperty],
@@ -37,6 +37,7 @@ def hashRule {α : Type} (loc : α → String → Loc) (add : α → Checksum �
         | some h, some x =>
           let sum : Checksum := { algorithm := ctorName h, checksumValue := x.toLower }
           if x != x.toLower then
+            propLoss c site P.verifiedUsing v
             synthesize (loc a "checksums") sum.checksumValue "SPDX 2.3 writes the value of a checksum in lowercase."
           a := add a sum
         | _, _ => propLoss c site P.verifiedUsing v

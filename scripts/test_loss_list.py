@@ -183,6 +183,51 @@ class LossReport(unittest.TestCase):
         sums = self.at(losses, "SPDXRef-p1", "checksums")
         self.assertEqual({json.dumps(x["original"]) for x in sums}, {json.dumps(lossy()["packages"][1]["checksums"])})
 
+    def test_a_skipped_part_of_the_json_ld_file(self):
+        value = json.loads(pathlib.Path(LOSSY3).read_text())
+        value["extra key"] = {"a": [1, "b c"]}
+        entries = Run("skipped", ["--loss-list", "FILE"], value, "spdx3").json()["losses"]
+        self.assertEqual([(x["location"]["field"], x["original"], x["restorable"])
+                          for x in entries if x["kind"] == "unread-input"],
+                         [("/extra key", {"a": [1, "b c"]}, False)])
+
+    def test_another_version_is_a_loss(self):
+        def versions(name, version):
+            losses = Run(name, ["--loss-list", "FILE"], dict(lossless(), spdxVersion=version)).json()["losses"]
+            return [(x["kind"], x["original"]) for x in losses if x["location"].get("field") == "spdxVersion"]
+        self.assertEqual(versions("version-2.3", "SPDX-2.3"), [])
+        self.assertEqual(versions("version-2.2", "SPDX-2.2"), [("unknown-value", "SPDX-2.2")])
+
+    def lost_lines(self, name, *lines):
+        path = WORK / f"{name}.spdx"
+        path.write_text("\n".join(["SPDXVersion: SPDX-2.3", "DataLicense: CC0-1.0", "SPDXID: SPDXRef-DOCUMENT",
+                                   "DocumentName: t", "DocumentNamespace: https://example.org/tv", "Creator: Tool: x",
+                                   "Created: 2026-01-01T00:00:00Z", *lines, ""]))
+        losses = Run(name, ["--loss-list", "FILE"], str(path), "tv").json()["losses"]
+        return [x["original"] for x in losses if x["kind"] == "unread-input"]
+
+    def test_text_after_a_closed_text_tag_is_a_loss(self):
+        self.assertEqual(self.lost_lines("text-closed", "DocumentComment: <text>one</text>", "# a comment line"), [])
+        self.assertEqual(self.lost_lines("text-tail", "DocumentComment: <text>one</text> tail"),
+                         ["DocumentComment: <text>one</text> tail"])
+        self.assertEqual(self.lost_lines("text-tail-lines", "DocumentComment: <text>one", "two</text> tail"),
+                         ["two</text> tail"])
+
+    def test_a_lost_value_keeps_each_of_its_lines(self):
+        first = "DocumentComment: <text>one\ntwo</text>"
+        self.assertEqual(self.lost_lines("lines-repeated", first, "DocumentComment: last"), [first])
+        self.assertEqual(self.lost_lines("lines-unknown", "FooTag: <text>one\ntwo</text>"), ["FooTag: <text>one\ntwo</text>"])
+        self.assertEqual(self.lost_lines("lines-open", "DocumentComment: <text>one", "two"),
+                         ["DocumentComment: <text>one\ntwo\n"])
+
+    def test_two_equal_losses_are_one_entry(self):
+        upper = {"algorithm": "SHA1", "checksumValue": "AB" * 20}
+        d = dict(lossless(), externalDocumentRefs=[{"externalDocumentId": "DocumentRef-o", "checksum": upper,
+                                                    "spdxDocument": "https://example.org/o"}])
+        d["relationships"] = d["relationships"] + [rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-o:SPDXRef-r")]
+        entries = self.back_of("equal-losses", d).json()["losses"]
+        self.assertEqual(len([x for x in entries if x["location"]["field"] == "import"]), 1)
+
     def test_a_dropped_field_has_no_converted_value(self):
         losses = Run("dropped", ["--loss-list", "FILE"], lossy()).json()["losses"]
         [down] = self.at(losses, "SPDXRef-p2", "downloadLocation")

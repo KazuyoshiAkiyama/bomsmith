@@ -19,18 +19,19 @@ expression get from the conversion to SPDX 3 is read; any other entry is a loss.
 def customIdRule : PropRule Unit :=
   { predicate := P.customIdToUri, target := "(none: the definition of the license)",
     losses := [.unsupportedProperty],
-    apply := fun c site _ vs a => do
+    apply := fun c site n vs a => do
+      let used := (n.lits P.licenseExpression).flatMap Bomsmith.Stage1.operands
       for v in vs do
         let some _ ← readChild dictionaryEntryRules c site P.customIdToUri C.dictionaryEntry v ()
           | continue
         let single (p : String) : Option String :=
           (c.node? v).bind fun e => if (e.values p).length == 1 then e.lit? p else none
         let ok : Bool := match single P.key, single P.value with
-          | some k, some val =>
-            if "LicenseRef-".isPrefixOf k then val == c.ns ++ k
-            else match k.splitOn ":" with
+          | some k, some val => used.contains k &&
+            if "LicenseRef-".isPrefixOf k then val == c.ns ++ k else
+            match k.splitOn ":" with
               | [d, l] => "LicenseRef-".isPrefixOf l &&
-                  c.exts.any fun e => e.names.contains d && val.startsWith e.base
+                  c.exts.any fun e => e.names.contains d && val == e.base ++ l
               | _ => false
           | _, _ => false
         unless ok do propLoss c site P.customIdToUri v
@@ -80,7 +81,7 @@ def readCustomLicenses (c : Ctx) : M (List ExtractedLicensingInfo) := do
   for n in c.nodes do
     if isA n [C.customLicense] then
       if let some id := c.licenseIds.get? n.subject then
-        out := (← readNode customLicenseRules c (Site.of n) n { licenseId := id }) :: out
+        out := (← readNode customLicenseRules c (Site.of n) n { licenseId := id } (says := C.customLicense)) :: out
   return sortOn (·.licenseId) out
 
 end Bomsmith.Spdx3To2

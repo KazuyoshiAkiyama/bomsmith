@@ -14,8 +14,8 @@ structure NoInfoRule where
 
 def noInfoRules : List NoInfoRule :=
   [⟨.document, "SPDXID", "always", "It is the local part of the document IRI.", fun _ => true⟩,
-   ⟨.document, "spdxVersion", "always",
-    "The output is SPDX 3.0.1 and says so in specVersion.", fun _ => true⟩,
+   ⟨.document, "spdxVersion", "the value is SPDX-2.3 or empty",
+    "The output is SPDX 3.0.1 and says so in specVersion. An empty value names no version.", fun v => match v with | .str s => s == "SPDX-2.3" || s.isEmpty | _ => false⟩,
    ⟨.document, "documentNamespace", "always",
     "It is the prefix of every IRI of the document.", fun _ => true⟩,
    ⟨.document, "creationInfo/creators", "the value is the empty array",

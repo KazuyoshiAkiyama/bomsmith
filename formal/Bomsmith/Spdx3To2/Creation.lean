@@ -10,9 +10,20 @@ namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Rdf Bomsmith.Model Bomsmith.Spdx2To3.Terms
 
-def actorIdentifierRules : List (PropRule Unit) :=
-  [readElsewhere P.externalIdentifierType "(the type of the address)",
-   readElsewhere P.identifier "(the address in the string)"]
+def onlyValueRule (p target : String) (isSaid : Node → Term → Bool) : PropRule Unit :=
+  { predicate := p, target, losses := [.unsupportedProperty],
+    apply := fun c site n vs a => do
+      for v in vs do unless isSaid n v do propLoss c site p v
+      return a }
+
+/-- `address` is the address that the string of the actor holds. With `none`, `actorRules` declares the
+whole identifier, which names its first values. -/
+def actorIdentifierRules (address : Option String) : List (PropRule Unit) :=
+  [onlyValueRule P.externalIdentifierType "(the type of the address)"
+     fun n v => if address.isNone then n.first? P.externalIdentifierType == some v
+        else v == .iri V.ExternalIdentifierType.email.iri,
+   onlyValueRule P.identifier "(the address in the string)" fun n v =>
+     if address.isNone then n.first? P.identifier == some v else some v.text == address]
 
 /-- An actor that a written string holds is read: its name and address are in
 the string. A `Tool` or a `SoftwareAgent` has no address in its string, unless the string is
@@ -24,12 +35,13 @@ def actorRules (emailKept : Bool) : List (PropRule Unit) :=
      apply := fun c site n vs a => do
        let address := if emailKept then (c.actors.get? n.subject).bind (·.email) else none
        for v in vs do
-         let some _ ← readChild actorIdentifierRules c site P.externalIdentifier C.externalIdentifier v ()
+         let holds (a : String) : Bool := (c.node? v).any fun e =>
+           (e.values P.externalIdentifierType).contains (.iri V.ExternalIdentifierType.email.iri) &&
+             (e.values P.identifier).any (·.text == a)
+         let said := address.filter holds
+         let some _ ← readChild (actorIdentifierRules said) c site P.externalIdentifier C.externalIdentifier v ()
            | continue
-         let ok : Bool := (c.node? v).any fun e =>
-           e.first? P.externalIdentifierType == some (.iri V.ExternalIdentifierType.email.iri) &&
-             e.text? P.identifier == address && address.isSome
-         unless ok do propLoss c site P.externalIdentifier v
+         if said.isNone then propLoss c site P.externalIdentifier v
        return a },
    creationRule]
 

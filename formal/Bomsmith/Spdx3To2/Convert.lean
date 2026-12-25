@@ -16,6 +16,9 @@ structure Result where
   nodes : Nodes := { nodes := [] }
   /-- The subjects of `toSpdx3 doc`. -/
   returned : Std.HashSet Term := {}
+  docSubject : Term := .iri ""
+  /-- `Spdx3.JsonLd.unread` of the input. -/
+  unread : List (String × Lean.Json) := []
 
 def ValidityChange.loss (subject : Term) : ValidityChange → Option Spdx2.Loss
   | .dropped loc detail =>
@@ -142,13 +145,17 @@ def convert (m : Nodes) : Result :=
   let again := (toSpdx3 doc).graph
   let losses := losses ++ externalIdLosses m again b.docSubject losses
   let returned := Std.HashSet.ofList (again.map (·.subject))
-  { doc, returned,
+  { doc, returned, docSubject := b.docSubject,
     losses := losses ++ nodeIriLosses m returned losses,
     synthesized := b.synthesized ++ rs.filterMap ValidityChange.synthesized,
     nodes := m }
 
 def convertGraph (g : Rdf.Graph) : Option Result :=
   (Rdf.decode (Rdf.canon g)).map convert
+
+def Result.withUnread (r : Result) (parts : List (String × Lean.Json)) : Result :=
+  { r with unread := parts, losses := r.losses ++ parts.map fun (pointer, v) =>
+      LossKind.unreadInput.at r.docSubject (pointer ++ " " ++ v.compress) }
 
 end Bomsmith.Spdx3To2
 

@@ -370,7 +370,153 @@ class FileWithNoChecksum(Case):
     def test_a_node_that_is_also_a_package_is_a_package(self):
         o = self.convert_file("file-and-package", type=["software_File", "software_Package"])
         self.assertEqual([p["SPDXID"] for p in o.doc()["packages"]], ["SPDXRef-d", "SPDXRef-p1"])
-        self.assertEqual(o.losses_other_than_iris(), [])
+        self.assertEqual(o.losses_other_than_iris(),
+                         [("unsupported-property", NS + "SPDXRef-d", "type software_File")])
+
+
+class LostParts(Case):
+    """Section 22 of `docs/p1/e4-contract.md`."""
+
+    def input(self, *nodes, creator=NS + "me", package=None, doc_type="SpdxDocument"):
+        doc = dict(document(NS, NS + "SPDXRef-p"), type=doc_type)
+        return graph(creation("_:ci", creator), element("Person", NS + "me", name="me"), doc,
+                     element("software_Package", NS + "SPDXRef-p", name="p", **(package or {})), *nodes)
+
+    def losses_of(self, name, value):
+        o = convert(name, value)
+        self.assertEqual(o.code, 0, o.stderr)
+        return o.losses_other_than_iris()
+
+    def test_the_control_loses_nothing(self):
+        self.assertEqual(self.losses_of("parts-control", self.input()), [])
+
+    def test_a_class_that_the_output_does_not_say(self):
+        ai = self.input()
+        ai["@graph"][3]["type"] = "ai_AIPackage"
+        self.assertEqual(self.losses_of("class-ai", ai),
+                         [("unsupported-property", NS + "SPDXRef-p", "type ai_AIPackage")])
+        self.assertEqual(self.losses_of("class-sbom", self.input(doc_type="software_Sbom")),
+                         [("unsupported-property", NS + "SPDXRef-DOCUMENT", "type software_Sbom")])
+
+    def relationship(self, **fields):
+        return dict({"type": "LifecycleScopedRelationship", "creationInfo": "_:ci", "from": NS + "SPDXRef-p",
+                     "relationshipType": "dependsOn", "scope": "build", "to": [NS + "SPDXRef-DOCUMENT"]}, **fields)
+
+    def test_the_class_of_a_scoped_relationship(self):
+        lost = ("unsupported-property", NS + "SPDXRef-DOCUMENT", "type LifecycleScopedRelationship")
+        no_scope = self.relationship()
+        del no_scope["scope"]
+        for name, node, count in (("said", self.relationship(), 0), ("no-scope", no_scope, 1),
+                                  ("scope-not-written", self.relationship(relationshipType="contains"), 1)):
+            with self.subTest(name):
+                self.assertEqual(self.losses_of("scoped-" + name, self.input(node)).count(lost), count)
+        whole = self.relationship(spdxId=NS + "r", relationshipType="trainedOn")
+        self.assertEqual([l[0] for l in self.losses_of("scoped-lost", self.input(whole))], ["relationship-type"])
+
+    def test_a_software_agent_becomes_a_tool(self):
+        agent = {"type": "SoftwareAgent", "@id": "_:agent", "creationInfo": "_:ci", "name": "bot"}
+        self.assertEqual([l for l in self.losses_of("agent", self.input(agent, creator="_:agent")) if l[1] != NS + "me"],
+                         [("unsupported-property", NS + "SPDXRef-DOCUMENT", "creationInfo/createdBy/type SoftwareAgent")])
+
+    def test_a_software_agent_with_the_iri_of_a_generated_tool(self):
+        # `docs/conversion-rules.md` section 1 gives the IRI of an actor.
+        iri = NS + "SPDXRef-Actor-Tool-" + hash16("bot", "")[:8]
+        for kind, lost in (("Tool", 0), ("SoftwareAgent", 1)):
+            with self.subTest(kind):
+                value = self.input(element(kind, iri, name="bot"))
+                value["@graph"][0]["createdUsing"] = [iri]
+                self.assertEqual([l[2] for l in self.losses_of("agent-iri-" + kind, value)].count("type SoftwareAgent"), lost)
+
+    def test_a_node_that_is_the_document_and_a_package(self):
+        value = self.input()
+        value["@graph"][2]["type"] = ["SpdxDocument", "software_Package"]
+        self.assertEqual({l for l in self.losses_of("two-elements", value) if l[2].startswith("type ")},
+                         {("unsupported-property", NS + "SPDXRef-DOCUMENT", "type " + kind)
+                          for kind in ("SpdxDocument", "software_Package")})
+
+    def test_the_class_that_is_written_is_not_the_lost_one(self):
+        for name, types, lost in (("package", ["software_File", "ai_AIPackage"], ["type ai_AIPackage", "type software_File"]),
+                                  ("file", ["software_File", "software_Package"], ["type software_File"])):
+            with self.subTest(name):
+                value = self.input()
+                value["@graph"][3]["type"] = types
+                self.assertEqual([l[2] for l in self.losses_of("written-" + name, value)], lost)
+        value = self.input(self.relationship(type=["Relationship", "Person"], scope=[]))
+        self.assertIn("type Person", [l[2] for l in self.losses_of("written-relationship", value)])
+
+    def test_a_class_with_the_ending_of_an_spdx_class(self):
+        value = self.input()
+        value["@graph"][3]["type"] = ["software_Package", "https://x.example/terms/Core/Agent"]
+        self.assertEqual([l[2] for l in self.losses_of("foreign-class", value)],
+                         ["type https://x.example/terms/Core/Agent"])
+
+    def person(self, **identifier):
+        return element("Person", NS + "s", name="s", externalIdentifier=[
+            dict({"type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": "a@e.org"}, **identifier)])
+
+    def test_a_second_address_or_type_of_one_identifier(self):
+        for name, change, lost in (
+                ("one", {}, []),
+                ("address", {"identifier": ["a@e.org", "t@e.org"]}, ["externalIdentifier/identifier t@e.org"]),
+                ("type", {"externalIdentifierType": ["email", "other"]},
+                 ["externalIdentifier/externalIdentifierType https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/other"])):
+            with self.subTest(name):
+                value = self.input(self.person(**change), package={"suppliedBy": NS + "s"})
+                self.assertEqual([l[2] for l in self.losses_of("address-" + name, value)], lost)
+
+    def test_a_custom_id_that_the_expression_does_not_use(self):
+        def value(used):
+            return self.input(
+                element("simplelicensing_LicenseExpression", NS + "e", simplelicensing_licenseExpression=used,
+                        simplelicensing_customIdToUri=[{"type": "DictionaryEntry", "key": "LicenseRef-z",
+                                                        "value": NS + "LicenseRef-z"}]),
+                element("Relationship", NS + "r", **{"from": NS + "SPDXRef-p", "to": [NS + "e"],
+                                                     "relationshipType": "hasConcludedLicense"}))
+        self.assertEqual(self.losses_of("custom-used", value("LicenseRef-z")), [])
+        other = value("DocumentRef-o:LicenseRef-q")
+        other["@graph"][2]["namespaceMap"] = [{"type": "NamespaceMap", "prefix": "DocumentRef-o", "namespace": "https://e.org/o#"}]
+        entry = other["@graph"][4]["simplelicensing_customIdToUri"][0]
+        for iri, count in (("https://e.org/o#LicenseRef-q", 0), ("https://e.org/o#other", 1)):
+            entry.update(key="DocumentRef-o:LicenseRef-q", value=iri)
+            details = [l[2] for l in self.losses_of("custom-external", other)]
+            self.assertEqual(len([d for d in details if "customIdToUri" in d]), count)
+        self.assertEqual([l[2] for l in self.losses_of("custom-unused", value("MIT"))],
+                         [f"simplelicensing_customIdToUri LicenseRef-z {NS}LicenseRef-z"])
+
+    def test_the_spelling_of_a_hash(self):
+        def package(v):
+            return {"verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": v}]}
+        self.assertEqual(self.losses_of("hash-lower", self.input(package=package("ab" * 20))), [])
+        self.assertEqual([l[2] for l in self.losses_of("hash-upper", self.input(package=package("AB" * 20)))],
+                         ["verifiedUsing sha1:" + "AB" * 20])
+
+    def test_a_part_that_the_reader_skips(self):
+        def changed(change):
+            value = self.input()
+            change(value)
+            return value
+        for name, change, lost in (
+                ("top", lambda v: v.update(comment="zz"), '/comment "zz"'),
+                ("context", lambda v: v.update({"@context": [v["@context"], {"zz": "urn:zz"}]}), '/@context/1 {"zz":"urn:zz"}'),
+                ("other-context", lambda v: v.update({"@context": "urn:zz"}), '/@context "urn:zz"'),
+                ("two-ids", lambda v: v["@graph"][3].update({"@id": "urn:zz"}), '/@graph/3/@id "urn:zz"'),
+                ("only-id-and-empty", lambda v: v["@graph"].append({"spdxId": "urn:zz", "name": []}), '/@graph/4/spdxId "urn:zz"'),
+                ("only-id", lambda v: v["@graph"].append({"spdxId": "urn:zz"}), '/@graph/4/spdxId "urn:zz"'),
+                ("type", lambda v: v["@graph"][3].update(type=["software_Package", {"@id": "zz"}]),
+                 '/@graph/3/type/1 {"@id":"zz"}')):
+            with self.subTest(name):
+                self.assertEqual(self.losses_of("reader-" + name, changed(change)),
+                                 [("unread-input", NS + "SPDXRef-DOCUMENT", lost)])
+
+
+    def test_a_node_that_has_only_an_identifier(self):
+        for name, iri, comment, lost in (("known", NS + "SPDXRef-p", "x", 0), ("unknown", "urn:zz", "x", 1),
+                                         ("literal", "urn:zz", "urn:zz", 1)):
+            with self.subTest(name):
+                value = self.input({"spdxId": iri}, package={"comment": comment})
+                self.assertEqual(len(self.losses_of("only-id-" + name, value)), lost)
+        value = self.input({"spdxId": "NoneElement"}, self.relationship(type="Relationship", scope=[], to=["NoneElement"]))
+        self.assertNotIn("unread-input", [l[0] for l in self.losses_of("only-id-term", value)])
 
 
 class LicenseListVersion(Case):
@@ -431,6 +577,14 @@ class DistributionFile(Case):
         self.assertEqual([f["fileName"] for f in doc.get("files", [])], ["p.tgz"])
         self.assertEqual(doc["files"][0]["checksums"], [{"algorithm": "SHA256", "checksumValue": "a" * 64}])
         self.assertIn(("unsupported-property", file_iri, loss_detail), o.losses_other_than_iris())
+
+    def test_the_spelling_of_the_hash_of_a_file_that_becomes_a_field(self):
+        for name, value, lost in (("lower", "a" * 64, 0), ("upper", "A" * 64, 1)):
+            with self.subTest(name):
+                graph, file_iri = distributed_package({"type": "Hash", "algorithm": "sha256", "hashValue": value})
+                o = convert("dist-" + name, graph)
+                self.assertEqual(o.doc()["packages"][0]["packageFileName"], "p.tgz")
+                self.assertEqual(o.losses().count(("unsupported-property", file_iri, "verifiedUsing sha256:" + value)), lost)
 
     def test_two_values(self):
         self.check_kept_as_file("dist-two-values",
@@ -504,7 +658,8 @@ class OtherDocumentChecksum(Case):
                          [{"externalDocumentId": "DocumentRef-other", "spdxDocument": self.OTHER.rstrip("#"),
                            "checksum": {"algorithm": "SHA1", "checksumValue": "ab" * 20}}])
         self.assertEqual(self.synthesized_refs(o), ["ab" * 20])
-        self.assertEqual(o.losses_other_than_iris(), [])
+        self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", NS + "SPDXRef-DOCUMENT",
+                                                       "import/verifiedUsing sha1:" + "AB" * 20)])
 
     def test_lowercase_value(self):
         o = convert("ext-lower", self.referring("ab" * 20))

@@ -1,6 +1,14 @@
 {
   "losses": [
     {
+      "pattern": "spdx2-to-spdx3/unknown-value",
+      "location": {
+        "kind": "document",
+        "field": "spdxVersion"
+      },
+      "detail": "SPDX-2.2"
+    },
+    {
       "pattern": "spdx2-to-spdx3/spelling",
       "location": {
         "kind": "package",

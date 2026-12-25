@@ -39,7 +39,7 @@ def toSpdx2Registries : List Registry :=
    ⟨"Annotation", annRules.map PropRule.info⟩,
    ⟨"Annotation (license information of a package)", licenseInfoRules.map PropRule.info⟩,
    ⟨"Person, Organization, Tool, SoftwareAgent", (actorRules true).map PropRule.info⟩,
-   ⟨"ExternalIdentifier (of an actor)", actorIdentifierRules.map PropRule.info⟩,
+   ⟨"ExternalIdentifier (of an actor)", (actorIdentifierRules none).map PropRule.info⟩,
    ⟨"simplelicensing_LicenseExpression", expressionRules.map PropRule.info⟩,
    ⟨"DictionaryEntry", dictionaryEntryRules.map PropRule.info⟩,
    ⟨"expandedlicensing_ConjunctiveLicenseSet, expandedlicensing_DisjunctiveLicenseSet",

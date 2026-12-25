@@ -141,7 +141,7 @@ def write (ctx : Context) (g : Graph) : Json :=
       if e.inline.contains b then none
       else some (Json.mkObj (("@id", Json.str ("_:" ++ b)) :: nodeFields e fuel s))
     | .literal .. => none
-  Json.mkObj [("@context", Json.str "https://spdx.org/rdf/3.0.1/spdx-context.jsonld"),
+  Json.mkObj [("@context", Json.str contextUrl),
               ("@graph", Json.arr nodes.toArray)]
 
 def keyOrder : List String := ["@context", "type", "spdxId", "@id"]
