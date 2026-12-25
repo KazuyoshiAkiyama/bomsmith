@@ -30,7 +30,13 @@ def lossy():
 SCHEMA = ROOT / "schema" / "loss-report.schema.json"
 
 
+KEYWORDS = {"$schema", "title", "description", "type", "const", "enum", "pattern", "minimum", "required",
+            "properties", "additionalProperties", "items", "not", "allOf", "if", "then"}
+
+
 def subset_violations(value, schema, path="$"):
+    if set(schema) - KEYWORDS:
+        raise ValueError(f"{path}: no check for {sorted(set(schema) - KEYWORDS)}")
     out = []
     types = {"object": dict, "array": list, "string": str, "boolean": bool, "integer": int}
     if "type" in schema and not (isinstance(value, types[schema["type"]]) and
@@ -192,11 +198,14 @@ class LossReport(unittest.TestCase):
     def test_a_tag_value_line_keeps_the_text_of_the_line(self):
         source = ROOT / "tests" / "convert" / "lossy.spdx"
         lines = source.read_text().split("\n")
-        losses = Run("tv-lines", ["--loss-report", "FILE"], str(source), direction="tv").json()["losses"]
+        data = Run("tv-lines", ["--loss-report", "FILE"], str(source), direction="tv").json()
+        self.assertEqual(data["from"], {"format": "SPDX", "version": "2.3", "serialization": "tag-value"})
+        losses = data["losses"]
         at_lines = [x for x in losses if x["location"]["field"].startswith("line ")]
         self.assertTrue(at_lines)
         for x in at_lines:
             self.assertEqual(x["original"], lines[int(x["location"]["field"].split()[1]) - 1])
+            self.assertFalse(x["restorable"])
         self.assertTrue(all("original" in x for x in losses))
 
     def test_losses_follow_the_input_and_sort_by_kind_at_one_location(self):
@@ -223,8 +232,8 @@ class LossReport(unittest.TestCase):
     def test_without_the_option_and_no_loss_stderr_is_empty(self):
         self.assertEqual(Run("plain-none", [], lossless()).stderr, "")
 
-    def test_fail_on_loss_exits_non_zero_only_with_a_loss(self):
-        self.assertNotEqual(Run("fail", ["--fail-on-loss"], lossy()).code, 0)
+    def test_fail_on_loss_exits_3_only_with_a_loss(self):
+        self.assertEqual(Run("fail", ["--fail-on-loss"], lossy()).code, 3)
         self.assertEqual(Run("fail-none", ["--fail-on-loss", "--loss-report", "FILE"], lossless()).code, 0)
 
     def test_back_direction_appends_the_reason_and_keeps_the_value_as_original(self):
@@ -246,7 +255,7 @@ class LossReport(unittest.TestCase):
             loc = x["location"]
             owner = out if loc["elementId"] == out["SPDXID"] else next(p for p in out["packages"] if p["SPDXID"] == loc["elementId"])
             self.assertEqual((x["kind"], x["original"], x["converted"]), ("synthesized", None, owner[loc["field"]]))
-        self.assertEqual(data["summary"]["total"], 0)
+        self.assertEqual(data["summary"], {"total": 0, "byKind": {"synthesized": len(defaulted)}})
         self.assertEqual((r.code, r.stderr), (0, ""))
 
     def input_nodes(self):
@@ -260,8 +269,7 @@ class LossReport(unittest.TestCase):
         for x in props:
             owner = next(n for n in x["original"] if x["location"]["field"] in n)
             value = owner[x["location"]["field"]]
-            if isinstance(value, str):
-                self.assertEqual(value, nodes[owner["spdxId"]][x["location"]["field"]])
+            self.assertEqual(value, nodes[owner["spdxId"]][x["location"]["field"]])
             self.assertTrue(x["restorable"])
 
     def test_back_dropped_element_keeps_the_whole_node(self):
@@ -271,7 +279,11 @@ class LossReport(unittest.TestCase):
         self.assertTrue(dropped)
         for x in dropped:
             node = next(n for n in x["original"] if n.get("spdxId") == x["location"]["elementId"])
-            self.assertEqual(set(node), set(nodes[x["location"]["elementId"]]))
+            expected = dict(nodes[x["location"]["elementId"]])
+            info = nodes.get(expected["creationInfo"]) if isinstance(expected.get("creationInfo"), str) else None
+            if info:
+                expected["creationInfo"] = {k: v for k, v in info.items() if k != "@id"}
+            self.assertEqual(node, expected)
 
     def test_back_direction_follows_the_nodes_of_the_input(self):
         graph = json.loads(pathlib.Path(LOSSY3).read_text())["@graph"]

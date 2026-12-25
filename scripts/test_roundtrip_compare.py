@@ -305,6 +305,7 @@ class Equivalences(Same):
         without = doc(files=files, snippets=[snippet])
         for name, r in [("comment", rel("SPDXRef-f1", "CONTAINS", "SPDXRef-s1", comment="c")),
                         ("other file", rel("SPDXRef-f2", "CONTAINS", "SPDXRef-s1")),
+                        ("other target", rel("SPDXRef-f1", "CONTAINS", "SPDXRef-f2")),
                         ("other type", rel("SPDXRef-f1", "DEPENDS_ON", "SPDXRef-s1"))]:
             with self.subTest(name):
                 self.assertEqual(compare(doc(files=files, snippets=[snippet], relationships=[r]), without).code, 1)
