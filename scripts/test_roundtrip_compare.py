@@ -1842,9 +1842,52 @@ class LicenseInfoFromFiles(unittest.TestCase):
         self.assertNotIn("annotations", p)
         self.assertNotIn("filesAnalyzed", p)
 
-    def test_a_member_that_holds_the_separator_is_a_declared_loss(self):
-        statements, lost, _ = self.convert("license-info-comma", {"licenseInfoFromFiles": ["MIT, BSD", "Zlib"]})
-        self.assertEqual((statements, lost), (["SPDX 2.X LicenseInfoInFiles: MIT, BSD, Zlib"], ["MIT, BSD, Zlib"]))
+    def test_a_list_that_would_not_come_back_is_a_declared_loss_only(self):
+        ref = {"externalDocumentId": "DocumentRef-a", "spdxDocument": "https://a.example/doc",
+               "checksum": {"algorithm": "SHA1", "checksumValue": "a" * 40}}
+        for i, members in enumerate([["MIT, BSD", "Zlib"], ["", "MIT"], [""], ["MIT, "],
+                                     ["DocumentRef-q:LicenseRef-1", "MIT"], ["(MIT OR DocumentRef-q:LicenseRef-1)"]]):
+            with self.subTest(members):
+                name = f"license-info-lost-{i}"
+                statements, lost, back = self.convert(name, {"licenseInfoFromFiles": members},
+                                                      externalDocumentRefs=[ref])
+                self.assertEqual((statements, lost), ([], [", ".join(members)]))
+                self.assertFalse({"licenseInfoFromFiles", "annotations"} & back["packages"][0].keys())
+                d = doc(packages=[pkg(licenseInfoFromFiles=members)], externalDocumentRefs=[ref])
+                self.assertEqual(compare_r8(d, name).summary, "undeclared=0")
+
+    def test_a_reference_to_a_listed_document_comes_back(self):
+        ref = {"externalDocumentId": "DocumentRef-a", "spdxDocument": "https://a.example/doc",
+               "checksum": {"algorithm": "SHA1", "checksumValue": "a" * 40}}
+        members = ["(MIT OR DocumentRef-a:LicenseRef-1)"]
+        _, lost, back = self.convert("license-info-listed", {"licenseInfoFromFiles": members}, externalDocumentRefs=[ref])
+        self.assertEqual((lost, back["packages"][0]["licenseInfoFromFiles"]), ([], members))
+
+    def test_two_packages_with_one_list_both_keep_it(self):
+        d = doc(packages=[pkg(licenseInfoFromFiles=["MIT"]), pkg("SPDXRef-p2", licenseInfoFromFiles=["MIT"])])
+        _, e, _, _ = real_reports(d, "license-info-two")
+        self.assertEqual([p.get("licenseInfoFromFiles") for p in json.loads(pathlib.Path(e).read_text())["packages"]],
+                         [["MIT"], ["MIT"]])
+
+    def test_an_annotation_of_another_type_or_subject_stays_an_annotation(self):
+        text = "SPDX 2.X LicenseInfoInFiles: MIT"
+        def review(graph, note):
+            note["annotationType"] = "review"
+        (p,), _ = self.edited("license-info-review", review)
+        self.assertEqual((p.get("licenseInfoFromFiles"), [a["comment"] for a in p["annotations"]]), (None, [text]))
+
+        def on_document(graph, note):
+            note["subject"] = NS + "#SPDXRef-DOCUMENT"
+        (p,), report = self.edited("license-info-document", on_document)
+        self.assertNotIn("licenseInfoFromFiles", p)
+        e = json.loads((WORK / "license-info-document.e.spdx.json").read_text())
+        self.assertEqual([a["comment"] for a in e["annotations"]], [text])
+
+    def test_two_annotations_of_one_package_give_one_list(self):
+        def change(graph, note):
+            graph.append({**note, "spdxId": note["spdxId"] + "-2", "statement": "SPDX 2.X LicenseInfoInFiles: Zlib"})
+        (p,), _ = self.edited("license-info-several", change)
+        self.assertEqual(sorted(p["licenseInfoFromFiles"]), ["MIT", "Zlib"])
 
     def test_an_annotation_of_the_input_with_the_same_text_stays_an_annotation(self):
         own = {"annotator": "Tool: t-1", "annotationDate": "2026-01-01T00:00:00Z", "annotationType": "OTHER",

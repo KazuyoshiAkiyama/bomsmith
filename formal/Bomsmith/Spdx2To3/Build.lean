@@ -446,26 +446,33 @@ def licenseInfoPrefix : String := "SPDX 2.X LicenseInfoInFiles: "
 (B35 of `docs/open-questions.md`). -/
 def licenseInfoStatement (members : List String) : String := licenseInfoPrefix ++ ", ".intercalate members
 
-def parseLicenseInfo (statement : String) : Option (List String) :=
-  ((statement.dropPrefix? licenseInfoPrefix).map (·.toString.splitOn ", ")).filter (!·.contains "")
+/-- The members that a statement lists, when SPDX 2.3 can hold them: none is empty, and each
+`DocumentRef-` name is one of `docRefs`. `Spdx3To2.sealDoc` drops a package with any other name. -/
+def readLicenseInfo (docRefs : List String) (statement : String) : Option (List String) :=
+  ((statement.dropPrefix? licenseInfoPrefix).map (·.toString.splitOn ", ")).filter fun members =>
+    !members.contains "" && members.all fun e => (operands e).all fun o =>
+      !"DocumentRef-".isPrefixOf o || docRefs.any fun name => (name ++ ":").isPrefixOf o
+
+def Ctx.docRefNames (c : Ctx) : List String :=
+  (c.doc.externalDocumentRefs.filter (·.spdxDocument != "")).map (·.externalDocumentId)
 
 /-- The annotation has the creation information of the document, which an annotation of the
 input never has, so the conversion back tells the two apart. -/
 def licenseInfo (c : Ctx) (loc : Loc) (package : String) (members : List String) : Emit :=
   let statement := licenseInfoStatement members
-  let a := annotationIri c [package, statement]
-  let node : Term := .iri a
-  { triples := element c a C.annotation ++
-      [link node P.subject package, link node P.annotationType V.AnnotationType.other.iri,
-       lit node P.statement statement],
-    losses := if parseLicenseInfo statement == some members then []
-      else [LossKind.licenseInfoFromFiles.at loc (", ".intercalate members)] }
+  if readLicenseInfo c.docRefNames statement == some members then
+    let a := annotationIri c [package, statement]
+    let node : Term := .iri a
+    { triples := element c a C.annotation ++
+        [link node P.subject package, link node P.annotationType V.AnnotationType.other.iri,
+         lit node P.statement statement] }
+  else LossKind.licenseInfoFromFiles.emit loc (", ".intercalate members)
 
 theorem licenseInfo_exact {c : Ctx} {loc : Loc} {package : String} {members : List String}
     (h : (licenseInfo c loc package members).losses = []) :
-    parseLicenseInfo (licenseInfoStatement members) = some members := by
+    readLicenseInfo c.docRefNames (licenseInfoStatement members) = some members := by
   simp only [licenseInfo] at h
-  split at h <;> simp_all
+  split at h <;> simp_all [LossKind.emit]
 
 def externalRefs (loc : Loc) (p : String) (refs : List ExternalRef) : Emit :=
   let owner : Term := .iri p

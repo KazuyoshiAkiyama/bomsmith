@@ -81,17 +81,14 @@ def licenseInfoRules : List (PropRule Unit) :=
   [consumed P.subject "(the package)", consumed P.annotationType "(none: other)",
    consumed P.statement "licenseInfoFromFiles", creationRule]
 
-/-- The package and the members when the node is the annotation that `Spdx2To3.licenseInfo` writes.
-`sealDoc` drops a package with a reference to an unknown document, so such a text stays an annotation. -/
+/-- The package and the members when the node is the annotation that `Spdx2To3.licenseInfo` writes. -/
 def Ctx.licenseInfo? (c : Ctx) (n : Node) : Option (Term × List String) :=
   match n.sorted P.subject, n.sorted P.annotationType, n.sorted P.statement, n.sorted P.creationInfo with
   | [package], [type], [statement], [creation] => do
     guard (c.written.get? package == some .package && type.text == V.AnnotationType.other.iri &&
       some creation == c.creation?)
-    let members ← statement.lit? >>= Spdx2To3.parseLicenseInfo
-    guard (members.all fun e => (operands e).all fun o => !"DocumentRef-".isPrefixOf o ||
-      c.exts.any fun x => x.base != "" && x.names.any fun name => (name ++ ":").isPrefixOf o)
-    return (package, members)
+    let docRefs := (c.exts.filter (·.base != "")).flatMap (·.names)
+    return (package, ← statement.lit? >>= Spdx2To3.readLicenseInfo docRefs)
   | _, _, _, _ => none
 
 /-- The kept entries when the annotation still says what they say; otherwise the annotation and its owner

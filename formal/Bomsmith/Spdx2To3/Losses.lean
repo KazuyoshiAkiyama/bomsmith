@@ -48,7 +48,7 @@ def LossKind.name : LossKind → String
 def LossKind.meaning : LossKind → String
   | .noAssertion => "A NONE or NOASSERTION keyword has no SPDX 3 property to sit in, so it is dropped."
   | .filesAnalyzed => "SPDX 3 has no property for filesAnalyzed, so the value false is dropped."
-  | .licenseInfoFromFiles => "A member of licenseInfoFromFiles is empty or holds the separator of the list, so the annotation that holds the list does not show its members."
+  | .licenseInfoFromFiles => "A member of licenseInfoFromFiles is empty, holds the separator of the list, or names a DocumentRef- that the document does not list, so the list would not come back from its annotation and is dropped."
   | .licenseComments => "SPDX 3 has no property for licenseComments, so the text is dropped."
   | .externalRefType => "The external reference type is outside the mapping table, so it is written as a plain external reference of type other, or it is in the table under another category, so it is written by its type and only the category is dropped."
   | .fileContentType => "A file has more than one content type and SPDX 3 keeps only the first."

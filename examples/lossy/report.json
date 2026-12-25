@@ -536,19 +536,6 @@
       ]
     },
     {
-      "node": "https://example.org/spdx/lossy#SPDXRef-Annotation-97e218f90f5946f3",
-      "type": [
-        "Annotation"
-      ],
-      "from": [
-        {
-          "kind": "package",
-          "id": "SPDXRef-P1",
-          "field": "licenseInfoFromFiles"
-        }
-      ]
-    },
-    {
       "node": "https://example.org/spdx/lossy#SPDXRef-Annotation-b4e9abc623003246",
       "type": [
         "Annotation"

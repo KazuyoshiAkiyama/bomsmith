@@ -69,7 +69,7 @@ C9 covers each of these at least once.
 | --- | --- | --- |
 | `spdx2-to-spdx3/no-assertion` | 3 | `downloadLocation` or `homepage` is `NONE` or `NOASSERTION`. |
 | `spdx2-to-spdx3/files-analyzed` | 3 | `filesAnalyzed` is `false`. |
-| `spdx2-to-spdx3/license-info-from-files` | 3 | A member of `licenseInfoFromFiles` is empty or holds `, `. |
+| `spdx2-to-spdx3/license-info-from-files` | 3 | A member of `licenseInfoFromFiles` is empty, holds `, `, or has a `DocumentRef-` name with no entry in `externalDocumentRefs`. |
 | `spdx2-to-spdx3/license-comments` | 3 | `licenseComments` is present. |
 | `spdx2-to-spdx3/external-ref-type` | 4 | An external reference has a type outside the table. |
 | `spdx2-to-spdx3/file-content-type` | 5 | A file has more than one content type. |

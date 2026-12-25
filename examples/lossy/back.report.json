@@ -94,6 +94,15 @@
     {
       "location": {
         "kind": "package",
+        "id": "SPDXRef-P1",
+        "field": "filesAnalyzed"
+      },
+      "value": "false",
+      "reason": "The package has no verification code and contains no file written here."
+    },
+    {
+      "location": {
+        "kind": "package",
         "id": "SPDXRef-P2",
         "field": "filesAnalyzed"
       },

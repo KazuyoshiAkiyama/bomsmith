@@ -15,14 +15,6 @@
     },
     {
       "type": "Annotation",
-      "spdxId": "https://example.org/spdx/lossy#SPDXRef-Annotation-97e218f90f5946f3",
-      "annotationType": "other",
-      "creationInfo": "_:creationinfo",
-      "statement": "SPDX 2.X LicenseInfoInFiles: MIT, BSD-3-Clause, Zlib",
-      "subject": "https://example.org/spdx/lossy#SPDXRef-P1"
-    },
-    {
-      "type": "Annotation",
       "spdxId": "https://example.org/spdx/lossy#SPDXRef-Annotation-b4e9abc623003246",
       "annotationType": "other",
       "creationInfo": {
@@ -41,7 +33,6 @@
       "element": [
         "https://example.org/spdx/lossy#SPDXRef-Actor-SoftwareAgent-9e09efb4",
         "https://example.org/spdx/lossy#SPDXRef-Actor-Tool-9e09efb4",
-        "https://example.org/spdx/lossy#SPDXRef-Annotation-97e218f90f5946f3",
         "https://example.org/spdx/lossy#SPDXRef-Annotation-b4e9abc623003246",
         "https://example.org/spdx/lossy#SPDXRef-F1",
         "https://example.org/spdx/lossy#SPDXRef-LicenseExpression-1045768fa3ce32dd",

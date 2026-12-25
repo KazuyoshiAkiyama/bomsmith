@@ -47,7 +47,7 @@ The IRI of a person (`Person` and the other actor types) is `<namespace>#SPDXRef
 | `packageVerificationCode` | A `PackageVerificationCode` in `verifiedUsing` (`sha1`, and the excluded files) | Judgment |
 | `sourceInfo` | `software_sourceInfo` | Judgment |
 | `licenseConcluded` / `licenseDeclared` | A `hasConcludedLicense` or `hasDeclaredLicense` relationship to a `simplelicensing_LicenseExpression` element. `NOASSERTION` and `NONE` are `expandedlicensing_NoAssertionLicense` and `expandedlicensing_NoneLicense`. | Judgment |
-| `licenseInfoFromFiles` | An `Annotation` of type `other` on the package, with the statement `SPDX 2.X LicenseInfoInFiles: <expression1>, <expression2>` that the SPDX guide from 2.3 to 3.0 recommends. The annotation has the creation information of the document, and 3 to 2.3 reads it back. A list whose members the statement does not show is a loss (`spdx2-to-spdx3/license-info-from-files`). Decided 2026-12-25, with the user's approval. | Migration |
+| `licenseInfoFromFiles` | An `Annotation` of type `other` on the package, with the statement `SPDX 2.X LicenseInfoInFiles: <expression1>, <expression2>` that the SPDX guide from 2.3 to 3.0 recommends. The annotation has the creation information of the document, and 3 to 2.3 reads it back. A list that 3 to 2.3 would not read back is not written and is a loss (`spdx2-to-spdx3/license-info-from-files`). Decided 2026-12-25, with the user's approval. | Migration |
 | `licenseComments` | None (loss `spdx2-to-spdx3/license-comments`) | Judgment |
 | `copyrightText` | `software_copyrightText` (`NONE` and `NOASSERTION` are kept as they are) | Judgment |
 | `summary`, `description`, and `comment` | `summary`, `description`, and `comment` | Judgment |
