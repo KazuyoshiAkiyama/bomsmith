@@ -359,10 +359,10 @@ The maintainer decided on 2026-12-25 that no loss stays undeclared, and approved
 | Finding | Evidence | Change |
 | --- | --- | --- |
 | The IRI of an actor, an annotation, a relationship, or a license expression was in neither the output nor the report. | `oracle convert spdx3` on `tests/convert/rich.spdx3.json`: 29 such IRIs | The pattern `spdx3-to-spdx2/node-iri`. `convert_declares_iris` proves that each IRI of a node comes back or has a loss. |
-| An `externalSpdxId` that no field uses was in neither the output nor the report (B30). | `test_an_external_identifier_that_no_field_uses_is_a_loss` | `unsupported-property` at the document, with the detail `import/externalSpdxId <IRI>`. In R8, `B` may hold this loss only when `B` holds `unsupported-element` at one end of a relationship of `d` whose other end has that IRI, because the relationship and the only use of the IRI are lost together. |
+| An `externalSpdxId` that no field uses was in neither the output nor the report (B30). | `test_an_external_identifier_that_no_field_uses_is_a_loss` | `unsupported-property` at the document, with the detail `import/externalSpdxId <IRI>`. In R8, `B` may hold this loss only when `B` holds `unsupported-element` at one end of a relationship of `d` whose other end has that IRI, and each other relationship, `documentDescribes` member, `hasFiles` member, and snippet of `d` that names the IRI is lost too. The relationship and the only use of the IRI are then lost together. |
 | The loss of a blank node that no node names held the document in the loss list file (G50). | `test_a_lost_blank_node_that_no_node_names_comes_back` | `original` holds the blank node. |
 
-The maintainer approved the exception of R8 in the second row on 2026-12-25 (B36 of `docs/open-questions.md`). It covers only the loss of an `externalSpdxId` that a lost relationship names. `test_roundtrip_compare.py` tests it with another IRI and with no lost relationship, and both fail.
+The maintainer approved the exception of R8 in the second row on 2026-12-25 (B36 of `docs/open-questions.md`). It covers only the loss of an `externalSpdxId` that no written part names. `test_roundtrip_compare.py` tests it with another IRI, with no lost relationship, and with a written relationship that names the same IRI, and all three fail.
 
 The names of the commands, the files, and the loss kind `element-id` changed on the same day. Section 12 of `docs/conversion-rules.md` lists them. The earlier sections use the new names.
 

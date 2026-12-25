@@ -321,11 +321,15 @@ def nodeAllowed (d : Doc) (a : List Loss23) (unsupported : List String) (node : 
 /-- `docs/p1/e4-contract.md` section 21. -/
 def externalIdAllowed (d : Doc) (unsupported : List String) (l : Spdx2.Loss) : Bool :=
   let c := Spdx2To3.Ctx.ofDoc d
+  let named (ends : List String) := ends.any fun s =>
+    (endIri c s).any fun i => l.detail == "import/externalSpdxId " ++ i
+  let lost (ends : List String) := ends.any fun s => (endIri c s).any unsupported.contains
+  let relationships := d.relationships.map fun r => [r.spdxElementId, r.relatedSpdxElement]
+  let others := d.documentDescribes.map ([d.spdxId, ·]) ++
+    d.packages.flatMap (fun p => p.hasFiles.map ([p.spdxId, ·])) ++
+    d.snippets.map fun s => [s.spdxId, s.snippetFromFile]
   l.pattern == LossKind.unsupportedProperty.pattern && l.subject.key == c.docIri &&
-  d.relationships.any fun r =>
-    let ends := [endIri c r.spdxElementId, endIri c r.relatedSpdxElement]
-    ends.any (·.any unsupported.contains) &&
-      ends.any (·.any fun i => l.detail == "import/externalSpdxId " ++ i)
+  relationships.any (fun r => named r && lost r) && (relationships ++ others).all fun r => !named r || lost r
 
 def nodeKind (d : Doc) (node : String) : String :=
   match (elementIris d).lookup node with

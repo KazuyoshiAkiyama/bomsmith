@@ -723,6 +723,21 @@ class LossesOfTheSecondConversion(Same):
         self.assertEqualDocs(d, e, a=a, b=report_b([lost, imported(other + "#SPDXRef-x")]))
         self.assertEqual(compare(d, e, a=a, b=report_b([lost, imported(other + "#SPDXRef-y")])).code, 1)
         self.assertEqual(compare(d, d, a=a, b=report_b([imported(other + "#SPDXRef-x")])).code, 1)
+        used = "DocumentRef-o:SPDXRef-x"
+        for name, parts in (("documentDescribes", {"documentDescribes": [used]}),
+                            ("hasFiles", {"packages": [pkg(hasFiles=[used])]}),
+                            ("snippet", {"snippets": [{"SPDXID": "SPDXRef-s", "snippetFromFile": used, "ranges": []}]})):
+            with self.subTest(name):
+                both = dict(d, **parts)
+                if name == "hasFiles":
+                    both["packages"] = parts["packages"] + d["packages"][1:]
+                r = compare(both, dict(e, **parts), a=a, b=report_b([lost, imported(other + "#SPDXRef-x")]))
+                self.assertIn("import/externalSpdxId", "\n".join(r.lines))
+        kept = rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-o:SPDXRef-x")
+        d["relationships"].append(kept)
+        e["relationships"] = [kept]
+        self.assertEqualDocs(d, e, a=a, b=report_b([lost]))
+        self.assertEqual(compare(d, e, a=a, b=report_b([lost, imported(other + "#SPDXRef-x")])).code, 1)
 
     def test_allowed_losses_unsupported_element_leaves_out_its_fields_and_relationships(self):
         files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]

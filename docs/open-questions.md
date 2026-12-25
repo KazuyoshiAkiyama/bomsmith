@@ -458,7 +458,7 @@ Sources read on 2026-12-25 for lines 1 and 3.
 
 Decision. The maintainer decided on 2026-12-25 on four points that the search for undeclared losses left open.
 
-1. The report may name the place of a loss without the whole value. The loss list file holds the value.
+1. The report may name the place of a loss without the whole value. The loss list file holds the value, for each kind that has an `original`.
 2. Inputs that differ only in form say one thing, and the difference is no loss. The section "Limits" of `docs/conversion-rules.md` lists the forms. A form that the list does not have needs a new decision.
 3. Check R8 accepts the loss of an `externalSpdxId` that only a lost relationship names (section 21 of `docs/p1/e4-contract.md`).
 4. A string such as `"_:c"` is read as JSON-LD 1.1 defines it (row G50 of `docs/ambiguities.md`). It names a blank node under a term of the type `@id` or `@vocab`, such as `verifiedUsing`. It is a literal under `software_contentIdentifier`, `software_byteRange`, and `software_lineRange`, whose type in the SPDX context is a class.
