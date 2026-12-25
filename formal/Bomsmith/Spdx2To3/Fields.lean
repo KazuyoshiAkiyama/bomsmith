@@ -111,14 +111,23 @@ def externalDocumentRefsRule : FieldRule :=
        | some cs => hashOn s.loc m cs
        | none => {}) }
 
+def Ctx.memberThatComesBack (c : Ctx) (r : String) : String :=
+  match c.resolve r, splitColon r with
+  | .external _ e, some (_, localPart) =>
+    let name := c.externalDocuments.get.namesThatComeBack.getD (Spdx2.trimEnd e.spdxDocument (· == '#'))
+      e.externalDocumentId
+    (c.ownElement? r).getD (name ++ ":" ++ localPart)
+  | _, _ => r
+
 def documentDescribesRule : FieldRule :=
   { key := "documentDescribes", target := "describes relationship, Sbom rootElement",
-    losses := [LossKind.unresolvedReference, LossKind.relationshipSource],
+    losses := [LossKind.unresolvedReference, LossKind.relationshipSource, LossKind.spelling],
     apply := onStrs fun c s xs => Emit.cat <| xs.map fun member =>
       withRef s.loc c member fun t =>
         { triples := relationship c c.docIri V.RelationshipType.describes none t ++
             (if t != c.docIri then [link (.iri c.sbomIri) P.rootElement t] else []),
-          losses := if c.describesByEntry t then [] else [LossKind.relationshipSource.at s.loc member] } }
+          losses := if c.describesByEntry t then [] else [LossKind.relationshipSource.at s.loc member] } ++
+        spelling s.loc (c.memberThatComesBack member) member }
 
 def documentFields : List FieldRule :=
   [{ key := "spdxVersion", target := "(none)", losses := [LossKind.unknownValue],

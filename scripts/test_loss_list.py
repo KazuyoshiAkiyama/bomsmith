@@ -225,6 +225,48 @@ class LossReport(unittest.TestCase):
         places = [x["location"]["elementId"].split("#")[1] for x in r.json()["losses"] if x["kind"] == "spelling"]
         self.assertEqual(places, ["SPDXRef-p1", "SPDXRef-p1", "SPDXRef-p2"])
 
+    def test_a_name_that_comes_back_as_another_is_a_loss(self):
+        other = "https://example.org/other"
+        cases = [([("a", other), ("b", other)], "DocumentRef-b:SPDXRef-r", "DocumentRef-a:SPDXRef-r"),
+                 ([("b", other), ("a", other + "#")], "DocumentRef-b:SPDXRef-r", "DocumentRef-a:SPDXRef-r"),
+                 ([("b", other), ("a", other)], "DocumentRef-a:SPDXRef-r", None),
+                 ([("a", other), ("B", other)], "DocumentRef-B:SPDXRef-r", None),
+                 ([("a", other), ("b", other + "/")], "DocumentRef-b:SPDXRef-r", None),
+                 ([("a", other)], "DocumentRef-a:SPDXRef-p1", None),
+                 ([("s", NS)], "DocumentRef-s:SPDXRef-p1", "SPDXRef-p1"),
+                 ([("s", NS)], "DocumentRef-s:SPDXRef-absent", None),
+                 ([("s", NS)], "SPDXRef-p1", None)]
+        for i, (refs, member, written) in enumerate(cases):
+            for beside in (True, False):
+                with self.subTest(refs=refs, member=member, beside=beside):
+                    value = lossless()
+                    value["packages"] = [pkg("SPDXRef-p1", downloadLocation="https://example.org/p")]
+                    value["externalDocumentRefs"] = [
+                        {"externalDocumentId": f"DocumentRef-{n}", "spdxDocument": ns,
+                         "checksum": {"algorithm": "SHA1", "checksumValue": "0" * 40}} for n, ns in refs]
+                    value["documentDescribes"] = [member]
+                    value["relationships"] = [{"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES",
+                                               "relatedSpdxElement": member}] if beside else []
+                    r = Run(f"other-name-{i}", ["--loss-list", "FILE"], value)
+                    back = Run(f"other-name-{i}-back", [], json.loads(r.output.read_text()), "spdx3")
+                    self.assertEqual(json.loads(back.output.read_text())["documentDescribes"], [written or member])
+                    self.assertEqual([x["original"] for x in r.json()["losses"]
+                                      if x["kind"] == "spelling" and x["location"]["field"] == "documentDescribes"],
+                                     [[member]] if written else [])
+
+    def test_a_range_that_names_the_own_file_through_an_external_document_is_a_loss(self):
+        def losses(file):
+            value = lossless()
+            value["externalDocumentRefs"] = [{"externalDocumentId": "DocumentRef-s", "spdxDocument": NS,
+                                              "checksum": {"algorithm": "SHA1", "checksumValue": "0" * 40}}]
+            value["files"] = [{"SPDXID": "SPDXRef-f", "fileName": "./f",
+                               "checksums": [{"algorithm": "SHA1", "checksumValue": "0" * 40}]}]
+            value["snippets"] = [{"SPDXID": "SPDXRef-s", "snippetFromFile": file, "ranges": [
+                {"startPointer": {"reference": file, "offset": 1}, "endPointer": {"reference": file, "offset": 9}}]}]
+            return self.at(Run("own-file", ["--loss-list", "FILE"], value).json()["losses"], "SPDXRef-s", "ranges")
+        self.assertEqual([x["kind"] for x in losses("DocumentRef-s:SPDXRef-f")], ["snippet-range"])
+        self.assertEqual(losses("SPDXRef-f"), [])
+
     def test_two_elements_with_one_identifier_keep_their_own_values(self):
         def entries(*suppliers):
             value = lossless()

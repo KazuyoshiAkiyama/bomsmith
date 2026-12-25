@@ -238,6 +238,14 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
     match (itemOf l).bind fun n => results[n]?.map (n, ·.2) with
     | some (n, ts) => if ts.isEmpty || m.contains n then m else m.insert n (renderConverted ts)
     | none => m
+  let originals : Std.HashMap Nat (String × Bool) := r.losses.foldl (init := ∅) fun m l =>
+    match (itemOf l).bind fun n => results[n]?.map (n, ·.1) with
+    | some (n, i) =>
+      if m.contains n then m
+      else
+        let first := (firstAt.get? i.loc).bind (results[·]?)
+        m.insert n ((toLean i.value).compress, first.map (·.1.value) == some i.value)
+    | none => m
   let counts := if r.losses.any (·.loc matches .inputPath _) then iriCounts d c else {}
   r.losses.map fun l =>
     let k := LossKind.all.find? (·.pattern == l.pattern)
@@ -256,10 +264,9 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
           let node := triples.find? fun (t : Triple) => t.predicate == rdfType && t.object == Term.iri Terms.C.relationship
           ((node.map fun (t : Triple) => t.subject.key).getD (c.iri rel.spdxElementId), "relationships")
         | _ => ((locSite c loc).iri, (locParts loc).2.2)
-      let original := (found.map fun p => (toLean p.1.value).compress).getD "null"
-      let first := (firstAt.get? loc).bind (results[·]?)
+      let (original, isFirstValue) := ((itemOf l).bind originals.get?).getD ("null", true)
       { base with action := action, elementId := elementId, field := field, convertedJson := converted,
-                  restorable := first.map (·.1.value) == found.map (·.1.value) && (action == .dropped || converted.isSome), originalJson := some original }
+                  restorable := isFirstValue && (action == .dropped || converted.isSome), originalJson := some original }
     | .inputPath path =>
       let readable := l.pattern != LossKind.loneSurrogate.pattern
       let inList (p : String) := (p.splitOn "/").dropLast.any (·.isNat)

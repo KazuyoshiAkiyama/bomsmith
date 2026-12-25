@@ -73,7 +73,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `name` | name |  |
 | `externalDocumentRefs` | import (ExternalMap), namespaceMap (NamespaceMap) | `spelling`, `unknown-value` |
 | `comment` | comment |  |
-| `documentDescribes` | describes relationship, Sbom rootElement | `unresolved-reference`, `relationship-source` |
+| `documentDescribes` | describes relationship, Sbom rootElement | `unresolved-reference`, `relationship-source`, `spelling` |
 | `annotations` | Annotation | `spelling`, `unknown-value`, `actor` |
 | `revieweds` | Annotation (review) | `actor` |
 <!-- /generated -->
@@ -180,7 +180,7 @@ SPDX 3.0.1 allows one byte range and one line range for each snippet, and both c
 - A later range of a kind that is already written is not written. The detail is `byte B-E` or `line B-E`. A later range equal to the written one is not declared, because the comparison ignores repetition.
 - A range that starts or ends at 0 is not written. The detail has the same form.
 - An entry with no complete pair of offsets and no complete pair of line numbers is not written. The detail is `no offset or line number`.
-- A pointer of a written range whose `reference` is not the file of `snippetFromFile` is declared, and the range is still written. The detail is that reference.
+- A pointer of a written range whose `reference` is not the file of `snippetFromFile`, or is a `DocumentRef-` name for a file of the document itself, is declared, and the range is still written. The detail is that reference. The conversion to SPDX 2.3 writes the `SPDXID` of the file.
 - The conversion to SPDX 2.3 writes each written range as an entry of its own, with `reference` on both pointers and only the numbers of its kind (section 11). An entry that would come back in another form is declared when no case above declares it. Examples are an entry with both pairs, a pointer with no `reference`, and a `lineNumber` on one pointer of a byte range. The detail is `the conversion to SPDX 2.3 writes the range in another form`.
 - A snippet whose `snippetFromFile` names a file of an external document, such as `DocumentRef-x:SPDXRef-far`, is declared at `snippetFromFile`, because the conversion to SPDX 2.3 writes no such snippet (row G33 of `docs/ambiguities.md`). The detail is the value of `snippetFromFile`.
 - A snippet with no entry in `ranges` is declared at `ranges`, because the conversion to SPDX 2.3 writes no snippet without a range. The detail is `no range`.
@@ -415,6 +415,7 @@ The output does not say whether a `describes` or a `contains` relationship came 
 
 - A member of `documentDescribes` with no entry that gives the same `describes` relationship from the document has the loss at `documentDescribes`, with the member as the detail. The conversion to SPDX 2.3 adds a `DESCRIBES` relationship for it.
 - An entry that gives a `describes` relationship from the document to an element with no member in `documentDescribes` has the loss at `documentDescribes`, with that element as the detail. The conversion to SPDX 2.3 adds the member. An entry whose other end is the document, `NONE`, or `NOASSERTION` has no such loss, because the conversion to SPDX 2.3 adds no member for it.
+- A member of `documentDescribes` that the conversion to SPDX 2.3 writes with another name is `spelling` at `documentDescribes`, with the member as the detail. When two `DocumentRef-` names stand for one namespace, that conversion writes the first name in code point order. When the namespace is the one of the document itself, a member that names an element of the document comes back as the `SPDXID` of the element.
 - Each member of `hasFiles` has the loss at `hasFiles`, with the member as the detail. The conversion to SPDX 2.3 never writes `hasFiles`.
 
 An annotation becomes an `Annotation` element. `comment` is `statement`. `annotationType` `REVIEW` is `review`, `OTHER` is `other`, and any other value is `other` with the loss `unknown-value`. Each annotation has its own `CreationInfo`, whose `created` is `annotationDate` and whose creator is `annotator`, by the rules of section 4. Annotations with the same date and annotator share one `CreationInfo`. An entry of `revieweds` becomes an annotation of type `review` on the document. The annotation keeps the entry in a `CdxPropertiesExtension`, under the name `bomsmith:spdx2:reviewed`, in the form of the subsection "Retreated entries". When an annotation of the document gives the same node, because it has the type `REVIEW` and the same date, annotator, and comment, the node keeps that annotation too, under the name `bomsmith:spdx2:annotation`. Section 11 states when the conversion to SPDX 2.3 returns the entries.

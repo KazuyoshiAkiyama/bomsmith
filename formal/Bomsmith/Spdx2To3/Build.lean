@@ -47,6 +47,7 @@ structure ActorTables where
 structure ExternalDocuments where
   entries : Std.HashMap String ExternalDocumentRef
   sharedNamespaces : Std.HashSet String
+  namesThatComeBack : Std.HashMap String String
   names : RefNames
 
 structure Ctx where
@@ -70,6 +71,10 @@ def ExternalDocuments.of (nsBase : String) (refs : List ExternalDocumentRef) : E
   let unnamed : Std.HashSet String := .ofList (unnamed.map (·.externalDocumentId))
   { entries := refs.foldl (init := ∅) fun m e => m.insertIfNew e.externalDocumentId e,
     sharedNamespaces := shared,
+    namesThatComeBack := named.foldl (init := ∅) fun m e =>
+      m.alter (Spdx2.trimEnd e.spdxDocument (· == '#')) fun
+        | some n => some (if e.externalDocumentId < n then e.externalDocumentId else n)
+        | none => some e.externalDocumentId,
     names := .of ((named.map (·.externalDocumentId)).filter (!unnamed.contains ·)) }
 
 def Ctx.iri (c : Ctx) (id : String) : String := c.nsBase ++ id
@@ -129,6 +134,12 @@ def Ctx.sharesNamespace (c : Ctx) (r : Ref) : Bool :=
   | .here _ => named c.nsBase
   | .external _ e => named (base e.spdxDocument)
   | .unresolved => false
+
+def Ctx.ownElement? (c : Ctx) (r : String) : Option String :=
+  match c.resolve r, splitColon r with
+  | .external _ e, some (_, localPart) =>
+    if base e.spdxDocument == c.nsBase && c.actorTables.get.taken.contains localPart then some localPart else none
+  | _, _ => none
 
 def retreatedRelationship : String := "bomsmith:spdx2:relationship"
 def retreatedReview : String := "bomsmith:spdx2:reviewed"
@@ -606,7 +617,7 @@ def snippetRanges (c : Ctx) (loc : Loc) (owner : String) (ranges : List Range) :
      lit n P.endIntegerRange (toString e) Xsd.positiveInteger]
   let foreignReference (r : Range) : Option String :=
     [r.startPointer, r.endPointer].findSome? fun p => match p.reference, file with
-      | some f, some g => if f != "" && f != g then some f else none
+      | some f, some g => if f != "" && (f != g || (c.ownElement? f).isSome) then some f else none
       | _, _ => none
   let part (kind : String) (prop : String) (pair : Option (Nat × Nat)) (seen : Option (Nat × Nat)) :
       Option (Nat × Nat) × Bool × Emit :=
