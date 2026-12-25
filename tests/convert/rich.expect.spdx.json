@@ -52,13 +52,6 @@
 			"filesAnalyzed": false
 		},
 		{
-			"SPDXID": "SPDXRef-dir",
-			"name": "./mk039-dir",
-			"downloadLocation": "NOASSERTION",
-			"filesAnalyzed": false,
-			"primaryPackagePurpose": "OTHER"
-		},
-		{
 			"SPDXID": "SPDXRef-model",
 			"name": "mk029-model",
 			"downloadLocation": "NOASSERTION",
@@ -163,12 +156,6 @@
 			"spdxElementId": "SPDXRef-pkg",
 			"relationshipType": "CONTAINS",
 			"relatedSpdxElement": "SPDXRef-file-a",
-			"comment": "mk053-contains-comment"
-		},
-		{
-			"spdxElementId": "SPDXRef-pkg",
-			"relationshipType": "CONTAINS",
-			"relatedSpdxElement": "SPDXRef-dir",
 			"comment": "mk053-contains-comment"
 		},
 		{

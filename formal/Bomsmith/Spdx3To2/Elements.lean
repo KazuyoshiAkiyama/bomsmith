@@ -81,18 +81,6 @@ def packageRules : List (PropRule Package) :=
   externalRefRules (fun (p : Package) r => { p with externalRefs := sortedRefs (r :: p.externalRefs) }) ++
   [creationRule]
 
-/-- A file that SPDX 2.3 cannot write as a file is a package with the fields a package and a
-file share. -/
-def filePackageRules : List (PropRule Package) :=
-  [textRuleExcept P.name "name" [""] fun p v => { p with name := v },
-   textRule P.copyrightText "copyrightText" fun p v => { p with copyrightText := some v },
-   textRule P.comment "comment" fun p v => { p with comment := some v },
-   textsRule P.attributionText "attributionTexts" fun p v => { p with attributionTexts := v },
-   hashRule (fun (p : Package) k => .package p.spdxId k)
-     (fun p s => { p with checksums := sortedChecksums (s :: p.checksums) }) false,
-   consumed P.fileKind "primaryPackagePurpose",
-   creationRule]
-
 def fileTypeOf (purpose : Bool) (v : Term) : Option String :=
   (FileType2.all.find? fun t =>
     match t.toSpdx3 with

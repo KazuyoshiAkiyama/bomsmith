@@ -359,7 +359,7 @@ Problem. The comparison of checks R7 and R8 (`docs/p1/e4-contract.md` section 4)
 | The input holds a review with the comment `approved`. The result holds the review with the comment `REJECTED`. `B` lists `REJECTED` as synthesized at `annotations` and holds a loss at the document node. `A` holds a loss at the document. | A value that `B` lists as synthesized at `annotations` may stand in an entry of `revieweds`. On a real round trip the only value that the conversion back synthesizes there is `""`. |
 | The input holds `p PATCH_APPLIED q`, at which `A` holds a loss. The result holds `p PATCH_FOR q` and a relationship `q DEPENDS_ON p` with a comment that no part of the input gives. | Section 4 accepts a relationship of the result with no equal in the input when `A` holds a loss at a relationship of the input with the same two ends, in either order. |
 
-One more case is left out by the rule itself. A file with no checksum that SPDX 2.3 can write comes back as a package, and `B` holds `unsupported-element` at the file. The comparison leaves out the file and the package that stands for it, so a changed name or license of that package is not reported.
+One more case is left out by the rule itself. A file with no checksum that SPDX 2.3 can write does not come back, and `B` holds `unsupported-element` at the file. The comparison leaves out the file. Until 2026-12-25 the file came back as a package.
 
 No check found a result of the conversion that has one of these shapes. Checks R7 and R8 would not report one.
 

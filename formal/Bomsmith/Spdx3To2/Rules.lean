@@ -23,7 +23,6 @@ def backRegistries : List Registry :=
    ⟨"NamespaceMap", namespaceEntryRules.map PropRule.info⟩,
    ⟨"ExternalMap", mapRules.map PropRule.info⟩,
    ⟨"software_Package", packageRules.map PropRule.info⟩,
-   ⟨"software_File (written as a package)", filePackageRules.map PropRule.info⟩,
    ⟨"software_File (distribution file of a package)", distributionFileRules.map PropRule.info⟩,
    ⟨"software_File", fileRules.map PropRule.info⟩,
    ⟨"software_Snippet", snippetRules.map PropRule.info⟩,

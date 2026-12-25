@@ -17,8 +17,7 @@ def baseKind (byKey : Std.HashMap Term Node) (n : Node) : Option Written :=
   match n.subject with
   | .iri _ =>
     if isA n N.packageClasses then some .package
-    else if isA n [C.file] then
-      some (if (writableHashes byKey n).isEmpty then .filePackage else .file)
+    else if isA n [C.file] && !(writableHashes byKey n).isEmpty then some .file
     else none
   | _ => none
 

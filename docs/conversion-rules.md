@@ -770,7 +770,7 @@ An element of another document gets a reference of the form `DocumentRef-d:SPDXR
 
 - A `software_Package`, an `ai_AIPackage`, and a `dataset_DatasetPackage` are packages. The properties of the AI and Dataset profiles have no row, so each of their values is `unsupported-property`.
 - A `software_File` is a file when it has a `Hash` that SPDX 2.3 can write. The algorithm of such a hash is in the hash table of section 3.
-- A `software_File` with no such hash is a package, because SPDX 2.3 requires a checksum on a file (clause 8.4). The loss is `unsupported-element` with the detail `written as a package`. The `primaryPackagePurpose` of the package is `FILE`, or `OTHER` when the `software_fileKind` is `directory`, and the report lists it in `synthesized`.
+- A `software_File` with no such hash, such as a directory, is not written, because SPDX 2.3 requires a checksum on a file (clause 8.4). It is `unsupported-element` with the detail `no checksum`. A relationship with such a file at one end follows the rule for an end that cannot be written.
 - A `software_File` that the conversion to SPDX 3 made from `packageFileName` is taken back into its package, as the subsection on packages states.
 - A `software_Snippet` is a snippet when its `software_snippetFromFile` is written here as a file and it has a byte range or a line range with two numbers. A range is a node of the class `PositiveIntegerRange`. Otherwise the snippet is `unsupported-element`, with the detail `no software_snippetFromFile`, `no software_byteRange`, or one loss with each detail (row G33 of `docs/ambiguities.md`). A number is a literal of one or more ASCII digits, such as `0` or `007`. The literals `+5`, `1_0`, and `-1` are not numbers (row G43).
 - An element whose subject is a blank node is not written, because it has no IRI to make an identifier from. It is `unsupported-element` (row G37 of `docs/ambiguities.md`).
@@ -842,22 +842,6 @@ A text field of a package is a copy of its property: `name`, `versionInfo`, `sou
 | `externalIdentifier` | externalRefs | `unsupported-property` |
 | `software_contentIdentifier` | externalRefs | `unsupported-property` |
 | `externalRef` | externalRefs | `unsupported-property` |
-| `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
-<!-- /generated -->
-
-#### software_File (written as a package)
-
-A file with no checksum that SPDX 2.3 can write becomes a package with the fields that a file and a package share. The subsection on which nodes are written gives the rule.
-
-<!-- generated: back props software_File (written as a package) -->
-| SPDX 3.0.1 property | SPDX 2.3 field | Losses |
-| --- | --- | --- |
-| `name` | name | `unsupported-property` |
-| `software_copyrightText` | copyrightText |  |
-| `comment` | comment |  |
-| `software_attributionText` | attributionTexts |  |
-| `verifiedUsing` | checksums | `unsupported-property` |
-| `software_fileKind` | primaryPackagePurpose |  |
 | `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
 <!-- /generated -->
 
@@ -1440,7 +1424,7 @@ Both lists are sorted by the compact JSON text of their entries, and no entry oc
 <!-- generated: back patterns -->
 | Pattern | Meaning |
 | --- | --- |
-| `spdx3-to-spdx2/unsupported-element` | SPDX 2.3 cannot hold this element, or a relationship has such an element at one end, so it is not written. A file with no checksum that SPDX 2.3 can write is written as a package. |
+| `spdx3-to-spdx2/unsupported-element` | SPDX 2.3 cannot hold this element, or a relationship has such an element at one end, so it is not written. |
 | `spdx3-to-spdx2/unsupported-property` | SPDX 2.3 has no field for this property or for this value, or the field holds one value and the node has more, so the value is not written. |
 | `spdx3-to-spdx2/relationship-type` | SPDX 2.3 has no relationship type for this SPDX 3 type and direction, so the relationship is not written. |
 | `spdx3-to-spdx2/element-id` | The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier made from a hash of the IRI. |

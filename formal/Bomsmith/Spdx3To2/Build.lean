@@ -28,10 +28,10 @@ def sweep (c : Ctx) : M Unit := do
     | _ => []
   for n in c.nodes do
     unless read.contains n.subject || covered.contains n.subject do
-      let untypedBlank := match n.subject with
-        | .bnode _ => n.types.isEmpty
-        | _ => false
-      loseNode n.subject (if untypedBlank then c.unit n.subject else n.typeTerms)
+      let detail := match n.subject with
+        | .bnode _ => if n.types.isEmpty then c.unit n.subject else n.typeTerms
+        | _ => if isA n [C.file] then "no checksum" else n.typeTerms
+      loseNode n.subject detail
 
 /-- For each blank node that a node with an IRI reaches through blank nodes only: the nearest
 such node, and the properties that lead from it to the blank node. Of two at the same
@@ -171,9 +171,6 @@ def readElements (c : Ctx) (rels : List Relationship) (licensed : Std.HashMap Te
     match c.written.get? n.subject, c.ids.get? n.subject with
     | some .package, some id =>
       let p ← readNode packageRules c (Site.of n) n { spdxId := id, name := "" }
-      out := { out with packages := (← finishPackage c n p lic filesIn annots) :: out.packages }
-    | some .filePackage, some id =>
-      let p ← readFilePackage c n id
       out := { out with packages := (← finishPackage c n p lic filesIn annots) :: out.packages }
     | some .file, some id =>
       let f ← readNode fileRules c (Site.of n) n { spdxId := id, fileName := "" }

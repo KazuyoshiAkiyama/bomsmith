@@ -13,7 +13,6 @@ open Bomsmith.Rdf Bomsmith.Spdx2.Json
 /-- D7: how SPDX 2.3 writes an element. -/
 inductive Written where
   | package
-  | filePackage
   | file
   | snippet
   deriving DecidableEq, Repr

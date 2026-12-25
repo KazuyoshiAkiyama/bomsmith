@@ -5,6 +5,3 @@ document:externalDocumentRefs	DocumentRef-d5b3cded4c21dcd9
 package:SPDXRef-model:downloadLocation	NOASSERTION
 package:SPDXRef-model:filesAnalyzed	false
 package:SPDXRef-data:filesAnalyzed	false
-package:SPDXRef-dir:primaryPackagePurpose	OTHER
-package:SPDXRef-dir:downloadLocation	NOASSERTION
-package:SPDXRef-dir:filesAnalyzed	false

@@ -19,16 +19,6 @@ abbrev Annotated := Std.HashMap Term Notes
 
 def lookupLicensed (m : Std.HashMap Term Licensed) (t : Term) : Licensed := (m.get? t).getD {}
 
-/-- D7: a file that SPDX 2.3 cannot write as a file is a package. -/
-def readFilePackage (c : Ctx) (n : Node) (id : String) : M Package := do
-  let directory := (n.sorted P.fileKind).any (·.text == V.software_FileKindType.directory.iri)
-  let purpose := if directory then "OTHER" else "FILE"
-  lose .unsupportedElement n.subject "written as a package"
-  synthesize (.package id "primaryPackagePurpose") purpose
-    "SPDX 2.3 writes a file with no checksum it can hold as a package."
-  let p ← readNode filePackageRules c (Site.of n) n { spdxId := id, name := "" }
-  return { p with primaryPackagePurpose := some purpose }
-
 /-- The hashes are read by `absorbFile`: a hash SPDX 2.3 cannot write is a loss at the package. -/
 def distributionFileRules : List (PropRule Unit) :=
   [consumed P.name "packageFileName", consumed P.fileKind "(none: file)",

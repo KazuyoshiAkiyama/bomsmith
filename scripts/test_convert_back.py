@@ -278,6 +278,33 @@ class AnnotationCreators(Case):
         self.assertEqual(self.annotation_losses(o), [("unsupported-property", "createdBy " + NS + "SPDXRef-AG")])
 
 
+class FileWithNoChecksum(Case):
+    """`docs/conversion-rules.md` section 11, "Which nodes are written": SPDX 2.3 requires a checksum on a file."""
+
+    def convert_file(self, name, **fields):
+        d, r = NS + "SPDXRef-d", NS + "SPDXRef-r"
+        return convert(name, graph(
+            creation("_:ci", NS + "SPDXRef-acme"), element("Organization", NS + "SPDXRef-acme", name="acme"),
+            element("software_Package", NS + "SPDXRef-p1", name="p1"),
+            element("software_File", d, name="./d", **fields),
+            element("Relationship", r, relationshipType="contains", to=[d], **{"from": NS + "SPDXRef-p1"}),
+            document(NS, NS + "SPDXRef-p1")))
+
+    def test_it_is_not_written_and_neither_is_its_relationship(self):
+        other = [{"type": "Hash", "algorithm": "other", "hashValue": "ab"}]
+        for name, fields in [("none", {}), ("directory", {"software_fileKind": "directory"}),
+                             ("other-hash", {"verifiedUsing": other})]:
+            with self.subTest(name):
+                o = self.convert_file("file-" + name, **fields)
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual([p["SPDXID"] for p in o.doc()["packages"]], ["SPDXRef-p1"])
+                self.assertNotIn("files", o.doc())
+                self.assertNotIn("relationships", o.doc())
+                self.assertEqual(sorted((p, at, d) for p, at, d in o.losses()),
+                                 [("unsupported-element", NS + "SPDXRef-d", "no checksum"),
+                                  ("unsupported-element", NS + "SPDXRef-r", "to " + NS + "SPDXRef-d")])
+
+
 class LicenseListVersion(Case):
     """Row G22 of `docs/ambiguities.md`: `a.b.0` is written `a.b`; two versions equal after that are no loss."""
 

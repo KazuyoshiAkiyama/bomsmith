@@ -20,7 +20,7 @@ spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-data	d
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-data	creationInfo 2025-12-31T00:00:00Z https://example.org/spdx/rich#SPDXRef-acme
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-file-a	contentType application/mk036-custom
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-file-a	originatedBy https://example.org/spdx/rich#SPDXRef-someone
-spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-dir	written as a package
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-dir	no checksum
 spdx3-to-spdx2/element-id	urn:uuid:11111111-2222-3333-4444-555555555555	SPDXRef-e7eefd61439c807d
 spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-snip-norange	no software_byteRange
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-expr-1	simplelicensing_customIdToUri LicenseRef-mk049-unknown https://elsewhere.example/mk050
@@ -28,6 +28,7 @@ spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-expr-2
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-lic-05	to https://example.org/spdx/rich#SPDXRef-with-custom
 spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-with-custom	expandedlicensing_WithAdditionOperator
 spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#AdditionRef-mk051	expandedlicensing_CustomLicenseAddition
+spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-rel-01	to https://example.org/spdx/rich#SPDXRef-dir
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-rel-04	scope https://spdx.org/rdf/3.0.1/terms/Core/LifecycleScopeType/design
 spdx3-to-spdx2/relationship-type	https://example.org/spdx/rich#SPDXRef-rel-05	trainedOn
 spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-rel-06	security_VexAffectedVulnAssessmentRelationship

@@ -506,7 +506,7 @@
               }
             },
             "then": {
-              "description": "SPDX 2.3 cannot hold this element, or a relationship has such an element at one end, so it is not written. A file with no checksum that SPDX 2.3 can write is written as a package.",
+              "description": "SPDX 2.3 cannot hold this element, or a relationship has such an element at one end, so it is not written.",
               "properties": {
                 "action": {
                   "enum": [
