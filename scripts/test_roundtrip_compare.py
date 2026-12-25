@@ -1782,28 +1782,27 @@ class ExternalRefComment(unittest.TestCase):
                 self.assertComeBack(refs, "separator-" + name)
 
 
-class InvalidValue(unittest.TestCase):
+class Homepage(unittest.TestCase):
+    """The official converters of SPDX write a `homepage` with no check (B35 of `docs/open-questions.md`)."""
+
     def convert(self, homepage, name):
         d = doc(packages=[pkg(homepage=homepage)], documentDescribes=["SPDXRef-p1"])
         source, e, a, b = real_reports(d, name)
         load = lambda path: json.loads(pathlib.Path(path).read_text())
-        invalid = [l["location"] for l in load(a)["losses"] if l["pattern"] == "spdx2-to-spdx3/invalid-value"]
-        written = "software_homePage" in pathlib.Path(source.replace(".d.spdx.json", ".spdx3.json")).read_text()
-        compared = subprocess.run([str(ORACLE), "compare-docs", source, e, a, b, "r8"], capture_output=True, text=True)
-        return invalid, written, load(b)["losses"], load(e)["packages"][0].get("homepage"), compared.returncode
+        graph = load(source.replace(".d.spdx.json", ".spdx3.json"))["@graph"]
+        written = [n["software_homePage"] for n in graph if "software_homePage" in n]
+        losses = [l for l in load(a)["losses"] if l["location"].get("field") == "homepage"]
+        back = [l["pattern"] for l in load(b)["losses"]]
+        return written, losses, back, load(e)["packages"][0].get("homepage")
 
-    def test_an_empty_homepage_is_not_written_and_is_a_declared_loss(self):
-        invalid, written, back_losses, homepage, compared = self.convert("", "homepage-empty")
-        self.assertEqual([(l["kind"], l["id"], l["field"]) for l in invalid], [("package", "SPDXRef-p1", "homepage")])
-        self.assertFalse(written)
-        self.assertEqual(back_losses, [])
-        self.assertIsNone(homepage)
-        self.assertEqual(compared, 0)
+    def test_an_empty_homepage_is_written_and_the_conversion_back_declares_it(self):
+        written, losses, back, homepage = self.convert("", "homepage-empty")
+        self.assertEqual((written, losses, back, homepage),
+                         ([""], [], ["spdx3-to-spdx2/unsupported-property"], None))
 
     def test_a_homepage_with_a_url_comes_back_with_no_loss(self):
-        invalid, written, back_losses, homepage, compared = self.convert("https://example.org/p", "homepage-url")
-        self.assertEqual((invalid, written, back_losses, homepage, compared),
-                         ([], True, [], "https://example.org/p", 0))
+        self.assertEqual(self.convert("https://example.org/p", "homepage-url"),
+                         (["https://example.org/p"], [], [], "https://example.org/p"))
 
 
 def fnv(*parts):

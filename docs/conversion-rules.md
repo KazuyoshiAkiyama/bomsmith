@@ -115,7 +115,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `filesAnalyzed` | (none) | `files-analyzed` |
 | `packageVerificationCode` | verifiedUsing (PackageVerificationCode) |  |
 | `checksums` | verifiedUsing (Hash) | `spelling`, `unknown-value` |
-| `homepage` | software_homePage | `no-assertion`, `invalid-value` |
+| `homepage` | software_homePage | `no-assertion` |
 | `sourceInfo` | software_sourceInfo |  |
 | `licenseConcluded` | relationship hasConcludedLicense to a LicenseExpression |  |
 | `licenseInfoFromFiles` | (none) | `license-info-from-files` |
@@ -413,7 +413,7 @@ An annotation becomes an `Annotation` element. `comment` is `statement`. `annota
 | `copyrightText` | Kept as the string. | Kept as the string. | Not written. |
 | `relatedSpdxElement` | `NoAssertionElement`, `completeness` `noAssertion` | `NoneElement`, `completeness` `complete` | Not possible. |
 
-An empty `homepage` is not written and has the loss `invalid-value`, because the conversion back takes only a value with a URI scheme. An empty `downloadLocation`, and a value of either field that has no URI scheme, are written as they are; the conversion back declares `unsupported-property` for them, and the first report declares nothing (B29 of `docs/open-questions.md`).
+A `homepage` or a `downloadLocation` that is empty or has no URI scheme is written as it is, as the official converters of SPDX write it (B35 of `docs/open-questions.md`). The conversion back cannot write such a value and declares `unsupported-property`. The report of the first conversion declares nothing (B29).
 
 The conversion never fills an absent field with `NOASSERTION`. SPDX 3.0.1 expresses "no assertion" by leaving the property out.
 
@@ -468,7 +468,6 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | `spdx2-to-spdx3/actor` | An actor string is not Person, Organization or Tool followed by a name, or is not allowed in this field, so it is dropped. |
 | `spdx2-to-spdx3/license-info-joined` | Several license expressions of one file or snippet are joined into one expression with AND. |
 | `spdx2-to-spdx3/snippet-range` | A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion back writes in another way, or a snippet is of a file of another document, so the range or the snippet is dropped or rewritten. |
-| `spdx2-to-spdx3/invalid-value` | The value is not valid as an SPDX 3 property, so it is dropped. |
 | `spdx2-to-spdx3/unmapped-field` | No rule maps this field or its value has an unexpected type, so it is dropped. |
 | `spdx2-to-spdx3/unread-input` | The reader did not read this part of the input, so it is not converted. |
 <!-- /generated -->
