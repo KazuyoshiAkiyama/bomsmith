@@ -89,4 +89,60 @@ theorem canon_eq_of_equiv {g h : Graph} (e : Graph.Equiv g h) : canon g = canon 
     have nh : (canon h).Nodup := (List.mergeSort_perm _ _).nodup_iff.mpr (nodup_dedup h)
     exact (List.perm_ext_iff_of_nodup ng nh).mpr fun t => by rw [mem_canon, mem_canon]; exact e t
 
+def dropRepeats : Graph → Graph
+  | a :: b :: g => if a = b then dropRepeats (b :: g) else a :: dropRepeats (b :: g)
+  | g => g
+
+theorem mem_dropRepeats {t : Triple} : ∀ {g : Graph}, t ∈ dropRepeats g ↔ t ∈ g
+  | [] => Iff.rfl
+  | [_] => Iff.rfl
+  | a :: b :: g => by
+    unfold dropRepeats
+    split
+    · rename_i h; subst h; rw [mem_dropRepeats]; simp
+    · rw [List.mem_cons, mem_dropRepeats, List.mem_cons (a := t) (b := a)]
+
+theorem Triple.le_trans {a b c : Triple} (h : Triple.le a b = true) (h' : Triple.le b c = true) :
+    Triple.le a c = true := by
+  simp only [Triple.le, decide_eq_true_eq] at *
+  exact Std.le_trans h h'
+
+theorem Triple.le_antisymm {a b : Triple} (h : Triple.le a b = true) (h' : Triple.le b a = true) :
+    a = b := by
+  simp only [Triple.le, decide_eq_true_eq] at h h'
+  exact Triple.fields_inj (Std.le_antisymm h h')
+
+theorem dropRepeats_sorted : ∀ {g : Graph}, g.Pairwise (fun a b => Triple.le a b = true) →
+    (dropRepeats g).Pairwise fun a b => Triple.le a b = true ∧ a ≠ b
+  | [], _ => List.Pairwise.nil
+  | [_], _ => List.pairwise_singleton _ _
+  | a :: b :: g, h => by
+    have ⟨ha, hb⟩ := List.pairwise_cons.mp h
+    unfold dropRepeats
+    split
+    · exact dropRepeats_sorted hb
+    · rename_i ne
+      refine List.pairwise_cons.mpr ⟨fun x hx => ?_, dropRepeats_sorted hb⟩
+      have hx := mem_dropRepeats.mp hx
+      refine ⟨ha x hx, fun e => ne ?_⟩
+      subst e
+      rcases List.mem_cons.mp hx with e | m
+      · exact e
+      · exact Triple.le_antisymm (ha b List.mem_cons_self) ((List.pairwise_cons.mp hb).1 a m)
+
+def canonFast (g : Graph) : Graph := dropRepeats (g.mergeSort Triple.le)
+
+/-- The compiled code runs `canonFast`, because `dedup` compares each triple with every later one. -/
+@[csimp] theorem canon_eq_canonFast : @canon = @canonFast := by
+  funext g
+  have sorted : (g.mergeSort Triple.le).Pairwise fun a b => Triple.le a b = true :=
+    List.pairwise_mergeSort (le := Triple.le) (fun _ _ _ => Triple.le_trans) (fun a b => by
+      simp only [Triple.le, Bool.or_eq_true, decide_eq_true_eq]; exact Std.le_total) g
+  have fast := dropRepeats_sorted sorted
+  refine List.Perm.eq_of_pairwise (le := fun a b => Triple.le a b = true)
+    (fun a b _ _ => Triple.le_antisymm) (pairwise_canon g) (fast.imp And.left) ?_
+  refine (List.perm_ext_iff_of_nodup ((List.mergeSort_perm _ _).nodup_iff.mpr (nodup_dedup g))
+    (fast.imp And.right)).mpr fun t => ?_
+  rw [mem_dropRepeats, List.mem_mergeSort, List.mem_mergeSort, mem_dedup]
+
 end Bomsmith.Rdf
