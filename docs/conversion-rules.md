@@ -491,6 +491,7 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | `spdx2-to-spdx3/unmapped-field` | No rule maps this field or its value has an unexpected type, so it is dropped. |
 | `spdx2-to-spdx3/unread-input` | The reader did not read this part of the input, so it is not converted. |
 | `spdx2-to-spdx3/lone-surrogate` | The input has a Unicode escape from \ud800 to \udfff that is not part of a pair, which is no character, so U+FFFD takes its place. The original value shows the escape as text. |
+| `spdx2-to-spdx3/repeated-identifier` | The input gives one identifier to more than one element, or one namespace to more than one external document reference, so the output has one node for them and does not say which value came from which one. |
 <!-- /generated -->
 
 A location has one of these forms.
@@ -501,17 +502,19 @@ A location has one of these forms.
 | `package`, `file`, `snippet` | `id`, `field` | A field of the element with that `SPDXID`. |
 | `license` | `id`, `field` | A field of the extracted license with that `licenseId`. |
 | `relationship` | `spdxElementId`, `relationshipType`, `relatedSpdxElement` | One relationship. |
-| `input-path` | `path` | A JSON Pointer to a part of the JSON input that the reader did not read, or that holds a lone surrogate. |
+| `input-path` | `path` | A JSON Pointer to a part of the JSON input that the reader did not read, that holds a lone surrogate, or that repeats an identifier. For a tag-value input, the pointer is one in the document as SPDX 2.3 JSON holds it. |
 | `input-line` | `line` | A line of the tag-value input that the reader did not read. |
 | `input` | none | The tag-value input as a whole, for a reader message that names no line. |
 
-The last three kinds of location come from the readers, before the conversion.
+The last three kinds of location describe the input before the conversion.
 
 - A JSON key that the SPDX 2.3 model does not have is `unread-input` at its JSON Pointer. A key whose value is an empty array is not reported, because an empty array and an absent key mean the same.
 - A tag-value line that the reader rejects is `unread-input` at its line. The detail is the message of the reader, then `: `, then the line.
 - A tag-value line that the reader accepts but does not keep is `unread-input` at its line, with the line as detail. The conversion finds these lines by comparing the lines of the input with the lines of the document that was read. It compares each value as the reader parses it. A line that differs from the written form only in spelling, such as a `Relationship` line with two spaces, is not a loss. The common case is a repeated tag that can occur once. The reader keeps the last value of such a tag, and each earlier line is a loss, even when it holds the same value.
 - The detail of a value in `<text>` has each line of the value.
 - Text after `</text>` on the same line is `unread-input` at that line.
+- SPDX 2.3 gives each element an `SPDXID` of its own. When packages, files, snippets, or extracted licenses share one identifier, or one of them has the identifier of the document, the output has one node for them with the values of all. Each element after the first one is `repeated-identifier` at its JSON Pointer, and `original` in the loss list file is the whole element as the reader read it. A part that the reader did not read is a loss of its own. An element is no loss when the reader read the same values for it as for the first one.
+- Two entries of `externalDocumentRefs` can have the same namespace, with one name or with two. When one entry has a `checksum`, each such entry with no `checksum` is `repeated-identifier` too, because the output does not say that the input had it.
 - A lone surrogate is a Unicode escape from `\ud800` to `\udfff` that is not part of a pair. A JSON string or key that holds one is `lone-surrogate` at its JSON Pointer. Such an escape names no character, and the output has U+FFFD in its place. In the pointer, in the detail, and in `original`, each lone surrogate is text: a backslash, `u`, and the four digits. A key with a lone surrogate is one loss with its whole value. When two keys of an object in that value are equal in this form, `original` holds one of them, and another loss of the same part holds both. The `action` is `dropped`, because the output does not hold the escape, and the entry is not restorable.
 - A tag-value line that starts with `#` is a comment of the file and not a field of the document, so it is not reported.
 - The deprecated `artifactOfs` field, and the tag-value tags that start with `ArtifactOf`, are `deprecated-field` in place of `unread-input`.
@@ -685,7 +688,7 @@ Any other field that would write nothing is declared as `unmapped-field`. That i
 
 ## 10. Limits
 
-- The output is valid SPDX 3.0.1 when the input is valid SPDX 2.3. The conversion keeps a malformed date, an empty creator list, or a repeated `SPDXID` as it is, and the output is then invalid in the matching place.
+- The output is valid SPDX 3.0.1 when the input is valid SPDX 2.3. The conversion keeps a malformed date, an empty creator list, or a repeated `SPDXID` as it is, and the output is then invalid in the matching place. A repeated `SPDXID` is also the loss `repeated-identifier` (section 7).
 - An annotation or a review with no annotator gives a `CreationInfo` with no `createdBy`, which SPDX 3.0.1 validation rejects. SPDX 2.3 requires the annotator.
 - Among equal tag-value lines, the report declares the earlier ones as the lines the reader did not keep. When an annotation that the reader did not attach repeats lines of an attached annotation before it, the line numbers in the report are those of the attached annotation. The count and the text of the losses are correct.
 - A tag-value `<text>` that is not closed runs to the end of the input. The report names the line where it opens, and every later line is part of that one loss.

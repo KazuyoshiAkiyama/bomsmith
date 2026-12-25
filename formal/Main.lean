@@ -362,7 +362,7 @@ end TvFuzz
 namespace ConvertCmd
 
 open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Stage1
-open Bomsmith.Spdx2To3 (Report ReportLoss jsonReaderLosses surrogateLosses tvReaderLosses registries noInfoRules
+open Bomsmith.Spdx2To3 (Report ReportLoss jsonReaderLosses repeatedIdentifierLosses surrogateLosses tvReaderLosses registries noInfoRules
   lossPatterns ruleFor? relationshipRow kindName)
 
 /-- The text comes back too: a pipe cannot be read a second time. -/
@@ -376,13 +376,13 @@ def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss
       for loss in losses do
         if let .inputLine n := loss.loc then
           ({} : Bomsmith.Json.Limits).checkString s!"line {n}" (Bomsmith.Spdx2To3.valueText lines n)
-      return (d, losses, text)
+      return (d, losses ++ repeatedIdentifierLosses d, text)
   else
     return do
       let json ← parseSbom text
       let raw ← ofLean json
       let d ← Doc.read raw
-      return (d, jsonReaderLosses raw d ++ surrogateLosses text json, text)
+      return (d, jsonReaderLosses raw d ++ surrogateLosses text json ++ repeatedIdentifierLosses d, text)
 
 structure Options where
   nt : Option String := none

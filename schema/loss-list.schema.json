@@ -114,6 +114,7 @@
               "unmapped-field",
               "unread-input",
               "lone-surrogate",
+              "repeated-identifier",
               "unsupported-element",
               "unsupported-property",
               "generated-identifier",
@@ -520,6 +521,25 @@
                   "enum": [
                     "dropped",
                     "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "repeated-identifier"
+                }
+              }
+            },
+            "then": {
+              "description": "The input gives one identifier to more than one element, or one namespace to more than one external document reference, so the output has one node for them and does not say which value came from which one.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "merged"
                   ]
                 }
               }

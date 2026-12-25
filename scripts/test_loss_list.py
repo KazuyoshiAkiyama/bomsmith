@@ -436,6 +436,39 @@ class LossReport(unittest.TestCase):
         entries = Run("unread-repeated", ["--loss-list", "FILE"], d).json()["losses"]
         self.assertEqual([x["restorable"] for x in entries if x["location"]["field"] == "/extra"], [False, False])
 
+    def repeated(self, name, source, direction="json"):
+        entries = Run(name, ["--loss-list", "FILE"], source, direction).json()["losses"]
+        return [(x["location"]["elementId"], x["location"]["field"], x["original"], x["action"], x["restorable"])
+                for x in entries if x["kind"] == "repeated-identifier"]
+
+    def test_each_later_element_with_the_same_identifier_is_a_loss(self):
+        second = dict(pkg(), name="second", attributionTexts=["b"])
+        file = {"SPDXID": "SPDXRef-p1", "fileName": "./f", "checksums": [{"algorithm": "SHA1", "checksumValue": "a" * 40}]}
+        own = {"licenseId": "SPDXRef-DOCUMENT", "extractedText": "t"}
+        d = doc(packages=[pkg(), pkg("SPDXRef-p2"), second, pkg()], files=[file], hasExtractedLicensingInfos=[own])
+        iri = NS + "#SPDXRef-p1"
+        self.assertEqual(self.repeated("repeated-elements", d),
+                         [(iri, "", second, "merged", False), (iri, "", file, "merged", False),
+                          (NS + "#SPDXRef-DOCUMENT", "", own, "merged", False)])
+
+    def test_a_repeated_external_document_without_its_checksum_is_a_loss(self):
+        checksum = {"algorithm": "SHA1", "checksumValue": "a" * 40}
+        ref = lambda name, end="", **c: {"externalDocumentId": f"DocumentRef-{name}", "spdxDocument": f"https://e.org/{name}{end}", **c}
+        refs = [ref("a"), ref("a", checksum=checksum), ref("a", "#"), ref("b"), ref("b"), ref("c", checksum=checksum),
+                {"externalDocumentId": "DocumentRef-d", "spdxDocument": "https://e.org/c"}]
+        self.assertEqual(self.repeated("repeated-refs", doc(packages=[pkg()], externalDocumentRefs=refs)),
+                         [(NS, "/externalDocumentRefs/0", refs[0], "merged", False),
+                          (NS, "/externalDocumentRefs/2", refs[2], "merged", False),
+                          (NS, "/externalDocumentRefs/6", refs[6], "merged", False)])
+
+    def test_a_repeated_identifier_of_a_tag_value_input_is_a_loss(self):
+        path = WORK / "repeated-tv.spdx"
+        path.write_text(f"SPDXVersion: SPDX-2.3\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: t\nDocumentNamespace: {NS}\n"
+                        "PackageName: a\nSPDXID: SPDXRef-p1\nPackageDownloadLocation: NONE\n"
+                        "PackageName: b\nSPDXID: SPDXRef-p1\nPackageDownloadLocation: NONE\n")
+        [(element, field, original, _, _)] = self.repeated("repeated-tv", str(path), "tv")
+        self.assertEqual((element, field, original["name"]), (NS + "#SPDXRef-p1", "", "b"))
+
     def test_a_merged_entry_without_a_written_form_is_not_restorable(self):
         d = lossless()
         del d["documentDescribes"]

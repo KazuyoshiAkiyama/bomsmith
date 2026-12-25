@@ -155,7 +155,7 @@ class RestoreSpdx2(unittest.TestCase):
         r = Restored("counts", doc(packages=packages, documentDescribes=[p["SPDXID"] for p in packages]))
         self.assertEqual(([e["count"] for e in r.loss_list["losses"]], r.report["applied"]), ([3, 1, 1, 1], 6))
         r = Restored("counts-refused", doc(packages=[pkg(supplier=f"Person: {name} ()") for name in "abb"]))
-        self.assertEqual([(e["field"], e["count"]) for e in r.report["notApplied"]], [("supplier", 2)])
+        self.assertEqual([(e["field"], e["count"]) for e in r.report["notApplied"]], [("supplier", 2), ("", 2)])
 
     def test_the_first_of_two_elements_with_one_identifier_comes_back(self):
         a, b = ["Person: a ()", "Person: b ()"]

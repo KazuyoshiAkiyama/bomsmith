@@ -24,6 +24,7 @@ inductive LossKind where
   | unmappedField
   | unreadInput
   | loneSurrogate
+  | repeatedIdentifier
   deriving DecidableEq, Repr
 
 def LossKind.name : LossKind → String
@@ -46,6 +47,7 @@ def LossKind.name : LossKind → String
   | .unmappedField => "unmapped-field"
   | .unreadInput => "unread-input"
   | .loneSurrogate => "lone-surrogate"
+  | .repeatedIdentifier => "repeated-identifier"
 
 def LossKind.meaning : LossKind → String
   | .noAssertion => "A NONE or NOASSERTION keyword has no SPDX 3 property to hold it, so it is dropped."
@@ -67,11 +69,13 @@ def LossKind.meaning : LossKind → String
   | .unmappedField => "No rule maps this field or its value has an unexpected type, so it is dropped."
   | .unreadInput => "The reader did not read this part of the input, so it is not converted."
   | .loneSurrogate => "The input has a Unicode escape from \\ud800 to \\udfff that is not part of a pair, which is no character, so U+FFFD takes its place. The original value shows the escape as text."
+  | .repeatedIdentifier => "The input gives one identifier to more than one element, or one namespace to more than one external document reference, so the output has one node for them and does not say which value came from which one."
 
 def LossKind.all : List LossKind :=
   [.noAssertion, .filesAnalyzed, .licenseInfoFromFiles, .licenseComments, .externalRefType,
    .fileContentType, .noticeText, .deprecatedField, .relationshipType, .relationshipSource, .spelling, .unresolvedReference,
-   .unknownValue, .actor, .licenseInfoJoined, .snippetRange, .unmappedField, .unreadInput, .loneSurrogate]
+   .unknownValue, .actor, .licenseInfoJoined, .snippetRange, .unmappedField, .unreadInput, .loneSurrogate,
+   .repeatedIdentifier]
 
 theorem LossKind.mem_all (k : LossKind) : k ∈ LossKind.all := by cases k <;> decide
 

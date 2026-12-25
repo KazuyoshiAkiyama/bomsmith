@@ -59,6 +59,27 @@ def surrogateLosses (text : String) (read : Lean.Json) : List ReportLoss :=
   (loneSurrogateParts text read).map fun (path, v) =>
     { pattern := LossKind.loneSurrogate.pattern, loc := .inputPath path, detail := v.compress }
 
+deriving instance BEq for JV
+
+def repeatedIdentifierLosses (d : Doc) : List ReportLoss :=
+  let c := Ctx.ofDoc d
+  let loss (path : String) (v : JV) : ReportLoss :=
+    { pattern := LossKind.repeatedIdentifier.pattern, loc := .inputPath path, detail := (toLean v).compress }
+  let elements : List (String × String × JV) :=
+    d.packages.zipIdx.map (fun (p, i) => (s!"/packages/{i}", c.iri p.spdxId, p.write)) ++
+    d.files.zipIdx.map (fun (f, i) => (s!"/files/{i}", c.iri f.spdxId, f.write)) ++
+    d.snippets.zipIdx.map (fun (s, i) => (s!"/snippets/{i}", c.iri s.spdxId, s.write)) ++
+    d.hasExtractedLicensingInfos.zipIdx.map fun (l, i) =>
+      (s!"/hasExtractedLicensingInfos/{i}", c.iri l.licenseId, l.write)
+  let firstWithIri : Std.HashMap String JV :=
+    elements.foldl (init := {(c.docIri, .null)}) fun m (_, iri, v) => m.insertIfNew iri v
+  let repeatedElements := elements.filterMap fun (path, iri, v) =>
+    if firstWithIri[iri]?.any (· == v) then none else some (loss path v)
+  let withChecksum : Std.HashSet String :=
+    .ofList ((d.externalDocumentRefs.filter (·.checksum.isSome)).map (base ·.spdxDocument))
+  repeatedElements ++ d.externalDocumentRefs.zipIdx.filterMap fun (e, i) =>
+    if e.checksum.isNone && withChecksum.contains (base e.spdxDocument) then some (loss s!"/externalDocumentRefs/{i}" e.write) else none
+
 def readerDropsTrailingText (value : List Char) (r : ExternalDocumentRef) : Bool :=
   r.checksum.isNone && (Spdx2.TagValue.words value).length > 2
 
@@ -212,7 +233,7 @@ def elementPointer (d : Doc) (c : Ctx) (pointer : String) : Option ElementPointe
     | "relationships" => d.relationships.map .relationship
     | _ => []
   let loc ← locs[i]?
-  return { elementId := ← elementIri? c loc, pointer := "/" ++ "/".intercalate rest }
+  return { elementId := ← elementIri? c loc, pointer := String.join (rest.map ("/" ++ ·)) }
 
 /-- How many parts of the input have each IRI in the output. -/
 def iriCounts (d : Doc) (c : Ctx) : Std.HashMap String Nat :=
@@ -221,9 +242,7 @@ def iriCounts (d : Doc) (c : Ctx) : Std.HashMap String Nat :=
     d.relationships.map .relationship
   (c.docIri :: locs.filterMap (elementIri? c)).foldl (init := {}) fun m i => m.alter i fun n => some (n.getD 0 + 1)
 
-def mergedKinds : List LossKind := [.relationshipSource, .licenseInfoJoined]
-
-deriving instance BEq for JV
+def mergedKinds : List LossKind := [.relationshipSource, .licenseInfoJoined, .repeatedIdentifier]
 
 def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple → String)
     (inputLine : Nat → Option String) :
@@ -270,10 +289,11 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
     | .inputPath path =>
       let readable := l.pattern != LossKind.loneSurrogate.pattern
       let inList (p : String) := (p.splitOn "/").dropLast.any (·.isNat)
+      let base := if k.any (mergedKinds.contains ·) then { base with action := .merged } else base
       match elementPointer d c path with
       | some e => { base with elementId := e.elementId, field := e.pointer, originalJson := some l.detail,
                               restorable := readable && counts.get? e.elementId == some 1 && !inList e.pointer }
-      | none => { base with field := path, originalJson := some l.detail, restorable := readable && !inList path }
+      | none => { base with field := path, originalJson := some l.detail, restorable := readable && base.action != .merged && !inList path }
     | .inputLine n =>
       { base with field := s!"line {n}", originalJson := some (Lean.Json.str ((inputLine n).getD l.detail)).compress }
     | .input | .structural => base
