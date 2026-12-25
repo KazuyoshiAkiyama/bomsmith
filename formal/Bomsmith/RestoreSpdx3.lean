@@ -18,8 +18,54 @@ structure Change where
   added : List Triple := []
   unplaced : List Term := []
 
+def bySubject (graph : List Triple) : Std.HashMap Term (List Triple) :=
+  graph.foldl (init := {}) fun m t => m.alter t.subject fun o => some (t :: o.getD [])
+
+def contentText (hashes : Std.HashMap Term UInt64) (t : Term) : String :=
+  match hashes.get? t with
+  | some h => toString h
+  | none => if isBNode t then "" else t.key
+
+def contentHashes (nodes : Std.HashMap Term (List Triple)) : Std.HashMap Term UInt64 :=
+  let blanks := nodes.toList.filter (isBNode ·.1)
+  let rec go : Nat → Std.HashMap Term UInt64 → Std.HashMap Term UInt64
+    | 0, hashes => hashes
+    | n + 1, hashes =>
+      let next := blanks.map fun (t, ts) =>
+        (t, hash ((ts.map fun x => hash (x.predicate, contentText hashes x.object)).mergeSort))
+      if next.all fun (t, h) => hashes.get? t == some h then hashes else go n (Std.HashMap.ofList next)
+  go (blanks.length + 1) (Std.HashMap.ofList (blanks.map fun (t, _) => (t, hash t.key)))
+
+def numberEqual (named : List (Term × String)) : List (Term × String) :=
+  (named.foldl (init := (([] : List (Term × String)), (∅ : Std.HashMap String Nat))) fun (acc, counts) (t, label) =>
+    let k := counts.getD label 0
+    ((t, s!"{label}-{k}") :: acc, counts.insert label (k + 1))).1
+
+def withLabelsSharedByEntries (graph : List Triple) : List Triple :=
+  let nodes := bySubject graph
+  let text := contentText (contentHashes nodes)
+  let rec go : Nat → List (Term × String) → Std.HashMap Term String → Std.HashMap Term String
+    | 0, _, labels | _, [], labels => labels
+    | n + 1, (t, path) :: rest, labels =>
+      let found := numberEqual (((nodes.getD t []).filter fun x => isBNode x.object && !labels.contains x.object).map
+        fun x => (x.object, s!"r{hash (path, x.predicate, text x.object)}"))
+      go n (found ++ rest) (labels.insertMany found)
+  let named := ((graph.map (·.subject)).filter (!isBNode ·)).eraseDups
+  let labels := go (graph.length + 1) (named.map fun t => (t, t.key)) {}
+  let f (t : Term) := if isBNode t then .bnode (labels.getD t s!"r{hash (text t)}") else t
+  graph.map fun t => { t with subject := f t.subject, object := f t.object }
+
+structure Original where
+  triples : List Triple
+  subjects : List Term
+
+def readNodes (context : Spdx3.JsonLd.Context) (text : String) : Except String Original := do
+  let nodes ← Json.parse text
+  let triples := withLabelsSharedByEntries (← Spdx3.JsonLd.read context (Json.mkObj [("@graph", nodes)])).toList
+  return { triples, subjects := (Std.HashSet.ofList (triples.map (·.subject))).toList }
+
 structure Spdx3Env where
-  context : Spdx3.JsonLd.Context
+  originalsByText : Std.HashMap String (Except String Original)
   outputMatches : Bool
   document : Doc
   names : Ctx
@@ -59,7 +105,9 @@ def Spdx3Env.of (context : Spdx3.JsonLd.Context) (outputMatches : Bool) (inputId
     if e.restorable && e.field.isEmpty &&
       ![Spdx3To2.LossKind.generatedIdentifier, .nodeIri].any (·.name == e.kind) then some e.elementId else none
   let graph := (toSpdx3 d).graph.map (withIris iris)
-  { context, outputMatches, document := d, names := c, written := Parts.of d.write, iris,
+  let texts := Std.HashSet.ofList ((es.filter fun e => e.restorable &&
+    ![Spdx3To2.LossKind.generatedIdentifier.name, Spdx3To2.LossKind.nodeIri.name, Spdx3To2.synthesizedKind].contains e.kind).filterMap (·.originalJson))
+  { originalsByText := Std.HashMap.ofList (texts.toList.map fun t => (t, readNodes context t)), outputMatches, document := d, names := c, written := Parts.of d.write, iris,
     documentIri := iris.getD c.docIri c.docIri,
     locations := Std.HashMap.ofList ((d.spdxId, .document "") :: elements),
     nodes := Std.HashSet.ofList (whole ++ graph.map (·.subject.key)),
@@ -70,38 +118,6 @@ def Spdx3Env.iriOf (env : Spdx3Env) (id : String) : String :=
   | some (.document _) => env.documentIri
   | some _ => let i := env.names.iri id; env.iris.getD i i
   | none => id
-
-def bySubject (graph : List Triple) : Std.HashMap Term (List Triple) :=
-  graph.foldl (init := {}) fun m t => m.alter t.subject fun o => some (t :: o.getD [])
-
-def contentText (nodes : Std.HashMap Term (List Triple)) : Nat → Term → String
-  | n + 1, .bnode b =>
-    let parts := (nodes.getD (.bnode b) []).map fun t => s!"{t.predicate} {contentText nodes n t.object}"
-    "[" ++ "\n".intercalate parts.mergeSort ++ "]"
-  | _, t => t.key
-
-def numberEqual (named : List (Term × String)) : List (Term × String) :=
-  (named.foldl (init := (([] : List (Term × String)), (∅ : Std.HashMap String Nat))) fun (acc, counts) (t, label) =>
-    let k := counts.getD label 0
-    ((t, s!"{label}-{k}") :: acc, counts.insert label (k + 1))).1
-
-def withLabelsSharedByEntries (graph : List Triple) : List Triple :=
-  let nodes := bySubject graph
-  let fuel := graph.length + 1
-  let text := contentText nodes fuel
-  let rec go : Nat → List (Term × String) → Std.HashMap Term String → Std.HashMap Term String
-    | 0, _, labels | _, [], labels => labels
-    | n + 1, (t, path) :: rest, labels =>
-      let found := numberEqual (((nodes.getD t []).filter fun x => isBNode x.object && !labels.contains x.object).map
-        fun x => (x.object, s!"r{hash (path, x.predicate, text x.object)}"))
-      go n (found ++ rest) (labels.insertMany found)
-  let named := ((graph.map (·.subject)).filter (!isBNode ·)).eraseDups
-  let labels := go fuel (named.map fun t => (t, t.key)) {}
-  let f (t : Term) := if isBNode t then .bnode (labels.getD t s!"r{hash (text t)}") else t
-  graph.map fun t => { t with subject := f t.subject, object := f t.object }
-
-def readNodes (env : Spdx3Env) (nodes : Json) : Except String (List Triple) := do
-  return withLabelsSharedByEntries (← Spdx3.JsonLd.read env.context (Json.mkObj [("@graph", nodes)])).toList
 
 def whyNotRestorable (e : LossFile.Entry) : String :=
   if e.kind == Spdx3To2.synthesizedKind then
@@ -120,15 +136,14 @@ def whyNotRestorable (e : LossFile.Entry) : String :=
 def plan (env : Spdx3Env) (changes : List Change) (e : LossFile.Entry) : Except String (List Change) := do
   unless e.restorable do throw (whyNotRestorable e)
   let some text := e.originalJson | throw "The entry has no original value."
-  let original ← Json.parse text
   if e.kind == Spdx3To2.LossKind.generatedIdentifier.name then
     unless env.locations.contains e.elementId do throw "The output does not hold the element."
-    let .str iri := original | throw "The entry has no original value."
+    let .str iri ← Json.parse text | throw "The entry has no original value."
     unless env.iris.get? (env.names.iri e.elementId) == some iri do
       throw "The original identifier is empty, or another element has it."
     return changes
   if e.kind == Spdx3To2.LossKind.nodeIri.name then
-    unless original == .str env.documentIri do throw "The output is another document."
+    unless (← Json.parse text) == .str env.documentIri do throw "The output is another document."
     return changes
   if e.kind == Spdx3To2.synthesizedKind then
     let some l := env.locations.get? e.elementId | throw "The output does not hold the element."
@@ -140,10 +155,10 @@ def plan (env : Spdx3Env) (changes : List Change) (e : LossFile.Entry) : Except 
   let known := env.locations.contains e.elementId
   unless env.outputMatches || known do
     throw "The output was changed, and it does not name the node of the entry."
-  let added ← readNodes env original
+  let some original := env.originalsByText.get? text | throw "The entry has no original value."
+  let { triples := added, subjects } ← original
   unless e.field.isEmpty || env.nodes.contains node do
     throw "SPDX 2.3 keeps no identifier for the node, so the restored document does not hold it."
-  let subjects := (added.map (·.subject)).eraseDups
   if e.field.isEmpty && subjects.all isBNode then
     let own : Term → Term
       | .bnode label => .bnode s!"{label}-{changes.length}"
@@ -206,13 +221,17 @@ def irisApartFrom (lostNodes : Std.HashSet String) (added base : List Triple) : 
   Std.HashMap.ofList ((base.filter fun t => lostNodes.contains t.subject.key && t.predicate != P.creationInfo &&
     !sameInBoth.contains t).map fun t => (t.subject.key, freshIri used t.subject.key))
 
+def distinctTriples (ts : List Triple) : List Triple :=
+  (ts.foldl (init := ((#[] : Array Triple), (∅ : Std.HashSet Triple))) fun acc t =>
+    if acc.2.contains t then acc else (acc.1.push t, acc.2.insert t)).1.toList
+
 def assemble (env : Spdx3Env) (changes : List Change) : List Triple :=
   let absent : Std.HashSet String := Std.HashSet.ofList (changes.filterMap (·.absentField.map locText))
   let base := structural env.document ++ (items env.document).flatMap fun i =>
     let ts := (ruleWith env.names i).triples
     if absent.contains (locText i.loc) then ts.filter (·.predicate == P.rootElement) else ts
   let replaced : Std.HashSet NodeProperty := Std.HashSet.ofList (changes.flatMap (·.replaced))
-  let added := changes.reverse.flatMap (·.added)
+  let added := distinctTriples (changes.reverse.flatMap (·.added))
   let lostNodes : Std.HashSet String := Std.HashSet.ofList (changes.filterMap (·.lostNode))
   let base := base.map (withIris env.iris)
   let newIris := irisApartFrom lostNodes added base

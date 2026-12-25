@@ -30,7 +30,7 @@ class Restored:
         for p in (out, report):
             p.unlink(missing_ok=True)
         p = subprocess.run([str(ORACLE), "restore", CONTEXT, str(run.output), str(run.file), str(out), str(report)],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, timeout=20)
         self.code, self.stderr, self.output = p.returncode, p.stderr, run.output.read_text()
         self.loss_list = run.json()
         self.doc = json.loads(out.read_text()) if out.exists() else None
@@ -299,6 +299,40 @@ class RestoreSpdx3(unittest.TestCase):
         data["@graph"] = [n for n in data["@graph"] if "spdxId" not in n or n["spdxId"].split("#")[-1] in keep]
         data["@graph"] += nodes
         return data
+
+    def test_blank_nodes_with_many_paths_come_back(self):
+        def value(i, last):
+            return {"@id": f"_:b{i}"} if i < last else "end"
+        shared = [{"@id": f"_:b{i}", "type": "Foo", "a": value(i + 1, 40), "b": value(i + 1, 40)} for i in range(40)]
+        ring = [{"@id": f"_:r{i}", "type": "Foo", "a": {"@id": f"_:r{(i + 1) % 100}"}} for i in range(100)]
+        got = Restored("paths", self.minimal(*shared, *ring), direction="spdx3").doc
+        found = [n for n in got["@graph"] if n.get("type") == "Foo"]
+        self.assertEqual(len({n["@id"] for n in found}), 140)
+        self.assertEqual(sum(n["a"] == n.get("b") for n in found), 40)
+
+    def test_two_entries_of_one_element_do_not_copy_the_creation_info(self):
+        source = ROOT / "examples" / "lossy" / "output.spdx3.json"
+        infos = lambda text: text.count('"type": "CreationInfo"')
+        restored = Restored("creation-info", str(source), direction="spdx3").doc
+        self.assertEqual(infos(json.dumps(restored)), infos(json.dumps(json.loads(source.read_text()))))
+
+    def test_nested_values_come_back_once(self):
+        def nested(name):
+            return {"type": "Foo", "a": {"type": "Foo", "a": {"type": "Foo", "a": {"type": "Foo", "b": name}}}}
+        lost = {"type": "security_Vulnerability", "spdxId": NS + "#v", "creationInfo": "_:ci", "name": "v",
+                "one": [nested("x"), nested("y")], "two": {"@id": "_:held"}, "three": {"@id": "_:held"}, "verifiedUsing": ["urn:part"]}
+        held = {"@id": "_:held", **nested("z")}
+        part = {"spdxId": "urn:part", **nested("p")}
+        source = self.minimal(lost, held, part)
+        self.nodes(source)[RICH_NS + "SPDXRef-pkg"]["zz"] = [nested("q"), "urn:part"]
+        self.nodes(source)[RICH_NS + "SPDXRef-DOCUMENT"]["zz"] = "urn:part"
+        doc = Restored("nested", source, direction="spdx3").doc
+        got = self.nodes(doc)
+        self.assertCountEqual(got[NS + "#v"]["one"], lost["one"])
+        self.assertEqual(got[NS + "#v"]["two"], got[NS + "#v"]["three"])
+        self.assertEqual(got["urn:part"], part)
+        shared = [n for n in doc["@graph"] if n["type"] == "Foo" and "@id" in n]
+        self.assertEqual([{k: v for k, v in n.items() if k != "@id"} for n in shared], [nested("z")])
 
     def test_a_converted_node_does_not_take_the_iri_of_a_lost_node(self):
         plain = self.nodes(Restored("taken-plain", self.minimal(), direction="spdx3").doc)

@@ -84,6 +84,36 @@ theorem mem_documentCreationInfo {documentIri : String} {graph : List Triple} {t
       · simp [ne hs, ne ho]
   · exact h
 
+theorem mem_distinctTriples {t : Triple} {ts : List Triple} (h : t ∈ ts) : t ∈ distinctTriples ts := by
+  suffices H : ∀ (ts : List Triple) (acc : Array Triple × Std.HashSet Triple), (∀ x ∈ acc.2, x ∈ acc.1) →
+      ∀ x, x ∈ acc.1 ∨ x ∈ ts → x ∈ (ts.foldl (init := acc) fun acc t =>
+        if acc.2.contains t then acc else (acc.1.push t, acc.2.insert t)).1 from
+    Array.mem_toList_iff.mpr (H ts (#[], ∅) (by simp) t (.inr h))
+  intro ts
+  induction ts with
+  | nil => intro acc _ x hx; simpa using hx
+  | cons a ts ih =>
+    intro acc hacc x hx
+    rw [List.foldl_cons]
+    split
+    · rename_i hc
+      refine ih acc hacc x ?_
+      rcases hx with hx | hx
+      · exact .inl hx
+      · rcases List.mem_cons.mp hx with rfl | hx
+        · exact .inl (hacc _ (Std.HashSet.mem_iff_contains.mpr hc))
+        · exact .inr hx
+    · refine ih _ ?_ x ?_
+      · intro y hy
+        rcases Std.HashSet.mem_insert.mp hy with hy | hy
+        · simp [eq_of_beq hy]
+        · exact Array.mem_push_of_mem _ (hacc y hy)
+      · rcases hx with hx | hx
+        · exact .inl (Array.mem_push_of_mem _ hx)
+        · rcases List.mem_cons.mp hx with rfl | hx
+          · exact .inl (by simp)
+          · exact .inr hx
+
 theorem mem_assemble {env : Spdx3Env} {changes : List Change} {c : Change} {t ty : Triple}
     (hc : c ∈ changes) (ht : t ∈ c.added) (hty : ty ∈ c.added) (hp : ty.predicate = rdfType)
     (hsub : ty.subject = t.subject) (hs : isBNode t.subject = false) (ho : isBNode t.object = false) :
@@ -93,11 +123,11 @@ theorem mem_assemble {env : Spdx3Env} {changes : List Change} {c : Change} {t ty
   have added {x : Triple} (hx : x ∈ c.added) : x ∈ changes.reverse.flatMap (·.added) :=
     List.mem_flatMap.2 ⟨c, List.mem_reverse.2 hc, hx⟩
   simp only [List.mem_filter, List.mem_append]
-  refine ⟨Or.inr (added ht), ?_⟩
+  refine ⟨Or.inr (mem_distinctTriples (added ht)), ?_⟩
   rw [Bool.or_eq_true]
   right
   rw [Std.HashSet.contains_ofList, List.contains_iff_mem, List.mem_map]
-  exact ⟨ty, List.mem_filter.2 ⟨List.mem_append.2 (Or.inr (added hty)), by simp [hp]⟩, hsub⟩
+  exact ⟨ty, List.mem_filter.2 ⟨List.mem_append.2 (Or.inr (mem_distinctTriples (added hty))), by simp [hp]⟩, hsub⟩
 
 end
 
