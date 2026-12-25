@@ -62,7 +62,7 @@ def readJsonLdCmd (ctxPath path : String) (nt : Bool) : IO UInt32 := do
   let t1 ← IO.monoMsNow
   let text ← IO.FS.readFile path
   let t2 ← IO.monoMsNow
-  let json ← IO.ofExcept (Json.parse text)
+  let json ← IO.ofExcept (Bomsmith.Json.parseSbom text)
   let t3 ← IO.monoMsNow
   let triples ← IO.ofExcept (JsonLd.read ctx json)
   let t4 ← IO.monoMsNow
@@ -94,7 +94,7 @@ def jsonLdRoundtripCmd (ctxPath : String) (paths : List String) (printFirst : Bo
   let mut bad := 0
   let mut first := true
   for path in paths do
-    match Json.parse (← IO.FS.readFile path) >>= JsonLd.read ctx with
+    match Bomsmith.Json.parseSbom (← IO.FS.readFile path) >>= JsonLd.read ctx with
     | .error e => IO.println s!"{path}\tREJECTED\t{e}"
     | .ok ts =>
       let written := JsonLd.write ctx ts.toList
@@ -151,7 +151,7 @@ def spdx2JsonCmd (paths : List String) : IO UInt32 := do
   let mut bad := 0
   for path in paths do
     let text ← IO.FS.readFile path
-    match Lean.Json.parse text >>= ofLean >>= fun v => (Doc.read v).map (v, ·) with
+    match parseSbom text >>= ofLean >>= fun v => (Doc.read v).map (v, ·) with
     | .error e => IO.println s!"{path}\tERROR\t{e}"; bad := bad + 1
     | .ok (v, d) =>
       let direct := Doc.read d.write
@@ -179,11 +179,17 @@ def spdx2JsonCmd (paths : List String) : IO UInt32 := do
   return if bad == 0 then 0 else 1
 
 open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Spdx2 in
+def readTagValue (text : String) : Except String (Doc × List TagValue.Warning) := do
+  let (d, warnings) := TagValue.readText text
+  discard (parseSbom (toLean d.write).compress)
+  return (d, warnings)
+
+open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Spdx2 in
 /-- Read an SPDX 2.3 document as JSON or, with `tv`, as tag-value. -/
 def readSpdx2 (tv : Bool) (path : String) : IO (Except String (Doc × List TagValue.Warning)) := do
   let text ← IO.FS.readFile path
-  if tv then return .ok (TagValue.readText text)
-  else return (Lean.Json.parse text >>= ofLean >>= Doc.read).map (·, [])
+  if tv then return readTagValue text
+  else return (parseSbom text >>= ofLean >>= Doc.read).map (·, [])
 
 open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Spdx2 in
 /-- `oracle spdx2-tv (json|tv) FILE…`: read a document, write it as tag-value
@@ -355,11 +361,10 @@ open Bomsmith.Spdx2To3 (Report ReportLoss jsonReaderLosses surrogateLosses tvRea
 def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss × String)) := do
   let text ← IO.FS.readFile path
   if tv then
-    let (d, warnings) := Bomsmith.Spdx2.TagValue.readText text
-    return .ok (d, tvReaderLosses text d warnings, text)
+    return (readTagValue text).map fun (d, warnings) => (d, tvReaderLosses text d warnings, text)
   else
     return do
-      let json ← Lean.Json.parse text
+      let json ← parseSbom text
       let raw ← ofLean json
       let d ← Doc.read raw
       return (d, jsonReaderLosses raw d ++ surrogateLosses text json, text)

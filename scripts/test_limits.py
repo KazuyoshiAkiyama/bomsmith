@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+import json
+import pathlib
+import subprocess
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ORACLE = ROOT / "formal/.lake/build/bin/oracle"
+CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
+WORK = ROOT / "target/limits-tests"
+NS = "https://e.org/t"
+LEVELS_AROUND_A_FIELD = 3
+
+
+def spdx3(fields, **document):
+    return json.dumps({"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", **document, "@graph": [
+        {"type": "software_Package", "spdxId": NS + "#p", **fields}]})
+
+
+def spdx2(fields, **document):
+    return json.dumps({"spdxVersion": "SPDX-2.3", "dataLicense": "CC0-1.0", "SPDXID": "SPDXRef-DOCUMENT", "name": "t",
+                       "documentNamespace": NS, "creationInfo": {"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t"]},
+                       "packages": [{"SPDXID": "SPDXRef-p", "name": "p", "downloadLocation": "NOASSERTION", **fields}], **document})
+
+
+def nested(levels):
+    value = "x"
+    for i in range(levels):
+        value = {"a": value} if i % 2 else [value]
+    return value
+
+
+class Limits(unittest.TestCase):
+    def convert(self, direction, text):
+        WORK.mkdir(parents=True, exist_ok=True)
+        source, out, report = (WORK / f"{direction}.{x}" for x in ("in", "out", "report"))
+        source.write_text(text, encoding="utf-8")
+        for p in (out, report):
+            p.unlink(missing_ok=True)
+        p = subprocess.run([str(ORACLE), "convert", direction, CONTEXT, str(source), str(out), str(report)],
+                           capture_output=True, text=True, timeout=30)
+        self.assertEqual((out.exists(), report.exists()), (p.returncode == 0,) * 2, p.stderr)
+        return p.returncode, p.stderr
+
+    def assertLimit(self, direction, accepted, refused, message):
+        code, stderr = self.convert(direction, accepted)
+        self.assertEqual(code, 0, stderr[:300])
+        code, stderr = self.convert(direction, refused)
+        self.assertEqual(code, 2)
+        self.assertIn(message, stderr)
+
+    def test_json(self):
+        cases = {
+            "levels": ("64 levels", lambda n: {"zz": nested(64 - LEVELS_AROUND_A_FIELD + n)}),
+            "string": ("/zz: more than 4194304 bytes in a string", lambda n: {"zz": "é" * (2 * 1024 * 1024) + "a" * n}),
+            "name": ("1024 bytes in a property name", lambda n: {"z" * (1024 + n): "x"}),
+        }
+        for direction, make, own in (("spdx3", spdx3, 2), ("json", spdx2, 3)):
+            for name, (message, fields) in cases.items():
+                with self.subTest(name, direction=direction):
+                    self.assertLimit(direction, make(fields(0)), make(fields(1)), message)
+            with self.subTest("number", direction=direction):
+                number = lambda n: make({"zz": "N"}).replace('"N"', "-1." + "2" * (61 + n) if direction == "spdx3" else "-" + "1" * (63 + n))
+                self.assertLimit(direction, number(0), number(1), "64 characters in a number")
+            with self.subTest("properties", direction=direction):
+                many = lambda n: make({f"z{i}": "x" for i in range(256 - own + n)})
+                self.assertLimit(direction, many(0), many(1), "256 properties in an object")
+            with self.subTest("names", direction=direction):
+                used = len(set(self.names(json.loads(make({"zz": []})))))
+                many = lambda n: make({"zz": [{f"z{i}": "x" for i in range(k, min(k + 200, 4096 - used + n))}
+                                              for k in range(0, 4096 - used + n, 200)]})
+                self.assertLimit(direction, many(0), many(1), "4096 different property names")
+
+    def names(self, value):
+        if isinstance(value, dict):
+            for k, v in value.items():
+                yield k
+                yield from self.names(v)
+        elif isinstance(value, list):
+            for v in value:
+                yield from self.names(v)
+
+    def test_an_exponent_counts_in_a_number(self):
+        for exponent in ("e-5", "E-5", "e+5"):
+            with self.subTest(exponent):
+                number = lambda n: spdx3({"zz": "N"}).replace('"N"', "1." + "2" * (59 + n) + exponent)
+                self.assertLimit("spdx3", number(0), number(1), "64 characters in a number")
+
+    def test_identifiers(self):
+        iri = lambda n: "https://e.org/" + "i" * (32768 - 14 + n)
+        self.assertLimit("spdx3", spdx3({"spdxId": iri(0)}), spdx3({"spdxId": iri(1)}), "/@graph/0/spdxId: more than 32768 bytes in an identifier")
+        self.assertLimit("json", spdx2({}, documentNamespace=iri(0)), spdx2({}, documentNamespace=iri(1)), "/documentNamespace: more than 32768")
+        blank = lambda n: spdx3({"zz": {"@id": "_:" + "b" * (32766 + n), "type": "Foo"}})
+        self.assertLimit("spdx3", blank(0), blank(1), "/@graph/0/zz/@id: more than 32768 bytes in an identifier")
+        name = lambda n: "SPDXRef-" + "i" * (32760 + n)
+        self.assertLimit("json", spdx2({"SPDXID": name(0)}), spdx2({"SPDXID": name(1)}), "/packages/0/SPDXID: more than 32768")
+
+    def test_an_escape_counts_as_the_character_that_it_stands_for(self):
+        text = spdx3({"zz": "HERE"}).replace("HERE", "\\u0061" * (4 * 1024 * 1024 // 6 + 10))
+        self.assertEqual(self.convert("spdx3", text)[0], 0)
+        brackets = json.dumps('\\"' + "[{" * 100 + "1" * 100)
+        self.assertEqual(self.convert("spdx3", spdx3({"zz": "HERE"}).replace('"HERE"', brackets))[0], 0)
+
+    def test_tag_value(self):
+        text = lambda n: ("SPDXVersion: SPDX-2.3\nDataLicense: CC0-1.0\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: t\n"
+                          f"DocumentNamespace: {NS}\nCreator: Tool: t\nCreated: 2026-01-01T00:00:00Z\n"
+                          f"PackageName: p\nSPDXID: SPDXRef-{'i' * (32760 + n)}\nPackageDownloadLocation: NOASSERTION\n")
+        self.assertLimit("tv", text(0), text(1), "32768 bytes in an identifier")
+
+    def test_a_text_that_would_stop_the_parser(self):
+        self.assertIn("64 levels", self.convert("spdx3", "[" * 5_000_000)[1])
+        self.assertIn("64 characters", self.convert("json", "1" * 5_000_000)[1])
+
+    def test_restore(self):
+        for direction, make in (("spdx3", spdx3), ("json", spdx2)):
+            with self.subTest(direction):
+                self.assertEqual(self.convert(direction, make({"zz": "x"}))[0], 0)
+                source, out, losses, restored, report = (WORK / f"{direction}.{x}" for x in ("in", "out", "losses", "restored", "r2"))
+                subprocess.run([str(ORACLE), "convert", direction, CONTEXT, str(source), str(out), str(WORK / "r"),
+                                "--loss-list", str(losses)], capture_output=True, check=True)
+                command = [str(ORACLE), "restore", CONTEXT, str(out), str(losses), str(restored), str(report)]
+                self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+                restored.unlink()
+                out.write_text(out.read_text().replace('"name":', '"zz": ' + json.dumps(nested(64)) + ', "name":', 1))
+                p = subprocess.run(command, capture_output=True, text=True)
+                self.assertEqual((p.returncode, "64 levels" in p.stderr, restored.exists()), (2, True, False), p.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

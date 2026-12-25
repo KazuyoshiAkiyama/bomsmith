@@ -52,7 +52,7 @@ class Reader(unittest.TestCase):
         random.seed(1)
         numbers = [f"{random.choice(['', '-'])}{random.randint(0, 10 ** random.randint(0, 25))}"
                    f"{random.choice(['', '.' + str(random.randint(0, 10 ** random.randint(0, 25))).zfill(3)])}"
-                   f"{random.choice(['', 'e', 'E+', 'e-'])}" for _ in range(400)]
+                   f"{random.choice(['', 'e', 'E+', 'e-'])}" for _ in range(250)]
         numbers = [n + str(random.randint(0, 60)) if n[-1] in "eE+-" else n for n in numbers]
         path = WORK / "numbers.json"
         fields = "".join(f',"n{i}":{n}' for i, n in enumerate(numbers))

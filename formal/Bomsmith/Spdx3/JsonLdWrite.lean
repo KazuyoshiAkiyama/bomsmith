@@ -149,12 +149,9 @@ def write (ctx : Context) (g : Graph) : Json :=
 
 def keyOrder : List String := ["@context", "type", "spdxId", "@id"]
 
-def maxIndentedDepth : Nat := 64
-
 /-- JSON text with a fixed key order: the keys of `first` in that order, then
 the other keys in alphabetical order. -/
 partial def render (first : List String) (j : Json) (indent : String := "") : String :=
-  if indent.length > 2 * maxIndentedDepth then j.compress else
   let inner := indent ++ "  "
   let block (open_ close : String) (items : List String) : String :=
     if items.isEmpty then open_ ++ close

@@ -14,7 +14,7 @@ open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Stage1 Bomsmith.Spdx3To2.Roundtr
 def readDoc (path : String) : IO (Except String Doc) := do
   try
     let text ← IO.FS.readFile path
-    return Json.parse text >>= ofLean >>= Doc.read
+    return parseSbom text >>= ofLean >>= Doc.read
   catch e => return .error s!"{path}: {e}"
 
 def parseLoc (j : Json) : Except String (Option Loc) := do
@@ -114,7 +114,7 @@ def toSpdx2Orders (ctxPath inPath outPath : String) : IO UInt32 := do
   let d ← match ← readDoc inPath with
     | .error m => IO.eprintln m; return 2
     | .ok d => pure d
-  let fromFile ← match (← readJson outPath) >>= Spdx3.JsonLd.read ctx with
+  let fromFile ← match parseSbom (← IO.FS.readFile outPath) >>= Spdx3.JsonLd.read ctx with
     | .error m => IO.eprintln s!"{outPath}: {m}"; return 2
     | .ok g => pure g.toList
   let memory := (toSpdx3 d).graph

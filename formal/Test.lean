@@ -53,6 +53,11 @@ open Bomsmith.Spdx3To2 in
 open Bomsmith.LossFile in
 #assert_standard_axioms mem_order_iff withCounts_perm withCounts_order_perm withCounts_nodup
 
+#guard ({} : Bomsmith.Json.Limits).elements == 8388608
+#guard (Bomsmith.Json.parseSbom "{\"@graph\": [1, 2]}" { elements := 2 }).isOk
+#guard !(Bomsmith.Json.parseSbom "{\"@graph\": [1, 2, 3]}" { elements := 2 }).isOk
+#guard !(Bomsmith.Json.parseSbom "{\"packages\": [1], \"files\": [2], \"snippets\": [3]}" { elements := 2 }).isOk
+
 open Bomsmith.Spdx3To2 in
 #assert_standard_axioms convert_declares_iris
 

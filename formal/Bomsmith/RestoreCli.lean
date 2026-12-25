@@ -80,7 +80,7 @@ def restoreFiles (ctxPath outputPath lossPath restoredPath reportPath : String) 
   match losses.source, losses.target with
   | "2.3", "3.0.1" =>
     let read := do
-      let j ← Json.parse text
+      let j ← parseSbom text
       let graph ← Spdx3.JsonLd.read ctx j
       let nodes ← (← j.getObjVal? "@graph").getArr?
       let some restored := restore2 outputMatches losses.inputId nodes graph.toList entries
@@ -96,7 +96,7 @@ def restoreFiles (ctxPath outputPath lossPath restoredPath reportPath : String) 
       | .ok _ => return 0
       | .error m => IO.eprintln s!"{restoredPath}: not an SPDX 2.3 document: {m}"; return 1
   | "3.0.1", "2.3" =>
-    match Json.parse text >>= ofLean >>= Doc.read with
+    match parseSbom text >>= ofLean >>= Doc.read with
     | .error m => IO.eprintln s!"{outputPath}: {m}"; return 2
     | .ok d =>
       let (graph, outcomes) := toSpdx3Document (Spdx3Env.of ctx outputMatches losses.inputId d entries) entries

@@ -1,3 +1,4 @@
+import Bomsmith.Json.Limits
 import Bomsmith.Spdx2.TagValue
 import Bomsmith.Spdx3.JsonLd
 import Bomsmith.Json.Surrogates
@@ -47,7 +48,7 @@ def readInput (ctx : Spdx3.JsonLd.Context) (path : String) : IO (Except String (
   try
     let text ← IO.FS.readFile path
     return do
-      let json ← Lean.Json.parse text
+      let json ← parseSbom text
       let triples ← Spdx3.JsonLd.read ctx json
       let losses := (Spdx3.JsonLd.unread ctx json triples).map (LossKind.unreadInput, ·) ++
         (loneSurrogateParts text json).map (LossKind.loneSurrogate, ·)

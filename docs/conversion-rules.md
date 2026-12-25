@@ -592,7 +592,6 @@ oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss
 - `converted` is what the rule of the field wrote in the output. It holds each node of the SPDX 3 JSON-LD `@graph` that holds a triple of the rule. Each node keeps the members that the rule wrote, with the values that the output gives them, so each node of `converted` is part of the node of the output with the same identifier. The member `element` holds only the elements that the rule added, because the list of the output names every element of the document.
 - `restorable` is `false` when the conversion knows that the restore mode cannot put `original` back. An entry with `true` can still be refused, for example when the output was changed or when the conversion to SPDX 2.3 does not write the element, and the report of the restore gives the reason. It is `false` for a line of tag-value, for a JSON pointer that leads through a list, because the number of a list member in the input does not name a member of the output, for a part of an element whose IRI another part of the input also has, for a field whose value differs from the value of the first element with the same `SPDXID`, for a loss of the whole input, and for an entry that is `merged` or `rewritten` and has no `converted`.
 - `detail` is the meaning of the kind from those tables.
-- The file is indented. A value more than 64 levels deep is on one line.
 - In the direction `spdx3-to-spdx2`, `elementId` is the `SPDXID` that the output gives the node, or the IRI of the node when the output does not hold it. `field` is the property of the input, as the context names it, for `unsupported-property`, and empty for a loss of a whole node. For `unsupported-property`, `original` is the JSON-LD nodes of the property and of the parts under it. A part is a blank node, or a node with an IRI and no `creationInfo`, such as an `ExternalRef` that has an IRI. For `unsupported-element` and `relationship-type`, `original` is the JSON-LD nodes of the node and of its parts. A blank node that no node with an IRI reaches has no identifier in the output, so its loss is located at the document, and `original` holds the blank node. For `generated-identifier`, `original` is the IRI, `converted` is the `SPDXID`, and `action` is `rewritten`. For `node-iri`, `original` is the IRI. For `unread-input`, `original` is the unread part of the input. Other kinds have no `original`. `restorable` is true when the entry has `original`, except in these cases: a `node-iri` of a node other than the `SpdxDocument`, a `generated-identifier` that names an end of a relationship, the property `element`, a property of a node that comes back under another IRI, a property of a blank node that no node with an IRI reaches, and `unread-input`. When a lost blank node holds another one, only the entry of the holder is restorable, because its `original` holds both. The detail of the report follows `Detail: `.
 - In the direction `spdx3-to-spdx2`, each entry of `synthesized` in the report is an entry of the kind `synthesized` with the `action` `synthesized`. `location` is the element and the field of the output, `original` is `null`, `converted` is the value that the output holds at that field, and `restorable` is true except for the fields `checksums`, `externalDocumentRefs`, and `documentNamespace`. The reason follows the meaning of the kind.
 - The entries follow the input. In the direction `spdx2-to-spdx3`, that is the order in which the conversion reads the input: the fields of the document, the creation information, the extracted licenses, the packages, the files, the snippets, and the relationships, each list in its order in the input, then the parts that the reader did not read. JSON gives no order to the members of an object, so the fields of one element come in the order of the field tables of section 3. In the direction `spdx3-to-spdx2`, that is the order in which the nodes first occur in the input. A location is an `elementId` and a `field`. The entries at one location are sorted by `kind`, and the entries of one kind keep the order of the input. In the direction `spdx2-to-spdx3`, equal parts of the input give one entry, and its `count` is their number. In the direction `spdx3-to-spdx2`, blank nodes with one content are one value, so they give one loss.
@@ -758,7 +757,7 @@ oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv
 | 3 | `--fail-on-loss` is given, the report holds a loss, and no condition of exit code 1 holds. The command has written the document, the report, and the loss list file. |
 | 1 | `--tv` is given and tag-value cannot hold the document, or `--verify` finds a difference. The command has written the document and the report. |
 | 1 | A subject of the input graph is a literal, or the context file cannot be read. The command writes nothing. |
-| 2 | The arguments do not match the usage, the input file cannot be read, or the JSON-LD reader rejects the input. The command writes nothing. |
+| 2 | The arguments do not match the usage, the input file cannot be read, the input is over a limit of section 13, or the JSON-LD reader rejects the input. The command writes nothing. |
 
 ### The document
 
@@ -1550,7 +1549,7 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 - The JSON-LD reader of `formal/Bomsmith/Spdx3/JsonLd.lean` reads a value object, `{"@value": …}` with or without `@language`, as a blank node. The conversion then sees no literal. The property is `unsupported-property`, and the blank node is `unsupported-element` (row G36 of `docs/ambiguities.md`).
 - The JSON-LD reader reads the members of `@graph`. Everything else is `unread-input` at the document, with the JSON Pointer and the value as detail: a key beside `@graph`, a `@context` other than `https://spdx.org/rdf/3.0.1/spdx-context.jsonld`, a term that `@context` defines in the file, a second identifier of a node, a node that has only an identifier that nothing else names, and a member of `type` that is not a string. A key whose value is an empty array is not reported.
 - A string or a key with a lone surrogate is `lone-surrogate` at the document, as in section 7.
-- The JSON-LD reader rejects a property value that is a number with more than 100,000 decimal places (B39 of `docs/open-questions.md`).
+- The JSON-LD reader rejects a property value that is a number with more than 100,000 decimal places, which an exponent can give (B39 of `docs/open-questions.md`).
 - Some inputs differ only in form, and they give one output and one report. The conversion declares nothing for them, because the maintainer decided that such inputs say the same thing (B36 of `docs/open-questions.md`). The conversion does not tell apart:
   - Values of a property that differ in order or are repeated.
   - A number and the string of the same digits, and a range `007` and `7`.
@@ -1661,3 +1660,22 @@ These names changed on 2026-12-25. The old names no longer work.
 | the loss list action `defaulted` | `synthesized` |
 | `back.spdx.json` and `back.report.json` in `examples/` | `roundtrip.spdx.json` and `roundtrip.report.json` |
 | `scripts/check_back.sh` and `scripts/check_back.py` | `scripts/check_to_spdx2.sh` and `scripts/check_to_spdx2.py` |
+
+## 13. Input limits
+
+`oracle convert` and `oracle restore` refuse an SBOM that is over one of these limits, with exit code 2 and no output. The message names the limit and the place. The place is a JSON Pointer, the offset of a byte, or the whole document. An input of exactly the limit is accepted. The maintainer chose the limits as a generous estimate of what an SBOM can hold (B39 of `docs/open-questions.md`).
+
+| What | Limit |
+| --- | --- |
+| Objects and arrays inside each other, with the outermost one | 64 levels |
+| A string, in UTF-8 after its escapes are read | 4,194,304 bytes |
+| An identifier, which is the value of `spdxId`, `@id`, `SPDXID`, or `documentNamespace` | 32,768 bytes |
+| A property name | 1,024 bytes |
+| A number, as the input writes it | 64 characters |
+| The properties of one object | 256 |
+| The different property names of a document | 4,096 |
+| The members of `@graph`, or of `packages`, `files`, and `snippets` together | 8,388,608 |
+
+The length of any other list and the size of the file have no limit. For a tag-value input, the limits apply to the document as SPDX 2.3 JSON holds it, so an offset is one in that JSON text. A line that the tag-value reader does not read has no limit. The loss list file that `oracle restore` reads has no limits.
+
+The context file of SPDX 3.0.1 defines more than 256 terms. An input whose `@context` is an object with all of them is therefore refused. SPDX 3.0.1 does not allow such an input, because `@context` refers to the context file by its URL (<https://spdx.github.io/spdx-spec/v3.0.1/serializations/>, "JSON-LD context file").
