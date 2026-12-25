@@ -97,9 +97,10 @@ def Result.lossEntries (r : Result) (inputTriples : List Triple)
   let pos (l : Spdx2.Loss) := first.getD l.subject inputTriples.length
   let losses := (r.losses.mergeSort fun a b => pos a ≤ pos b).map fun l =>
     let k := LossKind.all.find? (·.pattern == l.pattern)
+    let node := l.unplaced.getD l.subject
     let original : Option String := match k with
-      | some .unsupportedElement | some .relationshipType => render (ownTriples l.subject none)
-      | some .unsupportedProperty => l.property.bind fun p => render (ownTriples l.subject (some p))
+      | some .unsupportedElement | some .relationshipType => render (ownTriples node none)
+      | some .unsupportedProperty => l.property.bind fun p => render (ownTriples node (some p))
       | some .elementId => some (Json.str l.subject.key).compress
       | _ => none
     ({ kind := (k.map (·.name)).getD l.pattern,
@@ -108,7 +109,7 @@ def Result.lossEntries (r : Result) (inputTriples : List Triple)
        field := (l.property.map Spdx2To3.shortTerm).getD "",
        originalJson := original,
        convertedJson := if k == some .elementId then (outId l.subject).map (Json.str · |>.compress) else none,
-       restorable := original.isSome,
+       restorable := original.isSome && (l.unplaced.isNone || l.property.isNone),
        detail := (k.map (·.meaning)).getD "" ++
          (if l.detail.isEmpty then "" else " Detail: " ++ l.detail ++ ".") } : LossFile.Entry)
   let doc := r.doc.write

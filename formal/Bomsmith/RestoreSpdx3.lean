@@ -16,6 +16,7 @@ structure Change where
   lostNode : Option String := none
   replaced : List NodeProperty := []
   added : List Triple := []
+  unplaced : List Term := []
 
 structure Spdx3Env where
   context : Spdx3.JsonLd.Context
@@ -132,6 +133,13 @@ def plan (env : Spdx3Env) (changes : List Change) (e : LossFile.Entry) : Except 
   let added ← readNodes env original
   unless e.field.isEmpty || env.nodes.contains node do
     throw "SPDX 2.3 keeps no identifier for the node, so the restored document does not hold it."
+  let subjects := (added.map (·.subject)).eraseDups
+  if e.field.isEmpty && subjects.all isBNode then
+    let own : Term → Term
+      | .bnode label => .bnode s!"{label}-{changes.length}"
+      | t => t
+    return { added := added.map fun t => { t with subject := own t.subject, object := own t.object },
+             unplaced := subjects.map own } :: changes
   let ownValues := added.filter fun t => t.subject == .iri node && t.predicate != P.element
   if ownValues.isEmpty then
     throw "The entry names the node by an identifier that the output does not give it."
@@ -145,7 +153,7 @@ def plan (env : Spdx3Env) (changes : List Change) (e : LossFile.Entry) : Except 
   return { lostNode := if e.field.isEmpty && !known then some node else none,
            replaced, added := listed ++ added } :: changes
 
-def reachable (graph : List Triple) : List Triple :=
+def reachable (unplaced : List Term) (graph : List Triple) : List Triple :=
   let nodes := bySubject graph
   let rec go : Nat → List Term → Std.HashSet Term → Std.HashSet Term
     | 0, _, seen | _, [], seen => seen
@@ -153,8 +161,8 @@ def reachable (graph : List Triple) : List Triple :=
       let next := ((nodes.getD t []).map (·.object)).filter fun o => isBNode o && !seen.contains o
       go n (next ++ rest) (seen.insertMany next)
   let named := (graph.map (·.object)).filter isBNode
-  let roots := (graph.filter (!isBNode ·.subject)).map (·.object) |>.filter isBNode
-  let kept := go (graph.length + named.length + 1) roots (Std.HashSet.ofList roots)
+  let roots := unplaced ++ ((graph.filter (!isBNode ·.subject)).map (·.object)).filter isBNode
+  let kept := go (graph.length + named.length + unplaced.length + 1) roots (Std.HashSet.ofList roots)
   graph.filter fun t => !isBNode t.subject || kept.contains t.subject
 
 def documentCreationInfo (documentIri : String) (graph : List Triple) : List Triple :=
@@ -202,7 +210,7 @@ def assemble (env : Spdx3Env) (changes : List Change) : List Triple :=
     (withIris newIris)
   let graph := kept.filter (fun t => !lostNodes.contains t.subject.key) ++ added
   let typed : Std.HashSet Term := Std.HashSet.ofList ((graph.filter (·.predicate == rdfType)).map (·.subject))
-  reachable (shareCreationInfo (documentCreationInfo env.documentIri (graph.filter fun t =>
+  reachable (changes.flatMap (·.unplaced)) (shareCreationInfo (documentCreationInfo env.documentIri (graph.filter fun t =>
     isBNode t.subject || typed.contains t.subject)))
 
 def toSpdx3Document (env : Spdx3Env) (es : List LossFile.Entry) : List Triple × List Outcome :=

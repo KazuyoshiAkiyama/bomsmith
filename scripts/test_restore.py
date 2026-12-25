@@ -272,6 +272,18 @@ class RestoreSpdx3(unittest.TestCase):
         got = self.nodes(Restored("nested", self.minimal(file), direction="spdx3").doc)
         self.assertEqual(got[file["spdxId"]]["software_contentIdentifier"], [value])
 
+    def test_a_lost_blank_node_that_no_node_names_comes_back(self):
+        cid = {"type": "software_ContentIdentifier", "software_contentIdentifierType": "gitoid",
+               "software_contentIdentifierValue": "gitoid:blob:sha1:aa"}
+        rel = {"type": "Relationship", "creationInfo": "_:creationinfo", "relationshipType": "hasTest",
+               "from": RICH_NS + "SPDXRef-pkg", "to": [RICH_NS + "SPDXRef-tool"], "comment": "kept"}
+        r = Restored("unplaced", self.minimal({**cid, "@id": "_:c"}, {**cid, "@id": "_:d"}, {**rel, "@id": "_:r"}),
+                     direction="spdx3")
+        self.assertEqual(r.code, 0)
+        of = lambda t: [n for n in r.doc["@graph"] if n["type"] == t]
+        self.assertEqual([{k: n[k] for k in cid} for n in of("software_ContentIdentifier")], [cid, cid])
+        self.assertEqual([n["comment"] for n in of("Relationship") if n.get("relationshipType") == "hasTest"], ["kept"])
+
     def test_two_equal_nested_nodes_stay_two(self):
         value = {"type": "Hash", "algorithm": "crystalsKyber", "hashValue": "aa"}
         data = self.minimal()

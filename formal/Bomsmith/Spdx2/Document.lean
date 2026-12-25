@@ -79,6 +79,8 @@ structure Loss where
   subject : Rdf.Term
   detail : String
   property : Option String := none
+  /-- The blank node that the loss is about, when `subject` is the document in its place. -/
+  unplaced : Option Rdf.Term := none
   deriving Repr, Inhabited
 
 structure Output where

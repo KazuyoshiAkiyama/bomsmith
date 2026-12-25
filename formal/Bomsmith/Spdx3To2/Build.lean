@@ -78,7 +78,7 @@ def relocate (sites : Std.HashMap Term Site) (docAt : Term) (l : Spdx2.Loss) : S
   | .bnode _ =>
     match sites.get? l.subject with
     | some s => { l with subject := s.owner, detail := s.path ++ l.detail, property := s.top <|> l.property }
-    | none => { l with subject := docAt }
+    | none => { l with subject := docAt, unplaced := some l.subject }
   | _ => l
 
 /-- The version of the License List, from the expressions that a written field uses. The

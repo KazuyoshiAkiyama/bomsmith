@@ -58,8 +58,8 @@ open Bomsmith.Rdf
 open Spdx3To2 (isBNode)
 open Spdx2To3 (creationInfoNode)
 
-theorem mem_reachable {graph : List Triple} {t : Triple} (h : t ∈ graph) (hs : isBNode t.subject = false) :
-    t ∈ reachable graph := by
+theorem mem_reachable {unplaced : List Term} {graph : List Triple} {t : Triple} (h : t ∈ graph) (hs : isBNode t.subject = false) :
+    t ∈ reachable unplaced graph := by
   simp only [reachable, List.mem_filter]
   exact ⟨h, by simp [hs]⟩
 
