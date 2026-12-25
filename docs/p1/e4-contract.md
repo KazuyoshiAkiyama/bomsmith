@@ -119,7 +119,7 @@ R11 covers each of these at least once.
 
 | Pattern | Section of the mapping | Trigger |
 | --- | --- | --- |
-| `spdx3-to-spdx2/unsupported-element` | 8, 10.1 D10 and D11 | An element that SPDX 2.3 cannot hold: a vulnerability, a VEX relationship, a build. A relationship with such an element at one end. A file with no checksum that SPDX 2.3 can write, which becomes a package. |
+| `spdx3-to-spdx2/unsupported-element` | 8, 10.1 D10 and D11 | An element that SPDX 2.3 cannot hold: a vulnerability, a VEX relationship, a build. A relationship with such an element at one end. A file with no checksum that SPDX 2.3 can write. |
 | `spdx3-to-spdx2/unsupported-property` | 8, 10.1 D5 | A property with no SPDX 2.3 field: a property of the AI profile on a package, a `dataLicense` other than `CC0-1.0`, a checksum algorithm that SPDX 2.3 does not have, an external reference with an empty locator, a license structure that holds a `CustomLicenseAddition`. |
 | `spdx3-to-spdx2/relationship-type` | 8 | A relationship type that SPDX 2.3 does not have. |
 | `spdx3-to-spdx2/element-id` | 8, 10.1 D8 | An element whose IRI is outside the document namespace, or whose local part is not an SPDX 2.3 identifier. |

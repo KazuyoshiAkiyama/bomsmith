@@ -270,6 +270,9 @@ class AnnotationCreators(Case):
                 self.assertEqual([a["comment"] for a in o.doc()["packages"][0].get("annotations", [])], written)
                 self.assertEqual(self.annotation_losses(o),
                                  [] if written else [("unsupported-element", "no statement")])
+        del note["statement"], note["annotationType"]
+        self.assertEqual(self.annotation_losses(convert("ann-no-type-no-statement", whole)),
+                         [("unsupported-element", "no annotationType"), ("unsupported-element", "no statement")])
 
     def test_one_creator_written(self):
         o = convert("ann-one", self.annotated(createdBy=[NS + "SPDXRef-acme", NS + "SPDXRef-AG"]))
@@ -303,6 +306,19 @@ class FileWithNoChecksum(Case):
                 self.assertEqual(sorted((p, at, d) for p, at, d in o.losses()),
                                  [("unsupported-element", NS + "SPDXRef-d", "no checksum"),
                                   ("unsupported-element", NS + "SPDXRef-r", "to " + NS + "SPDXRef-d")])
+
+    def test_one_checksum_that_can_be_written_is_enough(self):
+        hashes = [{"type": "Hash", "algorithm": "other", "hashValue": "cd"},
+                  {"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}]
+        o = self.convert_file("file-two-hashes", verifiedUsing=hashes)
+        self.assertEqual([f["checksums"] for f in o.doc()["files"]],
+                         [[{"algorithm": "SHA1", "checksumValue": "a" * 40}]])
+        self.assertEqual([(p, d) for p, _, d in o.losses()], [("unsupported-property", "verifiedUsing other:cd")])
+
+    def test_a_node_that_is_also_a_package_is_a_package(self):
+        o = self.convert_file("file-and-package", type=["software_File", "software_Package"])
+        self.assertEqual([p["SPDXID"] for p in o.doc()["packages"]], ["SPDXRef-d", "SPDXRef-p1"])
+        self.assertEqual(o.losses(), [])
 
 
 class LicenseListVersion(Case):

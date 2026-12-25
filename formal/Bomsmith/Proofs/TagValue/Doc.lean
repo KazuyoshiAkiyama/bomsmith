@@ -222,12 +222,6 @@ theorem zipIdx_flatMap_snd {α β : Type} (G : Nat → List β) (l : List α) (k
   | nil => rfl
   | cons x xs ih => simp [List.zipIdx_cons, ih, List.range'_succ]
 
-theorem filterMap_map' {α β γ : Type} (f : α → β) (g : β → Option γ) (l : List α) :
-    (l.map f).filterMap g = l.filterMap fun x => g (f x) := by
-  induction l with
-  | nil => rfl
-  | cons x xs ih => simp [List.filterMap_cons, ih]
-
 theorem filterMap_none' {α β : Type} (l : List α) :
     l.filterMap (fun _ => (none : Option β)) = [] := by
   induction l with
@@ -252,37 +246,37 @@ theorem flatMap_singleton'' {α β : Type} (f : α → β) (l : List α) :
   | cons x xs ih => simp [ih]
 
 theorem pkgsOf_blocks (d : Doc) : pkgsOf (blocks d) = d.packages.map pkgRead := by
-  simp only [pkgsOf, blocks, List.filterMap_append, filterMap_map', List.filterMap_flatMap, pkgBlocks,
+  simp only [pkgsOf, blocks, List.filterMap_append, List.filterMap_map, Function.comp_def, List.filterMap_flatMap, pkgBlocks,
     fileBlocks, snippetBlocks, List.filterMap_cons, filterMap_none', flatMap_nil', List.append_nil,
     List.nil_append]
   rw [zipIdx_flatMap_fst (fun p => [pkgRead p]), flatMap_singleton'']
 
 theorem filesOf_blocks (d : Doc) :
     filesOf (blocks d) = (orphans d ++ (List.range d.packages.length).flatMap (owned d)).map fileRead := by
-  simp only [filesOf, blocks, List.filterMap_append, filterMap_map', List.filterMap_flatMap, pkgBlocks,
+  simp only [filesOf, blocks, List.filterMap_append, List.filterMap_map, Function.comp_def, List.filterMap_flatMap, pkgBlocks,
     fileBlocks, snippetBlocks, List.filterMap_cons, filterMap_none', flatMap_nil', List.append_nil,
     List.nil_append, flatMap_singleton'']
   rw [zipIdx_flatMap_snd (fun i => (owned d i).map fileRead), List.map_append, List.map_flatMap,
     List.range_eq_range']
 
 theorem snippetsOf_blocks (d : Doc) : snippetsOf (blocks d) = d.snippets.map snippetRead := by
-  simp only [snippetsOf, blocks, List.filterMap_append, filterMap_map', List.filterMap_flatMap, pkgBlocks,
+  simp only [snippetsOf, blocks, List.filterMap_append, List.filterMap_map, Function.comp_def, List.filterMap_flatMap, pkgBlocks,
     fileBlocks, snippetBlocks, List.filterMap_cons, filterMap_none', flatMap_nil', List.append_nil,
     List.nil_append, flatMap_singleton'']
 
 theorem licensesOf_blocks (d : Doc) : licensesOf (blocks d) = d.hasExtractedLicensingInfos := by
-  simp only [licensesOf, blocks, List.filterMap_append, filterMap_map', List.filterMap_flatMap, pkgBlocks,
+  simp only [licensesOf, blocks, List.filterMap_append, List.filterMap_map, Function.comp_def, List.filterMap_flatMap, pkgBlocks,
     fileBlocks, snippetBlocks, List.filterMap_cons, filterMap_none', flatMap_nil', List.append_nil,
     List.nil_append, List.filterMap_some]
 
 theorem reviewsOf_blocks (d : Doc) : reviewsOf (blocks d) = d.revieweds := by
-  simp only [reviewsOf, blocks, List.filterMap_append, filterMap_map', List.filterMap_flatMap, pkgBlocks,
+  simp only [reviewsOf, blocks, List.filterMap_append, List.filterMap_map, Function.comp_def, List.filterMap_flatMap, pkgBlocks,
     fileBlocks, snippetBlocks, List.filterMap_cons, filterMap_none', flatMap_nil', List.append_nil,
     List.nil_append, List.filterMap_some]
 
 theorem relsOf_blocks (d : Doc) :
     relsOf (blocks d) = describesRels d ++ (d.relationships ++ hasFilesRels d) := by
-  simp only [relsOf, blocks, List.filterMap_append, filterMap_map', List.filterMap_flatMap, pkgBlocks,
+  simp only [relsOf, blocks, List.filterMap_append, List.filterMap_map, Function.comp_def, List.filterMap_flatMap, pkgBlocks,
     fileBlocks, snippetBlocks, List.filterMap_cons, filterMap_none', flatMap_nil', List.append_nil,
     List.nil_append, List.filterMap_some]
 
@@ -297,7 +291,7 @@ def annsDoc (d : Doc) : List (String × Annotation) :=
   d.snippets.flatMap fun s => s.annotations.map fun a => (s.spdxId, a)
 
 theorem annsOf_blocks (d : Doc) : annsOf (blocks d) = annsDoc d := by
-  simp only [annsOf, blocks, List.filterMap_append, filterMap_map', List.filterMap_flatMap, pkgBlocks,
+  simp only [annsOf, blocks, List.filterMap_append, List.filterMap_map, Function.comp_def, List.filterMap_flatMap, pkgBlocks,
     fileBlocks, snippetBlocks, List.filterMap_cons, filterMap_none', List.append_nil,
     filterMap_some']
   rfl

@@ -770,7 +770,7 @@ An element of another document gets a reference of the form `DocumentRef-d:SPDXR
 
 - A `software_Package`, an `ai_AIPackage`, and a `dataset_DatasetPackage` are packages. The properties of the AI and Dataset profiles have no row, so each of their values is `unsupported-property`.
 - A `software_File` is a file when it has a `Hash` that SPDX 2.3 can write. The algorithm of such a hash is in the hash table of section 3.
-- A `software_File` with no such hash, such as a directory, is not written, because SPDX 2.3 requires a checksum on a file (clause 8.4). It is `unsupported-element` with the detail `no checksum`. A relationship with such a file at one end follows the rule for an end that cannot be written.
+- A `software_File` with no such hash, such as a directory, is not written, because SPDX 2.3 requires a checksum on a file (clause 8.4). It is `unsupported-element` with the detail `no checksum`. A relationship with such a file at one end follows the rule for an end that cannot be written, and a license relationship from it is `relationship-type`.
 - A `software_File` that the conversion to SPDX 3 made from `packageFileName` is taken back into its package, as the subsection on packages states.
 - A `software_Snippet` is a snippet when its `software_snippetFromFile` is written here as a file and it has a byte range or a line range with two numbers. A range is a node of the class `PositiveIntegerRange`. Otherwise the snippet is `unsupported-element`, with the detail `no software_snippetFromFile`, `no software_byteRange`, or one loss with each detail (row G33 of `docs/ambiguities.md`). A number is a literal of one or more ASCII digits, such as `0` or `007`. The literals `+5`, `1_0`, and `-1` are not numbers (row G43).
 - An element whose subject is a blank node is not written, because it has no IRI to make an identifier from. It is `unsupported-element` (row G37 of `docs/ambiguities.md`).
@@ -916,7 +916,7 @@ Section 3 writes `packageFileName` as a file and joins the package to it by a `h
 - The IRI of the file is the base followed by `SPDXRef-File-<16 hex>`, the hash of section 1 over the `SPDXID` of the package and the file name.
 - No triple names the file, except the `to` of the relationship and the `element` lists of collections.
 
-The file and the relationship are then not written, and the conversion declares no loss for them. A hash value of the file that is not in lowercase follows the rule for `checksums` of a package. A hash of the file that SPDX 2.3 cannot write is `unsupported-property` at the package, with the detail `verifiedUsing <algorithm>:<value>`. Any other file is written as a file, and the relationship as `DISTRIBUTION_ARTIFACT`.
+The file and the relationship are then not written, and the conversion declares no loss for them. A hash value of the file that is not in lowercase follows the rule for `checksums` of a package. A hash of the file that SPDX 2.3 cannot write is `unsupported-property` at the package, with the detail `verifiedUsing <algorithm>:<value>`. Any other file follows the rules for a file, and the relationship is written as `DISTRIBUTION_ARTIFACT` when the file is written.
 
 <!-- generated: back props software_File (distribution file of a package) -->
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |

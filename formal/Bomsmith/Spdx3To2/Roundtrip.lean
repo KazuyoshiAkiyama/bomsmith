@@ -402,7 +402,7 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   relationships and the members of `documentDescribes` and `hasFiles` that name it.
   This rule does not apply to the document, which is always written." `e` holds the
   element when it holds an element of the same kind and identifier, so a file that
-  the conversion back writes as a package (section 9) is not held. -/
+  the result holds as a package is not held. -/
   let unsupported := ((b.losses.filter (·.pattern == LossKind.unsupportedElement.pattern)).map
     (·.subject.key)).filter fun n => n != c.docIri && n != c.sbomIri
   let written := (elementIris e).map (·.2)

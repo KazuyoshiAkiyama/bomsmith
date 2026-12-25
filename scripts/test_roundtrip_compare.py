@@ -1883,6 +1883,16 @@ class LicenseInfoFromFiles(unittest.TestCase):
         e = json.loads((WORK / "license-info-document.e.spdx.json").read_text())
         self.assertEqual([a["comment"] for a in e["annotations"]], [text])
 
+        def on_file(graph, note):
+            package = next(n for n in graph if n["type"] == "software_Package")
+            note["subject"] = package["spdxId"] + "-file"
+            graph.append({"type": "software_File", "spdxId": note["subject"], "name": "./f",
+                          "creationInfo": package["creationInfo"],
+                          "verifiedUsing": [{"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}]})
+        self.edited("license-info-file", on_file)
+        e = json.loads((WORK / "license-info-file.e.spdx.json").read_text())
+        self.assertEqual([a["comment"] for a in e["files"][0]["annotations"]], [text])
+
     def test_two_annotations_of_one_package_give_one_list(self):
         def change(graph, note):
             graph.append({**note, "spdxId": note["spdxId"] + "-2", "statement": "SPDX 2.X LicenseInfoInFiles: Zlib"})

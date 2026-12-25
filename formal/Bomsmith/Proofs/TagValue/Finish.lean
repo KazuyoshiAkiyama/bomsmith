@@ -112,7 +112,7 @@ theorem sel_flatMap {α : Type} (k : String) (f : α → List (String × Annotat
 
 theorem sel_tag (t k : String) (anns : List Annotation) :
     sel k (anns.map fun a => (t, a)) = if t == k then anns else [] := by
-  simp only [sel, filterMap_map']
+  simp only [sel, List.filterMap_map, Function.comp_def]
   cases h : t == k
   · simp [filterMap_none']
   · simp
