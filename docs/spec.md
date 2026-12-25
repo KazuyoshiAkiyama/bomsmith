@@ -120,10 +120,10 @@ All four functions run on a graph that has already been ingested. For now they s
 
 ## 10. Output and reports
 
-Inspection results are written in two forms, SARIF and a private JSON format. Every crate emits the shared `Diagnostic` type. Only the `report` crate converts that type into a report format.
+Inspection results are written in two forms, SARIF and a JSON format of bomsmith's own. Every crate emits the shared `Diagnostic` type. Only the `report` crate converts that type into a report format.
 
 - SARIF. Used for integration with systems such as GitHub Code Scanning.
-- Private JSON. Includes the rule id, the position of the subject, and the severity.
+- bomsmith JSON. Includes the rule id, the position of the subject, and the severity.
 - Position. Carry a line and column in addition to a JSON Pointer. The pair can be placed directly in a SARIF region. A SHACL validation result returns the IRI or the blank node of the focus node, so the position index kept at ingest maps it back to the position in the original file.
 
 ## 11. Performance and resources
@@ -142,7 +142,7 @@ The supported environment is Linux x86_64 only. Treat WSL2 as Linux.
 | --- | --- |
 | What is shipped | A CLI and a library. The CLI is a thin wrapper over the library. |
 | Configuration | TOML project configuration kept in the repository. A CLI argument can override it. |
-| Distribution | A Linux x86_64 (glibc) binary (GitHub Releases), cargo install, and a container image. A musl static binary was dropped from the requirements by the user's decision (open-questions B22). |
+| Distribution | A Linux x86_64 (glibc) binary (GitHub Releases), cargo install, and a container image. A musl static binary was dropped from the requirements by the maintainer's decision (open-questions B22). |
 | Publication on crates.io | At first, only `bomsmith-model`, `bomsmith-fmt-*`, and the CLI. The others have `publish = false`. |
 | License | MIT |
 | Dependencies | A dependency on a C library is allowed. An optional function is split off by a feature. |

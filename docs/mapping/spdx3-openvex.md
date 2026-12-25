@@ -67,7 +67,7 @@ OpenVEX Inheritance, where a statement takes its products from the document (the
 | `identifiers.purl`, or an `@id` that is a purl | `software_packageUrl` |
 | `identifiers.cpe23` and `cpe22` | `externalIdentifier` of type `cpe23` or `cpe22`. |
 | `hashes` | A `Hash` in `verifiedUsing` (`sha-256` becomes `sha256`, and the same for the other algorithms). `blake2s-256` is not in SPDX 3, so it is the warning `openvex/unsupported-hash` and is kept in an extension property. |
-| `@id` only, an IRI that is not a purl | A reference to an element in another document. That IRI is used as-is for `to` and for the other ends, and it is declared in the document `import` as an `ExternalMap`. After a merge with an SBOM, the VEX attaches to the element with the same IRI. |
+| `@id` only, an IRI that is not a purl | A reference to an external element. That IRI is used as-is for `to` and for the other ends, and it is declared in the document `import` as an `ExternalMap`. After a merge with an SBOM, the VEX attaches to the element with the same IRI. |
 
 ## 5. SPDX 3.0.1 to OpenVEX
 

@@ -27,7 +27,7 @@ RUST_BANS = (
 )
 TERMS = Path(__file__).resolve().parent.parent / "docs/conversion-rules.md"
 TERM_SUFFIXES = {".lean", ".md", ".py", ".rs", ".sh"}
-TERM_EXEMPT = ("docs/worklog.md", "docs/spec.md", "docs/mapping/", "docs/inherited/", "docs/p0/", "spec-sources/", "tests/regression/", "LICENSES/")
+TERM_EXEMPT = ("docs/worklog.md", "docs/inherited/", "docs/p0/", "spec-sources/", "tests/regression/", "LICENSES/")
 
 
 def replaced_names() -> list[tuple[str, re.Pattern[str]]]:
@@ -53,6 +53,8 @@ def term_hits(path: Path, names: list[tuple[str, re.Pattern[str]]]) -> list[str]
     if path.suffix not in TERM_SUFFIXES or name.startswith(TERM_EXEMPT) or not path.is_file():
         return []
     text = re.sub(r"(?m)^\s*(?:--|///?|#)\s", "", path.read_text(encoding="utf-8"))
+    if name == "docs/mapping/spdx2-spdx3.md":
+        text = re.sub("`stand.in`", "", text)
     if path.resolve() == TERMS:
         text = text.split("\n## 12. Terms\n", 1)[0]
     return [f"replaced name '{n}'" for n, pattern in names if pattern.search(" ".join(text.split()))]

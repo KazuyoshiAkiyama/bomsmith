@@ -1,7 +1,7 @@
 # Mapping between SPDX 3.0.1 and CycloneDX 1.6
 
 - Status: needs review (open-questions B1 and B2). It is implemented as a draft, before a person has checked it.
-- Sources. The CycloneDX 1.6 JSON Schema (`schema/bom-1.6.schema.json`, https://github.com/CycloneDX/specification commit `ad83dae`, Apache-2.0) and the official SPDX 3.0.1 model. There is no official correspondence table between the two, so every row is a bomsmith judgment.
+- Sources. The CycloneDX 1.6 JSON Schema (`schema/bom-1.6.schema.json`, https://github.com/CycloneDX/specification commit `ad83dae`, Apache-2.0) and the official SPDX 3.0.1 model. There is no official mapping table between the two, so every row is a bomsmith judgment.
 - Read accepts 1.6 and 1.7. A document of 1.5 or earlier is read as 1.6, with a warning. Write emits 1.6. A document whose source was CycloneDX 1.7 is written back as 1.7, because a field that exists only in 1.7 does not pass the 1.6 schema.
 - Check. Of the official CycloneDX samples (https://github.com/CycloneDX/bom-examples commit `7d9172d`, CC0-1.0, fetched by `cargo xtask fetch-testdata`), the 52 documents of versions 1.4 to 1.7 round-trip CycloneDX to SPDX 3 to CycloneDX and agree field by field. The only differences are normalization of the time to UTC and `specVersion` (`crates/bomsmith-fmt-cdx/tests/cdx.rs`). The CycloneDX output of 56 SPDX 2 and SPDX 3 documents from spdx-examples all pass the CycloneDX 1.6 JSON Schema and bomsmith's validation, and a second conversion produces the same bytes.
 
@@ -16,7 +16,7 @@
 | CycloneDX | SPDX 3.0.1 |
 | --- | --- |
 | `serialNumber` (`urn:uuid:…`) | Namespace `<serialNumber>#`. If it is absent, `urn:bomsmith:cdx:<hash of the file name>#`. |
-| The whole BOM | An `SpdxDocument` (`<namespace>SPDXRef-DOCUMENT`) and a `software_Sbom` (`<namespace>SPDXRef-Sbom`, `rootElement` = `metadata.component`). The document `rootElement` is that one Sbom (the same shape as Yocto's SPDX 3. The user's decision, `docs/open-questions.md` B21). |
+| The whole BOM | An `SpdxDocument` (`<namespace>SPDXRef-DOCUMENT`) and a `software_Sbom` (`<namespace>SPDXRef-Sbom`, `rootElement` = `metadata.component`). The document `rootElement` is that one Sbom (the same shape as Yocto's SPDX 3. The maintainer's decision, `docs/open-questions.md` B21). |
 | `metadata.timestamp` | `CreationInfo.created` |
 | `metadata.authors[]` | A `Person` (`name`, and `email` as an `externalIdentifier`) in `createdBy`. |
 | `metadata.manufacturer.name` (1.6, the organization that built the BOM) | An `Organization` in `createdBy`. The original JSON is also kept in an extension property. In the reverse direction, the first `Organization` in `createdBy` becomes `metadata.manufacturer`, and every later one is a loss. SPDX 2 `Creator: Organization:` was being dropped on the way to CycloneDX. |
@@ -62,7 +62,7 @@ External-reference types. vcs to vcs, issue-tracker to issueTracker, website to 
 | `ref` to `dependsOn[]` in `dependencies[]` | A `dependsOn` relationship (from `ref` to each `dependsOn`, with the targets listed in `to` of one relationship). |
 | An empty `dependsOn` | `to` = `NoneElement`, `completeness` = `complete`. CycloneDX writes a component with no dependencies as empty. A missing key is read the same way, and marked by the extension property `bomsmith:cdx:dependency.dependsOn`. |
 | `dependencies[].provides` | Extension property `bomsmith:cdx:dependency.provides` on the `ref` element. |
-| A reference to a BOM-Link (`urn:cdx:<serialNumber>/<version>#<bom-ref>`) | Use that URN as an IRI as it is (the part after `#` is percent-encoded), and declare it as an element of another document in an `ExternalMap` (`externalSpdxId`) of `SpdxDocument.import`. Merging it with the BOM it points at turns it into that element (formats.md section 11). |
+| A reference to a BOM-Link (`urn:cdx:<serialNumber>/<version>#<bom-ref>`) | Use that URN as an IRI as it is (the part after `#` is percent-encoded), and declare it as an external element in an `ExternalMap` (`externalSpdxId`) of `SpdxDocument.import`. Merging it with the BOM it points at turns it into that element (formats.md section 11). |
 | A BOM with neither `metadata.component` nor components (CycloneDX VEX) | The `rootElement` of `software_Sbom` is the vulnerabilities. |
 | `dependencies` and `aggregate` of `compositions[]` | `completeness` of that element's `dependsOn` relationship. complete to complete, incomplete and incomplete_* and partial to incomplete, unknown and not_specified to noAssertion. |
 | `vulnerabilities[]` | A `security_Vulnerability` (`name` = `id`, `id` as an `externalIdentifier` (cve when it is a CVE, otherwise securityOther, and `source.url` is `identifierLocator`), `description`, `security_publishedTime`, and `security_modifiedTime`). The original JSON is also kept in an extension property, and writing uses it. `bom-ref` and `affects[].ref` are updated to the current name when summarization or BOM-Link resolution changed the element name, and a target that is not in the original JSON is added. The IRI is built from `bom-ref`, or from a hash of the contents when that is absent. `id` is not used, because entries with the same `id` can be listed once per analysis. |
@@ -104,16 +104,16 @@ Follow the correspondence above in reverse. Also apply the following.
 - Licenses. CycloneDX can hold either a list of licenses or one expression, not both. If the declared license (or the first license, when none is declared) is a License List identifier or a `CustomLicense`, use the list, and drop an expression that is not an identifier. Otherwise use that one expression, and drop the rest. Both drops are losses. `NOASSERTION` is not written. `NONE` is a loss.
 - `url` of `externalReferences` percent-encodes whitespace and control characters, because CycloneDX `iri-reference` does not allow them. A Yocto `downloadLocation` can contain a URL with a space. Other characters are written as they were.
 - `contentType` writes only `type/subtype` into `mime-type`. The CycloneDX form does not allow parameters. A parameter is a loss.
-- If an end of `dependsOn` is not an element that can be written (a component, a service, a BOM-Link, or an untyped reference under the namespace), that end is a loss. An example is a dependency that points at an element of another document.
+- If an end of `dependsOn` is not an element that can be written (a component, a service, a BOM-Link, or an untyped reference under the namespace), that end is a loss. An example is a dependency that points at an external element.
 - A `bom-ref` created on read (`bomsmith-` plus 16 hex digits) is not written when nothing else refers to it.
 - Order is deterministic. Components, dependencies, and vulnerabilities are ordered by `bom-ref` (or by IRI). The original array order is not kept.
 
 ## 6. Points not yet fixed (for the review to decide)
 
 1. How to join several `license.id` values. Today the join is `AND`.
-2. ~~Creating both an `SpdxDocument` and an `Sbom`~~. Decided by the user. The document root is an Sbom (B21).
+2. ~~Creating both an `SpdxDocument` and an `Sbom`~~. Decided by the maintainer. The document root is an Sbom (B21).
 3. The extension namespace `bomsmith:cdx:`, and holding the value as a JSON string.
 4. How to fill in a VEX `actionStatement` when there is none.
-5. ~~Representing a service as a `software_Package`~~. Decided by the user (ADR 0004).
+5. ~~Representing a service as a `software_Package`~~. Decided by the maintainer (ADR 0004).
 6. Writing a document whose source was 1.7 back as 1.7 (the spec says "1.6 or later").
 7. Preferring write-back from an extension property over the hub value. After the hub is edited, a write to CycloneDX lets the old extension value win.
