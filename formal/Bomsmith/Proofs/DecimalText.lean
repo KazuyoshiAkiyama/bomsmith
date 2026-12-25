@@ -12,7 +12,7 @@ private theorem eq_trimmed_append (l : List Char) :
   exact h2.symm
 
 /-- The text is in the lexical space of `xsd:decimal`, and its value is `mantissa / 10 ^ exponent`. -/
-theorem decimalText_exact (n : Lean.JsonNumber) (h : n.exponent ≤ maxDecimalPlaces) :
+theorem decimalText_exact (n : Lean.JsonNumber) :
     ∃ (whole fraction : List Char) (k : Nat), whole ≠ [] ∧
       (∀ c ∈ whole ++ fraction, c.isDigit) ∧
       (decimalText n).toList = (if n.mantissa < 0 then ['-'] else []) ++ whole ++
@@ -20,7 +20,6 @@ theorem decimalText_exact (n : Lean.JsonNumber) (h : n.exponent ≤ maxDecimalPl
       fraction.length + k = n.exponent ∧
       Nat.ofDigitChars 10 (whole ++ fraction ++ List.replicate k '0') 0 = n.mantissa.natAbs := by
   unfold decimalText
-  rw [ite_eq_right (by omega)]
   dsimp only
   generalize hd : Nat.toDigits 10 n.mantissa.natAbs = digits
   generalize hp : List.replicate (n.exponent + 1 - digits.length) '0' ++ digits = padded

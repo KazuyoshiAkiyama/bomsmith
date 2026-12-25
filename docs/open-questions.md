@@ -483,3 +483,12 @@ Decision. The maintainer decided two points on 2026-12-25.
    - `tests/spdx3-reader/cases.json` holds inputs for a reader of SPDX 3 JSON-LD, with what a reader must do. `scripts/test_spdx3_reader.py` runs them on bomsmith.
    - `formal/Bomsmith/Generated/model.json` holds the tables of `Model.lean` as JSON, for the profiles Core, Software, and SimpleLicensing. `gen-lean` writes `Model.lean` and `model.json` from `spec-sources/spdx-model.ttl`.
    - No comparison with the core runs yet, because the core has no API as of 2026-12-25.
+
+## B39. Input that no SBOM holds
+
+Decision. The maintainer decided on 2026-12-26 which input bomsmith refuses.
+
+1. The conversion refuses an SPDX 3 input in which the value of a property is a number with more than 100,000 decimal places. `Lean.Json.parse` refuses a positive exponent above the same number.
+2. bomsmith refuses input beyond a generous estimate of what an SBOM can hold. Proofs cover the properties that matter inside that range. Work on speed or proofs for input outside the range has no value.
+
+Open. The maintainer has not yet decided the limits for the depth of nesting, the digits of a number, and the length of a string. None of them has a limit as of 2026-12-26.

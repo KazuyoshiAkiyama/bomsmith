@@ -64,6 +64,17 @@ class Reader(unittest.TestCase):
                 self.assertRegex(got[f"n{i}"], r"\A-?(0|[1-9][0-9]*)(\.[0-9]*[1-9])?\Z")
                 self.assertEqual(fractions.Fraction(got[f"n{i}"]), fractions.Fraction(n))
 
+    def test_a_number_with_too_many_decimal_places_is_refused(self):
+        for n, code in (("1e-100000", 0), ("1e-100001", 2), ("1." + "0" * 100_001, 2), ("1e-100000000", 2)):
+            for field in ("x", "security_score"):
+                with self.subTest(n[:20], field=field):
+                    path = WORK / "places.json"
+                    path.write_text('{"@context":"https://spdx.org/rdf/3.0.1/spdx-context.jsonld","@graph":['
+                                    '{"type":"software_Package","spdxId":"https://e.org/p","' + field + '":' + n + "}]}")
+                    path.with_suffix(".out").unlink(missing_ok=True)
+                    self.assertEqual(convert(path)[0], code)
+                    self.assertEqual(path.with_suffix(".out").exists(), code == 0)
+
     def test_the_loss_list_holds_a_small_number(self):
         for n in ("1e-11", "1e-400", "-2.50e-30"):
             with self.subTest(n):

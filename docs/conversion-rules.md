@@ -1550,6 +1550,7 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 - The JSON-LD reader of `formal/Bomsmith/Spdx3/JsonLd.lean` reads a value object, `{"@value": …}` with or without `@language`, as a blank node. The conversion then sees no literal. The property is `unsupported-property`, and the blank node is `unsupported-element` (row G36 of `docs/ambiguities.md`).
 - The JSON-LD reader reads the members of `@graph`. Everything else is `unread-input` at the document, with the JSON Pointer and the value as detail: a key beside `@graph`, a `@context` other than `https://spdx.org/rdf/3.0.1/spdx-context.jsonld`, a term that `@context` defines in the file, a second identifier of a node, a node that has only an identifier that nothing else names, and a member of `type` that is not a string. A key whose value is an empty array is not reported.
 - A string or a key with a lone surrogate is `lone-surrogate` at the document, as in section 7.
+- The JSON-LD reader rejects a property value that is a number with more than 100,000 decimal places (B39 of `docs/open-questions.md`).
 - Some inputs differ only in form, and they give one output and one report. The conversion declares nothing for them, because the maintainer decided that such inputs say the same thing (B36 of `docs/open-questions.md`). The conversion does not tell apart:
   - Values of a property that differ in order or are repeated.
   - A number and the string of the same digits, and a range `007` and `7`.
