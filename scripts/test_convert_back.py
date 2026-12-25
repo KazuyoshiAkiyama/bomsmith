@@ -101,7 +101,7 @@ class Case(unittest.TestCase):
 
 class MadeUpNamespace(Case):
     """D2: with no namespace in the input, the conversion makes one up. It must not
-    depend on blank node labels or on the order of the triples (contract R14)."""
+    depend on blank node labels or on the order of the triples (R14 of `docs/p1/e4-contract.md`)."""
 
     IRIS = "https://example.org/pkg/"
 
@@ -352,7 +352,7 @@ class LicenseListVersion(Case):
 
 
 def distributed_package(*hashes, name="p.tgz"):
-    """A package and the distribution file the conversion to SPDX 3 mints for its `packageFileName`."""
+    """A package and the distribution file the conversion to SPDX 3 generates for its `packageFileName`."""
     file_iri = NS + "SPDXRef-File-" + hash16("SPDXRef-p1", name)
     return graph(creation("_:ci", NS + "SPDXRef-acme"),
                  element("Organization", NS + "SPDXRef-acme", name="acme"),
@@ -425,7 +425,7 @@ class DistributionFile(Case):
 
 
 class OtherDocumentChecksum(Case):
-    """`docs/conversion-rules.md` section 11, "Other documents", and `docs/mapping/spdx2-spdx3.md` section 8: the checksum of an other-document
+    """`docs/conversion-rules.md` section 11, "External documents", and `docs/mapping/spdx2-spdx3.md` section 8: the checksum of an other-document
     entry is written in lowercase, and a value that changes is listed as synthesized."""
 
     OTHER = "https://other.example/doc#"
@@ -509,7 +509,7 @@ class DocumentName(Case):
 
 
 class LowercasedChecksum(Case):
-    """`docs/conversion-rules.md` section 11, "Packages" and "Other documents": a checksum is written in lowercase, and a value that changes is listed as
+    """`docs/conversion-rules.md` section 11, "Packages" and "External documents": a checksum is written in lowercase, and a value that changes is listed as
     synthesized in one form, the value as the output holds it."""
 
     def synthesized_checksums(self, o):
@@ -770,8 +770,8 @@ class ForgedClassText(LabelFree):
 
 
 class IdentifierCollision(Case):
-    """D8 and contract R13: no two elements and no two license definitions get one identifier. An
-    element keeps its natural identifier, and an element whose made identifier is taken gets the
+    """D8 and R13 of `docs/p1/e4-contract.md`: no two elements and no two license definitions get one identifier. An
+    element keeps its natural identifier, and an element whose generated identifier is taken gets the
     hash of its IRI and a counter, with the loss `element-id`."""
 
     def test_made_identifier_that_is_taken(self):
@@ -802,10 +802,10 @@ class IdentifierCollision(Case):
 
 
 class RangeNumber(Case):
-    """D7 and contract R13: a snippet is written only with a range that the rule can write. A number
+    """D7 and R13 of `docs/p1/e4-contract.md`: a snippet is written only with a range that the rule can write. A number
     of a range that is not a literal is `unsupported-property` at the snippet, and a snippet with no
     other range is not written, with the losses of a snippet with no range. The range is also
-    `unsupported-property`, as in a written snippet (contract section 19)."""
+    `unsupported-property`, as in a written snippet (`docs/p1/e4-contract.md` section 19)."""
 
     def snippet(self, begin):
         f = element("software_File", NS + "SPDXRef-f", name="f",
@@ -851,7 +851,7 @@ class RangeDigits(Case):
 
 
 class RootSbomName(Case):
-    """D11 and contract section 16: the name of the root Sbom is no loss only when the output holds
+    """D11 and `docs/p1/e4-contract.md` section 16: the name of the root Sbom is no loss only when the output holds
     it as the name of the document."""
 
     def named(self, doc_name, sbom_name):
@@ -877,9 +877,9 @@ class RootSbomName(Case):
 
 
 class UnwrittenRoot(Case):
-    """D9 and contract section 16: a member of `rootElement` of the document or of the root Sbom
+    """D9 and `docs/p1/e4-contract.md` section 16: a member of `rootElement` of the document or of the root Sbom
     that the output does not hold is `unsupported-property` there, and so is a member of `element`
-    that no node holds and no other document lists. The root Sbom and a written root are no loss."""
+    that no node holds and no external document lists. The root Sbom and a written root are no loss."""
 
     GHOST = NS + "SPDXRef-ghost"
 
@@ -960,8 +960,8 @@ class DanglingMember(Case):
 
 class ExternalDocumentIds(Case):
     """Contract section 16: no two entries of `externalDocumentRefs` share an identifier. The first
-    namespace in text order keeps a prefix that two namespaces hold, the other namespace gets a made
-    name, and the prefix it does not get is `unsupported-property` at the document node. A made name
+    namespace in code point order keeps a prefix that two namespaces hold, the other namespace gets a made
+    name, and the prefix it does not get is `unsupported-property` at the document node. A generated name
     that is taken is made again with a counter, as an element identifier is (row G42)."""
 
     A, B = "https://a.example/docA#", "https://b.example/docB#"
@@ -1005,7 +1005,7 @@ class ExternalDocumentIds(Case):
 
 
 class ExternalElementIds(Case):
-    """Contract section 16: the elements of one other document get identifiers by the rule of
+    """Contract section 16: the elements of one external document get identifiers by the rule of
     row G42. An element keeps the identifier it has under its namespace, and an identifier made
     for another element is made again with a counter when one is taken, so two relationships to
     two elements stay two."""
@@ -1187,7 +1187,7 @@ class BlankRoot(LabelFree):
 
 class ElementOfOtherDocument(Case):
     """Contract section 17: a member of `element` that no node holds is `unsupported-property`, also
-    when it is an element of another document."""
+    when it is an external element."""
 
     A = "https://a.example/docA#"
 
@@ -1244,7 +1244,7 @@ class LicenseRefOperand(Case):
 
 
 class DocumentRefOperand(Case):
-    """Contract section 17: no name made for another document equals a `DocumentRef-` name that a
+    """Contract section 17: no name made for an external document equals a `DocumentRef-` name that a
     license expression of the input uses. The counter of row G46 skips those names, so an expression
     that names no document of the input keeps the losses it has with any other name."""
 
@@ -1282,7 +1282,7 @@ class DocumentRefOperand(Case):
 
 
 class ExternalMapValues(Case):
-    """Contract section 17: a map is read by its first `externalSpdxId` in text order, and each other
+    """Contract section 17: a map is read by its first `externalSpdxId` in code point order, and each other
     value is `unsupported-property` at the document node, by the rule for a field that holds one value.
     So is each prefix and each namespace of a `NamespaceMap` after the first."""
 
@@ -1363,7 +1363,7 @@ class ChildOfOtherClass(Case):
 
 class MapWithNoNamespace(Case):
     """Contract section 19: an `ExternalMap` that names no document is one loss, whose detail names its
-    first `externalSpdxId` in text order. Each other `externalSpdxId` is `unsupported-property` at the
+    first `externalSpdxId` in code point order. Each other `externalSpdxId` is `unsupported-property` at the
     document node, with the detail it has in a map that names a document."""
 
     B = "https://b.example/docB#SPDXRef-DOCUMENT"

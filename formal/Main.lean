@@ -146,7 +146,7 @@ def tablesCmd : IO UInt32 := do
 
 open Bomsmith.Json Bomsmith.Spdx2.Json in
 /-- `oracle spdx2-json FILE…`: read SPDX 2.3 JSON, write it and read it back,
-directly and through text (P1 E1). Reports the keys the model ignores. -/
+directly and through text. Reports the keys the model ignores. -/
 def spdx2JsonCmd (paths : List String) : IO UInt32 := do
   let mut bad := 0
   for path in paths do
@@ -188,7 +188,7 @@ def readSpdx2 (tv : Bool) (path : String) : IO (Except String (Doc × List TagVa
 open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Spdx2 in
 /-- `oracle spdx2-tv (json|tv) FILE…`: read a document, write it as tag-value
 and read it back; report whether the result is `tvNorm` of the document, and
-whether `tvOk` holds (P1 E1). -/
+whether `tvOk` holds. -/
 def spdx2TvCmd (tv : Bool) (paths : List String) : IO UInt32 := do
   let mut bad := 0
   for path in paths do
@@ -207,7 +207,7 @@ def spdx2TvCmd (tv : Bool) (paths : List String) : IO UInt32 := do
 
 open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Spdx2 in
 /-- `oracle spdx2-convert (json|tv) (json|tv) FILE`: read one form and print
-the other (P1 E1). -/
+the other. -/
 def spdx2ConvertCmd (fromTv toTv : Bool) (path : String) : IO UInt32 := do
   match ← readSpdx2 fromTv path with
   | .error e => IO.eprintln s!"{path}: {e}"; return 2
@@ -349,7 +349,7 @@ namespace ConvertCmd
 
 open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Stage1
 open Bomsmith.Spdx2To3 (Report ReportLoss jsonReaderLosses tvReaderLosses registries noInfoRules
-  lossPatterns ruleFor? relationshipRow shortName)
+  lossPatterns ruleFor? relationshipRow kindName)
 
 /-- The text comes back too: a pipe cannot be read a second time. -/
 def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss × String)) := do
@@ -388,7 +388,7 @@ def readBack (ctx : Bomsmith.Spdx3.JsonLd.Context) (graph : Bomsmith.Rdf.Graph) 
   return { missing := a.filter (!inB.contains ·), extra := b.filter (!inA.contains ·) }
 
 /-- `oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify]`
-(P1 E3). With `--verify`, exit 1 when the written JSON-LD does not read back as
+With `--verify`, exit 1 when the written JSON-LD does not read back as
 the triples of `toSpdx3`. -/
 def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Options) :
     IO UInt32 := do
@@ -460,7 +460,7 @@ def fuzz (n seed : Nat) : IO UInt32 := do
       let e := Bomsmith.Stage1.ruleWith c i
       for l in e.losses do
         losses := losses + 1
-        let name := shortName l.pattern
+        let name := kindName l.pattern
         let declared := match i.loc with
           | .relationship _ => relationshipRow.losses
           | loc => ((ruleFor? loc).map fun (r : Bomsmith.Spdx2To3.FieldRule) => r.losses).getD []

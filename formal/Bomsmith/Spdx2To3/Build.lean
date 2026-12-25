@@ -42,7 +42,7 @@ structure Ctx where
   nsBase : String
   docIri : String
   sbomIri : String
-  keptNodes : Thunk (Std.HashSet String)
+  retreatedNodes : Thunk (Std.HashSet String)
   actorDigits : Thunk (List (String × String × String × String))
   inputIds : Thunk (List String)
 
@@ -99,7 +99,7 @@ def Ctx.resolve (c : Ctx) (r : String) : Ref :=
     | none => .here (c.iri r)
   else .here (c.iri r)
 
-def Ctx.hasSecondName (c : Ctx) (r : Ref) : Bool :=
+def Ctx.sharesNamespace (c : Ctx) (r : Ref) : Bool :=
   let named (b : String) : Bool :=
     ((c.nsBase :: c.doc.externalDocumentRefs.map (base ·.spdxDocument)).filter (· == b)).length ≥ 2
   match r with
@@ -111,10 +111,10 @@ def retreatedRelationship : String := "bomsmith:spdx2:relationship"
 def retreatedReview : String := "bomsmith:spdx2:reviewed"
 def retreatedAnnotation : String := "bomsmith:spdx2:annotation"
 
-def originalText (original : JV) : String := (toLean original).compress
+def retreatedText (original : JV) : String := (toLean original).compress
 
 def retreat (elementIri name : String) (original : JV) : List Triple :=
-  let value := originalText original
+  let value := retreatedText original
   let x : Term := .bnode ("extension-" ++ hash16 [elementIri])
   let entry : Term := .bnode ("extprop-" ++ hash16 [elementIri, name, value])
   [linkN (.iri elementIri) P.extension x, isA x C.cdxPropertiesExtension, linkN x P.cdxProperty entry,
@@ -238,14 +238,14 @@ def actorBase (kind name email : String) : String :=
 def actorDigits (d : Doc) : List (String × String × String × String) :=
   (actorKeys d).map fun (k, n, e) => (k, hash8 [n, e], n, e)
 
-def rivalsIn (actors : List (String × String × String × String)) (kind name email : String) :
+def collidingIn (actors : List (String × String × String × String)) (kind name email : String) :
     List (String × String) :=
   let digits := hash8 [name, email]
   ((name, email) :: actors.filterMap fun (k, h, n, e) =>
     if k == kind && h == digits then some (n, e) else none).eraseDups
 
-def actorRivals (d : Doc) : (kind name email : String) → List (String × String) :=
-  rivalsIn (actorDigits d)
+def collidingActors (d : Doc) : (kind name email : String) → List (String × String) :=
+  collidingIn (actorDigits d)
 
 def actorOrder (a b : String × String) : Bool := decide (a.1 < b.1 ∨ (a.1 = b.1 ∧ a.2 ≤ b.2))
 
@@ -256,7 +256,7 @@ def suffixed (base : String) (n : Nat) (taken : List String) : List String :=
 def actorIdIn (actors : List (String × String × String × String)) (taken : List String)
     (kind name email : String) : String :=
   let base := actorBase kind name email
-  let rivals := rivalsIn actors kind name email
+  let rivals := collidingIn actors kind name email
   if rivals.length == 1 && !taken.contains base then base
   else
     (suffixed base (rivals.length + taken.length) taken).getD
@@ -305,10 +305,10 @@ def creators (c : Ctx) (loc : Loc) (info : Term) (list : List String) : Emit :=
             (if hasAgent then [] else sts ++ [link info P.createdBy sa]) }
       | _ => { triples := ts ++ [link info P.createdBy iri] }
 
-def patchVersion (v : String) : String :=
+def toSemVer (v : String) : String :=
   if (v.toList.filter (· == '.')).length == 1 then v ++ ".0" else v
 
-def unpatchVersion (v : String) : String :=
+def fromSemVer (v : String) : String :=
   match v.splitOn "." with
   | [a, b, "0"] => a ++ "." ++ b
   | _ => v
@@ -319,7 +319,7 @@ def licenseTarget (c : Ctx) (s : String) : String × List Triple :=
   else
     let e := c.iri ("SPDXRef-LicenseExpression-" ++ hash16 [s])
     let node : Term := .iri e
-    let version := optLit node P.licenseListVersion (c.doc.creationInfo.licenseListVersion.map patchVersion)
+    let version := optLit node P.licenseListVersion (c.doc.creationInfo.licenseListVersion.map toSemVer)
     let custom := (operands s).eraseDups.flatMap fun o =>
       let target? : Option String :=
         if "LicenseRef-".isPrefixOf o then some (c.iri o)
@@ -448,20 +448,20 @@ def licenseInfoPrefix : String := "SPDX 2.X LicenseInfoInFiles: "
 def licenseInfoStatement (members : List String) : String := licenseInfoPrefix ++ ", ".intercalate members
 
 /-- The members that a statement lists, when SPDX 2.3 can hold them: none is empty, and each
-`DocumentRef-` name is one of `docRefs`. `Spdx3To2.sealDoc` drops a package with any other name. -/
+`DocumentRef-` name is one of `docRefs`. `Spdx3To2.makeValid` drops a package with any other name. -/
 def readLicenseInfo (docRefs : List String) (statement : String) : Option (List String) :=
   ((statement.dropPrefix? licenseInfoPrefix).map (·.toString.splitOn ", ")).filter fun members =>
     !members.contains "" && members.all fun e => (operands e).all fun o =>
       !"DocumentRef-".isPrefixOf o || docRefs.any fun name => (name ++ ":").isPrefixOf o
 
-/-- The names that the conversion back can give a namespace. -/
+/-- The names that the conversion to SPDX 2.3 can give a namespace. -/
 def Ctx.docRefNames (c : Ctx) : List String :=
   let (named, unnamed) := c.doc.externalDocumentRefs.partition fun e =>
     Spdx2.trimEnd e.spdxDocument (· == '#') != ""
   (named.map (·.externalDocumentId)).filter fun name => !unnamed.any (·.externalDocumentId == name)
 
 /-- The annotation has the creation information of the document, which an annotation of the
-input never has, so the conversion back tells the two apart. -/
+input never has, so the conversion to SPDX 2.3 tells the two apart. -/
 def licenseInfo (c : Ctx) (loc : Loc) (package : String) (members : List String) : Emit :=
   let statement := licenseInfoStatement members
   if readLicenseInfo c.docRefNames statement == some members then

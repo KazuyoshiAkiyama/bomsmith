@@ -1,13 +1,13 @@
 import Bomsmith.Rdf.NTriplesWrite
 import Bomsmith.Spdx2.Project
-import Bomsmith.Spdx3To2.Absorb
-import Bomsmith.Spdx3To2.Agents
+import Bomsmith.Spdx3To2.DistributionFile
+import Bomsmith.Spdx3To2.Actors
 import Bomsmith.Spdx3To2.Ext
 import Bomsmith.Spdx3To2.Licenses
 
 /-!
 `Ctx.ofNodes`: everything the conversion decides once for a graph. D1 and D2
-come from `Spdx2.context` (P0).
+come from `Spdx2.context`.
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -22,16 +22,16 @@ def rootsOf (byKey : Std.HashMap Term Node) (doc : Node) : List Term :=
     | some n => if isA n N.collectionClasses then n.values P.rootElement else [r]
     | none => [r])
 
-/-- D2: `Spdx2.context` makes up the namespace when no subject IRI holds `#` or
+/-- D2: `Spdx2.context` generates the namespace when no subject IRI holds `#` or
 `/SPDXRef-`. -/
-def namespaceMadeUp (m : Nodes) : Bool :=
+def namespaceGenerated (m : Nodes) : Bool :=
   !m.nodes.any fun n => match n.subject with
     | .iri s => (s.splitOn "#").length ≥ 2 || (s.splitOn "/SPDXRef-").length ≥ 2
     | _ => false
 
 /-- The sorted N-Triples lines of the graph, with every blank node written `_:b`. The
-made-up namespace is a hash over this text, so that it does not depend on blank node
-labels (contract R14), which the hash of `Spdx2.context` does. -/
+generated namespace is a hash over this text, so that it does not depend on blank node
+labels (R14 of `docs/p1/e4-contract.md`), which the hash of `Spdx2.context` does. -/
 def labelFreeText (m : Nodes) : String :=
   let blank : Term → Term
     | .bnode _ => .bnode "b"
@@ -39,7 +39,7 @@ def labelFreeText (m : Nodes) : String :=
   String.intercalate "\n" (sortOn id ((encode m).map fun t =>
     NTriples.renderTriple { t with subject := blank t.subject, object := blank t.object }))
 
-/-- The IRIs that can name an element of another document: each subject and value of the graph,
+/-- The IRIs that can name an external element: each subject and value of the graph,
 and each `externalSpdxId` of a map, that no node with a class holds (D8). -/
 def namedIris (byKey : Std.HashMap Term Node) (nodes : List Node) (exts : List ExtDoc) : List String :=
   let terms := nodes.flatMap fun n => n.subject :: (n.props.filter (·.1 != rdfType)).map (·.2)
@@ -50,7 +50,7 @@ def namedIris (byKey : Std.HashMap Term Node) (nodes : List Node) (exts : List E
 
 /-- The operands of the license expressions of the input. No made `LicenseRef-` identifier and
 no made `DocumentRef-` name is one that they use, so that an expression does not name a license or
-a document it does not name in the input (contract section 17). -/
+a document it does not name in the input (`docs/p1/e4-contract.md` section 17). -/
 def expressionOperands (nodes : List Node) : List String :=
   nodes.flatMap fun n => (n.lits P.licenseExpression).flatMap Stage1.operands
 
@@ -62,7 +62,7 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
   let byKey := nodes.foldl (init := (∅ : Std.HashMap Term Node)) fun b n => b.insert n.subject n
   let sc := Spdx2.context m
   let docNode? := sc.docNode?
-  let ns := if namespaceMadeUp m
+  let ns := if namespaceGenerated m
     then "https://spdx.org/spdxdocs/bomsmith-" ++ Spdx2.hashId (labelFreeText m) ++ "#"
     else sc.ns
   let docSubject := match docNode? with
@@ -73,16 +73,16 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
       t != d.subject && (byKey.get? t).any (isA · [C.sbom])
   let operands := expressionOperands nodes
   let kinds := writtenKinds byKey nodes
-  let (ids, idLosses) := assignIds ns "SPDXRef"
+  let (ids, generatedIds) := assignIds ns "SPDXRef"
     (nodes.filterMap fun n => (kinds.get? n.subject).map fun _ => (n.subject, n.subject.key))
-  let (licenseIds, licenseIdLosses) := assignIds ns "LicenseRef"
+  let (licenseIds, generatedLicenseIds) := assignIds ns "LicenseRef"
     (nodes.filterMap fun n =>
       match n.subject with
       | .iri i => if isA n [C.customLicense] then some (n.subject, i) else none
       | _ => none)
     (operands.filter ("LicenseRef-".isPrefixOf ·))
-  let absorbed := absorbables byKey nodes ns kinds ids
-  let absorbedRels := absorbed.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.rel
+  let distributionFiles := findDistributionFiles byKey nodes ns kinds ids
+  let distributionRels := distributionFiles.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.rel
   let exts := (docNode?.map (extDocs byKey (operands.filterMap documentRefName?))).getD []
   { nodes, byKey, docNode?, docSubject, ns,
     nsGiven := docNode?.any fun d =>
@@ -92,11 +92,11 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
     roots := (docNode?.map (rootsOf byKey)).getD [],
     exts,
     extEnds := extReferences exts (namedIris byKey nodes exts),
-    written := absorbed.fold (init := kinds) fun k _ a => k.erase a.file,
-    ids := absorbed.fold (init := ids) fun i _ a => i.erase a.file,
-    idLosses, licenseIds, licenseIdLosses,
-    agents := agentInfos byKey nodes,
+    written := distributionFiles.fold (init := kinds) fun k _ a => k.erase a.file,
+    ids := distributionFiles.fold (init := ids) fun i _ a => i.erase a.file,
+    generatedIds, licenseIds, generatedLicenseIds,
+    actors := actorInfos byKey nodes,
     licenses := computeLicenses byKey licenseIds (exts.flatMap (·.names)) nodes,
-    absorbed, absorbedRels }
+    distributionFiles, distributionRels }
 
 end Bomsmith.Spdx3To2

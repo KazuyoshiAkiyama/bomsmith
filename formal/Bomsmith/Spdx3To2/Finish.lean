@@ -19,12 +19,12 @@ abbrev Annotated := Std.HashMap Term Notes
 
 def lookupLicensed (m : Std.HashMap Term Licensed) (t : Term) : Licensed := (m.get? t).getD {}
 
-/-- The hashes are read by `absorbFile`: a hash SPDX 2.3 cannot write is a loss at the package. -/
+/-- The hashes are read by `addDistributionFile`: a hash SPDX 2.3 cannot write is a loss at the package. -/
 def distributionFileRules : List (PropRule Unit) :=
-  [consumed P.name "packageFileName", consumed P.fileKind "(none: file)",
-   { consumed P.verifiedUsing "checksums" with losses := [.unsupportedProperty] }, creationRule]
+  [readElsewhere P.name "packageFileName", readElsewhere P.fileKind "(none: file)",
+   { readElsewhere P.verifiedUsing "checksums" with losses := [.unsupportedProperty] }, creationRule]
 
-def absorbFile (c : Ctx) (n : Node) (p : Package) (ab : Absorbed) : M Package := do
+def addDistributionFile (c : Ctx) (n : Node) (p : Package) (ab : DistributionFile) : M Package := do
   match c.node? ab.file with
   | some f =>
     let _ ← readNode distributionFileRules c (Site.of f) f ()
@@ -44,8 +44,8 @@ def finishPackage (c : Ctx) (n : Node) (p : Package) (lic : Licensed)
     (filesIn : Std.HashSet String) (annots : Annotated) : M Package := do
   let concluded ← chooseOne c lic.concluded
   let declared ← chooseOne c lic.declared
-  let p ← match c.absorbed.get? n.subject with
-    | some ab => absorbFile c n p ab
+  let p ← match c.distributionFiles.get? n.subject with
+    | some ab => addDistributionFile c n p ab
     | none => pure p
   let licenseInfo := (annots.getD n.subject {}).licenseInfo
   let filesAnalyzed :=
@@ -76,12 +76,12 @@ gives no range has the losses it has in a snippet that is written (`readRange`).
 has none: the loss of the snippet says that no part of the snippet is written (contract
 section 19). -/
 def skipSnippet (c : Ctx) (n : Node) : M Unit := do
-  visitWhole c n.subject
+  visitWithParts c n.subject
   for p in [P.byteRange, P.lineRange] do
     for v in n.sorted p do
       if (rangeOf c.byKey v).isNone then discard <| readRange c (Site.of n) p v
   unless (n.first? P.snippetFromFile).any fun f => c.written.get? f == some .file do
-    loseNode n.subject "no software_snippetFromFile"
-  if (rangesOf c.byKey n).isEmpty then loseNode n.subject "no software_byteRange"
+    addNodeLoss n.subject "no software_snippetFromFile"
+  if (rangesOf c.byKey n).isEmpty then addNodeLoss n.subject "no software_byteRange"
 
 end Bomsmith.Spdx3To2

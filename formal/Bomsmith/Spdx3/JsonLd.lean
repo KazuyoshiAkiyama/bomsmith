@@ -93,7 +93,7 @@ def freeLabel (taken : Std.HashSet String) : Nat → Nat → Nat
   | fuel + 1, k => if taken.contains s!"g{k}" then freeLabel taken fuel (k + 1) else k
 
 /-- A label for a node object with no `@id`: `g0`, `g1`, and so on, skipping each label of the
-input, so that the reader never merges two nodes (contract section 16). -/
+input, so that the reader never merges two nodes (`docs/p1/e4-contract.md` section 16). -/
 def fresh : M Term := do
   let st ← get
   let k := freeLabel st.taken (st.taken.size + 1) st.nextBlank

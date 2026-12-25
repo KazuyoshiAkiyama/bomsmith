@@ -4,7 +4,7 @@
   losses REPORT.json EXPECTED.tsv             C9: the losses of the report, each with its count and detail
   expect INPUT.spdx.json OUTPUT.json REPORT.json EXPECT.tsv
                                               C10: every row holds, and every input field has a row
-  predict OUTPUT.json                         C10: recompute the minted IRIs of the output
+  predict OUTPUT.json                         C10: recompute the generated IRIs of the output
 
 Report format: docs/conversion-rules.md section 8. Hash and IRI rules: section 1 of the same page.
 Each subcommand exits 0 or 1.

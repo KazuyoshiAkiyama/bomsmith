@@ -149,15 +149,15 @@ class Basics(Same):
 
     def test_comment_that_the_input_lacks(self):
         d = doc(packages=[pkg()])
-        e = doc(packages=[pkg(comment="made up")])
+        e = doc(packages=[pkg(comment="generated")])
         where_ = field("package", "SPDXRef-p1", "comment")
         self.assertDiffers(d, e, [where_], side="result-only")
-        self.assertEqualDocs(d, e, b=report_b(synth=[synthesized(where_, "made up")]))
+        self.assertEqualDocs(d, e, b=report_b(synth=[synthesized(where_, "generated")]))
         self.assertEqualDocs(d, e, a=report_a(loss_a(where_)))
 
     def test_synthesized_location_of_another_field_does_not_declare(self):
         d = doc(packages=[pkg()])
-        e = doc(packages=[pkg(comment="made up")])
+        e = doc(packages=[pkg(comment="generated")])
         b = report_b(synth=[synthesized(field("package", "SPDXRef-p1", "summary"))])
         self.assertDiffers(d, e, [field("package", "SPDXRef-p1", "comment")], b=b)
 
@@ -652,7 +652,7 @@ class CommentOfALossyRelationship(Same):
                 self.assertDiffers(d, e, [self.location(plain)], a=a)
 
 
-class LossesOfTheWayBack(Same):
+class LossesOfTheSecondConversion(Same):
     def test_r7_fails_on_any_loss(self):
         d = doc(packages=[pkg()])
         b = report_b([loss_b(node("SPDXRef-p1"))])
@@ -794,14 +794,14 @@ class SynthesizedValues(Same):
     def test_a_member_of_an_array(self):
         where_ = field("package", "SPDXRef-p1", "attributionTexts")
         d = doc(packages=[pkg(attributionTexts=["kept"])])
-        e = doc(packages=[pkg(attributionTexts=["kept", "made up"])])
+        e = doc(packages=[pkg(attributionTexts=["kept", "generated"])])
         lost = [loss_b(node("SPDXRef-p1"))]
         self.assertDiffers(d, e, [where_, where_], a=self.loss_at_package, b=report_b(lost, [synthesized(where_, "other")]))
-        self.assertEqualDocs(d, e, a=self.loss_at_package, b=report_b(lost, [synthesized(where_, "made up")]))
+        self.assertEqualDocs(d, e, a=self.loss_at_package, b=report_b(lost, [synthesized(where_, "generated")]))
         self.assertDiffers(d, e, [where_], side="input-only", a=self.loss_at_package,
-                           b=report_b(synth=[synthesized(where_, "made up")]))
-        self.assertDiffers(d, doc(packages=[pkg(attributionTexts=["made up"])]), [where_], side="input-only",
-                           a=self.loss_at_package, b=report_b(synth=[synthesized(where_, "made up")]))
+                           b=report_b(synth=[synthesized(where_, "generated")]))
+        self.assertDiffers(d, doc(packages=[pkg(attributionTexts=["generated"])]), [where_], side="input-only",
+                           a=self.loss_at_package, b=report_b(synth=[synthesized(where_, "generated")]))
 
     def review_without_comment(self):
         d = doc(revieweds=[{"reviewer": "Person: R", "reviewDate": "2026-02-01T00:00:00Z"}])
@@ -968,7 +968,7 @@ class FollowsFromAnElementTheWayBackCouldNotWrite(Same):
                              sorted(map(canonical, [field("package", p, n) for n in names] + relationships)))
 
     def test_a_package_with_the_identifier_of_an_unwritten_file_is_a_difference(self):
-        """Section 20: the conversion back does not write a file as a package."""
+        """Section 20: the conversion to SPDX 2.3 does not write a file as a package."""
         p, f = "SPDXRef-p1", "SPDXRef-f1"
         d = doc(packages=[pkg(p, hasFiles=[f])], documentDescribes=[p],
                 files=[{"SPDXID": f, "fileName": "./a.c", "licenseConcluded": "MIT",
@@ -1168,7 +1168,7 @@ class ReviewThatTheInputHoldsTwice(Same):
 
 class RelationshipSource(unittest.TestCase):
     """Section 6: a field and a relationship entry give the same relationship, so the report declares where the
-    conversion back writes something else."""
+    conversion to SPDX 2.3 writes something else."""
     p, f ="SPDXRef-p1", "SPDXRef-f1"
     describes, described_by = rel("SPDXRef-DOCUMENT", "DESCRIBES", p), rel(p, "DESCRIBED_BY", "SPDXRef-DOCUMENT")
     contains = rel(p, "CONTAINS", f)
@@ -1230,7 +1230,7 @@ class RelationshipFromSeveralFields(Same):
             ("has-files", doc(packages=[pkg(hasFiles=[self.f, self.unresolved_member])], files=self.files,
                               documentDescribes=[self.p], relationships=[contained]),
              [contained], field("package", self.p, "hasFiles"), location(contained)),
-            ("exchanged", doc(packages=[pkg(), pkg(self.q)], documentDescribes=[self.p], relationships=[depends, dependency]),
+            ("swapped", doc(packages=[pkg(), pkg(self.q)], documentDescribes=[self.p], relationships=[depends, dependency]),
              [depends, dependency], location(dependency), location(depends)),
         ]
 
@@ -1680,7 +1680,7 @@ class SpellingLoss(unittest.TestCase):
         self.assertEqual(self.spellings(d, "spelled-review"), [])
 
 
-class ReshapedLoss(unittest.TestCase):
+class RewrittenLoss(unittest.TestCase):
     f, s = "SPDXRef-f1", "SPDXRef-s1"
     sha1 = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
     reshaped = "the conversion back writes the range in another form"
@@ -1814,7 +1814,7 @@ class LicenseInfoFromFiles(unittest.TestCase):
         return statements, lost, load(e)
 
     def edited(self, name, change):
-        """The package that the conversion back gives after `change` edits the graph of a list with one member."""
+        """The package that the conversion to SPDX 2.3 gives after `change` edits the graph of a list with one member."""
         source, e, a, b = real_reports(doc(packages=[pkg(licenseInfoFromFiles=["MIT"])]), name)
         path = pathlib.Path(source.replace(".d.spdx.json", ".spdx3.json"))
         whole = json.loads(path.read_text())

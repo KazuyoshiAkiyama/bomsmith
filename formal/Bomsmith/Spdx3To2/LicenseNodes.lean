@@ -11,11 +11,11 @@ namespace Bomsmith.Spdx3To2
 open Bomsmith.Rdf Bomsmith.Spdx2.Json Bomsmith.Spdx2To3.Terms
 
 def dictionaryEntryRules : List (PropRule Unit) :=
-  [consumed P.key "(none: the definition of the license)",
-   consumed P.value "(none: the definition of the license)"]
+  [readElsewhere P.key "(none: the definition of the license)",
+   readElsewhere P.value "(none: the definition of the license)"]
 
 /-- An entry that `LicenseRef-x` and `DocumentRef-d:LicenseRef-x` of the
-expression get from E3 is read; any other entry is a loss. -/
+expression get from the conversion to SPDX 3 is read; any other entry is a loss. -/
 def customIdRule : PropRule Unit :=
   { predicate := P.customIdToUri, target := "(none: the definition of the license)",
     losses := [.unsupportedProperty],
@@ -37,18 +37,18 @@ def customIdRule : PropRule Unit :=
       return a }
 
 def expressionRules : List (PropRule Unit) :=
-  [consumed P.licenseExpression "the license expression",
-   consumedLiterals P.licenseListVersion "creationInfo/licenseListVersion",
+  [readElsewhere P.licenseExpression "the license expression",
+   literalsReadElsewhere P.licenseListVersion "creationInfo/licenseListVersion",
    customIdRule, creationRule]
 
-def setRules : List (PropRule Unit) := [consumed N.member "the members of the expression", creationRule]
+def setRules : List (PropRule Unit) := [readElsewhere N.member "the members of the expression", creationRule]
 
 def orLaterRules : List (PropRule Unit) :=
-  [consumed N.subjectLicense "the license of the expression", creationRule]
+  [readElsewhere N.subjectLicense "the license of the expression", creationRule]
 
 def withAdditionRules : List (PropRule Unit) :=
-  [consumed N.subjectExtendableLicense "the license of the expression",
-   consumed N.subjectAddition "the exception of the expression", creationRule]
+  [readElsewhere N.subjectExtendableLicense "the license of the expression",
+   readElsewhere N.subjectAddition "the exception of the expression", creationRule]
 
 /-- A license expression of SPDX 2.3 names a license or an exception of the SPDX License List
 by its identifier only, so every other property of the node is a loss. -/

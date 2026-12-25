@@ -27,7 +27,7 @@
 | Pre-binding, same count | `$this` 28, `$value` 5, `$PATH` 1, and parameters (`$purl`, `$cpe`, `$licenseExpression` twice, `$semver`, `$licensesWithin`) |
 
 - A sequence path becomes a join of triple patterns by the translation in SPARQL 1.1 section 18.2.2.4, except inside a closure. spargebra returns the algebra after that translation, so sequences were counted only on the rdflib syntax side. There is no sequence inside a closure.
-- By SHACL 1.0 section 6.3, `$PATH` is replaced, in predicate position, by the SPARQL syntax of the path. The inventory parsed it after substituting a stand-in IRI.
+- By SHACL 1.0 section 6.3, `$PATH` is replaced, in predicate position, by the SPARQL syntax of the path. The inventory parsed it after substituting a placeholder IRI.
 
 ## 3. The fragment to define in Lean for stage 2 (a proposal for I2)
 
@@ -63,7 +63,7 @@ The inventory says the following is enough for the semantics.
 
 ## 5. Decisions (2026-12-03)
 
-1. How the specification is read. Decision 1 of P1 says "the official SHACL-SPARQL constraints", and those do not exist. What is treated as the specification is "the SHACL-SPARQL constraints in the packs copied from 0.1". The user approved this. The decision list in the Claude Doc was updated to match.
+1. How the specification is read. Decision 1 of P1 says "the official SHACL-SPARQL constraints", and those do not exist. What is treated as the specification is "the SHACL-SPARQL constraints in the packs copied from 0.1". The maintainer approved this. The decision list in the Claude Doc was updated to match.
 2. The one VALUES query. Rewrite the pack query to `FILTER (?c IN (…))` (section 7).
 
 ## 6. Per-query list
@@ -111,7 +111,7 @@ What the columns mean. Operation is an algebra operator and its number of occurr
 
 | Date | File | Shape | Change | Reason |
 | --- | --- | --- | --- | --- |
-| 2026-12-03 | `spec-sources/packs/cisa-vex/shapes/cisa-vex.ttl` | `DocumentHasStatement` | The `VALUES ?c { 4 classes } ?s a ?c .` inside the `NOT EXISTS` body became `?s a ?c . FILTER (?c IN (4 classes))`. | SHACL 1.0 Appendix A forbids VALUES in a query that uses pre-binding. The user's decision (section 5). |
+| 2026-12-03 | `spec-sources/packs/cisa-vex/shapes/cisa-vex.ttl` | `DocumentHasStatement` | The `VALUES ?c { 4 classes } ?s a ?c .` inside the `NOT EXISTS` body became `?s a ?c . FILTER (?c IN (4 classes))`. | SHACL 1.0 Appendix A forbids VALUES in a query that uses pre-binding. The maintainer's decision (section 5). |
 
 - Check that the meaning did not change. A join of VALUES and a BGP keeps only those BGP solutions whose `?c` is one of the four classes. `IN` compares IRIs by RDF term equality (SPARQL 1.1 section 17.4.1.9), so it keeps the same solutions. An evaluation with rdflib's SPARQL also agreed before and after the rewrite, on the combinations of the 4 VEX classes and 2 other classes (0 to 2 classes, 22 graphs).
 - The 0.1 packs (`packs/` of `bomsmith-0.1`) are frozen and were not rewritten. When a differential test compares with 0.1, the shape of this one query differs. The result is the same.

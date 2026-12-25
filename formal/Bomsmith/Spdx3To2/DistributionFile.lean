@@ -2,7 +2,7 @@ import Bomsmith.Spdx3To2.Ids
 import Bomsmith.Convert.Hash
 
 /-!
-The distribution file (row G24 of `docs/ambiguities.md`): E3 writes `packageFileName` as a
+The distribution file (row G24 of `docs/ambiguities.md`): the conversion to SPDX 3 writes `packageFileName` as a
 file joined to the package by `hasDistributionArtifact`. The conversion takes
 that file back into the package.
 -/
@@ -22,7 +22,7 @@ def onlyProps (n : Node) (allowed : List String) : Bool :=
 
 def hasDistribution : String := V.RelationshipType.hasDistributionArtifact.iri
 
-/-- The IRI E3 mints for the file of a package. -/
+/-- The IRI that the conversion to SPDX 3 generates for the file of a package. -/
 def distributionIri (ns pkgId name : String) : String :=
   ns ++ "SPDXRef-File-" ++ hash16 [pkgId, name]
 
@@ -32,7 +32,7 @@ def plainHash (hn : Node) : Bool :=
   isA hn [C.hash] && onlyProps hn [P.algorithm, P.hashValue] &&
     (hn.values P.algorithm).length == 1 && (hn.values P.hashValue).length == 1
 
-/-- A file with only a name and hashes. E3 writes a checksum of an algorithm that SPDX 2.3
+/-- A file with only a name and hashes. The conversion to SPDX 3 writes a checksum of an algorithm that SPDX 2.3
 does not have as a hash of the algorithm `other`, so a hash need not be one SPDX 2.3 can
 write. -/
 def plainFile (byKey : Std.HashMap Term Node) (n : Node) (iri : String) : Option String := do
@@ -45,9 +45,9 @@ def plainFile (byKey : Std.HashMap Term Node) (n : Node) (iri : String) : Option
   guard (n.subject == .iri iri)
   return name
 
-def absorbables (byKey : Std.HashMap Term Node) (nodes : List Node) (ns : String)
+def findDistributionFiles (byKey : Std.HashMap Term Node) (nodes : List Node) (ns : String)
     (kinds : Std.HashMap Term Written) (ids : Std.HashMap Term String) :
-    Std.HashMap Term Absorbed :=
+    Std.HashMap Term DistributionFile :=
   let incoming := incomingOf nodes
   let rels := nodes.filter fun n =>
     isA n N.relationshipClasses && n.values P.relationshipType == [.iri hasDistribution]

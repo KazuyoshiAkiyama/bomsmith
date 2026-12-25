@@ -32,10 +32,10 @@ import Bomsmith.Rdf.NTriplesWrite
 import Bomsmith.Spdx2To3.Report
 import Bomsmith.Spdx3To2.Types
 import Bomsmith.Rdf.Canon
-import Bomsmith.Spdx3To2.Seal
-import Bomsmith.Proofs.Seal
+import Bomsmith.Spdx3To2.MakeValid
+import Bomsmith.Proofs.MakeValid
 import Bomsmith.Spdx3To2.Losses
-import Bomsmith.Spdx3To2.Repair
+import Bomsmith.Spdx3To2.ValidityChange
 import Bomsmith.Spdx3To2.Build
 import Bomsmith.Spdx3To2.Convert
 import Bomsmith.Proofs.Spdx3To2
@@ -47,10 +47,10 @@ import Bomsmith.Spdx3To2.Names
 import Bomsmith.Spdx3To2.Ctx
 import Bomsmith.Spdx3To2.Hashes
 import Bomsmith.Spdx3To2.Ids
-import Bomsmith.Spdx3To2.Agents
+import Bomsmith.Spdx3To2.Actors
 import Bomsmith.Spdx3To2.Ext
 import Bomsmith.Spdx3To2.Licenses
-import Bomsmith.Spdx3To2.Absorb
+import Bomsmith.Spdx3To2.DistributionFile
 import Bomsmith.Spdx3To2.Context
 import Bomsmith.Spdx3To2.Creation
 import Bomsmith.Spdx3To2.LicenseNodes

@@ -79,7 +79,7 @@ def LossKind.pattern (k : LossKind) : String := "spdx2-to-spdx3/" ++ k.name
 def LossKind.at (k : LossKind) (loc : Loc) (detail : String := "") : Loss23 :=
   { pattern := k.pattern, loc, detail }
 
-def shortName (pattern : String) : String :=
+def kindName (pattern : String) : String :=
   match pattern.splitOn "/" with
   | [_, n] => n
   | _ => pattern

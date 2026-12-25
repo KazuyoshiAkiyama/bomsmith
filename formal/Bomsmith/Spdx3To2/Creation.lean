@@ -2,7 +2,7 @@ import Bomsmith.Spdx3To2.Read
 import Bomsmith.Generated.Model
 
 /-!
-Creation information and agents (`docs/conversion-rules.md` section 11, "Agents"): the strings of
+Creation information and actors (`docs/conversion-rules.md` section 11, "Actors"): the strings of
 `creators`, `supplier`, `originator`, and `annotator`.
 -/
 
@@ -10,21 +10,21 @@ namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Rdf Bomsmith.Model Bomsmith.Spdx2To3.Terms
 
-def agentIdentifierRules : List (PropRule Unit) :=
-  [consumed P.externalIdentifierType "(the type of the address)",
-   consumed P.identifier "(the address in the string)"]
+def actorIdentifierRules : List (PropRule Unit) :=
+  [readElsewhere P.externalIdentifierType "(the type of the address)",
+   readElsewhere P.identifier "(the address in the string)"]
 
-/-- An agent that a written string holds is read: its name and address are in
+/-- An actor that a written string holds is read: its name and address are in
 the string. A `Tool` or a `SoftwareAgent` has no address in its string, unless the string is
 that of a file contributor (`emailKept`). -/
-def agentRules (emailKept : Bool) : List (PropRule Unit) :=
+def actorRules (emailKept : Bool) : List (PropRule Unit) :=
   [textRule P.name "(the name in the string)" fun a _ => a,
    { predicate := P.externalIdentifier, target := "(the address in the string)",
      losses := [.unsupportedProperty],
      apply := fun c site n vs a => do
-       let address := if emailKept then (c.agents.get? n.subject).bind (·.email) else none
+       let address := if emailKept then (c.actors.get? n.subject).bind (·.email) else none
        for v in vs do
-         let some _ ← readChild agentIdentifierRules c site P.externalIdentifier C.externalIdentifier v ()
+         let some _ ← readChild actorIdentifierRules c site P.externalIdentifier C.externalIdentifier v ()
            | continue
          let ok : Bool := (c.node? v).any fun e =>
            e.first? P.externalIdentifierType == some (.iri V.ExternalIdentifierType.email.iri) &&
@@ -33,15 +33,15 @@ def agentRules (emailKept : Bool) : List (PropRule Unit) :=
        return a },
    creationRule]
 
-def readAgent (c : Ctx) (t : Term) (contributor : Bool := false) : M Unit :=
-  match c.node? t, c.agents.get? t with
+def readActor (c : Ctx) (t : Term) (contributor : Bool := false) : M Unit :=
+  match c.node? t, c.actors.get? t with
   | some n, some a =>
-    readOnce (agentRules (contributor || a.kind == .person || a.kind == .organization)) c n ()
+    readOnce (actorRules (contributor || a.kind == .person || a.kind == .organization)) c n ()
   | _, _ => pure ()
 
 structure Creator where
   string : String
-  agent : Term
+  actor : Term
   predicate : String
 
 structure CiAcc where
@@ -57,10 +57,10 @@ def creatorsRule (p target : String) : PropRule CiAcc :=
     apply := fun c site _ vs a => do
       let mut a := a
       for v in vs do
-        match (c.agents.get? v).bind (·.string?) with
-        | some s => a := { a with creators := { string := s, agent := v, predicate := p } :: a.creators }
+        match (c.actors.get? v).bind (·.string?) with
+        | some s => a := { a with creators := { string := s, actor := v, predicate := p } :: a.creators }
         | none =>
-          lose .unsupportedProperty site.owner (c.detail p v) (site.top <|> some p)
+          addLoss .unsupportedProperty site.owner (c.detail p v) (site.top <|> some p)
           a := { a with unwritable := c.detail p v :: a.unwritable }
       return a }
 

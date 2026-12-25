@@ -257,7 +257,7 @@ theorem ofLines_toLines (d : Doc) (h : Parts d) (ns : List (Nat × Line))
   have h0 : flush (withDoc {} (docRead d)) =
       ⟨docRead d, .header, none, [], [], [], [], [], [], [], [], []⟩ := rfl
   show finish (runN {} ns) = _
-  rw [hrun, ← finish_flush, hf, h0, foldl_absorb _ _ rfl, finish_mk]
+  rw [hrun, ← finish_flush, hf, h0, foldl_readBlock _ _ rfl, finish_mk]
   simp only [List.append_nil, List.reverse_reverse, pkgsOf_blocks, filesOf_blocks, snippetsOf_blocks,
     licensesOf_blocks, annsOf_blocks, reviewsOf_blocks, relsOf_blocks, impliedOf_blocks,
     List.reverse_nil]

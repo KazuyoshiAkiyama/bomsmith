@@ -291,7 +291,7 @@ def genDoc (serial : Nat) : IO Doc := do
     hasExtractedLicensingInfos := licenses, packages, files, snippets,
     relationships := general ++ describing ++ distribution ++ containing }
 
-def hardCaseNames : List String :=
+def coverageCaseNames : List String :=
   ["same-ends", "inverse-type", "document-ref-in-relationship", "document-ref-in-license",
    "snippet-one-range", "snippet-two-ranges", "range-with-offset-and-line", "annotations", "reviews",
    "actor-with-email", "actor-without-email", "actor-with-parentheses-in-name",
@@ -319,7 +319,7 @@ def parenthesesInName (s : String) : Bool :=
   let n := actorName s
   n.contains '(' && !n.endsWith "()"
 
-def hardCases (d : Doc) (a : List Loss23) : List String :=
+def coverageCases (d : Doc) (a : List Loss23) : List String :=
   let rels := d.relationships
   let expressions := licenseExpressions d
   let ranges := d.snippets.map (·.ranges)
@@ -382,7 +382,7 @@ def mutate (d : Doc) : IO Doc := do
       { p with filesAnalyzed := some false, packageVerificationCode := some ⟨"abc", []⟩ } }
   | _ => return { d with packages := d.packages.map fun p => { p with name := "" } }
 
-def looseDoc (serial : Nat) : IO Doc := do
+def invalidDoc (serial : Nat) : IO Doc := do
   let mut d ← genDoc serial
   for _ in [0:(← IO.rand 1 3)] do d ← mutate d
   return d

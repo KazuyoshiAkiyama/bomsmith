@@ -77,7 +77,7 @@ def dropEmptyParens (s : String) : String :=
       before.getLast? != some ')' then String.ofList before
   else s
 
-def withPatchVersion (s : String) : String :=
+def withSemVer (s : String) : String :=
   if (s.toList.filter (· == '.')).length == 1 then s ++ ".0" else s
 
 def dropFinalHash (s : String) : String :=
@@ -87,15 +87,15 @@ def dropFinalHash (s : String) : String :=
 def categorySpelling (s : String) : String := s.toUpper.map fun c => if c == '_' then '-' else c
 
 /-- "A `checksumValue` in either letter case." -/
-def spellChecksum (c : Checksum) : Checksum := { c with checksumValue := c.checksumValue.toLower }
+def normalChecksum (c : Checksum) : Checksum := { c with checksumValue := c.checksumValue.toLower }
 
-def spellAnnotation (a : Annotation) : Annotation :=
+def normalAnnotation (a : Annotation) : Annotation :=
   { a with annotator := dropEmptyParens a.annotator }
 
 structure Rel where
   rel : Relationship
   origins : List Loc
-  standsForMembers : List (Loc × String) := []
+  madeFromMembers : List (Loc × String) := []
 
 def relEnds (r : Relationship) : String × String × String :=
   (r.spdxElementId, r.relatedSpdxElement, r.relationshipType)
@@ -107,7 +107,7 @@ def sameEnds (r s : Relationship) : Bool :=
 /-- "A relationship of type `CONTAINED_BY`, `DEPENDENCY_OF`, `DESCRIBED_BY`,
 `GENERATED_FROM`, or `PREREQUISITE_FOR` equals the relationship of type
 `CONTAINS`, `DEPENDS_ON`, `DESCRIBES`, `GENERATES`, or `HAS_PREREQUISITE` with the two ends
-exchanged." -/
+swapped." -/
 def inverseType : String → Option String
   | "CONTAINED_BY" => some "CONTAINS"
   | "DEPENDENCY_OF" => some "DEPENDS_ON"
@@ -132,10 +132,10 @@ def relSources (d : Doc) : List Rel :=
   d.relationships.map (fun r => { rel := r, origins := [.relationship r] }) ++
   d.documentDescribes.map (fun x =>
     { rel := { spdxElementId := d.spdxId, relatedSpdxElement := x, relationshipType := "DESCRIBES" },
-      origins := [.document "documentDescribes"], standsForMembers := [(.document "documentDescribes", x)] }) ++
+      origins := [.document "documentDescribes"], madeFromMembers := [(.document "documentDescribes", x)] }) ++
   d.packages.flatMap fun p => p.hasFiles.map fun x =>
     { rel := { spdxElementId := p.spdxId, relatedSpdxElement := x, relationshipType := "CONTAINS" },
-      origins := [.package p.spdxId "hasFiles"], standsForMembers := [(.package p.spdxId "hasFiles", x)] }
+      origins := [.package p.spdxId "hasFiles"], madeFromMembers := [(.package p.spdxId "hasFiles", x)] }
 
 /-- "A relationship of type `CONTAINS` with no comment, from the file that the
 `snippetFromFile` of a snippet names to that snippet, equals no relationship." -/
@@ -151,7 +151,7 @@ def mergeRels (rs : List Rel) : List Rel :=
   let kept := rs.filter fun x => x.rel.comment.isSome || !rs.any fun y => y.rel.comment.isSome && key y == key x
   let merged := kept.map fun x =>
     let same := rs.filter (·.rel == x.rel)
-    { x with origins := same.flatMap (·.origins), standsForMembers := same.flatMap (·.standsForMembers) }
+    { x with origins := same.flatMap (·.origins), madeFromMembers := same.flatMap (·.madeFromMembers) }
   merged.foldl (fun acc x => if acc.any (·.rel == x.rel) then acc else acc ++ [x]) []
 
 def normalRels (d : Doc) : List Rel :=
@@ -182,43 +182,43 @@ def isReview (a : Annotation) : Bool := a.annotationType == "REVIEW"
 def annotationReview (a : Annotation) : Review :=
   { reviewer := some a.annotator, reviewDate := a.annotationDate, comment := some a.comment }
 
-def spellReview (r : Review) : Review :=
+def normalReview (r : Review) : Review :=
   { r with reviewer := r.reviewer.map dropEmptyParens }
 
 def normalDoc (d : Doc) (rels : List Rel) : Doc :=
   { d with
     documentNamespace := dropFinalHash d.documentNamespace,
     externalDocumentRefs := d.externalDocumentRefs.map fun r =>
-      { r with spdxDocument := dropFinalHash r.spdxDocument, checksum := r.checksum.map spellChecksum },
+      { r with spdxDocument := dropFinalHash r.spdxDocument, checksum := r.checksum.map normalChecksum },
     creationInfo := { d.creationInfo with
       creators := d.creationInfo.creators.map dropEmptyParens,
-      licenseListVersion := d.creationInfo.licenseListVersion.map withPatchVersion },
+      licenseListVersion := d.creationInfo.licenseListVersion.map withSemVer },
     documentDescribes := [],
-    annotations := (d.annotations.filter (!isReview ·)).map spellAnnotation,
-    revieweds := (d.revieweds ++ (d.annotations.filter isReview).map annotationReview).map spellReview,
+    annotations := (d.annotations.filter (!isReview ·)).map normalAnnotation,
+    revieweds := (d.revieweds ++ (d.annotations.filter isReview).map annotationReview).map normalReview,
     packages := d.packages.map fun p =>
       { p with
         supplier := p.supplier.map dropEmptyParens,
         originator := p.originator.map dropEmptyParens,
         primaryPackagePurpose := p.primaryPackagePurpose.map categorySpelling,
-        checksums := p.checksums.map spellChecksum,
+        checksums := p.checksums.map normalChecksum,
         externalRefs := p.externalRefs.map fun r =>
           { r with referenceCategory := categorySpelling r.referenceCategory },
-        annotations := p.annotations.map spellAnnotation,
+        annotations := p.annotations.map normalAnnotation,
         hasFiles := [] },
     files := d.files.map fun f =>
-      { f with fileTypes := f.fileTypes.map String.toUpper, checksums := f.checksums.map spellChecksum,
-               annotations := f.annotations.map spellAnnotation },
+      { f with fileTypes := f.fileTypes.map String.toUpper, checksums := f.checksums.map normalChecksum,
+               annotations := f.annotations.map normalAnnotation },
     snippets := d.snippets.map fun s =>
       { s with ranges := (s.ranges.map (withReference s.snippetFromFile)).flatMap splitRange,
-               annotations := s.annotations.map spellAnnotation },
+               annotations := s.annotations.map normalAnnotation },
     relationships := rels.map (·.rel) }
 
 /-- Section 16: "A loss covers a member of the rewritten `revieweds` only at the field
 that the member comes from: `revieweds` for an entry of `revieweds`, `annotations` for
 an annotation of type `REVIEW`." Each member is keyed by its text in `fields`. -/
 def reviewOrigins (d : Doc) : List (String × Loc) :=
-  let text (r : Review) := jvText (canon (spellReview r).write)
+  let text (r : Review) := jvText (canon (normalReview r).write)
   d.revieweds.map (fun r => (text r, .document "revieweds")) ++
   (d.annotations.filter isReview).map fun a => (text (annotationReview a), .document "annotations")
 
@@ -227,7 +227,7 @@ structure Field where
   value : JV
   origins : List Loc
   memberOrigins : List (String × Loc) := []
-  standsForMembers : List (Loc × String) := []
+  madeFromMembers : List (Loc × String) := []
 
 def fields (d : Doc) : List Field :=
   let rels := normalRels d
@@ -240,7 +240,7 @@ def fields (d : Doc) : List Field :=
         | some x => x.origins
         | none => [i.loc],
       memberOrigins := if i.loc == .document "revieweds" then reviewOrigins d else [],
-      standsForMembers := (rel.map (·.standsForMembers)).getD [] }
+      madeFromMembers := (rel.map (·.madeFromMembers)).getD [] }
 
 def Field.same (x y : Field) : Bool := x.loc == y.loc && jvBeq x.value y.value
 
@@ -281,7 +281,7 @@ def nodeOrigins (d : Doc) : Std.HashMap String (List Loc) :=
   let add (m : Std.HashMap String (List Loc)) (l : Loc) (ts : List Rdf.Triple) :=
     ts.foldl (fun m t => m.alter t.subject.key fun o => some (l :: o.getD [])) m
   let c := Spdx2To3.Ctx.ofDoc d
-  let members := (relSources d).flatMap fun x => x.standsForMembers.map fun (l, m) =>
+  let members := (relSources d).flatMap fun x => x.madeFromMembers.map fun (l, m) =>
     (Loc.relationship x.rel, (ruleWith c ⟨l, .arr [.str m]⟩).triples)
   members.foldl (fun m (l, ts) => add m l ts)
     ((items d).foldl (fun m i => add m i.loc (ruleWith c i).triples)
@@ -401,7 +401,7 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   the result lacks only when it stands at the field from which the result lacks it.
   An entry of `revieweds` that the input holds once in `revieweds` and once as an
   equal annotation is counted twice." -/
-  let lossOfA (x : Field) (other : Option Field) :=
+  let inFirstReport (x : Field) (other : Option Field) :=
     match x.value, x.memberOrigins with
     | .arr ms, _ :: _ =>
       let held := match other.map (·.value) with
@@ -418,13 +418,13 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   `synthesized` in `B` at that location." -/
   let synthesizedIn (x : Field) (other : Option Field) :=
     match x.loc with
-    | .relationship _ => x.standsForMembers.any fun (l, m) => (synthAt l).contains m
+    | .relationship _ => x.madeFromMembers.any fun (l, m) => (synthAt l).contains m
     | _ => onlySynthesized (synthAt x.loc) x.value (other.map (·.value))
   let elementNodes (l : Loc) := ((elementIris d).filter fun (_, k) => sameReportedLoc k (owner l)).map (·.1)
   /- "`B` holds a loss at the node of the element of the field, `e` holds a field
   at the location, and that field differs from the field of `d` only in
   synthesized values." -/
-  let replacedByB (x : Field) :=
+  let replacedInSecondReport (x : Field) :=
     (elementNodes x.loc).any (fun n => b.losses.any (·.subject.key == n)) &&
     (fe.find? (·.loc == x.loc)).any fun y => replacedOnlySynthesized (synthAt x.loc) x.value y.value
   /- Sections 15 and 16: "For a relationship of `d` that has no comment and no equal in
@@ -432,7 +432,7 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   order, the same type, and a comment, and that the comment is the comment of a
   relationship of `d` with the same two ends, in either order, at which `A` holds a
   loss." -/
-  let commentOfLossy (x : Field) :=
+  let commentOfReportedLoss (x : Field) :=
     match x.loc with
     | .relationship r =>
       r.comment.isNone &&
@@ -447,7 +447,7 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   that carry no information", "or `B` must declare that it replaced the value". The
   contract does not apply the list to `documentNamespace`. -/
   let inputOnly := fd.filter fun x =>
-    !fe.any x.same && !lossOfA x (fe.find? (·.loc == x.loc)) && !replacedByB x && !commentOfLossy x &&
+    !fe.any x.same && !inFirstReport x (fe.find? (·.loc == x.loc)) && !replacedInSecondReport x && !commentOfReportedLoss x &&
     (x.loc == .document "documentNamespace" || !Spdx2To3.noInformation ⟨x.loc, x.value⟩)
   /- "Each field of `e` must have an equal field in `d`. Otherwise `A` must hold a
   loss at the location of the field, or the field of `e` must differ from the
@@ -455,7 +455,7 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   location in `d`: "for a relationship of `e` with no equal in `d`, `A` must hold a
   loss at a relationship of `d` with the same two ends, in either order." -/
   let resultOnly := fe.filter fun x =>
-    !fd.any x.same && !lossOfA x (fd.find? (·.loc == x.loc)) &&
+    !fd.any x.same && !inFirstReport x (fd.find? (·.loc == x.loc)) &&
     !synthesizedIn x (fd.find? (·.loc == x.loc)) &&
     !(match x.loc with
       | .relationship r => holdsAtEnds a r

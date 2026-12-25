@@ -43,7 +43,7 @@ def hashRule {α : Type} (loc : α → String → Loc) (add : α → Checksum �
       return a }
 
 def pvcChildRules : List (PropRule HashAcc) :=
-  hashRules ++ [consumedLiterals P.packageVerificationCodeExcludedFile "packageVerificationCode/packageVerificationCodeExcludedFiles"]
+  hashRules ++ [literalsReadElsewhere P.packageVerificationCodeExcludedFile "packageVerificationCode/packageVerificationCodeExcludedFiles"]
 
 /-- The verification code of a package (7.9): one value, with SHA1. -/
 def pvcRule {α : Type} (set : α → PackageVerificationCode → α) : PropRule α :=
@@ -110,7 +110,7 @@ def contentIri : RefTarget → Option String
   | .content t => some t.iri
   | _ => none
 
-/-- The category and the type of an entry, from the table of E3 read from right to left, or none
+/-- The category and the type of an entry, from the table of the conversion to SPDX 3 read in reverse, or none
 when SPDX 2.3 does not name the type. The `other` of `externalRef` comes back as itself. -/
 def refEntry (pick : RefTarget → Option String) (iri : String) : Option (String × String) :=
   match RefTarget.known.find? (fun (_, _, r) => pick r == some iri) with
@@ -140,7 +140,7 @@ def refEntries {α : Type} (add : α → ExternalRef → α) (p cls : String) (r
                   a := add a { referenceCategory := cat, referenceType := ty, referenceLocator := x,
                                comment }
               else
-                lose .unsupportedProperty site.owner
+                addLoss .unsupportedProperty site.owner
                   (site.path ++ shortTerm p ++ " " ++ localName iri ++ " " ++ x) (site.top <|> some p)
             if r.values.isEmpty then propLoss c site p v
       return a }

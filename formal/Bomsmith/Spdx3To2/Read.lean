@@ -1,6 +1,6 @@
 import Bomsmith.Spdx3To2.Context
 import Bomsmith.Spdx3To2.Losses
-import Bomsmith.Spdx3To2.Seal
+import Bomsmith.Spdx3To2.MakeValid
 
 /-!
 How the conversion to SPDX 2.3 reads a node: one rule for each property of a
@@ -20,17 +20,17 @@ structure St where
   losses : Array Spdx2.Loss := #[]
   synthesized : Array Synthesized := #[]
   visited : Std.HashSet Term := {}
-  /-- The nodes that a loss declares as not written at all (contract section 17). -/
+  /-- The nodes that a loss declares as not written at all (`docs/p1/e4-contract.md` section 17). -/
   unwritten : Std.HashSet Term := {}
 
 abbrev M := StateM St
 
-def lose (k : LossKind) (subject : Term) (detail : String) (property : Option String := none) :
+def addLoss (k : LossKind) (subject : Term) (detail : String) (property : Option String := none) :
     M Unit :=
   modify fun s => { s with losses := s.losses.push { k.at subject detail with property } }
 
-def loseNode (subject : Term) (detail : String) : M Unit := do
-  lose .unsupportedElement subject detail
+def addNodeLoss (subject : Term) (detail : String) : M Unit := do
+  addLoss .unsupportedElement subject detail
   modify fun s => { s with unwritten := s.unwritten.insert subject }
 
 def synthesize (loc : Loc) (value reason : String) : M Unit :=
@@ -98,7 +98,7 @@ def Ctx.unit (c : Ctx) (t : Term) : String :=
 def Ctx.detail (c : Ctx) (p : String) (o : Term) : String := shortTerm p ++ " " ++ c.unit o
 
 def propLoss (c : Ctx) (site : Site) (p : String) (o : Term) : M Unit :=
-  lose .unsupportedProperty site.owner (site.path ++ c.detail p o) (site.top <|> some p)
+  addLoss .unsupportedProperty site.owner (site.path ++ c.detail p o) (site.top <|> some p)
 
 structure PropRule (α : Type) where
   predicate : String
@@ -115,16 +115,16 @@ structure RuleInfo where
 def PropRule.info {α : Type} (r : PropRule α) : RuleInfo :=
   { predicate := r.predicate, target := r.target, losses := r.losses }
 
-inductive Unruled where
+inductive NoRulePolicy where
   | lost
-  | consumed
+  | readElsewhere
   deriving DecidableEq
 
 /-- Apply every rule whose property the node has. Each value of a property with
-no rule is `unsupported-property`, unless `unruled` is `consumed`, which says the node is
-consumed whole. -/
+no rule is `unsupported-property`, unless `unruled` is `readElsewhere`, which says the node is
+readElsewhere whole. -/
 def readNode {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (n : Node) (init : α)
-    (unruled : Unruled := .lost) : M α := do
+    (unruled : NoRulePolicy := .lost) : M α := do
   visit n.subject
   let mut a := init
   for r in rules do
@@ -160,14 +160,14 @@ def reachBlanks (c : Ctx) (seen : Std.HashSet Term) (start : List Term) : Std.Ha
 
 /-- Mark as read a node that one loss declares whole, and the blank nodes it reaches through
 its parts. -/
-def visitWhole (c : Ctx) (t : Term) : M Unit := do
+def visitWithParts (c : Ctx) (t : Term) : M Unit := do
   visit t
   modify fun st => { st with visited := reachBlanks c st.visited (c.blankParts t) }
 
 /-- Read the node of `t`, a value of the property `p` that takes a child node of the class `cls`,
 below the owner (a blank node keeps the owner's location). A value that is not a node of that class
 is not read and is `unsupported-property` at the property; the node it names keeps its own rule and
-its own losses (contract section 17). -/
+its own losses (`docs/p1/e4-contract.md` section 17). -/
 def readChild {α : Type} (rules : List (PropRule α)) (c : Ctx) (site : Site) (p cls : String)
     (t : Term) (init : α) : M (Option α) :=
   match (c.node? t).filter (isA · [cls]) with
@@ -191,7 +191,7 @@ def one (c : Ctx) (site : Site) (p : String) (vs : List Term) : M (Option Term) 
     for r in rest do propLoss c site p r
     return some v
 
-def consumed {α : Type} (p target : String) : PropRule α :=
+def readElsewhere {α : Type} (p target : String) : PropRule α :=
   { predicate := p, target, apply := fun _ _ _ _ a => pure a }
 
 /-- The literals among the values. A field of text takes a literal only, so each other value
@@ -207,7 +207,7 @@ def numbers (c : Ctx) (site : Site) (p : String) (vs : List Term) : M (List Term
     if (numberOf v).isNone then propLoss c site p v
   return vs.filter fun v => (numberOf v).isSome
 
-def consumedLiterals {α : Type} (p target : String) : PropRule α :=
+def literalsReadElsewhere {α : Type} (p target : String) : PropRule α :=
   { predicate := p, target, losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do let _ ← literals c site p vs; pure a }
 

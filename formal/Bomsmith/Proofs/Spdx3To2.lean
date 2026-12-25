@@ -1,9 +1,9 @@
-import Bomsmith.Proofs.Seal
+import Bomsmith.Proofs.MakeValid
 import Bomsmith.Spdx3To2.Convert
 
 /-!
-T4 and T6 of the conversion to SPDX 2.3. T4 is the guard: the document of
-`toSpdx2` is `sealDoc` of the built one. T6 is the canonical order of the
+T4 and T6 of the conversion to SPDX 2.3. T4 is the validity step: the document of
+`toSpdx2` is `makeValid` of the built one. T6 is the canonical order of the
 triples: `toSpdx2 g` reads only `canon g`.
 -/
 
@@ -47,7 +47,7 @@ theorem toSpdx2_valid (g : Rdf.Graph) (o : Out2) (h : toSpdx2 g = some o) : Vali
   | some m =>
     simp only [hd, Option.map_some, Option.some.injEq] at h
     subst h
-    exact Spdx3To2.sealDoc_valid _
+    exact Spdx3To2.makeValid_valid _
 
 /-- T6: the result does not depend on the order of the triples. -/
 theorem toSpdx2_respects_equiv (g g' : Rdf.Graph) (h : Rdf.Graph.Equiv g g') :

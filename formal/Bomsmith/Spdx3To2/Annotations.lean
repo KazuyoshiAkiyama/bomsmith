@@ -41,28 +41,28 @@ def annRules : List (PropRule AnnAcc) :=
    { predicate := P.extension, target := "the entry as SPDX 2.3 had it", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do return { a with kept := a.kept ++ (← readRetreated c site vs) } }]
 
-inductive KeptEntry where
+inductive RetreatedEntry where
   | review (r : Review)
   | annotation (a : Annotation)
 
-def exactOriginal {α : Type} (read : JV → R α) (write : α → JV) (value : String) : Option α :=
-  ((parseOriginal value >>= read).toOption).filter fun x => Spdx2To3.originalText (write x) == value
+def exactValue {α : Type} (read : JV → R α) (write : α → JV) (value : String) : Option α :=
+  ((parseRetreated value >>= read).toOption).filter fun x => Spdx2To3.retreatedText (write x) == value
 
-def KeptEntry.parse (x : Retreated) : Option KeptEntry :=
-  if x.name == Spdx2To3.retreatedReview then (exactOriginal Review.read Review.write x.value).map .review
+def RetreatedEntry.parse (x : Retreated) : Option RetreatedEntry :=
+  if x.name == Spdx2To3.retreatedReview then (exactValue Review.read Review.write x.value).map .review
   else if x.name == Spdx2To3.retreatedAnnotation then
-    (exactOriginal Annotation.read Annotation.write x.value).map .annotation
+    (exactValue Annotation.read Annotation.write x.value).map .annotation
   else none
 
 def sameActor (written : Option String) (ci : CiAcc) : Bool :=
   ci.unwritable.isEmpty &&
     (ci.creators.map (Spdx2To3.parseActor ·.string)).eraseDups == (written.bind Spdx2To3.parseActor).toList.map some
 
-def KeptEntry.comment : KeptEntry → Option String
+def RetreatedEntry.comment : RetreatedEntry → Option String
   | .review r => r.comment
   | .annotation a => some a.comment
 
-def KeptEntry.agreesWith (c : Ctx) (acc : AnnAcc) (ci : CiAcc) (e : KeptEntry) : Bool :=
+def RetreatedEntry.agreesWith (c : Ctx) (acc : AnnAcc) (ci : CiAcc) (e : RetreatedEntry) : Bool :=
   let (date, type, who) := match e with
     | .review r => (r.reviewDate, "REVIEW", r.reviewer)
     | .annotation a => (a.annotationDate, a.annotationType, some a.annotator)
@@ -78,8 +78,8 @@ def Ctx.annotationOwner (c : Ctx) (t : Term) : Option Term :=
   if c.isDocument t then some c.docSubject else if c.written.contains t then some t else none
 
 def licenseInfoRules : List (PropRule Unit) :=
-  [consumed P.subject "(the package)", consumed P.annotationType "(none: other)",
-   consumed P.statement "licenseInfoFromFiles", creationRule]
+  [readElsewhere P.subject "(the package)", readElsewhere P.annotationType "(none: other)",
+   readElsewhere P.statement "licenseInfoFromFiles", creationRule]
 
 /-- The package and the members when the node is the annotation that `Spdx2To3.licenseInfo` writes. -/
 def Ctx.licenseInfo? (c : Ctx) (n : Node) : Option (Term × List String) :=
@@ -91,7 +91,7 @@ def Ctx.licenseInfo? (c : Ctx) (n : Node) : Option (Term × List String) :=
     return (package, ← statement.lit? >>= Spdx2To3.readLicenseInfo docRefs)
   | _, _, _, _ => none
 
-/-- The kept entries when the annotation still says what they say; otherwise the annotation and its owner
+/-- The retreated entries when the annotation still says what they say; otherwise the annotation and its owner
 when SPDX 2.3 can hold it; otherwise the node is a loss. -/
 def readAnnotation (c : Ctx) (n : Node) : M AnnRead := do
   if let some (package, members) := c.licenseInfo? n then
@@ -100,13 +100,13 @@ def readAnnotation (c : Ctx) (n : Node) : M AnnRead := do
   let st0 ← get
   let acc ← readNode annRules c (Site.of n) n {}
   let ci := acc.ci.getD {}
-  let found := acc.kept.map fun x => (x, KeptEntry.parse x)
+  let found := acc.kept.map fun x => (x, RetreatedEntry.parse x)
   let entries := found.filterMap (·.2)
   if !entries.isEmpty && entries.all (·.agreesWith c acc ci) &&
       (entries.filterMap (·.comment)).eraseDups == acc.statement.toList then
     for (x, e) in found do
       if e.isNone then propLoss c x.site P.cdxProperty x.node
-    for creator in ci.creators do readAgent c creator.agent
+    for creator in ci.creators do readActor c creator.actor
     return { owner := some c.docSubject,
              annotations := entries.filterMap fun | .annotation a => some a | _ => none,
              reviews := entries.filterMap fun | .review r => some r | _ => none }
@@ -125,16 +125,16 @@ def readAnnotation (c : Ctx) (n : Node) : M AnnRead := do
   match owner?, ci.created, acc.type, acc.statement, sortOn (·.string) ci.creators with
   | some owner, some created, some type, some comment, first :: _ =>
     for creator in ci.creators do
-      if creator.string == first.string then readAgent c creator.agent
-      else lose .unsupportedProperty n.subject (c.detail creator.predicate creator.agent) (some P.creationInfo)
+      if creator.string == first.string then readActor c creator.actor
+      else addLoss .unsupportedProperty n.subject (c.detail creator.predicate creator.actor) (some P.creationInfo)
     for x in acc.kept do propLoss c x.site P.cdxProperty x.node
     return { owner := some owner,
              annotations := [{ annotationDate := created, annotationType := type, annotator := first.string,
                                comment }] }
   | _, _, _, _, _ =>
     set st0
-    visitWhole c n.subject
-    for d in missing do loseNode n.subject d
+    visitWithParts c n.subject
+    for d in missing do addNodeLoss n.subject d
     return {}
 
 def annotationKey (a : Annotation) : String :=

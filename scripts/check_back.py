@@ -20,7 +20,7 @@ prints it as `extra member` or `missing member`.
 markers (R12 of docs/p1/e4-contract.md): a marker is the value of a literal property of the input,
 either a string that starts with `mk` and three digits, or any other literal that the input gives
 exactly once and that EXEMPT does not name. Any other literal that EXEMPT does not name is unmarked,
-and the mode fails on an unmarked value that UNMARKED does not name. It prints `unmarked=N`, the count
+and the mode fails on an unmarked value that ALLOWED_REPEATED does not name. It prints `unmarked=N`, the count
 of unmarked values. The mode fails when one marker is a part of another.
 Each marker must be a substring of the text of the output, or the report must hold a loss at the node
 of the property that declares the property. The node of a property of a blank node is each node with
@@ -40,8 +40,8 @@ checksums (R14): the SPDX 2.3 output of the fixture holds a file with checksums 
 that the reversed arrays of relabel give the conversion two checksums in another order. The mode
 fails when no file holds two.
 
-patterns (R11): each loss pattern of the `pattern` rows of `oracle rules-back`, other than the guard
-pattern invalid-output, is the first column of a row of one of the expected loss files. The mode
+patterns (R11): each loss pattern of the `pattern` rows of `oracle rules-back`, other than the validity step
+pattern invalid-output, is the first column of a row of one of the expected loss list files. The mode
 fails when a pattern is in none of them, and when RULES.tsv lists no pattern.
 
 Each mode prints every difference and exits 1 when there is one. Exit 2: a file cannot be read.
@@ -158,7 +158,7 @@ EXEMPT = {
     ("NamespaceMap", "namespace"): "it comes back as the DocumentRef- name and the spdxDocument of its namespace",
     "externalSpdxId": "it comes back as the DocumentRef- name and the spdxDocument of its namespace",
 }
-UNMARKED = {
+ALLOWED_REPEATED = {
     "0707070707070707070707070707070707070707": "the SHA-1 of the document that two ExternalMap nodes of"
     " tests/convert/rich.spdx3.json name; SPDX 2.3 writes that document once with one checksum, so the two"
     " values must be equal, and a hex value cannot hold a marker",
@@ -267,7 +267,7 @@ def check_markers(input_path, output_path, report_path):
     unmarked = sorted(set(counts) - set(markers))
     problems = 0
     for text in unmarked:
-        if text not in UNMARKED:
+        if text not in ALLOWED_REPEATED:
             keys = sorted({lit.key for lit in literals if lit.text == text and not lit.exempt})
             print(f"unmarked\t{text}\t{','.join(keys)}")
             problems += 1

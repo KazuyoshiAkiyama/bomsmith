@@ -28,7 +28,7 @@ def dataLicenseRule : PropRule DocAcc :=
       return a }
 
 /-- A field that holds one literal: `Node.firstLit?` is read, and each other value is a loss
-(contract section 17). -/
+(`docs/p1/e4-contract.md` section 17). -/
 def oneLiteral {α : Type} (p target : String) : PropRule α :=
   { predicate := p, target, losses := [.unsupportedProperty],
     apply := fun c site n vs a => do
@@ -40,9 +40,9 @@ def namespaceEntryRules : List (PropRule Unit) :=
   [oneLiteral P.prefix "externalDocumentRefs/externalDocumentId",
    oneLiteral P.namespace "externalDocumentRefs/spdxDocument"]
 
-/-- A prefix of `namespaceMap` that starts with `DocumentRef-` names another document. A prefix
+/-- A prefix of `namespaceMap` that starts with `DocumentRef-` names an external document. A prefix
 that another namespace keeps (`extNames`) is a loss, with the prefix and the namespace as the
-detail (contract section 16). -/
+detail (`docs/p1/e4-contract.md` section 16). -/
 def namespaceMapRule : PropRule DocAcc :=
   { predicate := P.namespaceMap, target := "externalDocumentRefs/externalDocumentId",
     losses := [.unsupportedProperty],
@@ -55,11 +55,11 @@ def namespaceMapRule : PropRule DocAcc :=
           if !ok then propLoss c site P.namespaceMap v
           else if let (some p, some ns) := (n.lit? P.prefix, n.lit? P.namespace) then
             unless c.exts.any fun e => withoutHash e.base == withoutHash ns && e.names.contains p do
-              lose .unsupportedProperty site.owner (site.path ++ shortTerm P.namespaceMap ++ " " ++ p ++ " " ++ ns)
+              addLoss .unsupportedProperty site.owner (site.path ++ shortTerm P.namespaceMap ++ " " ++ p ++ " " ++ ns)
                 (site.top <|> some P.namespaceMap)
       return a }
 
-/-- The hash of an `ExternalMap` that is the checksum of its reference is consumed; any other
+/-- The hash of an `ExternalMap` that is the checksum of its reference is readElsewhere; any other
 is a loss. -/
 def mapHashRule : PropRule Unit :=
   { predicate := P.verifiedUsing, target := "externalDocumentRefs/checksum",
@@ -84,8 +84,8 @@ def mapRules : List (PropRule Unit) :=
    mapHashRule]
 
 /-- A map that names no document is one loss, whose detail names its first `externalSpdxId` in
-text order (`Ctx.unit`). Each other `externalSpdxId` is a loss at the place it has in a map that
-names one (contract section 19). -/
+code point order (`Ctx.unit`). Each other `externalSpdxId` is a loss at the place it has in a map that
+names one (`docs/p1/e4-contract.md` section 19). -/
 def importRule : PropRule DocAcc :=
   { predicate := P.import, target := "externalDocumentRefs", losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
@@ -107,14 +107,14 @@ def Ctx.describable (c : Ctx) (r : Term) : Option String :=
 
 /-- `rootElement` is read by `rootLosses`, which needs the written relationships. -/
 def rootRule {α : Type} : PropRule α :=
-  { consumed P.rootElement "documentDescribes" with losses := [.unsupportedProperty] }
+  { readElsewhere P.rootElement "documentDescribes" with losses := [.unsupportedProperty] }
 
 /-- A member of `rootElement` of `n` that the output does not hold is a loss (contract section
 16). The output holds the document, the root Sbom, each root that `documentDescribes` can name, and
 each end of a written `describes` relationship of the document (`described`), such as `NONE`. A
-node of `unwritten`, which has a loss that says that no part of it is written (`loseNode`), such as
+node of `unwritten`, which has a loss that says that no part of it is written (`addNodeLoss`), such as
 a snippet with no range or a blank node that no rule reads, gets no second loss, and a blank node
-follows the same rule (contract section 17). -/
+follows the same rule (`docs/p1/e4-contract.md` section 17). -/
 def rootLosses (c : Ctx) (unwritten : Std.HashSet Term) (described : Std.HashSet String) (n : Node) :
     M Unit := do
   for v in n.sorted P.rootElement do
@@ -123,7 +123,7 @@ def rootLosses (c : Ctx) (unwritten : Std.HashSet Term) (described : Std.HashSet
     unless held do propLoss c (Site.of n) P.rootElement v
 
 /-- A member of `element` that no node of the input holds is a loss, also when it is an element
-of another document (contract sections 16 and 17). -/
+of an external document (`docs/p1/e4-contract.md` sections 16 and 17). -/
 def elementRule {α : Type} (target : String) : PropRule α :=
   { predicate := P.element, target, losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do

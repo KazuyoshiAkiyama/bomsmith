@@ -3,7 +3,7 @@ import Bomsmith.Spdx2.Project
 import Bomsmith.Convert.Hash
 
 /-!
-Other documents (D6; `docs/conversion-rules.md` section 11, "Other documents"): the `import` maps of the document
+External documents (D6; `docs/conversion-rules.md` section 11, "External documents"): the `import` maps of the document
 grouped by namespace, with the `DocumentRef-` names of `namespaceMap` and the
 checksum of the reference.
 -/
@@ -36,9 +36,9 @@ def intersectAll {α : Type} [BEq α] : List (List α) → List α
   | l :: ls => ls.foldl (fun acc m => acc.filter m.contains) l
 
 /-- The `DocumentRef-` names of each namespace, by the rule of `assignIds` (contract section
-16): first each prefix of a `NamespaceMap`, which the first namespace in text order keeps when
-two hold it; then, for each namespace with no prefix left, in text order, the first name made from
-the namespace that no namespace holds and that is not in `reserved` (contract section 17). -/
+16): first each prefix of a `NamespaceMap`, which the first namespace in code point order keeps when
+two hold it; then, for each namespace with no prefix left, in code point order, the first name made from
+the namespace that no namespace holds and that is not in `reserved` (`docs/p1/e4-contract.md` section 17). -/
 def extNames (prefixes : List (String × List String)) (reserved : List String) : List (List String) :=
   let (taken, kept) := prefixes.foldl (init := ((∅ : Std.HashSet String), ([] : List (List String))))
     fun (taken, kept) (_, ps) =>
@@ -87,8 +87,8 @@ def extDocs (byKey : Std.HashMap Term Node) (reserved : List String) (doc : Node
       elementIds := sortedStrings (mine.filterMap fun m => m.2.1.lit? P.externalSpdxId),
       checksum }
 
-/-- The reference of each element of another document that `iris` names (D6, D8, contract
-section 16), and the identifier made for it, if any. An IRI belongs to the other document with the
+/-- The reference of each external element that `iris` names (D6, D8, contract
+section 16), and the identifier made for it, if any. An IRI belongs to the external document with the
 longest namespace that starts it, and otherwise to the document of the map whose `externalSpdxId`
 it is. The local part is `SPDXRef-DOCUMENT` or the identifier under the namespace, and otherwise
 one made by `assignIds`, so that no two elements of one document share one. -/

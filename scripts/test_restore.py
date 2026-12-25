@@ -90,7 +90,7 @@ class RestoreSpdx2(unittest.TestCase):
         self.assertEqual(alone.doc["relationships"], rels[1:])
 
     def test_a_value_that_the_input_did_not_have_is_not_made_up(self):
-        r = Restored("made-up", doc(packages=[pkg()]))
+        r = Restored("generated", doc(packages=[pkg()]))
         self.assertNotIn("filesAnalyzed", r.element("packages", "SPDXRef-p1"))
         self.assertNotIn("filesAnalyzed", [s["location"]["field"] for s in r.report["synthesized"]])
 

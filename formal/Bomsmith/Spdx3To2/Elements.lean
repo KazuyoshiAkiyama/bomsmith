@@ -39,12 +39,12 @@ def urlOk (s : String) : Bool := hasScheme s || s == "NONE" || s == "NOASSERTION
 def urlRule {α : Type} (p target : String) (set : α → String → α) : PropRule α :=
   validRule p target (fun v => v.lit?.filter urlOk) set
 
-def agentFieldRule {α : Type} (p target : String) (kinds : List AgentKind) (set : α → String → α) :
+def actorFieldRule {α : Type} (p target : String) (kinds : List ActorType) (set : α → String → α) :
     PropRule α :=
   { predicate := p, target, losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       let cands := vs.filterMap fun v => do
-        let ag ← c.agents.get? v
+        let ag ← c.actors.get? v
         guard (kinds.contains ag.kind)
         let s ← ag.string?
         return (v, s)
@@ -52,7 +52,7 @@ def agentFieldRule {α : Type} (p target : String) (kinds : List AgentKind) (set
       for v in vs do
         unless some v == chosen.map (·.1) do propLoss c site p v
       match chosen with
-      | some (v, s) => readAgent c v; return set a s
+      | some (v, s) => readActor c v; return set a s
       | none => return a }
 
 def purposeOf (v : Term) : Option String :=
@@ -61,8 +61,8 @@ def purposeOf (v : Term) : Option String :=
 def packageRules : List (PropRule Package) :=
   [textRuleExcept P.name "name" [""] fun p v => { p with name := v },
    textRule P.packageVersion "versionInfo" fun p v => { p with versionInfo := some v },
-   agentFieldRule P.suppliedBy "supplier" [.person, .organization] fun p v => { p with supplier := some v },
-   agentFieldRule P.originatedBy "originator" [.person, .organization] fun p v => { p with originator := some v },
+   actorFieldRule P.suppliedBy "supplier" [.person, .organization] fun p v => { p with supplier := some v },
+   actorFieldRule P.originatedBy "originator" [.person, .organization] fun p v => { p with originator := some v },
    urlRule P.downloadLocation "downloadLocation" fun p v => { p with downloadLocation := some v },
    urlRule P.homePage "homepage" fun p v => { p with homepage := some v },
    textRule P.sourceInfo "sourceInfo" fun p v => { p with sourceInfo := some v },
@@ -102,11 +102,11 @@ def contributorRule : PropRule File :=
     apply := fun c site _ vs a => do
       let mut a := a
       for v in vs do
-        match (c.agents.get? v).bind (·.contributor?) with
+        match (c.actors.get? v).bind (·.contributor?) with
         | some s =>
-          readAgent c v (contributor := true)
+          readActor c v (contributor := true)
           a := { a with fileContributors := sortedStrings (s :: a.fileContributors) }
-          unless (c.agents.get? v).any (·.kind == .person) do propLoss c site P.originatedBy v
+          unless (c.actors.get? v).any (·.kind == .person) do propLoss c site P.originatedBy v
         | none => propLoss c site P.originatedBy v
       return a }
 
@@ -128,14 +128,14 @@ def fileRules : List (PropRule File) :=
    contributorRule, fileKindRule, creationRule]
 
 /-- The losses of the two numbers of a range: each value that is not a number, and each number
-other than the first in text order, which `rangeOf` reads. -/
+other than the first in code point order, which `rangeOf` reads. -/
 def rangeChildRules : List (PropRule Unit) :=
   [(P.beginIntegerRange, "ranges/startPointer"), (P.endIntegerRange, "ranges/endPointer")].map
     fun (p, target) =>
       { predicate := p, target,
         apply := fun c site _ vs a => do let _ ← one c site p (← numbers c site p vs); pure a }
 
-/-- A value of a range of a snippet, in a snippet that is written or not (contract section 19):
+/-- A value of a range of a snippet, in a snippet that is written or not (`docs/p1/e4-contract.md` section 19):
 the range it gives (`rangeOf`). A value that gives none is `unsupported-property`, after the
 losses of its numbers. -/
 def readRange (c : Ctx) (site : Site) (p : String) (v : Term) : M (Option (Nat × Nat)) := do

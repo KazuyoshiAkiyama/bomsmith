@@ -2,8 +2,8 @@ import Bomsmith.Spdx2.Json
 import Bomsmith.Spdx3To2.Read
 
 /-!
-The original forms that the conversion to SPDX 3 retreats into a `CdxPropertiesExtension`
-(`docs/conversion-rules.md` section 11, "Original entries").
+The retreated entry that the conversion to SPDX 3 retreats into a `CdxPropertiesExtension`
+(`docs/conversion-rules.md` section 11, "Retreated entries").
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -17,7 +17,7 @@ structure Retreated where
   name : String
   value : String
 
-def parseOriginal (s : String) : R JV := Lean.Json.parse s >>= ofLean
+def parseRetreated (s : String) : R JV := Lean.Json.parse s >>= ofLean
 
 def propertyEntryRules : List (PropRule (String × String)) :=
   [textRule P.cdxPropName "(the kind of the entry)" fun a v => (v, a.2),

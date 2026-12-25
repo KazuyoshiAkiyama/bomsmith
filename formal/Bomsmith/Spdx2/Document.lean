@@ -4,7 +4,7 @@ import Bomsmith.Rdf.Nodes
 The document-level part of an SPDX 2.3 document (SPDX 2.3, clauses 6,
 7.2, 8.2, 9.1 and 11.1; https://github.com/spdx/spdx-spec tag `v2.3`).
 Only what the document-level mapping (`docs/mapping/spdx2-spdx3.md` §10)
-decides is modelled: the document, what it describes, the other documents
+decides is modelled: the document, what it describes, the external documents
 it refers to, the elements it writes and the relationships between them.
 
 Identifiers are kept structured (`Ref`) and become SPDX 2 strings only when
@@ -19,7 +19,7 @@ inductive Ref where
   | doc
   /-- An element of this document: `SPDXRef-…` or `LicenseRef-…`. -/
   | here (id : String)
-  /-- `DocumentRef-x:SPDXRef-…`: an element of another document. -/
+  /-- `DocumentRef-x:SPDXRef-…`: an external element. -/
   | ext (docRef : String) (id : String)
   /-- `NONE` (only as `relatedSpdxElement`) -/
   | none
@@ -98,7 +98,7 @@ def Resolves (d : Document) : Ref → Prop
   | .noAssertion => False
 
 /-- I2: `documentDescribes` names only elements of this document or of a
-listed other document (not the document itself, not NONE/NOASSERTION). -/
+listed external document (not the document itself, not NONE/NOASSERTION). -/
 def DescribesClosed (d : Document) : Prop :=
   ∀ r ∈ d.documentDescribes, r ≠ .doc ∧ d.Resolves r
 

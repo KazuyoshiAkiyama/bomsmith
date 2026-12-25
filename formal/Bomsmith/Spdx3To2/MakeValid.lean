@@ -1,9 +1,9 @@
 import Bomsmith.Spdx3To2.Types
 
 /-!
-The guard of T4: `sealDoc` makes any SPDX 2.3 document satisfy `Valid2`
+The validity step: `makeValid` makes any SPDX 2.3 document satisfy `Valid2`
 (`docs/mapping/spdx2-spdx3.md` §10.2). It fills the fields that SPDX 2.3
-requires, and it removes what would break an invariant. `repairs` lists every change.
+requires, and it removes what would break an invariant. `validityChanges` lists every change.
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -50,28 +50,28 @@ def fillLicense (l : ExtractedLicensingInfo) : ExtractedLicensingInfo :=
   { l with extractedText := some (l.extractedText.getD noAssertion) }
 
 /-- The members whose key is not in `used` and not the key of an earlier member. -/
-def keepNew {α : Type} (key : α → String) : List String → List α → List α
+def dedupByKey {α : Type} (key : α → String) : List String → List α → List α
   | _, [] => []
   | used, a :: l =>
-    if key a ∈ used then keepNew key used l else a :: keepNew key (key a :: used) l
+    if key a ∈ used then dedupByKey key used l else a :: dedupByKey key (key a :: used) l
 
-def sealPackages (refs : List ExternalDocumentRef) (d : Doc) : List Package :=
-  keepNew (·.spdxId) [] <| (d.packages.map fillPackage).filter fun p =>
+def validPackages (refs : List ExternalDocumentRef) (d : Doc) : List Package :=
+  dedupByKey (·.spdxId) [] <| (d.packages.map fillPackage).filter fun p =>
     decide (p.spdxId ≠ "") && expressionsOk refs (packageExpressions p)
 
-def sealFiles (refs : List ExternalDocumentRef) (used : List String) (d : Doc) : List File :=
-  keepNew (·.spdxId) used <| (d.files.map fillFile).filter fun f =>
+def validFiles (refs : List ExternalDocumentRef) (used : List String) (d : Doc) : List File :=
+  dedupByKey (·.spdxId) used <| (d.files.map fillFile).filter fun f =>
     decide (f.spdxId ≠ "") && decide (f.checksums ≠ []) && expressionsOk refs (fileExpressions f)
 
-def sealSnippets (refs : List ExternalDocumentRef) (used : List String) (d : Doc) : List Snippet :=
-  keepNew (·.spdxId) used <| d.snippets.filter fun s =>
+def validSnippets (refs : List ExternalDocumentRef) (used : List String) (d : Doc) : List Snippet :=
+  dedupByKey (·.spdxId) used <| d.snippets.filter fun s =>
     decide (s.spdxId ≠ "") && decide (s.snippetFromFile ≠ "") && decide (s.ranges ≠ []) &&
       expressionsOk refs (snippetExpressions s)
 
 /-- §8: a `LicenseRef-` that an expression uses and nothing defines gets a
 definition with the text `NOASSERTION`. -/
-def sealLicenses (d : Doc) (expressions : List String) : List ExtractedLicensingInfo :=
-  keepNew (·.licenseId) [] <|
+def validLicenses (d : Doc) (expressions : List String) : List ExtractedLicensingInfo :=
+  dedupByKey (·.licenseId) [] <|
     d.hasExtractedLicensingInfos.map fillLicense ++
     ((expressions.flatMap operands).filter ("LicenseRef-".isPrefixOf ·)).map fun o =>
       { licenseId := o, extractedText := some noAssertion }
@@ -81,11 +81,11 @@ def resolves (ids : List String) (refs : List ExternalDocumentRef) (x : String) 
 
 def documentId : String := "SPDXRef-DOCUMENT"
 
-def sealDoc (d : Doc) : Doc :=
+def makeValid (d : Doc) : Doc :=
   let refs := d.externalDocumentRefs.filter fun r => decide (r.spdxDocument ≠ "")
-  let packages := sealPackages refs d
-  let files := sealFiles refs (packages.map (·.spdxId)) d
-  let snippets := sealSnippets refs (packages.map (·.spdxId) ++ files.map (·.spdxId)) d
+  let packages := validPackages refs d
+  let files := validFiles refs (packages.map (·.spdxId)) d
+  let snippets := validSnippets refs (packages.map (·.spdxId) ++ files.map (·.spdxId)) d
   let ids := packages.map (·.spdxId) ++ files.map (·.spdxId) ++ snippets.map (·.spdxId)
   let expressions := packages.flatMap packageExpressions ++ files.flatMap fileExpressions ++
     snippets.flatMap snippetExpressions
@@ -103,7 +103,7 @@ def sealDoc (d : Doc) : Doc :=
     documentDescribes := d.documentDescribes.filter (resolves ids refs),
     annotations := d.annotations,
     revieweds := d.revieweds,
-    hasExtractedLicensingInfos := sealLicenses d expressions,
+    hasExtractedLicensingInfos := validLicenses d expressions,
     packages, files, snippets,
     relationships := d.relationships.filter fun r =>
       (decide (r.spdxElementId = documentId) || resolves ids refs r.spdxElementId) &&

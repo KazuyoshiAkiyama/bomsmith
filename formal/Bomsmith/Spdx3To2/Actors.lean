@@ -4,7 +4,7 @@ import Bomsmith.Generated.Model
 
 /-!
 Agents as the strings of SPDX 2.3 (`creators`, `supplier`, `originator`,
-`annotator`, `fileContributors`), `docs/conversion-rules.md` section 11, "Agents".
+`annotator`, `fileContributors`), `docs/conversion-rules.md` section 11, "Actors".
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -12,7 +12,7 @@ namespace Bomsmith.Spdx3To2
 open Bomsmith.Rdf Bomsmith.Model Bomsmith.Spdx2To3.Terms
 open Bomsmith.Spdx2To3 (splitEmail isEmail)
 
-def agentKind? (n : Node) : Option AgentKind :=
+def actorKind? (n : Node) : Option ActorType :=
   if isA n [C.person] then some .person
   else if isA n [C.organization] then some .organization
   else if isA n [C.tool] then some .tool
@@ -31,17 +31,17 @@ def emailOf (byKey : Std.HashMap Term Node) (n : Node) : Option String :=
     e.lit? P.identifier
   (sortedStrings (ids.filter validEmail)).head?
 
-def agentInfo (byKey : Std.HashMap Term Node) (n : Node) : Option AgentInfo :=
-  (agentKind? n).map fun kind => { kind, name := n.lit? P.name, email := emailOf byKey n }
+def actorInfo (byKey : Std.HashMap Term Node) (n : Node) : Option ActorInfo :=
+  (actorKind? n).map fun kind => { kind, name := n.lit? P.name, email := emailOf byKey n }
 
-def agentInfos (byKey : Std.HashMap Term Node) (nodes : List Node) :
-    Std.HashMap Term AgentInfo :=
+def actorInfos (byKey : Std.HashMap Term Node) (nodes : List Node) :
+    Std.HashMap Term ActorInfo :=
   nodes.foldl (init := ∅) fun m n =>
-    match agentInfo byKey n with
+    match actorInfo byKey n with
     | some a => m.insert n.subject a
     | none => m
 
-def AgentInfo.string? (a : AgentInfo) : Option String := do
+def ActorInfo.string? (a : ActorInfo) : Option String := do
   let name ← a.name
   let kind ← match a.kind with
     | .plain => none
@@ -50,7 +50,7 @@ def AgentInfo.string? (a : AgentInfo) : Option String := do
     | .organization => some .organization
   return Spdx2To3.Actor.text ⟨kind, name, a.email⟩
 
-def AgentInfo.contributor? (a : AgentInfo) : Option String := do
+def ActorInfo.contributor? (a : ActorInfo) : Option String := do
   let name ← a.name
   return match a.email with
     | some e => name ++ " (" ++ e ++ ")"

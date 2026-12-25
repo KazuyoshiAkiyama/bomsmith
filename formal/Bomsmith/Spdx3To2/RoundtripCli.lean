@@ -164,7 +164,7 @@ def roundtripFuzz (n seed : Nat) (opts : FuzzOptions) : IO UInt32 := do
       skipped := skipped + 1
       continue
     let out := toSpdx3 d
-    for name in Fuzz.hardCases d out.losses do coverage := coverage.insert name (coverage.getD name 0 + 1)
+    for name in Fuzz.coverageCases d out.losses do coverage := coverage.insert name (coverage.getD name 0 + 1)
     let (us, backLoss) :=
       if opts.identity then (compare .r8 d d out.losses { doc := d, losses := [], synthesized := [] }, false)
       else match convertGraph out.graph with
@@ -180,13 +180,13 @@ def roundtripFuzz (n seed : Nat) (opts : FuzzOptions) : IO UInt32 := do
         IO.println (Json.mkObj [("document", i), ("input", toLean d.write),
           ("differences", Json.arr ((us.take 20).map Undeclared.toJson).toArray),
           ("differences-total", us.length)]).compress
-  IO.println ("coverage\t" ++ "\t".intercalate (Fuzz.hardCaseNames.map fun c => s!"{c}={coverage.getD c 0}"))
+  IO.println ("coverage\t" ++ "\t".intercalate (Fuzz.coverageCaseNames.map fun c => s!"{c}={coverage.getD c 0}"))
   for (k, count) in kinds.toList.toArray.qsort (fun x y => x.2 > y.2 || (x.2 == y.2 && x.1 < y.1)) do
     IO.println s!"kind\t{k}\t{count}"
   IO.println s!"documents={n}\tskipped={skipped}\tundeclared={undeclared}\twith-back-loss={withBackLoss}"
   let tooManySkipped := skipped * 10 > n
   if tooManySkipped then IO.eprintln s!"more than a tenth of the documents ({skipped} of {n}) were skipped"
-  let unreached := if n < minDocumentsForCoverage then [] else Fuzz.hardCaseNames.filter (coverage.getD · 0 == 0)
+  let unreached := if n < minDocumentsForCoverage then [] else Fuzz.coverageCaseNames.filter (coverage.getD · 0 == 0)
   for c in unreached do IO.eprintln s!"no document holds the case {c}"
   if 2 * withBackLoss ≥ n then
     IO.eprintln s!"the conversion back declared a loss on {withBackLoss} of {n} documents, which is half or more"
@@ -224,7 +224,7 @@ def backFuzz (n seed : Nat) : IO UInt32 := do
   let mut copies : Std.HashMap String Nat := {}
   let mut labelByCopy : Std.HashMap String Nat := {}
   for i in [0:n] do
-    let d ← if ← Fuzz.chance 1 2 then Fuzz.genDoc i else Fuzz.looseDoc i
+    let d ← if ← Fuzz.chance 1 2 then Fuzz.genDoc i else Fuzz.invalidDoc i
     let (g, blankNodeCopy) ← Fuzz.copyBlankNode (← Fuzz.mutateGraph (toSpdx3 d).graph)
     let copied := blankNodeCopy.map fun c => s!"{c.property} of {c.ownerType}"
     if let some k := copied then copies := copies.insert k (copies.getD k 0 + 1)
@@ -250,12 +250,12 @@ def backFuzz (n seed : Nat) : IO UInt32 := do
         f := f.add "label-report" (describe s!"first lines that differ: {firstLineDifference report report''}")
       for m in nodes.toList do
         let x := (build m).doc
-        let sealed := sealDoc x
-        let empty := (repairs x sealed).isEmpty
+        let sealed := makeValid x
+        let empty := (validityChanges x sealed).isEmpty
         let same := jvBeq x.write sealed.write
         if empty != same then
           f := f.add "seal-repairs" (describe
-            s!"repairs are {if empty then "empty" else "not empty"}, and the sealed document {if same then "equals" else "differs from"} the built one")
+            s!"validityChanges are {if empty then "empty" else "not empty"}, and the sealed document {if same then "equals" else "differs from"} the built one")
     | _, _, _ => f := f.add "no-result" (describe "a subject is a literal")
   let total := kinds.foldl (fun acc k => acc + f.count.getD k 0) 0
   for k in kinds do

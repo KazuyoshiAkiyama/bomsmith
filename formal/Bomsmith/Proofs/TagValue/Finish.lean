@@ -120,7 +120,7 @@ theorem sel_tag (t k : String) (anns : List Annotation) :
 theorem sel_annsDoc (d : Doc) (k : String) :
     sel k (annsDoc d) =
       (if d.spdxId == k then d.annotations else []) ++
-      ((orphans d).flatMap fun f => if f.spdxId == k then f.annotations else []) ++
+      ((filesWithoutPackage d).flatMap fun f => if f.spdxId == k then f.annotations else []) ++
       (d.packages.zipIdx.flatMap fun x =>
         (if x.1.spdxId == k then x.1.annotations else []) ++
           (owned d x.2).flatMap fun f => if f.spdxId == k then f.annotations else []) ++
@@ -143,7 +143,7 @@ structure IdsOk (d : Doc) : Prop where
   file_ne : ∀ f ∈ d.files, f.spdxId ≠ ""
   snippet_ne : ∀ s ∈ d.snippets, s.spdxId ≠ ""
 
-theorem mem_orphans {d : Doc} {f : File} (h : f ∈ orphans d) : f ∈ d.files :=
+theorem mem_orphans {d : Doc} {f : File} (h : f ∈ filesWithoutPackage d) : f ∈ d.files :=
   (List.mem_filter.1 h).1
 
 theorem mem_owned {d : Doc} {i : Nat} {f : File} (h : f ∈ owned d i) : f ∈ d.files :=
@@ -152,7 +152,7 @@ theorem mem_owned {d : Doc} {i : Nat} {f : File} (h : f ∈ owned d i) : f ∈ d
 theorem sel_pkg (d : Doc) (h : IdsOk d) (p : Package) (hp : p ∈ d.packages) :
     sel p.spdxId (annsDoc d) = p.annotations := by
   have h1 : (d.spdxId == p.spdxId) = false := by simpa using (h.doc_pkg p hp).symm
-  have h2 : ((orphans d).flatMap fun f => if f.spdxId == p.spdxId then f.annotations else []) = [] :=
+  have h2 : ((filesWithoutPackage d).flatMap fun f => if f.spdxId == p.spdxId then f.annotations else []) = [] :=
     flatMap_key_ne (·.spdxId) (·.annotations) _ _
       (fun f hf => (h.pkg_file p hp f (mem_orphans hf)).symm)
   have h3 : (d.packages.zipIdx.flatMap fun x =>
@@ -174,7 +174,7 @@ theorem sel_pkg (d : Doc) (h : IdsOk d) (p : Package) (hp : p ∈ d.packages) :
 theorem sel_snippet (d : Doc) (h : IdsOk d) (s : Snippet) (hs : s ∈ d.snippets) :
     sel s.spdxId (annsDoc d) = s.annotations := by
   have h1 : (d.spdxId == s.spdxId) = false := by simpa using (h.doc_snippet s hs).symm
-  have h2 : ((orphans d).flatMap fun f => if f.spdxId == s.spdxId then f.annotations else []) = [] :=
+  have h2 : ((filesWithoutPackage d).flatMap fun f => if f.spdxId == s.spdxId then f.annotations else []) = [] :=
     flatMap_key_ne (·.spdxId) (·.annotations) _ _ (fun f hf => h.file_snippet f (mem_orphans hf) s hs)
   have h3 : (d.packages.zipIdx.flatMap fun x =>
         (if x.1.spdxId == s.spdxId then x.1.annotations else []) ++
@@ -191,7 +191,7 @@ theorem sel_snippet (d : Doc) (h : IdsOk d) (s : Snippet) (hs : s ∈ d.snippets
   simp [h1]
 
 theorem sel_doc (d : Doc) (h : IdsOk d) : sel d.spdxId (annsDoc d) = d.annotations := by
-  have h2 : ((orphans d).flatMap fun f => if f.spdxId == d.spdxId then f.annotations else []) = [] :=
+  have h2 : ((filesWithoutPackage d).flatMap fun f => if f.spdxId == d.spdxId then f.annotations else []) = [] :=
     flatMap_key_ne (·.spdxId) (·.annotations) _ _ (fun f hf => h.doc_file f (mem_orphans hf))
   have h3 : (d.packages.zipIdx.flatMap fun x =>
         (if x.1.spdxId == d.spdxId then x.1.annotations else []) ++
@@ -209,7 +209,7 @@ theorem sel_doc (d : Doc) (h : IdsOk d) : sel d.spdxId (annsDoc d) = d.annotatio
 theorem sel_file (d : Doc) (h : IdsOk d) (f : File) (hf : f ∈ d.files) :
     sel f.spdxId (annsDoc d) = f.annotations := by
   have h1 : (d.spdxId == f.spdxId) = false := by simpa using (h.doc_file f hf).symm
-  have h2 : ((orphans d).flatMap fun g => if g.spdxId == f.spdxId then g.annotations else []) =
+  have h2 : ((filesWithoutPackage d).flatMap fun g => if g.spdxId == f.spdxId then g.annotations else []) =
       if (ownerOf d f).isNone then f.annotations else [] :=
     flatMap_filter_key (·.spdxId) (·.annotations) d.files f (fun g => (ownerOf d g).isNone) h.files hf
   have h3 : (d.packages.zipIdx.flatMap fun x =>
@@ -254,7 +254,7 @@ theorem sel_file (d : Doc) (h : IdsOk d) (f : File) (hf : f ∈ d.files) :
 
 /-- The files in the order tag-value writes them. -/
 def filesNorm (d : Doc) : List File :=
-  orphans d ++ (List.range d.packages.length).flatMap (owned d)
+  filesWithoutPackage d ++ (List.range d.packages.length).flatMap (owned d)
 
 theorem mem_filesNorm {d : Doc} {f : File} (h : f ∈ filesNorm d) : f ∈ d.files := by
   rcases List.mem_append.1 h with h | h

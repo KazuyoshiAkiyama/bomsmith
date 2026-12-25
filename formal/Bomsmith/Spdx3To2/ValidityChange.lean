@@ -1,15 +1,15 @@
 import Bomsmith.Spdx2To3.Types
 
 /-!
-What the guard changed. `repairs built guarded` compares two documents field by
-field through `Stage1.items`, so it knows nothing about the steps of `sealDoc`.
+What the validity step changed. `validityChanges built guarded` compares two documents field by
+field through `Stage1.items`, so it knows nothing about the steps of `makeValid`.
 -/
 
 namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Stage1 Bomsmith.Json Bomsmith.Spdx2.Json
 
-inductive Repair where
+inductive ValidityChange where
   | filled (loc : Loc) (value : String)
   | dropped (loc : Loc) (detail : String)
   deriving Repr
@@ -32,17 +32,17 @@ def valueText : JV → String
 
 /-- The items only in the first list and the items only in the second, each
 equal pair taken out once. -/
-def cancel : List Item → List Item → List Item × List Item
+def removeEqualPairs : List Item → List Item → List Item × List Item
   | [], gs => ([], gs)
   | b :: bs, g :: gs =>
-    if sameItem b g then cancel bs gs
+    if sameItem b g then removeEqualPairs bs gs
     else if gs.any (sameItem b) then
-      cancel bs (g :: gs.eraseP (sameItem b))
+      removeEqualPairs bs (g :: gs.eraseP (sameItem b))
     else
-      let (bo, go) := cancel bs (g :: gs)
+      let (bo, go) := removeEqualPairs bs (g :: gs)
       (b :: bo, go)
   | b :: bs, [] =>
-    let (bo, go) := cancel bs []
+    let (bo, go) := removeEqualPairs bs []
     (b :: bo, go)
 
 /-- The element that owns the field, as the location of that element with no field. -/
@@ -55,13 +55,13 @@ def elementOf : Loc → Option Loc
   | .relationship r => some (.relationship r)
 
 /-- A value that SPDX 2.3 reads as absent. -/
-def isBlank : JV → Bool
+def isEmptyValue : JV → Bool
   | .str "" => true
   | .arr [] => true
   | _ => false
 
 structure Acc where
-  repairs : List Repair := []
+  validityChanges : List ValidityChange := []
   unmatched : List Item
   gone : List Loc := []
 
@@ -71,28 +71,28 @@ def Acc.step (kept : List Loc) (a : Acc) (b : Item) : Acc :=
   match a.unmatched.find? (·.loc == b.loc) with
   | some g =>
     let unmatched := a.unmatched.eraseP (·.loc == b.loc)
-    if isBlank b.value then
-      { a with unmatched, repairs := .filled g.loc (valueText g.value) :: a.repairs }
+    if isEmptyValue b.value then
+      { a with unmatched, validityChanges := .filled g.loc (valueText g.value) :: a.validityChanges }
     else
       let detail := s!"value changed from {valueText b.value} to {valueText g.value}"
-      { a with unmatched, repairs := .dropped b.loc detail :: a.repairs }
+      { a with unmatched, validityChanges := .dropped b.loc detail :: a.validityChanges }
   | none =>
     match elementOf b.loc with
     | some e =>
       if kept.contains e then
-        { a with repairs := .dropped b.loc s!"removed {valueText b.value}" :: a.repairs }
+        { a with validityChanges := .dropped b.loc s!"removed {valueText b.value}" :: a.validityChanges }
       else if a.gone.contains e then a
-      else { a with repairs := .dropped e "element removed" :: a.repairs, gone := e :: a.gone }
-    | none => { a with repairs := .dropped b.loc s!"removed {valueText b.value}" :: a.repairs }
+      else { a with validityChanges := .dropped e "element removed" :: a.validityChanges, gone := e :: a.gone }
+    | none => { a with validityChanges := .dropped b.loc s!"removed {valueText b.value}" :: a.validityChanges }
 
-/-- `built` is the document before the guard and `guarded` the one after it.
+/-- `built` is the document before the validity step and `guarded` the one after it.
 A field that only the guarded document has, or that the built document holds as
 the empty string or the empty array, is `filled`. Any other difference is `dropped`; an element
 that is gone gives one `dropped`. -/
-def repairs (built guarded : Doc) : List Repair :=
-  let (builtOnly, guardedOnly) := cancel (items built) (items guarded)
+def validityChanges (built guarded : Doc) : List ValidityChange :=
+  let (builtOnly, guardedOnly) := removeEqualPairs (items built) (items guarded)
   let kept := (items guarded).filterMap (elementOf ·.loc)
   let a := builtOnly.foldl (Acc.step kept) { unmatched := guardedOnly }
-  a.repairs.reverse ++ a.unmatched.map fun g => .filled g.loc (valueText g.value)
+  a.validityChanges.reverse ++ a.unmatched.map fun g => .filled g.loc (valueText g.value)
 
 end Bomsmith.Spdx3To2

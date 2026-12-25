@@ -15,23 +15,23 @@ of an element come from the relationships `hasConcludedLicense` and
 namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Rdf Bomsmith.Model Bomsmith.Mapping Bomsmith.Stage1 Bomsmith.Spdx2.Json Bomsmith.Convert
-open Bomsmith.Spdx2To3 (ctorName localName originalText shortTerm)
+open Bomsmith.Spdx2To3 (ctorName localName retreatedText shortTerm)
 open Bomsmith.Spdx2To3.Terms
 
-/-- The reference of a relationship end, and the identifier made from a hash
-when an element of another document has no SPDX 2.3 identifier. -/
+/-- The reference of a relationship end, and the identifier generated from a hash
+when an external element has no SPDX 2.3 identifier. -/
 structure EndRes where
   text : Option String
   idLoss : Option String := none
 
-/-- The element of another document (D6, D8, `extReferences`). -/
+/-- The external element (D6, D8, `extReferences`). -/
 def Ctx.extEnd (c : Ctx) (s : String) : EndRes :=
   match c.extEnds.get? s with
   | some (r, h) => ⟨some r, h⟩
   | none => ⟨none, none⟩
 
 /-- D8 and D10: the reference SPDX 2.3 writes for an end. An element with a type that is
-not written here, and a term with no node that is not another document's, cannot be written. -/
+not written here, and a term with no node that is not an external document's, cannot be written. -/
 def Ctx.endOf (c : Ctx) (t : Term) : EndRes :=
   if c.isDocument t then ⟨some "SPDXRef-DOCUMENT", none⟩
   else match c.ids.get? t with
@@ -58,7 +58,7 @@ def RelParts.of (n : Node) : RelParts :=
 structure Plan where
   written : List Relationship := []
   losses : List (LossKind × String) := []
-  idLosses : List String := []
+  generatedIds : List String := []
   restored : Option (List Relationship) := none
 
 def Ctx.plan (c : Ctx) (p : RelParts) : Plan :=
@@ -94,10 +94,10 @@ def Ctx.plan (c : Ctx) (p : RelParts) : Plan :=
             | some (r, a, b) =>
               { written := comments.map fun comment =>
                   { spdxElementId := a, relationshipType := ctorName r, relatedSpdxElement := b, comment },
-                idLosses := fe.idLoss.toList ++ te.idLoss.toList }
+                generatedIds := fe.idLoss.toList ++ te.idLoss.toList }
         let plans := p.tos.map step
         { written := plans.flatMap (·.written), losses := scopeLoss ++ plans.flatMap (·.losses),
-          idLosses := plans.flatMap (·.idLosses) }
+          generatedIds := plans.flatMap (·.generatedIds) }
   | _, _ => { losses := missing }
 
 def hasConcluded : String := V.RelationshipType.hasConcludedLicense.iri
@@ -119,13 +119,13 @@ def isSnippetContains (c : Ctx) (n : Node) : Bool :=
   | _, _ => false
 
 inductive RelKind where
-  | absorbed
+  | distributionFiles
   | license (concluded : Bool) (owner : Term)
   | snippetContains
   | general
 
 def Ctx.relKind (c : Ctx) (n : Node) : RelKind :=
-  if c.absorbedRels.contains n.subject then .absorbed
+  if c.distributionRels.contains n.subject then .distributionFiles
   else if isSnippetContains c n then .snippetContains
   else
     match n.text? P.relationshipType, n.first? P.from with
@@ -136,10 +136,10 @@ def Ctx.relKind (c : Ctx) (n : Node) : RelKind :=
     | _, _ => .general
 
 /-- A relationship that a field of its owner holds, or that is not written. -/
-def foldedRules : List (PropRule Unit) :=
+def fieldRelationshipRules : List (PropRule Unit) :=
   [{ predicate := P.from, target := "(the owner of the field)", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do let _ ← one c site P.from vs; pure a },
-   consumed P.to "(the value of the field)",
+   readElsewhere P.to "(the value of the field)",
    { predicate := P.relationshipType, target := "(the field)", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do let _ ← one c site P.relationshipType vs; pure a },
    creationRule]
@@ -179,7 +179,7 @@ def retreatRule : PropRule Plan :=
       let found ← readRetreated c site vs
       let read := found.map fun x =>
         if x.name == Spdx2To3.retreatedRelationship then
-          ((parseOriginal x.value >>= Relationship.read).toOption).filter (originalText ·.write == x.value)
+          ((parseRetreated x.value >>= Relationship.read).toOption).filter (retreatedText ·.write == x.value)
         else none
       let entries := read.filterMap id
       if !entries.isEmpty && c.regenerates n entries && c.namesEndsOf n entries then
@@ -192,13 +192,13 @@ def retreatRule : PropRule Plan :=
 def relRules : List (PropRule Plan) :=
   [{ predicate := P.from, target := "spdxElementId, relatedSpdxElement", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do let _ ← one c site P.from vs; pure a },
-   consumed P.to "relatedSpdxElement, spdxElementId",
+   readElsewhere P.to "relatedSpdxElement, spdxElementId",
    { predicate := P.relationshipType, target := "relationshipType",
      losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do let _ ← one c site P.relationshipType vs; pure a },
    { predicate := P.scope, target := "relationshipType", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do let _ ← one c site P.scope vs; pure a },
-   consumedLiterals P.comment "comment",
+   literalsReadElsewhere P.comment "comment",
    { predicate := P.completeness, target := "(none: NONE or NOASSERTION)",
      losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do
@@ -215,10 +215,10 @@ def relRules : List (PropRule Plan) :=
 def readRelationship (c : Ctx) (n : Node) : M Plan := do
   let plan := c.plan (RelParts.of n)
   for (k, d) in plan.losses do
-    if k == .unsupportedElement && plan.written.isEmpty then loseNode n.subject d else lose k n.subject d
-  for i in plan.idLosses do lose .elementId n.subject i
-  let plan ← readNode relRules c (Site.of n) n plan (unruled := if plan.written.isEmpty then .consumed else .lost)
-  if plan.written.isEmpty then visitWhole c n.subject
+    if k == .unsupportedElement && plan.written.isEmpty then addNodeLoss n.subject d else addLoss k n.subject d
+  for i in plan.generatedIds do addLoss .elementId n.subject i
+  let plan ← readNode relRules c (Site.of n) n plan (unruled := if plan.written.isEmpty then .readElsewhere else .lost)
+  if plan.written.isEmpty then visitWithParts c n.subject
   return plan
 
 /-- A license that a relationship names for an element. -/
@@ -237,12 +237,12 @@ Each `to` is one license, or a loss. -/
 def readLicenseRelationship (c : Ctx) (n : Node) : M (List LicCand) := do
   visit n.subject
   let mut out := []
-  if n.sorted P.to |>.isEmpty then loseNode n.subject "no to"
+  if n.sorted P.to |>.isEmpty then addNodeLoss n.subject "no to"
   for t in n.sorted P.to do
     match (c.lic t).str with
     | some s => out := { str := s, rel := n.subject, to := t } :: out
-    | none => lose .unsupportedProperty n.subject ("to " ++ c.unit t) (some P.to)
-  let _ ← readNode foldedRules c (Site.of n) n ()
+    | none => addLoss .unsupportedProperty n.subject ("to " ++ c.unit t) (some P.to)
+  let _ ← readNode fieldRelationshipRules c (Site.of n) n ()
   return out
 
 /-- The smallest license of an element; each other relationship is a loss. -/
@@ -252,7 +252,7 @@ def chooseOne (c : Ctx) (cands : List LicCand) : M (Option String) := do
   | [] => return none
   | x :: rest =>
     readLicense c x.to
-    for y in rest do lose .unsupportedProperty y.rel ("to " ++ c.unit y.to) (some P.to)
+    for y in rest do addLoss .unsupportedProperty y.rel ("to " ++ c.unit y.to) (some P.to)
     return some x.str
 
 def chooseAll (c : Ctx) (cands : List LicCand) : M (List String) := do

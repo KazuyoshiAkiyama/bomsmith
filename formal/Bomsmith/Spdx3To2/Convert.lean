@@ -1,8 +1,8 @@
 import Bomsmith.Rdf.Canon
 import Bomsmith.Spdx2To3.Report
 import Bomsmith.Spdx3To2.Build
-import Bomsmith.Spdx3To2.Repair
-import Bomsmith.Spdx3To2.Seal
+import Bomsmith.Spdx3To2.ValidityChange
+import Bomsmith.Spdx3To2.MakeValid
 
 namespace Bomsmith.Spdx3To2
 
@@ -15,13 +15,13 @@ structure Result where
   /-- The input after `relabelBlanks`. The subjects of `losses` use its blank node labels. -/
   nodes : Nodes := { nodes := [] }
 
-def Repair.loss (subject : Term) : Repair → Option Spdx2.Loss
+def ValidityChange.loss (subject : Term) : ValidityChange → Option Spdx2.Loss
   | .dropped loc detail =>
     some (LossKind.invalidOutput.at subject
       ((Spdx2To3.locToJson loc).compress ++ ": " ++ detail))
   | .filled .. => none
 
-def Repair.synthesized : Repair → Option Synthesized
+def ValidityChange.synthesized : ValidityChange → Option Synthesized
   | .filled loc value =>
     some { loc, value, reason := "SPDX 2.3 requires this field, and the node has no value for it." }
   | .dropped .. => none
@@ -42,7 +42,7 @@ def blankTerms (m : Nodes) : List Term :=
 
 /-- A value as the text of a class writes it: `\`, U+001F, and line feed each become `\` and
 a letter, so the two characters that the text puts between values appear only there. -/
-def classField (s : String) : String :=
+def colorField (s : String) : String :=
   s.foldl (init := "") fun acc c =>
     if c == '\\' then acc ++ "\\\\"
     else if c == '\x1f' then acc ++ "\\u"
@@ -53,7 +53,7 @@ def classField (s : String) : String :=
 text of its class, its properties with their values, and the subject and property of each
 triple that names it, with each blank node in that text written as its class. Classes are
 numbered in the order of their text, so no label of the input reaches them. -/
-def blankClasses (m : Nodes) (blanks : List Term) : Std.HashMap Term Nat :=
+def blankColors (m : Nodes) (blanks : List Term) : Std.HashMap Term Nat :=
   let props := m.nodes.foldl (init := (∅ : Std.HashMap Term (List (String × Term)))) fun acc n =>
     acc.insert n.subject (acc.getD n.subject [] ++ n.props)
   let incoming := m.nodes.foldl (init := (∅ : Std.HashMap Term (List (Term × String)))) fun acc n =>
@@ -62,11 +62,11 @@ def blankClasses (m : Nodes) (blanks : List Term) : Std.HashMap Term Nat :=
   let width := (toString blanks.length).length
   let text (cls : Std.HashMap Term Nat) (t : Term) : String :=
     if isBNode t then "B" ++ padNat width (cls.getD t 0)
-    else "\x1f".intercalate (t.fields.map classField)
+    else "\x1f".intercalate (t.fields.map colorField)
   let signature (cls : Std.HashMap Term Nat) (t : Term) : String :=
     "\n".intercalate (padNat width (cls.getD t 0) ::
-      sortOn id ((props.getD t []).map fun (p, o) => ">" ++ classField p ++ "\x1f" ++ text cls o) ++
-      sortOn id ((incoming.getD t []).map fun (s, p) => "<" ++ text cls s ++ "\x1f" ++ classField p))
+      sortOn id ((props.getD t []).map fun (p, o) => ">" ++ colorField p ++ "\x1f" ++ text cls o) ++
+      sortOn id ((incoming.getD t []).map fun (s, p) => "<" ++ text cls s ++ "\x1f" ++ colorField p))
   let rec go : Nat → Nat → Std.HashMap Term Nat → Std.HashMap Term Nat
     | 0, _, cls => cls
     | fuel + 1, count, cls =>
@@ -81,10 +81,10 @@ def blankClasses (m : Nodes) (blanks : List Term) : Std.HashMap Term Nat :=
 
 /-- The graph with each blank node labelled by its class and a counter in input order, and
 with nodes and properties in the order of `canon`. After this, an order by `Term.key` is an
-order by content, so the result does not depend on the labels of the input (contract R14). -/
+order by content, so the result does not depend on the labels of the input (R14 of `docs/p1/e4-contract.md`). -/
 def relabelBlanks (m : Nodes) : Nodes :=
   let blanks := blankTerms m
-  let cls := blankClasses m blanks
+  let cls := blankColors m blanks
   let width := (toString blanks.length).length
   let fresh := (blanks.foldl (init := ((∅ : Std.HashMap Nat Nat), (∅ : Std.HashMap Term Term)))
     fun (counts, fresh) t =>
@@ -101,11 +101,11 @@ def relabelBlanks (m : Nodes) : Nodes :=
 def convert (m : Nodes) : Result :=
   let m := relabelBlanks m
   let b := build m
-  let doc := sealDoc b.doc
-  let rs := repairs b.doc doc
+  let doc := makeValid b.doc
+  let rs := validityChanges b.doc doc
   { doc,
-    losses := b.losses ++ rs.filterMap (Repair.loss b.docSubject),
-    synthesized := b.synthesized ++ rs.filterMap Repair.synthesized,
+    losses := b.losses ++ rs.filterMap (ValidityChange.loss b.docSubject),
+    synthesized := b.synthesized ++ rs.filterMap ValidityChange.synthesized,
     nodes := m }
 
 def convertGraph (g : Rdf.Graph) : Option Result :=
@@ -115,7 +115,7 @@ end Bomsmith.Spdx3To2
 
 namespace Bomsmith.Stage1
 
-/-- The element-level extension of `Spdx2.project` (P0),
+/-- The element-level extension of `Spdx2.project`,
 written to the JSON model; `none` only when a subject is a literal. -/
 def toSpdx2 (g : Rdf.Graph) : Option Out2 :=
   (Spdx3To2.convertGraph g).map fun r => { doc := r.doc, losses := r.losses }

@@ -54,13 +54,13 @@ theorem actorOrder_antisymm (a b : String × String) :
   · exact absurd (by rwa [e] at h') (Std.lt_irrefl)
   · exact Prod.ext e (Std.le_antisymm h h')
 
-theorem self_mem_actorRivals (d : Doc) (k n e : String) : (n, e) ∈ actorRivals d k n e := by
-  simp [actorRivals, rivalsIn, List.mem_eraseDups]
+theorem self_mem_actorRivals (d : Doc) (k n e : String) : (n, e) ∈ collidingActors d k n e := by
+  simp [collidingActors, collidingIn, List.mem_eraseDups]
 
 theorem mem_actorRivals_iff (d : Doc) {k n e : String} (h : (k, n, e) ∈ actorKeys d)
-    (x : String × String) : x ∈ actorRivals d k n e ↔
+    (x : String × String) : x ∈ collidingActors d k n e ↔
       ∃ y ∈ actorKeys d, y.1 = k ∧ hash8 [y.2.1, y.2.2] = hash8 [n, e] ∧ x = (y.2.1, y.2.2) := by
-  simp only [actorRivals, rivalsIn, actorDigits, List.filterMap_map, Function.comp_def,
+  simp only [collidingActors, collidingIn, actorDigits, List.filterMap_map, Function.comp_def,
     List.mem_eraseDups, List.mem_cons, List.mem_filterMap]
   constructor
   · rintro (rfl | ⟨⟨k', n', e'⟩, hy, hs⟩)
@@ -75,7 +75,7 @@ theorem mem_actorRivals_iff (d : Doc) {k n e : String} (h : (k, n, e) ∈ actorK
 
 theorem actorRivals_perm (d : Doc) {k n e n' e' : String} (h : (k, n, e) ∈ actorKeys d)
     (h' : (k, n', e') ∈ actorKeys d) (hh : hash8 [n, e] = hash8 [n', e']) :
-    (actorRivals d k n e).Perm (actorRivals d k n' e') :=
+    (collidingActors d k n e).Perm (collidingActors d k n' e') :=
   (List.perm_ext_iff_of_nodup (nodup_eraseDups _) (nodup_eraseDups _)).mpr fun x => by
     have a := mem_actorRivals_iff d h x
     have b := mem_actorRivals_iff d h' x
@@ -128,27 +128,27 @@ theorem kind_eq {ka kb : String} {ra rb : List Char}
   rcases ha with rfl | rfl | rfl | rfl <;> rcases hb with rfl | rfl | rfl | rfl <;> simp_all
 
 abbrev actorFree (d : Doc) (k n e : String) : List String :=
-  suffixed (actorBase k n e) ((actorRivals d k n e).length + (inputIds d).length) (inputIds d)
+  suffixed (actorBase k n e) ((collidingActors d k n e).length + (inputIds d).length) (inputIds d)
 
 abbrev actorIndex (d : Doc) (k n e : String) : Nat :=
-  ((actorRivals d k n e).mergeSort actorOrder).idxOf (n, e)
+  ((collidingActors d k n e).mergeSort actorOrder).idxOf (n, e)
 
 theorem actorId_cases (d : Doc) (k n e : String) :
-    (actorId d k n e = actorBase k n e ∧ (actorRivals d k n e).length = 1 ∧
+    (actorId d k n e = actorBase k n e ∧ (collidingActors d k n e).length = 1 ∧
       actorBase k n e ∉ inputIds d) ∨
     ∃ hi : actorIndex d k n e < (actorFree d k n e).length,
       actorId d k n e = (actorFree d k n e)[actorIndex d k n e] := by
-  have hm : (n, e) ∈ (actorRivals d k n e).mergeSort actorOrder :=
+  have hm : (n, e) ∈ (collidingActors d k n e).mergeSort actorOrder :=
     (List.mergeSort_perm _ _).mem_iff.mpr (self_mem_actorRivals d k n e)
   have hi : actorIndex d k n e < (actorFree d k n e).length := by
     have := List.idxOf_lt_length_of_mem hm
     rw [(List.mergeSort_perm _ _).length_eq] at this
     have := length_suffixed (actorBase k n e)
-      ((actorRivals d k n e).length + (inputIds d).length) (inputIds d)
+      ((collidingActors d k n e).length + (inputIds d).length) (inputIds d)
     simp only [actorIndex, actorFree]
     omega
   have unfolded : actorId d k n e =
-      if (actorRivals d k n e).length == 1 && !(inputIds d).contains (actorBase k n e) then
+      if (collidingActors d k n e).length == 1 && !(inputIds d).contains (actorBase k n e) then
         actorBase k n e
       else (actorFree d k n e).getD (actorIndex d k n e) (actorBase k n e) := rfl
   rw [unfolded]
@@ -164,7 +164,7 @@ theorem actorBase_toList (k n e : String) :
 
 theorem actorId_toList (d : Doc) (k n e : String) :
     ∃ s : List Char, (actorId d k n e).toList = (actorBase k n e).toList ++ s ∧
-      ((s = [] ∧ (actorRivals d k n e).length = 1) ∨
+      ((s = [] ∧ (collidingActors d k n e).length = 1) ∨
        (s ≠ [] ∧ ∃ hi : actorIndex d k n e < (actorFree d k n e).length,
           actorId d k n e = (actorFree d k n e)[actorIndex d k n e])) := by
   rcases actorId_cases d k n e with ⟨h, h1, _⟩ | ⟨hi, h⟩
@@ -189,7 +189,7 @@ theorem actorId_inj (d : Doc) {a b : String × String × String} (ha : a ∈ act
   subst hk
   obtain ⟨hh, rfl⟩ := List.append_inj hrest (by rw [hash8_length, hash8_length])
   have hh : hash8 [na, ea] = hash8 [nb, eb] := String.toList_inj.mp hh
-  have bmem : (nb, eb) ∈ actorRivals d ka na ea :=
+  have bmem : (nb, eb) ∈ collidingActors d ka na ea :=
     (mem_actorRivals_iff d ha _).mpr ⟨_, hb, rfl, hh.symm, rfl⟩
   rcases ca with ⟨rfl, one⟩ | ⟨ne, hia, ida⟩
   · rcases cb with ⟨-, -⟩ | ⟨ne, -⟩
@@ -205,9 +205,9 @@ theorem actorId_inj (d : Doc) {a b : String × String × String} (ha : a ∈ act
     · exact absurd rfl ne
     have perm := actorRivals_perm d ha hb hh
     have sorted (k n e : String) := List.pairwise_mergeSort actorOrder_trans actorOrder_total
-      (actorRivals d k n e)
-    have order : (actorRivals d ka na ea).mergeSort actorOrder =
-        (actorRivals d ka nb eb).mergeSort actorOrder :=
+      (collidingActors d k n e)
+    have order : (collidingActors d ka na ea).mergeSort actorOrder =
+        (collidingActors d ka nb eb).mergeSort actorOrder :=
       List.Perm.eq_of_pairwise (fun x y _ _ => actorOrder_antisymm x y) (sorted ka na ea)
         (sorted ka nb eb) (((List.mergeSort_perm _ _).trans perm).trans (List.mergeSort_perm _ _).symm)
     have free : actorFree d ka na ea = actorFree d ka nb eb := by

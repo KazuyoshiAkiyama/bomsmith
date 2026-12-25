@@ -48,25 +48,25 @@ def Ctx.writesBack (c : Ctx) (n : RelNode) (r : Relationship) : Bool :=
     Bomsmith.Mapping.pickRow (Bomsmith.Mapping.relRows n.rule.type.iri (n.rule.scope.map (·.iri))).1 f t ==
       some (n.row, r.spdxElementId, r.relatedSpdxElement)
 
-/-- The relationship nodes that keep their original entries (G49). -/
-def Ctx.findKeptNodes (c : Ctx) : Std.HashSet String :=
+/-- The relationship nodes that keep their retreated entries (G49). -/
+def Ctx.findRetreatedNodes (c : Ctx) : Std.HashSet String :=
   let byNode := c.doc.relationships.foldl (init := (∅ : Std.HashMap String (List (RelNode × Relationship))))
     fun m r => match c.relNode? r with
       | some n => m.alter n.iri fun o => some ((n, r) :: o.getD [])
       | none => m
   byNode.fold (init := ∅) fun s iri es =>
     let commented := es.map (·.2.comment.isSome)
-    if es.any (fun (n, r) => c.hasSecondName n.a || c.hasSecondName n.b || !c.writesBack n r) ||
+    if es.any (fun (n, r) => c.sharesNamespace n.a || c.sharesNamespace n.b || !c.writesBack n r) ||
         (commented.contains true && commented.contains false)
     then s.insert iri else s
 
 def Ctx.ofDoc (d : Doc) : Ctx :=
   let nsBase := base d.documentNamespace
   let c : Ctx := { doc := d, nsBase, docIri := nsBase ++ d.spdxId, sbomIri := nsBase ++ "sbom",
-                   keptNodes := Thunk.pure ∅,
+                   retreatedNodes := Thunk.pure ∅,
                    actorDigits := Thunk.mk fun _ => Spdx2To3.actorDigits d,
                    inputIds := Thunk.mk fun _ => Spdx2To3.inputIds d }
-  { c with keptNodes := Thunk.mk fun _ => c.findKeptNodes }
+  { c with retreatedNodes := Thunk.mk fun _ => c.findRetreatedNodes }
 
 def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
   match (rel2Table.find? (·.1 == r.relationshipType)) with
@@ -94,7 +94,7 @@ def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
       { triples := relationship c frm rule.type rule.scope to completeness r.comment ++
           (if c.describesFromDocument n
            then [link (.iri c.sbomIri) P.rootElement to] else []) ++
-          (if c.keptNodes.get.contains n.iri then retreat n.iri retreatedRelationship r.write else []) } ++
+          (if c.retreatedNodes.get.contains n.iri then retreat n.iri retreatedRelationship r.write else []) } ++
       (if r.relationshipType == "PATCH_APPLIED" then LossKind.relationshipType.emit loc "PATCH_APPLIED" else {}) ++
       (if c.describesFromDocument n &&
           !Bomsmith.Mapping.keyword r.spdxElementId && !Bomsmith.Mapping.keyword r.relatedSpdxElement &&

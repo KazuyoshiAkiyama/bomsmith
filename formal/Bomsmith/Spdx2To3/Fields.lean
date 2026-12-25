@@ -153,7 +153,7 @@ def creationInfoFields : List FieldRule :=
      apply := onStr fun c s v =>
        { triples := (writtenExpressions c.doc).flatMap fun e =>
            (licenseTarget c e).2.filter (·.predicate == P.licenseListVersion) } ++
-       spelling s.loc (unpatchVersion (patchVersion v)) v }]
+       spelling s.loc (fromSemVer (toSemVer v)) v }]
 
 def licenseFields : List FieldRule :=
   [noInfo "licenseId",

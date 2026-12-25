@@ -40,7 +40,7 @@ structure LicEnv where
 
 /-- The string of a license node and the nodes it is made of. `NONE` and
 `NOASSERTION` are allowed only at the top. -/
-def licBody (env : LicEnv) : Nat → List Term → Bool → Term → Option (String × List Term)
+def licenseExpressionOf (env : LicEnv) : Nat → List Term → Bool → Term → Option (String × List Term)
   | 0, _, _, _ => none
   | fuel + 1, path, top, t =>
     if isNoAssertionLicense t then (if top then some ("NOASSERTION", []) else none)
@@ -49,7 +49,7 @@ def licBody (env : LicEnv) : Nat → List Term → Bool → Term → Option (Str
     else match env.byKey.get? t with
       | none => none
       | some n =>
-        let sub := licBody env fuel (t :: path) false
+        let sub := licenseExpressionOf env fuel (t :: path) false
         let set (sep : String) : Option (String × List Term) :=
           match n.sorted N.member with
           | [] => none
@@ -92,7 +92,7 @@ def computeLicenses (byKey : Std.HashMap Term Node) (customIds : Std.HashMap Ter
   nodes.foldl (init := ∅) fun m n =>
     if isA n N.licenseClasses then
       let lic :=
-        match licBody env 64 [] true n.subject with
+        match licenseExpressionOf env 64 [] true n.subject with
         | some (s, r) => if operandsDefined names s then { str := some s, reached := r } else ⟨none, []⟩
         | none => ⟨none, []⟩
       m.insert n.subject lic

@@ -28,7 +28,7 @@ structure ExtDoc where
   elementIds : List String
   checksum : Option Checksum := none
 
-inductive AgentKind where
+inductive ActorType where
   | person
   | organization
   | tool
@@ -36,9 +36,9 @@ inductive AgentKind where
   | plain
   deriving DecidableEq, Repr
 
-/-- An agent as the strings of SPDX 2.3 hold it (`docs/conversion-rules.md` section 11, "Agents"). -/
-structure AgentInfo where
-  kind : AgentKind
+/-- An actor as the strings of SPDX 2.3 hold it (`docs/conversion-rules.md` section 11, "Actors"). -/
+structure ActorInfo where
+  kind : ActorType
   name : Option String
   email : Option String
 
@@ -49,7 +49,7 @@ structure Lic where
 
 /-- A package that takes back the file `hasDistributionArtifact` joins it to
 (row G24 of `docs/ambiguities.md`). -/
-structure Absorbed where
+structure DistributionFile where
   rel : Term
   file : Term
   name : String
@@ -66,17 +66,17 @@ structure Ctx where
   creation? : Option Term
   roots : List Term
   exts : List ExtDoc
-  /-- The reference of each element of another document, and the identifier made for it. -/
+  /-- The reference of each external element, and the identifier made for it. -/
   extEnds : Std.HashMap String (String × Option String)
   written : Std.HashMap Term Written
   ids : Std.HashMap Term String
-  idLosses : List (Term × String)
+  generatedIds : List (Term × String)
   licenseIds : Std.HashMap Term String
-  licenseIdLosses : List (Term × String)
-  agents : Std.HashMap Term AgentInfo
+  generatedLicenseIds : List (Term × String)
+  actors : Std.HashMap Term ActorInfo
   licenses : Std.HashMap Term Lic
-  absorbed : Std.HashMap Term Absorbed
-  absorbedRels : Std.HashSet Term
+  distributionFiles : Std.HashMap Term DistributionFile
+  distributionRels : Std.HashSet Term
 
 def Ctx.node? (c : Ctx) (t : Term) : Option Node := c.byKey.get? t
 

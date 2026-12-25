@@ -17,7 +17,7 @@ structure Change where
   replaced : List NodeProperty := []
   added : List Triple := []
 
-structure Env3 where
+structure Spdx3Env where
   context : Spdx3.JsonLd.Context
   outputMatches : Bool
   document : Doc
@@ -48,8 +48,8 @@ def withIris (iris : Std.HashMap String String) (t : Triple) : Triple :=
     | x => x
   { t with subject := f t.subject, object := f t.object }
 
-def Env3.of (context : Spdx3.JsonLd.Context) (outputMatches : Bool) (inputId : String) (d : Doc)
-    (es : List LossFile.Entry) : Env3 :=
+def Spdx3Env.of (context : Spdx3.JsonLd.Context) (outputMatches : Bool) (inputId : String) (d : Doc)
+    (es : List LossFile.Entry) : Spdx3Env :=
   let c := Ctx.ofDoc d
   let iris := originalIris outputMatches inputId d es
   let elements := (Spdx3To2.Roundtrip.elementIris d).filterMap fun (_, l) =>
@@ -63,7 +63,7 @@ def Env3.of (context : Spdx3.JsonLd.Context) (outputMatches : Bool) (inputId : S
     nodes := Std.HashSet.ofList (whole ++ graph.map (·.subject.key)),
     converted := Std.HashSet.ofList (graph.map fun t => (t.subject.key, t.predicate)) }
 
-def Env3.iriOf (env : Env3) (id : String) : String :=
+def Spdx3Env.iriOf (env : Spdx3Env) (id : String) : String :=
   match env.locations.get? id with
   | some (.document _) => env.documentIri
   | some _ => let i := env.names.iri id; env.iris.getD i i
@@ -98,12 +98,12 @@ def withLabelsSharedByEntries (graph : List Triple) : List Triple :=
   let f (t : Term) := if isBNode t then .bnode (labels.getD t s!"r{hash (text t)}") else t
   graph.map fun t => { t with subject := f t.subject, object := f t.object }
 
-def readNodes (env : Env3) (nodes : Json) : Except String (List Triple) := do
+def readNodes (env : Spdx3Env) (nodes : Json) : Except String (List Triple) := do
   return withLabelsSharedByEntries (← Spdx3.JsonLd.read env.context (Json.mkObj [("@graph", nodes)])).toList
 
 def severalValues : List String := ["externalDocumentRefs", "checksums"]
 
-def plan (env : Env3) (changes : List Change) (e : LossFile.Entry) : Except String (List Change) := do
+def plan (env : Spdx3Env) (changes : List Change) (e : LossFile.Entry) : Except String (List Change) := do
   unless e.restorable do throw "The loss list file says that the value cannot be put back."
   let some text := e.originalJson | throw "The entry has no original value."
   let original ← Json.parse text
@@ -188,7 +188,7 @@ def irisApartFrom (lostNodes : Std.HashSet String) (added base : List Triple) : 
   Std.HashMap.ofList ((base.filter fun t => lostNodes.contains t.subject.key && t.predicate != P.creationInfo &&
     !sameInBoth.contains t).map fun t => (t.subject.key, freshIri used t.subject.key))
 
-def assemble (env : Env3) (changes : List Change) : List Triple :=
+def assemble (env : Spdx3Env) (changes : List Change) : List Triple :=
   let absent : Std.HashSet String := Std.HashSet.ofList (changes.filterMap (·.absentField.map locText))
   let base := structural env.document ++ (items env.document).flatMap fun i =>
     let ts := (ruleWith env.names i).triples
@@ -205,7 +205,7 @@ def assemble (env : Env3) (changes : List Change) : List Triple :=
   reachable (shareCreationInfo (documentCreationInfo env.documentIri (graph.filter fun t =>
     isBNode t.subject || typed.contains t.subject)))
 
-def toSpdx3Document (env : Env3) (es : List LossFile.Entry) : List Triple × List Outcome :=
+def toSpdx3Document (env : Spdx3Env) (es : List LossFile.Entry) : List Triple × List Outcome :=
   let (changes, outcomes) := applyAll (plan env) [] es
   (assemble env changes, outcomes)
 

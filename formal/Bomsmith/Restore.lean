@@ -39,7 +39,7 @@ def equalOrListed (property : String) (written now : Json) : Bool :=
   let members (j : Json) : List Json := match j with | .arr xs => xs.toList | x => [x]
   now == written || (property == "element" && (members written).all (members now).contains)
 
-def stillHolds (outputMatches : Bool) (output : Std.HashMap String Json) (converted : Json) : Bool :=
+def outputHoldsNodes (outputMatches : Bool) (output : Std.HashMap String Json) (converted : Json) : Bool :=
   let members (j : Json) : List Json := match j with | .arr xs => xs.toList | x => [x]
   (members converted).all fun n =>
     match LossFile.nodeId n, n.getObj? with
@@ -55,7 +55,7 @@ def stillHolds (outputMatches : Bool) (output : Std.HashMap String Json) (conver
     | _, _ => true
 
 def holdsConverted (outputMatches : Bool) (output : Std.HashMap String Json) (e : LossFile.Entry) : Bool :=
-  e.convertedJson.all fun c => (Json.parse c).toOption.any (stillHolds outputMatches output)
+  e.convertedJson.all fun c => (Json.parse c).toOption.any (outputHoldsNodes outputMatches output)
 
 def nodesById (graph : Array Json) : Std.HashMap String Json :=
   graph.foldl (init := {}) fun m n => match LossFile.nodeId n with
@@ -64,7 +64,7 @@ def nodesById (graph : Array Json) : Std.HashMap String Json :=
 
 def locText (l : Loc) : String := (Spdx2To3.locToJson l).compress
 
-structure Env2 where
+structure Spdx2Env where
   outputMatches : Bool
   output : Std.HashMap String Json
   inputNamespace : Option String
@@ -72,23 +72,23 @@ structure Env2 where
   synthesized : Std.HashSet String
   nodeOfRelationshipText : Std.HashMap String String
   ids : Std.HashSet String
-  standIns : Std.HashSet (String × String)
+  placeholders : Std.HashSet (String × String)
 
-def Env2.of (outputMatches : Bool) (inputNamespace : String) (graph : Array Json)
-    (standIns : List (String × String)) (r : Spdx3To2.Result) : Env2 :=
+def Spdx2Env.of (outputMatches : Bool) (inputNamespace : String) (graph : Array Json)
+    (placeholders : List (String × String)) (r : Spdx3To2.Result) : Spdx2Env :=
   let c := Spdx2To3.Ctx.ofDoc r.doc
   { outputMatches, output := nodesById graph,
     inputNamespace := if Spdx2.trimEnd inputNamespace (· == '#') == r.doc.documentNamespace
       then some inputNamespace else none,
     elements := Std.HashMap.ofList (Spdx3To2.Roundtrip.elementIris r.doc),
     ids := Std.HashSet.ofList ((Spdx3To2.Roundtrip.elementIris r.doc).filterMap (Spdx3To2.Roundtrip.elementId? ·.2)),
-    standIns := Std.HashSet.ofList standIns,
+    placeholders := Std.HashSet.ofList placeholders,
     synthesized := Std.HashSet.ofList (r.synthesized.map (locText ·.loc)),
     nodeOfRelationshipText := Std.HashMap.ofList (r.doc.relationships.filterMap fun x =>
       (c.relNode? x).map fun n => (Spdx3To2.Roundtrip.jvText x.write, n.iri)) }
 
 open Spdx2To3 Spdx2To3.Terms in
-def standIns (outputMatches : Bool) (output : Std.HashMap String Json) (graph : List Rdf.Triple)
+def placeholders (outputMatches : Bool) (output : Std.HashMap String Json) (graph : List Rdf.Triple)
     (es : List LossFile.Entry) : List ((String × String) × List Rdf.Triple) :=
   let typed (cls : String) : Std.HashSet String := Std.HashSet.ofList (graph.filterMap fun t =>
     if t.predicate == Rdf.rdfType && t.object == .iri cls then some t.subject.key else none)
@@ -98,7 +98,7 @@ def standIns (outputMatches : Bool) (output : Std.HashMap String Json) (graph : 
     if t.predicate == P.byteRange || t.predicate == P.lineRange then some t.subject.key else none)
   let usable := es.filter fun e => e.restorable && e.originalJson.isSome && holdsConverted outputMatches output e
   usable.filterMap fun e =>
-    let part : Rdf.Term := .bnode ("stand-in " ++ e.elementId)
+    let part : Rdf.Term := .bnode ("placeholder " ++ e.elementId)
     if e.field == "checksums" && files.contains e.elementId then
       some ((e.elementId, e.field), [linkN (.iri e.elementId) P.verifiedUsing part, isA part C.hash,
         link part P.algorithm Mapping.Hash2.SHA1.toSpdx3.iri, lit part P.hashValue ("".pushn '0' 40)])
@@ -170,7 +170,7 @@ def withField : Loc → String → Loc
   | .license id _, k => .license id k
   | l, _ => l
 
-def restoreRelationship (env : Env2) (e : LossFile.Entry) (original : JV) (p : Parts) :
+def restoreRelationship (env : Spdx2Env) (e : LossFile.Entry) (original : JV) (p : Parts) :
     Except String Parts := do
   let rels := match (fields p.document).get? "relationships" with | some (.arr xs) => xs | _ => []
   if rels.any (Spdx3To2.Roundtrip.jvText · == Spdx3To2.Roundtrip.jvText original) then return p
@@ -190,7 +190,7 @@ def restoreRelationship (env : Env2) (e : LossFile.Entry) (original : JV) (p : P
 def pointerPath (pointer : String) : List String :=
   ((pointer.splitOn "/").drop 1).map fun k => (k.replace "~1" "/").replace "~0" "~"
 
-def restoreField (env : Env2) (p : Parts) (e : LossFile.Entry) : Except String Parts := do
+def restoreField (env : Spdx2Env) (p : Parts) (e : LossFile.Entry) : Except String Parts := do
   unless e.restorable do throw "The loss list file says that the value cannot be put back."
   let some text := e.originalJson | throw "The entry has no original value."
   let original ← Json.parse text >>= ofLean
@@ -206,19 +206,19 @@ def restoreField (env : Env2) (p : Parts) (e : LossFile.Entry) : Except String P
       | none => throw "The conversion back does not write the element."
   unless ((p.holder loc).bind (getAt path.dropLast)).any fun | .obj _ => true | _ => false do
     throw "The location is in a list, and the loss list file does not say in which element of the output."
-  let held := !env.standIns.contains (e.elementId, e.field) && ((p.holder loc).bind (getAt path)).isSome &&
+  let held := !env.placeholders.contains (e.elementId, e.field) && ((p.holder loc).bind (getAt path)).isSome &&
     !env.synthesized.contains (locText (withField loc e.field))
   if !env.outputMatches && e.convertedJson.isNone && held then
     throw "The output holds another value at the location, so it was changed after the conversion."
   return p.modify loc (setAt path (if original matches .null && !unread then none else some original))
 
-def Env2.locations (env : Env2) (es : List LossFile.Entry) : Std.HashSet String :=
+def Spdx2Env.locations (env : Spdx2Env) (es : List LossFile.Entry) : Std.HashSet String :=
   Std.HashSet.ofList (es.filterMap fun e =>
     (env.elements.get? e.elementId).map fun l => locText (withField l e.field))
 
 def identifierFields : List String := ["SPDXID", "licenseId"]
 
-def eraseAbsent (env : Env2) (es : List LossFile.Entry) (r : Spdx3To2.Result) (p : Parts) : Parts × List Loc :=
+def eraseSynthesized (env : Spdx2Env) (es : List LossFile.Entry) (r : Spdx3To2.Result) (p : Parts) : Parts × List Loc :=
   let named := env.locations es
   let candidates := if !env.outputMatches then [] else r.synthesized.filter fun s =>
     (arrayOf s.loc).isSome && !named.contains (locText s.loc) &&
@@ -239,8 +239,8 @@ structure Restored2 where
   outcomes : List Outcome
   synthesized : List Spdx3To2.Synthesized
 
-def toSpdx2 (env : Env2) (r : Spdx3To2.Result) (es : List LossFile.Entry) : Restored2 :=
-  let (start, gone) := eraseAbsent env es r (Parts.of r.doc.write)
+def toSpdx2 (env : Spdx2Env) (r : Spdx3To2.Result) (es : List LossFile.Entry) : Restored2 :=
+  let (start, gone) := eraseSynthesized env es r (Parts.of r.doc.write)
   let goneTexts := Std.HashSet.ofList (gone.map locText)
   let (value, outcomes) := applyAll (restoreField env) start es
   let restored := env.locations ((outcomes.filter (·.reasonNotApplied.isNone)).map (·.entry))

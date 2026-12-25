@@ -39,9 +39,9 @@ def readLossList (text : String) : Except String LossList := do
 
 def restore2 (outputMatches : Bool) (inputNamespace : String) (nodes : Array Json) (graph : List Rdf.Triple)
     (es : List LossFile.Entry) : Option (Spdx3To2.Result × Restored2) :=
-  let parts := standIns outputMatches (nodesById nodes) graph es
+  let parts := placeholders outputMatches (nodesById nodes) graph es
   (Spdx3To2.convertGraph (graph ++ parts.flatMap (·.2))).map fun r =>
-    (r, toSpdx2 (Env2.of outputMatches inputNamespace nodes (parts.map (·.1)) r) r es)
+    (r, toSpdx2 (Spdx2Env.of outputMatches inputNamespace nodes (parts.map (·.1)) r) r es)
 
 def reportText (outputMatches : Bool) (outcomes : List Outcome) (rest : List (String × Json)) : String :=
   let skipped := outcomes.filterMap fun o => o.reasonNotApplied.map fun reason => Json.mkObj
@@ -89,7 +89,7 @@ def restoreFiles (ctxPath outputPath lossPath restoredPath reportPath : String) 
     match Json.parse text >>= ofLean >>= Doc.read with
     | .error m => IO.eprintln s!"{outputPath}: {m}"; return 2
     | .ok d =>
-      let (graph, outcomes) := toSpdx3Document (Env3.of ctx outputMatches losses.inputId d losses.entries) losses.entries
+      let (graph, outcomes) := toSpdx3Document (Spdx3Env.of ctx outputMatches losses.inputId d losses.entries) losses.entries
       finish (Spdx3.JsonLd.render Spdx3.JsonLd.keyOrder (Spdx3.JsonLd.write ctx graph)) outcomes []
       return 0
   | s, t => IO.eprintln s!"{lossPath}: no restore for a conversion from {s} to {t}"; return 2
@@ -159,7 +159,7 @@ def changeGraph (g : Rdf.Graph) : IO Rdf.Graph := do
 def lossTexts (r : Spdx3To2.Result) : List String :=
   (r.losses.map fun l => s!"{l.pattern}\t{l.subject.key}\t{l.detail}").eraseDups
 
-def excuses (e : LossFile.Entry) (l : Spdx2.Loss) : Bool :=
+def matchesLoss (e : LossFile.Entry) (l : Spdx2.Loss) : Bool :=
   "spdx3-to-spdx2/" ++ e.kind == l.pattern && e.detail.endsWith s!"Detail: {l.detail}."
 
 def fuzzBack (ctxPath : String) (n seed : Nat) : IO UInt32 := do
@@ -171,7 +171,7 @@ def fuzzBack (ctxPath : String) (n seed : Nat) : IO UInt32 := do
   let mut skippedDocuments := 0
   let mut newLosses := 0
   for i in [0:n] do
-    let d ← if ← Spdx3To2.Fuzz.chance 1 2 then Spdx3To2.Fuzz.genDoc i else Spdx3To2.Fuzz.looseDoc i
+    let d ← if ← Spdx3To2.Fuzz.chance 1 2 then Spdx3To2.Fuzz.genDoc i else Spdx3To2.Fuzz.invalidDoc i
     let g ← changeGraph (toSpdx3 d).graph
     let some r := Spdx3To2.convertGraph g | throw (IO.userError "a subject is a literal")
     if r.synthesized.any (·.loc == .document "documentNamespace") then
@@ -181,14 +181,14 @@ def fuzzBack (ctxPath : String) (n seed : Nat) : IO UInt32 := do
       t.object == .iri Spdx2To3.Terms.C.spdxDocument).map (·.subject.key)).getD ""
     let entries := LossFile.order
       (r.lossEntries g fun ts => ((Spdx3.JsonLd.write ctx ts).getObjValD "@graph").compress)
-    let (graph, outcomes) := toSpdx3Document (Env3.of ctx true inputId r.doc entries) entries
+    let (graph, outcomes) := toSpdx3Document (Spdx3Env.of ctx true inputId r.doc entries) entries
     let skipped := outcomes.filterMap fun o => o.reasonNotApplied.map (o.entry, ·)
     applied := applied + (outcomes.length - skipped.length)
     for (e, reason) in skipped do
       let k := s!"{e.kind} {e.field} {reason}"
       reasons := reasons.insert k (reasons.getD k 0 + 1)
     let some back := Spdx3To2.convertGraph graph | throw (IO.userError "a subject is a literal")
-    let kept := { r with losses := r.losses.filter fun l => !skipped.any (excuses ·.1 l) }
+    let kept := { r with losses := r.losses.filter fun l => !skipped.any (matchesLoss ·.1 l) }
     let missing := (lossTexts kept).filter fun l => !(lossTexts back).contains l
     let extra := (lossTexts back).filter fun l => !(lossTexts r).contains l
     let fields := (Spdx3To2.Cli.differingFields r.doc back.doc).filter fun k =>

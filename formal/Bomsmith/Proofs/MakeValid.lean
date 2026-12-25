@@ -1,7 +1,7 @@
-import Bomsmith.Spdx3To2.Seal
+import Bomsmith.Spdx3To2.MakeValid
 
 /-!
-`sealDoc d` satisfies `Valid2` for every document `d`
+`makeValid d` satisfies `Valid2` for every document `d`
 (`docs/mapping/spdx2-spdx3.md` §10.2, I1 to I5 and I7).
 -/
 
@@ -10,10 +10,10 @@ namespace Bomsmith.Spdx3To2
 open Bomsmith.Stage1 Bomsmith.Json Bomsmith.Spdx2.Json
 
 theorem keepNew_mem {α : Type} (key : α → String) :
-    ∀ (l : List α) (used : List String), ∀ a ∈ keepNew key used l, a ∈ l ∧ key a ∉ used
-  | [], _, a, h => by simp [keepNew] at h
+    ∀ (l : List α) (used : List String), ∀ a ∈ dedupByKey key used l, a ∈ l ∧ key a ∉ used
+  | [], _, a, h => by simp [dedupByKey] at h
   | b :: l, used, a, h => by
-    unfold keepNew at h
+    unfold dedupByKey at h
     split at h
     · exact ⟨List.mem_cons_of_mem _ (keepNew_mem key l used a h).1, (keepNew_mem key l used a h).2⟩
     · rename_i hb
@@ -23,10 +23,10 @@ theorem keepNew_mem {α : Type} (key : α → String) :
         exact ⟨List.mem_cons_of_mem _ this.1, fun hu => this.2 (List.mem_cons_of_mem _ hu)⟩
 
 theorem keepNew_nodup {α : Type} (key : α → String) :
-    ∀ (l : List α) (used : List String), ((keepNew key used l).map key).Nodup
-  | [], _ => by simp [keepNew]
+    ∀ (l : List α) (used : List String), ((dedupByKey key used l).map key).Nodup
+  | [], _ => by simp [dedupByKey]
   | b :: l, used => by
-    unfold keepNew
+    unfold dedupByKey
     split
     · exact keepNew_nodup key l used
     · rw [List.map_cons, List.nodup_cons]
@@ -36,10 +36,10 @@ theorem keepNew_nodup {α : Type} (key : α → String) :
 
 theorem keepNew_covers {α : Type} (key : α → String) :
     ∀ (l : List α) (used : List String), ∀ a ∈ l,
-      key a ∈ used ∨ key a ∈ (keepNew key used l).map key
+      key a ∈ used ∨ key a ∈ (dedupByKey key used l).map key
   | [], _, a, h => by simp at h
   | b :: l, used, a, h => by
-    unfold keepNew
+    unfold dedupByKey
     split
     · rename_i hb
       rcases List.mem_cons.mp h with rfl | h
@@ -64,7 +64,7 @@ theorem resolves_spec {d : Doc} {x : String}
   · exact Or.inl (of_decide_eq_true h)
   · exact Or.inr (externalRefTo_spec h)
 
-theorem sealDoc_I1 (d : Doc) : I1 (sealDoc d) := by
+theorem makeValid_I1 (d : Doc) : I1 (makeValid d) := by
   refine ⟨rfl, rfl, rfl, ?_, ?_, ?_, rfl, ?_⟩
   · show (if d.name = "" ∨ d.name = noAssertion then fallbackName else d.name) ≠ ""
     split
@@ -83,10 +83,10 @@ theorem sealDoc_I1 (d : Doc) : I1 (sealDoc d) := by
     · simp
     · rename_i h; exact h
 
-theorem sealDoc_I2 (d : Doc) : I2 (sealDoc d) := fun _ hx =>
+theorem makeValid_I2 (d : Doc) : I2 (makeValid d) := fun _ hx =>
   resolves_spec (List.mem_filter.mp hx).2
 
-theorem sealDoc_I3 (d : Doc) : I3 (sealDoc d) := by
+theorem makeValid_I3 (d : Doc) : I3 (makeValid d) := by
   intro r hr
   have h := (List.mem_filter.mp hr).2
   simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
@@ -107,10 +107,10 @@ theorem expressionsOk_spec {d : Doc} {es : List String}
   · rw [h] at hp; cases hp
   · exact externalRefTo_spec h
 
-theorem sealDoc_I5 (d : Doc) : I5 (sealDoc d) := by
+theorem makeValid_I5 (d : Doc) : I5 (makeValid d) := by
   refine ⟨?_, keepNew_nodup _ _ _⟩
-  show ((sealDoc d).packages.map (·.spdxId) ++ (sealDoc d).files.map (·.spdxId) ++
-    (sealDoc d).snippets.map (·.spdxId)).Nodup
+  show ((makeValid d).packages.map (·.spdxId) ++ (makeValid d).files.map (·.spdxId) ++
+    (makeValid d).snippets.map (·.spdxId)).Nodup
   rw [List.nodup_append, List.nodup_append]
   refine ⟨⟨keepNew_nodup _ _ _, keepNew_nodup _ _ _, ?_⟩, keepNew_nodup _ _ _, ?_⟩
   · intro a ha b hb e
@@ -120,7 +120,7 @@ theorem sealDoc_I5 (d : Doc) : I5 (sealDoc d) := by
     obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hb
     exact (keepNew_mem _ _ _ s hs).2 (e ▸ ha)
 
-theorem sealDoc_I7 (d : Doc) : I7 (sealDoc d) := by
+theorem makeValid_I7 (d : Doc) : I7 (makeValid d) := by
   refine ⟨fun p hp => ?_, fun f hf => ?_, fun s hs => ?_⟩
   · have hm := (keepNew_mem _ _ _ p hp).1
     obtain ⟨hmap, hok⟩ := List.mem_filter.mp hm
@@ -154,18 +154,18 @@ theorem sealDoc_I7 (d : Doc) : I7 (sealDoc d) := by
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
     exact ⟨hok.1.1.1, hok.1.1.2, hok.1.2⟩
 
-theorem sealDoc_expressions (d : Doc) :
-    licenseExpressions (sealDoc d) =
-      (sealDoc d).packages.flatMap packageExpressions ++
-      (sealDoc d).files.flatMap fileExpressions ++
-      (sealDoc d).snippets.flatMap snippetExpressions := rfl
+theorem makeValid_expressions (d : Doc) :
+    licenseExpressions (makeValid d) =
+      (makeValid d).packages.flatMap packageExpressions ++
+      (makeValid d).files.flatMap fileExpressions ++
+      (makeValid d).snippets.flatMap snippetExpressions := rfl
 
-theorem sealDoc_I4 (d : Doc) : I4 (sealDoc d) := by
+theorem makeValid_I4 (d : Doc) : I4 (makeValid d) := by
   refine ⟨fun e he o ho => ⟨fun hp => ?_, fun hp => ?_⟩, fun r hr => ?_⟩
-  · have hmem : o ∈ (sealDoc d).hasExtractedLicensingInfos.map (·.licenseId) := by
+  · have hmem : o ∈ (makeValid d).hasExtractedLicensingInfos.map (·.licenseId) := by
       have hin : (⟨o, some noAssertion, none, none, []⟩ : ExtractedLicensingInfo) ∈
           d.hasExtractedLicensingInfos.map fillLicense ++
-          (((licenseExpressions (sealDoc d)).flatMap operands).filter
+          (((licenseExpressions (makeValid d)).flatMap operands).filter
             ("LicenseRef-".isPrefixOf ·)).map fun o =>
               ({ licenseId := o, extractedText := some noAssertion } : ExtractedLicensingInfo) := by
         refine List.mem_append_right _ (List.mem_map.mpr ⟨o, ?_, rfl⟩)
@@ -174,25 +174,25 @@ theorem sealDoc_I4 (d : Doc) : I4 (sealDoc d) := by
       · simp at h
       · exact h
     exact hmem
-  · rw [sealDoc_expressions] at he
+  · rw [makeValid_expressions] at he
     rcases List.mem_append.mp he with he | he
     · rcases List.mem_append.mp he with he | he
       · obtain ⟨p, hp', hep⟩ := List.mem_flatMap.mp he
         have hok := (List.mem_filter.mp (keepNew_mem _ _ _ p hp').1).2
         simp only [Bool.and_eq_true] at hok
-        exact expressionsOk_spec (d := sealDoc d) hok.2 e hep o ho hp
+        exact expressionsOk_spec (d := makeValid d) hok.2 e hep o ho hp
       · obtain ⟨f, hf', hef⟩ := List.mem_flatMap.mp he
         have hok := (List.mem_filter.mp (keepNew_mem _ _ _ f hf').1).2
         simp only [Bool.and_eq_true] at hok
-        exact expressionsOk_spec (d := sealDoc d) hok.2 e hef o ho hp
+        exact expressionsOk_spec (d := makeValid d) hok.2 e hef o ho hp
     · obtain ⟨s, hs', hes⟩ := List.mem_flatMap.mp he
       have hok := (List.mem_filter.mp (keepNew_mem _ _ _ s hs').1).2
       simp only [Bool.and_eq_true] at hok
-      exact expressionsOk_spec (d := sealDoc d) hok.2 e hes o ho hp
+      exact expressionsOk_spec (d := makeValid d) hok.2 e hes o ho hp
   · exact of_decide_eq_true (List.mem_filter.mp hr).2
 
-/-- The guard of T4. -/
-theorem sealDoc_valid (d : Doc) : Valid2 (sealDoc d) :=
-  ⟨sealDoc_I1 d, sealDoc_I2 d, sealDoc_I3 d, sealDoc_I4 d, sealDoc_I5 d, sealDoc_I7 d⟩
+/-- The document after the validity step satisfies `Valid2`. -/
+theorem makeValid_valid (d : Doc) : Valid2 (makeValid d) :=
+  ⟨makeValid_I1 d, makeValid_I2 d, makeValid_I3 d, makeValid_I4 d, makeValid_I5 d, makeValid_I7 d⟩
 
 end Bomsmith.Spdx3To2

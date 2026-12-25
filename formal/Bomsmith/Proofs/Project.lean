@@ -5,7 +5,7 @@ The theorems about the document-level projection to SPDX 2.3
 (`docs/mapping/spdx2-spdx3.md` §10.2).
 
 - I2 `DescribesClosed`: `documentDescribes` names only elements written here
-  or elements of a listed other document.
+  or elements of a listed external document.
 - I3 `RefsClosed`: both ends of every relationship resolve (the related end
   may also be NONE or NOASSERTION).
 - I6 `LossComplete`: every end of an SPDX 3 relationship is either written as
@@ -197,7 +197,7 @@ theorem project_loss_complete (m : Nodes) : LossComplete m (project m) := by
     obtain ⟨l, hl, hs⟩ := h
     exact ⟨l, by rw [project_losses]; exact List.mem_append_right _ hl, hs⟩
 
-/-- The P0 theorem: I2, I3 and I6 together. -/
+/-- I2, I3 and I6 together. -/
 theorem project_sound (m : Nodes) :
     let r := project m
     r.doc.DescribesClosed ∧ r.doc.RefsClosed ∧ LossComplete m r :=

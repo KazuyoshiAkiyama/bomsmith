@@ -1,27 +1,27 @@
 import Bomsmith.Spdx3To2.Finish
 
 /-!
-What the rules make of the nodes of a graph, before the guard `sealDoc`
+What the rules make of the nodes of a graph, before the validity step `makeValid`
 (`docs/mapping/spdx2-spdx3.md` §8 and §10, and `docs/conversion-rules.md` section 11).
 -/
 
 namespace Bomsmith.Spdx3To2
 
 open Bomsmith.Stage1 Bomsmith.Rdf Bomsmith.Spdx2.Json Bomsmith.Model
-open Bomsmith.Spdx2To3 (shortTerm unpatchVersion)
+open Bomsmith.Spdx2To3 (shortTerm fromSemVer)
 open Bomsmith.Spdx2To3.Terms
 
 structure Built where
   doc : Doc
   losses : List Spdx2.Loss := []
   synthesized : List Synthesized := []
-  /-- Where a loss of the guard is located. -/
+  /-- Where a loss of the validity step is located. -/
   docSubject : Term
 
 /-- Every node that no rule read is a loss (`docs/conversion-rules.md` section 11, "Which nodes
 are written"), except a blank node that a
 node with an IRI that no rule read reaches: the loss of that node declares it. -/
-def sweep (c : Ctx) : M Unit := do
+def reportUnreadNodes (c : Ctx) : M Unit := do
   let read := (← get).visited
   let covered := reachBlanks c {} <| c.nodes.flatMap fun n => match n.subject with
     | .iri _ => if read.contains n.subject then [] else c.blankParts n.subject
@@ -31,7 +31,7 @@ def sweep (c : Ctx) : M Unit := do
       let detail := match n.subject with
         | .bnode _ => if n.types.isEmpty then c.unit n.subject else n.typeTerms
         | _ => if isA n [C.file] then "no checksum" else n.typeTerms
-      loseNode n.subject detail
+      addNodeLoss n.subject detail
 
 /-- For each blank node that a node with an IRI reaches through blank nodes only: the nearest
 such node, and the properties that lead from it to the blank node. Of two at the same
@@ -72,7 +72,7 @@ def Ctx.docLocation (c : Ctx) : Term :=
 
 /-- A loss at a blank node is located at the node with an IRI that reaches it, with the path in
 front of the detail, or at the document when no such node exists, so that the report holds no
-blank node label (contract R14). -/
+blank node label (R14 of `docs/p1/e4-contract.md`). -/
 def relocate (sites : Std.HashMap Term Site) (docAt : Term) (l : Spdx2.Loss) : Spdx2.Loss :=
   match l.subject with
   | .bnode _ =>
@@ -82,7 +82,7 @@ def relocate (sites : Std.HashMap Term Site) (docAt : Term) (l : Spdx2.Loss) : S
   | _ => l
 
 /-- The version of the License List, from the expressions that a written field uses. The
-smallest value wins; a node whose value `unpatchVersion` writes otherwise is a loss. -/
+smallest value wins; a node whose value `fromSemVer` writes otherwise is a loss. -/
 def licenseListVersionOf (c : Ctx) : M (Option String) := do
   let mut found : List (Term × String) := []
   for n in c.nodes do
@@ -93,9 +93,9 @@ def licenseListVersionOf (c : Ctx) : M (Option String) := do
   | none => return none
   | some (_, chosen) =>
     for (t, v) in found do
-      unless unpatchVersion v == unpatchVersion chosen do
-        lose .unsupportedProperty t ("simplelicensing_licenseListVersion " ++ v) (some P.licenseListVersion)
-    return some (unpatchVersion chosen)
+      unless fromSemVer v == fromSemVer chosen do
+        addLoss .unsupportedProperty t ("simplelicensing_licenseListVersion " ++ v) (some P.licenseListVersion)
+    return some (fromSemVer chosen)
 
 def Ctx.lastSegment (c : Ctx) : String :=
   ((Spdx2.trimEnd c.ns (fun ch => ch == '#' || ch == '/')).splitOn "/").getLast?.getD ""
@@ -197,7 +197,7 @@ def readRelationships (c : Ctx) : M (Relationships × Std.HashMap Term Licensed)
   for n in c.nodes do
     if isA n N.relationshipClasses then
       match c.relKind n with
-      | .absorbed | .snippetContains => discard <| readNode foldedRules c (Site.of n) n ()
+      | .distributionFiles | .snippetContains => discard <| readNode fieldRelationshipRules c (Site.of n) n ()
       | .license concluded owner =>
         let cands ← readLicenseRelationship c n
         let l := lookupLicensed licensed owner
@@ -262,7 +262,7 @@ def externalRefsOf (c : Ctx) : M (List ExternalDocumentRef) := do
             "No namespaceMap prefix of this namespace starts with DocumentRef-, so the name is made from a hash."
           else "Another namespace keeps each namespaceMap prefix of this namespace, so the name is made from a hash.")
       if e.checksum.isNone then
-        lose .externalDocumentChecksum c.docSubject (name ++ " " ++ spdxDocument)
+        addLoss .externalDocumentChecksum c.docSubject (name ++ " " ++ spdxDocument)
   return sortOn (·.externalDocumentId) refs
 
 def buildM (c : Ctx) : M Doc := do
@@ -274,7 +274,7 @@ def buildM (c : Ctx) : M Doc := do
     | some d => readNode documentRules c (Site.of d) d {}
     | none => pure {}
   let ci := acc.ci.getD {}
-  for creator in ci.creators do readAgent c creator.agent
+  for creator in ci.creators do readActor c creator.actor
   let name ← documentName c acc
   if let some n := c.rootSbom?.bind c.node? then discard <| readOnce sbomRules c n name
   let created ← match ci.created with
@@ -297,10 +297,10 @@ def buildM (c : Ctx) : M Doc := do
   unless c.nsGiven do
     synthesize (.document "documentNamespace") (Spdx2.trimEnd c.ns (· == '#'))
       "No document gave the namespace."
-  for (t, h) in c.idLosses do
-    if c.ids.contains t then lose .elementId t h
-  for (t, h) in c.licenseIdLosses do lose .elementId t h
-  sweep c
+  for (t, h) in c.generatedIds do
+    if c.ids.contains t then addLoss .elementId t h
+  for (t, h) in c.generatedLicenseIds do addLoss .elementId t h
+  reportUnreadNodes c
   let unwritten := (← get).unwritten
   for n in c.docNode?.toList ++ (c.rootSbom?.bind c.node?).toList do
     rootLosses c unwritten (describedBy rels.canonical) n

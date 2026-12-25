@@ -7,7 +7,7 @@
 
 ## 1. Done predicate
 
-E3 is done when every check in section 2 exits 0 at one commit, and every check in section 3 has turned red on its planted failure.
+E3 is done when every check in section 2 exits 0 at one commit, and every check in section 3 has failed on its seeded failure.
 
 A check that did not run is not a pass. A check whose input count differs from the expected count in section 2 is a failure.
 
@@ -26,7 +26,7 @@ A check that did not run is not a pass. A check whose input count differs from t
 | C7 | The output is valid SPDX 3.0.1. | `cargo run -p xtask -- validate-spdx3` on each output | 0 violations of the SHACL property shapes in `spec-sources/spdx-model.ttl`. One waiver exists (section 4). The check prints the count of waived results. |
 | C8 | The JSON-LD writer writes the graph that the conversion produced. | `oracle convert --verify` | For each of the 14 outputs, the triples that `Spdx3.JsonLd.read` reads from the written text equal the triples of `toSpdx3`, after blank nodes are renamed by content. |
 | C9 | The loss report declares every loss the mapping names. | `scripts/check_convert.sh` | For `tests/convert/lossy.spdx.json`, the set of (pattern, location) pairs in the report equals `tests/convert/lossy.losses.tsv`. That file is written by hand from the mapping document. |
-| C10 | No field is dropped without a declaration. | `scripts/check_convert.sh` | `tests/convert/full.spdx.json` gives every field of the E1 model a distinct marker value. Each marker appears in the JSON-LD output, or the report holds a loss at the location of that field. |
+| C10 | No field is dropped without a declaration. | `scripts/check_convert.sh` | `tests/convert/full.spdx.json` gives every field of the SPDX 2.3 model a distinct marker value. Each marker appears in the JSON-LD output, or the report holds a loss at the location of that field. |
 | C11 | No rule forgets a field. | `oracle convert-fuzz 20000 1` | On 20,000 random documents, the report holds no loss with the pattern `spdx2-to-spdx3/unmapped-field`. |
 | C12 | The conversion is deterministic, and both input forms agree. | `scripts/check_convert.sh` | Two runs give the same bytes. For each sample, the JSON input and the tag-value input give the same triples. |
 | C13 | `docs/conversion-rules.md` and `examples/` match the code. | `python3 scripts/check_conversion_rules.py`, and a regeneration of `examples/` | Each table in the document equals the table that `oracle rules` and `oracle tables` print. Regenerating `examples/` leaves `git diff --exit-code examples` at exit 0. |
@@ -42,24 +42,24 @@ The 7 sample inputs are the SPDX 2 JSON documents under `tests/regression/`.
 - `inline/crates_bomsmith_tests_cli__convert_cyclonedx__L258.spdx2.json`
 - `inline/crates_bomsmith_tests_cli__convert_with_policy__L156.spdx2.json`
 
-## 3. Planted failures
+## 3. Seeded failures
 
-A check counts only after it has failed on a planted defect. The failure text must name the defect.
+A check counts only after it has failed on a seeded defect. The failure text must name the defect.
 
-| Check | Planted defect | Expected failure |
+| Check | Seeded defect | Expected failure |
 | --- | --- | --- |
 | C2 | A `sorry` in the proof of `toSpdx3_complete`. | `lake build --wfail` fails, and `#assert_standard_axioms` names `sorryAx`. |
 | C4 | One changed word in the statement of `toSpdx3_complete`. | The script prints the changed declaration. |
 | C7 | Three outputs edited by hand: a relationship with no `from`, a relationship type outside the vocabulary, and a property IRI that the model does not define. | One violation per edit, each with the node and the property. |
 | C8 | A writer that drops one property. | The check prints the missing triple. |
 | C9 | One row removed from `lossy.losses.tsv`. | The check prints the extra (pattern, location) pair. |
-| C10 | One rule removed from the rule table. | The check prints the marker of that field. With the guard of C11 in place, the report shows `unmapped-field` at that location instead. |
+| C10 | One rule removed from the rule table. | The check prints the marker of that field. With the `unmapped-field` rule of C11 in place, the report shows `unmapped-field` at that location instead. |
 | C11 | The same removed rule. | The count of `unmapped-field` losses is not 0. |
 | C13 | One changed cell in `docs/conversion-rules.md`. | The script prints the row. |
 
 ## 4. The waiver in C7
 
-A shape of the official model requires `sh:class core:Element` on a value such as `to`. An element of another document has no type in this document, so a correct output still fails that constraint (`docs/open-questions.md` B18). C7 waives an `sh:class` result only when the value is the `externalSpdxId` of an `ExternalMap` in the same output. C7 prints each waived result.
+A shape of the official model requires `sh:class core:Element` on a value such as `to`. An external element has no type in this document, so a correct output still fails that constraint (`docs/open-questions.md` B18). C7 waives an `sh:class` result only when the value is the `externalSpdxId` of an `ExternalMap` in the same output. C7 prints each waived result.
 
 ## 5. Loss patterns the mapping names
 

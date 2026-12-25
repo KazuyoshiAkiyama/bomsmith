@@ -5,7 +5,7 @@ The document-level projection of an SPDX 3 graph to SPDX 2.3, following
 the decisions D1–D11 of `docs/mapping/spdx2-spdx3.md` §10.1. Element
 properties (names, versions, licenses, checksums) are not projected here.
 
-- D6: the checksum of another document comes only from its own
+- D6: the checksum of an external document comes only from its own
   `ExternalMap`.
 - D7: only the classes of the Core, Software and SimpleLicensing profiles are
   known; AI and Dataset packages are unsupported elements here.
@@ -35,7 +35,7 @@ def writable? (n : Node) : Option Kind :=
 /-- D11: classes whose nodes are written in another form (agents as creator
 strings, creation information, hashes, maps, license expressions…) or are
 the document and its relationships; they are not losses. -/
-def absorbed : List Class :=
+def classesWrittenElsewhere : List Class :=
   [.SpdxDocument, .Relationship, .LifecycleScopedRelationship, .Annotation,
    .CreationInfo, .Agent, .Person, .Organization, .SoftwareAgent, .Tool,
    .Hash, .PackageVerificationCode, .ExternalIdentifier, .ExternalRef, .ExternalMap,
@@ -77,7 +77,7 @@ def node? (c : Ctx) (x : Term) : Option Node := c.m.find? x
 def written? (c : Ctx) (x : Term) : Option Node :=
   c.m.nodes.find? fun n => n.subject = x ∧ (writable? n).isSome
 
-/-- The node says nothing of its type (an element of another document). -/
+/-- The node says nothing of its type (an external element). -/
 def untyped (c : Ctx) (x : Term) : Bool :=
   match c.node? x with
   | some n => n.types.isEmpty
@@ -92,7 +92,7 @@ def localId (c : Ctx) : Term → String
     else "SPDXRef-" ++ hashId s
   | t => "SPDXRef-" ++ hashId t.key
 
-/-- D8: an element of a listed other document. -/
+/-- D8: an element of a listed external document. -/
 def extRef? (c : Ctx) : Term → Option Ref
   | .iri s => c.exts.findSome? fun e =>
       if s.startsWith e.base then
@@ -164,14 +164,14 @@ own `Sbom`. -/
 def unsupported (c : Ctx) (n : Node) : Bool :=
   (match n.subject with | .iri _ => true | _ => false) &&
   !n.types.isEmpty &&
-  !(n.cls?.any (· ∈ absorbed)) &&
+  !(n.cls?.any (· ∈ classesWrittenElsewhere)) &&
   !(n.cls? = some .software_Sbom &&
     (some n.subject = c.docNode?.map (·.subject) ||
      c.docNode?.any fun d => (d.values (coreT "rootElement")).contains n.subject))
 
 end Ctx
 
-/-- D6: the other documents, from the document's `import`. -/
+/-- D6: the external documents, from the document's `import`. -/
 def extDocs (m : Nodes) (doc? : Option Node) : List ExtDoc :=
   match doc? with
   | none => []

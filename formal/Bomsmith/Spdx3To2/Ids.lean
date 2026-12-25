@@ -21,13 +21,13 @@ def baseKind (byKey : Std.HashMap Term Node) (n : Node) : Option Written :=
     else none
   | _ => none
 
-/-- A number of a range: a literal of one or more ASCII digits (contract section 16).
+/-- A number of a range: a literal of one or more ASCII digits (`docs/p1/e4-contract.md` section 16).
 `String.toNat?` alone also reads `1_0`. -/
 def numberOf : Term → Option Nat
   | .literal l _ _ => if !l.isEmpty && l.all Char.isDigit then l.toNat? else none
   | _ => none
 
-/-- The two numbers of a range node, when both are there: of each, the first number in text order. -/
+/-- The two numbers of a range node, when both are there: of each, the first number in code point order. -/
 def rangeOf (byKey : Std.HashMap Term Node) (t : Term) : Option (Nat × Nat) := do
   let n ← byKey.get? t
   guard (isA n [C.positiveIntegerRange])
@@ -58,7 +58,7 @@ def writtenKinds (byKey : Std.HashMap Term Node) (nodes : List Node) : Std.HashM
 def idChar (c : Char) : Bool := c.isAlphanum || c == '.' || c == '-'
 
 /-- D8: `<ns><pre>-<characters>`, and not the identifier of the document. -/
-def naturalId? (ns pre iri : String) : Option String :=
+def idFromIri? (ns pre iri : String) : Option String :=
   if iri.startsWith ns then
     let l := (iri.drop ns.length).toString
     let tail := (l.drop (pre.length + 1)).toString
@@ -68,15 +68,15 @@ def naturalId? (ns pre iri : String) : Option String :=
 
 /-- The identifier made for `iri` with the counter `k`: the hash of the IRI, and from the
 second on, of the IRI and the counter. -/
-def madeId (pre iri : String) : Nat → String
+def generatedId (pre iri : String) : Nat → String
   | 0 => pre ++ "-" ++ hash16 [iri]
   | k => pre ++ "-" ++ hash16 [iri, toString k]
 
 /-- The first identifier made for `iri` that is not in `taken`. -/
 def freshId (taken : Std.HashSet String) (pre iri : String) : Nat → Nat → String
-  | 0, k => madeId pre iri k
-  | fuel + 1, k => if taken.contains (madeId pre iri k) then freshId taken pre iri fuel (k + 1)
-    else madeId pre iri k
+  | 0, k => generatedId pre iri k
+  | fuel + 1, k => if taken.contains (generatedId pre iri k) then freshId taken pre iri fuel (k + 1)
+    else generatedId pre iri k
 
 /-- D8: an identifier for each element, and the elements that got one made
 from a hash. Natural identifiers come first, and the smallest IRI keeps one that
@@ -89,7 +89,7 @@ def assignIds (ns pre : String) (elems : List (Term × String)) (reserved : List
   let (taken, ids, rest) := sorted.foldl
     (init := ((∅ : Std.HashSet String), (∅ : Std.HashMap Term String), ([] : List (Term × String))))
     fun (taken, ids, rest) e =>
-      match naturalId? ns pre e.2 with
+      match idFromIri? ns pre e.2 with
       | some l => if taken.contains l then (taken, ids, e :: rest) else (taken.insert l, ids.insert e.1 l, rest)
       | none => (taken, ids, e :: rest)
   let taken := reserved.foldl (·.insert ·) taken

@@ -84,7 +84,7 @@ theorem mem_documentCreationInfo {documentIri : String} {graph : List Triple} {t
       · simp [ne hs, ne ho]
   · exact h
 
-theorem mem_assemble {env : Env3} {changes : List Change} {c : Change} {t ty : Triple}
+theorem mem_assemble {env : Spdx3Env} {changes : List Change} {c : Change} {t ty : Triple}
     (hc : c ∈ changes) (ht : t ∈ c.added) (hty : ty ∈ c.added) (hp : ty.predicate = rdfType)
     (hsub : ty.subject = t.subject) (hs : isBNode t.subject = false) (ho : isBNode t.object = false) :
     t ∈ assemble env changes := by
