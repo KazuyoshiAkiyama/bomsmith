@@ -1,4 +1,5 @@
 import Std.Data.HashSet
+import Bomsmith.RefNames
 import Bomsmith.Spdx3To2.Types
 
 /-!
@@ -23,10 +24,11 @@ def fallbackNamespace : String := "https://spdx.org/spdxdocs/bomsmith-document"
 
 def noAssertion : String := "NOASSERTION"
 
-def externalRefTo (refs : List ExternalDocumentRef) (x : String) : Bool :=
-  refs.any fun r => (r.externalDocumentId ++ ":").isPrefixOf x
+def refNames (refs : List ExternalDocumentRef) : RefNames := .of (refs.map (·.externalDocumentId))
 
-def expressionsOk (refs : List ExternalDocumentRef) (es : List String) : Bool :=
+def externalRefTo (refs : RefNames) (x : String) : Bool := refs.hold x
+
+def expressionsOk (refs : RefNames) (es : List String) : Bool :=
   es.all fun e => (operands e).all fun o => !"DocumentRef-".isPrefixOf o || externalRefTo refs o
 
 def packageExpressions (p : Package) : List String :=
@@ -56,15 +58,15 @@ def dedupByKey {α : Type} (key : α → String) : Std.HashSet String → List �
   | used, a :: l =>
     if key a ∈ used then dedupByKey key used l else a :: dedupByKey key (used.insert (key a)) l
 
-def validPackages (refs : List ExternalDocumentRef) (d : Doc) : List Package :=
+def validPackages (refs : RefNames) (d : Doc) : List Package :=
   dedupByKey (·.spdxId) ∅ <| (d.packages.map fillPackage).filter fun p =>
     decide (p.spdxId ≠ "") && expressionsOk refs (packageExpressions p)
 
-def validFiles (refs : List ExternalDocumentRef) (used : Std.HashSet String) (d : Doc) : List File :=
+def validFiles (refs : RefNames) (used : Std.HashSet String) (d : Doc) : List File :=
   dedupByKey (·.spdxId) used <| (d.files.map fillFile).filter fun f =>
     decide (f.spdxId ≠ "") && decide (f.checksums ≠ []) && expressionsOk refs (fileExpressions f)
 
-def validSnippets (refs : List ExternalDocumentRef) (used : Std.HashSet String) (d : Doc) : List Snippet :=
+def validSnippets (refs : RefNames) (used : Std.HashSet String) (d : Doc) : List Snippet :=
   dedupByKey (·.spdxId) used <| d.snippets.filter fun s =>
     decide (s.spdxId ≠ "") && decide (s.snippetFromFile ≠ "") && decide (s.ranges ≠ []) &&
       expressionsOk refs (snippetExpressions s)
@@ -77,13 +79,14 @@ def validLicenses (d : Doc) (expressions : List String) : List ExtractedLicensin
     ((expressions.flatMap operands).filter ("LicenseRef-".isPrefixOf ·)).map fun o =>
       { licenseId := o, extractedText := some noAssertion }
 
-def resolves (ids : Std.HashSet String) (refs : List ExternalDocumentRef) (x : String) : Bool :=
+def resolves (ids : Std.HashSet String) (refs : RefNames) (x : String) : Bool :=
   ids.contains x || externalRefTo refs x
 
 def documentId : String := "SPDXRef-DOCUMENT"
 
 def makeValid (d : Doc) : Doc :=
-  let refs := d.externalDocumentRefs.filter fun r => decide (r.spdxDocument ≠ "")
+  let documents := d.externalDocumentRefs.filter fun r => decide (r.spdxDocument ≠ "")
+  let refs := refNames documents
   let packages := validPackages refs d
   let files := validFiles refs (.ofList (packages.map (·.spdxId))) d
   let snippets := validSnippets refs (.ofList (packages.map (·.spdxId) ++ files.map (·.spdxId))) d
@@ -95,7 +98,7 @@ def makeValid (d : Doc) : Doc :=
     spdxId := documentId,
     name := if d.name = "" ∨ d.name = noAssertion then fallbackName else d.name,
     documentNamespace := if d.documentNamespace = "" then fallbackNamespace else d.documentNamespace,
-    externalDocumentRefs := refs,
+    externalDocumentRefs := documents,
     creationInfo :=
       { d.creationInfo with
         created := some (d.creationInfo.created.getD epoch),

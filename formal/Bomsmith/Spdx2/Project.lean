@@ -209,9 +209,10 @@ def extDocs (m : Nodes) (doc? : Option Node) : List ExtDoc :=
                  checksum := (mine.find? (·.2.1.endsWith "SPDXRef-DOCUMENT")).bind (·.2.2) },
         base := b, ids := mine.map (·.2.1) }
 
-/-- D1, D2: the context of a projection. -/
-def context (m : Nodes) : Ctx :=
-  let docNode? := (firstOf m .SpdxDocument).orElse fun _ => firstOf m .software_Sbom
+def documentNode? (m : Nodes) : Option Node :=
+  (firstOf m .SpdxDocument).orElse fun _ => firstOf m .software_Sbom
+
+def namespaceOf (m : Nodes) (docNode? : Option Node) : String :=
   let docIri := match docNode? with
     | some { subject := .iri s, .. } => some s
     | _ => none
@@ -228,11 +229,16 @@ def context (m : Nodes) : Ctx :=
       match best with
       | none => some (p, n)
       | some (q, k) => if n > k || (n = k && p < q) then some (p, n) else some (q, k)) none
-  let ns := match docIri.bind splitAt with
+  match docIri.bind splitAt with
     | some p => p
     | none => match common with
       | some (p, _) => p
       | none => "https://spdx.org/spdxdocs/bomsmith-" ++ hashId (String.intercalate " " (m.nodes.map (·.subject.key))) ++ "#"
+
+/-- D1, D2: the context of a projection. -/
+def context (m : Nodes) : Ctx :=
+  let docNode? := documentNode? m
+  let ns := namespaceOf m docNode?
   { m, docNode?, ns,
     docSubject := match docNode? with
       | some d => d.subject

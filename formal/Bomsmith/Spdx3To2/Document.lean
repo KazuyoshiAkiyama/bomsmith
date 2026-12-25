@@ -54,7 +54,7 @@ def namespaceMapRule : PropRule DocAcc :=
             (n.lit? P.namespace).any namedDocument
           if !ok then propLoss c site P.namespaceMap v
           else if let (some p, some ns) := (n.lit? P.prefix, n.lit? P.namespace) then
-            unless c.exts.any fun e => withoutHash e.base == withoutHash ns && e.names.contains p do
+            unless (c.extByName.get? p).any (withoutHash ·.base == withoutHash ns) do
               addLoss .unsupportedProperty site.owner (site.path ++ shortTerm P.namespaceMap ++ " " ++ p ++ " " ++ ns)
                 (site.top <|> some P.namespaceMap)
       return a }
@@ -65,7 +65,7 @@ def mapHashRule : PropRule Unit :=
   { predicate := P.verifiedUsing, target := "externalDocumentRefs/checksum",
     losses := [.unsupportedProperty],
     apply := fun c site n vs a => do
-      let ext := c.exts.find? (·.maps.contains n.subject)
+      let ext := c.extByMap.get? n.subject
       for v in vs do
         let some read ← readChild hashRules c site P.verifiedUsing C.hash v ({} : HashAcc) | continue
         unless (checksumOf c.byKey v).isSome && (checksumOf c.byKey v) == ext.bind (·.checksum) &&

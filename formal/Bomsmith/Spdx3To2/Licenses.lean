@@ -82,12 +82,12 @@ def licenseExpressionOf (env : LicEnv) : Nat → List Term → Bool → Term →
           return (str ++ " WITH " ++ astr, t :: (r ++ ar))
         else none
 
-def operandsDefined (names : List String) (s : String) : Bool :=
+def operandsDefined (names : RefNames) (s : String) : Bool :=
   (Stage1.operands s).all fun o =>
-    !(documentRefPrefix.isPrefixOf o) || names.any fun n => (n ++ ":").isPrefixOf o
+    !(documentRefPrefix.isPrefixOf o) || names.hold o
 
 def computeLicenses (byKey : Std.HashMap Term Node) (customIds : Std.HashMap Term String)
-    (names : List String) (nodes : List Node) : Std.HashMap Term Lic :=
+    (names : RefNames) (nodes : List Node) : Std.HashMap Term Lic :=
   let env : LicEnv := { byKey, customIds }
   nodes.foldl (init := ∅) fun m n =>
     if isA n N.licenseClasses then

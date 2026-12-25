@@ -87,8 +87,7 @@ def Ctx.licenseInfo? (c : Ctx) (n : Node) : Option (Term × List String) :=
   | [package], [type], [statement], [creation] => do
     guard (c.written.get? package == some .package && type.text == V.AnnotationType.other.iri &&
       some creation == c.creation?)
-    let docRefs := (c.exts.filter (·.base != "")).flatMap (·.names)
-    return (package, ← statement.lit? >>= Spdx2To3.readLicenseInfo docRefs)
+    return (package, ← statement.lit? >>= Spdx2To3.readLicenseInfo c.refNames)
   | _, _, _, _ => none
 
 /-- The retreated entries when the annotation still says what they say; otherwise the annotation and its owner

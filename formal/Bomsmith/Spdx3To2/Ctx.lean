@@ -1,4 +1,6 @@
+import Bomsmith.RefNames
 import Bomsmith.Spdx2.Json
+import Bomsmith.Spdx2To3.Convert
 import Bomsmith.Spdx3To2.Names
 
 /-!
@@ -55,6 +57,12 @@ structure DistributionFile where
   name : String
   checksums : List Checksum
 
+def Ctx.referenceDoc (ns : String) (exts : List ExtDoc) : Doc :=
+  { spdxVersion := "", dataLicense := "", spdxId := "SPDXRef-DOCUMENT", name := "", creationInfo := {},
+    documentNamespace := ns,
+    externalDocumentRefs := exts.flatMap fun e => e.names.map fun name =>
+      { externalDocumentId := name, spdxDocument := e.base } }
+
 structure Ctx where
   nodes : List Node
   propertyCount : Nat
@@ -67,6 +75,10 @@ structure Ctx where
   creation? : Option Term
   roots : List Term
   exts : List ExtDoc
+  extByName : Std.HashMap String ExtDoc
+  extByMap : Std.HashMap Term ExtDoc
+  refNames : RefNames
+  retreatContext : Spdx2To3.Ctx
   /-- The reference of each external element, and the identifier made for it. -/
   extEnds : Std.HashMap String (String × Option String)
   written : Std.HashMap Term Written

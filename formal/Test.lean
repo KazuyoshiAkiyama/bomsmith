@@ -60,7 +60,7 @@ open Bomsmith.LossFile in
 #guard !(Bomsmith.Json.parseSbom "{\"packages\": [1], \"files\": [2], \"snippets\": [3]}" { elements := 2 }).isOk
 
 open Bomsmith.Spdx3To2 in
-#assert_standard_axioms sortOn_eq_sortOnFast convert_declares_iris
+#assert_standard_axioms sortOn_eq_sortOnFast Bomsmith.RefNames.hold_of convert_declares_iris
 
 open Bomsmith.Restore in
 #assert_standard_axioms applyAll_entries applyAll_applied get?_setField get?_setField_other getAt_setAt mem_assemble

@@ -1,4 +1,5 @@
 import Std.Data.HashSet
+import Bomsmith.RefNames
 import Bomsmith.Spdx2.Project
 import Bomsmith.Spdx2To3.Types
 import Bomsmith.Spdx2To3.Losses
@@ -43,16 +44,33 @@ structure ActorTables where
   taken : Std.HashSet String
   takenList : List String
 
+structure ExternalDocuments where
+  entries : Std.HashMap String ExternalDocumentRef
+  sharedNamespaces : Std.HashSet String
+  names : RefNames
+
 structure Ctx where
   doc : Doc
   nsBase : String
   docIri : String
   sbomIri : String
+  externalDocuments : Thunk ExternalDocuments
   retreatedNodes : Thunk (Std.HashSet String)
   actorTables : Thunk ActorTables
   describedByEntries : Thunk (Std.HashSet String)
+  describedByMembers : Thunk (Std.HashSet String)
 
 def base (ns : String) : String := if ns.endsWith "#" || ns.endsWith "/" then ns else ns ++ "#"
+
+def ExternalDocuments.of (nsBase : String) (refs : List ExternalDocumentRef) : ExternalDocuments :=
+  let (_, shared) := (nsBase :: refs.map (base ·.spdxDocument)).foldl
+    (init := ((∅ : Std.HashSet String), (∅ : Std.HashSet String))) fun (seen, shared) b =>
+      if seen.contains b then (seen, shared.insert b) else (seen.insert b, shared)
+  let (named, unnamed) := refs.partition fun e => Spdx2.trimEnd e.spdxDocument (· == '#') != ""
+  let unnamed : Std.HashSet String := .ofList (unnamed.map (·.externalDocumentId))
+  { entries := refs.foldl (init := ∅) fun m e => m.insertIfNew e.externalDocumentId e,
+    sharedNamespaces := shared,
+    names := .of ((named.map (·.externalDocumentId)).filter (!unnamed.contains ·)) }
 
 def Ctx.iri (c : Ctx) (id : String) : String := c.nsBase ++ id
 
@@ -99,15 +117,14 @@ def Ctx.resolve (c : Ctx) (r : String) : Ref :=
   else if "DocumentRef-".isPrefixOf r then
     match splitColon r with
     | some (id, rest) =>
-      match c.doc.externalDocumentRefs.find? (·.externalDocumentId == id) with
+      match c.externalDocuments.get.entries.get? id with
       | some e => .external (base e.spdxDocument ++ rest) e
       | none => .unresolved
     | none => .here (c.iri r)
   else .here (c.iri r)
 
 def Ctx.sharesNamespace (c : Ctx) (r : Ref) : Bool :=
-  let named (b : String) : Bool :=
-    ((c.nsBase :: c.doc.externalDocumentRefs.map (base ·.spdxDocument)).filter (· == b)).length ≥ 2
+  let named (b : String) : Bool := c.externalDocuments.get.sharedNamespaces.contains b
   match r with
   | .here _ => named c.nsBase
   | .external _ e => named (base e.spdxDocument)
@@ -404,8 +421,10 @@ def Ctx.findDescribedByEntries (c : Ctx) : Std.HashSet String :=
 
 def Ctx.describesByEntry (c : Ctx) (to : String) : Bool := c.describedByEntries.get.contains to
 
-def Ctx.describesByMember (c : Ctx) (to : String) : Bool :=
-  c.doc.documentDescribes.any fun m => (c.resolve m).iri? == some to
+def Ctx.findDescribedByMembers (c : Ctx) : Std.HashSet String :=
+  Std.HashSet.ofList (c.doc.documentDescribes.filterMap fun m => (c.resolve m).iri?)
+
+def Ctx.describesByMember (c : Ctx) (to : String) : Bool := c.describedByMembers.get.contains to
 
 def relationship (c : Ctx) (frm : String) (type : V.RelationshipType)
     (scope : Option V.LifecycleScopeType) (to : String)
@@ -482,16 +501,13 @@ def licenseInfoStatement (members : List String) : String := licenseInfoPrefix +
 
 /-- The members that a statement lists, when SPDX 2.3 can hold them: none is empty, and each
 `DocumentRef-` name is one of `docRefs`. `Spdx3To2.makeValid` drops a package with any other name. -/
-def readLicenseInfo (docRefs : List String) (statement : String) : Option (List String) :=
+def readLicenseInfo (docRefs : RefNames) (statement : String) : Option (List String) :=
   ((statement.dropPrefix? licenseInfoPrefix).map (·.toString.splitOn ", ")).filter fun members =>
     !members.contains "" && members.all fun e => (operands e).all fun o =>
-      !"DocumentRef-".isPrefixOf o || docRefs.any fun name => (name ++ ":").isPrefixOf o
+      !"DocumentRef-".isPrefixOf o || docRefs.hold o
 
 /-- The names that the conversion to SPDX 2.3 can give a namespace. -/
-def Ctx.docRefNames (c : Ctx) : List String :=
-  let (named, unnamed) := c.doc.externalDocumentRefs.partition fun e =>
-    Spdx2.trimEnd e.spdxDocument (· == '#') != ""
-  (named.map (·.externalDocumentId)).filter fun name => !unnamed.any (·.externalDocumentId == name)
+def Ctx.docRefNames (c : Ctx) : RefNames := c.externalDocuments.get.names
 
 /-- The annotation has the creation information of the document, which an annotation of the
 input never has, so the conversion to SPDX 2.3 tells the two apart. -/

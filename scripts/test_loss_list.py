@@ -321,6 +321,27 @@ class LossReport(unittest.TestCase):
         entries = self.back_of("equal-losses", d).json()["losses"]
         self.assertEqual([x["count"] for x in entries if x["location"]["field"] == "import"], [1])
 
+    def converted_names(self, name, refs, **fields):
+        d = dict(lossless(), externalDocumentRefs=[{"externalDocumentId": i, "spdxDocument": ns} for i, ns in refs], **fields)
+        run = Run(name, ["--loss-list", "FILE"], d)
+        return run, json.loads(run.output.read_text())["@graph"]
+
+    def test_the_longest_namespace_and_the_first_name_win(self):
+        refs = [("DocumentRef-a", "https://e.org/"), ("DocumentRef-b", "https://e.org/x/"), ("DocumentRef-b", "https://e.org/y/")]
+        used = rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-b:SPDXRef-r")
+        _, graph = self.converted_names("nested", refs, relationships=[used])
+        self.assertIn(["https://e.org/x/SPDXRef-r"], [x.get("to") for x in graph])
+        back = self.back_of("nested", dict(lossless(), relationships=[used], externalDocumentRefs=[
+            {"externalDocumentId": i, "spdxDocument": ns} for i, ns in refs[:2]]))
+        self.assertIn(used, json.loads(back.output.read_text())["relationships"])
+
+    def test_a_name_with_no_namespace_does_not_keep_license_info(self):
+        package = pkg(licenseInfoFromFiles=["DocumentRef-u:LicenseRef-x"])
+        for name, refs, lost in (("held", [("DocumentRef-u", "https://e.org/u")], 0),
+                                 ("unheld", [("DocumentRef-u", "https://e.org/u"), ("DocumentRef-u", "")], 1)):
+            run, _ = self.converted_names(name, refs, packages=[package])
+            self.assertEqual(len(self.at(run.json()["losses"], "SPDXRef-p1", "licenseInfoFromFiles")), lost, name)
+
     def test_a_dropped_field_has_no_converted_value(self):
         losses = Run("dropped", ["--loss-list", "FILE"], lossy()).json()["losses"]
         [down] = self.at(losses, "SPDXRef-p2", "downloadLocation")

@@ -147,12 +147,6 @@ def fieldRelationshipRules : List (PropRule Unit) :=
 def entryProperties : List String :=
   [P.from, P.to, P.relationshipType, P.scope, P.completeness, P.comment]
 
-def Ctx.referenceDoc (c : Ctx) : Doc :=
-  { spdxVersion := "", dataLicense := "", spdxId := documentId, name := "", creationInfo := {},
-    documentNamespace := c.ns,
-    externalDocumentRefs := c.exts.flatMap fun e => e.names.map fun name =>
-      { externalDocumentId := name, spdxDocument := e.base } }
-
 def externalLocalPart? (r : String) : Option String :=
   if documentRefPrefix.isPrefixOf r then (Spdx2To3.splitColon r).map (·.2) else none
 
@@ -165,9 +159,8 @@ def Ctx.namesEndsOf (c : Ctx) (n : Node) (entries : List Relationship) : Bool :=
 
 /-- The conversion to SPDX 3 of the entries gives one node, with the values that `n` has. -/
 def Ctx.regenerates (c : Ctx) (n : Node) (entries : List Relationship) : Bool :=
-  let e3 := Spdx2To3.Ctx.ofDoc c.referenceDoc
   let made := entries.map fun r =>
-    (Spdx2To3.relationshipRule e3 (.relationship r) r).triples.filter (entryProperties.contains ·.predicate)
+    (Spdx2To3.relationshipRule c.retreatContext (.relationship r) r).triples.filter (entryProperties.contains ·.predicate)
   made.all (!·.isEmpty) && (made.flatten.map (·.subject)).eraseDups.length == 1 &&
   entryProperties.all fun p =>
     sortedTerms ((made.flatten.filter (·.predicate == p)).map (·.object)) == n.sorted p

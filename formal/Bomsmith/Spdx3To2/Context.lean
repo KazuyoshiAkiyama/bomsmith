@@ -60,11 +60,10 @@ def documentRefName? (operand : String) : Option String :=
 def Ctx.ofNodes (m : Nodes) : Ctx :=
   let nodes := sortOn (·.subject.key) m.nodes
   let byKey := nodes.foldl (init := (∅ : Std.HashMap Term Node)) fun b n => b.insert n.subject n
-  let sc := Spdx2.context m
-  let docNode? := sc.docNode?
+  let docNode? := Spdx2.documentNode? m
   let ns := if namespaceGenerated m
     then "https://spdx.org/spdxdocs/bomsmith-" ++ Spdx2.hashId (labelFreeText m) ++ "#"
-    else sc.ns
+    else Spdx2.namespaceOf m docNode?
   let docSubject := match docNode? with
     | some d => d.subject
     | none => .iri (ns ++ "SPDXRef-DOCUMENT")
@@ -84,6 +83,7 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
   let distributionFiles := findDistributionFiles byKey nodes ns kinds ids
   let distributionRels := distributionFiles.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.rel
   let exts := (docNode?.map (extDocs byKey (operands.filterMap documentRefName?))).getD []
+  let refNames := RefNames.of (exts.flatMap (·.names))
   { nodes, propertyCount := nodes.foldl (fun k n => k + n.props.length) 0,
     byKey, docNode?, docSubject, ns,
     nsGiven := docNode?.any fun d =>
@@ -92,12 +92,16 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
     creation? := docNode?.bind (·.first? P.creationInfo),
     roots := (docNode?.map (rootsOf byKey)).getD [],
     exts,
+    extByName := exts.foldl (init := ∅) fun m e => e.names.foldl (·.insert · e) m,
+    extByMap := exts.foldl (init := ∅) fun m e => e.maps.foldl (·.insert · e) m,
+    refNames,
+    retreatContext := Spdx2To3.Ctx.ofDoc (Ctx.referenceDoc ns exts),
     extEnds := extReferences exts (namedIris byKey nodes exts),
     written := distributionFiles.fold (init := kinds) fun k _ a => k.erase a.file,
     ids := distributionFiles.fold (init := ids) fun i _ a => i.erase a.file,
     generatedIds, licenseIds, generatedLicenseIds,
     actors := actorInfos byKey nodes,
-    licenses := computeLicenses byKey licenseIds (exts.flatMap (·.names)) nodes,
+    licenses := computeLicenses byKey licenseIds refNames nodes,
     distributionFiles, distributionRels }
 
 end Bomsmith.Spdx3To2

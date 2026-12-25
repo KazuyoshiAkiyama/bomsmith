@@ -63,11 +63,14 @@ def Ctx.findRetreatedNodes (c : Ctx) : Std.HashSet String :=
 def Ctx.ofDoc (d : Doc) : Ctx :=
   let nsBase := base d.documentNamespace
   let c : Ctx := { doc := d, nsBase, docIri := nsBase ++ d.spdxId, sbomIri := nsBase ++ "sbom",
+                   externalDocuments := Thunk.mk fun _ => .of nsBase d.externalDocumentRefs,
                    retreatedNodes := Thunk.pure ∅,
                    describedByEntries := Thunk.pure ∅,
+                   describedByMembers := Thunk.pure ∅,
                    actorTables := Thunk.mk fun _ => .of (actorDigits d) (inputIds d) }
   { c with retreatedNodes := Thunk.mk fun _ => c.findRetreatedNodes,
-           describedByEntries := Thunk.mk fun _ => c.findDescribedByEntries }
+           describedByEntries := Thunk.mk fun _ => c.findDescribedByEntries,
+           describedByMembers := Thunk.mk fun _ => c.findDescribedByMembers }
 
 def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
   match (rel2Table.find? (·.1 == r.relationshipType)) with

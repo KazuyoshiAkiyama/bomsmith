@@ -54,10 +54,12 @@ theorem keepNew_covers {α : Type} (key : α → String) :
         · exact Or.inr (List.mem_cons_of_mem _ hk)
 
 theorem externalRefTo_spec {d : Doc} {x : String} :
-    externalRefTo d.externalDocumentRefs x = true ↔ ExternalRefTo d x := List.any_eq_true
+    externalRefTo (refNames d.externalDocumentRefs) x = true ↔ ExternalRefTo d x := by
+  rw [externalRefTo, refNames, RefNames.hold_of, List.any_map]
+  exact List.any_eq_true
 
 theorem resolves_spec {d : Doc} {x : String} :
-    resolves (.ofList (elementIds d)) d.externalDocumentRefs x = true ↔ Stage1.Resolves d x := by
+    resolves (.ofList (elementIds d)) (refNames d.externalDocumentRefs) x = true ↔ Stage1.Resolves d x := by
   rw [resolves, Bool.or_eq_true, externalRefTo_spec, Std.HashSet.contains_ofList, List.contains_iff_mem]
   rfl
 
@@ -95,7 +97,7 @@ theorem makeValid_I3 (d : Doc) : I3 (makeValid d) := by
   · exact Or.inr (Or.inr (Or.inr h))
 
 theorem expressionsOk_spec {d : Doc} {es : List String}
-    (h : expressionsOk d.externalDocumentRefs es = true) :
+    (h : expressionsOk (refNames d.externalDocumentRefs) es = true) :
     ∀ e ∈ es, ∀ o ∈ operands e, "DocumentRef-".isPrefixOf o → ExternalRefTo d o := by
   intro e he o ho hp
   have := List.all_eq_true.mp (List.all_eq_true.mp h e he) o ho

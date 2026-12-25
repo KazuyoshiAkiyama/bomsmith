@@ -31,7 +31,7 @@ def customIdRule : PropRule Unit :=
             if "LicenseRef-".isPrefixOf k then val == c.ns ++ k else
             match k.splitOn ":" with
               | [d, l] => "LicenseRef-".isPrefixOf l &&
-                  c.exts.any fun e => e.names.contains d && val == e.base ++ l
+                  (c.extByName.get? d).any (val == ·.base ++ l)
               | _ => false
           | _, _ => false
         unless ok do propLoss c site P.customIdToUri v

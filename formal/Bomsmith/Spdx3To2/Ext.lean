@@ -43,13 +43,16 @@ def extNames (prefixes : List (String × List String)) (reserved : List String) 
   let (taken, kept) := prefixes.foldl (init := ((∅ : Std.HashSet String), ([] : List (List String))))
     fun (taken, kept) (_, ps) =>
       let own := ps.filter (!taken.contains ·)
-      (own.foldl (·.insert ·) taken, kept ++ [own])
-  ((prefixes.zip kept).foldl (init := (reserved.foldl (·.insert ·) taken, ([] : List (List String))))
+      (own.foldl (·.insert ·) taken, own :: kept)
+  ((prefixes.zip kept.reverse).foldl (init := (reserved.foldl (·.insert ·) taken, ([] : List (List String))))
     fun (taken, acc) ((base, _), own) =>
       if own.isEmpty then
         let made := freshId taken "DocumentRef" base (taken.size + 1) 0
-        (taken.insert made, acc ++ [[made]])
-      else (taken, acc ++ [own])).2
+        (taken.insert made, [made] :: acc)
+      else (taken, own :: acc)).2.reverse
+
+def groupBy {α : Type} (key : α → String) (l : List α) : Std.HashMap String (List α) :=
+  l.foldr (init := ∅) fun a m => m.alter (key a) fun as => some (a :: as.getD [])
 
 def extDocs (byKey : Std.HashMap Term Node) (reserved : List String) (doc : Node) : List ExtDoc :=
   let maps := (doc.sorted P.import).filterMap fun t => do
@@ -66,9 +69,11 @@ def extDocs (byKey : Std.HashMap Term Node) (reserved : List String) (doc : Node
     guard (documentRefPrefix.isPrefixOf p && namedDocument ns)
     return (p, ns)
   let keys := sortedStrings ((maps.map (withoutHash ·.2.2)) ++ (named.map (withoutHash ·.2)))
+  let mapsOf := groupBy (withoutHash ·.2.2) maps
+  let namedOf := groupBy (withoutHash ·.2) named
   let groups := keys.map fun k =>
-    let mine := maps.filter fun m => withoutHash m.2.2 == k
-    let called := named.filter fun m => withoutHash m.2 == k
+    let mine := mapsOf.getD k []
+    let called := namedOf.getD k []
     let base := ((sortedStrings (mine.map (·.2.2) ++ called.map (·.2))).head?).getD k
     (mine, base, sortedStrings (called.map (·.1)))
   let names := extNames (groups.map fun (_, base, given) => (base, given)) reserved
@@ -93,14 +98,16 @@ longest namespace that starts it, and otherwise to the document of the map whose
 it is. The local part is `SPDXRef-DOCUMENT` or the identifier under the namespace, and otherwise
 one made by `assignIds`, so that no two elements of one document share one. -/
 def extReferences (exts : List ExtDoc) (iris : List String) : Std.HashMap String (String × Option String) :=
-  let longestFirst := exts.mergeSort fun a b => a.base.length ≥ b.base.length
+  let bases : Std.HashSet String := .ofList (exts.map (·.base))
+  let lengths : List Nat := (Std.HashSet.ofList (exts.map (·.base.length))).toList.mergeSort (· ≥ ·)
   let byElement : Std.HashMap String ExtDoc :=
     exts.foldl (init := ∅) fun m e => e.elementIds.foldl (fun m i => m.insert i e) m
-  let owned := (sortedStrings iris).filterMap fun s =>
-    ((longestFirst.find? fun e => s.startsWith e.base).orElse fun _ => byElement.get? s).map (·.base, s)
+  let owner (s : String) : Option String :=
+    (lengths.findSome? fun n => bases.get? (s.take n).toString).orElse fun _ => (byElement.get? s).map (·.base)
+  let owned := groupBy (·.1) <| (sortedStrings iris).filterMap fun s => (owner s).map (·, s)
   exts.foldl (init := ∅) fun m e =>
     let name := e.names.headD ""
-    let (docs, elems) := ((owned.filter (·.1 == e.base)).map (·.2)).partition
+    let (docs, elems) := ((owned.getD e.base []).map (·.2)).partition
       (· == e.base ++ "SPDXRef-DOCUMENT")
     let m := docs.foldl (fun m s => m.insert s (name ++ ":SPDXRef-DOCUMENT", none)) m
     let (ids, made) := assignIds e.base "SPDXRef" (elems.map fun s => (Term.iri s, s))

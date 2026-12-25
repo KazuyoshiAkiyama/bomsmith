@@ -1,4 +1,5 @@
 import Bomsmith.Distinct
+import Bomsmith.RefNames
 import Bomsmith.Basic
 import Bomsmith.LossFile
 import Bomsmith.LossSchema
