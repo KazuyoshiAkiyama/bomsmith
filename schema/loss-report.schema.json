@@ -148,7 +148,7 @@
               }
             },
             "then": {
-              "description": "A NONE or NOASSERTION keyword has no SPDX 3 property to sit in, so it is dropped.",
+              "description": "A NONE or NOASSERTION keyword has no SPDX 3 property to hold it, so it is dropped.",
               "properties": {
                 "action": {
                   "enum": [
@@ -328,7 +328,7 @@
               }
             },
             "then": {
-              "description": "The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion back adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles.",
+              "description": "The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion to SPDX 2.3 adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles.",
               "properties": {
                 "action": {
                   "enum": [
@@ -347,7 +347,7 @@
               }
             },
             "then": {
-              "description": "The conversion back writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back.",
+              "description": "The conversion to SPDX 2.3 writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back.",
               "properties": {
                 "action": {
                   "enum": [
@@ -446,7 +446,7 @@
               }
             },
             "then": {
-              "description": "A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion back writes in another way, or a snippet is of a file of another document, so the range or the snippet is dropped or rewritten.",
+              "description": "A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion to SPDX 2.3 writes in another way, or a snippet is of a file of an external document, so the range or the snippet is dropped or rewritten.",
               "properties": {
                 "action": {
                   "enum": [
@@ -544,7 +544,7 @@
               }
             },
             "then": {
-              "description": "The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier made from a hash of the IRI.",
+              "description": "The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier generated from a hash of the IRI.",
               "properties": {
                 "action": {
                   "enum": [

@@ -31,7 +31,7 @@ def Ctx.extEnd (c : Ctx) (s : String) : EndRes :=
   | none => ⟨none, none⟩
 
 /-- D8 and D10: the reference SPDX 2.3 writes for an end. An element with a type that is
-not written here, and a term with no node that is not an external document's, cannot be written. -/
+not in the output, and a term with no node that is not an external document's, cannot be written. -/
 def Ctx.endOf (c : Ctx) (t : Term) : EndRes :=
   if c.isDocument t then ⟨some "SPDXRef-DOCUMENT", none⟩
   else match c.ids.get? t with
@@ -173,7 +173,7 @@ def Ctx.regenerates (c : Ctx) (n : Node) (entries : List Relationship) : Bool :=
     sortedTerms ((made.flatten.filter (·.predicate == p)).map (·.object)) == n.sorted p
 
 def retreatRule : PropRule Plan :=
-  { predicate := P.extension, target := "the entry as SPDX 2.3 had it", losses := [.unsupportedProperty],
+  { predicate := P.extension, target := "(the retreated entry)", losses := [.unsupportedProperty],
     apply := fun c site n vs a => do
       if a.written.isEmpty then return a
       let found ← readRetreated c site vs
@@ -232,7 +232,7 @@ structure Licensed where
   concluded : List LicCand := []
   declared : List LicCand := []
 
-/-- A relationship `hasConcludedLicense` or `hasDeclaredLicense` from an element written here.
+/-- A relationship `hasConcludedLicense` or `hasDeclaredLicense` from an element of the output.
 Each `to` is one license, or a loss. -/
 def readLicenseRelationship (c : Ctx) (n : Node) : M (List LicCand) := do
   visit n.subject

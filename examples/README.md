@@ -6,7 +6,7 @@ Each directory holds one conversion by bomsmith, and the conversion of its outpu
 - `output.spdx3.json` is the SPDX 3.0.1 JSON-LD output.
 - `report.json` is the loss report. It lists every field that is not in the output, and every node that the conversion made.
 - `back.spdx.json` is the SPDX 2.3 JSON document that the conversion of `output.spdx3.json` back to SPDX 2.3 gives.
-- `back.report.json` is the report of that conversion back. It lists every part of `output.spdx3.json` that SPDX 2.3 cannot hold, and every value of `back.spdx.json` that is not in `output.spdx3.json`.
+- `back.report.json` is the report of that conversion to SPDX 2.3. It lists every part of `output.spdx3.json` that SPDX 2.3 cannot hold, and every value of `back.spdx.json` that is not in `output.spdx3.json`.
 
 [The conversion rules](../docs/conversion-rules.md) explain each line of an output and each entry of a report.
 

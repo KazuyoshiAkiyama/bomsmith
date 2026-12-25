@@ -65,7 +65,7 @@ def I1 (d : Doc) : Prop :=
   d.name ≠ "" ∧ d.name ≠ "NOASSERTION" ∧ d.documentNamespace ≠ "" ∧
   d.creationInfo.created.isSome ∧ d.creationInfo.creators ≠ []
 
-/-- I2: `documentDescribes` names elements written here or in a listed document. -/
+/-- I2: `documentDescribes` names elements of the output or in a listed document. -/
 def I2 (d : Doc) : Prop := ∀ x ∈ d.documentDescribes, Resolves d x
 
 /-- I3: both ends of every relationship resolve; the related end may be `NONE`

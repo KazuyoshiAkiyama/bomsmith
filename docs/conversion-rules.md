@@ -455,7 +455,7 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 <!-- generated: patterns -->
 | Pattern | Meaning |
 | --- | --- |
-| `spdx2-to-spdx3/no-assertion` | A NONE or NOASSERTION keyword has no SPDX 3 property to sit in, so it is dropped. |
+| `spdx2-to-spdx3/no-assertion` | A NONE or NOASSERTION keyword has no SPDX 3 property to hold it, so it is dropped. |
 | `spdx2-to-spdx3/files-analyzed` | SPDX 3 has no property for filesAnalyzed, so the value false is dropped. |
 | `spdx2-to-spdx3/license-info-from-files` | A member of licenseInfoFromFiles is empty, holds the separator of the list, or names a DocumentRef- that the document does not list with a namespace, so the list would not come back from its annotation and is dropped. |
 | `spdx2-to-spdx3/license-comments` | SPDX 3 has no property for licenseComments, so the text is dropped. |
@@ -464,13 +464,13 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | `spdx2-to-spdx3/notice-text` | SPDX 3 has no property for noticeText, so the text is dropped. |
 | `spdx2-to-spdx3/deprecated-field` | A deprecated SPDX 2.3 field has no SPDX 3 counterpart, so it is dropped. |
 | `spdx2-to-spdx3/relationship-type` | The relationship type is outside the mapping table, or SPDX 3 cannot tell it from another type (PATCH_APPLIED and PATCH_FOR). |
-| `spdx2-to-spdx3/relationship-source` | The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion back adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles. |
-| `spdx2-to-spdx3/spelling` | The conversion back writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back. |
+| `spdx2-to-spdx3/relationship-source` | The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion to SPDX 2.3 adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles. |
+| `spdx2-to-spdx3/spelling` | The conversion to SPDX 2.3 writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back. |
 | `spdx2-to-spdx3/unresolved-reference` | A reference names no element of the document or of a listed external document, so what would point at it is dropped. |
 | `spdx2-to-spdx3/unknown-value` | An enumerated value is outside the mapping table, so it is replaced by other or dropped. |
 | `spdx2-to-spdx3/actor` | An actor string is not Person, Organization or Tool followed by a name, or is not allowed in this field, so it is dropped. |
 | `spdx2-to-spdx3/license-info-joined` | Several license expressions of one file or snippet are joined into one expression with AND. |
-| `spdx2-to-spdx3/snippet-range` | A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion back writes in another way, or a snippet is of a file of another document, so the range or the snippet is dropped or rewritten. |
+| `spdx2-to-spdx3/snippet-range` | A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion to SPDX 2.3 writes in another way, or a snippet is of a file of an external document, so the range or the snippet is dropped or rewritten. |
 | `spdx2-to-spdx3/unmapped-field` | No rule maps this field or its value has an unexpected type, so it is dropped. |
 | `spdx2-to-spdx3/unread-input` | The reader did not read this part of the input, so it is not converted. |
 <!-- /generated -->
@@ -1077,7 +1077,7 @@ Otherwise somebody edited the node or the names of the documents. The rules abov
 | `scope` | relationshipType | `unsupported-property` |
 | `comment` | comment | `unsupported-property` |
 | `completeness` | (none: NONE or NOASSERTION) | `unsupported-property` |
-| `extension` | the entry as SPDX 2.3 had it | `unsupported-property` |
+| `extension` | (the retreated entry) | `unsupported-property` |
 | `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
 <!-- /generated -->
 
@@ -1086,14 +1086,14 @@ Otherwise somebody edited the node or the names of the documents. The rules abov
 <!-- generated: back props CdxPropertiesExtension (of a relationship or an annotation) -->
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |
 | --- | --- | --- |
-| `extension_cdxProperty` | (the original entries) | `unsupported-property` |
+| `extension_cdxProperty` | (the retreated entries) | `unsupported-property` |
 <!-- /generated -->
 
 <!-- generated: back props CdxPropertyEntry -->
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |
 | --- | --- | --- |
 | `extension_cdxPropName` | (the kind of the entry) |  |
-| `extension_cdxPropValue` | (the original entry) |  |
+| `extension_cdxPropValue` | (the retreated entry) |  |
 <!-- /generated -->
 
 #### Relationship types
@@ -1387,7 +1387,7 @@ Then each entry of `revieweds` is an entry of `revieweds`, and each other entry 
 | `annotationType` | annotationType | `unsupported-property` |
 | `statement` | comment |  |
 | `creationInfo` | annotationDate, annotator | `unsupported-property` |
-| `extension` | the entry as SPDX 2.3 had it | `unsupported-property` |
+| `extension` | (the retreated entry) | `unsupported-property` |
 <!-- /generated -->
 
 #### Annotation (license information of a package)
@@ -1468,7 +1468,7 @@ Both lists are sorted by the compact JSON text of their entries, and no entry oc
 | `spdx3-to-spdx2/unsupported-element` | SPDX 2.3 cannot hold this element, or a relationship has such an element at one end, so it is not written. |
 | `spdx3-to-spdx2/unsupported-property` | SPDX 2.3 has no field for this property or for this value, or the field holds one value and the node has more, so the value is not written. |
 | `spdx3-to-spdx2/relationship-type` | SPDX 2.3 has no relationship type for this SPDX 3 type and direction, so the relationship is not written. |
-| `spdx3-to-spdx2/element-id` | The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier made from a hash of the IRI. |
+| `spdx3-to-spdx2/element-id` | The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier generated from a hash of the IRI. |
 | `spdx3-to-spdx2/external-document-checksum` | The input gives no checksum that SPDX 2.3 can write for another document, so the reference is written without the checksum that SPDX 2.3 requires. |
 | `spdx3-to-spdx2/invalid-output` | The conversion removed or replaced a part of its own output that would make the document invalid. This is a defect of the conversion. |
 <!-- /generated -->

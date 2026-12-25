@@ -64,7 +64,7 @@ class RestoreSpdx2(unittest.TestCase):
         for k in ("creationInfo", "externalDocumentRefs", "documentDescribes", "extraTopLevel"):
             self.assertEqual(r.doc[k], d[k])
         self.assertEqual(r.reasons(), {
-            ("SPDXRef-S2", "snippetFromFile"): "The conversion back does not write the element.",
+            ("SPDXRef-S2", "snippetFromFile"): "The conversion to SPDX 2.3 does not write the element.",
             (d["documentNamespace"], "/files/0/artifactOfs"): FALSE_ENTRY,
             (d["documentNamespace"], "/packages/0/packageExtra"): FALSE_ENTRY})
 
@@ -121,7 +121,7 @@ class RestoreSpdx2(unittest.TestCase):
         r = Restored("removed", lossy(), change)
         self.assertEqual({k: v for k, v in r.reasons().items() if k[0] == "SPDXRef-p1"}, {
             ("SPDXRef-p1", "checksums"): CHANGED,
-            ("SPDXRef-p1", "downloadLocation"): "The conversion back does not write the element."})
+            ("SPDXRef-p1", "downloadLocation"): "The conversion to SPDX 2.3 does not write the element."})
 
     def test_a_pointer_into_a_list_does_not_break_the_list(self):
         def change(losses):

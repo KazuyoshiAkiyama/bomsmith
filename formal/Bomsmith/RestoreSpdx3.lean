@@ -116,7 +116,7 @@ def plan (env : Spdx3Env) (changes : List Change) (e : LossFile.Entry) : Except 
   if e.kind == Spdx3To2.synthesizedKind then
     let some l := env.locations.get? e.elementId | throw "The output does not hold the element."
     if severalValues.contains e.field then
-      throw "The field can hold values of the input too, and the entry does not say which value was made up."
+      throw "The field can hold values of the input too, and the entry does not say which value the conversion synthesized."
     if e.field == "documentNamespace" then
       throw "The loss list file does not hold the namespace of the input."
     let now := ((env.written.holder l).bind (getAt (e.field.splitOn "/"))).map (toLean · |>.compress)

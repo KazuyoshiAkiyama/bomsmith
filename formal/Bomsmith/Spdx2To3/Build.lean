@@ -589,7 +589,7 @@ def snippetRanges (c : Ctx) (loc : Loc) (owner : String) (ranges : List Range) :
       (if wroteLine then backForm lines fun n => { reference := file, lineNumber := some n } else [])
     let declared := note.losses ++ byteEmit.losses ++ lineEmit.losses ++ missing.losses
     let reshaped := if declared.isEmpty && back != [r]
-      then LossKind.snippetRange.emit loc "the conversion back writes the range in another form" else {}
+      then LossKind.snippetRange.emit loc "the conversion to SPDX 2.3 writes the range in another form" else {}
     (seenByte', seenLine', acc ++ note ++ byteEmit ++ lineEmit ++ missing ++ reshaped)
   (ranges.foldl step (none, none, {})).2.2
 

@@ -189,7 +189,7 @@ def roundtripFuzz (n seed : Nat) (opts : FuzzOptions) : IO UInt32 := do
   let unreached := if n < minDocumentsForCoverage then [] else Fuzz.coverageCaseNames.filter (coverage.getD · 0 == 0)
   for c in unreached do IO.eprintln s!"no document holds the case {c}"
   if 2 * withBackLoss ≥ n then
-    IO.eprintln s!"the conversion back declared a loss on {withBackLoss} of {n} documents, which is half or more"
+    IO.eprintln s!"the conversion to SPDX 2.3 declared a loss on {withBackLoss} of {n} documents, which is half or more"
   return if undeclared == 0 && !tooManySkipped && 2 * withBackLoss < n && unreached.isEmpty then 0 else 1
 
 structure Failures where

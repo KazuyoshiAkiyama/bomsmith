@@ -183,7 +183,7 @@ def restoreRelationship (env : Spdx2Env) (e : LossFile.Entry) (original : JV) (p
       throw "The output does not hold an end of the relationship."
     return p.modify (.document "relationships") (setField "relationships" (some (.arr (rels ++ [original]))))
   let isNode (x : JV) := env.nodeOfRelationshipText.get? (Spdx3To2.Roundtrip.jvText x) == some e.elementId
-  unless rels.any isNode do throw "The conversion back does not write the relationship."
+  unless rels.any isNode do throw "The conversion to SPDX 2.3 does not write the relationship."
   return p.modify (.document "relationships")
     (setField "relationships" (some (.arr (rels.filter (!isNode ·) ++ [original]))))
 
@@ -203,7 +203,7 @@ def restoreField (env : Spdx2Env) (p : Parts) (e : LossFile.Entry) : Except Stri
       pure (Loc.document "", pointerPath e.field)
     else match env.elements.get? e.elementId with
       | some l => pure (l, e.field.splitOn "/")
-      | none => throw "The conversion back does not write the element."
+      | none => throw "The conversion to SPDX 2.3 does not write the element."
   unless ((p.holder loc).bind (getAt path.dropLast)).any fun | .obj _ => true | _ => false do
     throw "The location is in a list, and the loss list file does not say in which element of the output."
   let held := !env.placeholders.contains (e.elementId, e.field) && ((p.holder loc).bind (getAt path)).isSome &&

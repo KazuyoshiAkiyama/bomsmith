@@ -83,7 +83,7 @@ def untyped (c : Ctx) (x : Term) : Bool :=
   | some n => n.types.isEmpty
   | none => true
 
-/-- D8: the SPDX 2 identifier of an element written here. -/
+/-- D8: the SPDX 2 identifier of an element of the output. -/
 def localId (c : Ctx) : Term → String
   | .iri s =>
     if s.startsWith c.ns then
@@ -116,7 +116,7 @@ def ref? (c : Ctx) (x : Term) : Option Ref :=
   else if c.untyped x then (keyword? x).orElse fun _ => c.extRef? x
   else none
 
-/-- D7: the elements written here. -/
+/-- D7: the elements of the output. -/
 def elements (c : Ctx) : List Element :=
   c.m.nodes.filterMap fun n =>
     (writable? n).map fun k => { id := c.localId n.subject, kind := k, source := n.subject }

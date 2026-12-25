@@ -17,7 +17,7 @@
         "field": "filesAnalyzed"
       },
       "value": "false",
-      "reason": "The package has no verification code and contains no file written here."
+      "reason": "The package has no verification code and contains no file that the output holds."
     },
     {
       "location": {
@@ -26,7 +26,7 @@
         "field": "filesAnalyzed"
       },
       "value": "false",
-      "reason": "The package has no verification code and contains no file written here."
+      "reason": "The package has no verification code and contains no file that the output holds."
     },
     {
       "location": {

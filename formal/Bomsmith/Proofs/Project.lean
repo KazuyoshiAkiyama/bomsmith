@@ -4,7 +4,7 @@ import Bomsmith.Spdx2.Project
 The theorems about the document-level projection to SPDX 2.3
 (`docs/mapping/spdx2-spdx3.md` §10.2).
 
-- I2 `DescribesClosed`: `documentDescribes` names only elements written here
+- I2 `DescribesClosed`: `documentDescribes` names only elements of the output
   or elements of a listed external document.
 - I3 `RefsClosed`: both ends of every relationship resolve (the related end
   may also be NONE or NOASSERTION).

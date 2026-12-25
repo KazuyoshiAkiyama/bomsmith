@@ -21,10 +21,10 @@ def parseRetreated (s : String) : R JV := Lean.Json.parse s >>= ofLean
 
 def propertyEntryRules : List (PropRule (String × String)) :=
   [textRule P.cdxPropName "(the kind of the entry)" fun a v => (v, a.2),
-   textRule P.cdxPropValue "(the original entry)" fun a v => (a.1, v)]
+   textRule P.cdxPropValue "(the retreated entry)" fun a v => (a.1, v)]
 
 def extensionRules : List (PropRule (List Retreated)) :=
-  [{ predicate := P.cdxProperty, target := "(the original entries)", losses := [.unsupportedProperty],
+  [{ predicate := P.cdxProperty, target := "(the retreated entries)", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do
        let mut a := a
        for v in vs do

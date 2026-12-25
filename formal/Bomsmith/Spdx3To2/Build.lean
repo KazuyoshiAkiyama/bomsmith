@@ -129,7 +129,7 @@ def describesOf (c : Ctx) (rels : List Relationship) : M (List String) := do
         | some _ => c.ids.get? n.subject
       let members := sortedStrings (everything.filter (!contained.contains ·))
       let reason := if c.roots.isEmpty then "The document names no root element"
-        else "No root element of the document is written here"
+        else "The output holds no root element of the document"
       for m in members do
         synthesize (.document "documentDescribes") m
           (reason ++ ", so it describes each element no other contains.")
@@ -144,7 +144,7 @@ def describesOf (c : Ctx) (rels : List Relationship) : M (List String) := do
 
 def relationshipSorted (l : List Relationship) : List Relationship := sortedOn relKey l
 
-/-- The packages that contain a file written here. -/
+/-- The packages that contain a file of the output. -/
 def containers (c : Ctx) (rels : List Relationship) : Std.HashSet String :=
   let files : Std.HashSet String := c.nodes.foldl (init := {}) fun s n =>
     if c.written.get? n.subject == some .file then
@@ -259,8 +259,8 @@ def externalRefsOf (c : Ctx) : M (List ExternalDocumentRef) := do
       if e.hashed then
         synthesize (.document "externalDocumentRefs") name
           (if e.prefixes.isEmpty then
-            "No namespaceMap prefix of this namespace starts with DocumentRef-, so the name is made from a hash."
-          else "Another namespace keeps each namespaceMap prefix of this namespace, so the name is made from a hash.")
+            "No namespaceMap prefix of this namespace starts with DocumentRef-, so the name is generated from a hash."
+          else "Another namespace keeps each namespaceMap prefix of this namespace, so the name is generated from a hash.")
       if e.checksum.isNone then
         addLoss .externalDocumentChecksum c.docSubject (name ++ " " ++ spdxDocument)
   return sortOn (·.externalDocumentId) refs

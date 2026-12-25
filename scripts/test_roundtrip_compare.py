@@ -1683,7 +1683,7 @@ class SpellingLoss(unittest.TestCase):
 class RewrittenLoss(unittest.TestCase):
     f, s = "SPDXRef-f1", "SPDXRef-s1"
     sha1 = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
-    reshaped = "the conversion back writes the range in another form"
+    reshaped = "the conversion to SPDX 2.3 writes the range in another form"
 
     def document(self, ranges=None, licenses=None, snippet_file=None, **fields):
         d = doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"],

@@ -4,7 +4,7 @@ import Bomsmith.Spdx2To3.Build
 
 /-!
 Annotations (`docs/conversion-rules.md` section 11, "Annotations"): an `Annotation` of the document, the root
-Sbom, or an element written here is an entry of the `annotations` of that owner.
+Sbom, or an element of the output is an entry of the `annotations` of that owner.
 -/
 
 namespace Bomsmith.Spdx3To2
@@ -38,7 +38,7 @@ def annRules : List (PropRule AnnAcc) :=
    textRule P.statement "comment" fun a v => { a with statement := some v },
    { predicate := P.creationInfo, target := "annotationDate, annotator", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do return { a with ci := some (← readCreation c site .annotation vs) } },
-   { predicate := P.extension, target := "the entry as SPDX 2.3 had it", losses := [.unsupportedProperty],
+   { predicate := P.extension, target := "(the retreated entry)", losses := [.unsupportedProperty],
      apply := fun c site _ vs a => do return { a with kept := a.kept ++ (← readRetreated c site vs) } }]
 
 inductive RetreatedEntry where

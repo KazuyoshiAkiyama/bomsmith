@@ -27,7 +27,7 @@ def LossKind.meaning : LossKind → String
   | .unsupportedElement => "SPDX 2.3 cannot hold this element, or a relationship has such an element at one end, so it is not written."
   | .unsupportedProperty => "SPDX 2.3 has no field for this property or for this value, or the field holds one value and the node has more, so the value is not written."
   | .relationshipType => "SPDX 2.3 has no relationship type for this SPDX 3 type and direction, so the relationship is not written."
-  | .elementId => "The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier made from a hash of the IRI."
+  | .elementId => "The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier generated from a hash of the IRI."
   | .externalDocumentChecksum => "The input gives no checksum that SPDX 2.3 can write for another document, so the reference is written without the checksum that SPDX 2.3 requires."
   | .invalidOutput => "The conversion removed or replaced a part of its own output that would make the document invalid. This is a defect of the conversion."
 

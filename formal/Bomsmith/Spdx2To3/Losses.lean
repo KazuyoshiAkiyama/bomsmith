@@ -46,7 +46,7 @@ def LossKind.name : LossKind → String
   | .unreadInput => "unread-input"
 
 def LossKind.meaning : LossKind → String
-  | .noAssertion => "A NONE or NOASSERTION keyword has no SPDX 3 property to sit in, so it is dropped."
+  | .noAssertion => "A NONE or NOASSERTION keyword has no SPDX 3 property to hold it, so it is dropped."
   | .filesAnalyzed => "SPDX 3 has no property for filesAnalyzed, so the value false is dropped."
   | .licenseInfoFromFiles => "A member of licenseInfoFromFiles is empty, holds the separator of the list, or names a DocumentRef- that the document does not list with a namespace, so the list would not come back from its annotation and is dropped."
   | .licenseComments => "SPDX 3 has no property for licenseComments, so the text is dropped."
@@ -55,13 +55,13 @@ def LossKind.meaning : LossKind → String
   | .noticeText => "SPDX 3 has no property for noticeText, so the text is dropped."
   | .deprecatedField => "A deprecated SPDX 2.3 field has no SPDX 3 counterpart, so it is dropped."
   | .relationshipType => "The relationship type is outside the mapping table, or SPDX 3 cannot tell it from another type (PATCH_APPLIED and PATCH_FOR)."
-  | .relationshipSource => "The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion back adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles."
-  | .spelling => "The conversion back writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back."
+  | .relationshipSource => "The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion to SPDX 2.3 adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles."
+  | .spelling => "The conversion to SPDX 2.3 writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back."
   | .unresolvedReference => "A reference names no element of the document or of a listed external document, so what would point at it is dropped."
   | .unknownValue => "An enumerated value is outside the mapping table, so it is replaced by other or dropped."
   | .actor => "An actor string is not Person, Organization or Tool followed by a name, or is not allowed in this field, so it is dropped."
   | .licenseInfoJoined => "Several license expressions of one file or snippet are joined into one expression with AND."
-  | .snippetRange => "A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion back writes in another way, or a snippet is of a file of another document, so the range or the snippet is dropped or rewritten."
+  | .snippetRange => "A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion to SPDX 2.3 writes in another way, or a snippet is of a file of an external document, so the range or the snippet is dropped or rewritten."
   | .unmappedField => "No rule maps this field or its value has an unexpected type, so it is dropped."
   | .unreadInput => "The reader did not read this part of the input, so it is not converted."
 

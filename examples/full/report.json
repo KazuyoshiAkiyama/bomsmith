@@ -52,7 +52,7 @@
         "id": "SPDXRef-Snip",
         "field": "ranges"
       },
-      "detail": "the conversion back writes the range in another form"
+      "detail": "the conversion to SPDX 2.3 writes the range in another form"
     },
     {
       "pattern": "spdx2-to-spdx3/license-info-joined",

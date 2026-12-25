@@ -53,7 +53,7 @@ def finishPackage (c : Ctx) (n : Node) (p : Package) (lic : Licensed)
     else none
   if filesAnalyzed.isSome then
     synthesize (.package p.spdxId "filesAnalyzed") "false"
-      "The package has no verification code and contains no file written here."
+      "The package has no verification code and contains no file that the output holds."
   return { p with licenseConcluded := concluded, licenseDeclared := declared, filesAnalyzed,
                   licenseInfoFromFiles := licenseInfo,
                   annotations := sortedAnnotations (annots.getD n.subject {}).annotations }
