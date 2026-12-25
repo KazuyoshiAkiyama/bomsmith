@@ -44,6 +44,8 @@ structure Ctx where
   docIri : String
   sbomIri : String
   keptNodes : Thunk (Std.HashSet String)
+  actorDigits : Thunk (List (String × String × String × String))
+  inputIds : Thunk (List String)
 
 def base (ns : String) : String := if ns.endsWith "#" || ns.endsWith "/" then ns else ns ++ "#"
 
@@ -234,31 +236,43 @@ def inputIds (d : Doc) : List String :=
 def actorBase (kind name email : String) : String :=
   "SPDXRef-Actor-" ++ kind ++ "-" ++ hash8 [name, email]
 
-def actorRivals (d : Doc) (kind name email : String) : List (String × String) :=
-  ((name, email) :: (actorKeys d).filterMap fun (k, n, e) =>
-    if k == kind && hash8 [n, e] == hash8 [name, email] then some (n, e) else none).eraseDups
+def actorDigits (d : Doc) : List (String × String × String × String) :=
+  (actorKeys d).map fun (k, n, e) => (k, hash8 [n, e], n, e)
+
+def rivalsIn (actors : List (String × String × String × String)) (kind name email : String) :
+    List (String × String) :=
+  let digits := hash8 [name, email]
+  ((name, email) :: actors.filterMap fun (k, h, n, e) =>
+    if k == kind && h == digits then some (n, e) else none).eraseDups
+
+def actorRivals (d : Doc) : (kind name email : String) → List (String × String) :=
+  rivalsIn (actorDigits d)
 
 def actorOrder (a b : String × String) : Bool := decide (a.1 < b.1 ∨ (a.1 = b.1 ∧ a.2 ≤ b.2))
 
 def suffixed (base : String) (n : Nat) (taken : List String) : List String :=
   ((List.range n).map fun j => base ++ "-" ++ toString (j + 1)).filter (!taken.contains ·)
 
-/-- G2: `SPDXRef-Actor-<kind>-<8 hex>`. When another actor of the kind has
-the same digits, or an identifier of the input is that name, the actors of
-the name take `-1`, `-2`, … in the order of (name, email), and skip each
-identifier of the input. -/
-def actorId (d : Doc) (kind name email : String) : String :=
+/-- `actorId` on the lists of the document, so that a conversion computes them once. -/
+def actorIdIn (actors : List (String × String × String × String)) (taken : List String)
+    (kind name email : String) : String :=
   let base := actorBase kind name email
-  let rivals := actorRivals d kind name email
-  let taken := inputIds d
+  let rivals := rivalsIn actors kind name email
   if rivals.length == 1 && !taken.contains base then base
   else
     (suffixed base (rivals.length + taken.length) taken).getD
       ((rivals.mergeSort actorOrder).idxOf (name, email)) base
 
+/-- G2: `SPDXRef-Actor-<kind>-<8 hex>`. When another actor of the kind has
+the same digits, or an identifier of the input is that name, the actors of
+the name take `-1`, `-2`, … in the order of (name, email), and skip each
+identifier of the input. -/
+def actorId (d : Doc) (kind name email : String) : String :=
+  actorIdIn (actorDigits d) (inputIds d) kind name email
+
 def actor (c : Ctx) (kind : String) (cls : String) (name : String) (email : Option String) :
     String × List Triple :=
-  let a := c.iri (actorId c.doc kind name (email.getD ""))
+  let a := c.iri (actorIdIn c.actorDigits.get c.inputIds.get kind name (email.getD ""))
   let s : Term := .iri a
   let ext : List Triple := match email with
     | some m =>

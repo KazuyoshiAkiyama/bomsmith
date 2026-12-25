@@ -12,6 +12,8 @@ structure Result where
   doc : Doc
   losses : List Spdx2.Loss
   synthesized : List Synthesized
+  /-- The input after `relabelBlanks`. The subjects of `losses` use its blank node labels. -/
+  nodes : Nodes := { nodes := [] }
 
 def Repair.loss (subject : Term) : Repair → Option Spdx2.Loss
   | .dropped loc detail =>
@@ -103,7 +105,8 @@ def convert (m : Nodes) : Result :=
   let rs := repairs b.doc doc
   { doc,
     losses := b.losses ++ rs.filterMap (Repair.loss b.docSubject),
-    synthesized := b.synthesized ++ rs.filterMap Repair.synthesized }
+    synthesized := b.synthesized ++ rs.filterMap Repair.synthesized,
+    nodes := m }
 
 def convertGraph (g : Rdf.Graph) : Option Result :=
   (Rdf.decode (Rdf.canon g)).map convert

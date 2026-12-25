@@ -66,9 +66,8 @@ def names (id : String) (v : Bomsmith.Json.JV) : Bool :=
     | some (.str s) => s == id
     | _ => false
 
-def writtenField (d : Spdx2.Json.Doc) (id key : String) : Option Bomsmith.Json.JV :=
-  let j := d.write
-  let owner := if id == d.spdxId then some j else
+def writtenField (j : Bomsmith.Json.JV) (docId id key : String) : Option Bomsmith.Json.JV :=
+  let owner := if id == docId then some j else
     ["packages", "files", "snippets", "hasExtractedLicensingInfos"].findSome? fun arr =>
       match member? j arr with
       | some (.arr xs) => xs.find? (names id)
@@ -79,9 +78,9 @@ def synthesizedKind : String := "synthesized"
 def synthesizedMeaning : String :=
   "SPDX 2.3 requires a field that the input does not give, so the conversion writes a value."
 
-def Result.lossEntries (r : Result) (m : Nodes) (inputTriples : List Triple)
+def Result.lossEntries (r : Result) (inputTriples : List Triple)
     (renderOriginal : List Triple → String) : List LossFile.Entry :=
-  let c := Ctx.ofNodes m
+  let c := Ctx.ofNodes r.nodes
   let fuel := inputTriples.length + 1
   let ownTriples (t : Term) (only : Option String) : List Triple :=
     let ts := ((c.byKey.get? t).map fun nd =>
@@ -110,10 +109,11 @@ def Result.lossEntries (r : Result) (m : Nodes) (inputTriples : List Triple)
        restorable := original.isSome,
        detail := (k.map (·.meaning)).getD "" ++
          (if l.detail.isEmpty then "" else " Detail: " ++ l.detail ++ ".") } : LossFile.Entry)
+  let doc := r.doc.write
   let defaulted := r.synthesized.map fun s =>
     let (_, id, key) := Stage1.locParts s.loc
     let id := if id.isEmpty then r.doc.spdxId else id
-    let written := (writtenField r.doc id key).map (Bomsmith.Json.toLean · |>.compress)
+    let written := (writtenField doc r.doc.spdxId id key).map (Bomsmith.Json.toLean · |>.compress)
     ({ kind := synthesizedKind, action := .defaulted, elementId := id,
        field := key, originalJson := some "null", convertedJson := written <|> some (Json.str s.value).compress,
        restorable := true, detail := synthesizedMeaning ++ " " ++ s.reason } : LossFile.Entry)

@@ -55,12 +55,13 @@ theorem actorOrder_antisymm (a b : String × String) :
   · exact Prod.ext e (Std.le_antisymm h h')
 
 theorem self_mem_actorRivals (d : Doc) (k n e : String) : (n, e) ∈ actorRivals d k n e := by
-  simp [actorRivals, List.mem_eraseDups]
+  simp [actorRivals, rivalsIn, List.mem_eraseDups]
 
 theorem mem_actorRivals_iff (d : Doc) {k n e : String} (h : (k, n, e) ∈ actorKeys d)
     (x : String × String) : x ∈ actorRivals d k n e ↔
       ∃ y ∈ actorKeys d, y.1 = k ∧ hash8 [y.2.1, y.2.2] = hash8 [n, e] ∧ x = (y.2.1, y.2.2) := by
-  simp only [actorRivals, List.mem_eraseDups, List.mem_cons, List.mem_filterMap]
+  simp only [actorRivals, rivalsIn, actorDigits, List.filterMap_map, Function.comp_def,
+    List.mem_eraseDups, List.mem_cons, List.mem_filterMap]
   constructor
   · rintro (rfl | ⟨⟨k', n', e'⟩, hy, hs⟩)
     · exact ⟨(k, n, e), h, rfl, rfl, rfl⟩
@@ -146,7 +147,11 @@ theorem actorId_cases (d : Doc) (k n e : String) :
       ((actorRivals d k n e).length + (inputIds d).length) (inputIds d)
     simp only [actorIndex, actorFree]
     omega
-  dsimp only [actorId]
+  have unfolded : actorId d k n e =
+      if (actorRivals d k n e).length == 1 && !(inputIds d).contains (actorBase k n e) then
+        actorBase k n e
+      else (actorFree d k n e).getD (actorIndex d k n e) (actorBase k n e) := rfl
+  rw [unfolded]
   split
   · rename_i hc
     simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hc

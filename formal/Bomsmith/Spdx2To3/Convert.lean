@@ -63,7 +63,9 @@ def Ctx.findKeptNodes (c : Ctx) : Std.HashSet String :=
 def Ctx.ofDoc (d : Doc) : Ctx :=
   let nsBase := base d.documentNamespace
   let c : Ctx := { doc := d, nsBase, docIri := nsBase ++ d.spdxId, sbomIri := nsBase ++ "sbom",
-                   keptNodes := Thunk.pure ∅ }
+                   keptNodes := Thunk.pure ∅,
+                   actorDigits := Thunk.mk fun _ => Spdx2To3.actorDigits d,
+                   inputIds := Thunk.mk fun _ => Spdx2To3.inputIds d }
   { c with keptNodes := Thunk.mk fun _ => c.findKeptNodes }
 
 def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=

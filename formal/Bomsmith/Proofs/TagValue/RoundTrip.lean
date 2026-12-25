@@ -62,14 +62,14 @@ theorem tags_ranges (rs : List Range) : Tags (rs.filterMap rangeLine) := by
 
 local macro "tags" : tactic =>
   `(tactic| repeat' first
+    | (show tagOk _ = true; decide)
     | apply Tags.app
     | apply Tags.cons
     | apply Tags.opt
     | apply Tags.many
     | (apply Tags.flatMap; intro _)
     | exact Tags.nil
-    | exact tags_ranges _
-    | (show tagOk _ = true; decide))
+    | exact tags_ranges _)
 
 theorem tags_annotationLines (t : String) (anns : List Annotation) :
     Tags (annotationLines t anns) := by
