@@ -318,18 +318,26 @@ def nodeAllowed (d : Doc) (a : List Loss23) (unsupported : List String) (node : 
         [r.spdxElementId, r.relatedSpdxElement].any fun s => (endIri c s).any unsupported.contains
       | l => holdsAt a l || (elementId? l).any unsupportedAt
 
-/-- `docs/p1/e4-contract.md` section 21. -/
-def externalIdAllowed (d : Doc) (unsupported : List String) (l : Spdx2.Loss) : Bool :=
+partial def stringsOf : JV → List String
+  | .str s => [s]
+  | .arr xs => xs.flatMap stringsOf
+  | .obj kvs => kvs.flatMap (stringsOf ·.2)
+  | _ => []
+
+/-- The IRIs that the strings of a document name, also inside a license expression. -/
+def namedIris (d : Doc) : Std.HashSet String :=
   let c := Spdx2To3.Ctx.ofDoc d
-  let named (ends : List String) := ends.any fun s =>
-    (endIri c s).any fun i => l.detail == "import/externalSpdxId " ++ i
-  let lost (ends : List String) := ends.any fun s => (endIri c s).any unsupported.contains
-  let relationships := d.relationships.map fun r => [r.spdxElementId, r.relatedSpdxElement]
-  let others := d.documentDescribes.map ([d.spdxId, ·]) ++
-    d.packages.flatMap (fun p => p.hasFiles.map ([p.spdxId, ·])) ++
-    d.snippets.map fun s => [s.spdxId, s.snippetFromFile]
+  .ofList <| (Stage1.items d).flatMap fun i => (stringsOf i.value).flatMap fun s =>
+    (s.split fun ch => ch == ' ' || ch == '(' || ch == ')').toList.filterMap fun w => endIri c w.toString
+
+/-- `docs/p1/e4-contract.md` section 21. -/
+def externalIdAllowed (d : Doc) (unsupported : List String) (inResult : Std.HashSet String) (l : Spdx2.Loss) : Bool :=
+  let c := Spdx2To3.Ctx.ofDoc d
   l.pattern == LossKind.unsupportedProperty.pattern && l.subject.key == c.docIri &&
-  relationships.any (fun r => named r && lost r) && (relationships ++ others).all fun r => !named r || lost r
+  d.relationships.any fun r =>
+    let ends := [r.spdxElementId, r.relatedSpdxElement].filterMap (endIri c)
+    ends.any unsupported.contains &&
+      ends.any fun i => l.detail == "import/externalSpdxId " ++ i && !inResult.contains i
 
 def nodeKind (d : Doc) (node : String) : String :=
   match (elementIris d).lookup node with
@@ -474,8 +482,9 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     !(match x.loc with
       | .relationship r => holdsAtEnds a r
       | _ => false)
+  let inResult := namedIris e
   let lossesToSpdx2 := b.losses.filter fun l =>
-    mode == .strict || !(nodeAllowed d a unsupported l.subject.key || externalIdAllowed d unsupported l)
+    mode == .strict || !(nodeAllowed d a unsupported l.subject.key || externalIdAllowed d unsupported inResult l)
   let undeclared : List Undeclared :=
     inputOnly.map (fun x => Undeclared.mk .inputOnly (.loc x.loc) s!"not in the result: {jvText x.value}"
       (locKind x.loc) (locField x.loc)) ++

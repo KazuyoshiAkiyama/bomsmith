@@ -726,14 +726,25 @@ class LossesOfTheSecondConversion(Same):
         used = "DocumentRef-o:SPDXRef-x"
         for name, parts in (("documentDescribes", {"documentDescribes": [used]}),
                             ("hasFiles", {"packages": [pkg(hasFiles=[used])]}),
+                            ("license", {"packages": [pkg(licenseConcluded=f"(MIT OR {used})")]}),
                             ("snippet", {"snippets": [{"SPDXID": "SPDXRef-s", "snippetFromFile": used, "ranges": []}]})):
             with self.subTest(name):
                 both = dict(d, **parts)
-                if name == "hasFiles":
+                if "packages" in parts:
                     both["packages"] = parts["packages"] + d["packages"][1:]
                 r = compare(both, dict(e, **parts), a=a, b=report_b([lost, imported(other + "#SPDXRef-x")]))
                 self.assertIn("import/externalSpdxId", "\n".join(r.lines))
-        kept = rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-o:SPDXRef-x")
+        at_package = dict(imported(other + "#SPDXRef-x"), location=node("SPDXRef-p1"))
+        self.assertEqual(compare(d, e, a=a, b=report_b([lost, at_package])).code, 1)
+        weird = rel("SPDXRef-p1", "WEIRD", used)
+        weird_only = dict(e, relationships=[weird])
+        weird_a = report_a(loss_a(where("relationship", **weird)))
+        self.assertEqualDocs(weird_only, e, a=weird_a, b=report_b())
+        self.assertEqual(compare(weird_only, e, a=weird_a, b=report_b([imported(other + "#SPDXRef-x")])).code, 1)
+        self.assertEqualDocs(dict(d, relationships=d["relationships"] + [weird]), e,
+                             a=report_a(loss_a(field("package", "SPDXRef-p2", "name")), loss_a(where("relationship", **weird))),
+                             b=report_b([lost, imported(other + "#SPDXRef-x")]))
+        kept = rel("SPDXRef-p1", "DEPENDS_ON", used)
         d["relationships"].append(kept)
         e["relationships"] = [kept]
         self.assertEqualDocs(d, e, a=a, b=report_b([lost]))
