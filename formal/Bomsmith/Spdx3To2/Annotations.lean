@@ -77,15 +77,6 @@ structure AnnRead where
 def Ctx.annotationOwner (c : Ctx) (t : Term) : Option Term :=
   if c.isDocument t then some c.docSubject else if c.written.contains t then some t else none
 
-def Ctx.ownerLoc (c : Ctx) (owner : Term) (key : String) : Loc :=
-  if owner == c.docSubject then .document key
-  else
-    let id := (c.ids.get? owner).getD ""
-    match c.written.get? owner with
-    | some .file => .file id key
-    | some .snippet => .snippet id key
-    | _ => .package id key
-
 def licenseInfoRules : List (PropRule Unit) :=
   [consumed P.subject "(the package)", consumed P.annotationType "(none: other)",
    consumed P.statement "licenseInfoFromFiles", creationRule]
@@ -132,20 +123,18 @@ def readAnnotation (c : Ctx) (n : Node) : M AnnRead := do
     (if !ci.creators.isEmpty then []
      else if ci.unwritable.isEmpty then ["no createdBy"]
      else sortedStrings ci.unwritable) ++
-    (if acc.type.isNone then ["no annotationType"] else [])
-  match owner?, ci.created, acc.type, sortOn (·.string) ci.creators with
-  | some owner, some created, some type, first :: _ =>
+    (if acc.type.isNone then ["no annotationType"] else []) ++
+    (if acc.statement.isNone then ["no statement"] else [])
+  match owner?, ci.created, acc.type, acc.statement, sortOn (·.string) ci.creators with
+  | some owner, some created, some type, some comment, first :: _ =>
     for creator in ci.creators do
       if creator.string == first.string then readAgent c creator.agent
       else lose .unsupportedProperty n.subject (c.detail creator.predicate creator.agent) (some P.creationInfo)
-    if acc.statement.isNone then
-      synthesize (c.ownerLoc owner "annotations") ""
-        "SPDX 2.3 requires the comment of an annotation, and the annotation has no statement."
     for x in acc.kept do propLoss c x.site P.cdxProperty x.node
     return { owner := some owner,
              annotations := [{ annotationDate := created, annotationType := type, annotator := first.string,
-                               comment := acc.statement.getD "" }] }
-  | _, _, _, _ =>
+                               comment }] }
+  | _, _, _, _, _ =>
     set st0
     visitWhole c n.subject
     for d in missing do loseNode n.subject d

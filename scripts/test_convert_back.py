@@ -257,6 +257,20 @@ class AnnotationCreators(Case):
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(self.annotation_losses(o), [("unsupported-element", "no createdBy")])
 
+    def test_no_statement(self):
+        whole = self.annotated(createdBy=[NS + "SPDXRef-acme"])
+        note = next(n for n in whole["@graph"] if n["type"] == "Annotation")
+        for name, statement, written in [("none", None, []), ("empty", "", [""])]:
+            note.pop("statement", None)
+            if statement is not None:
+                note["statement"] = statement
+            with self.subTest(name):
+                o = convert("ann-statement-" + name, whole)
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual([a["comment"] for a in o.doc()["packages"][0].get("annotations", [])], written)
+                self.assertEqual(self.annotation_losses(o),
+                                 [] if written else [("unsupported-element", "no statement")])
+
     def test_one_creator_written(self):
         o = convert("ann-one", self.annotated(createdBy=[NS + "SPDXRef-acme", NS + "SPDXRef-AG"]))
         self.assertEqual(o.code, 0, o.stderr)

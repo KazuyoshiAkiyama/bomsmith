@@ -1318,7 +1318,7 @@ Each relationship that names an element with a made local part has the loss `ele
 An `Annotation` whose `subject` is the document node, its root Sbom, or an element written here is one entry of the `annotations` of that owner.
 
 - `annotationType` is `REVIEW` for `review` and `OTHER` for `other`.
-- `comment` is the `statement`. Without a `statement`, `comment` is the empty string, and the report lists `annotations` of the owner in `synthesized` (row G29 of `docs/ambiguities.md`).
+- `comment` is the `statement`.
 - `annotationDate` is the `created` of the `CreationInfo` of the annotation. Of two `CreationInfo` nodes, the annotation reads the first in text order, as the document does.
 - `annotator` is the first string in text order among the agents in `createdBy` and `createdUsing` of that `CreationInfo`. Each other agent is `unsupported-property` at the annotation, with the detail `createdBy <IRI>` or `createdUsing <IRI>`.
 
@@ -1328,6 +1328,7 @@ An annotation that SPDX 2.3 cannot hold is not written. The loss is `unsupported
 - `no created`.
 - `no createdBy` when the `CreationInfo` names no agent. When it names agents and none has a string, one detail `createdBy <IRI>` or `createdUsing <IRI>` for each agent.
 - `no annotationType` when the type is absent, or is not `review` or `other`.
+- `no statement`, because SPDX 2.3 requires the `comment` (row G29 of `docs/ambiguities.md`).
 
 #### License information of a package
 
