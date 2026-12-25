@@ -188,7 +188,7 @@
               }
             },
             "then": {
-              "description": "A member of licenseInfoFromFiles is empty, holds the separator of the list, or names a DocumentRef- that the document does not list, so the list would not come back from its annotation and is dropped.",
+              "description": "A member of licenseInfoFromFiles is empty, holds the separator of the list, or names a DocumentRef- that the document does not list with a namespace, so the list would not come back from its annotation and is dropped.",
               "properties": {
                 "action": {
                   "enum": [

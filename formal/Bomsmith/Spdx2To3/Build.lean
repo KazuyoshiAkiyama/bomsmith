@@ -1,4 +1,5 @@
 import Std.Data.HashSet
+import Bomsmith.Spdx2.Project
 import Bomsmith.Spdx2To3.Types
 import Bomsmith.Spdx2To3.Losses
 import Bomsmith.Spdx2To3.Terms
@@ -453,8 +454,12 @@ def readLicenseInfo (docRefs : List String) (statement : String) : Option (List 
     !members.contains "" && members.all fun e => (operands e).all fun o =>
       !"DocumentRef-".isPrefixOf o || docRefs.any fun name => (name ++ ":").isPrefixOf o
 
+/-- The names that the conversion back can give a namespace. Entries with one name share a node, so
+one entry with no namespace takes the name away. -/
 def Ctx.docRefNames (c : Ctx) : List String :=
-  (c.doc.externalDocumentRefs.filter (·.spdxDocument != "")).map (·.externalDocumentId)
+  let (named, unnamed) := c.doc.externalDocumentRefs.partition fun e =>
+    Spdx2.trimEnd e.spdxDocument (· == '#') != ""
+  (named.map (·.externalDocumentId)).filter fun name => !unnamed.any (·.externalDocumentId == name)
 
 /-- The annotation has the creation information of the document, which an annotation of the
 input never has, so the conversion back tells the two apart. -/

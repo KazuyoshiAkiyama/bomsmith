@@ -1856,6 +1856,19 @@ class LicenseInfoFromFiles(unittest.TestCase):
                 d = doc(packages=[pkg(licenseInfoFromFiles=members)], externalDocumentRefs=[ref])
                 self.assertEqual(compare_r8(d, name).summary, "undeclared=0")
 
+    def test_a_name_whose_document_has_no_namespace_is_not_listed(self):
+        def ref(namespace):
+            return {"externalDocumentId": "DocumentRef-a", "spdxDocument": namespace,
+                    "checksum": {"algorithm": "SHA1", "checksumValue": "a" * 40}}
+        for i, namespaces in enumerate([["#"], ["##"], ["https://a.example/do", "#"]]):
+            with self.subTest(namespaces):
+                name, members = f"license-info-namespace-{i}", ["DocumentRef-a:LicenseRef-1"]
+                refs = [ref(n) for n in namespaces]
+                statements, lost, _ = self.convert(name, {"licenseInfoFromFiles": members}, externalDocumentRefs=refs)
+                self.assertEqual((statements, lost), ([], members))
+                d = doc(packages=[pkg(licenseInfoFromFiles=members)], externalDocumentRefs=refs)
+                self.assertEqual(compare_r8(d, name).summary, "undeclared=0")
+
     def test_a_reference_to_a_listed_document_comes_back(self):
         ref = {"externalDocumentId": "DocumentRef-a", "spdxDocument": "https://a.example/doc",
                "checksum": {"algorithm": "SHA1", "checksumValue": "a" * 40}}
