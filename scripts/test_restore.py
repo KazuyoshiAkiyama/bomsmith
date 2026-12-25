@@ -141,11 +141,26 @@ class RestoreSpdx2(unittest.TestCase):
         self.assertEqual((r.code, len(lines)), (0, 7))
 
     def test_a_file_that_is_no_loss_list_is_refused(self):
-        for name, change in [("version", lambda l: l.update(version=1)), ("losses", lambda l: l.pop("losses")),
-                             ("to", lambda l: l["to"].update(version="4"))]:
+        for name, change in [("version", lambda l: l.update(version=2)), ("losses", lambda l: l.pop("losses")),
+                             ("to", lambda l: l["to"].update(version="4")),
+                             ("count", lambda l: l["losses"][0].update(count=0)),
+                             ("no-count", lambda l: l["losses"][0].pop("count"))]:
             with self.subTest(name):
                 r = Restored("bad-" + name, lossy(), change_losses=change)
                 self.assertEqual((r.code, r.doc), (2, None))
+
+    def test_the_report_counts_each_loss_of_an_entry(self):
+        packages = [pkg(f"SPDXRef-p{n}") for n in range(3)]
+        r = Restored("counts", doc(packages=packages, documentDescribes=[p["SPDXID"] for p in packages]))
+        self.assertEqual(([e["count"] for e in r.loss_list["losses"]], r.report["applied"]), ([3, 1, 1, 1], 6))
+        r = Restored("counts-refused", doc(packages=[pkg(supplier=f"Person: {name} ()") for name in "abb"]))
+        self.assertEqual([(e["field"], e["count"]) for e in r.report["notApplied"]], [("supplier", 2)])
+
+    def test_the_first_of_two_elements_with_one_identifier_comes_back(self):
+        a, b = ["Person: a ()", "Person: b ()"]
+        for first, second in [(a, b), (b, a)]:
+            r = Restored("shared-id", doc(packages=[pkg(supplier=first), pkg(supplier=second)]))
+            self.assertEqual(r.element("packages", "SPDXRef-p1")["supplier"], first)
 
     def test_an_edit_of_a_node_that_an_entry_wrote_is_kept(self):
         def mail(data):

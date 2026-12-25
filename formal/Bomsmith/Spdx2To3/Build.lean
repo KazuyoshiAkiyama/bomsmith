@@ -202,6 +202,14 @@ def Actor.text (a : Actor) : String :=
       | some e => " (" ++ e ++ ")"
       | none => if splitEmail a.name == (a.name, none) then "" else " ()"
 
+/-- A `fileContributors` string for a name and an email. SPDX 2.3 gives the field no form. -/
+def contributorText (name : String) (email : Option String) : String :=
+  name ++ (email.map fun e => " (" ++ e ++ ")").getD ""
+
+def splitContributor (s : String) : String × Option String :=
+  let (name, email) := splitEmail s
+  if email.isSome && !name.isEmpty && contributorText name email == s then (name, email) else (s, none)
+
 def actorSpelling (loc : Loc) (s : String) : Emit :=
   match parseActor s with
   | some a => spelling loc a.text s
@@ -225,7 +233,8 @@ def actorKeys (d : Doc) : List (String × String × String) :=
   (annotations.map (·.annotator) ++ d.revieweds.filterMap (·.reviewer)).flatMap (ofCreators [·]) ++
   ((d.packages.flatMap fun p => p.supplier.toList ++ p.originator.toList).filterMap parseActor
     |>.filter (·.kind != .tool) |>.map key) ++
-  d.files.flatMap fun f => f.fileContributors.map (("Person", ·, ""))
+  d.files.flatMap fun f => f.fileContributors.map fun s =>
+    let (name, email) := splitContributor s; ("Person", name, email.getD "")
 
 /-- The identifiers of the input that the conversion makes IRIs of. -/
 def inputIds (d : Doc) : List String :=

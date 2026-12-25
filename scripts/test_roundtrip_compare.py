@@ -1315,6 +1315,8 @@ class ActorIriCollision(unittest.TestCase):
         e = json.loads(pathlib.Path(result).read_text())
         self.assertCountEqual(e["creationInfo"]["creators"], d["creationInfo"]["creators"])
         self.assertCountEqual([p["SPDXID"] for p in e["packages"]], [p["SPDXID"] for p in d["packages"]])
+        contributors = lambda x: [s for f in x.get("files", []) for s in f.get("fileContributors", [])]
+        self.assertCountEqual(contributors(e), contributors(d))
 
     def test_two_people_whose_hashes_share_8_digits(self):
         self.assertEqual(actor_iri("Person", "Contributor 109534"), actor_iri("Person", "Contributor 384830"))
@@ -1322,6 +1324,14 @@ class ActorIriCollision(unittest.TestCase):
         d = doc(creationInfo={"created": "2026-01-01T00:00:00Z", "creators": creators},
                 packages=[pkg()], documentDescribes=["SPDXRef-p1"])
         self.roundtrip_keeps(d, "actor-hash-collision")
+
+    def test_two_contributors_with_emails_whose_hashes_share_8_digits(self):
+        names = ["Bob 24816", "Bob 261748"]
+        self.assertEqual(*[actor_iri("Person", name, "b@e.example") for name in names])
+        d = doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"], files=[
+            {"SPDXID": "SPDXRef-f", "fileName": "./f", "fileContributors": [f"{name} (b@e.example)" for name in names],
+             "checksums": [{"algorithm": "SHA1", "checksumValue": "0" * 40}]}])
+        self.roundtrip_keeps(d, "contributor-hash-collision")
 
     def test_a_package_with_the_identifier_of_the_creator_tool(self):
         tool = actor_iri("Tool", "t-1").split("#")[1]

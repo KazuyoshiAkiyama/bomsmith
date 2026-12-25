@@ -11,7 +11,7 @@ inductive Action where
   | rewritten
   | merged
   | synthesized
-  deriving DecidableEq
+  deriving DecidableEq, Hashable
 
 def Action.name : Action → String
   | .dropped => "dropped"
@@ -28,7 +28,7 @@ structure Entry where
   convertedJson : Option String := none
   restorable : Bool
   detail : String
-  deriving DecidableEq
+  deriving DecidableEq, Hashable
 
 def Entry.location (e : Entry) : String := e.elementId ++ "\x1f" ++ e.field
 
@@ -37,6 +37,17 @@ def order (es : List Entry) : List Entry :=
   let first : Std.HashMap String Nat := es.foldl (init := ∅) fun m e => m.insertIfNew e.location m.size
   let place (e : Entry) : Nat := first.getD e.location 0
   es.mergeSort fun a b => place a < place b || (place a == place b && a.kind ≤ b.kind)
+
+def tally (es : List Entry) : Std.HashMap Entry Nat :=
+  es.foldl (init := ∅) fun m e => m.insert e (m.getD e 0 + 1)
+
+def distinct (es : List Entry) : List Entry :=
+  (es.foldl (init := (([] : List Entry), (∅ : Std.HashSet Entry))) fun (out, seen) e =>
+    if seen.contains e then (out, seen) else (e :: out, seen.insert e)).1.reverse
+
+def withCounts (es : List Entry) : List (Entry × Nat) :=
+  let counts := tally es
+  (distinct es).map fun e => (e, counts.getD e 0)
 
 def nodeId (n : Json) : Option Json := (n.getObjVal? "spdxId").toOption <|> (n.getObjVal? "@id").toOption
 
@@ -60,14 +71,14 @@ def byKind (es : List Entry) : List (String × Nat) :=
 
 def jsonOfText (t : String) : Json := (Json.parse t).toOption.getD (Json.str t)
 
-def Entry.toJson (e : Entry) : Json :=
-  Json.mkObj ([("kind", Json.str e.kind), ("action", e.action.name),
+def Entry.toJson (e : Entry) (count : Nat) : Json :=
+  Json.mkObj ([("kind", Json.str e.kind), ("action", e.action.name), ("count", (count : Nat)),
     ("location", Json.mkObj [("elementId", e.elementId), ("field", e.field)])] ++
     (e.originalJson.map fun o => [("original", jsonOfText o)]).getD [] ++
     (e.convertedJson.map fun o => [("converted", jsonOfText o)]).getD [] ++
     [("restorable", Json.bool e.restorable), ("detail", Json.str e.detail)])
 
-def formatVersion : Nat := 2
+def formatVersion : Nat := 3
 
 def toolVersion : String := "0.0.1"
 
@@ -96,7 +107,7 @@ def docJson (id : String) (bytes : ByteArray) : Json :=
 
 def keyOrder : List String :=
   ["version", "tool", "toolVersion", "from", "to", "input", "output", "summary", "losses",
-   "format", "serialization", "documentId", "sha256", "total", "byKind", "kind", "action",
+   "format", "serialization", "documentId", "sha256", "total", "byKind", "kind", "action", "count",
    "location", "elementId", "field", "original", "converted", "restorable", "detail"]
 
 def render (h : Header) (es : List Entry) : String :=
@@ -107,7 +118,7 @@ def render (h : Header) (es : List Entry) : String :=
     ("input", docJson h.inputId h.inputBytes), ("output", docJson h.outputId h.outputBytes),
     ("summary", Json.mkObj [("total", (counted es).length),
       ("byKind", Json.mkObj ((byKind es).map fun (k, n) => (k, Json.num n)))]),
-    ("losses", Json.arr (es.map Entry.toJson).toArray)]) ++ "\n"
+    ("losses", Json.arr ((withCounts es).map fun (e, n) => e.toJson n).toArray)]) ++ "\n"
 
 def summaryLine (direction : String) (es : List Entry) : String :=
   let es := counted (order es)

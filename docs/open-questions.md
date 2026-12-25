@@ -456,7 +456,7 @@ Sources read on 2026-12-25 for lines 1 and 3.
 
 ## B36. What counts as a declared loss
 
-Decision. The maintainer decided on 2026-12-25 on four points that the search for undeclared losses left open.
+Decision. The maintainer decided on 2026-12-25 what the search for undeclared losses had left open.
 
 1. The report may name the place of a loss without the whole value. The loss list file holds the value, for each kind that has an `original`.
 2. Inputs that differ only in form say one thing, and the difference is no loss. The section "Limits" of `docs/conversion-rules.md` lists the forms. A form that the list does not have needs a new decision.
@@ -464,3 +464,12 @@ Decision. The maintainer decided on 2026-12-25 on four points that the search fo
 4. A string such as `"_:c"` is read as JSON-LD 1.1 defines it (row G50 of `docs/ambiguities.md`). It names a blank node under a term of the type `@id` or `@vocab`, such as `verifiedUsing`. It is a literal under `software_contentIdentifier`, `software_byteRange`, and `software_lineRange`, whose type in the SPDX context is a class.
 
 Tests: `test_a_value_that_the_report_does_not_say_is_in_the_loss_list_file` for point 1, the class `EqualForms` for point 2, `scripts/test_roundtrip_compare.py` for point 3, and the class `BlankNodeStrings` for point 4.
+
+## B37. Equal losses, and the email of a file contributor
+
+Decision. The maintainer decided on 2026-12-25 how the loss list file holds equal losses, and how the conversion reads the email of a file contributor.
+
+1. Losses that are equal in every member are one entry of the loss list file, with the number of them in `count`. Losses that differ in any member stay separate entries, because each one holds what a restore needs. The change raised `version` to 3, and section 8 of `docs/conversion-rules.md` describes it.
+2. A `fileContributors` string of the form `<name> (<email>)` is a name and an email, and every other string is a name. The joined string is no loss, because the conversion to SPDX 3 splits it again. The `name` is a loss when the string gives back another one. This happens for a name with no email that has this form, and for an empty name with an email. Sections 4 and 11 of `docs/conversion-rules.md` hold the rule.
+
+SPDX 2.3 gives a form for a name and an email to `creators`, `supplier`, `originator`, and `annotator`, and not to `fileContributors`. Parentheses in a name often hold an affiliation or another name, and mail headers put the address in `<` and `>`. The rule therefore splits only text in parentheses that has the form of an address. The conversion to SPDX 2.3 writes the same form.

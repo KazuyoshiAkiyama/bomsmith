@@ -13,19 +13,23 @@ structure LossList where
   target : String
   inputId : String
   outputSha256 : String
-  entries : List LossFile.Entry
+  entries : List (LossFile.Entry × Nat)
 
-def readEntry (j : Json) : Except String LossFile.Entry := do
+def readEntry (j : Json) : Except String (LossFile.Entry × Nat) := do
   let location ← j.getObjVal? "location"
   let name ← j.getObjValAs? String "action"
   let some action := [LossFile.Action.dropped, .rewritten, .merged, .synthesized].find? (·.name == name)
     | throw s!"unknown action {name}"
   let text (k : String) := ((j.getObjVal? k).toOption).map Json.compress
-  return { kind := ← j.getObjValAs? String "kind", action,
-           elementId := ← location.getObjValAs? String "elementId",
-           field := ← location.getObjValAs? String "field",
-           originalJson := text "original", convertedJson := text "converted",
-           restorable := ← j.getObjValAs? Bool "restorable", detail := ← j.getObjValAs? String "detail" }
+  let entry : LossFile.Entry :=
+    { kind := ← j.getObjValAs? String "kind", action,
+      elementId := ← location.getObjValAs? String "elementId",
+      field := ← location.getObjValAs? String "field",
+      originalJson := text "original", convertedJson := text "converted",
+      restorable := ← j.getObjValAs? Bool "restorable", detail := ← j.getObjValAs? String "detail" }
+  let count ← j.getObjValAs? Nat "count"
+  if count == 0 then throw "an entry has the count 0"
+  return (entry, count)
 
 def readLossList (text : String) : Except String LossList := do
   let j ← Json.parse text
@@ -43,13 +47,17 @@ def restore2 (outputMatches : Bool) (inputNamespace : String) (nodes : Array Jso
   (Spdx3To2.convertGraph (graph ++ parts.flatMap (·.2))).map fun r =>
     (r, toSpdx2 (Spdx2Env.of outputMatches inputNamespace nodes (parts.map (·.1)) r) r es)
 
-def reportText (outputMatches : Bool) (outcomes : List Outcome) (rest : List (String × Json)) : String :=
-  let skipped := outcomes.filterMap fun o => o.reasonNotApplied.map fun reason => Json.mkObj
-    [("kind", o.entry.kind), ("elementId", o.entry.elementId), ("field", o.entry.field), ("reason", reason)]
-  Spdx3.JsonLd.render ["outputMatches", "applied", "notApplied", "kind", "elementId", "field", "reason",
+def lossesOf (outcomes : List (Outcome × Nat)) : Nat := (outcomes.map (·.2)).sum
+
+def reportText (outputMatches : Bool) (outcomes : List (Outcome × Nat)) (rest : List (String × Json)) : String :=
+  let (applied, skipped) := outcomes.partition (·.1.reasonNotApplied.isNone)
+  let skippedJson := skipped.map fun (o, n) => Json.mkObj
+    [("kind", o.entry.kind), ("elementId", o.entry.elementId), ("field", o.entry.field), ("count", (n : Nat)),
+     ("reason", o.reasonNotApplied.getD "")]
+  Spdx3.JsonLd.render ["outputMatches", "applied", "notApplied", "kind", "elementId", "field", "count", "reason",
       "synthesized", "losses", "location", "value", "pattern", "detail", "id"]
-    (Json.mkObj ([("outputMatches", Json.bool outputMatches), ("applied", Json.num (outcomes.length - skipped.length)),
-      ("notApplied", Json.arr skipped.toArray)] ++ rest)) ++ "\n"
+    (Json.mkObj ([("outputMatches", Json.bool outputMatches), ("applied", (lossesOf applied : Nat)),
+      ("notApplied", Json.arr skippedJson.toArray)] ++ rest)) ++ "\n"
 
 def usage : String := "usage: oracle restore CONTEXT OUTPUT LOSSES.json RESTORED.json REPORT.json"
 
@@ -62,18 +70,20 @@ def restoreFiles (ctxPath outputPath lossPath restoredPath reportPath : String) 
   let outputMatches := Convert.Sha256.digest text.toUTF8 == losses.outputSha256
   unless outputMatches do
     IO.eprintln s!"{outputPath}: warning: not the bytes that {lossPath} names; only entries that still match are applied"
+  let entries := losses.entries.map (·.1)
   let finish (restored : String) (outcomes : List Outcome) (rest : List (String × Json)) : IO Unit := do
+    let outcomes := outcomes.zip (losses.entries.map (·.2))
     Spdx3To2.Cli.writeWithParents restoredPath (restored ++ "\n")
     Spdx3To2.Cli.writeWithParents reportPath (reportText outputMatches outcomes rest)
-    let skipped := outcomes.countP (·.reasonNotApplied.isSome)
-    IO.println s!"applied={outcomes.length - skipped}\tnotApplied={skipped}"
+    let (applied, skipped) := outcomes.partition (·.1.reasonNotApplied.isNone)
+    IO.println s!"applied={lossesOf applied}\tnotApplied={lossesOf skipped}"
   match losses.source, losses.target with
   | "2.3", "3.0.1" =>
     let read := do
       let j ← Json.parse text
       let graph ← Spdx3.JsonLd.read ctx j
       let nodes ← (← j.getObjVal? "@graph").getArr?
-      let some restored := restore2 outputMatches losses.inputId nodes graph.toList losses.entries
+      let some restored := restore2 outputMatches losses.inputId nodes graph.toList entries
         | throw "a subject is a literal"
       return restored
     match read with
@@ -89,7 +99,7 @@ def restoreFiles (ctxPath outputPath lossPath restoredPath reportPath : String) 
     match Json.parse text >>= ofLean >>= Doc.read with
     | .error m => IO.eprintln s!"{outputPath}: {m}"; return 2
     | .ok d =>
-      let (graph, outcomes) := toSpdx3Document (Spdx3Env.of ctx outputMatches losses.inputId d losses.entries) losses.entries
+      let (graph, outcomes) := toSpdx3Document (Spdx3Env.of ctx outputMatches losses.inputId d entries) entries
       finish (Spdx3.JsonLd.render Spdx3.JsonLd.keyOrder (Spdx3.JsonLd.write ctx graph)) outcomes []
       return 0
   | s, t => IO.eprintln s!"{lossPath}: no restore for a conversion from {s} to {t}"; return 2

@@ -333,6 +333,57 @@ class AnnotationCreators(Case):
         self.assertEqual(self.annotation_losses(o), [("unsupported-property", "createdBy " + NS + "SPDXRef-AG")])
 
 
+class FileContributors(Case):
+    """`docs/conversion-rules.md` section 11, "Files": the string of a contributor, and the two names that it does not
+    give back."""
+
+    def actor(self, ref, name, *emails):
+        ids = [{"type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": e} for e in emails]
+        return element("Person", NS + ref, name=name,
+                       **({"externalIdentifier": ids} if ids else {}))
+
+    def file(self, ref, *actors):
+        return element("software_File", NS + ref, name="./" + ref, software_fileKind="file", originatedBy=list(actors),
+                       verifiedUsing=[{"type": "Hash", "algorithm": "sha1", "hashValue": "0" * 40}])
+
+    def converted(self, name, actors, files=1):
+        refs = [NS + f"SPDXRef-f{n}" for n in range(files)]
+        return convert(name, graph(creation("_:ci", NS + "SPDXRef-acme"),
+                                   element("Organization", NS + "SPDXRef-acme", name="acme"), *actors,
+                                   *[self.file(r.removeprefix(NS), *[a["spdxId"] for a in actors]) for r in refs],
+                                   document(NS, *refs)))
+
+    def test_a_name_that_the_string_does_not_give_back_is_lost(self):
+        at = NS + "SPDXRef-a"
+        lost = lambda name: [("unsupported-property", at, "name " + name)]
+        for n, (name, emails, string, losses) in enumerate([
+                ("Bob", ["b@e.example"], "Bob (b@e.example)", []),
+                ("Bob", [], "Bob", []),
+                ("Bob (Example Corp)", [], "Bob (Example Corp)", []),
+                ("Bob <b@e.example>", [], "Bob <b@e.example>", []),
+                ("Bob ()", [], "Bob ()", []),
+                ("(b@e.example)", [], "(b@e.example)", []),
+                (" (b@e.example)", [], " (b@e.example)", []),
+                ("Bob (a@e.example)", ["b@e.example"], "Bob (a@e.example) (b@e.example)", []),
+                ("Bob (b@e.example)", [], "Bob (b@e.example)", lost("Bob (b@e.example)")),
+                ("", ["b@e.example"], " (b@e.example)", lost(""))]):
+            with self.subTest(name=name, emails=emails):
+                o = self.converted(f"contributor-{n}", [self.actor("SPDXRef-a", name, *emails)])
+                self.assertEqual(o.code, 0, o.stderr)
+                self.assertEqual(o.doc()["files"][0]["fileContributors"], [string])
+                self.assertEqual([l for l in o.losses_other_than_iris() if l[1] == at], losses)
+
+    def test_a_lost_name_of_an_organization_is_declared_too(self):
+        actor = dict(self.actor("SPDXRef-a", "Bob (b@e.example)"), type="Organization")
+        losses = self.converted("contributor-organization", [actor]).losses_other_than_iris()
+        self.assertIn(("unsupported-property", actor["spdxId"], "name Bob (b@e.example)"), losses)
+        self.assertIn("originatedBy " + actor["spdxId"], [detail for _, _, detail in losses])
+
+    def test_one_lost_name_of_two_files_is_one_loss(self):
+        o = self.converted("contributor-shared", [self.actor("SPDXRef-a", "Bob (b@e.example)")], files=2)
+        self.assertEqual(len([l for l in o.losses_other_than_iris() if l[1] == NS + "SPDXRef-a"]), 1)
+
+
 class FileWithNoChecksum(Case):
     """`docs/conversion-rules.md` section 11, "Which nodes are written": SPDX 2.3 requires a checksum on a file."""
 

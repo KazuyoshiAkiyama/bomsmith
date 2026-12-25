@@ -35,8 +35,14 @@ open Bomsmith.Stage1 in
 open Bomsmith.Spdx2To3 in
 #assert_standard_axioms Terms.P.all_known registry_keys_nodup licenseInfo_exact
 
+open Bomsmith.Spdx2To3 in
+#assert_standard_axioms contributorText_splitContributor splitContributor_text_email splitContributor_text_name
+
+open Bomsmith.Spdx3To2 in
+#assert_standard_axioms contributorMisread_iff emailOf_isEmail
+
 open Bomsmith.LossFile in
-#assert_standard_axioms mem_order_iff
+#assert_standard_axioms mem_order_iff withCounts_perm withCounts_order_perm withCounts_nodup
 
 open Bomsmith.Spdx3To2 in
 #assert_standard_axioms convert_declares_iris

@@ -20,6 +20,9 @@ structure ReportLoss where
   pattern : String
   loc : ReportLoc
   detail : String
+  /-- The place in `items` of the item at `loc`, because two elements can have one `SPDXID`. A loss that a
+  relationship gives at `documentDescribes` has none. -/
+  itemIndex : Option Nat := none
 
 structure SynthesizedNode where
   node : String
@@ -149,8 +152,8 @@ def synthesizedNodes (d : Doc) (parts : List (ReportLoc × List Triple)) : List 
 def Report.build (d : Doc) (reader : List ReportLoss) : Report :=
   let c := Ctx.ofDoc d
   let results := (items d).map fun i => (i, ruleWith c i)
-  { losses := results.flatMap (fun (_, e) => e.losses.map fun l =>
-      { pattern := l.pattern, loc := .loc l.loc, detail := l.detail }) ++ reader,
+  { losses := results.zipIdx.flatMap (fun ((i, e), n) => e.losses.map fun l =>
+      { pattern := l.pattern, loc := .loc l.loc, detail := l.detail, itemIndex := if l.loc == i.loc then some n else none }) ++ reader,
     synthesized := synthesizedNodes d
       ((.structural, structural d) :: results.map fun (i, e) => (.loc i.loc, e.triples)) }
 
@@ -215,19 +218,21 @@ def iriCounts (d : Doc) (c : Ctx) : Std.HashMap String Nat :=
 def mergedKinds : List LossKind := [.relationshipSource, .licenseInfoJoined]
 
 deriving instance Hashable for Relationship, Loc
+deriving instance BEq for JV
 
 def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple → String)
     (inputLine : Nat → Option String) :
     List LossFile.Entry :=
   let c := Ctx.ofDoc d
-  let results : List (Item × List Triple) := (items d).map fun i => (i, (ruleWith c i).triples)
-  let byLoc : Std.HashMap Loc (Item × List Triple) := results.foldl (init := ∅) fun m (i, ts) =>
-    m.insertIfNew i.loc (i, ts)
-  let texts : Std.HashMap Loc String := r.losses.foldl (init := ∅) fun m l => match l.loc with
-    | .loc loc => if m.contains loc then m else match byLoc.get? loc with
-      | some (_, ts) => if ts.isEmpty then m else m.insert loc (renderConverted ts)
-      | none => m
-    | _ => m
+  let results : Array (Item × List Triple) := ((items d).map fun i => (i, (ruleWith c i).triples)).toArray
+  let firstAt : Std.HashMap Loc Nat := (items d).zipIdx.foldl (init := ∅) fun m (i, n) => m.insertIfNew i.loc n
+  let itemOf (l : ReportLoss) : Option Nat := l.itemIndex <|> match l.loc with
+    | .loc loc => firstAt.get? loc
+    | _ => none
+  let texts : Std.HashMap Nat String := r.losses.foldl (init := ∅) fun m l =>
+    match (itemOf l).bind fun n => results[n]?.map (n, ·.2) with
+    | some (n, ts) => if ts.isEmpty || m.contains n then m else m.insert n (renderConverted ts)
+    | none => m
   let counts := if r.losses.any (·.loc matches .inputPath _) then iriCounts d c else {}
   r.losses.map fun l =>
     let k := LossKind.all.find? (·.pattern == l.pattern)
@@ -236,9 +241,9 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
         field := "", originalJson := some "null", restorable := false, detail := (k.map (·.meaning)).getD "" }
     match l.loc with
     | .loc loc =>
-      let found := byLoc.get? loc
+      let found := (itemOf l).bind (results[·]?)
       let triples : List Triple := (found.map (·.2)).getD []
-      let converted := texts.get? loc
+      let converted := (itemOf l).bind texts.get?
       let action : LossFile.Action :=
         if k.any (mergedKinds.contains ·) then .merged else if converted.isSome then .rewritten else .dropped
       let (elementId, field) := match loc with
@@ -247,8 +252,9 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
           ((node.map fun (t : Triple) => t.subject.key).getD (c.iri rel.spdxElementId), "relationships")
         | _ => ((locSite c loc).iri, (locParts loc).2.2)
       let original := (found.map fun p => (toLean p.1.value).compress).getD "null"
+      let first := (firstAt.get? loc).bind (results[·]?)
       { base with action := action, elementId := elementId, field := field, convertedJson := converted,
-                  restorable := action == .dropped || converted.isSome, originalJson := some original }
+                  restorable := first.map (·.1.value) == found.map (·.1.value) && (action == .dropped || converted.isSome), originalJson := some original }
     | .inputPath path =>
       let inList (p : String) := (p.splitOn "/").dropLast.any (·.isNat)
       match elementPointer d c path with

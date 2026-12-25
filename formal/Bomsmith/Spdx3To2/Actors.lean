@@ -52,8 +52,9 @@ def ActorInfo.string? (a : ActorInfo) : Option String := do
 
 def ActorInfo.contributor? (a : ActorInfo) : Option String := do
   let name ← a.name
-  return match a.email with
-    | some e => name ++ " (" ++ e ++ ")"
-    | none => name
+  return Spdx2To3.contributorText name a.email
+
+def ActorInfo.contributorMisread (a : ActorInfo) : Bool :=
+  a.contributor?.any fun s => some (Spdx2To3.splitContributor s) != a.name.map (·, a.email)
 
 end Bomsmith.Spdx3To2

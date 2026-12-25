@@ -252,7 +252,8 @@ def fileFields : List FieldRule :=
    lossRule "noticeText" .noticeText,
    { key := "fileContributors", target := "originatedBy (Person)",
      apply := onStrs fun c s xs => Emit.cat <| xs.map fun m =>
-       let (a, ts) := actor c "Person" C.person m none
+       let (name, email) := splitContributor m
+       let (a, ts) := actor c "Person" C.person name email
        { triples := ts ++ [link (owner s) P.originatedBy a] } },
    litListRule "attributionTexts" P.attributionText,
    annotationsRule,

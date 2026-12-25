@@ -68,10 +68,12 @@ def document : Json :=
 
 def entry : Json :=
   obj [("type", str "object"), ("additionalProperties", false),
-       ("required", strs ["kind", "action", "location", "restorable", "detail"]),
+       ("required", strs ["kind", "action", "count", "location", "restorable", "detail"]),
        ("properties", obj [
          ("kind", obj [("enum", strs (rows.map (·.name)))]),
          ("action", obj [("enum", strs (([.dropped, .rewritten, .merged, .synthesized] : List Action).map (·.name)))]),
+         ("count", obj [("type", str "integer"), ("minimum", (1 : Nat)),
+           ("description", str "How many losses the entry stands for. They are equal in every other member.")]),
          ("location", obj [("type", str "object"), ("additionalProperties", false),
            ("required", strs ["elementId", "field"]),
            ("properties", obj [("elementId", obj [("type", str "string")]),

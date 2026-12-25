@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "bomsmith loss list file, version 2",
+  "title": "bomsmith loss list file, version 3",
   "description": "A new kind is a compatible change. A change of the meaning of a kind or of a member raises version.",
   "type": "object",
   "additionalProperties": false,
@@ -68,6 +68,7 @@
         "required": [
           "kind",
           "action",
+          "count",
           "location",
           "restorable",
           "detail"
@@ -83,6 +84,11 @@
           },
           "converted": {
             "description": "What the output holds at the location, in the form of the output."
+          },
+          "count": {
+            "description": "How many losses the entry stands for. They are equal in every other member.",
+            "type": "integer",
+            "minimum": 1
           },
           "detail": {
             "type": "string"
@@ -760,7 +766,7 @@
       "type": "string"
     },
     "version": {
-      "const": 2
+      "const": 3
     }
   }
 }

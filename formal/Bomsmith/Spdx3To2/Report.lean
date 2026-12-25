@@ -147,10 +147,6 @@ def Result.lossEntries (r : Result) (inputTriples : List Triple)
        field := pointer, originalJson := some v.compress, restorable := false,
        detail := LossKind.unreadInput.meaning } : LossFile.Entry)
   -- Two blank nodes with one content give the same entry, for example a hash that two maps hold.
-  let (_, distinct) := losses.foldl (init := ((∅ : Std.HashSet (List String)), ([] : List LossFile.Entry)))
-    fun (seen, out) e =>
-      let key := [e.kind, e.elementId, e.field, e.detail, e.originalJson.getD ""]
-      if seen.contains key then (seen, out) else (seen.insert key, e :: out)
-  distinct.reverse ++ unread ++ synthesized
+  LossFile.distinct losses ++ unread ++ synthesized
 
 end Bomsmith.Spdx3To2

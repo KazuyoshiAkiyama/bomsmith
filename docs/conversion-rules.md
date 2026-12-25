@@ -288,7 +288,23 @@ An actor string has the form `Person: name (email)`, `Organization: name (email)
 
 `supplier` and `originator` accept a person or an organization. `NOASSERTION` is the loss `no-assertion`. A tool, or a string of another form, is the loss `actor`.
 
-Each `fileContributors` member is a `Person` whose name is the whole string.
+Each `fileContributors` member is a `Person`. SPDX 2.3 gives the field no form. The conversion reads a name and an email only out of a string `<name> (<email>)` that meets each of these conditions.
+
+- The string ends in `)`, and one space stands before the last `(`.
+- The text before that space, which is the name, is not empty.
+- The text in the last parentheses holds an `@` and none of space, tab, `<`, `>`, `,`, `(`, and `)`. This text is the email.
+
+Every other string is the name as a whole. The following table shows an example of each case.
+
+| Member | Name | Email |
+| --- | --- | --- |
+| `Bob (b@e.example)` | `Bob` | `b@e.example` |
+| `Bob (Example Corp) (b@e.example)` | `Bob (Example Corp)` | `b@e.example` |
+| `Bob (Example Corp)` | `Bob (Example Corp)` | none |
+| `Bob <b@e.example>` | `Bob <b@e.example>` | none |
+| `Bob ()` | `Bob ()` | none |
+
+The conversion to SPDX 2.3 joins the name and the email again. `contributorText_splitContributor` in `formal/Bomsmith/Proofs/Contributor.lean` proves that the joined string is the string that was split. This reading is the choice of bomsmith (row G25 of `docs/ambiguities.md`).
 
 The conversion does not invent a creator or a creation date. An input with no `created` or no creators gives a `CreationInfo` that SPDX 3.0.1 validation rejects.
 
@@ -509,7 +525,7 @@ oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "tool": "bomsmith",
   "toolVersion": "0.0.1",
   "from": {
@@ -540,6 +556,7 @@ oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss
     {
       "kind": "spelling",
       "action": "rewritten",
+      "count": 1,
       "location": {
         "elementId": "https://example.org/d#SPDXRef-p",
         "field": "supplier"
@@ -567,16 +584,24 @@ oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss
 - `schema/loss-list.schema.json` is the JSON Schema of the file. `oracle loss-list-schema` prints it. It lists each `kind` with its meaning and the actions it can take. A new kind is a compatible change. A change of the meaning of a kind or of a member raises `version`.
 - `kind` is the pattern of the loss without its first part. The kinds are the patterns of the table of the section Losses above for `spdx2-to-spdx3`, and of the section Loss patterns of section 11 for `spdx3-to-spdx2`, with the kind `synthesized`. `relationship-type` is a kind of both directions.
 - `action` says what the conversion did. `dropped`: the output holds nothing for the location, and the entry has no `converted`. `rewritten`: the output holds the value in another form, in `converted`. `merged`: the output holds one value for several inputs, as `license-info-joined` and `relationship-source` do. `synthesized`: the output holds a value that the input did not give, in `converted`.
+- `count` is the number of losses that the entry stands for. Losses that are equal in every other member are one entry, at the place of the first of them. Losses that differ in any member, such as two lost relationships of one element, stay separate entries.
 - `location` names the place. `elementId` is the IRI of the element in the output. `field` is the field of the input, such as `supplier` or `creationInfo/creators`, and `relationships` for a relationship. For a JSON part that the reader did not read, `field` is a JSON pointer. When the part is in an element of `packages`, `files`, `snippets`, `hasExtractedLicensingInfos`, or `relationships`, `elementId` is the IRI of that element and the pointer starts at the element, for example `/packageExtra`. Otherwise, or when a relationship is not in the output, `elementId` is the `documentNamespace` of the input and the pointer starts at the document. For a line of tag-value, `elementId` is the `documentNamespace` and `field` is `line` and the number.
 - `original` is the whole value of the field in the input, as JSON: the whole list of `checksums`, and the whole object of a relationship. It is `null` when the input has no such field and for a loss of the whole input. For a line of tag-value, it is the text of the line.
 - `converted` is what the rule of the field wrote in the output. It holds each node of the SPDX 3 JSON-LD `@graph` that holds a triple of the rule. Each node keeps the members that the rule wrote, with the values that the output gives them, so each node of `converted` is part of the node of the output with the same identifier. The member `element` holds only the elements that the rule added, because the list of the output names every element of the document.
-- `restorable` is `false` when the conversion knows that the restore mode cannot put `original` back. An entry with `true` can still be refused, for example when the output was changed or when the conversion to SPDX 2.3 does not write the element, and the report of the restore gives the reason. It is `false` for a line of tag-value, for a JSON pointer that leads through a list, because the number of a list member in the input does not name a member of the output, for a part of an element whose IRI another part of the input also has, for a loss of the whole input, and for an entry that is `merged` or `rewritten` and has no `converted`.
+- `restorable` is `false` when the conversion knows that the restore mode cannot put `original` back. An entry with `true` can still be refused, for example when the output was changed or when the conversion to SPDX 2.3 does not write the element, and the report of the restore gives the reason. It is `false` for a line of tag-value, for a JSON pointer that leads through a list, because the number of a list member in the input does not name a member of the output, for a part of an element whose IRI another part of the input also has, for a field whose value differs from the value of the first element with the same `SPDXID`, for a loss of the whole input, and for an entry that is `merged` or `rewritten` and has no `converted`.
 - `detail` is the meaning of the kind from those tables.
 - In the direction `spdx3-to-spdx2`, `elementId` is the `SPDXID` that the output gives the node, or the IRI of the node when the output does not hold it. `field` is the property of the input, as the context names it, for `unsupported-property`, and empty for a loss of a whole node. For `unsupported-property`, `original` is the JSON-LD nodes of the property and of the parts under it. A part is a blank node, or a node with an IRI and no `creationInfo`, such as an `ExternalRef` that has an IRI. For `unsupported-element` and `relationship-type`, `original` is the JSON-LD nodes of the node and of its parts. A blank node that no node with an IRI reaches has no identifier in the output, so its loss is located at the document, and `original` holds the blank node. For `generated-identifier`, `original` is the IRI, `converted` is the `SPDXID`, and `action` is `rewritten`. For `node-iri`, `original` is the IRI. For `unread-input`, `original` is the unread part of the input. Other kinds have no `original`. `restorable` is true when the entry has `original`, except in these cases: a `node-iri` of a node other than the `SpdxDocument`, a `generated-identifier` that names an end of a relationship, the property `element`, a property of a node that comes back under another IRI, a property of a blank node that no node with an IRI reaches, and `unread-input`. When a lost blank node holds another one, only the entry of the holder is restorable, because its `original` holds both. The detail of the report follows `Detail: `.
 - In the direction `spdx3-to-spdx2`, each entry of `synthesized` in the report is an entry of the kind `synthesized` with the `action` `synthesized`. `location` is the element and the field of the output, `original` is `null`, `converted` is the value that the output holds at that field, and `restorable` is true except for the fields `checksums`, `externalDocumentRefs`, and `documentNamespace`. The reason follows the meaning of the kind.
-- The entries follow the input. In the direction `spdx2-to-spdx3`, that is the order in which the conversion reads the input: the fields of the document, the creation information, the extracted licenses, the packages, the files, the snippets, and the relationships, each list in its order in the input, then the parts that the reader did not read. JSON gives no order to the members of an object, so the fields of one element come in the order of the field tables of section 3. In the direction `spdx3-to-spdx2`, that is the order in which the nodes first occur in the input. A location is an `elementId` and a `field`. The entries at one location are sorted by `kind`, and the entries of one kind keep the order of the input. Two equal parts of the input give two entries.
+- The entries follow the input. In the direction `spdx2-to-spdx3`, that is the order in which the conversion reads the input: the fields of the document, the creation information, the extracted licenses, the packages, the files, the snippets, and the relationships, each list in its order in the input, then the parts that the reader did not read. JSON gives no order to the members of an object, so the fields of one element come in the order of the field tables of section 3. In the direction `spdx3-to-spdx2`, that is the order in which the nodes first occur in the input. A location is an `elementId` and a `field`. The entries at one location are sorted by `kind`, and the entries of one kind keep the order of the input. In the direction `spdx2-to-spdx3`, equal parts of the input give one entry, and its `count` is their number. In the direction `spdx3-to-spdx2`, blank nodes with one content are one value, so they give one loss.
 
-`version` is 2. Version 1 was in use until 2026-12-25, and `oracle restore` reads version 2 only. Version 2 made these changes:
+`version` is 3, and `oracle restore` reads version 3 only. Versions 1 and 2 were in use until 2026-12-25.
+
+Version 3 made these changes:
+
+- Each entry has a `count`, and equal losses are one entry. In version 2 each loss was an entry, so a document with 800 members of `documentDescribes` could repeat one list of 800 members 800 times. `total` and `byKind` keep their meaning.
+- Each loss of an element holds the `original`, the `converted`, and the `action` of that element. In version 2, when two elements had one `SPDXID`, the losses of the second one held the values of the first. The output has one node for both elements, so a restore puts back the values of the first one, and the losses with other values are not restorable.
+
+Version 2 made these changes:
 
 - `converted` holds only the members of `element` that the rule added. In version 1 each entry repeated the whole list.
 - An unread part of an element is located at the element, with a pointer that starts there. In version 1 the pointer started at the document, such as `/packages/0/packageExtra`, and the entry was not restorable.
@@ -585,9 +610,9 @@ oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss
 
 Without `--loss-list`, the command writes no such file. When there is a loss, it prints one line on standard error, such as `bomsmith: spdx2-to-spdx3: 3 losses (no-assertion 1, spelling 2)`.
 
-`summary.total`, the line on standard error, and `--fail-on-loss` count the entries whose `action` is not `synthesized`. `byKind` counts every entry.
+`summary.total`, the line on standard error, and `--fail-on-loss` count the losses whose `action` is not `synthesized`. `byKind` counts every loss. An entry counts as many times as its `count` says. `withCounts_order_perm` in `formal/Bomsmith/Proofs/LossFile.lean` proves that the entries with their counts are the losses that the conversion gives to the writer of the file, with none added and none left out. The JSON text of the file is not part of the proof.
 
-`--fail-on-loss` makes the command exit with 3 when there is such an entry and no other condition of a non-zero exit code holds. Without it, a loss does not change the exit code.
+`--fail-on-loss` makes the command exit with 3 when there is such a loss and no other condition of a non-zero exit code holds. Without it, a loss does not change the exit code.
 
 ### The restore mode
 
@@ -623,8 +648,8 @@ When the SHA-256 of the output is not `output.sha256`, the command prints a warn
 `REPORT.json` holds these members:
 
 - `outputMatches` says whether the SHA-256 is the same.
-- `applied` is the number of entries that are applied.
-- `notApplied` lists each other entry with its `kind`, `elementId`, `field`, and the `reason`.
+- `applied` is the number of losses that are applied. An entry is applied once or not at all, and it counts as many times as its `count` says.
+- `notApplied` lists each other entry with its `kind`, `elementId`, `field`, `count`, and the `reason`.
 - For a conversion from SPDX 2.3, `synthesized` and `losses` are the lists of the conversion to SPDX 2.3 (section 11), without the values that an entry replaced.
 
 The command exits with 2 when a file does not read or cannot be written, and with 1 when the restored document does not read as SPDX 2.3. An entry that is not applied does not change the exit code.
@@ -991,6 +1016,7 @@ A file has these fields.
 - `checksums` follows the rule for a package.
 - `copyrightText`, `comment`, and `attributionTexts` follow the text rules of a package.
 - `fileContributors` holds the name of each actor in `originatedBy`, followed by ` (<email>)` when the actor has an email. An actor that is not a `Person` is also `unsupported-property`, because the field does not keep the kind of actor (row G25 of `docs/ambiguities.md`). An actor with no `name` is `unsupported-property`.
+- Section 4 reads the same name and email out of that string, except in two cases. An actor with no email can have a name such as `Bob (b@e.example)`, and an actor with an email can have an empty name. In both cases the `name` of the actor is `unsupported-property`. `contributorMisread_iff` in `formal/Bomsmith/Proofs/Contributor.lean` proves that there is no other case, and `emailOf_isEmail` proves that the email always has the form of section 4.
 - A `software_fileKind` of `file` declares nothing. Any other kind is `unsupported-property`.
 - `licenseConcluded` and `licenseInfoInFiles` come from license relationships, as the subsection on licenses states.
 - `licenseComments`, `noticeText`, and `fileDependencies` are never written.
@@ -1519,7 +1545,16 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 - The conversion copies a malformed value as it is: a license expression with a line break, a hash value that is not hexadecimal, or a `created` that is not a date. `Valid2` and the SPDX 2.3 JSON Schema accept the output. Section 10 states the same limit for the conversion to SPDX 3.
 - The JSON-LD reader of `formal/Bomsmith/Spdx3/JsonLd.lean` reads a value object, `{"@value": …}` with or without `@language`, as a blank node. The conversion then sees no literal. The property is `unsupported-property`, and the blank node is `unsupported-element` (row G36 of `docs/ambiguities.md`).
 - The JSON-LD reader reads the members of `@graph`. Everything else is `unread-input` at the document, with the JSON Pointer and the value as detail: a key beside `@graph`, a `@context` other than `https://spdx.org/rdf/3.0.1/spdx-context.jsonld`, a term that `@context` defines in the file, a second identifier of a node, a node that has only an identifier that nothing else names, and a member of `type` that is not a string. A key whose value is an empty array is not reported.
-- Some inputs differ in form and give one output and one report. The maintainer accepted each of them as one statement (B36 of `docs/open-questions.md`), so the conversion declares nothing: the order and the repetition of the values of a property, a number and the string of the same digits, a range `007` and `7`, a `Tool` in `createdBy` and in `createdUsing`, a package URL in `externalIdentifier` and in `software_packageUrl`, a missing `completeness` and a `complete` one when each written relationship goes to `NONE`, a relationship end or an annotation subject that names the root Sbom and one that names the document, a root element named by the document and one named by the root Sbom, the members of the `element` list of the root Sbom, and a missing `software_fileKind` and `file`.
+- Some inputs differ only in form, and they give one output and one report. The conversion declares nothing for them, because the maintainer decided that such inputs say the same thing (B36 of `docs/open-questions.md`). The conversion does not tell apart:
+  - Values of a property that differ in order or are repeated.
+  - A number and the string of the same digits, and a range `007` and `7`.
+  - A `Tool` in `createdBy` and a `Tool` in `createdUsing`.
+  - A package URL in `externalIdentifier` and a package URL in `software_packageUrl`.
+  - A missing `completeness` and the value `complete`, when each written relationship goes to `NONE`.
+  - A relationship end or an annotation subject that names the root Sbom, and one that names the document.
+  - A root element that the document names, and one that the root Sbom names.
+  - Root Sboms with different members in `element`.
+  - A missing `software_fileKind` and the value `file`.
 - A snippet with two byte ranges is written with both, although clause 9.3 allows one byte range. Section 3 writes each SPDX 2.3 range as one value, so the round trip needs every range.
 - A snippet with only a line range is written with no byte range, which clause 9.3 requires (row G33 of `docs/ambiguities.md`).
 - `Spdx2.context` of the document-level conversion (`Spdx2.project`) generates a namespace from a hash that depends on the labels of blank nodes. The conversion does not use that value.

@@ -210,7 +210,10 @@ def file (id : String) (n : Nat) (refs docRefs : List String) : IO File := do
     licenseInfoInFiles := ← licenseList refs docRefs,
     licenseComments := ← maybe 1 6 text, copyrightText := ← maybe 1 2 (pick ["NOASSERTION", "Copyright Acme", "NONE"]),
     comment := ← maybe 1 4 text, noticeText := ← maybe 1 6 text,
-    fileContributors := ← times 0 2 fun i => pure s!"Jane Doe {n}-{i}",
+    fileContributors := ← times 0 2 fun i => do
+      let name := s!"Jane Doe {n}-{i}"
+      pick [name, s!"{name} (jane{i}@b.example)", s!"{name} (Example Corp)", s!"{name} <jane@b.example>",
+        s!"{name} ()", s!" (jane{n}-{i}@b.example)"],
     attributionTexts := ← times 0 2 fun _ => text,
     annotations := ← times 0 1 fun i => annotation (n * 10 + i + 100) }
 

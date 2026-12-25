@@ -107,7 +107,7 @@ class LossReport(unittest.TestCase):
         sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
         lake = (ROOT / "formal" / "lakefile.toml").read_text()
         self.assertEqual({k: data[k] for k in ["version", "tool", "toolVersion", "from", "to", "input", "output"]}, {
-            "version": 2, "tool": "bomsmith", "toolVersion": re.search(r'^version = "(.*)"', lake, re.M).group(1),
+            "version": 3, "tool": "bomsmith", "toolVersion": re.search(r'^version = "(.*)"', lake, re.M).group(1),
             "from": {"format": "SPDX", "version": "2.3", "serialization": "JSON"},
             "to": {"format": "SPDX", "version": "3.0.1", "serialization": "JSON-LD"},
             "input": {"documentId": "https://example.org/t", "sha256": sha(r.source)},
@@ -225,6 +225,21 @@ class LossReport(unittest.TestCase):
         places = [x["location"]["elementId"].split("#")[1] for x in r.json()["losses"] if x["kind"] == "spelling"]
         self.assertEqual(places, ["SPDXRef-p1", "SPDXRef-p1", "SPDXRef-p2"])
 
+    def test_two_elements_with_one_identifier_keep_their_own_values(self):
+        def entries(*suppliers):
+            value = lossless()
+            value["packages"] = [dict(pkg("SPDXRef-p1", downloadLocation="https://example.org/p"), supplier=s)
+                                 for s in suppliers]
+            r = Run("shared-id", ["--loss-list", "FILE"], value)
+            for x in r.json()["losses"]:
+                if x["kind"] == "spelling":
+                    [person] = [n for n in x["converted"] if n.get("type") == "Person"]
+                    self.assertEqual(person["name"], x["original"][8:9])
+            return [(x["original"], x["restorable"]) for x in r.json()["losses"] if x["kind"] == "spelling"]
+        self.assertEqual(entries("Person: a ()", "Person: b ()"), [("Person: a ()", True), ("Person: b ()", False)])
+        self.assertEqual(entries("Person: a", "Person: b ()"), [("Person: b ()", False)])
+        self.assertEqual({e for e in entries("Person: a ()", "Person: a ()")}, {("Person: a ()", True)})
+
     def test_a_lost_line_with_text_after_its_end_is_one_loss(self):
         first = "DocumentComment: <text>one</text> tail"
         self.assertEqual(self.lost_lines("line-once", first, "DocumentComment: last"), [first])
@@ -251,13 +266,13 @@ class LossReport(unittest.TestCase):
         self.assertEqual(self.lost_lines("lines-open", "DocumentComment: <text>one", "two"),
                          ["DocumentComment: <text>one\ntwo\n"])
 
-    def test_two_equal_losses_are_one_entry(self):
+    def test_one_content_in_two_blank_nodes_is_one_loss(self):
         upper = {"algorithm": "SHA1", "checksumValue": "AB" * 20}
         d = dict(lossless(), externalDocumentRefs=[{"externalDocumentId": "DocumentRef-o", "checksum": upper,
                                                     "spdxDocument": "https://example.org/o"}])
         d["relationships"] = d["relationships"] + [rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-o:SPDXRef-r")]
         entries = self.back_of("equal-losses", d).json()["losses"]
-        self.assertEqual(len([x for x in entries if x["location"]["field"] == "import"]), 1)
+        self.assertEqual([x["count"] for x in entries if x["location"]["field"] == "import"], [1])
 
     def test_a_dropped_field_has_no_converted_value(self):
         losses = Run("dropped", ["--loss-list", "FILE"], lossy()).json()["losses"]
@@ -323,8 +338,51 @@ class LossReport(unittest.TestCase):
         d["relationships"] += [dict(rel, relationshipType="ZZZ_TYPE"), dict(rel, relationshipType="AAA_TYPE"),
                                dict(rel, relationshipType="ZZZ_TYPE")]
         losses = Run("rel-order", ["--loss-list", "FILE"], d).json()["losses"]
-        self.assertEqual([x["original"]["relationshipType"] for x in losses if x["kind"] == "relationship-type"],
-                         ["ZZZ_TYPE", "AAA_TYPE", "ZZZ_TYPE"])
+        self.assertEqual([(x["original"]["relationshipType"], x["count"]) for x in losses if x["kind"] == "relationship-type"],
+                         [("ZZZ_TYPE", 2), ("AAA_TYPE", 1)])
+
+    def test_a_file_contributor_is_split_only_before_an_email_in_parentheses(self):
+        forms = {"Bob (b@e.example)": ("Bob", "b@e.example"),
+                 "Bob (Example Corp) (b@e.example)": ("Bob (Example Corp)", "b@e.example"),
+                 "Bob  (b@e.example)": ("Bob ", "b@e.example"),
+                 **{s: (s, None) for s in ["Bob (Example Corp)", "Bob <b@e.example>", "William (Bill) Metzenthen",
+                                           "Bob ()", "Bob(b@e.example)", "(b@e.example)", " (b@e.example)",
+                                           "Bob (b at e.example)", "Bob (b@e.example) "]}}
+        for n, (string, want) in enumerate(forms.items()):
+            with self.subTest(string):
+                d = lossless()
+                d["files"] = [{"SPDXID": "SPDXRef-f", "fileName": "./f", "fileContributors": [string],
+                               "checksums": [{"algorithm": "SHA1", "checksumValue": "0" * 40}]}]
+                r = Run(f"contributor-{n}", ["--loss-list", "FILE"], d)
+                [person] = [x for x in json.loads(r.output.read_text())["@graph"] if x["type"] == "Person"]
+                emails = [i["identifier"] for i in person.get("externalIdentifier", [])]
+                self.assertEqual((person["name"], emails), (want[0], [want[1]] if want[1] else []))
+                self.assertEqual([x for x in r.json()["losses"] if "fileContributors" in x["location"]["field"]], [])
+                back = Run(f"contributor-back-{n}", ["--loss-list", "FILE"], str(r.output), direction="spdx3")
+                self.assertEqual(json.loads(back.output.read_text())["files"][0]["fileContributors"], [string])
+                self.assertEqual([x for x in back.json()["losses"] if x["kind"] == "unsupported-property"], [])
+
+    def test_a_contributor_and_a_supplier_with_one_name_and_email_are_one_person(self):
+        d = lossless()
+        d["packages"][0]["supplier"] = "Person: Bob (b@e.example)"
+        d["files"] = [{"SPDXID": "SPDXRef-f", "fileName": "./f", "fileContributors": ["Bob (b@e.example)"],
+                       "checksums": [{"algorithm": "SHA1", "checksumValue": "0" * 40}]}]
+        graph = json.loads(Run("contributor-supplier", [], d).output.read_text())["@graph"]
+        [person] = [x for x in graph if x["type"] == "Person"]
+        self.assertEqual({k for x in graph for k in ["suppliedBy", "originatedBy"] if person["spdxId"] in x.get(k, [])},
+                         {"suppliedBy", "originatedBy"})
+
+    def test_equal_losses_are_one_entry_with_their_number(self):
+        d = lossless()
+        d["packages"] = [pkg(f"SPDXRef-p{n}", downloadLocation="https://example.org/p") for n in range(5)]
+        d["documentDescribes"] = [p["SPDXID"] for p in d["packages"]]
+        d["relationships"] = []
+        r = Run("counted", ["--loss-list", "FILE"], d)
+        [entry] = [x for x in r.json()["losses"] if x["location"]["field"] == "documentDescribes"]
+        self.assertEqual((entry["count"], entry["original"]), (5, d["documentDescribes"]))
+        self.assertEqual(r.json()["summary"], {"total": 5, "byKind": {"relationship-source": 5}})
+        report = json.loads((WORK / "counted.report.json").read_text())
+        self.assertEqual([l["detail"] for l in report["losses"]], d["documentDescribes"])
 
     def test_a_tag_value_line_keeps_the_text_of_the_line(self):
         source = ROOT / "tests" / "convert" / "lossy.spdx"
@@ -349,7 +407,7 @@ class LossReport(unittest.TestCase):
 
     def test_the_summary_counts_the_losses(self):
         data = Run("summary", ["--loss-list", "FILE"], lossy()).json()
-        kinds = [x["kind"] for x in data["losses"]]
+        kinds = [x["kind"] for x in data["losses"] for _ in range(x["count"])]
         self.assertEqual(data["summary"], {"total": len(kinds), "byKind": {k: kinds.count(k) for k in set(kinds)}})
 
     def test_without_the_option_no_file_and_one_line_on_stderr(self):

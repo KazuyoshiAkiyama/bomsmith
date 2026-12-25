@@ -107,6 +107,8 @@ def contributorRule : PropRule File :=
           readActor c v (contributor := true)
           a := { a with fileContributors := sortedStrings (s :: a.fileContributors) }
           unless (c.actors.get? v).any (·.kind == .person) do propLoss c site P.originatedBy v
+          if (c.actors.get? v).any (·.contributorMisread) then
+            if let some name := (c.node? v).bind (·.first? P.name) then propLoss c { owner := v } P.name name
         | none => propLoss c site P.originatedBy v
       return a }
 
