@@ -82,7 +82,6 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
       | _ => none)
     (operands.filter ("LicenseRef-".isPrefixOf ·))
   let absorbed := absorbables byKey nodes ns kinds ids
-  let absorbedFiles := absorbed.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.file
   let absorbedRels := absorbed.fold (init := (∅ : Std.HashSet Term)) fun s _ a => s.insert a.rel
   let exts := (docNode?.map (extDocs byKey (operands.filterMap documentRefName?))).getD []
   { nodes, byKey, docNode?, docSubject, ns,
@@ -93,11 +92,11 @@ def Ctx.ofNodes (m : Nodes) : Ctx :=
     roots := (docNode?.map (rootsOf byKey)).getD [],
     exts,
     extEnds := extReferences exts (namedIris byKey nodes exts),
-    written := kinds.fold (init := kinds) fun k t _ => if absorbedFiles.contains t then k.erase t else k,
-    ids := ids.fold (init := ids) fun i t _ => if absorbedFiles.contains t then i.erase t else i,
+    written := absorbed.fold (init := kinds) fun k _ a => k.erase a.file,
+    ids := absorbed.fold (init := ids) fun i _ a => i.erase a.file,
     idLosses, licenseIds, licenseIdLosses,
     agents := agentInfos byKey nodes,
     licenses := computeLicenses byKey licenseIds (exts.flatMap (·.names)) nodes,
-    absorbed, absorbedFiles, absorbedRels }
+    absorbed, absorbedRels }
 
 end Bomsmith.Spdx3To2

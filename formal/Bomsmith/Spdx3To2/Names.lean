@@ -54,7 +54,6 @@ def member : String := expandedLicensing "member"
 def subjectLicense : String := expandedLicensing "subjectLicense"
 def subjectExtendableLicense : String := expandedLicensing "subjectExtendableLicense"
 def subjectAddition : String := expandedLicensing "subjectAddition"
-def sbomType : String := software "sbomType"
 
 open Bomsmith.Spdx2To3.Terms in
 def packageClasses : List String := [C.package, aiPackage, datasetPackage]

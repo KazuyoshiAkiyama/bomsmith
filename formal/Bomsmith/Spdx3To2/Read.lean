@@ -148,20 +148,21 @@ def Ctx.blankParts (c : Ctx) (t : Term) : List Term :=
     | .bnode _ => if p == rdfType || elementRefs.contains p then none else some o
     | _ => none).getD []
 
+/-- `seen` and the blank nodes that `start` reaches through its parts. -/
+def reachBlanks (c : Ctx) (seen : Std.HashSet Term) (start : List Term) : Std.HashSet Term :=
+  let rec go : Nat → Std.HashSet Term → List Term → Std.HashSet Term
+    | 0, seen, _ => seen
+    | _, seen, [] => seen
+    | fuel + 1, seen, t :: rest =>
+      if seen.contains t then go fuel seen rest
+      else go fuel (seen.insert t) (c.blankParts t ++ rest)
+  go (c.nodes.foldl (fun k n => k + n.props.length) 1) seen start
+
 /-- Mark as read a node that one loss declares whole, and the blank nodes it reaches through
 its parts. -/
 def visitWhole (c : Ctx) (t : Term) : M Unit := do
-  let blanks := c.blankParts
-  let rec go : Nat → List Term → M Unit
-    | 0, _ => pure ()
-    | _, [] => pure ()
-    | fuel + 1, u :: rest => do
-      if ← visited? u then go fuel rest
-      else
-        visit u
-        go fuel (blanks u ++ rest)
   visit t
-  go (c.nodes.foldl (fun k n => k + n.props.length) 1) (blanks t)
+  modify fun st => { st with visited := reachBlanks c st.visited (c.blankParts t) }
 
 /-- Read the node of `t`, a value of the property `p` that takes a child node of the class `cls`,
 below the owner (a blank node keeps the owner's location). A value that is not a node of that class

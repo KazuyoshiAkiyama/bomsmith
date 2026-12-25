@@ -97,7 +97,7 @@ def relationshipRule (c : Ctx) (loc : Loc) (r : Relationship) : Emit :=
           (if c.keptNodes.get.contains n.iri then retreat n.iri retreatedRelationship r.write else []) } ++
       (if r.relationshipType == "PATCH_APPLIED" then LossKind.relationshipType.emit loc "PATCH_APPLIED" else {}) ++
       (if c.describesFromDocument n &&
-          !isNoneOrNoAssertion r.spdxElementId && !isNoneOrNoAssertion r.relatedSpdxElement &&
+          !Bomsmith.Mapping.keyword r.spdxElementId && !Bomsmith.Mapping.keyword r.relatedSpdxElement &&
           !c.describesByMember to
        then LossKind.relationshipSource.emit (.document "documentDescribes")
          (if n.rule.swap then r.spdxElementId else r.relatedSpdxElement)

@@ -452,5 +452,5 @@ Decision. The user decided on 2026-12-25 how to choose a rule. The first line th
 Sources read on 2026-12-25 for lines 1 and 3.
 
 - The SPDX guide from 2.3 to 3.0: <https://github.com/spdx/using/blob/main/docs/diff/v2.3-v3.0.md> (last changed in commit `80eba34`). It covers the direction to SPDX 3 only.
-- The converter of the SPDX Java library: <https://github.com/spdx/Spdx-Java-Library/blob/master/src/main/java/org/spdx/library/conversion/Spdx2to3Converter.java> (commit `78615de`, latest release v2.0.5). It converts to SPDX 3 only.
+- The converter of the SPDX Java library: <https://github.com/spdx/Spdx-Java-Library/blob/master/src/main/java/org/spdx/library/conversion/Spdx2to3Converter.java> (commit `78615de`, latest release v2.0.5). It converts to SPDX 3 only. It copies `homepage` and `downloadLocation` with no check (lines 1364 and 1369).
 - The converter of the SPDX Python tools: <https://github.com/spdx/tools-python/tree/main/src/spdx_tools/spdx3/bump_from_spdx2> (commit `cef432a`). It converts to SPDX 3 only.

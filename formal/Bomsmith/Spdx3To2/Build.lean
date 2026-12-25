@@ -18,26 +18,14 @@ structure Built where
   /-- Where a loss of the guard is located. -/
   docSubject : Term
 
-/-- The blank nodes that a node with an IRI for which `owner` holds reaches through its parts. -/
-def ownedBlanks (c : Ctx) (owner : Node → Bool) : Std.HashSet Term :=
-  let start := c.nodes.flatMap fun n => match n.subject with
-    | .iri _ => if owner n then c.blankParts n.subject else []
-    | _ => []
-  let fuel := c.nodes.foldl (fun k n => k + n.props.length) 1
-  let rec go : Nat → Std.HashSet Term → List Term → Std.HashSet Term
-    | 0, seen, _ => seen
-    | _, seen, [] => seen
-    | fuel + 1, seen, t :: rest =>
-      if seen.contains t then go fuel seen rest
-      else go fuel (seen.insert t) (c.blankParts t ++ rest)
-  go fuel {} start
-
 /-- Every node that no rule read is a loss (`docs/conversion-rules.md` section 11, "Which nodes
 are written"), except a blank node that a
 node with an IRI that no rule read reaches: the loss of that node declares it. -/
 def sweep (c : Ctx) : M Unit := do
   let read := (← get).visited
-  let covered := ownedBlanks c fun n => !read.contains n.subject
+  let covered := reachBlanks c {} <| c.nodes.flatMap fun n => match n.subject with
+    | .iri _ => if read.contains n.subject then [] else c.blankParts n.subject
+    | _ => []
   for n in c.nodes do
     unless read.contains n.subject || covered.contains n.subject do
       let untypedBlank := match n.subject with

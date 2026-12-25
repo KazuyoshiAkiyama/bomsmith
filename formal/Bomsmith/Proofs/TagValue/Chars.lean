@@ -295,6 +295,4 @@ theorem words_word {w : Chars} (hw : ∀ x ∈ w, isWs x = false) (hne : w ≠ [
   simp only [List.append_nil] at this
   simp [words, this, wordsAux, hne]
 
-theorem words_nil : words [] = [] := rfl
-
 end Bomsmith.Spdx2.TagValue

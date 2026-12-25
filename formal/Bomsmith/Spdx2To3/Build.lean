@@ -13,8 +13,6 @@ def cat (es : List Emit) : Emit :=
 
 instance : Append Emit := ⟨fun a b => { triples := a.triples ++ b.triples, losses := a.losses ++ b.losses }⟩
 
-def ofTriples (ts : List Rdf.Triple) : Emit := { triples := ts }
-
 end Bomsmith.Stage1.Emit
 
 namespace Bomsmith.Spdx2To3
@@ -391,16 +389,14 @@ def licenseRel (c : Ctx) (owner : String) (type : V.RelationshipType) (s : Strin
   let (target, ts) := licenseTarget c s
   ts ++ relationship c owner type none target
 
-def isNoneOrNoAssertion (s : String) : Bool := s == "NONE" || s == "NOASSERTION"
-
 def licenseJoin (list : List String) : String :=
-  let (removed, rest) := list.partition isNoneOrNoAssertion
+  let (removed, rest) := list.partition keyword
   let wrap (m : String) := if m.contains ' ' && rest.length > 1 then "(" ++ m ++ ")" else m
   if rest.isEmpty then (if removed.contains "NOASSERTION" then "NOASSERTION" else "NONE")
   else " AND ".intercalate (rest.map wrap)
 
 def licenseList (c : Ctx) (loc : Loc) (owner : String) (list : List String) : Emit :=
-  let (removed, rest) := list.partition isNoneOrNoAssertion
+  let (removed, rest) := list.partition keyword
   { triples := licenseRel c owner V.RelationshipType.hasDeclaredLicense (licenseJoin list) } ++
   (if !removed.isEmpty && (!rest.isEmpty || removed.eraseDups.length ≥ 2)
    then LossKind.noAssertion.emit loc (", ".intercalate removed) else {}) ++

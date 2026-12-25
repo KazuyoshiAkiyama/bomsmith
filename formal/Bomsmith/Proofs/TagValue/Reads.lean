@@ -11,12 +11,6 @@ namespace Bomsmith.Spdx2.TagValue
 
 open Bomsmith.Spdx2.Json
 
-theorem map_eq_flatMap_singleton {α β : Type} (f : α → β) (l : List α) :
-    l.map f = l.flatMap fun x => [f x] := by
-  induction l with
-  | nil => rfl
-  | cons x xs ih => simp [ih]
-
 /-- The reader's fold over numbered lines. -/
 def runN (st : St) (ns : List (Nat × Line)) : St := ns.foldl (fun st (n, l) => step st n l) st
 
@@ -133,7 +127,7 @@ theorem reads_many {α β : Type} {mk : St → α → St} {st : St} {a a' : α} 
     Reads (mk st a) (many t (bs.map enc)) (mk st a') := by
   have e : many t (bs.map enc) = bs.flatMap fun b => [ln t (enc b)] := by
     rw [many, List.map_map]
-    exact map_eq_flatMap_singleton _ _
+    exact List.map_eq_flatMap
   rw [e]
   exact reads_flatMap _ get set bs (fun a b hb => Reads.single fun n => hstep a b n hb) hgs hss hsg
     ha ha'

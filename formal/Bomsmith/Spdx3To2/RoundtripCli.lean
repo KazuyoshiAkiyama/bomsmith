@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Bomsmith.Spdx3.JsonLd
+import Bomsmith.Spdx3To2.Cli
 import Bomsmith.Spdx3To2.Decide
 import Bomsmith.Spdx3To2.Fuzz
 import Bomsmith.Spdx3To2.Report
@@ -127,15 +128,6 @@ def backOrders (ctxPath inPath outPath : String) : IO UInt32 := do
   if differing.isEmpty then IO.println s!"{inPath}\tOK\tthe three orders give the same SPDX 2.3 bytes"
   return if differing.isEmpty then 0 else 1
 
-def firstDifferences (a b : Doc) : List String :=
-  let fa := a.fields
-  let fb := b.fields
-  ((fa ++ fb).map (·.1)).eraseDups.filter fun k =>
-    match Obj.get? fa k, Obj.get? fb k with
-    | some x, some y => !jvBeq x y
-    | none, none => false
-    | _, _ => true
-
 structure FuzzOptions where
   identity : Bool := false
   print : Nat := 5
@@ -247,13 +239,13 @@ def backFuzz (n seed : Nat) : IO UInt32 := do
       let (doc', report') := backBytes r'
       let (doc'', report'') := backBytes r''
       if doc != doc' then
-        f := f.add "order-document" (describe s!"fields that differ: {firstDifferences r.doc r'.doc}")
+        f := f.add "order-document" (describe s!"fields that differ: {Cli.differingFields r.doc r'.doc}")
       if report != report' then
         f := f.add "order-report" (describe s!"first lines that differ: {firstLineDifference report report'}")
       if doc != doc'' then
         let k := copied.getD "no copy"
         labelByCopy := labelByCopy.insert k (labelByCopy.getD k 0 + 1)
-        f := f.add "label-document" (describe s!"fields that differ: {firstDifferences r.doc r''.doc}")
+        f := f.add "label-document" (describe s!"fields that differ: {Cli.differingFields r.doc r''.doc}")
       if report != report'' then
         f := f.add "label-report" (describe s!"first lines that differ: {firstLineDifference report report''}")
       for m in nodes.toList do

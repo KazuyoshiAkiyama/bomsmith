@@ -77,7 +77,6 @@ structure Ctx where
   agents : Std.HashMap Term AgentInfo
   licenses : Std.HashMap Term Lic
   absorbed : Std.HashMap Term Absorbed
-  absorbedFiles : Std.HashSet Term
   absorbedRels : Std.HashSet Term
 
 def Ctx.node? (c : Ctx) (t : Term) : Option Node := c.byKey.get? t

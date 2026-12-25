@@ -108,7 +108,7 @@ theorem sel_append (k : String) (a b : List (String × Annotation)) :
     sel k (a ++ b) = sel k a ++ sel k b := List.filterMap_append
 
 theorem sel_flatMap {α : Type} (k : String) (f : α → List (String × Annotation)) (l : List α) :
-    sel k (l.flatMap f) = l.flatMap fun x => sel k (f x) := filterMap_flatMap' _ _ _
+    sel k (l.flatMap f) = l.flatMap fun x => sel k (f x) := List.filterMap_flatMap
 
 theorem sel_tag (t k : String) (anns : List Annotation) :
     sel k (anns.map fun a => (t, a)) = if t == k then anns else [] := by
@@ -149,13 +149,6 @@ theorem mem_orphans {d : Doc} {f : File} (h : f ∈ orphans d) : f ∈ d.files :
 theorem mem_owned {d : Doc} {i : Nat} {f : File} (h : f ∈ owned d i) : f ∈ d.files :=
   (List.mem_filter.1 h).1
 
-theorem fst_mem_of_mem_zipIdx {α : Type} {l : List α} {x : α × Nat} (h : x ∈ l.zipIdx) : x.1 ∈ l := by
-  obtain ⟨a, i⟩ := x
-  obtain ⟨_, hx⟩ := List.mem_zipIdx' h
-  show a ∈ l
-  rw [hx]
-  exact List.getElem_mem _
-
 theorem sel_pkg (d : Doc) (h : IdsOk d) (p : Package) (hp : p ∈ d.packages) :
     sel p.spdxId (annsDoc d) = p.annotations := by
   have h1 : (d.spdxId == p.spdxId) = false := by simpa using (h.doc_pkg p hp).symm
@@ -189,7 +182,7 @@ theorem sel_snippet (d : Doc) (h : IdsOk d) (s : Snippet) (hs : s ∈ d.snippets
     rw [flatMap_congr' (G := fun _ => []) (fun x hx => by
       rw [flatMap_key_ne (·.spdxId) (·.annotations) _ _
         (fun f hf => h.file_snippet f (mem_owned hf) s hs)]
-      have := h.pkg_snippet x.1 (fst_mem_of_mem_zipIdx hx) s hs
+      have := h.pkg_snippet x.1 (List.fst_mem_of_mem_zipIdx hx) s hs
       simp [this])]
     exact flatMap_nil' _
   have h4 : (d.snippets.flatMap fun x => if x.spdxId == s.spdxId then x.annotations else []) =
@@ -205,7 +198,7 @@ theorem sel_doc (d : Doc) (h : IdsOk d) : sel d.spdxId (annsDoc d) = d.annotatio
           (owned d x.2).flatMap fun f => if f.spdxId == d.spdxId then f.annotations else []) = [] := by
     rw [flatMap_congr' (G := fun _ => []) (fun x hx => by
       rw [flatMap_key_ne (·.spdxId) (·.annotations) _ _ (fun f hf => h.doc_file f (mem_owned hf))]
-      have := h.doc_pkg x.1 (fst_mem_of_mem_zipIdx hx)
+      have := h.doc_pkg x.1 (List.fst_mem_of_mem_zipIdx hx)
       simp [this])]
     exact flatMap_nil' _
   have h4 : (d.snippets.flatMap fun x => if x.spdxId == d.spdxId then x.annotations else []) = [] :=
@@ -226,7 +219,7 @@ theorem sel_file (d : Doc) (h : IdsOk d) (f : File) (hf : f ∈ d.files) :
         if ownerOf d f == some i then f.annotations else [] := by
     rw [flatMap_congr' (G := fun x => if ownerOf d f == some x.2 then f.annotations else [])
       (fun x hx => by
-        have hne := h.pkg_file x.1 (fst_mem_of_mem_zipIdx hx) f hf
+        have hne := h.pkg_file x.1 (List.fst_mem_of_mem_zipIdx hx) f hf
         have hk := flatMap_filter_key (·.spdxId) (·.annotations) d.files f
           (fun g => ownerOf d g == some x.2) h.files hf
         rw [show owned d x.2 = d.files.filter (fun g => ownerOf d g == some x.2) from rfl, hk]
@@ -286,7 +279,7 @@ theorem mem_annsDoc {d : Doc} {ta : String × Annotation} (h : ta ∈ annsDoc d)
     ⟨s, hs, a, _, rfl⟩
   · exact Or.inl rfl
   · exact Or.inr (Or.inr (Or.inl ⟨f, mem_orphans hf, rfl⟩))
-  · exact Or.inr (Or.inl ⟨x.1, fst_mem_of_mem_zipIdx hx, rfl⟩)
+  · exact Or.inr (Or.inl ⟨x.1, List.fst_mem_of_mem_zipIdx hx, rfl⟩)
   · exact Or.inr (Or.inr (Or.inl ⟨f, mem_owned hf, rfl⟩))
   · exact Or.inr (Or.inr (Or.inr ⟨s, hs, rfl⟩))
 

@@ -5,8 +5,6 @@ formal/Bomsmith/Spdx2/Json.lean.
 
 For each structure T, in the order of Json.lean (each uses only earlier ones):
 
-- `T.get_k`: looking the key k up in the written object `T.fields x` is
-  looking it up in the segment written for k;
 - `T.read_k`: reading the field k of `T.fields x` gives the field of x;
 - `T.read_write`: `T.read x.write = .ok x`, by rewriting with the `read_k`.
 
@@ -28,10 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "formal" / "Bomsmith" / "Spdx2" / "Json.lean"
 
-LOOKUP = ("get?_cat_wReq, get?_cat_wOpt, get?_cat_wList, get?_cat_nil, String.reduceBEq, "
-          "ite_true, ite_false, Bool.false_eq_true, Option.or_none")
 READ = ("get?_cat_wReq, get?_cat_wOpt, get?_cat_wList, get?_cat_nil, String.reduceBEq, ite_true, "
-        "Option.or_none, reqOf_write, optOf_map, listOf_write, listOf_arr")
+        "ite_false, Bool.false_eq_true, Option.or_none, reqOf_write, optOf_map, listOf_write, listOf_arr")
 
 def split_top(body, sep):
     out, depth, cur = [], 0, ""
@@ -90,27 +86,23 @@ def main():
         if t not in fields:
             sys.exit(f"{t}: a reader without fields")
         x, segs = fields[t]
-        by_key = {}
+        keys_written = []
         for seg in segs:
             km = re.match(r'w(?:Req|Opt|List) "([^"]+)"', seg)
             if not km:
                 sys.exit(f"{t}: cannot read the segment {seg!r}")
-            by_key[km.group(1)] = seg
+            keys_written.append(km.group(1))
         keys_read = [k for _, _, k, _ in items]
-        if sorted(keys_read) != sorted(by_key):
-            sys.exit(f"{t}: written keys {sorted(by_key)} but read keys {sorted(keys_read)}")
+        if sorted(keys_read) != sorted(keys_written):
+            sys.exit(f"{t}: written keys {sorted(keys_written)} but read keys {sorted(keys_read)}")
         names = []
         for fld, how, key, fn in items:
             name = re.sub(r"\W", "_", key)
             w("")
-            w(f"theorem {t}.get_{name} ({x} : {t}) :")
-            w(f"    Obj.get? {x}.fields \"{key}\" = Obj.get? (Obj.cat [{by_key[key]}]) \"{key}\" := by")
-            w(f"  simp only [{t}.fields, {LOOKUP}]")
-            w("")
             w(f"theorem {t}.read_{name} ({x} : {t}) : {how} {x}.fields \"{key}\" {fn} = .ok {x}.{fld} := by")
-            w(f"  simp only [{how}, {t}.get_{name}, {READ}]")
+            w(f"  simp only [{how}, {t}.fields, {READ}]")
             names.append(f"{t}.read_{name}")
-            count += 2
+            count += 1
         w("")
         w(f"theorem {t}.read_obj (o : Obj) : {t}.read (.obj o) = {t}.readObj o := rfl")
         w("")

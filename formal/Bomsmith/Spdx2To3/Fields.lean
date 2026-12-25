@@ -72,7 +72,7 @@ def lossRule (key : String) (k : LossKind) : FieldRule :=
 def keywordLitRule (key : String) (p : String) (dt : String) : FieldRule :=
   { key, target := shortTerm p, losses := [LossKind.noAssertion],
     apply := onStr fun _ s v =>
-      if isNoneOrNoAssertion v then LossKind.noAssertion.emit s.loc v
+      if keyword v then LossKind.noAssertion.emit s.loc v
       else { triples := [lit (owner s) p v dt] } }
 
 def licenseRelRule (key : String) (type : V.RelationshipType) : FieldRule :=
@@ -118,10 +118,6 @@ def documentDescribesRule : FieldRule :=
             (if t != c.docIri then [link (.iri c.sbomIri) P.rootElement t] else []),
           losses := if c.describesByEntry t then [] else [LossKind.relationshipSource.at s.loc member] } }
 
-def documentAnnotationsRule : FieldRule :=
-  { annotationsRule with
-    apply := onList Annotation.read fun c s xs => Emit.cat (xs.map (annotation c s.loc c.docIri)) }
-
 def documentFields : List FieldRule :=
   [noInfo "spdxVersion", noInfo "SPDXID",
    { key := "documentNamespace", target := "(none)", losses := [LossKind.spelling],
@@ -134,7 +130,7 @@ def documentFields : List FieldRule :=
    externalDocumentRefsRule,
    litRule "comment" P.comment,
    documentDescribesRule,
-   documentAnnotationsRule,
+   annotationsRule,
    { key := "revieweds", target := "Annotation (review)", losses := [LossKind.actor],
      apply := onList Review.read fun c s xs => Emit.cat (xs.map (review c s.loc)) }]
 

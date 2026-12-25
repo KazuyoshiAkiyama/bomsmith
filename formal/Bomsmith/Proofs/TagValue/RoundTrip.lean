@@ -239,7 +239,7 @@ theorem blocks_ok (d : Doc) (h : Parts d) : ∀ b ∈ blocks d, b.Ok := by
   · exact hfile f (mem_orphans hf) b hb
   · simp only [pkgBlocks, List.mem_cons, List.mem_map] at hb
     rcases hb with rfl | ⟨a, _, rfl⟩
-    · exact pkgOk_of_parts d h x.1 (fst_mem_of_mem_zipIdx hx)
+    · exact pkgOk_of_parts d h x.1 (List.fst_mem_of_mem_zipIdx hx)
     · trivial
   · exact hfile f (mem_owned hf) b hb
   · simp only [snippetBlocks, List.mem_cons, List.mem_map] at hb

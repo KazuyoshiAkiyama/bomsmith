@@ -15,9 +15,6 @@ namespace Bomsmith.Json
 @[simp] theorem mapError_ok {α} (a : α) (g : String → String) :
     (Except.ok a : R α).mapError g = .ok a := rfl
 @[simp] theorem Except_map_ok {α β} (a : α) (f : α → β) : (Except.ok a : R α).map f = .ok (f a) := rfl
-@[simp] theorem pure_ok {α} (a : α) : (pure a : R α) = .ok a := rfl
-
-@[simp] theorem get?_nil (k : String) : Obj.get? [] k = none := rfl
 
 theorem get?_append (a b : Obj) (k : String) :
     Obj.get? (a ++ b) k = (Obj.get? a k).or (Obj.get? b k) := by
@@ -49,9 +46,6 @@ theorem cat_cons (s : Obj) (ss : List Obj) : Obj.cat (s :: ss) = s ++ Obj.cat ss
   rw [cat_cons, get?_append]
   by_cases h : (k == k') = true <;> cases xs <;> simp [Obj.get?, wList, h]
 
-@[simp] theorem reqOf_some {α} {k : String} {f : JV → R α} {v : JV} {a : α} (h : f v = .ok a) :
-    reqOf k (some v) f = .ok a := by simp [reqOf, h]
-
 /-- `f` reads back what `g` writes. -/
 class RoundTrip {α} (f : JV → R α) (g : α → JV) : Prop where
   rt : ∀ a, f (g a) = .ok a
@@ -79,11 +73,7 @@ theorem mapM_map_ok {α} {f : JV → R α} {g : α → JV} (h : ∀ a, f (g a) =
     [h : RoundTrip f g] : listOf k (some (.arr (xs.map g))) f = .ok xs := by
   simp [listOf, asArr, mapM_map_ok h.rt]
 
-@[simp] theorem asStr_str (s : String) : asStr (.str s) = .ok s := rfl
-instance : RoundTrip asStr JV.str := ⟨fun _ => rfl⟩
 instance : RoundTrip asBool JV.bool := ⟨fun _ => rfl⟩
 instance : RoundTrip asNat (JV.num ∘ Int.ofNat) := ⟨fun n => by simp [asNat]⟩
-@[simp] theorem asBool_bool (b : Bool) : asBool (.bool b) = .ok b := rfl
-@[simp] theorem asNat_num (n : Nat) : asNat (.num (Int.ofNat n)) = .ok n := by simp [asNat]
 
 end Bomsmith.Json

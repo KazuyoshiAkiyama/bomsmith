@@ -98,13 +98,6 @@ def referenceRules : List (PropRule RefAcc) :=
 def contentRules : List (PropRule RefAcc) :=
   [refTypeRule P.contentIdentifierType, refValuesRule P.contentIdentifierValue, refCommentRule]
 
-/-- The category and the type of an entry, from the table of E3 read from right to left; any
-other type is `OTHER` with the local name, and `refEntries` says whether it is written. -/
-def refEntry (pick : RefTarget → Option String) (iri : String) : String × String :=
-  match RefTarget.known.find? (fun (_, _, r) => pick r == some iri) with
-  | some (t, c, _) => (ctorName c, t)
-  | none => ("OTHER", localName iri)
-
 def identifierIri : RefTarget → Option String
   | .identifier t => some t.iri
   | _ => none
@@ -117,17 +110,17 @@ def contentIri : RefTarget → Option String
   | .content t => some t.iri
   | _ => none
 
-/-- `written` holds for `other` alone, which comes back as itself. For any other type SPDX 2.3
-has no name, and both choices give a loss. -/
-inductive UnlistedType where
-  | written
-  | lost
-  deriving DecidableEq
+/-- The category and the type of an entry, from the table of E3 read from right to left, or none
+when SPDX 2.3 does not name the type. The `other` of `externalRef` comes back as itself. -/
+def refEntry (pick : RefTarget → Option String) (iri : String) : Option (String × String) :=
+  match RefTarget.known.find? (fun (_, _, r) => pick r == some iri) with
+  | some (t, c, _) => some (ctorName c, t)
+  | none => if pick (.reference .other) == some iri then some ("OTHER", "other") else none
 
 /-- One entry for each pair of a value (identifier, locator, content value) and a comment, or
 for each value when the node has no comment. -/
 def refEntries {α : Type} (add : α → ExternalRef → α) (p cls : String) (rules : List (PropRule RefAcc))
-    (pick : RefTarget → Option String) (unlisted : UnlistedType) : PropRule α :=
+    (pick : RefTarget → Option String) : PropRule α :=
   { predicate := p, target := "externalRefs", losses := [.unsupportedProperty],
     apply := fun c site _ vs a => do
       let mut a := a
@@ -136,10 +129,9 @@ def refEntries {α : Type} (add : α → ExternalRef → α) (p cls : String) (r
         match r.type with
         | none => propLoss c site p v
         | some iri =>
-          let (cat, ty) := refEntry pick iri
-          if cat == "OTHER" && (unlisted == .lost || iri != V.ExternalRefType.other.iri) then
-            propLoss c site p v
-          else
+          match refEntry pick iri with
+          | none => propLoss c site p v
+          | some (cat, ty) =>
             let comments : List (Option String) :=
               if r.comments.isEmpty then [none] else r.comments.map some
             for x in r.values do
@@ -167,9 +159,9 @@ def purlRule {α : Type} (add : α → ExternalRef → α) : PropRule α :=
 
 def externalRefRules {α : Type} (add : α → ExternalRef → α) : List (PropRule α) :=
   [purlRule add,
-   refEntries add P.externalIdentifier C.externalIdentifier identifierRules identifierIri .lost,
-   refEntries add P.contentIdentifier C.contentIdentifier contentRules contentIri .lost,
-   refEntries add P.externalRef C.externalRef referenceRules referenceIri .written]
+   refEntries add P.externalIdentifier C.externalIdentifier identifierRules identifierIri,
+   refEntries add P.contentIdentifier C.contentIdentifier contentRules contentIri,
+   refEntries add P.externalRef C.externalRef referenceRules referenceIri]
 
 def refKey (r : ExternalRef) : String :=
   r.referenceCategory ++ "\x1f" ++ r.referenceType ++ "\x1f" ++ r.referenceLocator ++ "\x1f" ++

@@ -6,7 +6,7 @@ open Bomsmith.Model in
 #assert_standard_axioms Class.mem_all Class.ofIri?_iri
 
 open Bomsmith.Rdf in
-#assert_standard_axioms decode_encode canon_eq_canonFast decode_eq_decodeFast
+#assert_standard_axioms canon_equiv decode_encode canon_eq_canonFast decode_eq_decodeFast
 
 open Bomsmith.Spdx2 in
 #assert_standard_axioms project_sound ref_resolves project_describes_closed project_refs_closed
