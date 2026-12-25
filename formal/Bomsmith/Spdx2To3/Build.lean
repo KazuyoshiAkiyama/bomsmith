@@ -454,8 +454,7 @@ def readLicenseInfo (docRefs : List String) (statement : String) : Option (List 
     !members.contains "" && members.all fun e => (operands e).all fun o =>
       !"DocumentRef-".isPrefixOf o || docRefs.any fun name => (name ++ ":").isPrefixOf o
 
-/-- The names that the conversion back can give a namespace. Entries with one name share a node, so
-one entry with no namespace takes the name away. -/
+/-- The names that the conversion back can give a namespace. -/
 def Ctx.docRefNames (c : Ctx) : List String :=
   let (named, unnamed) := c.doc.externalDocumentRefs.partition fun e =>
     Spdx2.trimEnd e.spdxDocument (· == '#') != ""

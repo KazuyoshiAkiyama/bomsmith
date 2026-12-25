@@ -1436,7 +1436,7 @@ Both lists are sorted by the compact JSON text of their entries, and no entry oc
 
 A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document again, with four kinds of exception: the fields with a loss in either report, the fields of section 9, the values in the `synthesized` list of the report back, and the nine rewrites below. In each rewrite, the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion back returns one of the two. Section 4 of `docs/p1/e4-contract.md` lists the rewrites as equivalences. Checks R7 and R8 compare the two documents after the rewrites. For a relationship, a loss in the first report at a relationship with the same two ends, in either order, counts as its loss. So a relationship with no comment can come back with a comment, when the input holds that comment at a relationship with the same two ends and the first report holds a loss there. Sections 15 and 16 of `docs/p1/e4-contract.md` state the rule.
 
-When the report back holds `unsupported-element` at an element and the result does not hold that element, the checks leave out the fields of the element, and the relationships and the members of `documentDescribes` and `hasFiles` that name it. The result holds the element when it holds an element of the same kind with the same identifier. A file that comes back as a package is not held, and the checks also leave out that package. When the result holds the element, the checks compare its fields. The checks always compare the document.
+When the report back holds `unsupported-element` at an element and the result does not hold that element, the checks leave out the fields of the element, and the relationships and the members of `documentDescribes` and `hasFiles` that name it. The result holds the element when it holds an element of the same kind with the same identifier. When the result holds the element, the checks compare its fields. The checks always compare the document.
 
 1. A member of `documentDescribes` comes back as a member and also as a `DESCRIBES` relationship from the document. A `DESCRIBES` relationship from the document comes back the same way.
 2. A member of the `hasFiles` of a package comes back as a `CONTAINS` relationship from the package.
@@ -1452,7 +1452,7 @@ A relationship that keeps its original entries (section 6) comes back as those e
 
 Rewrites 1 to 3 can give one relationship for two fields of the input, such as a member of `documentDescribes` beside the `DESCRIBES` relationship from the document. A loss of the conversion to SPDX 3 covers that relationship only when the report holds a loss at each of the two fields.
 
-The approved statement `norm23_losses` requires a loss at each field of these rewrites. `docs/open-questions.md` B28 records the difference for review. B29 lists round trips that checks R7 and R8 do not cover. B31 lists three wrong results that the comparison of R7 and R8 still accepts, because a loss names a field and not one member of it.
+The approved statement `norm23_losses` requires a loss at each field of these rewrites. `docs/open-questions.md` B28 records the difference for review. B29 lists round trips that checks R7 and R8 do not cover. B31 lists two wrong results that the comparison of R7 and R8 still accepts, because a loss names a field and not one member of it.
 
 ### Limits
 

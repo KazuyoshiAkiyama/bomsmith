@@ -214,11 +214,6 @@ def normalDoc (d : Doc) (rels : List Rel) : Doc :=
                annotations := s.annotations.map spellAnnotation },
     relationships := rels.map (·.rel) }
 
-/-- `normalDoc` reads each `REVIEW` annotation of the document as an entry of `revieweds`,
-so a synthesized value that the conversion back reports at `annotations` belongs to the
-entries of `revieweds` too. -/
-def reviewSynthesizedAt : List Loc := [.document "revieweds", .document "annotations"]
-
 /-- Section 16: "A loss covers a member of the rewritten `revieweds` only at the field
 that the member comes from: `revieweds` for an entry of `revieweds`, `annotations` for
 an annotation of type `REVIEW`." Each member is keyed by its text in `fields`. -/
@@ -232,7 +227,6 @@ structure Field where
   value : JV
   origins : List Loc
   memberOrigins : List (String × Loc) := []
-  synthesizedAt : List Loc
   standsForMembers : List (Loc × String) := []
 
 def fields (d : Doc) : List Field :=
@@ -246,9 +240,6 @@ def fields (d : Doc) : List Field :=
         | some x => x.origins
         | none => [i.loc],
       memberOrigins := if i.loc == .document "revieweds" then reviewOrigins d else [],
-      synthesizedAt := match i.loc with
-        | .document "revieweds" => reviewSynthesizedAt
-        | l => [l],
       standsForMembers := (rel.map (·.standsForMembers)).getD [] }
 
 def Field.same (x y : Field) : Bool := x.loc == y.loc && jvBeq x.value y.value
@@ -380,29 +371,13 @@ def replacedOnlySynthesized (synth : List String) (dv ev : JV) : Bool :=
   | .arr ns, .arr ms => ns.all fun n => ms.any fun m => leavesSynthesized synth m n
   | _, _ => true
 
-partial def holdsLeaves (m n : JV) : Bool :=
-  jvText m == jvText n ||
-  match m, n with
-  | .obj ms, .obj ns => ns.all fun (k, y) => (ms.lookup k).any (holdsLeaves · y)
-  | .arr ms, .arr ns => ns.all fun y => ms.any (holdsLeaves · y)
-  | _, _ => false
-
-/-- "A field of `e` keeps every part of the field of `d` when each member of the
-field of `d` has a member in `e` that holds every leaf of it with the same
-value." -/
-def keepsEveryPart (dv ev : JV) : Bool :=
-  match dv, ev with
-  | .arr ns, .arr ms => ns.all fun n => ms.any (holdsLeaves · n)
-  | n, m => holdsLeaves m n
-
 def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : List Undeclared :=
   let c := Spdx2To3.Ctx.ofDoc d
   /- "When `B` holds the loss `unsupported-element` at an element and `e` does not
   hold the element, the comparison leaves out the fields of that element, and the
   relationships and the members of `documentDescribes` and `hasFiles` that name it.
   This rule does not apply to the document, which is always written." `e` holds the
-  element when it holds an element of the same kind and identifier, so a file that
-  the result holds as a package is not held. -/
+  element when it holds an element of the same kind and identifier. -/
   let unsupported := ((b.losses.filter (·.pattern == LossKind.unsupportedElement.pattern)).map
     (·.subject.key)).filter fun n => n != c.docIri && n != c.sbomIri
   let written := (elementIris e).map (·.2)
@@ -416,18 +391,10 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     match c.resolve s with
     | .external i _ => unwritten.contains i
     | _ => false
-  /- Section 17: "An element of the result is left out of the comparison only when it
-  is a package, the input holds a file with the same identifier, and `B` holds
-  `unsupported-element` at that file." -/
-  let leftOut (l : Loc) :=
-    unwrittenLocs.contains (owner l) ||
-    match l with
-    | .package id _ => unwrittenLocs.contains (.file id "")
-    | _ => false
   let kept (x : Field) :=
     match x.loc with
     | .relationship r => !(endSkipped r.spdxElementId || endSkipped r.relatedSpdxElement)
-    | l => !leftOut l
+    | l => !unwrittenLocs.contains (owner l)
   let fd := (fields d).filter kept
   let fe := (fields e).filter kept
   /- For the rewritten `revieweds`, section 17: "A loss of `A` covers a member that
@@ -447,25 +414,19 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     several fields of the input only when `A` holds a loss at each of them." -/
     | _, _ => !x.origins.isEmpty && x.origins.all (holdsAt a)
   let synthAt (l : Loc) := (b.synthesized.filter (sameReportedLoc ·.loc l)).map (·.value)
-  let synthOf (x : Field) := x.synthesizedAt.flatMap synthAt
   /- "A synthesized value of a location is the `value` of an entry of
   `synthesized` in `B` at that location." -/
   let synthesizedIn (x : Field) (other : Option Field) :=
     match x.loc with
     | .relationship _ => x.standsForMembers.any fun (l, m) => (synthAt l).contains m
-    | _ => onlySynthesized (synthOf x) x.value (other.map (·.value))
+    | _ => onlySynthesized (synthAt x.loc) x.value (other.map (·.value))
   let elementNodes (l : Loc) := ((elementIris d).filter fun (_, k) => sameReportedLoc k (owner l)).map (·.1)
   /- "`B` holds a loss at the node of the element of the field, `e` holds a field
   at the location, and that field differs from the field of `d` only in
   synthesized values." -/
   let replacedByB (x : Field) :=
     (elementNodes x.loc).any (fun n => b.losses.any (·.subject.key == n)) &&
-    (fe.find? (·.loc == x.loc)).any fun y => replacedOnlySynthesized (synthOf x) x.value y.value
-  /- "`e` must hold a field at the location that keeps every part of the field of
-  `d` and differs from it only in synthesized values." -/
-  let keptWithSynthesized (x : Field) :=
-    !(synthOf x).isEmpty && (fe.find? (·.loc == x.loc)).any fun y =>
-      keepsEveryPart x.value y.value && onlySynthesized (synthOf x) y.value (some x.value)
+    (fe.find? (·.loc == x.loc)).any fun y => replacedOnlySynthesized (synthAt x.loc) x.value y.value
   /- Sections 15 and 16: "For a relationship of `d` that has no comment and no equal in
   `e`, it is enough that `e` holds a relationship with the same two ends, in the same
   order, the same type, and a comment, and that the comment is the comment of a
@@ -483,11 +444,10 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     | _ => false
   /- "Each field of `d` must have an equal field in `e`. Otherwise `A` must hold a
   loss at the location of the field, or the field must be in the list of fields
-  that carry no information", or `e` keeps it with synthesized values only, "or `B`
-  must declare that it replaced the value." The contract does not apply the list
-  to `documentNamespace`. -/
+  that carry no information", "or `B` must declare that it replaced the value". The
+  contract does not apply the list to `documentNamespace`. -/
   let inputOnly := fd.filter fun x =>
-    !fe.any x.same && !lossOfA x (fe.find? (·.loc == x.loc)) && !keptWithSynthesized x && !replacedByB x && !commentOfLossy x &&
+    !fe.any x.same && !lossOfA x (fe.find? (·.loc == x.loc)) && !replacedByB x && !commentOfLossy x &&
     (x.loc == .document "documentNamespace" || !Spdx2To3.noInformation ⟨x.loc, x.value⟩)
   /- "Each field of `e` must have an equal field in `d`. Otherwise `A` must hold a
   loss at the location of the field, or the field of `e` must differ from the

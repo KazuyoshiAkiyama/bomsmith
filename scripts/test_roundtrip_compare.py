@@ -798,34 +798,24 @@ class SynthesizedValues(Same):
         lost = [loss_b(node("SPDXRef-p1"))]
         self.assertDiffers(d, e, [where_, where_], a=self.loss_at_package, b=report_b(lost, [synthesized(where_, "other")]))
         self.assertEqualDocs(d, e, a=self.loss_at_package, b=report_b(lost, [synthesized(where_, "made up")]))
-        self.assertEqualDocs(d, e, a=self.loss_at_package, b=report_b(synth=[synthesized(where_, "made up")]))
+        self.assertDiffers(d, e, [where_], side="input-only", a=self.loss_at_package,
+                           b=report_b(synth=[synthesized(where_, "made up")]))
         self.assertDiffers(d, doc(packages=[pkg(attributionTexts=["made up"])]), [where_], side="input-only",
                            a=self.loss_at_package, b=report_b(synth=[synthesized(where_, "made up")]))
 
-    def review_without_comment(self, reviewer="Person: R"):
+    def review_without_comment(self):
         d = doc(revieweds=[{"reviewer": "Person: R", "reviewDate": "2026-02-01T00:00:00Z"}])
-        e = doc(annotations=[{"annotator": reviewer, "annotationDate": "2026-02-01T00:00:00Z",
+        e = doc(annotations=[{"annotator": "Person: R", "annotationDate": "2026-02-01T00:00:00Z",
                               "annotationType": "REVIEW", "comment": ""}])
         return d, e
 
-    def test_a_review_without_comment_comes_back_with_a_synthesized_comment(self):
-        """Section 12: a field of `e` that keeps every part of the field of `d` and adds only synthesized values."""
+    def test_a_synthesized_comment_does_not_cover_a_review_without_comment(self):
         d, e = self.review_without_comment()
-        self.assertEqualDocs(d, e, mode="r7", b=report_b(synth=[synthesized(doc_field("annotations"), "")]))
-
-    def test_a_review_without_comment_needs_the_synthesized_entry(self):
-        d, e = self.review_without_comment()
-        r = compare(d, e, mode="r7")
-        self.assertEqual(r.code, 1)
-        self.assertNotEqual(r.summary, "undeclared=0")
-        self.assertIn(doc_field("revieweds"), r.places())
-
-    def test_a_review_with_another_reviewer_is_not_kept(self):
-        d, e = self.review_without_comment(reviewer="Person: S")
-        r = compare(d, e, mode="r7", b=report_b(synth=[synthesized(doc_field("annotations"), "")]))
-        self.assertEqual(r.code, 1)
-        self.assertNotEqual(r.summary, "undeclared=0")
-        self.assertIn(doc_field("revieweds"), r.places("input-only"))
+        for at in ("annotations", "revieweds"):
+            with self.subTest(at):
+                r = compare(d, e, mode="r7", b=report_b(synth=[synthesized(doc_field(at), "")]))
+                self.assertEqual(r.code, 1)
+                self.assertIn(doc_field("revieweds"), r.places("input-only"))
 
     def test_a_leaf_of_a_member_that_is_an_object(self):
         where_ = field("package", "SPDXRef-p1", "annotations")
@@ -856,20 +846,19 @@ class SynthesizedValues(Same):
         describes = [rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1")]
         info = {"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t-1", "Jane Doe"]}
         d = doc(creationInfo=info, externalDocumentRefs=refs, packages=[pkg()], relationships=describes,
-                revieweds=[lost, {"reviewer": "Person: R", "reviewDate": "2026-03-02T00:00:00Z"}])
+                revieweds=[lost, {"reviewer": "Person: R", "reviewDate": "2026-03-02T00:00:00Z", "comment": "fine"}])
         e = doc(creationInfo=dict(info, creators=["Tool: t-1"]), externalDocumentRefs=refs, packages=[pkg()],
                 relationships=describes,
                 annotations=[{"annotator": "Person: R", "annotationDate": "2026-03-02T00:00:00Z",
-                              "annotationType": "REVIEW", "comment": ""}])
+                              "annotationType": "REVIEW", "comment": "fine"}])
         annotation = {"kind": "node", "id": annotation_iri(
             "SPDXRef-DOCUMENT", dict(lost, annotationDate=lost["reviewDate"], annotationType="REVIEW", annotator=""))}
         b = report_b([loss_b(node("SPDXRef-DOCUMENT"), "spdx3-to-spdx2/external-document-checksum"),
-                      loss_b(annotation, "spdx3-to-spdx2/unsupported-element")],
-                     [synthesized(doc_field("annotations"), "")])
+                      loss_b(annotation, "spdx3-to-spdx2/unsupported-element")])
         creators = loss_a(doc_field("creationInfo/creators"), "spdx2-to-spdx3/actor")
         return d, e, creators, b, annotation
 
-    def test_a_lost_review_on_the_real_round_trip(self):
+    def test_a_lost_review_needs_a_loss_at_its_field(self):
         d, e, creators, b, annotation = self.review_pair()
         self.assertDiffers(d, e, [doc_field("revieweds"), annotation], a=report_a(creators), b=b)
         self.assertEqualDocs(d, e, a=report_a(creators, loss_a(doc_field("revieweds"), "spdx2-to-spdx3/actor")), b=b)
@@ -978,9 +967,8 @@ class FollowsFromAnElementTheWayBackCouldNotWrite(Same):
             self.assertEqual(sorted(map(canonical, r.places(side))),
                              sorted(map(canonical, [field("package", p, n) for n in names] + relationships)))
 
-    def test_control_a_file_written_as_a_package_is_left_out(self):
-        """Section 9: a file whose one checksum has an unknown algorithm comes back as a package with the
-        same identifier. The result holds no file of that identifier, so the file is left out."""
+    def test_a_package_with_the_identifier_of_an_unwritten_file_is_a_difference(self):
+        """Section 20: the conversion back does not write a file as a package."""
         p, f = "SPDXRef-p1", "SPDXRef-f1"
         d = doc(packages=[pkg(p, hasFiles=[f])], documentDescribes=[p],
                 files=[{"SPDXID": f, "fileName": "./a.c", "licenseConcluded": "MIT",
@@ -993,6 +981,12 @@ class FollowsFromAnElementTheWayBackCouldNotWrite(Same):
         b = report_b([loss_b(node(f)), loss_b(node(f), self.unsupported)],
                      [synthesized(field("package", x, "filesAnalyzed"), "false") for x in (p, f)] +
                      [synthesized(field("package", f, "primaryPackagePurpose"), "FILE")])
+        r = compare(d, e, a=a, b=b)
+        self.assertEqual(r.code, 1)
+        self.assertEqual(sorted(map(canonical, r.places("result-only"))),
+                         sorted(canonical(field("package", f, n)) for n in ("SPDXID", "downloadLocation", "licenseConcluded", "name")))
+        del e["packages"][1]
+        e["relationships"] = []
         self.assertEqualDocs(d, e, a=a, b=b)
 
     files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]

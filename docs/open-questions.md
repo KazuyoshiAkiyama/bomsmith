@@ -320,7 +320,7 @@ Problem. The adversarial review of the E4 implementation wrote SPDX 2.3 document
 
 The fourth and the last row have one cause, found on 2026-12-22. The conversion to SPDX 3 drops the `DocumentRef-` name of a reference. Three inputs that differ only in the names `DocumentRef-a` and `DocumentRef-b` of the ends give the same SPDX 3 file, byte for byte. A document that holds both the relationship to `DocumentRef-self:SPDXRef-p` and the relationship to `SPDXRef-p` gives the same file as a document that holds only the first. So no change to the conversion back alone can return the input. The suffix of G2 does not apply, because no two elements share an IRI here. The paragraph describes the conversion before G49. A `DocumentRef-` name in `documentDescribes` or in `snippetFromFile` is not kept yet.
 
-Two more cases are gaps of the comparison and not of a conversion. An entry of `hasExtractedLicensingInfos` with only a `licenseId` can vanish from the result, because the list of fields that carry no information holds it. A review with no comment equals an annotation with the comment `""` in the comparison, although the two give different triples.
+One more case is a gap of the comparison and not of a conversion. An entry of `hasExtractedLicensingInfos` with only a `licenseId` can vanish from the result, because the list of fields that carry no information holds it.
 
 Possible answers.
 
@@ -351,12 +351,11 @@ Provisional answer. None. Each item is written as a limit in `docs/conversion-ru
 
 ## B31. Wrong results that the round-trip comparison still accepts
 
-Problem. The comparison of checks R7 and R8 (`docs/p1/e4-contract.md` section 4) accepts a difference at a location when report `A` holds a loss at that location. A loss of `A` names a field or the two ends of a relationship. It does not name one member of the field. The final review narrowed three such rules (section 16 of the contract), and the review of the fixes narrowed five more (sections 17 and 19). Three pairs written by hand still give `undeclared=0`. Each was reproduced with `oracle compare-docs` in the mode `r8` after the fix of section 16, and again after the fixes of section 19.
+Problem. The comparison of checks R7 and R8 (`docs/p1/e4-contract.md` section 4) accepts a difference at a location when report `A` holds a loss at that location. A loss of `A` names a field or the two ends of a relationship. It does not name one member of the field. The final review narrowed three such rules (section 16 of the contract), and the review of the fixes narrowed five more (sections 17 and 19). Two pairs written by hand still give `undeclared=0`. A third, a review whose comment the result replaces, is reported since section 20 of the contract. Each was reproduced with `oracle compare-docs` in the mode `r8` after the fix of section 16, and again after the fixes of section 19.
 
 | Pair | Why the comparison accepts it |
 | --- | --- |
 | The input holds one entry of `revieweds`, one annotation of type `REVIEW`, and one annotation of type `OTHER` whose annotator is not an actor. `A` holds a loss at `annotations`. The result holds one more annotation of type `REVIEW` that no part of the input gives. | The conversion back writes every review as an annotation. A member of `annotations` of the result with no equal in the input is covered by the loss of `A` at `annotations`. Without that loss the comparison prints `undeclared=3`. |
-| The input holds a review with the comment `approved`. The result holds the review with the comment `REJECTED`. `B` lists `REJECTED` as synthesized at `annotations` and holds a loss at the document node. `A` holds a loss at the document. | A value that `B` lists as synthesized at `annotations` may stand in an entry of `revieweds`. On a real round trip the only value that the conversion back synthesizes there is `""`. |
 | The input holds `p PATCH_APPLIED q`, at which `A` holds a loss. The result holds `p PATCH_FOR q` and a relationship `q DEPENDS_ON p` with a comment that no part of the input gives. | Section 4 accepts a relationship of the result with no equal in the input when `A` holds a loss at a relationship of the input with the same two ends, in either order. |
 
 One more case is left out by the rule itself. A file with no checksum that SPDX 2.3 can write does not come back, and `B` holds `unsupported-element` at the file. The comparison leaves out the file. Until 2026-12-25 the file came back as a package.
