@@ -400,7 +400,7 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
     let graph := (toSpdx3 d).graph
     let doc3 := Bomsmith.Spdx3.JsonLd.write ctx graph
     let text := Bomsmith.Spdx3.JsonLd.render Bomsmith.Spdx3.JsonLd.keyOrder doc3 ++ "\n"
-    let inputLines := inputText.splitOn "\n"
+    let inputLines := (inputText.splitOn "\n").toArray
     let written := ((doc3.getObjValD "@graph").getArr?).toOption.getD #[]
     IO.FS.writeFile outPath text
     let report := Report.build d reader

@@ -209,6 +209,26 @@ class LossReport(unittest.TestCase):
         self.assertNotIn("only in the file", report)
         self.assertIn("only in the file", json.dumps([x.get("original") for x in r.json()["losses"]]))
 
+    def test_relationships_that_differ_only_in_the_comment_keep_their_own_values(self):
+        value = json.loads((ROOT / "examples" / "lossy" / "input.spdx.json").read_text())
+        rels = [{"spdxElementId": "SPDXRef-P1", "relationshipType": "PATCH_APPLIED",
+                 "relatedSpdxElement": "SPDXRef-P2", "comment": c} for c in ("one", "two")]
+        value["relationships"] = rels
+        r = Run("comment-only", ["--loss-list", "FILE"], value)
+        self.assertEqual([x["original"] for x in r.json()["losses"] if x["location"]["field"] == "relationships"], rels)
+
+    def test_losses_at_one_location_stay_at_its_first_place(self):
+        value = lossless()
+        value["packages"] = [dict(pkg(i, downloadLocation="https://example.org/p"), supplier=f"Person: {n} ()")
+                             for i, n in (("SPDXRef-p1", "a"), ("SPDXRef-p2", "b"), ("SPDXRef-p1", "c"))]
+        r = Run("first-place", ["--loss-list", "FILE"], value)
+        places = [x["location"]["elementId"].split("#")[1] for x in r.json()["losses"] if x["kind"] == "spelling"]
+        self.assertEqual(places, ["SPDXRef-p1", "SPDXRef-p1", "SPDXRef-p2"])
+
+    def test_a_lost_line_with_text_after_its_end_is_one_loss(self):
+        first = "DocumentComment: <text>one</text> tail"
+        self.assertEqual(self.lost_lines("line-once", first, "DocumentComment: last"), [first])
+
     def lost_lines(self, name, *lines):
         path = WORK / f"{name}.spdx"
         path.write_text("\n".join(["SPDXVersion: SPDX-2.3", "DataLicense: CC0-1.0", "SPDXID: SPDXRef-DOCUMENT",

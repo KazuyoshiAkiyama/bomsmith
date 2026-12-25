@@ -32,9 +32,11 @@ structure Entry where
 
 def Entry.location (e : Entry) : String := e.elementId ++ "\x1f" ++ e.field
 
+/-- `mergeSort` keeps the order of equal entries. -/
 def order (es : List Entry) : List Entry :=
-  let locations := (es.map (·.location)).eraseDups
-  locations.flatMap fun loc => (es.filter (·.location == loc)).mergeSort fun a b => a.kind ≤ b.kind
+  let first : Std.HashMap String Nat := es.foldl (init := ∅) fun m e => m.insertIfNew e.location m.size
+  let place (e : Entry) : Nat := first.getD e.location 0
+  es.mergeSort fun a b => place a < place b || (place a == place b && a.kind ≤ b.kind)
 
 def nodeId (n : Json) : Option Json := (n.getObjVal? "spdxId").toOption <|> (n.getObjVal? "@id").toOption
 

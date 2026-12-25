@@ -86,20 +86,26 @@ def linesWithDroppedText (lines : List String) : List Nat :=
   found.reverse
 
 /-- The text of the value that starts on line `n`, up to the line with `</text>`. -/
-def valueText (lines : List String) (n : Nat) : String :=
+def valueText (lines : Array String) (n : Nat) : String :=
   open Spdx2.TagValue in
-  let rest := lines.drop (n - 1)
-  let opened := ((rest.head?.bind (splitOnce ':' ·.toList)).map (trimLeft ·.2)).bind (stripPrefix textOpen)
+  let first := (lines[n - 1]?).getD ""
+  let opened := ((splitOnce ':' first.toList).map (trimLeft ·.2)).bind (stripPrefix textOpen)
   let isOpen (l : String) := (findSub textClose l.toList).isNone
-  let text := if opened.isNone then rest.take 1
-    else rest.takeWhile isOpen ++ (rest.dropWhile isOpen).take 1
-  "\n".intercalate text
+  if opened.isNone then first
+  else Id.run do
+    let mut text := #[]
+    for l in lines[n - 1:] do
+      text := text.push l
+      unless isOpen l do break
+    return "\n".intercalate text.toList
 
 def tvReaderLosses (text : String) (d : Doc) (warnings : List Spdx2.TagValue.Warning) :
     List ReportLoss :=
   let text := if text.startsWith "﻿" then (text.drop 1).toString else text
   let lines := text.splitOn "\n"
-  let rawLine (n : Nat) : String := (valueText lines n).trimAscii.toString
+  let lineArray := lines.toArray
+  let warnedLines : Std.HashSet Nat := Std.HashSet.ofList (warnings.map (·.1))
+  let rawLine (n : Nat) : String := (valueText lineArray n).trimAscii.toString
   let warned := warnings.map fun (n, m) =>
     if n == 0 then { pattern := LossKind.unreadInput.pattern, loc := .input, detail := m }
     else
@@ -110,13 +116,14 @@ def tvReaderLosses (text : String) (d : Doc) (warnings : List Spdx2.TagValue.War
     (init := (∅ : Std.HashMap (String × String) Nat)) fun m l =>
     let k := tvLineKey d l.tag l.value
     m.insert k (m.getD k 0 + 1)
-  let lexed := (Spdx2.TagValue.lexLines lines).1.filter fun (n, _) => !warnings.any (·.1 == n)
+  let lexed := (Spdx2.TagValue.lexLines lines).1.filter fun (n, _) => !warnedLines.contains n
   let fromLastLine := lexed.reverse
   let (_, dropped) := fromLastLine.foldl (init := (written, ([] : List Nat))) fun (left, dropped) (n, l) =>
     let k := tvLineKey d l.tag l.value
     let c := left.getD k 0
     if c == 0 then (left, n :: dropped) else (left.insert k (c - 1), dropped)
-  let withText := (linesWithDroppedText lines).filter fun n => !dropped.contains n && !warnings.any (·.1 == n)
+  let droppedLines : Std.HashSet Nat := Std.HashSet.ofList dropped
+  let withText := (linesWithDroppedText lines).filter fun n => !droppedLines.contains n && !warnedLines.contains n
   warned ++ (dropped ++ withText).map fun n =>
     { pattern := LossKind.unreadInput.pattern, loc := .inputLine n, detail := rawLine n }
 
@@ -207,11 +214,20 @@ def iriCounts (d : Doc) (c : Ctx) : Std.HashMap String Nat :=
 
 def mergedKinds : List LossKind := [.relationshipSource, .licenseInfoJoined]
 
+deriving instance Hashable for Relationship, Loc
+
 def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple → String)
     (inputLine : Nat → Option String) :
     List LossFile.Entry :=
   let c := Ctx.ofDoc d
   let results : List (Item × List Triple) := (items d).map fun i => (i, (ruleWith c i).triples)
+  let byLoc : Std.HashMap Loc (Item × List Triple) := results.foldl (init := ∅) fun m (i, ts) =>
+    m.insertIfNew i.loc (i, ts)
+  let texts : Std.HashMap Loc String := r.losses.foldl (init := ∅) fun m l => match l.loc with
+    | .loc loc => if m.contains loc then m else match byLoc.get? loc with
+      | some (_, ts) => if ts.isEmpty then m else m.insert loc (renderConverted ts)
+      | none => m
+    | _ => m
   let counts := if r.losses.any (·.loc matches .inputPath _) then iriCounts d c else {}
   r.losses.map fun l =>
     let k := LossKind.all.find? (·.pattern == l.pattern)
@@ -220,9 +236,9 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
         field := "", originalJson := some "null", restorable := false, detail := (k.map (·.meaning)).getD "" }
     match l.loc with
     | .loc loc =>
-      let found := results.find? (·.1.loc == loc)
+      let found := byLoc.get? loc
       let triples : List Triple := (found.map (·.2)).getD []
-      let converted := if triples.isEmpty then none else some (renderConverted triples)
+      let converted := texts.get? loc
       let action : LossFile.Action :=
         if k.any (mergedKinds.contains ·) then .merged else if converted.isSome then .rewritten else .dropped
       let (elementId, field) := match loc with
@@ -230,7 +246,7 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
           let node := triples.find? fun (t : Triple) => t.predicate == rdfType && t.object == Term.iri Terms.C.relationship
           ((node.map fun (t : Triple) => t.subject.key).getD (c.iri rel.spdxElementId), "relationships")
         | _ => ((locSite c loc).iri, (locParts loc).2.2)
-      let original := (found.map fun (p : Item × List Triple) => (toLean p.1.value).compress).getD "null"
+      let original := (found.map fun p => (toLean p.1.value).compress).getD "null"
       { base with action := action, elementId := elementId, field := field, convertedJson := converted,
                   restorable := action == .dropped || converted.isSome, originalJson := some original }
     | .inputPath path =>
