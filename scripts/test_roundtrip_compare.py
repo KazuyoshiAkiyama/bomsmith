@@ -1752,6 +1752,34 @@ class ReshapedLoss(unittest.TestCase):
                 self.assertEqual(self.losses(self.document(**written), "kept-" + name, kind), [])
 
 
+class ExternalRefComment(unittest.TestCase):
+    def assertComeBack(self, refs, name):
+        d = doc(packages=[pkg(externalRefs=refs)], documentDescribes=["SPDXRef-p1"])
+        _, e, a, _ = real_reports(d, "ref-comment-" + name)
+        self.assertCountEqual(json.loads(pathlib.Path(e).read_text())["packages"][0]["externalRefs"], refs)
+        self.assertEqual([l for l in json.loads(pathlib.Path(a).read_text())["losses"]
+                          if l["location"]["field"] == "externalRefs"], [])
+
+    def test_two_references_that_differ_only_in_the_comment_both_come_back(self):
+        for category, ref_type, locator in [("SECURITY", "cpe23Type", "cpe:2.3:a:x:pkg:1.0:*:*:*:*:*:*:*"),
+                                            ("PACKAGE-MANAGER", "purl", "pkg:x/y@1"),
+                                            ("PERSISTENT-ID", "swh", "swh:1:cnt:" + "0" * 40),
+                                            ("SECURITY", "advisory", "https://example.org/advisory/1")]:
+            ref = {"referenceCategory": category, "referenceType": ref_type, "referenceLocator": locator}
+            with self.subTest(ref_type):
+                self.assertComeBack([ref, dict(ref, comment="checked"), dict(ref, comment="again")], ref_type)
+
+    def test_a_u001f_in_a_locator_or_a_comment_merges_no_references(self):
+        cpe = {"referenceCategory": "SECURITY", "referenceType": "cpe23Type"}
+        for name, refs in [
+            ("locator", [dict(cpe, referenceLocator="a", comment="b"), dict(cpe, referenceLocator="a\x1fb")]),
+            ("comment", [dict(cpe, referenceLocator="a", comment="b\x1fc"),
+                         dict(cpe, referenceLocator="a\x1fb", comment="c")]),
+        ]:
+            with self.subTest(name):
+                self.assertComeBack(refs, "separator-" + name)
+
+
 def fnv(*parts):
     """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325

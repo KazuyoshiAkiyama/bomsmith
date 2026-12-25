@@ -127,8 +127,8 @@ inductive UnlistedType where
   | lost
   deriving DecidableEq
 
-/-- Each value and each comment of a blank node (identifier, locators, content value) is one
-entry: E3 writes references that differ only in the comment as one blank node. -/
+/-- One entry for each pair of a value (identifier, locator, content value) and a comment, or
+for each value when the node has no comment. -/
 def refEntries {α : Type} (add : α → ExternalRef → α) (p cls : String) (rules : List (PropRule RefAcc))
     (pick : RefTarget → Option String) (unlisted : UnlistedType) : PropRule α :=
   { predicate := p, target := "externalRefs", losses := [.unsupportedProperty],

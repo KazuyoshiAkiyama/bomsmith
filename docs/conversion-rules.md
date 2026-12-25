@@ -251,7 +251,7 @@ A package with a `packageFileName` gets a `software_File` named by it, joined to
 
 ### External references of a package
 
-The `referenceType` selects the output. `referenceLocator` is the value, and `comment` is kept on the new node.
+The `referenceType` selects the output. `referenceLocator` is the value, and `comment` is kept on the new node. The label of the node comes from the package, the SPDX 3 type, and the locator, and from the comment when the reference has one. So two references that differ only in the comment give two nodes.
 
 <!-- generated: table ref -->
 | referenceType | referenceCategory | SPDX 3.0.1 | Type |
@@ -881,7 +881,7 @@ A file with no checksum that SPDX 2.3 can write becomes a package with the field
 - `software_packageUrl` is a reference of the category `PACKAGE-MANAGER` and the type `purl`.
 - An `externalIdentifier`, an `externalRef`, and a `software_contentIdentifier` are references by the reference table of section 3, read from right to left. The type of the SPDX 3 node selects the row.
 - An `externalIdentifier` or an `externalRef` of a type with no row is a reference of the category `OTHER`, with the local name of the SPDX 3 type as `referenceType`. The conversion declares no loss for it (row G23 of `docs/ambiguities.md`). A `software_contentIdentifier` of a type with no row is `unsupported-property`.
-- The node gives one reference for each pair of a value and a comment, or one reference for each value when the node has no comment. The value is the `identifier`, each `locator`, or the `software_contentIdentifierValue`. Section 3 writes two references that differ only in the comment as one node, so a node with one value and two comments gives two references.
+- The node gives one reference for each pair of a value and a comment, or one reference for each value when the node has no comment. The value is the `identifier`, each `locator`, or the `software_contentIdentifierValue`. So a node with one value and two comments gives two references. Section 3 writes no such node, because it gives each comment its own node.
 - A value that is empty or holds white space is `unsupported-property`, with the detail `<property> <type> <value>`. A node with no type or no value is `unsupported-property`.
 
 `ExternalIdentifier` has these rules.
@@ -1432,7 +1432,7 @@ When the report back holds `unsupported-element` at an element and the result do
 6. A range whose pointers hold both an `offset` and a `lineNumber` comes back as two ranges, one with the offsets and one with the line numbers.
 7. Of two relationships that differ only in that one has a comment, only the one with the comment comes back.
 8. A value comes back in one spelling. `fileTypes`, `primaryPackagePurpose`, and `referenceCategory` are in upper case, and `primaryPackagePurpose` and `referenceCategory` use `-` and not `_`. `licenseListVersion` has no final `.0`. A `Person` or an `Organization` has no final empty `()` when the text before it does not end in `)`. `documentNamespace` and `spdxDocument` have no final `#`. A `checksumValue` is in lowercase.
-9. Of two external references of a package that differ only in that one has a comment, only the one with the comment comes back.
+9. Of two external references of a package that differ only in that one has a comment, the checks accept a result that holds only the one with the comment. The conversion returns both, because section 3 gives each of the two its own node.
 10. A range pointer with no `reference` comes back with the `reference` that names the file of `snippetFromFile`.
 
 A relationship that keeps its original entries (section 6) comes back as those entries, so rewrites 3 and 7 do not change it. An entry of `revieweds` that its annotation keeps comes back as itself, so rewrite 4 does not change it.

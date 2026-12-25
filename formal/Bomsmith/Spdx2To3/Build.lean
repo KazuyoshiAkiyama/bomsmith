@@ -437,7 +437,9 @@ def externalRefs (loc : Loc) (p : String) (refs : List ExternalRef) : Emit :=
   Emit.cat <| refs.map fun x =>
     let detail := x.referenceCategory ++ " " ++ x.referenceType
     let kindOf (iri : String) := localName iri
-    let node (tag : String) (k : String) : Term := .bnode (tag ++ "-" ++ hash16 [p, kindOf k, x.referenceLocator])
+    let node (tag : String) (k : String) : Term :=
+      .bnode (tag ++ "-" ++ hash16 [p, kindOf k, x.referenceLocator] ++
+        (x.comment.map fun c => "-" ++ hash16 [c]).getD "")
     let comment (n : Term) := optLit n P.comment x.comment
     let reference (k : V.ExternalRefType) : List Triple :=
       let n := node "extref" k.iri
