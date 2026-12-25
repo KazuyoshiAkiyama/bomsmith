@@ -8,3 +8,7 @@ spdx2-to-spdx3/unread-input	input-line:29	AnnotationType: OTHER
 spdx2-to-spdx3/unread-input	input-line:30	SPDXREF: SPDXRef-Missing
 spdx2-to-spdx3/unread-input	input-line:31	AnnotationComment: DANGLING-ANNOTATION
 spdx2-to-spdx3/unread-input	input	annotation of `SPDXRef-Missing`, which is not an element of this document; it is not read
+spdx2-to-spdx3/relationship-source	document:documentDescribes	SPDXRef-F
+spdx2-to-spdx3/relationship-source	document:documentDescribes	SPDXRef-P
+spdx2-to-spdx3/snippet-range	snippet:SPDXRef-S:ranges	the conversion back writes the range in another form
+spdx2-to-spdx3/snippet-range	snippet:SPDXRef-S:ranges	the conversion back writes the range in another form

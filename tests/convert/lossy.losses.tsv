@@ -1,5 +1,6 @@
 spdx2-to-spdx3/unknown-value	document:externalDocumentRefs	WHIRLPOOL
 spdx2-to-spdx3/actor	document:creationInfo/creators	Robot: x
+spdx2-to-spdx3/relationship-source	document:documentDescribes	SPDXRef-P1
 spdx2-to-spdx3/unresolved-reference	document:documentDescribes	DocumentRef-missing:SPDXRef-X
 spdx2-to-spdx3/no-assertion	package:SPDXRef-P1:supplier	NOASSERTION
 spdx2-to-spdx3/actor	package:SPDXRef-P1:originator	Tool: maker

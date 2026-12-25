@@ -44,6 +44,7 @@ Status legend.
 | B29 | Round trips from SPDX 2.3 that the E4 contract does not cover | Needs review |
 | B30 | Limits of the conversion to SPDX 2.3 that the review of the implementation found | Needs review |
 | B33 | The statement of the theorem that kept relationship entries come back | Proposed, waiting for the user's decision |
+| B34 | Check C11 does not know the predicates of the kept entries | Needs a decision |
 
 ## B1. Mapping between SPDX 3.0.1 and CycloneDX 1.6
 
@@ -417,3 +418,14 @@ What it does not say.
 Size. The proof goes through `relabelBlanks`, `Ctx.ofNodes`, the reading of every relationship node, and `sealDoc`. It needs the fact that a valid document names each end that the kept entry uses, and that `sealDoc` keeps the entry. The proofs of T4 and T6 do not unfold the reading of nodes, so no lemma of them is reused. The estimate is several units of work.
 
 Provisional answer. None. The user decides on the statement before any proof starts.
+
+## B34. Check C11 does not know the predicates of the kept entries
+
+Problem. `oracle convert-fuzz 20000 1`, which is check C11 of `scripts/check_convert.sh`, exits 1 at commit `1b1e616` and after it. The fuzz counts a triple whose predicate is outside `Terms.P.all`, `seeAlso`, and `rdf:type` as an unknown predicate. The kept entries (G49, and the entries of `revieweds`) write `Core/extension`, `Extension/cdxProperty`, `Extension/cdxPropName`, and `Extension/cdxPropValue`, and `P.all` does not list them. So `check_convert.sh` stops at C11, and `scripts/check_back.sh` and `scripts/check.sh` stop with it. Checks C12 and C13 pass when they are run by hand.
+
+Possible answers.
+
+- (a) The fuzz of `formal/Main.lean` accepts the four predicates beside `seeAlso`.
+- (b) `P.all` lists the four predicates, so that the theorem `all_known` covers them. The generated model holds `Core/extension` and does not hold the three properties of the `Extension` profile, so the generator must read that profile first.
+
+Recommendation: (a) at once, and (b) as a later unit. Waiting for the user's decision, because (a) changes what a check accepts.
