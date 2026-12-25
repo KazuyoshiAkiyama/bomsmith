@@ -362,6 +362,8 @@ The maintainer decided on 2026-12-25 that no loss stays undeclared, and approved
 | An `externalSpdxId` that no field uses was in neither the output nor the report (B30). | `test_an_external_identifier_that_no_field_uses_is_a_loss` | `unsupported-property` at the document, with the detail `import/externalSpdxId <IRI>`. In R8, `B` may hold this loss only when `B` holds `unsupported-element` at one end of a relationship of `d` whose other end has that IRI, because the relationship and the only use of the IRI are lost together. |
 | The loss of a blank node that no node names held the document in the loss list file (G50). | `test_a_lost_blank_node_that_no_node_names_comes_back` | `original` holds the blank node. |
 
+The maintainer approved the exception of R8 in the second row on 2026-12-25 (B36 of `docs/open-questions.md`). It covers only the loss of an `externalSpdxId` that a lost relationship names. `test_roundtrip_compare.py` tests it with another IRI and with no lost relationship, and both fail.
+
 The names of the commands, the files, and the loss kind `element-id` changed on the same day. Section 12 of `docs/conversion-rules.md` lists them. The earlier sections use the new names.
 
 ## 22. The amendment that declares the parts of a node and of the input
@@ -378,3 +380,5 @@ The decision of section 21 covers every loss. A search for undeclared losses fou
 | Text after `</text>` in a tag-value file | `unread-input` at the line |
 | A `spdxVersion` other than `SPDX-2.3` | `unknown-value` at `spdxVersion`. The value `SPDX-2.3` and the empty value stay without information. |
 | The lines after the first line of a lost `<text>` value in a tag-value file | The detail and `original` hold each line. |
+
+Two inputs that differ only in form are not a finding. The maintainer accepted the forms that the section "Limits" of `docs/conversion-rules.md` lists, on 2026-12-25 (B36 of `docs/open-questions.md`). The class `EqualForms` of `scripts/test_convert_to_spdx2.py` has a test for each form, with a control that differs.

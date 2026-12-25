@@ -527,6 +527,120 @@ class LostParts(Case):
         self.assertNotIn("unread-input", [l[0] for l in self.losses_of("only-id-term", value)])
 
 
+class EqualForms(Case):
+    """B36 of `docs/open-questions.md`: `docs/conversion-rules.md` section 11, "Limits", lists forms that say
+    one thing. Two of them give the same bytes, and a real difference beside them does not."""
+
+    SBOM, DOC, P, Q = (NS + i for i in ("SPDXRef-sbom", "SPDXRef-DOCUMENT", "SPDXRef-p", "SPDXRef-q"))
+
+    def input(self, *nodes, package=None, sbom=None, roots=None, ci=None):
+        base = [dict(creation("_:ci", NS + "me"), **(ci or {})), element("Person", NS + "me", name="me"),
+                element("Tool", NS + "tool", name="t"),
+                document(NS, *([self.P] if roots is None else roots)),
+                element("software_Package", self.P, name="p", **(package or {})),
+                element("software_Package", self.Q, name="q")]
+        if sbom is not None:
+            base.append(element("software_Sbom", self.SBOM, **sbom))
+        return graph(*base, *nodes)
+
+    def check(self, name, one, same, other):
+        a, b, c = (convert(f"equal-{name}-{k}", v) for k, v in (("one", one), ("same", same), ("other", other)))
+        self.assertEqual([o.code for o in (a, b, c)], [0, 0, 0], (a.stderr, b.stderr, c.stderr))
+        self.assertEqual(a.bytes(), b.bytes())
+        self.assertNotEqual(a.bytes(), c.bytes())
+
+    def relationship(self, **fields):
+        return element("Relationship", NS + "r", **dict(
+            {"from": self.P, "to": [self.Q], "relationshipType": "dependsOn"}, **fields))
+
+    def test_the_order_and_the_repetition_of_values(self):
+        def hashes(*values):
+            return self.input(package={"verifiedUsing": [
+                {"type": "Hash", "algorithm": "sha1", "hashValue": v * 40} for v in values]})
+        self.check("order", hashes("a", "b"), hashes("b", "a"), hashes("a", "c"))
+        self.check("repetition", hashes("a"), hashes("a", "a"), hashes("a", "b"))
+
+    def test_a_number_and_the_string_of_its_digits(self):
+        self.check("number", *(self.input(package={"software_packageVersion": v}) for v in ("7", 7, 8)))
+
+    def test_a_range_with_zeros_before_the_number(self):
+        def snippet(begin):
+            return self.input(
+                element("software_File", NS + "SPDXRef-f", name="f",
+                        verifiedUsing=[{"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}]),
+                element("software_Snippet", NS + "SPDXRef-s", name="s", software_snippetFromFile=NS + "SPDXRef-f",
+                        software_byteRange={"type": "PositiveIntegerRange", "beginIntegerRange": begin,
+                                            "endIntegerRange": 9}))
+        self.assertTrue(convert("equal-range-written", snippet("7")).doc()["snippets"])
+        self.check("range", snippet("7"), snippet("007"), snippet("8"))
+
+    def test_a_tool_that_created_and_a_tool_that_was_used(self):
+        def by(**fields):
+            return self.input(ci=dict({"createdBy": [NS + "me"]}, **fields))
+        self.check("tool", by(createdUsing=[NS + "tool"]), by(createdBy=[NS + "me", NS + "tool"]), by())
+
+    def test_a_package_url_as_an_identifier_and_as_a_property(self):
+        url = "pkg:generic/p@1"
+        self.check("purl", self.input(package={"software_packageUrl": url}),
+                   self.input(package={"externalIdentifier": [
+                       {"type": "ExternalIdentifier", "externalIdentifierType": "packageUrl", "identifier": url}]}),
+                   self.input(package={"software_packageUrl": url + "0"}))
+
+    def test_completeness_of_a_relationship_to_none(self):
+        self.check("completeness", self.input(self.relationship(to=["NoneElement"])),
+                   self.input(self.relationship(to=["NoneElement"], completeness="complete")),
+                   self.input(self.relationship(to=["NoneElement"], completeness="incomplete")))
+
+    def test_the_root_sbom_and_the_document(self):
+        def named(end, subject=None):
+            note = element("Annotation", NS + "n", annotationType="other", statement="x", subject=subject or self.DOC)
+            return self.input(self.relationship(**{"from": end, "relationshipType": "contains"}), note,
+                              sbom={"rootElement": [self.P]}, roots=[self.SBOM])
+        self.check("sbom-end", named(self.DOC), named(self.SBOM), named(self.Q))
+        self.check("sbom-subject", named(self.DOC), named(self.DOC, self.SBOM), named(self.DOC, self.Q))
+
+    def test_a_root_element_of_the_document_and_of_the_root_sbom(self):
+        def rooted(roots, **sbom):
+            return self.input(sbom=sbom, roots=[self.SBOM, *roots])
+        self.check("root", rooted([], rootElement=[self.P]), rooted([self.P]), rooted([], rootElement=[self.Q]))
+
+    def test_the_element_list_of_the_root_sbom(self):
+        def listed(*elements, root=None):
+            return self.input(sbom={"rootElement": [root or self.P], "element": list(elements)}, roots=[self.SBOM])
+        self.check("element", listed(), listed(self.P, self.Q), listed(root=self.Q))
+
+    def test_a_file_kind_of_file(self):
+        def kind(**fields):
+            return self.input(element("software_File", NS + "SPDXRef-f", name="f", verifiedUsing=[
+                {"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}], **fields))
+        self.check("kind", kind(), kind(software_fileKind="file"), kind(software_fileKind="directory"))
+
+
+class BlankNodeStrings(Case):
+    """Row G50 of `docs/ambiguities.md`: the type of the term in the context decides whether a string names a node."""
+
+    def losses_of(self, term, node):
+        o = convert("blank-" + term, graph(
+            creation("_:ci", NS + "me"), element("Person", NS + "me", name="me"), document(NS, NS + "SPDXRef-p"),
+            element("software_Package", NS + "SPDXRef-p", name="p", **{term: ["_:c"]}), dict(node, **{"@id": "_:c"})))
+        self.assertEqual(o.code, 0, o.stderr)
+        return o.losses_other_than_iris(), o.doc()["packages"][0]
+
+    def test_a_term_of_type_vocab_names_the_node(self):
+        losses, package = self.losses_of("verifiedUsing", {"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40})
+        self.assertEqual(losses, [])
+        self.assertEqual(package["checksums"], [{"algorithm": "SHA1", "checksumValue": "a" * 40}])
+
+    def test_a_term_with_the_type_of_a_class_holds_a_literal(self):
+        losses, package = self.losses_of("software_contentIdentifier", {
+            "type": "software_ContentIdentifier", "software_contentIdentifierType": "gitoid",
+            "software_contentIdentifierValue": "gitoid:blob:sha1:aa"})
+        self.assertEqual(losses, [
+            ("unsupported-element", NS + "SPDXRef-DOCUMENT", "software_ContentIdentifier"),
+            ("unsupported-property", NS + "SPDXRef-p", "software_contentIdentifier _:c")])
+        self.assertNotIn("externalRefs", package)
+
+
 class LicenseListVersion(Case):
     """Row G22 of `docs/ambiguities.md`: `a.b.0` is written `a.b`; two versions equal after that are no loss."""
 

@@ -453,3 +453,14 @@ Sources read on 2026-12-25 for lines 1 and 3.
 - The SPDX guide from 2.3 to 3.0: <https://github.com/spdx/using/blob/main/docs/diff/v2.3-v3.0.md> (last changed in commit `80eba34`). It covers the direction to SPDX 3 only.
 - The converter of the SPDX Java library: <https://github.com/spdx/Spdx-Java-Library/blob/master/src/main/java/org/spdx/library/conversion/Spdx2to3Converter.java> (commit `78615de`, latest release v2.0.5). It converts to SPDX 3 only. It copies `homepage` and `downloadLocation` with no check (lines 1364 and 1369).
 - The converter of the SPDX Python tools: <https://github.com/spdx/tools-python/tree/main/src/spdx_tools/spdx3/bump_from_spdx2> (commit `cef432a`). It converts to SPDX 3 only.
+
+## B36. What counts as a declared loss
+
+Decision. The maintainer decided on 2026-12-25 on four points that the search for undeclared losses left open.
+
+1. The report may name the place of a loss without the whole value. The loss list file holds the value.
+2. Inputs that differ only in form say one thing, and the difference is no loss. The section "Limits" of `docs/conversion-rules.md` lists the forms. A form that the list does not have needs a new decision.
+3. Check R8 accepts the loss of an `externalSpdxId` that only a lost relationship names (section 21 of `docs/p1/e4-contract.md`).
+4. A string such as `"_:c"` is read as JSON-LD 1.1 defines it (row G50 of `docs/ambiguities.md`). It names a blank node under a term of the type `@id` or `@vocab`, such as `verifiedUsing`. It is a literal under `software_contentIdentifier`, `software_byteRange`, and `software_lineRange`, whose type in the SPDX context is a class.
+
+Tests: `test_a_value_that_the_report_does_not_say_is_in_the_loss_list_file` for point 1, the class `EqualForms` for point 2, `scripts/test_roundtrip_compare.py` for point 3, and the class `BlankNodeStrings` for point 4.

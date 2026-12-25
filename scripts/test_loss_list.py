@@ -198,6 +198,17 @@ class LossReport(unittest.TestCase):
         self.assertEqual(versions("version-2.3", "SPDX-2.3"), [])
         self.assertEqual(versions("version-2.2", "SPDX-2.2"), [("unknown-value", "SPDX-2.2")])
 
+    def test_a_value_that_the_report_does_not_say_is_in_the_loss_list_file(self):
+        value = json.loads(pathlib.Path(LOSSY3).read_text())
+        package = next(n for n in value["@graph"] if n["type"] == "software_Package")
+        package["externalRef"] = [{"type": "ExternalRef", "externalRefType": "vcs", "locator": ["https://v.example"],
+                                   "comment": "only in the file"}]
+        r = Run("value-place", ["--loss-list", "FILE"], value, "spdx3")
+        report = (WORK / "value-place.report.json").read_text()
+        self.assertIn("externalRef vcs https://v.example", report)
+        self.assertNotIn("only in the file", report)
+        self.assertIn("only in the file", json.dumps([x.get("original") for x in r.json()["losses"]]))
+
     def lost_lines(self, name, *lines):
         path = WORK / f"{name}.spdx"
         path.write_text("\n".join(["SPDXVersion: SPDX-2.3", "DataLicense: CC0-1.0", "SPDXID: SPDXRef-DOCUMENT",
