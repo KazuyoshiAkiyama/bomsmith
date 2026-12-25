@@ -4,9 +4,9 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 ## Premises
 
-- User instruction (2026-12-03): advance P0 in this order: W0, then W2, then W3, then W5, then W5b, then W4 and W6, then W7, then W9. When a branch needs a decision, leave the options in the report. Advance the parts that can move.
-- Deliverables are imported into the user's local repository as a bundle. They are not pushed to GitHub.
-- Commit trailer, after the model switch on 2026-12-03: `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. Earlier commits use Opus 5.5. Also `Claude-Session: https://claude.ai/code/session_01VBWQgM46AgtqooFwEu6zhD`.
+- The work items of P0 have entries in the table below. Of the work items of P1 (`docs/p1/stage1.md`), E0, E1, E3, and E4 have code. The maintainer has not reviewed E3 and E4 yet. E2, the CycloneDX 1.6 model, has no code, and E5 needs it.
+- Commits go to `main` in meaningful units, after `git status`, the difference from `origin/main`, and the checks are confirmed again. A forced push is never allowed (maintainer, 2026-12-25).
+- B35 of `docs/open-questions.md` decides how to choose a conversion rule. B39 decides which input bomsmith refuses.
 
 ## Environment notes
 
@@ -109,12 +109,13 @@ A new session reads this file first and resumes from "What to do next". The desi
    - A repeated tag that can occur once is a loss even when both lines hold the same value (G21).
    - Open points in the code from the comment reviews: `Loss23.pattern : String` (approved type), the `seeAlso` constant in `singleValued`, the fuel of `contentLabel` and of `canInline`, the first-match lookup of `Ctx.package?`, and the name `OwnerKind.license`.
 2. User review of E4. The items are the definition `toSpdx2` (`formal/Bomsmith/Spdx3To2/Convert.lean`, the fourth name of `PENDING_REVIEW`), rows G22 to G48 of `docs/ambiguities.md` (B27), and the amendments of `docs/p1/e4-contract.md` that were written after code existed (sections 9 to 19). The review also decides these points.
-   - B28: whether E3 declares a loss at the ten places, or `norm23` rewrites both documents and the statement of `norm23_losses` changes. Until then `norm23`, `KnownValues`, `roundtrip_2_3_2`, and `norm23_losses` stay unfilled and unproved in `formal/Drafts/Stage1.lean`.
-   - B29, B30, B31, and B32. In B29, the line number that the conversion to SPDX 3 drops with no loss needs a decision before the other rows. In B30, the last two items come from rules fix round 7: a complete range of a snippet that is not written declares none of its other values, and a map with no namespace declares only its `externalSpdxId` values.
+   - B28: the maintainer chose the losses and the retreated entries on 2026-12-22, and the conversions follow that. `norm23`, `KnownValues`, `roundtrip_2_3_2`, and `norm23_losses` are still unfilled and unproved in `formal/Drafts/Stage1.lean`.
+   - B29: one case waits for a decision. `oracle roundtrip` reports a declared loss as undeclared when a member of `documentDescribes` or `hasFiles` comes back with another `DocumentRef-` name. The other rows are resolved or limits.
+   - B30, B31, B32, and B33 wait for a decision. In B30, the report does not name each value of a snippet or a map that is not written. The loss list file holds them.
    - Commit `a8bee13` removed the theorem `LossKind.mem_all` of `formal/Bomsmith/Spdx3To2/Losses.lean` and the definitions `agentClasses` and `texts`, which E4 had added and nothing called. Commit `47ed832` restored the theorem. The two definitions stay removed.
    - Commit `e1cf897` changed the shared reader `formal/Bomsmith/Spdx3/JsonLd.lean`: a node object with no `@id` gets a label that the input does not hold. `oracle read-jsonld` gives the same triples before and after on the 46 tracked SPDX 3 inputs. None of them holds a `_:g` label, which is the only case that the change affects, so only the class `ReaderLabels` of `scripts/test_convert_back.py` tests the change.
    - The comparison of R7 and R8 calls `structural`, `rule`, and `noInformation` (the function behind `NoInformation`) of E3, and those definitions are not approved. A change of them in the review of E3 changes the comparison and the generator of R8. The conversion `toSpdx2` does not call them.
    - Open points in the code from the comment reviews: the fuel of `blankColors.go` and of `freshId` rests on an argument that is tested and not proved, and `namespaceGenerated` copies a private condition of `Spdx2.context`.
    - Whether `artifactOfs` enters the model (carried over from E3).
-3. E8. The element-level differential test against 0.1. It must compare up to the generated IRIs (G2, G8, G12).
+3. E8. The element-level differential test against 0.1. The 0.1 binary is not on this machine. The test must compare up to the generated IRIs (G2, G8, G12).
 4. Preparation for stage 2. Define the semantics of the fragment (I2), and how blank-node replacement is treated (I3).
