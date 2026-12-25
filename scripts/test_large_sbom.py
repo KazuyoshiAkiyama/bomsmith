@@ -57,19 +57,23 @@ class LargeSbom(unittest.TestCase):
         count = 8000
         for name, namespaces, retreated, source_id, kind in (
                 ("external", count, 0, "SPDXRef-DOCUMENT", "DESCRIBES"),
-                ("shared-namespace", count // 2, count, "SPDXRef-p0", "DEPENDS_ON")):
+                ("shared-namespace", count // 2, count, "SPDXRef-p0", "DEPENDS_ON"),
+                ("one-namespace", 1, count, "SPDXRef-p0", "DEPENDS_ON")):
             refs = [{"externalDocumentId": f"DocumentRef-{i}", "spdxDocument": f"https://e.org/x{i % namespaces}",
                      "checksum": {"algorithm": "SHA1", "checksumValue": f"{i % namespaces:040x}"}} for i in range(count)]
             relationships = [{"spdxElementId": source_id, "relationshipType": kind,
                               "relatedSpdxElement": f"DocumentRef-{i}:SPDXRef-r"} for i in range(count)]
             relationships.append({"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES",
                                   "relatedSpdxElement": "SPDXRef-p0"})
-            source, spdx3, back = (WORK / f"{name}{suffix}" for suffix in (".json", ".3.json", ".2.json"))
+            source, spdx3, back, losses, restored = (
+                WORK / f"{name}{suffix}" for suffix in (".json", ".3.json", ".2.json", ".losses", ".restored.json"))
             original = {**document(1), "files": [], "externalDocumentRefs": refs, "relationships": relationships}
             source.write_text(json.dumps(original))
             self.oracle("convert", "json", CONTEXT, source, spdx3, WORK / "report")
             self.assertEqual(spdx3.read_text().count('"bomsmith:spdx2:relationship"'), retreated)
-            self.oracle("convert", "spdx3", CONTEXT, spdx3, back, WORK / "report")
+            self.oracle("convert", "spdx3", CONTEXT, spdx3, back, WORK / "report", "--loss-list", losses)
+            self.oracle("restore", CONTEXT, back, losses, restored, WORK / "report")
+            self.assertEqual(json.loads(restored.read_text()), json.loads(spdx3.read_text()))
             result = json.loads(back.read_text())
             for key, by in ("externalDocumentRefs", "externalDocumentId"), ("relationships", "relatedSpdxElement"):
                 self.assertEqual(sorted(result[key], key=lambda x: x[by]), sorted(original[key], key=lambda x: x[by]))

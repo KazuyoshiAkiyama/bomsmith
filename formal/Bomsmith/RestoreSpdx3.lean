@@ -180,14 +180,13 @@ def plan (env : Spdx3Env) (changes : List Change) (e : LossFile.Entry) : Except 
 
 def reachable (unplaced : List Term) (graph : List Triple) : List Triple :=
   let nodes := bySubject graph
-  let rec go : Nat → List Term → Std.HashSet Term → Std.HashSet Term
-    | 0, _, seen | _, [], seen => seen
-    | n + 1, t :: rest, seen =>
-      let next := ((nodes.getD t []).map (·.object)).filter fun o => isBNode o && !seen.contains o
-      go n (next ++ rest) (seen.insertMany next)
-  let named := (graph.map (·.object)).filter isBNode
-  let roots := unplaced ++ ((graph.filter (!isBNode ·.subject)).map (·.object)).filter isBNode
-  let kept := go (graph.length + named.length + unplaced.length + 1) roots (Std.HashSet.ofList roots)
+  let visit : List Term × Std.HashSet Term → Term → List Term × Std.HashSet Term
+    | (waiting, seen), t => if isBNode t && !seen.contains t then (t :: waiting, seen.insert t) else (waiting, seen)
+  let rec go : Nat → List Term × Std.HashSet Term → Std.HashSet Term
+    | 0, (_, seen) | _, ([], seen) => seen
+    | n + 1, (t :: waiting, seen) => go n ((nodes.getD t []).foldl (fun state x => visit state x.object) (waiting, seen))
+  let roots := unplaced ++ (graph.filter (!isBNode ·.subject)).map (·.object)
+  let kept := go (graph.length + unplaced.length + 1) (roots.foldl visit ([], ∅))
   graph.filter fun t => !isBNode t.subject || kept.contains t.subject
 
 def documentCreationInfo (documentIri : String) (graph : List Triple) : List Triple :=

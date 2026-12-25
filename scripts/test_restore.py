@@ -3,6 +3,7 @@
 import copy
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import unittest
@@ -310,11 +311,11 @@ class RestoreSpdx3(unittest.TestCase):
         self.assertEqual(len({n["@id"] for n in found}), 140)
         self.assertEqual(sum(n["a"] == n.get("b") for n in found), 40)
 
-    def test_two_entries_of_one_element_do_not_copy_the_creation_info(self):
+    def test_two_entries_of_one_element_leave_no_extra_node(self):
         source = ROOT / "examples" / "lossy" / "output.spdx3.json"
-        infos = lambda text: text.count('"type": "CreationInfo"')
+        types = lambda data: sorted(re.findall(r'"type": "(\w+)"', json.dumps(data)))
         restored = Restored("creation-info", str(source), direction="spdx3").doc
-        self.assertEqual(infos(json.dumps(restored)), infos(json.dumps(json.loads(source.read_text()))))
+        self.assertEqual(types(restored), types(json.loads(source.read_text())))
 
     def test_nested_values_come_back_once(self):
         def nested(name):
