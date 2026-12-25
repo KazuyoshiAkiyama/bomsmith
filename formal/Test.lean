@@ -35,6 +35,9 @@ open Bomsmith.Spdx2To3 in
 open Bomsmith.Json in
 #assert_standard_axioms loneSurrogateParts_eq_nil
 
+open Bomsmith.Spdx3.JsonLd in
+#assert_standard_axioms decimalText_exact
+
 open Bomsmith.Stage1 in
 #assert_standard_axioms toSpdx2_valid toSpdx2_respects_equiv
 

@@ -606,6 +606,26 @@ class LostParts(Case):
         self.assertEqual(sorted(found), [r'/@context/1/zz "\\udc00"', r'/@graph/3/zz\ud800 "x"'])
         self.assertEqual(self.losses_of("surrogate-pair", self.input(package={"comment": "a\U0001f600b"})), [])
 
+    def test_a_deep_value(self):
+        def nested(depth):
+            value = "b"
+            for _ in range(depth):
+                value = {"a": value}
+            return value
+
+        def loss_list_text(depth):
+            WORK.mkdir(parents=True, exist_ok=True)
+            paths = [WORK / f"deep.{x}" for x in ("in", "out", "report", "losses")]
+            paths[0].write_text(json.dumps(self.input(package={"zz": nested(depth)})))
+            subprocess.run([str(ORACLE), "convert", "spdx3", str(CONTEXT), *map(str, paths[:3]), "--loss-list", str(paths[3])],
+                           capture_output=True, check=True, timeout=20)
+            return paths[3].read_text()
+        originals = [e["original"] for e in json.loads(loss_list_text(200))["losses"] if e["location"]["field"] == "zz"]
+        self.assertTrue(originals)
+        for o in originals:
+            self.assertEqual(o, [{"spdxId": NS + "SPDXRef-p", "zz": nested(200)}])
+        self.assertLess(len(loss_list_text(1500)), 100_000_000)
+
     def test_a_node_that_has_only_an_identifier(self):
         for name, iri, comment, lost in (("known", NS + "SPDXRef-p", "x", 0), ("unknown", "urn:zz", "x", 1),
                                          ("literal", "urn:zz", "urn:zz", 1)):

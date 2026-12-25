@@ -71,7 +71,7 @@ private def literalJson (c : Coercion) (lexical datatype : String) : Json :=
     else Json.str lexical
   else if datatype == xsd "decimal" && !isDatatypeTerm c then
     match Json.parse lexical with
-    | .ok (.num n) => if n.toString == lexical && n.exponent != 0 then Json.num n else Json.str lexical
+    | .ok (.num n) => if decimalText n == lexical && n.exponent != 0 then Json.num n else Json.str lexical
     | _ => Json.str lexical
   else Json.str lexical
 
@@ -146,9 +146,12 @@ def write (ctx : Context) (g : Graph) : Json :=
 
 def keyOrder : List String := ["@context", "type", "spdxId", "@id"]
 
+def maxIndentedDepth : Nat := 64
+
 /-- JSON text with a fixed key order: the keys of `first` in that order, then
 the other keys in alphabetical order. -/
 partial def render (first : List String) (j : Json) (indent : String := "") : String :=
+  if indent.length > 2 * maxIndentedDepth then j.compress else
   let inner := indent ++ "  "
   let block (open_ close : String) (items : List String) : String :=
     if items.isEmpty then open_ ++ close

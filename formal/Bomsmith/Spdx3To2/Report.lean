@@ -52,13 +52,13 @@ def isPart (byKey : Std.HashMap Term Node) : Term → Bool
   | .bnode _ => true
   | t => (byKey.get? t).any fun n => (n.first? Spdx2To3.Terms.P.creationInfo).isNone
 
-def reach (byKey : Std.HashMap Term Node) : Nat → List Term → List Term → List Triple
+def reach (byKey : Std.HashMap Term Node) : Nat → List Term → Std.HashSet Term → List Triple
   | 0, _, _ | _, [], _ => []
   | n + 1, t :: rest, seen =>
     if seen.contains t then reach byKey n rest seen
     else
       let ts := ((byKey.get? t).map fun nd => nd.props.map fun (p, o) => Triple.mk t p o).getD []
-      ts ++ reach byKey n (rest ++ (ts.map (·.object)).filter (isPart byKey)) (t :: seen)
+      ts ++ reach byKey n (rest ++ (ts.map (·.object)).filter (isPart byKey)) (seen.insert t)
 
 def member? (v : Bomsmith.Json.JV) (k : String) : Option Bomsmith.Json.JV :=
   match v with
@@ -92,8 +92,7 @@ def Result.lossEntries (r : Result) (inputTriples : List Triple)
   let ownTriples (t : Term) (only : Option String) : List Triple :=
     let ts := ((c.byKey.get? t).map fun nd =>
       (nd.props.filter fun (p, _) => only.all (· == p)).map fun (p, o) => Triple.mk t p o).getD []
-    ts ++ reach c.byKey fuel ((ts.map (·.object)).filter (isPart c.byKey)) [t]
-  let render (ts : List Triple) : Option String := if ts.isEmpty then none else some (renderOriginal ts)
+    ts ++ reach c.byKey fuel ((ts.map (·.object)).filter (isPart c.byKey)) {t}
   let outId (t : Term) : Option String := if t == c.docLocation then some r.doc.spdxId else c.ids.get? t
   let first : Std.HashMap Term Nat := inputTriples.zipIdx.foldl (init := {}) fun m (t, i) =>
     if m.contains t.subject then m else m.insert t.subject i
@@ -117,12 +116,19 @@ def Result.lossEntries (r : Result) (inputTriples : List Triple)
         (r.returned.contains l.subject || (outId l.subject).isSome || lostWhole.contains l.subject)
     | _, none, none => true
   let converted := r.losses.filter fun l => l.pattern != LossKind.unreadInput.pattern && l.pattern != LossKind.loneSurrogate.pattern
+  let hasOriginalNodes (l : Spdx2.Loss) : Bool :=
+    l.pattern == LossKind.unsupportedElement.pattern || l.pattern == LossKind.relationshipType.pattern ||
+      (l.pattern == LossKind.unsupportedProperty.pattern && l.property.isSome)
+  let nodeOf (l : Spdx2.Loss) : Term := l.unplaced.getD l.subject
+  let originals : Std.HashMap (Term × Option String) String := (converted.filter hasOriginalNodes).foldl (init := ∅) fun m l =>
+    let key := (nodeOf l, l.property)
+    if m.contains key then m else
+      let ts := ownTriples key.1 key.2
+      if ts.isEmpty then m else m.insert key (renderOriginal ts)
   let losses := (converted.mergeSort fun a b => pos a ≤ pos b).map fun l =>
     let k := LossKind.all.find? (·.pattern == l.pattern)
-    let node := l.unplaced.getD l.subject
     let original : Option String := match k with
-      | some .unsupportedElement | some .relationshipType => render (ownTriples node l.property)
-      | some .unsupportedProperty => l.property.bind fun p => render (ownTriples node (some p))
+      | some .unsupportedElement | some .relationshipType | some .unsupportedProperty => originals.get? (nodeOf l, l.property)
       | some .generatedIdentifier | some .nodeIri => some (Json.str l.subject.key).compress
       | _ => none
     ({ kind := (k.map (·.name)).getD l.pattern,

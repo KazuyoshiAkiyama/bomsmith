@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import base64
+import fractions
 import json
 import pathlib
+import random
 import subprocess
 import unittest
 
@@ -32,8 +34,10 @@ def values(path):
 
 
 class Reader(unittest.TestCase):
-    def test_cases(self):
+    def setUp(self):
         WORK.mkdir(parents=True, exist_ok=True)
+
+    def test_cases(self):
         for case in CASES:
             with self.subTest(case["name"]):
                 path = WORK / f"{case['name']}.json"
@@ -43,6 +47,33 @@ class Reader(unittest.TestCase):
                 self.assertEqual((code, reported), (0 if reads else 2, case.get("reported", [])))
                 if "values" in case:
                     self.assertEqual(values(path), case["values"])
+
+    def test_a_number_keeps_its_exact_value(self):
+        random.seed(1)
+        numbers = [f"{random.choice(['', '-'])}{random.randint(0, 10 ** random.randint(0, 25))}"
+                   f"{random.choice(['', '.' + str(random.randint(0, 10 ** random.randint(0, 25))).zfill(3)])}"
+                   f"{random.choice(['', 'e', 'E+', 'e-'])}" for _ in range(400)]
+        numbers = [n + str(random.randint(0, 60)) if n[-1] in "eE+-" else n for n in numbers]
+        path = WORK / "numbers.json"
+        fields = "".join(f',"n{i}":{n}' for i, n in enumerate(numbers))
+        path.write_text('{"@context":"https://spdx.org/rdf/3.0.1/spdx-context.jsonld","@graph":['
+                        '{"type":"software_Package","spdxId":"https://e.org/p"' + fields + "}]}")
+        got = values(path)
+        for i, n in enumerate(numbers):
+            with self.subTest(n):
+                self.assertRegex(got[f"n{i}"], r"\A-?(0|[1-9][0-9]*)(\.[0-9]*[1-9])?\Z")
+                self.assertEqual(fractions.Fraction(got[f"n{i}"]), fractions.Fraction(n))
+
+    def test_the_loss_list_holds_a_small_number(self):
+        for n in ("1e-11", "1e-400", "-2.50e-30"):
+            with self.subTest(n):
+                path = WORK / "small.json"
+                path.write_text('{"@context":"https://spdx.org/rdf/3.0.1/spdx-context.jsonld","@graph":['
+                                '{"type":"software_Package","spdxId":"https://e.org/p","x":' + n + "}]}")
+                self.assertEqual(convert(path)[0], 0)
+                losses = json.loads(path.with_suffix(".losses").read_text(), parse_float=fractions.Fraction)["losses"]
+                self.assertEqual([e["original"][0]["x"] for e in losses if e["location"]["field"] == "x"],
+                                 [fractions.Fraction(n)])
 
 
 if __name__ == "__main__":

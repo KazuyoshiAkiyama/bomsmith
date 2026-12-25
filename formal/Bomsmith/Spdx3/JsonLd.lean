@@ -100,6 +100,19 @@ def fresh : M Term := do
   set { st with nextBlank := k + 1 }
   return .bnode s!"g{k}"
 
+def maxDecimalPlaces : Nat := 100000
+
+/-- The exact value in the lexical form of `xsd:decimal`, which has no exponent
+(https://www.w3.org/TR/xmlschema11-2/ section 3.3.3.1). `Lean.JsonNumber.toString` writes an
+exponent for a small number. -/
+def decimalText (n : Lean.JsonNumber) : String :=
+  if n.exponent > maxDecimalPlaces then n.toString else
+  let digits := Nat.toDigits 10 n.mantissa.natAbs
+  let padded := List.replicate (n.exponent + 1 - digits.length) '0' ++ digits
+  let whole := padded.take (padded.length - n.exponent)
+  let fraction := ((padded.drop (padded.length - n.exponent)).reverse.dropWhile (· == '0')).reverse
+  String.ofList ((if n.mantissa < 0 then ['-'] else []) ++ whole ++ (if fraction.isEmpty then [] else '.' :: fraction))
+
 mutual
 /-- The triples of one node object; its subject. -/
 partial def node (ctx : Context) (o : Json) : M Term := do
@@ -130,8 +143,8 @@ partial def value (ctx : Context) (d : TermDef) (x : Json) : M Term := do
   | .str s, .id => return nodeRef ctx s
   | .str s, .datatype dt => return .literal s dt none
   | .str s, .none => return .literal s (xsd "string") none
-  | .num n, .datatype dt => return .literal n.toString dt none
-  | .num n, _ => return .literal n.toString (if n.exponent == 0 then xsd "integer" else xsd "decimal") none
+  | .num n, .datatype dt => return .literal (decimalText n) dt none
+  | .num n, _ => return .literal (decimalText n) (if n.exponent == 0 then xsd "integer" else xsd "decimal") none
   | .bool b, .datatype dt => return .literal (toString b) dt none
   | .bool b, _ => return .literal (toString b) (xsd "boolean") none
   | _, _ => throw s!"unsupported value for {d.iri}"

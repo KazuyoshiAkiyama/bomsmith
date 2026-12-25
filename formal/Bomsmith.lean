@@ -66,3 +66,4 @@ import Bomsmith.Restore
 import Bomsmith.RestoreSpdx3
 import Bomsmith.Proofs.Restore
 import Bomsmith.Proofs.Contributor
+import Bomsmith.Proofs.DecimalText
