@@ -21,6 +21,7 @@ inductive LossKind where
   | actor
   | licenseInfoJoined
   | snippetRange
+  | invalidValue
   | unmappedField
   | unreadInput
   deriving DecidableEq, Repr
@@ -42,6 +43,7 @@ def LossKind.name : LossKind → String
   | .actor => "actor"
   | .licenseInfoJoined => "license-info-joined"
   | .snippetRange => "snippet-range"
+  | .invalidValue => "invalid-value"
   | .unmappedField => "unmapped-field"
   | .unreadInput => "unread-input"
 
@@ -62,13 +64,14 @@ def LossKind.meaning : LossKind → String
   | .actor => "An actor string is not Person, Organization or Tool followed by a name, or is not allowed in this field, so it is dropped."
   | .licenseInfoJoined => "Several license expressions of one file or snippet are joined into one expression with AND."
   | .snippetRange => "A snippet range has no SPDX 3 form, is a second range of its kind, names another file, or has a form that the conversion back writes in another way, or a snippet is of a file of another document, so the range or the snippet is dropped or rewritten."
+  | .invalidValue => "The value is not valid as an SPDX 3 property, so it is dropped."
   | .unmappedField => "No rule maps this field or its value has an unexpected type, so it is dropped."
   | .unreadInput => "The reader did not read this part of the input, so it is not converted."
 
 def LossKind.all : List LossKind :=
   [.noAssertion, .filesAnalyzed, .licenseInfoFromFiles, .licenseComments, .externalRefType,
    .fileContentType, .noticeText, .deprecatedField, .relationshipType, .relationshipSource, .spelling, .unresolvedReference,
-   .unknownValue, .actor, .licenseInfoJoined, .snippetRange, .unmappedField, .unreadInput]
+   .unknownValue, .actor, .licenseInfoJoined, .snippetRange, .invalidValue, .unmappedField, .unreadInput]
 
 theorem LossKind.mem_all (k : LossKind) : k ∈ LossKind.all := by cases k <;> decide
 

@@ -1780,6 +1780,30 @@ class ExternalRefComment(unittest.TestCase):
                 self.assertComeBack(refs, "separator-" + name)
 
 
+class InvalidValue(unittest.TestCase):
+    def convert(self, homepage, name):
+        d = doc(packages=[pkg(homepage=homepage)], documentDescribes=["SPDXRef-p1"])
+        source, e, a, b = real_reports(d, name)
+        load = lambda path: json.loads(pathlib.Path(path).read_text())
+        invalid = [l["location"] for l in load(a)["losses"] if l["pattern"] == "spdx2-to-spdx3/invalid-value"]
+        written = "software_homePage" in pathlib.Path(source.replace(".d.spdx.json", ".spdx3.json")).read_text()
+        compared = subprocess.run([str(ORACLE), "compare-docs", source, e, a, b, "r8"], capture_output=True, text=True)
+        return invalid, written, load(b)["losses"], load(e)["packages"][0].get("homepage"), compared.returncode
+
+    def test_an_empty_homepage_is_not_written_and_is_a_declared_loss(self):
+        invalid, written, back_losses, homepage, compared = self.convert("", "homepage-empty")
+        self.assertEqual([(l["kind"], l["id"], l["field"]) for l in invalid], [("package", "SPDXRef-p1", "homepage")])
+        self.assertFalse(written)
+        self.assertEqual(back_losses, [])
+        self.assertIsNone(homepage)
+        self.assertEqual(compared, 0)
+
+    def test_a_homepage_with_a_url_comes_back_with_no_loss(self):
+        invalid, written, back_losses, homepage, compared = self.convert("https://example.org/p", "homepage-url")
+        self.assertEqual((invalid, written, back_losses, homepage, compared),
+                         ([], True, [], "https://example.org/p", 0))
+
+
 def fnv(*parts):
     """The hash of `docs/conversion-rules.md` section 1: FNV-1a, 64 bits, over the fields joined by byte 0x1F."""
     h = 0xCBF29CE484222325

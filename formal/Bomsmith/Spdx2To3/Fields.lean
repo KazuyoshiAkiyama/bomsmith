@@ -75,6 +75,16 @@ def keywordLitRule (key : String) (p : String) (dt : String) : FieldRule :=
       if isNoneOrNoAssertion v then LossKind.noAssertion.emit s.loc v
       else { triples := [lit (owner s) p v dt] } }
 
+/-- An empty value is a loss here because the conversion back takes only a value with a URI
+scheme (`urlRule`). -/
+def homepageRule : FieldRule :=
+  let r := keywordLitRule "homepage" P.homePage Xsd.anyURI
+  { r with
+    losses := r.losses ++ [LossKind.invalidValue],
+    apply := fun c s v => match v with
+      | .str "" => LossKind.invalidValue.emit s.loc ""
+      | _ => r.apply c s v }
+
 def licenseRelRule (key : String) (type : V.RelationshipType) : FieldRule :=
   { key, target := "relationship " ++ localName type.iri ++ " to a LicenseExpression",
     apply := onStr fun c s v => { triples := licenseRel c s.iri type v } }
@@ -207,7 +217,7 @@ def packageFields : List FieldRule :=
      match (c.package? s.id).bind (·.packageFileName) with
      | some fn => .iri (packageFileIri c s.id fn)
      | none => owner s,
-   keywordLitRule "homepage" P.homePage Xsd.anyURI,
+   homepageRule,
    litRule "sourceInfo" P.sourceInfo,
    licenseRelRule "licenseConcluded" V.RelationshipType.hasConcludedLicense,
    lossRule "licenseInfoFromFiles" .licenseInfoFromFiles,
