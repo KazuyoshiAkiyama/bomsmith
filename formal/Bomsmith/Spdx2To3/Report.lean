@@ -184,7 +184,9 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
       let original := (found.map fun (p : Item × List Triple) => (toLean p.1.value).compress).getD "null"
       { base with action := action, elementId := elementId, field := field, convertedJson := converted,
                   restorable := action == .dropped || converted.isSome, originalJson := some original }
-    | .inputPath path => { base with field := path, originalJson := some l.detail, restorable := true }
+    | .inputPath path =>
+      { base with field := path, originalJson := some l.detail,
+                  restorable := !(path.splitOn "/").any (·.isNat) }
     | .inputLine n =>
       { base with field := s!"line {n}", originalJson := some (Lean.Json.str ((inputLine n).getD l.detail)).compress }
     | .input | .structural => base
