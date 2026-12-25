@@ -473,3 +473,13 @@ Decision. The maintainer decided on 2026-12-25 how the loss list file holds equa
 2. A `fileContributors` string of the form `<name> (<email>)` is a name and an email, and every other string is a name. The joined string is no loss, because the conversion to SPDX 3 splits it again. The `name` is a loss when the string gives back another one. This happens for a name with no email that has this form, and for an empty name with an email. Sections 4 and 11 of `docs/conversion-rules.md` hold the rule.
 
 SPDX 2.3 gives a form for a name and an email to `creators`, `supplier`, `originator`, and `annotator`, and not to `fileContributors`. Parentheses in a name often hold an affiliation or another name, and mail headers put the address in `<` and `>`. The rule therefore splits only text in parentheses that has the form of an address. The conversion to SPDX 2.3 writes the same form.
+
+## B38. Lone surrogates, and the data shared with the SPDX 3 core
+
+Decision. The maintainer decided two points on 2026-12-25.
+
+1. The conversion accepts a JSON text with a Unicode escape from `\ud800` to `\udfff` that is not part of a pair, and declares the loss `lone-surrogate`. RFC 8259 (<https://www.rfc-editor.org/rfc/rfc8259>, section 8.2) allows the text and calls the behavior of a reader unpredictable. `Lean.Json.parse` reads U+FFFD, and a Lean string cannot hold the escape. The conversion still refuses two keys of one object that become equal in this way, as it refuses every repeated key. `loneSurrogateParts_eq_nil` proves that the list of these losses is empty exactly when `loneSurrogateOffsets` finds no such escape. A text that holds each of the 6,400 characters from U+E000 to U+F8FF gives one loss with an empty pointer, because the search for the places needs one that the text does not hold. Tests, and no proof, cover the scan itself, the place of each loss, and the way from the list to the report.
+2. The conversion stays in Lean. bomsmith shares test data and the tables of the model with the SPDX 3 core that is written in Rust, and uses the core only as the other side of a comparison in tests.
+   - `tests/spdx3-reader/cases.json` holds inputs for a reader of SPDX 3 JSON-LD, with what a reader must do. `scripts/test_spdx3_reader.py` runs them on bomsmith.
+   - `formal/Bomsmith/Generated/model.json` holds the tables of `Model.lean` as JSON, for the profiles Core, Software, and SimpleLicensing. `gen-lean` writes `Model.lean` and `model.json` from `spec-sources/spdx-model.ttl`.
+   - No comparison with the core runs yet, because the core has no API as of 2026-12-25.

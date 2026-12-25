@@ -1,0 +1,289 @@
+{
+ "description": [
+  "Inputs for a reader of SPDX 3 JSON-LD, with what a reader must do. bomsmith shares them with other readers. scripts/test_spdx3_reader.py runs them on bomsmith.",
+  "expect refuse: the bytes are not a JSON text in UTF-8 (RFC 8259), so the reader gives an error.",
+  "expect refuse-or-report: a reader can lose a part, for example when its strings hold only Unicode text. The reader gives an error, reports the part, or keeps the part exactly. The member reported holds the JSON Pointers that bomsmith reports. Without that member, bomsmith gives an error.",
+  "expect read: the reader accepts the input and reports nothing. The member values holds the literals of the element https://e.org/p by the key of the property. A number is its exact value in decimal digits, without an exponent and without zeros at the end of the fraction. A key that no context defines keeps its own name. A case without values checks only that the reader accepts the input.",
+  "expect choice: a reader may accept or refuse the input. bomsmith refuses it."
+ ],
+ "cases": [
+  {
+   "name": "raw-control",
+   "expect": "refuse",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\tb\"}]}"
+  },
+  {
+   "name": "trailing-comma",
+   "expect": "refuse",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\",}]}"
+  },
+  {
+   "name": "extra-comma-graph",
+   "expect": "refuse",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"},,{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/q\",\"name\":\"b\"}]}"
+  },
+  {
+   "name": "missing-comma-graph",
+   "expect": "refuse",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"} {\"type\":\"software_Package\",\"spdxId\":\"https://e.org/q\",\"name\":\"b\"}]}"
+  },
+  {
+   "name": "trailing-text",
+   "expect": "refuse",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}]} x"
+  },
+  {
+   "name": "root-bad-value",
+   "expect": "refuse",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"junk\":nope,\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}]}"
+  },
+  {
+   "name": "root-mismatch",
+   "expect": "refuse",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"junk\":{\"a\":1],\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}]}"
+  },
+  {
+   "name": "truncated",
+   "expect": "refuse",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}]"
+  },
+  {
+   "name": "num-leading0",
+   "expect": "refuse",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":01}]}"
+  },
+  {
+   "name": "invalid-utf8",
+   "expect": "refuse",
+   "inputBase64": "eyJAY29udGV4dCI6Imh0dHBzOi8vc3BkeC5vcmcvcmRmLzMuMC4xL3NwZHgtY29udGV4dC5qc29ubGQiLCJAZ3JhcGgiOlt7InR5cGUiOiJzb2Z0d2FyZV9QYWNrYWdlIiwic3BkeElkIjoiaHR0cHM6Ly9lLm9yZy9wIiwibmFtZSI6ImH/YiJ9XX0="
+  },
+  {
+   "name": "utf16",
+   "expect": "refuse",
+   "inputBase64": "//57ACIAQABjAG8AbgB0AGUAeAB0ACIAOgAiAGgAdAB0AHAAcwA6AC8ALwBzAHAAZAB4AC4AbwByAGcALwByAGQAZgAvADMALgAwAC4AMQAvAHMAcABkAHgALQBjAG8AbgB0AGUAeAB0AC4AagBzAG8AbgBsAGQAIgAsACIAQABnAHIAYQBwAGgAIgA6AFsAewAiAHQAeQBwAGUAIgA6ACIAcwBvAGYAdAB3AGEAcgBlAF8AUABhAGMAawBhAGcAZQAiACwAIgBzAHAAZAB4AEkAZAAiADoAIgBoAHQAdABwAHMAOgAvAC8AZQAuAG8AcgBnAC8AcAAiACwAIgBuAGEAbQBlACIAOgAiAGEAIgB9AF0AfQA="
+  },
+  {
+   "name": "dupkey",
+   "expect": "refuse-or-report",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\",\"name\":\"b\"}]}"
+  },
+  {
+   "name": "dup-spdxId",
+   "expect": "refuse-or-report",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/a\",\"spdxId\":\"https://e.org/b\",\"name\":\"n\"}]}"
+  },
+  {
+   "name": "dup-graph",
+   "expect": "refuse-or-report",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}],\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/q\",\"name\":\"b\"}]}"
+  },
+  {
+   "name": "dup-graph-esc",
+   "expect": "refuse-or-report",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}],\"\\u0040graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/q\",\"name\":\"b\"}]}"
+  },
+  {
+   "name": "lone-surrogate",
+   "expect": "refuse-or-report",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\\ud800b\"}]}",
+   "reported": [
+    "/@graph/0/name"
+   ]
+  },
+  {
+   "name": "extra-root-key",
+   "expect": "refuse-or-report",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}],\"extra\":5.0}",
+   "reported": [
+    "/extra"
+   ]
+  },
+  {
+   "name": "inline-context",
+   "expect": "refuse-or-report",
+   "input": "{\"@context\":[\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",{\"ex\":\"https://ex.org/ex\"}],\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"ex\":\"v\"}]}",
+   "reported": [
+    "/@context/1"
+   ]
+  },
+  {
+   "name": "other-context",
+   "expect": "refuse-or-report",
+   "input": "{\"@context\":\"https://other/ctx\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}]}",
+   "reported": [
+    "/@context"
+   ]
+  },
+  {
+   "name": "num-int",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":12}]}",
+   "values": {
+    "x": "12"
+   }
+  },
+  {
+   "name": "num-1-0",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":1.0}]}",
+   "values": {
+    "x": "1"
+   }
+  },
+  {
+   "name": "num-5-50",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":5.50}]}",
+   "values": {
+    "x": "5.5"
+   }
+  },
+  {
+   "name": "num-1e2",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":1e2}]}",
+   "values": {
+    "x": "100"
+   }
+  },
+  {
+   "name": "num-big",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":9007199254740993}]}",
+   "values": {
+    "x": "9007199254740993"
+   }
+  },
+  {
+   "name": "num-long-dec",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":0.12345678901234567890}]}",
+   "values": {
+    "x": "0.1234567890123456789"
+   }
+  },
+  {
+   "name": "num-neg0",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":-0}]}",
+   "values": {
+    "x": "0"
+   }
+  },
+  {
+   "name": "num-1e400",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":1e400}]}",
+   "values": {
+    "x": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+   }
+  },
+  {
+   "name": "num-small",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":1e-7}]}",
+   "values": {
+    "x": "0.0000001"
+   }
+  },
+  {
+   "name": "surrogate-pair",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"\\ud83d\\ude00\"}]}",
+   "values": {
+    "name": "\ud83d\ude00"
+   }
+  },
+  {
+   "name": "nul-char",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\\u0000b\"}]}",
+   "values": {
+    "name": "a\u0000b"
+   }
+  },
+  {
+   "name": "empty-array",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":[]}]}",
+   "values": {}
+  },
+  {
+   "name": "numeric-keys",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"b\":\"x\",\"2\":\"y\",\"1\":\"z\"}]}",
+   "values": {
+    "1": "z",
+    "2": "y",
+    "b": "x"
+   }
+  },
+  {
+   "name": "unknown-term",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"notATerm\":\"v\",\"https://x.org/p\":\"w\"}]}",
+   "values": {
+    "notATerm": "v",
+    "https://x.org/p": "w"
+   }
+  },
+  {
+   "name": "no-context",
+   "expect": "read",
+   "input": "{\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}]}",
+   "values": {
+    "name": "a"
+   }
+  },
+  {
+   "name": "blank-labels",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"CreationInfo\",\"@id\":\"_:g0\",\"created\":\"2024-01-01T00:00:00Z\"},{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"creationInfo\":\"_:g0\",\"verifiedUsing\":[{\"type\":\"Hash\",\"algorithm\":\"sha256\",\"hashValue\":\"aa\"}]}]}"
+  },
+  {
+   "name": "value-object",
+   "expect": "read",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":{\"@value\":\"a\",\"@language\":\"en\"}}]}"
+  },
+  {
+   "name": "bom",
+   "expect": "choice",
+   "input": "\ufeff{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}]}"
+  },
+  {
+   "name": "null-value",
+   "expect": "choice",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":null}]}"
+  },
+  {
+   "name": "null-in-array",
+   "expect": "choice",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":[\"a\",null]}]}"
+  },
+  {
+   "name": "nested-array",
+   "expect": "choice",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":[[\"a\"],\"b\"]}]}"
+  },
+  {
+   "name": "no-graph",
+   "expect": "choice",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}"
+  },
+  {
+   "name": "graph-object",
+   "expect": "choice",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}}"
+  },
+  {
+   "name": "graph-string",
+   "expect": "choice",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[\"abc\"]}"
+  },
+  {
+   "name": "root-array",
+   "expect": "choice",
+   "input": "[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}]"
+  }
+ ]
+}
