@@ -1,9 +1,9 @@
 # Conversion rules: SPDX 2.3 to SPDX 3.0.1
 
-This page states what bomsmith writes when it converts an SPDX 2.3 document to SPDX 3.0.1 JSON-LD. The rules are exact. Given an input, you can predict every node, every identifier, and every entry of the loss report. Sections 1 to 10 state that conversion. Section 11 states the conversion from SPDX 3.0.1 to SPDX 2.3. Section 12 defines the words that this project uses in a sense of its own.
+This page states what bomsmith writes when it converts an SPDX 2.3 document to SPDX 3.0.1 JSON-LD. The rules are exact. Given an input, you can predict every node, every identifier, and every entry of the report. Sections 1 to 10 state that conversion. Section 11 states the conversion from SPDX 3.0.1 to SPDX 2.3. Section 12 defines the words that this project uses in a sense of its own.
 
 - The input is SPDX 2.3 JSON or tag-value. SPDX 2.2 documents are read the same way.
-- The output is one SPDX 3.0.1 JSON-LD document and one loss report in JSON.
+- The output is one SPDX 3.0.1 JSON-LD document and one report in JSON.
 - The implementation is `formal/Bomsmith/Spdx2To3/`, in Lean 4. The commands `oracle rules` and `oracle tables` print the tables of this page from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
 - The rules follow `docs/mapping/spdx2-spdx3.md`. That mapping still needs review. 21 rules on this page fill gaps in it, and rows G1 to G21 of `docs/ambiguities.md` list them. Those rules can change after review.
 
@@ -422,7 +422,7 @@ The conversion never fills an absent field with `NOASSERTION`. SPDX 3.0.1 expres
 
 A reference `DocumentRef-d:…` cannot be resolved when no `externalDocumentRefs` entry is named `DocumentRef-d`. The conversion does not write the relationship, root, or property that would point at it, and declares the loss `unresolved-reference`.
 
-## 8. The loss report
+## 8. The report
 
 The report is a JSON object with two lists.
 
@@ -498,15 +498,15 @@ The conversion returns losses and does not act on them. It applies no policy, su
 
 ### The loss list file
 
-`oracle convert json` and `oracle convert spdx3` write the loss list file when you give `--loss-report FILE`. The file lists the losses of the report in a form for a person and for a program.
+`oracle convert json` and `oracle convert spdx3` write the loss list file when you give `--loss-list FILE`. The file lists the losses of the report in a form for a person and for a program.
 
 ```sh
-oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss-report losses.json
+oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss-list losses.json
 ```
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "tool": "bomsmith",
   "toolVersion": "0.0.1",
   "from": {
@@ -561,21 +561,28 @@ oracle convert json CONTEXT INPUT.spdx.json OUTPUT.spdx3.json REPORT.json --loss
 - `from` and `to` name the formats. For `oracle convert json` they are SPDX 2.3 JSON and SPDX 3.0.1 JSON-LD, and for `oracle convert spdx3` the reverse. For `oracle convert tv`, the `serialization` of `from` is `tag-value`.
 - `input` and `output` bind the file to the two documents. `sha256` is the SHA-256 (FIPS 180-4) of the bytes of the input file and of the written output file. `documentId` is the `documentNamespace` of an SPDX 2.3 document, and the IRI of the `SpdxDocument` of an SPDX 3 document.
 - The direction `spdx2-to-spdx3` is the conversion from SPDX 2.3 to SPDX 3.0.1, and `spdx3-to-spdx2` is the reverse.
-- `schema/loss-report.schema.json` is the JSON Schema of the file. `oracle loss-schema` prints it. It lists each `kind` with its meaning and the actions it can take. A new kind is a compatible change. A change of the meaning of a kind or of a member raises `version`.
+- `schema/loss-list.schema.json` is the JSON Schema of the file. `oracle loss-list-schema` prints it. It lists each `kind` with its meaning and the actions it can take. A new kind is a compatible change. A change of the meaning of a kind or of a member raises `version`.
 - `kind` is the pattern of the loss without its first part. The kinds are the patterns of the table of the section Losses above for `spdx2-to-spdx3`, and of the section Loss patterns of section 11 for `spdx3-to-spdx2`, with the kind `synthesized`. `relationship-type` is a kind of both directions.
-- `action` says what the conversion did. `dropped`: the output holds nothing for the location, and the entry has no `converted`. `rewritten`: the output holds the value in another form, in `converted`. `merged`: the output holds one value for several inputs, as `license-info-joined` and `relationship-source` do. `defaulted`: the output holds a value that the input did not give, in `converted`.
-- `location` names the place. `elementId` is the IRI of the element in the output, and the `documentNamespace` of the input for a part that the reader did not read. `field` is the field of the input, such as `supplier` or `creationInfo/creators`, `relationships` for a relationship, a JSON pointer for a part that the reader did not read, and `line` and the number for a line of tag-value.
+- `action` says what the conversion did. `dropped`: the output holds nothing for the location, and the entry has no `converted`. `rewritten`: the output holds the value in another form, in `converted`. `merged`: the output holds one value for several inputs, as `license-info-joined` and `relationship-source` do. `synthesized`: the output holds a value that the input did not give, in `converted`.
+- `location` names the place. `elementId` is the IRI of the element in the output. `field` is the field of the input, such as `supplier` or `creationInfo/creators`, and `relationships` for a relationship. For a JSON part that the reader did not read, `field` is a JSON pointer. When the part is in an element of `packages`, `files`, `snippets`, `hasExtractedLicensingInfos`, or `relationships`, `elementId` is the IRI of that element and the pointer starts at the element, for example `/packageExtra`. Otherwise, or when a relationship is not in the output, `elementId` is the `documentNamespace` of the input and the pointer starts at the document. For a line of tag-value, `elementId` is the `documentNamespace` and `field` is `line` and the number.
 - `original` is the whole value of the field in the input, as JSON: the whole list of `checksums`, and the whole object of a relationship. It is `null` when the input has no such field and for a loss of the whole input. For a line of tag-value, it is the text of the line.
-- `converted` is what the rule of the field wrote in the output. It holds each node of the SPDX 3 JSON-LD `@graph` that holds a triple of the rule. Each node keeps the members that the rule wrote, with the values that the output gives them, so each node of `converted` is part of the node of the output with the same identifier.
-- `restorable` says whether the restore mode can put `original` back. It is `false` for a line of tag-value, for a JSON pointer with a number in it, because the number of a list element in the input does not name an element of the output, for a loss of the whole input, and for an entry that is `merged` or `rewritten` and has no `converted`.
+- `converted` is what the rule of the field wrote in the output. It holds each node of the SPDX 3 JSON-LD `@graph` that holds a triple of the rule. Each node keeps the members that the rule wrote, with the values that the output gives them, so each node of `converted` is part of the node of the output with the same identifier. The member `element` holds only the elements that the rule added, because the list of the output names every element of the document.
+- `restorable` is `false` when the conversion knows that the restore mode cannot put `original` back. An entry with `true` can still be refused, for example when the output was changed or when the conversion to SPDX 2.3 does not write the element, and the report of the restore gives the reason. It is `false` for a line of tag-value, for a JSON pointer that leads through a list, because the number of a list member in the input does not name a member of the output, for a part of an element whose IRI another part of the input also has, for a loss of the whole input, and for an entry that is `merged` or `rewritten` and has no `converted`.
 - `detail` is the meaning of the kind from those tables.
-- In the direction `spdx3-to-spdx2`, `elementId` is the `SPDXID` that the output gives the node, or the IRI of the node when the output does not hold it. `field` is the property of the input, as the context names it, for `unsupported-property`, and empty for a loss of a whole node. For `unsupported-property`, `original` is the JSON-LD nodes of the property and of the parts under it. A part is a blank node, or a node with an IRI and no `creationInfo`, such as an `ExternalRef` that has an IRI. For `unsupported-element` and `relationship-type`, `original` is the JSON-LD nodes of the node and of its parts. A blank node that no node with an IRI reaches has no identifier in the output, so its loss is located at the document, and `original` holds the blank node. For `element-id`, `original` is the IRI, `converted` is the `SPDXID`, and `action` is `rewritten`. Other kinds have no `original`. `restorable` is true when the entry has `original`. The detail of the report follows `Detail: `.
-- In the direction `spdx3-to-spdx2`, each entry of `synthesized` in the report is an entry of the kind `synthesized` with the `action` `defaulted`. `location` is the element and the field of the output, `original` is `null`, `converted` is the value that the output holds at that field, and `restorable` is true. The reason follows the meaning of the kind.
+- In the direction `spdx3-to-spdx2`, `elementId` is the `SPDXID` that the output gives the node, or the IRI of the node when the output does not hold it. `field` is the property of the input, as the context names it, for `unsupported-property`, and empty for a loss of a whole node. For `unsupported-property`, `original` is the JSON-LD nodes of the property and of the parts under it. A part is a blank node, or a node with an IRI and no `creationInfo`, such as an `ExternalRef` that has an IRI. For `unsupported-element` and `relationship-type`, `original` is the JSON-LD nodes of the node and of its parts. A blank node that no node with an IRI reaches has no identifier in the output, so its loss is located at the document, and `original` holds the blank node. For `generated-identifier`, `original` is the IRI, `converted` is the `SPDXID`, and `action` is `rewritten`. For `node-iri`, `original` is the IRI. Other kinds have no `original`. `restorable` is true when the entry has `original`, except in these cases: a `node-iri` of a node other than the `SpdxDocument`, a `generated-identifier` that names an end of a relationship, the property `element`, a property of a node that comes back under another IRI, and a property of a blank node that no node with an IRI reaches. When a lost blank node holds another one, only the entry of the holder is restorable, because its `original` holds both. The detail of the report follows `Detail: `.
+- In the direction `spdx3-to-spdx2`, each entry of `synthesized` in the report is an entry of the kind `synthesized` with the `action` `synthesized`. `location` is the element and the field of the output, `original` is `null`, `converted` is the value that the output holds at that field, and `restorable` is true except for the fields `checksums`, `externalDocumentRefs`, and `documentNamespace`. The reason follows the meaning of the kind.
 - The entries follow the input. In the direction `spdx2-to-spdx3`, that is the order in which the conversion reads the input: the fields of the document, the creation information, the extracted licenses, the packages, the files, the snippets, and the relationships, each list in its order in the input, then the parts that the reader did not read. JSON gives no order to the members of an object, so the fields of one element come in the order of the field tables of section 3. In the direction `spdx3-to-spdx2`, that is the order in which the nodes first occur in the input. A location is an `elementId` and a `field`. The entries at one location are sorted by `kind`, and the entries of one kind keep the order of the input. Two equal parts of the input give two entries.
 
-Without `--loss-report`, the command writes no such file. When there is a loss, it prints one line on standard error, such as `bomsmith: spdx2-to-spdx3: 3 losses (no-assertion 1, spelling 2)`.
+`version` is 2. Version 1 was in use until 2026-12-25, and `oracle restore` reads version 2 only. Version 2 made these changes:
 
-`summary.total`, the line on standard error, and `--fail-on-loss` count the entries whose `action` is not `defaulted`. `byKind` counts every entry.
+- `converted` holds only the members of `element` that the rule added. In version 1 each entry repeated the whole list.
+- An unread part of an element is located at the element, with a pointer that starts there. In version 1 the pointer started at the document, such as `/packages/0/packageExtra`, and the entry was not restorable.
+- The kind `node-iri` is new.
+- One kind and one action have new names. Section 12 lists each renamed name.
+
+Without `--loss-list`, the command writes no such file. When there is a loss, it prints one line on standard error, such as `bomsmith: spdx2-to-spdx3: 3 losses (no-assertion 1, spelling 2)`.
+
+`summary.total`, the line on standard error, and `--fail-on-loss` count the entries whose `action` is not `synthesized`. `byKind` counts every entry.
 
 `--fail-on-loss` makes the command exit with 3 when there is such an entry and no other condition of a non-zero exit code holds. Without it, a loss does not change the exit code.
 
@@ -600,10 +607,11 @@ For a conversion from SPDX 2.3 to SPDX 3.0.1:
 For a conversion from SPDX 3.0.1 to SPDX 2.3:
 
 - The restore converts the output to SPDX 3 and adds the nodes of `original` of each entry. The values of `original` replace the values that the conversion wrote for the same property.
-- An `element-id` entry gives the element its first IRI again.
+- A `generated-identifier` entry gives the element its first IRI again.
 - A `synthesized` entry removes the value, when the output still holds `converted`. The entries for `checksums` and `externalDocumentRefs` are not applied, because the field can also hold values of the input. The entry for `documentNamespace` is not applied, because the file does not hold the namespace of the input.
-- SPDX 2.3 keeps no identifier for an actor, an annotation, a relationship, or a license expression. The restored document gives these nodes the IRIs of sections 2 to 7. An entry for one property of such a node is not applied, because no node of the restored document has its IRI. An `original` can name such a node by its first IRI, and the restored document then does not hold that node.
+- SPDX 2.3 keeps no identifier for an actor, an annotation, a relationship, or a license expression. When such a node is written, its first IRI is a `node-iri` entry, which is not applied. The restored document gives these nodes the IRIs of sections 2 to 7. An entry for one property of such a node is not applied, because no node of the restored document has its IRI. An `original` can name such a node by its first IRI, and the restored document then does not hold that node.
 - An entry for `element` is not applied for the same reason.
+- A relationship with several ends in `to` can be written for some of them only. The restored document then holds the whole relationship of the entry, and also the relationship that the conversion wrote for the other ends.
 - When the conversion gives a node the IRI of a node that an entry puts back, the converted node gets a suffix, `-2` or the next free number.
 - When the output was changed, an entry is applied only when the output holds the element of the entry under the same identifier, the output has no value for the property, and `original` holds one value that is not a nested node. With more values, the file does not say which of them the output held, and a value that a person removed would come back.
 
@@ -661,7 +669,7 @@ This section states what bomsmith writes when it converts an SPDX 3.0.1 JSON-LD 
 
 - The input is one SPDX 3.0.1 JSON-LD document. It can hold nodes of any profile.
 - The output is one SPDX 2.3 JSON document and one report in JSON. On request, the command also writes the document as tag-value.
-- The implementation is `formal/Bomsmith/Spdx3To2/`, in Lean 4. The command `oracle rules-back` prints the tables of this section from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
+- The implementation is `formal/Bomsmith/Spdx3To2/`, in Lean 4. The command `oracle rules-to-spdx2` prints the tables of this section from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
 - The rules follow sections 6 to 8 and 10 of `docs/mapping/spdx2-spdx3.md`. Where the mapping gives no rule, this section states a chosen interpretation. The 27 rows G22 to G48 of `docs/ambiguities.md` record these interpretations, and each can change after review.
 - Code point order compares IRIs and the lexical forms of literals character by character, by code point. Before the conversion reads the graph, it gives each blank node a label made from the properties and values of the node and from the nodes and properties that point at it. In code point order, a blank node counts by that label, so no output depends on the labels of the input (row G41 of `docs/ambiguities.md`).
 - A clause number names a clause of the SPDX 2.3 specification (https://github.com/spdx/spdx-spec, tag `v2.3`). A class or a property is a term of the SPDX 3.0.1 model (`spec-sources/spdx-model.ttl`, https://spdx.org/rdf/3.0.1/terms/), written as the SPDX 3.0.1 JSON-LD context names it.
@@ -680,7 +688,7 @@ The conversion is the function `toSpdx2` from an RDF graph to a document and a l
 - `toSpdx2_valid`: the document satisfies `Valid2` of `formal/Bomsmith/Spdx3To2/Types.lean`. The document and each element have the fields that SPDX 2.3 requires. Every reference in the document names an element of the document or of a listed external document. Every `LicenseRef-` and `DocumentRef-` that a license expression uses is defined. No identifier repeats.
 - `toSpdx2_respects_equiv`: two graphs that hold the same triples give the same document, up to the order of array members. The order of the triples does not matter.
 
-No theorem says that the report is complete, and no theorem covers a round trip. `scripts/check_back.sh` runs checks R5 to R15 of `docs/p1/e4-contract.md` instead. R12 checks on a fixture that each literal of the input is in the output, or in a loss at its node that names its property. R14 checks that the bytes of the document, the report, and the tag-value text do not depend on the order of the triples or on the labels of blank nodes. R7 and R8 check round trips from SPDX 2.3.
+No theorem says that the report is complete, and no theorem covers a round trip. `scripts/check_to_spdx2.sh` runs checks R5 to R15 of `docs/p1/e4-contract.md` instead. R12 checks on a fixture that each literal of the input is in the output, or in a loss at its node that names its property. R14 checks that the bytes of the document, the report, and the tag-value text do not depend on the order of the triples or on the labels of blank nodes. R7 and R8 check round trips from SPDX 2.3.
 
 The proof of `toSpdx2_valid` rests on a last step, the validity step `makeValid` of `formal/Bomsmith/Spdx3To2/MakeValid.lean`. The validity step fills each required field that is absent or empty, and it removes each part that would break `Valid2`. The conversion compares the document before and after the validity step. It lists each filled field in `synthesized`, with the reason `SPDX 2.3 requires this field, and the node has no value for it.` It declares each value that the validity step removed or replaced as the loss `invalid-output` at the document node. The detail is the location of the field as JSON text, `: `, and the change. The validity step fills these values.
 
@@ -702,7 +710,7 @@ The rules of this section leave the validity step nothing to remove. Check R13 c
 `oracle convert spdx3` runs the conversion.
 
 ```sh
-oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv FILE] [--verify] [--loss-report FILE] [--fail-on-loss]
+oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
 ```
 
 - `CONTEXT` is the SPDX 3.0.1 JSON-LD context file, such as `spec-sources/spdx-context.jsonld`. The reader uses this file and does not fetch the `@context` that the input names.
@@ -710,7 +718,7 @@ oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv
 - The command writes the document to `OUTPUT.spdx.json` and the report to `REPORT.json`. It creates a directory of either path that does not exist.
 - With `--tv FILE`, the command also writes the document as tag-value to `FILE`. When tag-value cannot hold the document, the command writes no file at `FILE` and removes a file that is already there. It then prints `FILE: the document cannot be written as tag-value` on standard error. A license expression that holds a line break and `</text>` is one such case.
 - With `--verify`, the command reads the written JSON text back and compares it with the document. When tag-value can hold the document, the command also reads the tag-value text back. The command prints each difference on standard error.
-- `--loss-report FILE` and `--fail-on-loss` work as section 8 says.
+- `--loss-list FILE` and `--fail-on-loss` work as section 8 says.
 - The command prints one line on standard output. The line holds `valid2=`, `tvOk=`, `losses=`, and `synthesized=`, each with its value, separated by tabs. `valid2` is always `true`, because of `toSpdx2_valid`. `tvOk` says whether tag-value can hold the document. `losses` and `synthesized` count the entries of the report.
 
 | Exit code | Condition |
@@ -795,11 +803,13 @@ The `software_Sbom` that comes first in code point order among the members of th
 
 ### Identifiers
 
+Each IRI of a node of the input either comes back or has a loss. An IRI comes back when the conversion of the output to SPDX 3 gives a node with that IRI. An IRI that does not is in the loss `unsupported-element` or `relationship-type` of a node that is not written, in the loss `generated-identifier` of an element, and otherwise in a loss `node-iri` at the node, with the classes of the node as the detail. A loss about one property, one end, or a blank node under the node does not count. SPDX 2.3 keeps no identifier for an actor, an annotation, a relationship, or a license expression, so such a node has the loss `node-iri` unless its IRI is the one that sections 2 to 7 generate. The theorem `convert_declares_iris` in `formal/Bomsmith/Proofs/Spdx3To2.lean` states this rule.
+
 A written element gets its `SPDXID` from its IRI.
 
 - An element whose IRI is the base followed by `SPDXRef-` and one or more ASCII letters, digits, `.`, and `-` gets that local part. The local part `SPDXRef-DOCUMENT` is the exception (row G32 of `docs/ambiguities.md`).
 - An `expandedlicensing_CustomLicense` whose IRI is the base followed by `LicenseRef-` and the same characters gets that local part as `licenseId`.
-- Every other element gets `SPDXRef-<16 hex>`, and every other custom license gets `LicenseRef-<16 hex>`. `<16 hex>` is the hash of section 1 over the IRI. The report holds the loss `element-id` at the node, with the new identifier as the detail.
+- Every other element gets `SPDXRef-<16 hex>`, and every other custom license gets `LicenseRef-<16 hex>`. `<16 hex>` is the hash of section 1 over the IRI. The report holds the loss `generated-identifier` at the node, with the new identifier as the detail.
 - When another element already holds that `SPDXRef-` identifier, `<16 hex>` is the hash of section 1 over two fields, the IRI and a counter in decimal. The counter is the first number from 1 up that gives an identifier that no element holds (row G42 of `docs/ambiguities.md`). The same rule applies to a `LicenseRef-` identifier and the other custom licenses.
 - A generated `LicenseRef-` identifier is also none of the `LicenseRef-` operands of the input, and the counter skips them too. An operand of a license expression is a word of its text, where a parenthesis counts as a space. The `LicenseRef-` operands of the input are the operands of the values of `simplelicensing_licenseExpression` that start with `LicenseRef-`. Every such value of the input counts, also on a node that is not written. An operand such as `DocumentRef-d:LicenseRef-x` names a license of an external document and does not count. So a generated identifier never takes the place of an operand. An operand that is not the identifier of a custom license by the second rule keeps its entry with the text `NOASSERTION`, by the subsection on licenses.
 
@@ -1317,7 +1327,7 @@ The elements of one external document get their local parts by the rules of the 
 
 The elements of a document are the IRIs of the input that no node with a class holds: each subject, each value of a property other than the class, and each `externalSpdxId` of a map. So an element that no relationship names can hold a local part, and another element then gets a counter.
 
-Each relationship that names an element with a generated local part has the loss `element-id`, with the local part as the detail. A member of `documentDescribes` with a generated local part has no loss of its own. The report lists that member in `synthesized` when no `describes` relationship names it.
+Each relationship that names an element with a generated local part has the loss `generated-identifier`, with the local part as the detail. A member of `documentDescribes` with a generated local part has no loss of its own. The report lists that member in `synthesized` when no `describes` relationship names it.
 
 #### NamespaceMap
 
@@ -1468,7 +1478,8 @@ Both lists are sorted by the compact JSON text of their entries, and no entry oc
 | `spdx3-to-spdx2/unsupported-element` | SPDX 2.3 cannot hold this element, or a relationship has such an element at one end, so it is not written. |
 | `spdx3-to-spdx2/unsupported-property` | SPDX 2.3 has no field for this property or for this value, or the field holds one value and the node has more, so the value is not written. |
 | `spdx3-to-spdx2/relationship-type` | SPDX 2.3 has no relationship type for this SPDX 3 type and direction, so the relationship is not written. |
-| `spdx3-to-spdx2/element-id` | The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier generated from a hash of the IRI. |
+| `spdx3-to-spdx2/generated-identifier` | The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier generated from a hash of the IRI. |
+| `spdx3-to-spdx2/node-iri` | SPDX 2.3 keeps no identifier for this node, or gives the document another one, so the IRI is not written. |
 | `spdx3-to-spdx2/external-document-checksum` | The input gives no checksum that SPDX 2.3 can write for an external document, so the reference is written without the checksum that SPDX 2.3 requires. |
 | `spdx3-to-spdx2/invalid-output` | The conversion removed or replaced a part of its own output that would make the document invalid. This is a defect of the conversion. |
 <!-- /generated -->
@@ -1503,8 +1514,9 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 - A snippet with only a line range is written with no byte range, which clause 9.3 requires (row G33 of `docs/ambiguities.md`).
 - `Spdx2.context` of the document-level conversion (`Spdx2.project`) generates a namespace from a hash that depends on the labels of blank nodes. The conversion does not use that value.
 - A document whose IRI is `#SPDXRef-DOCUMENT` has the base `#` and an empty namespace. The validity step then writes the namespace `https://spdx.org/spdxdocs/bomsmith-document`, and the report lists it in `synthesized`. Each element whose IRI does not start with `#` gets a generated identifier. The rule for the namespace is D2 of the document-level conversion (`Spdx2.project`), and B30 of `docs/open-questions.md` records the case.
-- Two blank nodes with equal content and equal owners get labels that differ by a counter in input order. Check R14 and the tests of `scripts/test_convert_back.py` found no output that depends on the counter. No proof says that none exists (row G41 of `docs/ambiguities.md`, and B30 of `docs/open-questions.md`).
+- Two blank nodes with equal content and equal owners get labels that differ by a counter in input order. Check R14 and the tests of `scripts/test_convert_to_spdx2.py` found no output that depends on the counter. No proof says that none exists (row G41 of `docs/ambiguities.md`, and B30 of `docs/open-questions.md`).
 - A `licenseListVersion` `a.b.0` is written `a.b` with no entry in `synthesized`, because section 4 of `docs/p1/e4-contract.md` treats both spellings as one value.
+- SPDX 2.3 lists an external document and no element of it. An `externalSpdxId` that the output does not give back is `unsupported-property` at the document, with the detail `import/externalSpdxId <IRI>`, unless another loss of the `import` list names it.
 - An `ExternalMap` with no namespace has one loss for the whole map, with the detail `import` and the first `externalSpdxId`, and one loss for each other `externalSpdxId`. A `locationHint` that gives no namespace, a `definingArtifact`, and a `comment` of that map are in no loss of their own. A map with a namespace declares each of them. A hash of that map is `unsupported-element` (row G47 of `docs/ambiguities.md`).
 - A range with two numbers of a snippet that is not written has no loss. A further value of its `beginIntegerRange` or of its `endIntegerRange`, and any other property of the range, is then in no loss, although a written snippet declares each (section 19 of `docs/p1/e4-contract.md`).
 
@@ -1512,14 +1524,14 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 
 This section defines the words that bomsmith uses in a sense of its own. It is for a reader of these documents, of the code, and of the files that bomsmith writes. A word that SPDX, RDF, SHACL, or Lean defines keeps that meaning and is not listed here.
 
-The column "Not" lists names that the project used before for the same thing. `scripts/check_sources.py` reads that column and fails when one of them comes back. The check reads Lean, Python, Rust, shell, and Markdown files. It skips records of the past, the specification, the mapping, and files copied from elsewhere (`TERM_EXEMPT` in the script). A replaced name that is also ordinary English, such as "guard" or "original entry", is not in the column.
+The column "Not" lists names that the project used before for the same thing. `scripts/check_sources.py` reads that column and fails when one of them comes back. The check reads Lean, Python, Rust, shell, and Markdown files. It skips records of the past and files copied from elsewhere (`TERM_EXEMPT` in the script). A replaced name that is also ordinary English, such as "guard" or "original entry", is not in the column.
 
 ### Conversion
 
 | Term | Meaning | Not |
 | --- | --- | --- |
 | conversion to SPDX 3 | The conversion from SPDX 2.3 to SPDX 3.0.1 (sections 1 to 10). | |
-| conversion to SPDX 2.3 | The conversion from SPDX 3.0.1 to SPDX 2.3 (section 11), whether or not the input was SPDX 2.3 before. | conversion back; way back; return trip |
+| conversion to SPDX 2.3 | The conversion from SPDX 3.0.1 to SPDX 2.3 (section 11), whether or not the input was SPDX 2.3 before. | conversion back; way back; return trip; rules-back; back-fuzz; back-orders; losses-back; back-loss |
 | round trip | A conversion to SPDX 3 and then a conversion to SPDX 2.3, unless the text names another order. | |
 | conversion rule | What the conversion does with one field or one property. | |
 | external document | Another document that this document refers to: by `externalDocumentRefs` in SPDX 2.3, by `import` or `namespaceMap` in SPDX 3. | |
@@ -1534,7 +1546,7 @@ The column "Not" lists names that the project used before for the same thing. `s
 | substitute document | The first `software_Sbom`, used as the document when the graph has no `SpdxDocument`. | stand-in |
 | distribution file | The `software_File` that `packageFileName` gives, joined to its package by `hasDistributionArtifact`. | |
 | generated identifier | An identifier or a name that the conversion computes from a hash, because the input gives none that fits. | made-up; mint; mints; minted; hash id |
-| validity step | The last step of the conversion to SPDX 2.3, `makeValid`. It fills required fields and removes what would break `Valid2`. | sealDoc |
+| validity step | The last step of the conversion to SPDX 2.3, `makeValid`. It fills required fields and removes what would break `Valid2`. | sealDoc; seal-repairs |
 | structural triple | A triple of the SPDX 3 output that comes from no single field (section 2). | |
 | code point order | The order of strings by their Unicode code points. Blank nodes are ordered by their content. | text order |
 | short text | The printed form of a blank node in a `detail` (section 11). | |
@@ -1546,10 +1558,10 @@ The column "Not" lists names that the project used before for the same thing. `s
 | loss | Information of the input that the output does not hold, or holds in a form that does not return in a round trip. | |
 | declared loss | A loss that the report lists. An undeclared loss is a defect. | |
 | loss kind, loss pattern | The category of a loss. The loss list file gives the kind, such as `spelling`. The report gives the pattern, which is the kind with the direction in front, such as `spdx2-to-spdx3/spelling`. | |
-| report | The file `REPORT.json` of `oracle convert`, with `losses` and `synthesized` (section 8). | |
-| loss list file | The file of `--loss-report` (section 8). It holds the original values, so that `oracle restore` can use it. | loss file; loss files |
+| report | The file `REPORT.json` of `oracle convert`, with `losses` and `synthesized` (section 8). | loss report |
+| loss list file | The file of `--loss-list` (section 8). It holds the original values, so that `oracle restore` can use it. | loss file; loss files; loss-schema |
 | restore | To rebuild the input from the output and the loss list file with `oracle restore`. A value that returns without the loss list file is not restored: the round trip preserves it. | |
-| synthesized | Said of a value or a node of the output that has no value or identifier of its own in the input. The loss list file of a conversion to SPDX 2.3 lists such a value with the action `defaulted`. | |
+| synthesized | Said of a value or a node of the output that has no value or identifier of its own in the input. The loss list file of a conversion to SPDX 2.3 lists such a value with the kind and the action `synthesized`. | defaulted |
 | spelling | One of several written forms of the same value, for example in another letter case. | |
 | no information | Said of a field that the rest of the output implies. It gives no output and no loss (section 9). | |
 
@@ -1578,3 +1590,23 @@ The column "Not" lists names that the project used before for the same thing. `s
 | R1 to R16 | A check of the conversion to SPDX 2.3 | `docs/p1/e4-contract.md` section 2 |
 | I1 to I7 | An invariant of the SPDX 2.3 output. I6 is about the losses and is not a part of `Valid2` | `docs/mapping/spdx2-spdx3.md` section 10.2 |
 | T1 to T4, T6 | A theorem statement | `docs/p1/stage1.md` section 6 |
+
+### Renamed commands, files, and values
+
+These names changed on 2026-12-25. The old names no longer work.
+
+| Old name | New name |
+| --- | --- |
+| `--loss-report` | `--loss-list` |
+| `schema/loss-report.schema.json` | `schema/loss-list.schema.json` |
+| `oracle loss-schema` | `oracle loss-list-schema` |
+| `oracle rules-back` | `oracle rules-to-spdx2` |
+| `oracle back-fuzz`, `oracle back-orders` | `oracle to-spdx2-fuzz`, `oracle to-spdx2-orders` |
+| `oracle roundtrip --allow-back-loss` | `oracle roundtrip --allow-loss-to-spdx2` |
+| the modes `r7` and `r8` of `oracle compare-docs` | `strict` and `allowed-losses` |
+| the printed counters `losses-back`, `synthesized-back`, `with-back-loss`, and `seal-repairs` | `losses-to-spdx2`, `synthesized-to-spdx2`, `with-loss-to-spdx2`, and `validity-changes` |
+| the side `back-loss` that `oracle roundtrip` and `oracle compare-docs` print | `loss-to-spdx2` |
+| the loss kind `element-id` | `generated-identifier` |
+| the loss list action `defaulted` | `synthesized` |
+| `back.spdx.json` and `back.report.json` in `examples/` | `roundtrip.spdx.json` and `roundtrip.report.json` |
+| `scripts/check_back.sh` and `scripts/check_back.py` | `scripts/check_to_spdx2.sh` and `scripts/check_to_spdx2.py` |

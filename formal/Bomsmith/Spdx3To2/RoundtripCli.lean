@@ -69,10 +69,10 @@ def readJson (path : String) : IO (Except String Json) := do
 def printUndeclared (us : List Undeclared) : IO Unit :=
   for u in us do IO.println u.render
 
-/-- `oracle compare-docs D E A.report.json B.report.json (r7|r8)`. -/
+/-- `oracle compare-docs D E A.report.json B.report.json (strict|allowed-losses)`. -/
 def compareDocs (dPath ePath aPath bPath modeText : String) : IO UInt32 := do
-  let some mode := (match modeText with | "r7" => some Mode.r7 | "r8" => some Mode.r8 | _ => none)
-    | IO.eprintln s!"the mode is r7 or r8, not {modeText}"; return 2
+  let some mode := (match modeText with | "strict" => some Mode.strict | "allowed-losses" => some Mode.allowedLosses | _ => none)
+    | IO.eprintln s!"the mode is strict or allowed-losses, not {modeText}"; return 2
   let rd ← readDoc dPath
   let re ← readDoc ePath
   let ja ← readJson aPath
@@ -88,8 +88,8 @@ def compareDocs (dPath ePath aPath bPath modeText : String) : IO UInt32 := do
       IO.println s!"undeclared={us.length}"
       return if us.isEmpty then 0 else 1
 
-/-- `oracle roundtrip INPUT.spdx.json [--allow-back-loss]`. -/
-def roundtrip (path : String) (allowBackLoss : Bool) : IO UInt32 := do
+/-- `oracle roundtrip INPUT.spdx.json [--allow-loss-to-spdx2]`. -/
+def roundtrip (path : String) (allowLossToSpdx2 : Bool) : IO UInt32 := do
   match ← readDoc path with
   | .error m => IO.eprintln m; return 2
   | .ok d =>
@@ -97,18 +97,19 @@ def roundtrip (path : String) (allowBackLoss : Bool) : IO UInt32 := do
     match convertGraph out.graph with
     | none => IO.eprintln s!"{path}: a subject of the graph is a literal"; return 1
     | some r =>
-      let us := compare .r7 d r.doc out.losses r
+      let us := compare .strict d r.doc out.losses r
       printUndeclared us
-      let n := (us.filter fun u => !(allowBackLoss && u.side == .backLoss)).length
+      let n := (us.filter fun u => !(allowLossToSpdx2 && u.side == .lossToSpdx2)).length
       let m := r.reportLosses.length
-      IO.println s!"undeclared={n}\tlosses-back={m}\tsynthesized-back={r.reportSynthesized.length}"
-      return if n == 0 && (m == 0 || allowBackLoss) then 0 else 1
+      IO.println s!"undeclared={n}\tlosses-to-spdx2={m}\tsynthesized-to-spdx2={r.reportSynthesized.length}"
+      return if n == 0 && (m == 0 || allowLossToSpdx2) then 0 else 1
 
 def bytesOf (g : Rdf.Graph) : Option String :=
   (convertGraph g).map fun r => (toLean r.doc.write).pretty
 
-/-- `oracle back-orders CONTEXT INPUT.spdx.json OUTPUT.spdx3.json` (R14). -/
-def backOrders (ctxPath inPath outPath : String) : IO UInt32 := do
+/-- `oracle to-spdx2-orders CONTEXT INPUT.spdx.json OUTPUT.spdx3.json` (R14 of
+`docs/p1/e4-contract.md`). -/
+def toSpdx2Orders (ctxPath inPath outPath : String) : IO UInt32 := do
   let ctx ← IO.ofExcept (Json.parse (← IO.FS.readFile ctxPath) >>= Spdx3.JsonLd.loadContext)
   let d ← match ← readDoc inPath with
     | .error m => IO.eprintln m; return 2
@@ -142,12 +143,12 @@ def FuzzOptions.parse : List String → FuzzOptions → Option FuzzOptions
 def minDocumentsForCoverage : Nat := 500
 
 /-- `oracle roundtrip-fuzz N SEED [--identity] [--print P]`: N random well-formed
-documents, each converted to SPDX 3 and back and compared in mode R8. With
+documents, each converted to SPDX 3 and back and compared in mode `allowed-losses`. With
 `--identity` the result is the input and no loss is declared, which checks the
 generator and the comparison, not the conversion. The command prints the first
 `P` failing documents in full (5 by default), then one line for each kind of
 undeclared difference: `kind`, the side, the element kind, the field (or the loss
-pattern of a back-loss), and the count of documents that hold it, tab separated. The
+pattern, for the side `loss-to-spdx2`), and the count of documents that hold it, tab separated. The
 `coverage` line counts the documents that hold each hard case. A run of
 `minDocumentsForCoverage` documents or more fails when a count is 0. -/
 def roundtripFuzz (n seed : Nat) (opts : FuzzOptions) : IO UInt32 := do
@@ -155,7 +156,7 @@ def roundtripFuzz (n seed : Nat) (opts : FuzzOptions) : IO UInt32 := do
   let mut skipped := 0
   let mut undeclared := 0
   let mut failing := 0
-  let mut withBackLoss := 0
+  let mut withLossToSpdx2 := 0
   let mut coverage : Std.HashMap String Nat := {}
   let mut kinds : Std.HashMap String Nat := {}
   for i in [0:n] do
@@ -165,12 +166,12 @@ def roundtripFuzz (n seed : Nat) (opts : FuzzOptions) : IO UInt32 := do
       continue
     let out := toSpdx3 d
     for name in Fuzz.coverageCases d out.losses do coverage := coverage.insert name (coverage.getD name 0 + 1)
-    let (us, backLoss) :=
-      if opts.identity then (compare .r8 d d out.losses { doc := d, losses := [], synthesized := [] }, false)
+    let (us, lossToSpdx2) :=
+      if opts.identity then (compare .allowedLosses d d out.losses { doc := d, losses := [], synthesized := [] }, false)
       else match convertGraph out.graph with
         | none => ([Undeclared.mk .resultOnly (.node "graph") "a subject of the graph is a literal" "graph" "literal subject"], false)
-        | some r => (compare .r8 d r.doc out.losses r, !r.losses.isEmpty)
-    if backLoss then withBackLoss := withBackLoss + 1
+        | some r => (compare .allowedLosses d r.doc out.losses r, !r.losses.isEmpty)
+    if lossToSpdx2 then withLossToSpdx2 := withLossToSpdx2 + 1
     unless us.isEmpty do
       undeclared := undeclared + us.length
       failing := failing + 1
@@ -183,14 +184,14 @@ def roundtripFuzz (n seed : Nat) (opts : FuzzOptions) : IO UInt32 := do
   IO.println ("coverage\t" ++ "\t".intercalate (Fuzz.coverageCaseNames.map fun c => s!"{c}={coverage.getD c 0}"))
   for (k, count) in kinds.toList.toArray.qsort (fun x y => x.2 > y.2 || (x.2 == y.2 && x.1 < y.1)) do
     IO.println s!"kind\t{k}\t{count}"
-  IO.println s!"documents={n}\tskipped={skipped}\tundeclared={undeclared}\twith-back-loss={withBackLoss}"
+  IO.println s!"documents={n}\tskipped={skipped}\tundeclared={undeclared}\twith-loss-to-spdx2={withLossToSpdx2}"
   let tooManySkipped := skipped * 10 > n
   if tooManySkipped then IO.eprintln s!"more than a tenth of the documents ({skipped} of {n}) were skipped"
   let unreached := if n < minDocumentsForCoverage then [] else Fuzz.coverageCaseNames.filter (coverage.getD · 0 == 0)
   for c in unreached do IO.eprintln s!"no document holds the case {c}"
-  if 2 * withBackLoss ≥ n then
-    IO.eprintln s!"the conversion to SPDX 2.3 declared a loss on {withBackLoss} of {n} documents, which is half or more"
-  return if undeclared == 0 && !tooManySkipped && 2 * withBackLoss < n && unreached.isEmpty then 0 else 1
+  if 2 * withLossToSpdx2 ≥ n then
+    IO.eprintln s!"the conversion to SPDX 2.3 declared a loss on {withLossToSpdx2} of {n} documents, which is half or more"
+  return if undeclared == 0 && !tooManySkipped && 2 * withLossToSpdx2 < n && unreached.isEmpty then 0 else 1
 
 structure Failures where
   count : Std.HashMap String Nat := {}
@@ -202,24 +203,24 @@ def Failures.add (f : Failures) (kind detail : String) : Failures :=
              (let seen := f.first.getD kind []
               if seen.length < 3 then seen ++ [detail] else seen) }
 
-def backBytes (r : Result) : String × String := ((toLean r.doc.write).pretty, r.reportText)
+def toSpdx2Bytes (r : Result) : String × String := ((toLean r.doc.write).pretty, r.reportText)
 
 def firstLineDifference (a b : String) : String :=
   match ((a.splitOn "\n").zip (b.splitOn "\n")).find? (fun (x, y) => x != y) with
   | some (x, y) => s!"{x.trimAscii} / {y.trimAscii}"
   | none => "one text is longer"
 
-/-- `oracle back-fuzz N SEED`: N random graphs, each the conversion to SPDX 3 of a
+/-- `oracle to-spdx2-fuzz N SEED`: N random graphs, each the conversion to SPDX 3 of a
 random document with a random part of its triples removed or repeated. Each graph
 is also converted with its triples in another order and with its blank node
 labels in reverse order (R14). In a part of the graphs one blank node has a copy
 beside it under the same property (R13); the command prints how many graphs got
 one, by property and type of the owner. A run of `minDocumentsForCoverage` graphs or
 more fails when no graph got one. -/
-def backFuzz (n seed : Nat) : IO UInt32 := do
+def toSpdx2Fuzz (n seed : Nat) : IO UInt32 := do
   IO.setRandSeed seed
   let kinds := ["invalid-output", "order-document", "order-report", "label-document", "label-report",
-    "seal-repairs", "no-result"]
+    "validity-changes", "no-result"]
   let mut f : Failures := {}
   let mut copies : Std.HashMap String Nat := {}
   let mut labelByCopy : Std.HashMap String Nat := {}
@@ -235,9 +236,9 @@ def backFuzz (n seed : Nat) : IO UInt32 := do
     | some r, some r', some r'' =>
       for l in r.losses.filter (·.pattern == LossKind.invalidOutput.pattern) do
         f := f.add "invalid-output" (describe s!"{l.subject.key} {l.detail}")
-      let (doc, report) := backBytes r
-      let (doc', report') := backBytes r'
-      let (doc'', report'') := backBytes r''
+      let (doc, report) := toSpdx2Bytes r
+      let (doc', report') := toSpdx2Bytes r'
+      let (doc'', report'') := toSpdx2Bytes r''
       if doc != doc' then
         f := f.add "order-document" (describe s!"fields that differ: {Cli.differingFields r.doc r'.doc}")
       if report != report' then
@@ -254,7 +255,7 @@ def backFuzz (n seed : Nat) : IO UInt32 := do
         let empty := (validityChanges x sealed).isEmpty
         let same := jvBeq x.write sealed.write
         if empty != same then
-          f := f.add "seal-repairs" (describe
+          f := f.add "validity-changes" (describe
             s!"validityChanges are {if empty then "empty" else "not empty"}, and the document after the validity step {if same then "equals" else "differs from"} the built one")
     | _, _, _ => f := f.add "no-result" (describe "a subject is a literal")
   let total := kinds.foldl (fun acc k => acc + f.count.getD k 0) 0

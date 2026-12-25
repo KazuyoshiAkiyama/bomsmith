@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of scripts/check_back.py, run as a user runs it. Usage: python3 scripts/test_check_back.py"""
+"""Tests of scripts/check_to_spdx2.py, run as a user runs it. Usage: python3 scripts/test_check_to_spdx2.py"""
 
 import json
 import random
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "scripts" / "check_back.py"
+SCRIPT = ROOT / "scripts" / "check_to_spdx2.py"
 (ROOT / "target").mkdir(exist_ok=True)
 
 NS = "https://example.org/t#"
@@ -364,7 +364,7 @@ class Checksums(Case):
 
 class Patterns(Case):
     RULES = (
-        "pattern\tspdx3-to-spdx2/element-id\tmeaning\n"
+        "pattern\tspdx3-to-spdx2/generated-identifier\tmeaning\n"
         "pattern\tspdx3-to-spdx2/relationship-type\tmeaning\n"
         "pattern\tspdx3-to-spdx2/invalid-output\tmeaning\n"
         "rel\tdependsOn\t-\tDEPENDS_ON\tfalse\n"
@@ -376,13 +376,13 @@ class Patterns(Case):
 
     def test_every_pattern_in_one_file(self):
         self.assertEqual(
-            self.run_patterns(self.RULES, "spdx3-to-spdx2/element-id\tn1\t\n", "spdx3-to-spdx2/relationship-type\tn2\td\n"),
+            self.run_patterns(self.RULES, "spdx3-to-spdx2/generated-identifier\tn1\t\n", "spdx3-to-spdx2/relationship-type\tn2\td\n"),
             (0, ["patterns=2\tuncovered=0"]),
         )
 
     def test_uncovered_pattern(self):
         self.assertEqual(
-            self.run_patterns(self.RULES, "spdx3-to-spdx2/element-id\tn1\t\n"),
+            self.run_patterns(self.RULES, "spdx3-to-spdx2/generated-identifier\tn1\t\n"),
             (1, ["uncovered\tspdx3-to-spdx2/relationship-type", "patterns=2\tuncovered=1"]),
         )
 

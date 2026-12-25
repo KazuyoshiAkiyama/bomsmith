@@ -8,17 +8,16 @@ import sys
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from test_loss_report import CONTEXT, Run, lossy  # noqa: E402
+from test_loss_list import CONTEXT, Run, lossy  # noqa: E402
 from test_roundtrip_compare import NS, ORACLE, ROOT, doc, pkg, rel  # noqa: E402
 
 LOSSY2 = ROOT / "tests" / "convert" / "lossy.spdx.json"
-FALSE_ENTRY = "The loss list file says that the value cannot be put back."
 CHANGED = "The output does not hold the converted value, so it was changed after the conversion."
 
 
 class Restored:
     def __init__(self, name, source, change_output=None, change_losses=None, direction="json"):
-        run = Run("restore-" + name, ["--loss-report", "FILE"], source, direction)
+        run = Run("restore-" + name, ["--loss-list", "FILE"], source, direction)
         if change_output:
             data = json.loads(run.output.read_text())
             change_output(data)
@@ -33,8 +32,12 @@ class Restored:
         p = subprocess.run([str(ORACLE), "restore", CONTEXT, str(run.output), str(run.file), str(out), str(report)],
                            capture_output=True, text=True)
         self.code, self.stderr, self.output = p.returncode, p.stderr, run.output.read_text()
+        self.loss_list = run.json()
         self.doc = json.loads(out.read_text()) if out.exists() else None
         self.report = json.loads(report.read_text()) if report.exists() else None
+
+    def converted(self):
+        return json.loads(self.output)
 
     def element(self, kind, spdxid):
         return next(e for e in self.doc[kind] if e["SPDXID"] == spdxid)
@@ -56,17 +59,15 @@ class RestoreSpdx2(unittest.TestCase):
     def test_the_elements_of_a_lossy_document_come_back(self):
         d = json.loads(LOSSY2.read_text())
         r = Restored("lossy", str(LOSSY2))
-        self.assertEqual((r.code, r.report["outputMatches"], r.report["applied"]), (0, True, 33))
+        self.assertEqual((r.code, r.report["outputMatches"], r.report["applied"]), (0, True, 35))
         for kind in ("packages", "files", "snippets"):
             for e in d[kind]:
                 if e["SPDXID"] != "SPDXRef-S2":
-                    self.assertSameElement(r.element(kind, e["SPDXID"]), e, skip=("packageExtra", "artifactOfs"))
+                    self.assertSameElement(r.element(kind, e["SPDXID"]), e, skip=())
         for k in ("creationInfo", "externalDocumentRefs", "documentDescribes", "extraTopLevel"):
             self.assertEqual(r.doc[k], d[k])
         self.assertEqual(r.reasons(), {
-            ("SPDXRef-S2", "snippetFromFile"): "The conversion to SPDX 2.3 does not write the element.",
-            (d["documentNamespace"], "/files/0/artifactOfs"): FALSE_ENTRY,
-            (d["documentNamespace"], "/packages/0/packageExtra"): FALSE_ENTRY})
+            ("SPDXRef-S2", "snippetFromFile"): "The conversion to SPDX 2.3 does not write the element."})
 
     def test_a_file_and_a_snippet_that_the_conversion_to_spdx2_drops_come_back(self):
         f = {"SPDXID": "SPDXRef-f", "fileName": "./f", "copyrightText": "me",
@@ -127,11 +128,12 @@ class RestoreSpdx2(unittest.TestCase):
         def change(losses):
             for e in losses["losses"]:
                 e["restorable"] = True
-        d = doc(packages=[dict(pkg(), extra="x")], top={"a/b": [1]})
+        d = doc(packages=[dict(pkg(), checksums=[{"algorithm": "SHA1", "checksumValue": "a" * 40, "x": 1}])],
+                top={"a/b": [1]})
         r = Restored("pointer", d, change_losses=change)
         self.assertEqual(r.element("packages", "SPDXRef-p1")["name"], pkg()["name"])
         self.assertEqual(r.doc["top"], {"a/b": [1]})
-        self.assertEqual([e["field"] for e in r.report["notApplied"]], ["/packages/0/extra"])
+        self.assertEqual([e["field"] for e in r.report["notApplied"]], ["/checksums/0/x"])
 
     def test_tag_value_lines_are_reported(self):
         r = Restored("tv", str(LOSSY2).replace(".json", ""), direction="tv")
@@ -139,7 +141,7 @@ class RestoreSpdx2(unittest.TestCase):
         self.assertEqual((r.code, len(lines)), (0, 7))
 
     def test_a_file_that_is_no_loss_list_is_refused(self):
-        for name, change in [("version", lambda l: l.update(version=2)), ("losses", lambda l: l.pop("losses")),
+        for name, change in [("version", lambda l: l.update(version=1)), ("losses", lambda l: l.pop("losses")),
                              ("to", lambda l: l["to"].update(version="4"))]:
             with self.subTest(name):
                 r = Restored("bad-" + name, lossy(), change_losses=change)
@@ -187,7 +189,46 @@ class RestoreSpdx2(unittest.TestCase):
             data.update(json.loads(text))
         moved = Restored("other-namespace", doc(packages=[pkg()], top=1), other)
         self.assertNotIn("top", moved.doc)
-        self.assertEqual(moved.reasons()[(NS, "/top")], "The output is another document.")
+        self.assertEqual(moved.reasons()[(NS, "/top")], "The conversion to SPDX 2.3 does not write the element.")
+
+    def test_unread_members_of_elements_come_back(self):
+        related = dict(rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2"), note=1)
+        d = doc(packages=[dict(pkg(), extra="x"), pkg("SPDXRef-p2")], relationships=[related])
+        r = Restored("unread-elements", d)
+        self.assertEqual((r.element("packages", "SPDXRef-p1")["extra"], "extra" in r.element("packages", "SPDXRef-p2")),
+                         ("x", False))
+        self.assertEqual((r.doc["relationships"], r.report["notApplied"]), ([related], []))
+
+        def remove(data):
+            data["@graph"] = [n for n in data["@graph"] if n["type"] != "Relationship"]
+        gone = Restored("unread-elements-gone", d, remove)
+        self.assertEqual([e["field"] for e in gone.report["notApplied"]], ["/note"])
+        self.assertEqual(gone.doc.get("relationships", []), [])
+
+    def test_an_unread_member_of_a_shared_identifier_is_not_put_back(self):
+        related = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")
+        named_as_relationship = next(
+            n["spdxId"].split("#")[1] for n in Restored("generated-iri", doc(
+                packages=[pkg(), pkg("SPDXRef-p2")], relationships=[dict(related, note=1)])).converted()["@graph"]
+            if n["type"] == "Relationship")
+        file = {"SPDXID": "SPDXRef-p1", "fileName": "./f", "checksums": [{"algorithm": "SHA1", "checksumValue": "a" * 40}]}
+        cases = {
+            "a package and a file": doc(packages=[dict(pkg(), extra=1)], files=[dict(file, more=2)]),
+            "a package and the document": doc(packages=[dict(pkg("SPDXRef-DOCUMENT"), extra=1)]),
+            "a package and a relationship": doc(
+                packages=[pkg(), pkg("SPDXRef-p2"), dict(pkg(named_as_relationship), extra=1)],
+                relationships=[dict(related, note=1)]),
+            "two relationships that merge": doc(packages=[pkg(), pkg("SPDXRef-p2")], relationships=[
+                dict(related, note=1), dict(rel("SPDXRef-p2", "DEPENDENCY_OF", "SPDXRef-p1"), note=2)]),
+        }
+        for name, source in cases.items():
+            with self.subTest(name):
+                r = Restored("shared-id", source)
+                unread = [e for e in r.loss_list["losses"] if e["kind"] == "unread-input"]
+                self.assertTrue(unread)
+                self.assertEqual([e["restorable"] for e in unread], [False] * len(unread))
+                text = json.dumps(r.doc)
+                self.assertFalse(any(k in text for k in ('"extra"', '"more"', '"note"')), text)
 
     def test_a_generated_license_and_a_required_name(self):
         r = Restored("license", doc(packages=[dict(pkg(), licenseConcluded="LicenseRef-b")]))
@@ -284,6 +325,23 @@ class RestoreSpdx3(unittest.TestCase):
         self.assertEqual([{k: n[k] for k in cid} for n in of("software_ContentIdentifier")], [cid, cid])
         self.assertEqual([n["comment"] for n in of("Relationship") if n.get("relationshipType") == "hasTest"], ["kept"])
 
+    def test_a_blank_node_that_another_blank_node_holds_comes_back_once(self):
+        held = {"type": "Hash", "algorithm": "sha1", "hashValue": "a" * 40}
+        lone = {"type": "software_Package", "creationInfo": "_:ci", "name": "lone", "verifiedUsing": [held]}
+        r = Restored("held-blank", self.minimal(lone), direction="spdx3")
+        self.assertEqual(json.dumps(r.doc).count("a" * 40), 1)
+        self.assertEqual(json.dumps(r.doc).count('"lone"'), 1)
+
+    def test_a_substitute_document_keeps_no_restorable_iri(self):
+        data = self.minimal()
+        for n in data["@graph"]:
+            if n["type"] == "SpdxDocument":
+                n["type"] = "software_Sbom"
+                n["spdxId"] = RICH_NS + "my-sbom"
+        r = Restored("substitute", data, direction="spdx3")
+        found = [e for e in r.loss_list["losses"] if e["kind"] == "node-iri" and e["original"] == RICH_NS + "my-sbom"]
+        self.assertEqual([e["restorable"] for e in found], [False])
+
     def test_two_equal_nested_nodes_stay_two(self):
         value = {"type": "Hash", "algorithm": "crystalsKyber", "hashValue": "aa"}
         data = self.minimal()
@@ -297,7 +355,7 @@ class RestoreSpdx3(unittest.TestCase):
             with self.subTest(iri=iri):
                 def change(losses):
                     for e in losses["losses"]:
-                        if e["kind"] == "element-id":
+                        if e["kind"] == "generated-identifier":
                             e["original"] = iri
                 r = Restored("identifier", str(RICH3), change_losses=change, direction="spdx3")
                 self.assertIn("The original identifier is empty, or another element has it.",
@@ -306,7 +364,8 @@ class RestoreSpdx3(unittest.TestCase):
 
     def test_the_report_names_each_entry_that_is_not_applied(self):
         r = Restored("rich-report", str(RICH3), direction="spdx3")
-        self.assertEqual((r.report["applied"], len(r.report["notApplied"])), (41, 8))
+        self.assertEqual((r.report["applied"], len(r.report["notApplied"])), (41, 38))
+        self.assertEqual(sum(e["kind"] == "node-iri" for e in r.report["notApplied"]), 30)
         self.assertIn("SPDX 2.3 keeps no identifier for the node, so the restored document does not hold it.",
                       r.reasons().values())
 

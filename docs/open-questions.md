@@ -240,7 +240,7 @@ Decided on 2026-11-04, on the same instruction of the maintainer as B23. Added t
 
 ## B25. How to write, into SPDX 2.3, a relationship to an untyped element outside the document
 
-Problem. On SPDX 3 input, when an end of a relationship is an untyped element (it is outside the document, and there is no `ExternalMap` in `import`), the SPDX 2.3 writer uses `SPDXRef-<hash of the IRI>` as the target and writes the relationship. The element for that identifier is not written, so the relationship has no target. That contradicts I3 in `docs/mapping/spdx2-spdx3.md` section 10.2. The loss `spdx3-to-spdx2/element-id` is declared. This was found on 2026-12-02 while drafting W1. A reproducing input (it is not in `tests/data`):
+Problem. On SPDX 3 input, when an end of a relationship is an untyped element (it is outside the document, and there is no `ExternalMap` in `import`), the SPDX 2.3 writer uses `SPDXRef-<hash of the IRI>` as the target and writes the relationship. The element for that identifier is not written, so the relationship has no target. That contradicts I3 in `docs/mapping/spdx2-spdx3.md` section 10.2. The loss `spdx3-to-spdx2/generated-identifier` is declared. This was found on 2026-12-02 while drafting W1. A reproducing input (it is not in `tests/data`):
 
 ```json
 {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
@@ -288,7 +288,7 @@ The generator of check R8 found one more case after it wrote more spellings.
 
 Possible answers.
 
-- (a) E3 declares a loss at each of these fields. The round trip then needs no rewrite, and `norm23_losses` can hold. The loss reports of ordinary documents get longer: every `documentDescribes` member and every inverse relationship type gives an entry.
+- (a) E3 declares a loss at each of these fields. The round trip then needs no rewrite, and `norm23_losses` can hold. The reports of ordinary documents get longer: every `documentDescribes` member and every inverse relationship type gives an entry.
 - (b) `norm23` rewrites both documents by the equivalences, and `norm23_losses` is stated on the rewritten documents. The statement changes, which needs the maintainer's approval.
 - (c) E3 keeps the spelling of the input in an extension property, so that the conversion to SPDX 2.3 returns it.
 
@@ -341,9 +341,9 @@ Problem. The review of the E4 implementation showed behavior that E4 kept, becau
 - A document whose IRI is `#SPDXRef-DOCUMENT` has the namespace `#`. The conversion writes the namespace `https://spdx.org/spdxdocs/bomsmith-document` and lists it as synthesized. The rule for the namespace is D2 of the document-level conversion (`Spdx2.project`), which E4 does not change (`docs/p1/e4-contract.md` section 14).
 - The conversion orders blank nodes by a label that it makes from their content and their owners (row G41 of `docs/ambiguities.md`). Two blank nodes with equal content and equal owners get labels that differ by a counter in input order. Check R14 and the tests of the checks found no output that depends on the counter. The review of the fixes found one by hand: four equal blank `Annotation` nodes, each with two `creationInfo` values out of four equal blank `CreationInfo` nodes in a ring, and two equal blank `Person` nodes. With two labels swapped the report holds one more loss (`unsupported-element` for a `Person`), and the document and the tag-value text stay equal. Each annotation reads the `creationInfo` whose label sorts first, so the counter decides which `Person` is read. Such an input breaks the SHACL shape of `creationInfo`, which takes one value. The choices are a label that a search over the orders of equal nodes makes unique, a loss for every value of a field that holds one value when two of its values have the same label before the counter, or this limit as it is.
 - An element whose `CreationInfo` node equals the `CreationInfo` of the document in every property gets no loss of its own for a property of that node that SPDX 2.3 cannot hold, such as `specVersion` `3.0.0`. The report holds the loss once, at the document node. The final review found the same shape at the name of the root Sbom, and there the rule changed (`docs/p1/e4-contract.md` section 16). Here the output holds one creation information for the whole document, and the rule stays.
-- A root that is an external element and whose local part is generated from a hash has no `element-id` loss. The report lists the member of `documentDescribes` as synthesized when no `describes` relationship names it. A relationship end with a generated local part has the loss `element-id`. The generated identifier is declared in both places, by two different entries.
+- A root that is an external element and whose local part is generated from a hash has no `generated-identifier` loss. The report lists the member of `documentDescribes` as synthesized when no `describes` relationship names it. A relationship end with a generated local part has the loss `generated-identifier`. The generated identifier is declared in both places, by two different entries.
 - The JSON-LD reader reads the JSON number `5.0` as the literal `5`. A range number `5.0` is then written as 5 with no loss. The JSON number `5.5` is declared as a value that is not a number.
-- An `ExternalMap` whose `externalSpdxId` names an element other than the document of its namespace, and that no other value names, is written only as the entry of that document in `externalDocumentRefs`. The local part of the identifier is in neither the output nor the report.
+- An `ExternalMap` whose `externalSpdxId` names an element other than the document of its namespace, and that no other value names, is written only as the entry of that document in `externalDocumentRefs`. The local part of the identifier was in neither the output nor the report. Resolved on 2026-12-25: the identifier is `unsupported-property` at the document, with the detail `import/externalSpdxId <IRI>`.
 - An `ExternalMap` with no namespace is one loss for the whole map, and the report names each `externalSpdxId` of it. A `locationHint` that gives no namespace, a `definingArtifact`, and a `comment` of that map are in no loss of their own. A map with a namespace declares each of them. Rules fix round 7 found the difference and did not change it, because the loss of the map already says that the map is not written.
 - A snippet that is not written declares each value of a range that gives no range, since the fix of section 19 of `docs/p1/e4-contract.md`. A range with two numbers has no loss there. Before that fix, the conversion declared a value of such a range that is not a number, such as a second `beginIntegerRange` `+6`. It no longer does, because the loss of the snippet covers a complete range. Any other property of such a range, such as a `comment`, was in no loss before the fix and is in none after it. A written snippet declares each of these values.
 
@@ -376,8 +376,8 @@ Problem. An audit of the prose that E4 wrote for agents and reviewers asked of e
 
 - The paths that E4 must not change: `docs/mapping/`, `spec-sources/`, `docs/spec.md`, `LICENSE`, `NOTICE`, `THIRD-PARTY.md`, `scripts/build_pages.py`, and the Lean files of P0, E1, and E3. At the end of E4, `git diff 22c1fb1..HEAD` over these paths shows only the two new proof files of E4, and that comparison was run by hand.
 - The seeded failures of R4 and R15 (section 3 of the contract) were run once and are not kept as tests.
-- The list of the 5 regression inputs in section 2 of the contract is a copy of the list in `scripts/check_back.sh`. The check counts 15 inputs and does not compare the names.
-- The section "Commands" of `CLAUDE.md` names neither `scripts/check_approved_statements.py` nor `scripts/check_back.sh`, and CI runs both.
+- The list of the 5 regression inputs in section 2 of the contract is a copy of the list in `scripts/check_to_spdx2.sh`. The check counts 15 inputs and does not compare the names.
+- The section "Commands" of `CLAUDE.md` names neither `scripts/check_approved_statements.py` nor `scripts/check_to_spdx2.sh`, and CI runs both.
 
 Possible answers.
 
@@ -423,7 +423,7 @@ Provisional answer. None. The maintainer decides on the statement before any pro
 
 ## B34. Check C11 does not know the predicates of the retreated entries
 
-Problem. `oracle convert-fuzz 20000 1`, which is check C11 of `scripts/check_convert.sh`, exits 1 at commit `1b1e616` and after it. The fuzz counts a triple whose predicate is outside `Terms.P.all`, `seeAlso`, and `rdf:type` as an unknown predicate. The retreated entries (G49, and the entries of `revieweds`) write `Core/extension`, `Extension/cdxProperty`, `Extension/cdxPropName`, and `Extension/cdxPropValue`, and `P.all` does not list them. So `check_convert.sh` stops at C11, and `scripts/check_back.sh` and `scripts/check.sh` stop with it. Checks C12 and C13 pass when they are run by hand.
+Problem. `oracle convert-fuzz 20000 1`, which is check C11 of `scripts/check_convert.sh`, exits 1 at commit `1b1e616` and after it. The fuzz counts a triple whose predicate is outside `Terms.P.all`, `seeAlso`, and `rdf:type` as an unknown predicate. The retreated entries (G49, and the entries of `revieweds`) write `Core/extension`, `Extension/cdxProperty`, `Extension/cdxPropName`, and `Extension/cdxPropValue`, and `P.all` does not list them. So `check_convert.sh` stops at C11, and `scripts/check_to_spdx2.sh` and `scripts/check.sh` stop with it. Checks C12 and C13 pass when they are run by hand.
 
 Possible answers.
 

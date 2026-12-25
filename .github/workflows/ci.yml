@@ -33,7 +33,7 @@ jobs:
           build-args: "--wfail"
       - uses: dtolnay/rust-toolchain@stable
       - run: python3 scripts/check_approved_statements.py
-      - run: scripts/check_back.sh
+      - run: scripts/check_to_spdx2.sh
   generated:
     runs-on: ubuntu-24.04
     steps:

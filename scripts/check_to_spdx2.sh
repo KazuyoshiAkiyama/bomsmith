@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 context=spec-sources/spdx-context.jsonld
 samples=tests/convert/samples.tsv
-work=target/back
+work=target/to-spdx2
 log=$work/last.txt
 expected_inputs=15
 expected_examples=9
@@ -95,7 +95,7 @@ echo "R10 ok $converted written documents read back, $tv_ok with tvOk=true ($exp
 roundtrips=0
 for input in examples/*/input.spdx.json; do
 	case $input in
-	examples/lossy/*) run "$oracle" roundtrip "$input" --allow-back-loss ;;
+	examples/lossy/*) run "$oracle" roundtrip "$input" --allow-loss-to-spdx2 ;;
 	*) run "$oracle" roundtrip "$input" ;;
 	esac
 	roundtrips=$((roundtrips + 1))
@@ -107,19 +107,19 @@ run "$oracle" roundtrip-fuzz 2000 1 --print 0
 echo "R8 ok $(grep '^documents=' "$log")"
 
 rich=$work/rich
-run python3 scripts/check_back.py losses "$rich.report.json" tests/convert/rich.losses.tsv
-run python3 scripts/check_back.py synthesized "$rich.report.json" tests/convert/rich.synthesized.tsv
-run python3 scripts/check_back.py document "$rich.spdx.json" tests/convert/rich.expect.spdx.json
-run python3 scripts/check_back.py losses examples/lossy/back.report.json tests/convert/lossy.back.losses.tsv
-run "$oracle" rules-back
-cp "$log" "$work/rules-back.tsv"
-run python3 scripts/check_back.py patterns "$work/rules-back.tsv" tests/convert/rich.losses.tsv tests/convert/lossy.back.losses.tsv
+run python3 scripts/check_to_spdx2.py losses "$rich.report.json" tests/convert/rich.losses.tsv
+run python3 scripts/check_to_spdx2.py synthesized "$rich.report.json" tests/convert/rich.synthesized.tsv
+run python3 scripts/check_to_spdx2.py document "$rich.spdx.json" tests/convert/rich.expect.spdx.json
+run python3 scripts/check_to_spdx2.py losses examples/lossy/roundtrip.report.json tests/convert/lossy.roundtrip.losses.tsv
+run "$oracle" rules-to-spdx2
+cp "$log" "$work/rules-to-spdx2.tsv"
+run python3 scripts/check_to_spdx2.py patterns "$work/rules-to-spdx2.tsv" tests/convert/rich.losses.tsv tests/convert/lossy.roundtrip.losses.tsv
 echo "R11 ok the losses, the synthesized fields, and the document of the rich fixture, and the losses of lossy, $(cat "$log")"
 
-run python3 scripts/check_back.py markers tests/convert/rich.spdx3.json "$rich.spdx.json" "$rich.report.json"
+run python3 scripts/check_to_spdx2.py markers tests/convert/rich.spdx3.json "$rich.spdx.json" "$rich.report.json"
 echo "R12 ok $(grep '^markers=' "$log")"
 
-run "$oracle" back-fuzz 20000 1
+run "$oracle" to-spdx2-fuzz 20000 1
 echo "R13 ok $(tail -n 1 "$log")"
 
 same_bytes() {
@@ -136,15 +136,15 @@ while IFS='	' read -r name input; do
 	run back "$name" "$input" "$work/again"
 	same_bytes "$name" "$work/again" "the second run"
 	copy=$work/relabelled-inputs/$name.spdx3.json
-	run python3 scripts/check_back.py relabel "$input" "$copy"
+	run python3 scripts/check_to_spdx2.py relabel "$input" "$copy"
 	run back "$name" "$copy" "$work/relabelled"
 	same_bytes "$name" "$work/relabelled" "the run on the relabelled and reversed copy of $input"
 done <"$work/inputs.tsv"
-run python3 scripts/check_back.py checksums "$rich.spdx.json"
+run python3 scripts/check_to_spdx2.py checksums "$rich.spdx.json"
 two_checksums=$(cut -f1 "$log")
 orders=0
 for input in examples/*/input.spdx.json; do
-	run "$oracle" back-orders "$context" "$input" "$(dirname "$input")/output.spdx3.json"
+	run "$oracle" to-spdx2-orders "$context" "$input" "$(dirname "$input")/output.spdx3.json"
 	orders=$((orders + 1))
 done
 [ "$orders" -eq "$expected_examples" ]
@@ -158,12 +158,12 @@ if [ -n "$(git status --porcelain examples)" ]; then
 fi
 echo "R15 ok the generated tables match the code, and examples/ matches the committed files"
 
-run python3 scripts/test_check_back.py
+run python3 scripts/test_check_to_spdx2.py
 run python3 scripts/test_check_spdx2_schema.py
 run python3 scripts/test_roundtrip_compare.py
-run python3 scripts/test_convert_back.py
-run python3 scripts/test_loss_report.py
+run python3 scripts/test_convert_to_spdx2.py
+run python3 scripts/test_loss_list.py
 run python3 scripts/test_restore.py
 run "$oracle" restore-fuzz spec-sources/spdx-context.jsonld 1000 1
 run "$oracle" restore-fuzz spec-sources/spdx-context.jsonld spdx3 1000 1
-echo "tests ok: test_check_back.py, test_check_spdx2_schema.py, test_roundtrip_compare.py, test_convert_back.py, test_loss_report.py, test_restore.py"
+echo "tests ok: test_check_to_spdx2.py, test_check_spdx2_schema.py, test_roundtrip_compare.py, test_convert_to_spdx2.py, test_loss_list.py, test_restore.py"

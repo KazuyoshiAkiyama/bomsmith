@@ -59,6 +59,10 @@ def field(kind, spdx_id, name):
     return where(kind, id=spdx_id, field=name)
 
 
+def losses_other_than_iris(report):
+    return [l for l in json.loads(report.read_text())["losses"] if l["pattern"] != "spdx3-to-spdx2/node-iri"]
+
+
 def doc_field(name):
     return where("document", field=name)
 
@@ -105,7 +109,7 @@ class Result:
         return [loc for s, loc, _ in self.diffs if side is None or s == side]
 
 
-def compare(d, e, a=None, b=None, mode="r8"):
+def compare(d, e, a=None, b=None, mode="allowed-losses"):
     WORK.mkdir(parents=True, exist_ok=True)
     paths = []
     for name, value in [("d.spdx.json", d), ("e.spdx.json", e),
@@ -202,8 +206,8 @@ class Equivalences(Same):
         e = doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"], relationships=[noted])
         location = where("relationship", spdxElementId="SPDXRef-DOCUMENT", relationshipType="DESCRIBES",
                          relatedSpdxElement="SPDXRef-p1")
-        self.assertDiffers(d, e, [location], side="result-only", b=b, mode="r7")
-        self.assertEqualDocs(d, doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"]), b=b, mode="r7")
+        self.assertDiffers(d, e, [location], side="result-only", b=b, mode="strict")
+        self.assertEqualDocs(d, doc(packages=[pkg()], documentDescribes=["SPDXRef-p1"]), b=b, mode="strict")
 
     def test_1_a_loss_at_a_member_covers_no_relationship_with_a_comment(self):
         noted = rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1", comment="c")
@@ -212,8 +216,8 @@ class Equivalences(Same):
         a = report_a(loss_a(doc_field("documentDescribes")))
         location = where("relationship", spdxElementId="SPDXRef-DOCUMENT", relationshipType="DESCRIBES",
                          relatedSpdxElement="SPDXRef-p1")
-        self.assertDiffers(d, doc(packages=[pkg()], relationships=[plain]), [location] * 2, a=a, mode="r7")
-        self.assertEqualDocs(d, doc(packages=[pkg()], relationships=[noted]), a=a, mode="r7")
+        self.assertDiffers(d, doc(packages=[pkg()], relationships=[plain]), [location] * 2, a=a, mode="strict")
+        self.assertEqualDocs(d, doc(packages=[pkg()], relationships=[noted]), a=a, mode="strict")
 
     def test_1_near_miss_other_type_or_other_end(self):
         d = doc(packages=[pkg(), pkg("SPDXRef-p2")], documentDescribes=["SPDXRef-p1"])
@@ -283,8 +287,8 @@ class Equivalences(Same):
         invented = dict(keep, annotator="Person: EVIL", comment="invented annotation")
         d = doc(annotations=[keep], revieweds=[{"reviewer": "Bogus", "reviewDate": "2026-03-01T00:00:00Z", "comment": "r"}])
         a = report_a(loss_a(doc_field("revieweds"), "spdx2-to-spdx3/actor"))
-        self.assertDiffers(d, doc(annotations=[invented]), [doc_field("annotations")] * 2, a=a, mode="r7")
-        self.assertEqualDocs(d, doc(annotations=[keep]), a=a, mode="r7")
+        self.assertDiffers(d, doc(annotations=[invented]), [doc_field("annotations")] * 2, a=a, mode="strict")
+        self.assertEqualDocs(d, doc(annotations=[keep]), a=a, mode="strict")
 
     def test_5_snippet_contains_relationship_equals_none(self):
         files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]
@@ -480,9 +484,9 @@ class Equivalences(Same):
     def test_8_and_9_spellings_the_second_conversion_changes(self):
         for s in self.spellings():
             with self.subTest(s.name):
-                self.assertEqualDocs(s.spelled, s.written, mode="r7")
-                self.assertEqualDocs(s.written, s.spelled, mode="r7")
-                self.assertEqual(compare(s.spelled, s.different, mode="r7").code, 1)
+                self.assertEqualDocs(s.spelled, s.written, mode="strict")
+                self.assertEqualDocs(s.written, s.spelled, mode="strict")
+                self.assertEqual(compare(s.spelled, s.different, mode="strict").code, 1)
 
 
 def roundtrip(d, name):
@@ -504,9 +508,9 @@ def real_reports(d, name):
     return source, e, a, b
 
 
-def compare_r8(d, name):
+def compare_with_real_reports(d, name):
     source, e, a, b = real_reports(d, name)
-    run = subprocess.run([str(ORACLE), "compare-docs", source, e, a, b, "r8"], capture_output=True, text=True)
+    run = subprocess.run([str(ORACLE), "compare-docs", source, e, a, b, "allowed-losses"], capture_output=True, text=True)
     return Result(run.returncode, run.stdout)
 
 
@@ -547,7 +551,7 @@ class ReviewsComeFromTheirField(Same):
         d = doc(packages=[pkg()], revieweds=[self.rita], annotations=[lost])
         a = report_a(loss_a(doc_field("annotations"), self.actor))
         self.assertEqualDocs(d, doc(packages=[pkg()], annotations=[self.as_annotation(self.rita)]), a=a)
-        r = compare_r8(dict(d, documentDescribes=["SPDXRef-p1"]), "lost-review-annotation")
+        r = compare_with_real_reports(dict(d, documentDescribes=["SPDXRef-p1"]), "lost-review-annotation")
         self.assertEqual((r.code, r.diffs, r.summary), (0, [], "undeclared=0"), r.lines)
 
     def test_control_both_kinds_without_a_loss_come_back(self):
@@ -653,34 +657,34 @@ class CommentOfALossyRelationship(Same):
 
 
 class LossesOfTheSecondConversion(Same):
-    def test_r7_fails_on_any_loss(self):
+    def test_strict_fails_on_any_loss(self):
         d = doc(packages=[pkg()])
         b = report_b([loss_b(node("SPDXRef-p1"))])
-        r = compare(d, copy.deepcopy(d), b=b, mode="r7")
+        r = compare(d, copy.deepcopy(d), b=b, mode="strict")
         self.assertEqual((r.code, r.summary), (1, "undeclared=1"))
-        self.assertEqual([s for s, _, _ in r.diffs], ["back-loss"])
+        self.assertEqual([s for s, _, _ in r.diffs], ["loss-to-spdx2"])
         self.assertEqual(r.places(), [node("SPDXRef-p1")])
 
-    def test_r8_allows_a_loss_at_an_element_that_a_declares(self):
+    def test_allowed_losses_allows_a_loss_at_an_element_that_a_declares(self):
         d = doc(packages=[pkg(versionInfo="1")])
         e = doc(packages=[pkg(versionInfo="1")])
         a = report_a(loss_a(field("package", "SPDXRef-p1", "homepage")))
         b = report_b([loss_b(node("SPDXRef-p1"))])
         self.assertEqualDocs(d, e, a=a, b=b)
 
-    def test_r8_fails_where_a_declares_nothing_at_the_element(self):
+    def test_allowed_losses_fails_where_a_declares_nothing_at_the_element(self):
         d = doc(packages=[pkg(), pkg("SPDXRef-p2")])
         a = report_a(loss_a(field("package", "SPDXRef-p2", "homepage")))
         b = report_b([loss_b(node("SPDXRef-p1"))])
-        self.assertDiffers(d, copy.deepcopy(d), [node("SPDXRef-p1")], side="back-loss", a=a, b=b)
+        self.assertDiffers(d, copy.deepcopy(d), [node("SPDXRef-p1")], side="loss-to-spdx2", a=a, b=b)
 
-    def test_r8_fails_at_a_node_that_is_no_element_of_the_input(self):
+    def test_allowed_losses_fails_at_a_node_that_is_no_element_of_the_input(self):
         d = doc(packages=[pkg()])
         b = report_b([loss_b({"kind": "node", "id": NS + "#SPDXRef-nothing"})])
         r = compare(d, copy.deepcopy(d), a=report_a(loss_a(field("package", "SPDXRef-p1", "homepage"))), b=b)
         self.assertEqual(r.code, 1)
 
-    def test_r8_relationship_node_needs_a_loss_at_a_relationship_with_the_same_ends(self):
+    def test_allowed_losses_relationship_node_needs_a_loss_at_a_relationship_with_the_same_ends(self):
         packages = [pkg(), pkg("SPDXRef-p2"), pkg("SPDXRef-p3")]
         r1 = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")
         d = doc(packages=packages, relationships=[r1])
@@ -693,7 +697,7 @@ class LossesOfTheSecondConversion(Same):
                                     "spdx2-to-spdx3/relationship-type"))
         self.assertEqualDocs(d, copy.deepcopy(d), a=same_ends, b=b)
 
-    def test_r8_unsupported_element_at_one_end_allows_the_loss_at_a_relationship(self):
+    def test_allowed_losses_unsupported_element_at_one_end_allows_the_loss_at_a_relationship(self):
         packages = [pkg(), pkg("SPDXRef-p2")]
         r1 = rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2")
         d = doc(packages=packages, relationships=[r1])
@@ -703,7 +707,23 @@ class LossesOfTheSecondConversion(Same):
                       loss_b({"kind": "node", "id": relationship_iri(r1)})])
         self.assertEqualDocs(d, e, a=a, b=b)
 
-    def test_r8_unsupported_element_leaves_out_its_fields_and_relationships(self):
+    def test_allowed_losses_external_identifier_that_only_a_lost_relationship_uses(self):
+        other = "https://example.org/other"
+        refs = [{"externalDocumentId": "DocumentRef-o", "spdxDocument": other,
+                 "checksum": {"algorithm": "SHA1", "checksumValue": "a" * 40}}]
+        d = doc(packages=[pkg(), pkg("SPDXRef-p2")], externalDocumentRefs=refs,
+                relationships=[rel("SPDXRef-p2", "DEPENDS_ON", "DocumentRef-o:SPDXRef-x")])
+        e = doc(packages=[pkg()], externalDocumentRefs=refs)
+        a = report_a(loss_a(field("package", "SPDXRef-p2", "name")))
+        lost = loss_b(node("SPDXRef-p2"), "spdx3-to-spdx2/unsupported-element")
+
+        def imported(iri):
+            return dict(loss_b(node("SPDXRef-DOCUMENT")), detail="import/externalSpdxId " + iri)
+        self.assertEqualDocs(d, e, a=a, b=report_b([lost, imported(other + "#SPDXRef-x")]))
+        self.assertEqual(compare(d, e, a=a, b=report_b([lost, imported(other + "#SPDXRef-y")])).code, 1)
+        self.assertEqual(compare(d, d, a=a, b=report_b([imported(other + "#SPDXRef-x")])).code, 1)
+
+    def test_allowed_losses_unsupported_element_leaves_out_its_fields_and_relationships(self):
         files = [{"SPDXID": "SPDXRef-f1", "fileName": "a", "checksums": [{"algorithm": "SHA1", "checksumValue": "00"}]}]
         d = doc(packages=[pkg(versionInfo="1", hasFiles=["SPDXRef-f1"]), pkg("SPDXRef-p2")], files=files,
                 documentDescribes=["SPDXRef-p1"],
@@ -717,14 +737,14 @@ class LossesOfTheSecondConversion(Same):
         self.assertEqual(r.code, 1)
         self.assertIn(field("package", "SPDXRef-p1", "versionInfo"), r.places("input-only"))
 
-    def test_r8_unsupported_element_is_itself_a_loss_without_a_loss_of_a(self):
+    def test_allowed_losses_unsupported_element_is_itself_a_loss_without_a_loss_of_a(self):
         d = doc(packages=[pkg(versionInfo="1")])
         e = doc()
         b = report_b([loss_b(node("SPDXRef-p1"), "spdx3-to-spdx2/unsupported-element")])
-        self.assertDiffers(d, e, [node("SPDXRef-p1")], side="back-loss", b=b)
+        self.assertDiffers(d, e, [node("SPDXRef-p1")], side="loss-to-spdx2", b=b)
 
 
-class ReplacedByTheWayBack(Same):
+class ReplacedByTheSecondConversion(Same):
     """The first bullet of section 4: a field that `B` declares as replaced."""
     document = node("SPDXRef-DOCUMENT")
     data_license = doc_field("dataLicense")
@@ -738,7 +758,7 @@ class ReplacedByTheWayBack(Same):
         b = report_b([loss_b(self.document)], [synthesized(self.data_license, "CC0-1.0")])
         r = self.replaced(b)
         self.assertEqual(r.places("input-only") + r.places("result-only"), [])
-        self.assertEqual([(s, loc) for s, loc, _ in r.diffs], [("back-loss", self.document)])
+        self.assertEqual([(s, loc) for s, loc, _ in r.diffs], [("loss-to-spdx2", self.document)])
 
     def test_a_synthesized_entry_without_a_loss_does_not_declare_the_field(self):
         b = report_b(synth=[synthesized(self.data_license, "CC0-1.0")])
@@ -787,9 +807,9 @@ class SynthesizedValues(Same):
     def test_the_written_value_must_be_the_value_of_the_entry(self):
         d = doc(packages=[pkg()])
         e = doc(packages=[pkg(comment="INVENTED TEXT")])
-        self.assertDiffers(d, e, [self.where_comment], side="result-only", mode="r7",
+        self.assertDiffers(d, e, [self.where_comment], side="result-only", mode="strict",
                            b=report_b(synth=[synthesized(self.where_comment, "something else")]))
-        self.assertEqualDocs(d, e, mode="r7", b=report_b(synth=[synthesized(self.where_comment, "INVENTED TEXT")]))
+        self.assertEqualDocs(d, e, mode="strict", b=report_b(synth=[synthesized(self.where_comment, "INVENTED TEXT")]))
 
     def test_a_member_of_an_array(self):
         where_ = field("package", "SPDXRef-p1", "attributionTexts")
@@ -813,7 +833,7 @@ class SynthesizedValues(Same):
         d, e = self.review_without_comment()
         for at in ("annotations", "revieweds"):
             with self.subTest(at):
-                r = compare(d, e, mode="r7", b=report_b(synth=[synthesized(doc_field(at), "")]))
+                r = compare(d, e, mode="strict", b=report_b(synth=[synthesized(doc_field(at), "")]))
                 self.assertEqual(r.code, 1)
                 self.assertIn(doc_field("revieweds"), r.places("input-only"))
 
@@ -864,7 +884,7 @@ class SynthesizedValues(Same):
         self.assertEqualDocs(d, e, a=report_a(creators, loss_a(doc_field("revieweds"), "spdx2-to-spdx3/actor")), b=b)
 
 
-class LossesOfTheWayBackAtNodesMadeFromAField(Same):
+class LossesOfTheSecondConversionAtNodesMadeFromAField(Same):
     """The R8 bullet of section 4: a loss of `B` at a node made from a field needs a loss of `A` at that field."""
     note = {"annotator": "Person: R", "annotationDate": "2026-02-01T00:00:00Z", "annotationType": "OTHER", "comment": "c"}
     download = loss_a(field("package", "SPDXRef-p1", "downloadLocation"), "spdx2-to-spdx3/no-assertion")
@@ -881,7 +901,7 @@ class LossesOfTheWayBackAtNodesMadeFromAField(Same):
             with self.subTest(iri):
                 where_ = {"kind": "node", "id": iri}
                 b = report_b([loss_b(where_)])
-                self.assertDiffers(d, copy.deepcopy(d), [where_], side="back-loss", a=report_a(self.download), b=b)
+                self.assertDiffers(d, copy.deepcopy(d), [where_], side="loss-to-spdx2", a=report_a(self.download), b=b)
                 self.assertEqualDocs(d, copy.deepcopy(d), b=b,
                                      a=report_a(self.download, loss_a(field("package", "SPDXRef-p1", name))))
 
@@ -904,24 +924,24 @@ class FollowsFromAnElementTheWayBackCouldNotWrite(Same):
         element, relationship, annotation = self.package_nodes()
         b = report_b([loss_b(element, self.unsupported), loss_b(relationship), loss_b(annotation)])
         r = compare(self.package_doc(), doc(), b=b)
-        self.assertEqual([(s, loc) for s, loc, _ in r.diffs], [("back-loss", element)])
+        self.assertEqual([(s, loc) for s, loc, _ in r.diffs], [("loss-to-spdx2", element)])
 
     def test_the_same_nodes_fail_without_unsupported_element_at_the_element(self):
         _, relationship, annotation = self.package_nodes()
         d = self.package_doc()
         r = compare(d, copy.deepcopy(d), b=report_b([loss_b(relationship), loss_b(annotation)]))
-        self.assertEqual(sorted(map(canonical, r.places("back-loss"))),
+        self.assertEqual(sorted(map(canonical, r.places("loss-to-spdx2"))),
                          sorted(map(canonical, [relationship, annotation])))
         element = node("SPDXRef-p1")
         r = compare(d, copy.deepcopy(d), b=report_b([loss_b(element), loss_b(relationship), loss_b(annotation)]))
-        self.assertEqual(len(r.places("back-loss")), 3)
+        self.assertEqual(len(r.places("loss-to-spdx2")), 3)
 
     def test_unsupported_element_at_another_element_does_not_allow_the_nodes(self):
         _, relationship, annotation = self.package_nodes()
         d = doc(packages=[pkg(licenseDeclared="MIT", annotations=[self.note]), pkg("SPDXRef-p2")])
         b = report_b([loss_b(node("SPDXRef-p2"), self.unsupported), loss_b(relationship), loss_b(annotation)])
         r = compare(d, copy.deepcopy(d), a=report_a(loss_a(field("package", "SPDXRef-p2", "homepage"))), b=b)
-        self.assertEqual(sorted(map(canonical, r.places("back-loss"))),
+        self.assertEqual(sorted(map(canonical, r.places("loss-to-spdx2"))),
                          sorted(map(canonical, [relationship, annotation])))
 
     def test_the_document_is_always_compared(self):
@@ -1012,14 +1032,14 @@ class FollowsFromAnElementTheWayBackCouldNotWrite(Same):
         a = report_a(loss_a(field("file", "SPDXRef-f1", "checksums")))
         b = report_b([loss_b(node("SPDXRef-f1")), loss_b(node("SPDXRef-s1"), self.unsupported)])
         r = compare(d, copy.deepcopy(d), a=a, b=b)
-        self.assertEqual(r.places("back-loss"), [node("SPDXRef-s1")])
+        self.assertEqual(r.places("loss-to-spdx2"), [node("SPDXRef-s1")])
 
     def test_a_snippet_of_a_file_without_a_loss_of_b_fails(self):
         d = doc(files=self.files, snippets=[self.snippet])
         a = report_a(loss_a(field("file", "SPDXRef-f1", "checksums")))
         b = report_b([loss_b(node("SPDXRef-s1"), self.unsupported)])
         r = compare(d, copy.deepcopy(d), a=a, b=b)
-        self.assertEqual(r.places("back-loss"), [node("SPDXRef-s1")])
+        self.assertEqual(r.places("loss-to-spdx2"), [node("SPDXRef-s1")])
 
 
 class MemberThatNamesAnUnwrittenSnippet(Same):
@@ -1044,7 +1064,7 @@ class MemberThatNamesAnUnwrittenSnippet(Same):
         for name, fields in self.forms():
             with self.subTest(name):
                 d = doc(files=self.files, snippets=self.snippets, **fields)
-                r = compare_r8(d, "unwritten-snippet-" + name)
+                r = compare_with_real_reports(d, "unwritten-snippet-" + name)
                 self.assertEqual((r.code, r.diffs, r.summary), (0, [], "undeclared=0"), r.lines)
 
     def test_control_a_loss_at_a_member_relationship_whose_ends_have_no_loss(self):
@@ -1056,7 +1076,7 @@ class MemberThatNamesAnUnwrittenSnippet(Same):
                  rel("SPDXRef-p1", "CONTAINS", self.f))]:
             with self.subTest(name):
                 where_ = {"kind": "node", "id": relationship_iri(r)}
-                self.assertDiffers(d, copy.deepcopy(d), [where_], side="back-loss",
+                self.assertDiffers(d, copy.deepcopy(d), [where_], side="loss-to-spdx2",
                                    b=report_b([loss_b(where_, unsupported)]))
 
 
@@ -1090,7 +1110,7 @@ class InventedElementUnderTheIdentifierOfAnUnwrittenSnippet(Same):
         d = doc(packages=[pkg(p, hasFiles=[f])], documentDescribes=[p],
                 files=[{"SPDXID": f, "fileName": "./a.c", "licenseConcluded": "MIT",
                         "checksums": [{"algorithm": "X-CUSTOM-1", "checksumValue": "00"}]}])
-        r = compare_r8(d, "file-as-package")
+        r = compare_with_real_reports(d, "file-as-package")
         self.assertEqual((r.code, r.diffs, r.summary), (0, [], "undeclared=0"), r.lines)
 
 
@@ -1266,7 +1286,7 @@ class RelationshipFromSeveralFields(Same):
     def test_control_the_real_round_trips_are_accepted(self):
         for name, d, *_ in self.inputs():
             with self.subTest(name):
-                r = compare_r8(d, "several-fields-real-" + name)
+                r = compare_with_real_reports(d, "several-fields-real-" + name)
                 self.assertEqual((r.code, r.diffs, r.summary), (0, [], "undeclared=0"), r.lines)
 
 
@@ -1317,7 +1337,7 @@ class RetreatedRelationship(unittest.TestCase):
     def two_names(self, *relationships):
         return self.aliased([("DocumentRef-a", self.other), ("DocumentRef-b", self.other)], relationships)
 
-    def convert_back(self, name, edit=lambda graph: None):
+    def convert_to_spdx2(self, name, edit=lambda graph: None):
         spdx3 = WORK / f"{name}.edited.spdx3.json"
         data = json.loads((WORK / f"{name}.spdx3.json").read_text())
         edit(data["@graph"])
@@ -1325,11 +1345,11 @@ class RetreatedRelationship(unittest.TestCase):
         out, report = WORK / f"{name}.edited.spdx.json", WORK / f"{name}.edited.report.json"
         context = ROOT / "spec-sources" / "spdx-context.jsonld"
         subprocess.run([ORACLE, "convert", "spdx3", context, spdx3, out, report], check=True, capture_output=True)
-        return json.loads(out.read_text())["relationships"], json.loads(report.read_text())["losses"]
+        return json.loads(out.read_text())["relationships"], losses_other_than_iris(report)
 
     def restored(self, d, name):
         real_reports(d, name)
-        relationships, losses = self.convert_back(name)
+        relationships, losses = self.convert_to_spdx2(name)
         self.assertCountEqual(relationships, d["relationships"])
         self.assertEqual(losses, [])
 
@@ -1354,8 +1374,9 @@ class RetreatedRelationship(unittest.TestCase):
             (node,) = [n for n in graph if n.get("relationshipType") == "dependsOn"]
             (document,) = [n for n in graph if n["type"] == "SpdxDocument"]
             edit(node, document)
-        relationships, losses = self.convert_back(name, change)
+        relationships, losses = self.convert_to_spdx2(name, change)
         (entry,) = [r for r in relationships if r["relationshipType"] != "DESCRIBES"]
+        losses = [l for l in losses if not l["detail"].startswith("import/externalSpdxId ")]
         self.assertEqual([l["pattern"] for l in losses], ["spdx3-to-spdx2/unsupported-property"], losses)
         self.assertIn("bomsmith:spdx2:relationship", losses[0]["detail"])
         return entry
@@ -1382,7 +1403,7 @@ class RetreatedRelationship(unittest.TestCase):
 
         def remove(graph):
             graph[:] = [n for n in graph if n.get("spdxId") != f"{NS}#SPDXRef-p2"]
-        relationships, losses = self.convert_back("removed-end", remove)
+        relationships, losses = self.convert_to_spdx2("removed-end", remove)
         self.assertIn(rel("SPDXRef-p1", "DEPENDS_ON", "DocumentRef-self:SPDXRef-p2"), relationships)
         self.assertTrue(any("bomsmith:spdx2:relationship" in l["detail"] for l in losses), losses)
 
@@ -1392,10 +1413,12 @@ class RetreatedRelationship(unittest.TestCase):
         def retype(graph):
             (node,) = [n for n in graph if n.get("relationshipType") == "dependsOn"]
             node["relationshipType"] = "republishes"
-        relationships, losses = self.convert_back("unwritable-type", retype)
+        relationships, losses = self.convert_to_spdx2("unwritable-type", retype)
         self.assertEqual([r["relationshipType"] for r in relationships], ["DESCRIBES"])
-        self.assertEqual([(l["pattern"], l["detail"]) for l in losses],
-                         [("spdx3-to-spdx2/relationship-type", "republishes")])
+        self.assertEqual(sorted((l["pattern"], l["detail"]) for l in losses),
+                         [("spdx3-to-spdx2/relationship-type", "republishes"),
+                          ("spdx3-to-spdx2/unsupported-property",
+                           "import/externalSpdxId https://example.org/other#SPDXRef-One")])
 
     def test_an_original_entry_with_a_member_added_is_a_loss(self):
         def add_member(node, _):
@@ -1414,7 +1437,7 @@ class RetreatedRelationship(unittest.TestCase):
             kept["to"] += gone["to"]
             kept["extension"] += gone["extension"]
             graph.remove(gone)
-        relationships, losses = self.convert_back("merged-nodes", merge)
+        relationships, losses = self.convert_to_spdx2("merged-nodes", merge)
         self.assertCountEqual([r for r in relationships if r["relationshipType"] != "DESCRIBES"], [
             rel("SPDXRef-p1", "DEPENDS_ON", f"DocumentRef-a:SPDXRef-{x}", comment="one") for x in ["One", "Two"]])
         self.assertEqual(sum("bomsmith:spdx2:relationship" in l["detail"] for l in losses), 2, losses)
@@ -1484,7 +1507,7 @@ class RetreatedReview(unittest.TestCase):
             d["annotations"] = list(annotations)
         return d
 
-    def convert_back(self, d, name, edit=lambda graph: None):
+    def convert_to_spdx2(self, d, name, edit=lambda graph: None):
         real_reports(d, name)
         data = json.loads((WORK / f"{name}.spdx3.json").read_text())
         edit(data["@graph"])
@@ -1493,10 +1516,10 @@ class RetreatedReview(unittest.TestCase):
         out, report = WORK / f"{name}.edited.spdx.json", WORK / f"{name}.edited.report.json"
         context = ROOT / "spec-sources" / "spdx-context.jsonld"
         subprocess.run([ORACLE, "convert", "spdx3", context, spdx3, out, report], check=True, capture_output=True)
-        return json.loads(out.read_text()), json.loads(report.read_text())["losses"]
+        return json.loads(out.read_text()), losses_other_than_iris(report)
 
     def restored(self, d, name):
-        back, losses = self.convert_back(d, name)
+        back, losses = self.convert_to_spdx2(d, name)
         self.assertCountEqual(back.get("revieweds", []), d.get("revieweds", []))
         self.assertCountEqual(back.get("annotations", []), d.get("annotations", []))
         self.assertEqual(losses, [])
@@ -1524,7 +1547,7 @@ class RetreatedReview(unittest.TestCase):
         def change(graph):
             (node,) = [n for n in graph if n.get("type") == "Annotation"]
             edit(node, graph)
-        back, losses = self.convert_back(self.document([self.review]), name, change)
+        back, losses = self.convert_to_spdx2(self.document([self.review]), name, change)
         self.assertNotIn("revieweds", back)
         self.assertEqual([l["pattern"] for l in losses], ["spdx3-to-spdx2/unsupported-property"], losses)
         self.assertIn("bomsmith:spdx2:reviewed", losses[0]["detail"])
@@ -1557,7 +1580,7 @@ class RetreatedReview(unittest.TestCase):
             (node,) = [n for n in graph if n.get("type") == "Annotation"]
             (tool,) = [n["spdxId"] for n in graph if n.get("type") == "SoftwareAgent"]
             node["creationInfo"]["createdBy"] = [tool]
-        back, losses = self.convert_back(self.document([self.review]), "reviewed-creator", recreate)
+        back, losses = self.convert_to_spdx2(self.document([self.review]), "reviewed-creator", recreate)
         self.assertNotIn("revieweds", back)
         (annotation,) = back["annotations"]
         self.assertNotEqual(annotation["annotator"], "Person: Rev One")
@@ -1568,7 +1591,7 @@ class RetreatedReview(unittest.TestCase):
     def test_an_edited_subject_moves_the_annotation_and_declares_the_entry(self):
         def move(node, _):
             node["subject"] = f"{NS}#SPDXRef-p1"
-        back, losses = self.convert_back(self.document([self.review]), "reviewed-subject",
+        back, losses = self.convert_to_spdx2(self.document([self.review]), "reviewed-subject",
                                          lambda graph: move([n for n in graph if n.get("type") == "Annotation"][0], graph))
         self.assertNotIn("revieweds", back)
         self.assertNotIn("annotations", back)
@@ -1580,7 +1603,7 @@ class RetreatedReview(unittest.TestCase):
     def test_an_edited_node_of_an_entry_and_an_annotation_declares_both(self):
         def change(graph):
             [n for n in graph if n.get("type") == "Annotation"][0]["statement"] = "changed"
-        back, losses = self.convert_back(self.document([self.review], [self.same_annotation]), "reviewed-same-edited", change)
+        back, losses = self.convert_to_spdx2(self.document([self.review], [self.same_annotation]), "reviewed-same-edited", change)
         self.assertNotIn("revieweds", back)
         self.assertEqual([a["comment"] for a in back["annotations"]], ["changed"])
         self.assertCountEqual([l["detail"].split()[1] for l in losses], ["bomsmith:spdx2:reviewed", "bomsmith:spdx2:annotation"])
@@ -1592,7 +1615,7 @@ class RetreatedReview(unittest.TestCase):
             node["extension"][0]["extension_cdxProperty"] = [entry, {"type": "extension_CdxPropertyEntry",
                                                                     "extension_cdxPropName": "other", "extension_cdxPropValue": "x"}]
         d = self.document([self.review])
-        back, losses = self.convert_back(d, "reviewed-foreign", foreign)
+        back, losses = self.convert_to_spdx2(d, "reviewed-foreign", foreign)
         self.assertEqual(back["revieweds"], d["revieweds"])
         self.assertEqual([l["pattern"] for l in losses], ["spdx3-to-spdx2/unsupported-property"], losses)
         self.assertIn("other x", losses[0]["detail"])
@@ -1848,7 +1871,7 @@ class LicenseInfoFromFiles(unittest.TestCase):
                 self.assertEqual((statements, lost), ([], [", ".join(members)]))
                 self.assertFalse({"licenseInfoFromFiles", "annotations"} & back["packages"][0].keys())
                 d = doc(packages=[pkg(licenseInfoFromFiles=members)], externalDocumentRefs=[ref])
-                self.assertEqual(compare_r8(d, name).summary, "undeclared=0")
+                self.assertEqual(compare_with_real_reports(d, name).summary, "undeclared=0")
 
     def test_a_name_whose_document_has_no_namespace_is_not_listed(self):
         def ref(namespace):
@@ -1861,7 +1884,7 @@ class LicenseInfoFromFiles(unittest.TestCase):
                 statements, lost, _ = self.convert(name, {"licenseInfoFromFiles": members}, externalDocumentRefs=refs)
                 self.assertEqual((statements, lost), ([], members))
                 d = doc(packages=[pkg(licenseInfoFromFiles=members)], externalDocumentRefs=refs)
-                self.assertEqual(compare_r8(d, name).summary, "undeclared=0")
+                self.assertEqual(compare_with_real_reports(d, name).summary, "undeclared=0")
 
     def test_a_reference_to_a_listed_document_comes_back(self):
         ref = {"externalDocumentId": "DocumentRef-a", "spdxDocument": "https://a.example/doc",

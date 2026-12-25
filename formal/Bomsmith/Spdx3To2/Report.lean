@@ -82,6 +82,9 @@ def synthesizedKind : String := "synthesized"
 def synthesizedMeaning : String :=
   "SPDX 2.3 requires a field that the input does not give, so the conversion writes a value."
 
+/-- The first two can hold values of the input too, and the file does not hold the namespace of the input. -/
+def synthesizedFieldsThatStay : List String := ["checksums", "externalDocumentRefs", "documentNamespace"]
+
 def Result.lossEntries (r : Result) (inputTriples : List Triple)
     (renderOriginal : List Triple → String) : List LossFile.Entry :=
   let c := Ctx.ofNodes r.nodes
@@ -95,31 +98,49 @@ def Result.lossEntries (r : Result) (inputTriples : List Triple)
   let first : Std.HashMap Term Nat := inputTriples.zipIdx.foldl (init := {}) fun m (t, i) =>
     if m.contains t.subject then m else m.insert t.subject i
   let pos (l : Spdx2.Loss) := first.getD l.subject inputTriples.length
+  let unplacedParts : List (Term × Std.HashSet Term) := (r.losses.filterMap fun l =>
+    if l.property.isNone then l.unplaced else none).eraseDups.map fun t =>
+      (t, Std.HashSet.ofList ((ownTriples t none).map (·.object)))
+  -- A blank node that another one holds comes back with its holder. A ring has one holder.
+  let (unheld, held) := unplacedParts.partition fun (t, _) => !unplacedParts.any fun (u, parts) => u != t && parts.contains t
+  let holders := (unheld ++ held).foldl (init := []) fun (hs : List (Term × Std.HashSet Term)) (t, parts) =>
+    if hs.any (·.2.contains t) then hs else (t, parts) :: hs
+  let lostWhole : Std.HashSet Term := Std.HashSet.ofList
+    ((r.losses.filter (isAboutSubject [.unsupportedElement, .relationshipType])).map (·.subject))
+  let comesBack (l : Spdx2.Loss) (k : Option LossKind) : Bool := match k, l.unplaced, l.property with
+    | some .nodeIri, _, _ => l.subject == c.docLocation &&
+        (c.byKey.get? l.subject).any (isA · [Spdx2To3.Terms.C.spdxDocument])
+    | some .generatedIdentifier, _, _ => (outId l.subject).isSome
+    | _, some t, none => holders.any (·.1 == t)
+    | _, some _, some _ => false
+    | _, none, some p => p != Spdx2To3.Terms.P.element &&
+        (r.returned.contains l.subject || (outId l.subject).isSome || lostWhole.contains l.subject)
+    | _, none, none => true
   let losses := (r.losses.mergeSort fun a b => pos a ≤ pos b).map fun l =>
     let k := LossKind.all.find? (·.pattern == l.pattern)
     let node := l.unplaced.getD l.subject
     let original : Option String := match k with
-      | some .unsupportedElement | some .relationshipType => render (ownTriples node none)
+      | some .unsupportedElement | some .relationshipType => render (ownTriples node l.property)
       | some .unsupportedProperty => l.property.bind fun p => render (ownTriples node (some p))
-      | some .elementId => some (Json.str l.subject.key).compress
+      | some .generatedIdentifier | some .nodeIri => some (Json.str l.subject.key).compress
       | _ => none
     ({ kind := (k.map (·.name)).getD l.pattern,
-       action := if k == some .elementId then .rewritten else .dropped,
+       action := if k == some .generatedIdentifier then .rewritten else .dropped,
        elementId := (outId l.subject).getD l.subject.key,
        field := (l.property.map Spdx2To3.shortTerm).getD "",
        originalJson := original,
-       convertedJson := if k == some .elementId then (outId l.subject).map (Json.str · |>.compress) else none,
-       restorable := original.isSome && (l.unplaced.isNone || l.property.isNone),
+       convertedJson := if k == some .generatedIdentifier then (outId l.subject).map (Json.str · |>.compress) else none,
+       restorable := original.isSome && comesBack l k,
        detail := (k.map (·.meaning)).getD "" ++
          (if l.detail.isEmpty then "" else " Detail: " ++ l.detail ++ ".") } : LossFile.Entry)
   let doc := r.doc.write
-  let defaulted := r.synthesized.map fun s =>
+  let synthesized := r.synthesized.map fun s =>
     let (_, id, key) := Stage1.locParts s.loc
     let id := if id.isEmpty then r.doc.spdxId else id
     let written := (writtenField doc r.doc.spdxId id key).map (Bomsmith.Json.toLean · |>.compress)
-    ({ kind := synthesizedKind, action := .defaulted, elementId := id,
+    ({ kind := synthesizedKind, action := .synthesized, elementId := id,
        field := key, originalJson := some "null", convertedJson := written <|> some (Json.str s.value).compress,
-       restorable := true, detail := synthesizedMeaning ++ " " ++ s.reason } : LossFile.Entry)
-  losses ++ defaulted
+       restorable := !synthesizedFieldsThatStay.contains key, detail := synthesizedMeaning ++ " " ++ s.reason } : LossFile.Entry)
+  losses ++ synthesized
 
 end Bomsmith.Spdx3To2

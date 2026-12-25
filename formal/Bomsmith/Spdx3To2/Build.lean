@@ -298,8 +298,8 @@ def buildM (c : Ctx) : M Doc := do
     synthesize (.document "documentNamespace") (Spdx2.trimEnd c.ns (· == '#'))
       "No document gave the namespace."
   for (t, h) in c.generatedIds do
-    if c.ids.contains t then addLoss .elementId t h
-  for (t, h) in c.generatedLicenseIds do addLoss .elementId t h
+    if c.ids.contains t then addLoss .generatedIdentifier t h
+  for (t, h) in c.generatedLicenseIds do addLoss .generatedIdentifier t h
   reportUnreadNodes c
   let unwritten := (← get).unwritten
   for n in c.docNode?.toList ++ (c.rootSbom?.bind c.node?).toList do

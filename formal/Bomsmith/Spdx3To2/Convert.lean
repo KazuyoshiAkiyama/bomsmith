@@ -14,6 +14,8 @@ structure Result where
   synthesized : List Synthesized
   /-- The input after `relabelBlanks`. The subjects of `losses` use its blank node labels. -/
   nodes : Nodes := { nodes := [] }
+  /-- The subjects of `toSpdx3 doc`. -/
+  returned : Std.HashSet Term := {}
 
 def ValidityChange.loss (subject : Term) : ValidityChange → Option Spdx2.Loss
   | .dropped loc detail =>
@@ -98,13 +100,50 @@ def relabelBlanks (m : Nodes) : Nodes :=
     ({ subject := r n.subject, props := (n.props.map fun (p, o) => (p, r o)).mergeSort propLe } : Node)
   { nodes := nodes.mergeSort fun a b => decide (a.subject.fields ≤ b.subject.fields) }
 
+/-- The loss is about its subject, and not about one property or a blank node (`relocate`). -/
+def isAboutSubject (kinds : List LossKind) (l : Spdx2.Loss) : Bool :=
+  l.unplaced.isNone && l.property.isNone && (kinds.map (·.pattern)).contains l.pattern
+
+def kindsThatDeclareAnIri : List LossKind :=
+  [.unsupportedElement, .relationshipType, .generatedIdentifier, .nodeIri]
+
+/-- `docs/conversion-rules.md` section 11, "Identifiers". -/
+def nodeIriLosses (m : Nodes) (returned : Std.HashSet Term) (declared : List Spdx2.Loss) : List Spdx2.Loss :=
+  let named : Std.HashSet Term := Std.HashSet.ofList
+    ((declared.filter (isAboutSubject kindsThatDeclareAnIri)).map (·.subject))
+  let c := Ctx.ofNodes m
+  let isWrittenRelationship (n : Node) : Bool :=
+    isA n N.relationshipClasses && !(c.plan (RelParts.of n)).written.isEmpty
+  m.nodes.filterMap fun n =>
+    if isBNode n.subject || returned.contains n.subject ||
+        (named.contains n.subject && !isWrittenRelationship n) then none
+    else some (LossKind.nodeIri.at n.subject n.typeTerms)
+
+/-- SPDX 2.3 lists external documents and not their elements (clause 6.6,
+https://spdx.github.io/spdx-spec/v2.3/document-creation-information/). -/
+def externalIdLosses (m : Nodes) (again : Rdf.Graph) (docSubject : Term) (declared : List Spdx2.Loss) :
+    List Spdx2.Loss :=
+  let given : Std.HashSet String := Std.HashSet.ofList ((again.filter
+    (·.predicate == Spdx2To3.Terms.P.externalSpdxId)).map (·.object.text))
+  let imported : Std.HashSet Term := Std.HashSet.ofList (m.nodes.flatMap (·.values Spdx2To3.Terms.P.import))
+  let named : Std.HashSet String := Std.HashSet.ofList ((declared.filter fun l =>
+    l.subject == docSubject && l.property == some Spdx2To3.Terms.P.import).flatMap (·.detail.splitOn " "))
+  (m.nodes.filter (imported.contains ·.subject)).flatMap fun n =>
+    ((n.lits Spdx2To3.Terms.P.externalSpdxId).filter fun v => !given.contains v && !named.contains v).map fun v =>
+      { LossKind.unsupportedProperty.at docSubject ("import/externalSpdxId " ++ v) with
+        property := some Spdx2To3.Terms.P.import }
+
 def convert (m : Nodes) : Result :=
   let m := relabelBlanks m
   let b := build m
   let doc := makeValid b.doc
   let rs := validityChanges b.doc doc
-  { doc,
-    losses := b.losses ++ rs.filterMap (ValidityChange.loss b.docSubject),
+  let losses := b.losses ++ rs.filterMap (ValidityChange.loss b.docSubject)
+  let again := (toSpdx3 doc).graph
+  let losses := losses ++ externalIdLosses m again b.docSubject losses
+  let returned := Std.HashSet.ofList (again.map (·.subject))
+  { doc, returned,
+    losses := losses ++ nodeIriLosses m returned losses,
     synthesized := b.synthesized ++ rs.filterMap ValidityChange.synthesized,
     nodes := m }
 

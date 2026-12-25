@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Tests of `oracle convert spdx3`, the conversion from SPDX 3.0.1 to SPDX 2.3 (`docs/p1/e4-contract.md`).
 
-Each test writes a small SPDX 3 JSON-LD input under `target/convert-back-tests/`,
+Each test writes a small SPDX 3 JSON-LD input under `target/convert-to-spdx2-tests/`,
 runs the command as a user does, and asserts the written document, the report,
 the exit code, and which files exist. `ORACLE` in the environment names another
-binary to test. Usage: python3 scripts/test_convert_back.py
+binary to test. Usage: python3 scripts/test_convert_to_spdx2.py
 """
 
 import json
+import re
 import os
 import pathlib
 import shutil
@@ -17,7 +18,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ORACLE = pathlib.Path(os.environ.get("ORACLE", ROOT / "formal" / ".lake" / "build" / "bin" / "oracle"))
 CONTEXT = ROOT / "spec-sources" / "spdx-context.jsonld"
-WORK = ROOT / "target" / "convert-back-tests"
+WORK = ROOT / "target" / "convert-to-spdx2-tests"
 NS = "https://example.org/t#"
 
 
@@ -58,6 +59,9 @@ class Output:
         return [(l["pattern"].split("/", 1)[1], l["location"]["id"], l["detail"])
                 for l in self.report()["losses"]]
 
+    def losses_other_than_iris(self):
+        return [l for l in self.losses() if l[0] != "node-iri"]
+
     def bytes(self):
         return tuple(p.read_bytes() for p in (self.out_path, self.report_path, self.tv_path))
 
@@ -97,6 +101,51 @@ class Case(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         shutil.rmtree(WORK, ignore_errors=True)
+
+
+class NodeIris(Case):
+    def minimal(self, *nodes):
+        return graph(creation("_:ci", NS + "me"), element("Person", NS + "me", name="me"),
+                     document(NS, NS + "SPDXRef-p"), element("software_Package", NS + "SPDXRef-p", name="p"), *nodes)
+
+    def lost(self, name, *nodes):
+        return {(iri.removeprefix(NS), detail) for kind, iri, detail in convert(name, self.minimal(*nodes)).losses()
+                if kind == "node-iri"}
+
+    def test_iris_that_spdx_2_3_does_not_keep(self):
+        related = element("Relationship", NS + "r", relationshipType="dependsOn", to=[NS + "SPDXRef-p"],
+                          **{"from": NS + "SPDXRef-p"})
+        note = element("Annotation", NS + "a", annotationType="other", subject=NS + "SPDXRef-p", statement="s")
+        self.assertEqual(self.lost("node-iris", related, note),
+                         {("me", "Person"), ("r", "Relationship"), ("a", "Annotation")})
+
+    def test_a_node_that_is_a_loss_as_a_whole_has_no_second_loss(self):
+        vulnerability = element("security_Vulnerability", NS + "v", name="CVE-1")
+        self.assertEqual(self.lost("node-iris-whole", vulnerability), {("me", "Person")})
+
+    def test_iris_that_the_conversion_to_spdx_3_generates_come_back(self):
+        first = convert("node-iris-given", self.minimal())
+        again = WORK / "node-iris-given" / "again.spdx3.json"
+        subprocess.run([str(ORACLE), "convert", "json", str(CONTEXT), str(first.out_path), str(again),
+                        str(again) + ".report"], check=True, capture_output=True)
+        self.assertEqual(convert("node-iris-generated", json.loads(again.read_text())).losses(), [])
+
+    def test_a_loss_about_a_part_of_a_node_does_not_declare_its_iri(self):
+        ends = {"from": NS + "SPDXRef-p", "relationshipType": "dependsOn"}
+        doc = document(NS, NS + "SPDXRef-p")
+        doc["spdxId"] = NS + "odd_doc"
+        doc["element"] = [{"type": "security_Vulnerability", "creationInfo": "_:ci"}]
+        nodes = self.minimal(
+            element("security_Vulnerability", NS + "v"),
+            element("Relationship", NS + "one-end-lost", **ends, to=[NS + "SPDXRef-p", NS + "v"]),
+            element("software_Package", "https://b.example/q", name="q"),
+            element("Relationship", NS + "end-renamed", **ends, to=["https://b.example/q"]))
+        nodes["@graph"] = [doc if n["type"] == "SpdxDocument" else n for n in nodes["@graph"]]
+        o = convert("iri-of-the-owner", nodes)
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertLessEqual({NS + "odd_doc", NS + "one-end-lost", NS + "end-renamed"},
+                             {l[1] for l in o.losses() if l[0] == "node-iri"})
+        self.assertNotIn(NS + "v", {l[1] for l in o.losses() if l[0] == "node-iri"})
 
 
 class MadeUpNamespace(Case):
@@ -178,7 +227,7 @@ class UnlistedReferenceTypes(Case):
                       element("software_Package", NS + "SPDXRef-p1", name="p1", **fields),
                       document(NS, NS + "SPDXRef-p1"))
         o = convert(name, value)
-        return o.doc()["packages"][0].get("externalRefs"), o.losses()
+        return o.doc()["packages"][0].get("externalRefs"), o.losses_other_than_iris()
 
     def test_a_type_that_spdx_2_3_does_not_have_is_a_loss_and_makes_no_type_name(self):
         for prop, node in [
@@ -202,6 +251,9 @@ class UnlistedReferenceTypes(Case):
 class TagValueOption(Case):
     """`--tv FILE` writes tag-value only for a document that tag-value can hold."""
 
+    def messages(self, o):
+        return [l for l in o.stderr.splitlines() if not re.match(r"bomsmith: \S+: \d+ losses \(node-iri", l)]
+
     def test_document_that_tag_value_cannot_hold(self):
         d = WORK / "tv-bad"
         d.mkdir(parents=True, exist_ok=True)
@@ -209,7 +261,7 @@ class TagValueOption(Case):
         o = convert("tv-bad", licensed_package("MIT AND\nApache-2.0 </text>"))
         self.assertEqual(o.code, 1)
         self.assertFalse(o.tv_path.exists())
-        lines = o.stderr.splitlines()
+        lines = self.messages(o)
         self.assertEqual(len(lines), 1, o.stderr)
         self.assertIn(str(o.tv_path), lines[0])
         self.assertIn("cannot be written as tag-value", lines[0])
@@ -218,7 +270,7 @@ class TagValueOption(Case):
 
     def test_document_that_tag_value_can_hold(self):
         o = convert("tv-good", licensed_package("MIT AND Apache-2.0"))
-        self.assertEqual((o.code, o.stderr), (0, ""))
+        self.assertEqual((o.code, self.messages(o)), (0, []))
         self.assertIn("LicenseConcluded: MIT AND Apache-2.0", o.tv_path.read_text())
 
 
@@ -242,7 +294,7 @@ class AnnotationCreators(Case):
                      document(NS, NS + "SPDXRef-p1"))
 
     def annotation_losses(self, o):
-        return sorted((p, d) for p, at, d in o.losses() if at == self.AN)
+        return sorted((p, d) for p, at, d in o.losses_other_than_iris() if at == self.AN)
 
     def test_creators_that_cannot_be_written(self):
         o = convert("ann-unwritable", self.annotated(createdBy=[NS + "SPDXRef-AG"], createdUsing=[NS + "SPDXRef-T"]))
@@ -303,7 +355,7 @@ class FileWithNoChecksum(Case):
                 self.assertEqual([p["SPDXID"] for p in o.doc()["packages"]], ["SPDXRef-p1"])
                 self.assertNotIn("files", o.doc())
                 self.assertNotIn("relationships", o.doc())
-                self.assertEqual(sorted((p, at, d) for p, at, d in o.losses()),
+                self.assertEqual(sorted((p, at, d) for p, at, d in o.losses_other_than_iris()),
                                  [("unsupported-element", NS + "SPDXRef-d", "no checksum"),
                                   ("unsupported-element", NS + "SPDXRef-r", "to " + NS + "SPDXRef-d")])
 
@@ -313,12 +365,12 @@ class FileWithNoChecksum(Case):
         o = self.convert_file("file-two-hashes", verifiedUsing=hashes)
         self.assertEqual([f["checksums"] for f in o.doc()["files"]],
                          [[{"algorithm": "SHA1", "checksumValue": "a" * 40}]])
-        self.assertEqual([(p, d) for p, _, d in o.losses()], [("unsupported-property", "verifiedUsing other:cd")])
+        self.assertEqual([(p, d) for p, _, d in o.losses_other_than_iris()], [("unsupported-property", "verifiedUsing other:cd")])
 
     def test_a_node_that_is_also_a_package_is_a_package(self):
         o = self.convert_file("file-and-package", type=["software_File", "software_Package"])
         self.assertEqual([p["SPDXID"] for p in o.doc()["packages"]], ["SPDXRef-d", "SPDXRef-p1"])
-        self.assertEqual(o.losses(), [])
+        self.assertEqual(o.losses_other_than_iris(), [])
 
 
 class LicenseListVersion(Case):
@@ -336,13 +388,13 @@ class LicenseListVersion(Case):
         return graph(*nodes, document(NS, NS + "SPDXRef-p1", NS + "SPDXRef-p2"))
 
     def version_losses(self, o):
-        return sorted((at, d) for p, at, d in o.losses() if "licenseListVersion" in d)
+        return sorted((at, d) for p, at, d in o.losses_other_than_iris() if "licenseListVersion" in d)
 
     def test_same_version_with_and_without_final_zero(self):
         o = convert("llv-same", self.versions("3.22.0", "3.22"))
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(o.doc()["creationInfo"]["licenseListVersion"], "3.22")
-        self.assertEqual(o.losses(), [])
+        self.assertEqual(o.losses_other_than_iris(), [])
 
     def test_other_version(self):
         o = convert("llv-other", self.versions("3.22.0", "3.23"))
@@ -378,7 +430,7 @@ class DistributionFile(Case):
         self.assertNotIn("packageFileName", doc["packages"][0])
         self.assertEqual([f["fileName"] for f in doc.get("files", [])], ["p.tgz"])
         self.assertEqual(doc["files"][0]["checksums"], [{"algorithm": "SHA256", "checksumValue": "a" * 64}])
-        self.assertIn(("unsupported-property", file_iri, loss_detail), o.losses())
+        self.assertIn(("unsupported-property", file_iri, loss_detail), o.losses_other_than_iris())
 
     def test_two_values(self):
         self.check_kept_as_file("dist-two-values",
@@ -398,7 +450,7 @@ class DistributionFile(Case):
         self.assertEqual((p.get("packageFileName"), p.get("checksums")),
                          ("p.tgz", [{"algorithm": "SHA256", "checksumValue": "a" * 64}]))
         self.assertNotIn("files", o.doc())
-        self.assertEqual(o.losses(), [])
+        self.assertEqual(o.losses_other_than_iris(), [])
 
     def check_taken_back(self, name, hashes, checksums):
         value, _ = distributed_package(*hashes)
@@ -409,7 +461,7 @@ class DistributionFile(Case):
         self.assertEqual((p.get("packageFileName"), p.get("checksums")), ("p.tgz", checksums))
         self.assertNotIn("files", doc)
         self.assertNotIn("DISTRIBUTION_ARTIFACT", [r["relationshipType"] for r in doc.get("relationships", [])])
-        self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-p1", "verifiedUsing other:" + "cd" * 16)])
+        self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", NS + "SPDXRef-p1", "verifiedUsing other:" + "cd" * 16)])
 
     def test_hash_that_spdx_2_3_cannot_write(self):
         """Checksums SHA1 and X-BAD, which the conversion to
@@ -452,13 +504,13 @@ class OtherDocumentChecksum(Case):
                          [{"externalDocumentId": "DocumentRef-other", "spdxDocument": self.OTHER.rstrip("#"),
                            "checksum": {"algorithm": "SHA1", "checksumValue": "ab" * 20}}])
         self.assertEqual(self.synthesized_refs(o), ["ab" * 20])
-        self.assertEqual(o.losses(), [])
+        self.assertEqual(o.losses_other_than_iris(), [])
 
     def test_lowercase_value(self):
         o = convert("ext-lower", self.referring("ab" * 20))
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(self.synthesized_refs(o), [])
-        self.assertEqual(o.losses(), [])
+        self.assertEqual(o.losses_other_than_iris(), [])
 
 
 class DocumentName(Case):
@@ -487,25 +539,25 @@ class DocumentName(Case):
                 self.assertEqual(o.doc()["name"], "p1")
                 self.assertEqual(o.bytes()[0], unnamed.bytes()[0])
                 self.assertEqual(o.report()["synthesized"], unnamed.report()["synthesized"])
-                self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-DOCUMENT", detail)])
+                self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", NS + "SPDXRef-DOCUMENT", detail)])
 
     def test_other_name_is_kept(self):
         o = convert("doc-name-two", self.named(["NOASSERTION", "x"]))
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(o.doc()["name"], "x")
-        self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-DOCUMENT", "name NOASSERTION")])
+        self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", NS + "SPDXRef-DOCUMENT", "name NOASSERTION")])
 
     def test_root_named_noassertion(self):
         o = convert("doc-root-noassertion", self.named(None, package_name="NOASSERTION"))
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(o.doc()["name"], "t")
-        self.assertEqual(o.losses(), [])
+        self.assertEqual(o.losses_other_than_iris(), [])
 
     def test_empty_name_of_an_element(self):
         o = convert("pkg-name-empty", self.named("d", package_name=""))
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(o.doc()["packages"][0]["name"], "NOASSERTION")
-        self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-p1", "name ")])
+        self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", NS + "SPDXRef-p1", "name ")])
 
 
 class LowercasedChecksum(Case):
@@ -565,7 +617,7 @@ class ListedLicense(Case):
                 o = convert(f"listed-ok-{i}", value)
                 self.assertEqual(o.code, 0, o.stderr)
                 self.assertEqual(o.doc()["packages"][0].get("licenseConcluded"), want)
-                self.assertEqual(o.losses(), [("unsupported-property", iri, "name mkLicName")])
+                self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", iri, "name mkLicName")])
 
     def test_properties_of_a_listed_license(self):
         """SPDX 2.3 names a listed license or exception by its identifier only, so each other
@@ -594,7 +646,7 @@ class ListedLicense(Case):
         p = o.doc()["packages"][0]
         self.assertEqual((p["licenseConcluded"], p["licenseDeclared"]),
                          ("MIT", "GPL-2.0-only WITH Classpath-exception-2.0"))
-        self.assertEqual(sorted(o.losses()), [
+        self.assertEqual(sorted(o.losses_other_than_iris()), [
             ("unsupported-property", exc, "comment mkExcComment"),
             ("unsupported-property", exc, "name mkExcName"),
             ("unsupported-property", mit, "expandedlicensing_isOsiApproved true"),
@@ -612,7 +664,7 @@ class ListedLicense(Case):
                 o = convert(f"listed-bad-{i}", value)
                 self.assertEqual(o.code, 0, o.stderr)
                 self.assertIsNone(o.doc()["packages"][0].get("licenseConcluded"))
-                self.assertEqual(sorted(o.losses()),
+                self.assertEqual(sorted(o.losses_other_than_iris()),
                                  [("unsupported-element", iri, "expandedlicensing_ListedLicense"),
                                   ("unsupported-property", NS + "SPDXRef-h1", "to " + iri)])
 
@@ -622,8 +674,8 @@ class ListedLicense(Case):
         o = convert("listed-set", value)
         self.assertEqual(o.code, 0, o.stderr)
         self.assertIsNone(o.doc()["packages"][0].get("licenseConcluded"))
-        self.assertIn(("unsupported-property", NS + "SPDXRef-h1", "to " + to), o.losses())
-        self.assertIn(("unsupported-element", "https://ex.org/lic/AND", "expandedlicensing_ListedLicense"), o.losses())
+        self.assertIn(("unsupported-property", NS + "SPDXRef-h1", "to " + to), o.losses_other_than_iris())
+        self.assertIn(("unsupported-element", "https://ex.org/lic/AND", "expandedlicensing_ListedLicense"), o.losses_other_than_iris())
 
 
 def base_nodes():
@@ -658,7 +710,7 @@ class BlankNodeLabels(LabelFree):
                               relationshipType="hasConcludedLicense", to=["_:lic1"]),
                       document(NS, NS + "SPDXRef-p1"))
         o = self.check("blank-license", value, {"_:lic1": "_:zzz", "_:ci": "_:c2"})
-        self.assertIn(("unsupported-property", NS + "SPDXRef-r", "to expandedlicensing_CustomLicense"), o.losses())
+        self.assertIn(("unsupported-property", NS + "SPDXRef-r", "to expandedlicensing_CustomLicense"), o.losses_other_than_iris())
 
     def test_blank_nodes_that_nothing_reaches(self):
         value = graph(*base_nodes(),
@@ -668,8 +720,8 @@ class BlankNodeLabels(LabelFree):
                       document(NS, NS + "SPDXRef-p1"))
         o = self.check("blank-orphans", value, {"_:bp": "_:q1", "_:br": "_:q2", "_:ci": "_:c2"})
         doc = NS + "SPDXRef-DOCUMENT"
-        self.assertIn(("unsupported-element", doc, "software_Package"), o.losses())
-        self.assertIn(("unsupported-element", doc, "to https://unknown.example/x"), o.losses())
+        self.assertIn(("unsupported-element", doc, "software_Package"), o.losses_other_than_iris())
+        self.assertIn(("unsupported-element", doc, "to https://unknown.example/x"), o.losses_other_than_iris())
 
 
 class BlankElement(LabelFree):
@@ -685,7 +737,7 @@ class BlankElement(LabelFree):
         o = self.check("blank-element", graph(*base_nodes(), self.BLANK, doc), {"_:bp": "_:zz", "_:ci": "_:c2"})
         self.assertNotIn(b"mkBlank", o.bytes()[0])
         self.assertEqual([p["SPDXID"] for p in o.doc()["packages"]], ["SPDXRef-p1"])
-        self.assertIn(("unsupported-element", NS + "SPDXRef-DOCUMENT", "element/software_Package"), o.losses())
+        self.assertIn(("unsupported-element", NS + "SPDXRef-DOCUMENT", "element/software_Package"), o.losses_other_than_iris())
 
     def test_root(self):
         doc = document(NS, "_:bp")
@@ -694,7 +746,7 @@ class BlankElement(LabelFree):
         entries = [(s["location"]["kind"], s["value"]) for s in o.report()["synthesized"]
                    if s["location"].get("field") == "documentDescribes"]
         self.assertEqual(entries, [("document", "SPDXRef-p1")])
-        self.assertIn(("unsupported-element", NS + "SPDXRef-DOCUMENT", "element/software_Package"), o.losses())
+        self.assertIn(("unsupported-element", NS + "SPDXRef-DOCUMENT", "element/software_Package"), o.losses_other_than_iris())
 
     def test_end_of_a_relationship(self):
         rel = element("Relationship", NS + "SPDXRef-r1", **{"from": NS + "SPDXRef-p1"},
@@ -702,7 +754,7 @@ class BlankElement(LabelFree):
         value = graph(*base_nodes(), self.BLANK, rel, document(NS, NS + "SPDXRef-p1"))
         o = self.check("blank-end", value, {"_:bp": "_:zz", "_:ci": "_:c2"})
         self.assertNotIn(b"mkBlank", o.bytes()[0])
-        self.assertEqual(sorted(o.losses()), [("unsupported-element", NS + "SPDXRef-r1", "to software_Package"),
+        self.assertEqual(sorted(o.losses_other_than_iris()), [("unsupported-element", NS + "SPDXRef-r1", "to software_Package"),
                                               ("unsupported-element", NS + "SPDXRef-r1", "to/software_Package")])
 
 
@@ -772,7 +824,7 @@ class ForgedClassText(LabelFree):
 class IdentifierCollision(Case):
     """D8 and R13 of `docs/p1/e4-contract.md`: no two elements and no two license definitions get one identifier. An
     element keeps its natural identifier, and an element whose generated identifier is taken gets the
-    hash of its IRI and a counter, with the loss `element-id`."""
+    hash of its IRI and a counter, with the loss `generated-identifier`."""
 
     def test_made_identifier_that_is_taken(self):
         other, other_lic = "https://other.example/x", "https://other.example/lic"
@@ -791,14 +843,14 @@ class IdentifierCollision(Case):
         o = convert("id-collision", value)
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(o.bytes(), convert("id-collision-reordered", reorder(value)).bytes())
-        self.assertEqual([l for l in o.losses() if l[0] == "invalid-output"], [])
+        self.assertEqual([l for l in o.losses_other_than_iris() if l[0] == "invalid-output"], [])
         made, made_lic = "SPDXRef-" + hash16(other, "1"), "LicenseRef-" + hash16(other_lic, "1")
         packages = {p["name"]: (p["SPDXID"], p.get("licenseConcluded")) for p in o.doc()["packages"]}
         self.assertEqual(packages, {"natural": ("SPDXRef-" + hash16(other), "LicenseRef-" + hash16(other_lic)),
                                     "hashed": (made, made_lic)})
         texts = {l["licenseId"]: l["extractedText"] for l in o.doc()["hasExtractedLicensingInfos"]}
         self.assertEqual(texts, {"LicenseRef-" + hash16(other_lic): "mkNaturalText", made_lic: "mkHashedText"})
-        self.assertIn(("element-id", other, made), o.losses())
+        self.assertIn(("generated-identifier", other, made), o.losses_other_than_iris())
 
 
 class RangeNumber(Case):
@@ -818,9 +870,9 @@ class RangeNumber(Case):
     def test_number_that_is_not_a_literal(self):
         o = convert("range-iri-begin", self.snippet({"@id": "5"}))
         self.assertEqual(o.code, 0, o.stderr)
-        self.assertEqual([l for l in o.losses() if l[0] == "invalid-output"], [])
+        self.assertEqual([l for l in o.losses_other_than_iris() if l[0] == "invalid-output"], [])
         self.assertNotIn("snippets", o.doc())
-        snippet = [l for l in o.losses() if l[1] == NS + "SPDXRef-s"]
+        snippet = [l for l in o.losses_other_than_iris() if l[1] == NS + "SPDXRef-s"]
         self.assertEqual(sorted(snippet), [("unsupported-element", NS + "SPDXRef-s", "no software_byteRange"),
                                            ("unsupported-property", NS + "SPDXRef-s", "software_byteRange 5-9"),
                                            ("unsupported-property", NS + "SPDXRef-s",
@@ -842,7 +894,7 @@ class RangeDigits(Case):
                 o = convert(f"range-digits-{i}", RangeNumber.snippet(self, begin))
                 self.assertEqual(o.code, 0, o.stderr)
                 self.assertNotIn("snippets", o.doc())
-                snippet = [l for l in o.losses() if l[1] == NS + "SPDXRef-s"]
+                snippet = [l for l in o.losses_other_than_iris() if l[1] == NS + "SPDXRef-s"]
                 self.assertEqual(sorted(snippet), [("unsupported-element", NS + "SPDXRef-s", "no software_byteRange"),
                                                    ("unsupported-property", NS + "SPDXRef-s",
                                                     "software_byteRange " + text + "-9"),
@@ -867,13 +919,13 @@ class RootSbomName(Case):
                 o = convert(f"sbom-name-{i}", self.named(name, name))
                 self.assertEqual(o.code, 0, o.stderr)
                 self.assertEqual(o.doc()["name"], "p1")
-                self.assertIn(("unsupported-property", NS + "SPDXRef-sbom", "name " + name), o.losses())
+                self.assertIn(("unsupported-property", NS + "SPDXRef-sbom", "name " + name), o.losses_other_than_iris())
 
     def test_name_of_the_document(self):
         o = convert("sbom-name-kept", self.named("d", "d"))
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(o.doc()["name"], "d")
-        self.assertEqual(o.losses(), [])
+        self.assertEqual(o.losses_other_than_iris(), [])
 
 
 class UnwrittenRoot(Case):
@@ -895,7 +947,7 @@ class UnwrittenRoot(Case):
                 o = convert(f"root-{name}", graph(*base_nodes(), *nodes, document(NS, NS + "SPDXRef-p1", root)))
                 self.assertEqual(o.code, 0, o.stderr)
                 self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
-                found = {tuple(d.split(" ", 1)) for k, at, d in o.losses()
+                found = {tuple(d.split(" ", 1)) for k, at, d in o.losses_other_than_iris()
                          if k == "unsupported-property" and at == doc_iri}
                 self.assertEqual(found, want)
 
@@ -908,7 +960,7 @@ class UnwrittenRoot(Case):
         o = convert("root-sbom", value)
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
-        self.assertEqual(sorted(o.losses()), [("unsupported-property", sbom, "element " + NS + "SPDXRef-ghost2"),
+        self.assertEqual(sorted(o.losses_other_than_iris()), [("unsupported-property", sbom, "element " + NS + "SPDXRef-ghost2"),
                                               ("unsupported-property", sbom, "rootElement " + self.GHOST)])
 
     def test_root_that_a_describes_relationship_writes(self):
@@ -920,14 +972,14 @@ class UnwrittenRoot(Case):
             with self.subTest(relationship=name):
                 o = convert(f"root-none-{name}", graph(*base_nodes(), *nodes, document(NS, p1, none)))
                 self.assertEqual(o.code, 0, o.stderr)
-                self.assertEqual([l for l in o.losses() if l[2].startswith("rootElement")], want)
+                self.assertEqual([l for l in o.losses_other_than_iris() if l[2].startswith("rootElement")], want)
 
     def test_root_with_its_own_loss(self):
         s = NS + "SPDXRef-s"
         snippet = element("software_Snippet", s, software_snippetFromFile=NS + "SPDXRef-p1")
         o = convert("root-unwritten-snippet", graph(*base_nodes(), snippet, document(NS, NS + "SPDXRef-p1", s)))
         self.assertEqual(o.code, 0, o.stderr)
-        self.assertEqual([l for l in o.losses() if l[2].startswith("rootElement") or l[1] == s],
+        self.assertEqual([l for l in o.losses_other_than_iris() if l[2].startswith("rootElement") or l[1] == s],
                          [("unsupported-element", s, "no software_byteRange"),
                           ("unsupported-element", s, "no software_snippetFromFile")])
 
@@ -955,7 +1007,7 @@ class DanglingMember(Case):
                 o = convert(f"dangling-{name}", graph(*base_nodes(), doc, *([sbom_node] if in_sbom else [])))
                 self.assertEqual(o.code, 0, o.stderr)
                 self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
-                self.assertEqual(o.losses(), [("unsupported-property", sbom if in_sbom else doc_iri, detail)])
+                self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", sbom if in_sbom else doc_iri, detail)])
 
 
 class ExternalDocumentIds(Case):
@@ -988,7 +1040,7 @@ class ExternalDocumentIds(Case):
                          sorted([(id_a, self.A[:-1]), (id_b, self.B[:-1])]))
         self.assertEqual(sorted(r["relatedSpdxElement"] for r in d["relationships"]),
                          sorted([id_a + ":SPDXRef-ea", id_b + ":SPDXRef-eb"]))
-        self.assertEqual(o.losses(), losses)
+        self.assertEqual(o.losses_other_than_iris(), losses)
         made = [s["value"] for s in o.report()["synthesized"]
                 if s["location"] == {"kind": "document", "field": "externalDocumentRefs"}]
         self.assertEqual(made, [id_b])
@@ -1026,7 +1078,17 @@ class ExternalElementIds(Case):
         made = "SPDXRef-" + hash16(odd, "1")
         self.assertEqual(sorted(r["relatedSpdxElement"] for r in o.doc()["relationships"]),
                          sorted(["DocumentRef-x:" + made, "DocumentRef-x:" + holder[len(a):]]))
-        self.assertEqual(o.losses(), [("element-id", NS + "SPDXRef-r0", made)])
+        self.assertEqual(o.losses_other_than_iris(), [
+            ("generated-identifier", NS + "SPDXRef-r0", made),
+            ("unsupported-property", NS + "SPDXRef-DOCUMENT", "import/externalSpdxId " + odd)])
+
+    def test_an_external_identifier_that_no_field_uses_is_a_loss(self):
+        doc = document(NS, NS + "SPDXRef-p1")
+        used, unused = "https://a.example/docA#SPDXRef-used", "https://a.example/docA#SPDXRef-unused"
+        doc["import"] = [{"type": "ExternalMap", "externalSpdxId": i} for i in (used, unused)]
+        r = element("Relationship", NS + "SPDXRef-r", **{"from": NS + "SPDXRef-p1"}, relationshipType="dependsOn", to=[used])
+        o = convert("ext-unused-id", graph(*base_nodes(), doc, r))
+        self.assertEqual([l[2] for l in o.losses_other_than_iris() if l[0] == "unsupported-property"], ["import/externalSpdxId " + unused])
 
 
 class ReaderLabels(Case):
@@ -1073,7 +1135,7 @@ class TextValue(LabelFree):
         for field in ("comment", "summary", "description", "versionInfo"):
             self.assertNotIn(field, p)
         self.assertEqual(p["copyrightText"], "mkCopy")
-        at_p1 = sorted((k, d) for k, at, d in o.losses() if at == NS + "SPDXRef-p1")
+        at_p1 = sorted((k, d) for k, at, d in o.losses_other_than_iris() if at == NS + "SPDXRef-p1")
         markers = {
             ("unsupported-element", "comment/ExternalRef"): "ExternalRef",
             ("unsupported-element", "description/fr"): "mkLang",
@@ -1118,7 +1180,7 @@ class TextValue(LabelFree):
         self.assertEqual(d["creationInfo"]["created"], "2026-01-01T00:00:00Z")
         self.assertNotIn("externalDocumentRefs", d)
         self.assertNotIn("comment", d["relationships"][0])
-        found = {(pattern, node, detail.split(" ")[0]) for pattern, node, detail in o.losses()}
+        found = {(pattern, node, detail.split(" ")[0]) for pattern, node, detail in o.losses_other_than_iris()}
         doc_iri, p1_iri = NS + "SPDXRef-DOCUMENT", NS + "SPDXRef-p1"
         for pattern, node, words in [
             ("unsupported-property", p1_iri, {"software_downloadLocation"}),
@@ -1153,7 +1215,7 @@ class PartlyWrittenRoot(Case):
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual([(x["spdxElementId"], x["relationshipType"], x["relatedSpdxElement"])
                           for x in o.doc()["relationships"]], [("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-q")])
-        self.assertEqual(sorted(o.losses()), [("unsupported-element", r, "to https://nowhere.example/x"),
+        self.assertEqual(sorted(o.losses_other_than_iris()), [("unsupported-element", r, "to https://nowhere.example/x"),
                                               ("unsupported-property", doc_iri, "rootElement " + r)])
 
 
@@ -1173,16 +1235,16 @@ class BlankRoot(LabelFree):
 
     def test_creator(self):
         o = self.converted("blank-root-creator", "_:jane")
-        self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-DOCUMENT", "rootElement Person")])
+        self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", NS + "SPDXRef-DOCUMENT", "rootElement Person")])
 
     def test_creation_information(self):
         o = self.converted("blank-root-creation", "_:ci")
-        self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-DOCUMENT",
+        self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", NS + "SPDXRef-DOCUMENT",
                                        "rootElement 2026-01-01T00:00:00Z Person " + NS + "SPDXRef-acme")])
 
     def test_blank_node_that_no_rule_reads(self):
         o = self.converted("blank-root-unread", "_:bp", dict(BlankElement.BLANK))
-        self.assertEqual(o.losses(), [("unsupported-element", NS + "SPDXRef-DOCUMENT", "rootElement/software_Package")])
+        self.assertEqual(o.losses_other_than_iris(), [("unsupported-element", NS + "SPDXRef-DOCUMENT", "rootElement/software_Package")])
 
 
 class ElementOfOtherDocument(Case):
@@ -1201,7 +1263,7 @@ class ElementOfOtherDocument(Case):
         o = convert("element-other-document", graph(*base_nodes(), doc))
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual(o.doc()["externalDocumentRefs"][0]["externalDocumentId"], "DocumentRef-x")
-        self.assertEqual(o.losses(), [("unsupported-property", doc_iri, "element " + member)])
+        self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", doc_iri, "element " + member)])
 
 
 class LicenseRefOperand(Case):
@@ -1230,7 +1292,7 @@ class LicenseRefOperand(Case):
                          {"SPDXRef-p": custom_id, "SPDXRef-q": operand})
         self.assertEqual({x["licenseId"]: x["extractedText"] for x in d["hasExtractedLicensingInfos"]},
                          {custom_id: "mkCustomText", operand: "NOASSERTION"})
-        self.assertEqual(o.losses(), [("element-id", self.CUSTOM, custom_id)])
+        self.assertEqual(o.losses_other_than_iris(), [("generated-identifier", self.CUSTOM, custom_id)])
         self.assertEqual(sorted((s["location"]["field"], s["value"]) for s in o.report()["synthesized"]
                                 if s["location"].get("kind") == "license"),
                          [("extractedText", "NOASSERTION"), ("licenseId", operand)])
@@ -1268,7 +1330,7 @@ class DocumentRefOperand(Case):
         d = o.doc()
         self.assertEqual([r["externalDocumentId"] for r in d["externalDocumentRefs"]], [made])
         self.assertNotIn("licenseDeclared", d["packages"][0])
-        self.assertEqual(sorted(o.losses()), [("unsupported-element", NS + "SPDXRef-le", "simplelicensing_LicenseExpression"),
+        self.assertEqual(sorted(o.losses_other_than_iris()), [("unsupported-element", NS + "SPDXRef-le", "simplelicensing_LicenseExpression"),
                                               ("unsupported-property", NS + "SPDXRef-r2", "to " + NS + "SPDXRef-le")])
         self.assertEqual([s["value"] for s in o.report()["synthesized"]
                           if s["location"] == {"kind": "document", "field": "externalDocumentRefs"}], [made])
@@ -1300,7 +1362,7 @@ class ExternalMapValues(Case):
                 self.assertEqual(o.code, 0, o.stderr)
                 self.assertEqual([(r["externalDocumentId"], r["spdxDocument"]) for r in o.doc()["externalDocumentRefs"]],
                                  [("DocumentRef-x", self.A[:-1])])
-                self.assertEqual(o.losses(), [("unsupported-property", doc_iri,
+                self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", doc_iri,
                                                "import/externalSpdxId " + self.B + "SPDXRef-DOCUMENT")])
 
     def test_namespace_map_with_two_values(self):
@@ -1319,7 +1381,7 @@ class ExternalMapValues(Case):
                 self.assertEqual(o.code, 0, o.stderr)
                 self.assertEqual([(r["externalDocumentId"], r["spdxDocument"]) for r in o.doc()["externalDocumentRefs"]],
                                  [("DocumentRef-x", self.A[:-1])])
-                self.assertEqual(o.losses(), [("unsupported-property", doc_iri, detail)])
+                self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", doc_iri, detail)])
 
 
 class ChildOfOtherClass(Case):
@@ -1345,7 +1407,7 @@ class ChildOfOtherClass(Case):
                                  software_sbomType=["build"], rootElement=[p1], element=[p1])]
                 o = convert(f"child-sbom-{name}", graph(*nodes))
                 self.assertEqual(o.code, 0, o.stderr)
-                self.assertEqual(sorted(o.losses()), sorted(want))
+                self.assertEqual(sorted(o.losses_other_than_iris()), sorted(want))
 
     def test_person_that_a_package_names(self):
         bob, p1 = NS + "SPDXRef-bob", NS + "SPDXRef-p1"
@@ -1358,7 +1420,7 @@ class ChildOfOtherClass(Case):
                 p = dict(base_nodes()[2], **fields)
                 o = convert(f"child-person-{name}", graph(*base_nodes()[:2], p, person, document(NS, p1)))
                 self.assertEqual(o.code, 0, o.stderr)
-                self.assertEqual(sorted(o.losses()), sorted(want + [("unsupported-element", bob, "Person")]))
+                self.assertEqual(sorted(o.losses_other_than_iris()), sorted(want + [("unsupported-element", bob, "Person")]))
 
 
 class MapWithNoNamespace(Case):
@@ -1382,7 +1444,7 @@ class MapWithNoNamespace(Case):
             with self.subTest(order=name):
                 o = self.converted(f"map-no-namespace-{name}", ids)
                 self.assertNotIn("externalDocumentRefs", o.doc())
-                self.assertEqual(sorted(o.losses()), [
+                self.assertEqual(sorted(o.losses_other_than_iris()), [
                     ("unsupported-element", doc_iri, "import/verifiedUsing/Hash"),
                     ("unsupported-property", doc_iri, "import " + first),
                     ("unsupported-property", doc_iri, "import/externalSpdxId " + self.B)])
@@ -1390,7 +1452,7 @@ class MapWithNoNamespace(Case):
     def test_control_map_with_a_namespace(self):
         o = self.converted("map-no-namespace-control", ["https://a.example/docA#SPDXRef-DOCUMENT", self.B])
         self.assertEqual([r["spdxDocument"] for r in o.doc()["externalDocumentRefs"]], ["https://a.example/docA"])
-        self.assertEqual(o.losses(), [("unsupported-property", NS + "SPDXRef-DOCUMENT",
+        self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", NS + "SPDXRef-DOCUMENT",
                                        "import/externalSpdxId " + self.B)])
 
 
@@ -1429,7 +1491,7 @@ class UnwrittenSnippetRange(Case):
                 with self.subTest(value=name, snippet=case):
                     o = self.converted(f"unwritten-range-{name}-{case}", ranges, file)
                     self.assertNotIn("snippets", o.doc())
-                    self.assertEqual(sorted(o.losses()), sorted([("unsupported-property", self.S, d) for d in details] +
+                    self.assertEqual(sorted(o.losses_other_than_iris()), sorted([("unsupported-property", self.S, d) for d in details] +
                                                                 [("unsupported-element", self.S, d) for d in unwritten]))
 
     def test_control_written_snippet(self):
@@ -1437,7 +1499,7 @@ class UnwrittenSnippetRange(Case):
             with self.subTest(value=name):
                 o = self.converted(f"written-range-{name}", [self.COMPLETE, value])
                 self.assertEqual(len(o.doc()["snippets"]), 1)
-                self.assertEqual(sorted(l for l in o.losses() if l[0] == "unsupported-property"),
+                self.assertEqual(sorted(l for l in o.losses_other_than_iris() if l[0] == "unsupported-property"),
                                  sorted(("unsupported-property", self.S, d) for d in details))
 
 

@@ -10,14 +10,14 @@ inductive Action where
   | dropped
   | rewritten
   | merged
-  | defaulted
+  | synthesized
   deriving DecidableEq
 
 def Action.name : Action → String
   | .dropped => "dropped"
   | .rewritten => "rewritten"
   | .merged => "merged"
-  | .defaulted => "defaulted"
+  | .synthesized => "synthesized"
 
 structure Entry where
   kind : String
@@ -38,18 +38,19 @@ def order (es : List Entry) : List Entry :=
 
 def nodeId (n : Json) : Option Json := (n.getObjVal? "spdxId").toOption <|> (n.getObjVal? "@id").toOption
 
+/-- `element` keeps the members of the fragment, because the graph lists every element of the document. -/
 def asWritten (graph : Array Json) (fragment : Json) : Json :=
   match fragment with
   | .arr ns => .arr (ns.map fun n =>
     match nodeId n, n.getObj? with
     | some id, .ok kvs =>
       match graph.find? (nodeId · == some id) with
-      | some w => Json.mkObj (kvs.toList.map fun (k, v) => (k, (w.getObjVal? k).toOption.getD v))
+      | some w => Json.mkObj (kvs.toList.map fun (k, v) => (k, if k == "element" then v else (w.getObjVal? k).toOption.getD v))
       | none => n
     | _, _ => n)
   | j => j
 
-def counted (es : List Entry) : List Entry := es.filter (·.action != .defaulted)
+def counted (es : List Entry) : List Entry := es.filter (·.action != .synthesized)
 
 def byKind (es : List Entry) : List (String × Nat) :=
   let kinds := ((es.map (·.kind)).eraseDups.toArray.qsort (· < ·)).toList
@@ -63,6 +64,8 @@ def Entry.toJson (e : Entry) : Json :=
     (e.originalJson.map fun o => [("original", jsonOfText o)]).getD [] ++
     (e.convertedJson.map fun o => [("converted", jsonOfText o)]).getD [] ++
     [("restorable", Json.bool e.restorable), ("detail", Json.str e.detail)])
+
+def formatVersion : Nat := 2
 
 def toolVersion : String := "0.0.1"
 
@@ -97,7 +100,7 @@ def keyOrder : List String :=
 def render (h : Header) (es : List Entry) : String :=
   let es := order es
   Spdx3.JsonLd.render keyOrder (Json.mkObj [
-    ("version", (1 : Nat)), ("tool", "bomsmith"), ("toolVersion", toolVersion),
+    ("version", (formatVersion : Nat)), ("tool", "bomsmith"), ("toolVersion", toolVersion),
     ("from", h.source.toJson), ("to", h.target.toJson),
     ("input", docJson h.inputId h.inputBytes), ("output", docJson h.outputId h.outputBytes),
     ("summary", Json.mkObj [("total", (counted es).length),

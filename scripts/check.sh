@@ -11,7 +11,7 @@ if [ -f Cargo.toml ]; then
   cargo fmt --all -- --check
   cargo clippy --workspace --all-targets -- -D warnings
   cargo test --workspace
-  scripts/check_back.sh
+  scripts/check_to_spdx2.sh
   cargo run -q -p xtask -- gen-lean
   git diff --exit-code formal/Bomsmith/Generated
   python3 -I scripts/gen_json_lemmas.py > formal/Bomsmith/Proofs/Spdx2Json.lean

@@ -21,12 +21,12 @@ def Options.parse : List String → Option Options
   | [] => some {}
   | "--tv" :: f :: rest => (Options.parse rest).map ({ · with tv := some f })
   | "--verify" :: rest => (Options.parse rest).map ({ · with verify := true })
-  | "--loss-report" :: f :: rest => (Options.parse rest).map fun o => { o with loss.path := some f }
+  | "--loss-list" :: f :: rest => (Options.parse rest).map fun o => { o with loss.path := some f }
   | "--fail-on-loss" :: rest => (Options.parse rest).map fun o => { o with loss.failOnLoss := true }
   | _ => none
 
 def usage : String :=
-  "usage: oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv FILE] [--verify] [--loss-report FILE] [--fail-on-loss]"
+  "usage: oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]"
 
 def differingFields (a b : Doc) : List String :=
   let fa := a.fields
@@ -108,9 +108,9 @@ def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt3
       for p in problems do IO.eprintln s!"{outPath}: {p}"
       return if valid2 && problems.isEmpty && tvWritten then lossCode else 1
 
-/-- `oracle rules-back`: the tables of the rules, as TSV. -/
-def rulesBack : IO UInt32 := do
-  for l in rulesBackLines do IO.println l
+/-- `oracle rules-to-spdx2`: the tables of the rules, as TSV. -/
+def rulesToSpdx2 : IO UInt32 := do
+  for l in rulesToSpdx2Lines do IO.println l
   return 0
 
 end Bomsmith.Spdx3To2.Cli

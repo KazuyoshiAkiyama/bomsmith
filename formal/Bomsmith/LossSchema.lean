@@ -4,7 +4,7 @@ import Bomsmith.Spdx3To2.Report
 
 /-!
 The JSON Schema (draft 2020-12, https://json-schema.org/draft/2020-12/schema) of the loss
-list file, which `oracle loss-schema` prints and `schema/loss-report.schema.json` holds.
+list file, which `oracle loss-list-schema` prints and `schema/loss-list.schema.json` holds.
 -/
 
 namespace Bomsmith.LossSchema
@@ -21,15 +21,15 @@ structure KindRow where
   actions : List Action
   meaning : String
 
-def forwardRows : List KindRow :=
+def toSpdx3Rows : List KindRow :=
   Spdx2To3.LossKind.all.map fun k =>
     { name := k.name, meaning := k.meaning,
       actions := if Spdx2To3.mergedKinds.contains k then [.merged] else [.dropped, .rewritten] }
 
-def backRows : List KindRow :=
+def toSpdx2Rows : List KindRow :=
   Spdx3To2.LossKind.all.map fun k =>
     { name := k.name, meaning := k.meaning,
-      actions := if k == .elementId then [.rewritten] else [.dropped] }
+      actions := if k == .generatedIdentifier then [.rewritten] else [.dropped] }
 
 def mergeByName (all : List KindRow) : List KindRow :=
   (all.map (·.name)).eraseDups.map fun n =>
@@ -38,8 +38,8 @@ def mergeByName (all : List KindRow) : List KindRow :=
       meaning := " ".intercalate (rs.map (·.meaning)) }
 
 def rows : List KindRow :=
-  mergeByName (forwardRows ++ backRows ++
-    [{ name := Spdx3To2.synthesizedKind, actions := [.defaulted], meaning := Spdx3To2.synthesizedMeaning }])
+  mergeByName (toSpdx3Rows ++ toSpdx2Rows ++
+    [{ name := Spdx3To2.synthesizedKind, actions := [.synthesized], meaning := Spdx3To2.synthesizedMeaning }])
 
 def kindRule (r : KindRow) : Json :=
   obj [("if", obj [("properties", obj [("kind", obj [("const", str r.name)])])]),
@@ -71,7 +71,7 @@ def entry : Json :=
        ("required", strs ["kind", "action", "location", "restorable", "detail"]),
        ("properties", obj [
          ("kind", obj [("enum", strs (rows.map (·.name)))]),
-         ("action", obj [("enum", strs (([.dropped, .rewritten, .merged, .defaulted] : List Action).map (·.name)))]),
+         ("action", obj [("enum", strs (([.dropped, .rewritten, .merged, .synthesized] : List Action).map (·.name)))]),
          ("location", obj [("type", str "object"), ("additionalProperties", false),
            ("required", strs ["elementId", "field"]),
            ("properties", obj [("elementId", obj [("type", str "string")]),
@@ -82,16 +82,16 @@ def entry : Json :=
          ("detail", obj [("type", str "string")])]),
        ("allOf", Json.arr ((rows.map kindRule ++
          [actionRule .dropped (some false), actionRule .rewritten (some true),
-          actionRule .defaulted (some true), actionRule .merged none]).toArray))]
+          actionRule .synthesized (some true), actionRule .merged none]).toArray))]
 
 def schema : Json :=
   obj [("$schema", str "https://json-schema.org/draft/2020-12/schema"),
-       ("title", str "bomsmith loss list file, version 1"),
+       ("title", str s!"bomsmith loss list file, version {formatVersion}"),
        ("description", str "A new kind is a compatible change. A change of the meaning of a kind or of a member raises version."),
        ("type", str "object"), ("additionalProperties", false),
        ("required", strs ["version", "tool", "toolVersion", "from", "to", "input", "output", "summary", "losses"]),
        ("properties", obj [
-         ("version", obj [("const", (1 : Nat))]),
+         ("version", obj [("const", (formatVersion : Nat))]),
          ("tool", obj [("const", str "bomsmith")]),
          ("toolVersion", obj [("type", str "string")]),
          ("from", format), ("to", format), ("input", document), ("output", document),

@@ -1,7 +1,7 @@
 # P1 E3: verification contract for the SPDX 2.3 to SPDX 3.0.1 conversion
 
 - Status: written on 2026-12-11, before any conversion code. The baseline is commit `aa2fb3b`.
-- Scope: work item E3 of `docs/p1/stage1.md`. The conversion reads SPDX 2.3 JSON or tag-value with the E1 readers, and writes SPDX 3.0.1 JSON-LD and a loss report.
+- Scope: work item E3 of `docs/p1/stage1.md`. The conversion reads SPDX 2.3 JSON or tag-value with the E1 readers, and writes SPDX 3.0.1 JSON-LD and a report.
 - Mapping source: `docs/mapping/spdx2-spdx3.md` sections 1 to 7.
 - Approved statements: T1 `toSpdx3_sound` and T2 `toSpdx3_complete` in `formal/Drafts/Stage1.lean` (approved 2026-12-05).
 
@@ -25,7 +25,7 @@ A check that did not run is not a pass. A check whose input count differs from t
 | C6 | Every sample converts. | `oracle convert` on each input | 14 conversions exit 0: the 7 SPDX 2.3 JSON samples below, and the same 7 documents as tag-value written by the E1 writer. |
 | C7 | The output is valid SPDX 3.0.1. | `cargo run -p xtask -- validate-spdx3` on each output | 0 violations of the SHACL property shapes in `spec-sources/spdx-model.ttl`. One waiver exists (section 4). The check prints the count of waived results. |
 | C8 | The JSON-LD writer writes the graph that the conversion produced. | `oracle convert --verify` | For each of the 14 outputs, the triples that `Spdx3.JsonLd.read` reads from the written text equal the triples of `toSpdx3`, after blank nodes are renamed by content. |
-| C9 | The loss report declares every loss the mapping names. | `scripts/check_convert.sh` | For `tests/convert/lossy.spdx.json`, the set of (pattern, location) pairs in the report equals `tests/convert/lossy.losses.tsv`. That file is written by hand from the mapping document. |
+| C9 | The report declares every loss the mapping names. | `scripts/check_convert.sh` | For `tests/convert/lossy.spdx.json`, the set of (pattern, location) pairs in the report equals `tests/convert/lossy.losses.tsv`. That file is written by hand from the mapping document. |
 | C10 | No field is dropped without a declaration. | `scripts/check_convert.sh` | `tests/convert/full.spdx.json` gives every field of the SPDX 2.3 model a distinct marker value. Each marker appears in the JSON-LD output, or the report holds a loss at the location of that field. |
 | C11 | No rule forgets a field. | `oracle convert-fuzz 20000 1` | On 20,000 random documents, the report holds no loss with the pattern `spdx2-to-spdx3/unmapped-field`. |
 | C12 | The conversion is deterministic, and both input forms agree. | `scripts/check_convert.sh` | Two runs give the same bytes. For each sample, the JSON input and the tag-value input give the same triples. |

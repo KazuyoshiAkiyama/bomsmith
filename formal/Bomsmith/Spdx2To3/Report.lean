@@ -157,6 +157,34 @@ def Report.toJson (r : Report) : Json :=
       Json.mkObj [("node", s.node), ("type", Json.arr (s.types.map Json.str).toArray),
                   ("from", Json.arr (s.origins.map ReportLoc.toJson).toArray)]).toArray)]
 
+def elementIri? (c : Ctx) : Loc → Option String
+  | .relationship r => (c.relNode? r).map (·.iri)
+  | loc => some (locSite c loc).iri
+
+structure ElementPointer where
+  elementId : String
+  pointer : String
+
+def elementPointer (d : Doc) (c : Ctx) (pointer : String) : Option ElementPointer := do
+  let "" :: list :: index :: rest := pointer.splitOn "/" | none
+  let i ← index.toNat?
+  let locs : List Loc := match list with
+    | "packages" => d.packages.map (.package ·.spdxId "")
+    | "files" => d.files.map (.file ·.spdxId "")
+    | "snippets" => d.snippets.map (.snippet ·.spdxId "")
+    | "hasExtractedLicensingInfos" => d.hasExtractedLicensingInfos.map (.license ·.licenseId "")
+    | "relationships" => d.relationships.map .relationship
+    | _ => []
+  let loc ← locs[i]?
+  return { elementId := ← elementIri? c loc, pointer := "/" ++ "/".intercalate rest }
+
+/-- How many parts of the input have each IRI in the output. -/
+def iriCounts (d : Doc) (c : Ctx) : Std.HashMap String Nat :=
+  let locs : List Loc := d.packages.map (.package ·.spdxId "") ++ d.files.map (.file ·.spdxId "") ++
+    d.snippets.map (.snippet ·.spdxId "") ++ d.hasExtractedLicensingInfos.map (.license ·.licenseId "") ++
+    d.relationships.map .relationship
+  (c.docIri :: locs.filterMap (elementIri? c)).foldl (init := {}) fun m i => m.alter i fun n => some (n.getD 0 + 1)
+
 def mergedKinds : List LossKind := [.relationshipSource, .licenseInfoJoined]
 
 def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple → String)
@@ -164,6 +192,7 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
     List LossFile.Entry :=
   let c := Ctx.ofDoc d
   let results : List (Item × List Triple) := (items d).map fun i => (i, (ruleWith c i).triples)
+  let counts := if r.losses.any (·.loc matches .inputPath _) then iriCounts d c else {}
   r.losses.map fun l =>
     let k := LossKind.all.find? (·.pattern == l.pattern)
     let base : LossFile.Entry :=
@@ -185,8 +214,11 @@ def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple →
       { base with action := action, elementId := elementId, field := field, convertedJson := converted,
                   restorable := action == .dropped || converted.isSome, originalJson := some original }
     | .inputPath path =>
-      { base with field := path, originalJson := some l.detail,
-                  restorable := !(path.splitOn "/").any (·.isNat) }
+      let inList (p : String) := (p.splitOn "/").dropLast.any (·.isNat)
+      match elementPointer d c path with
+      | some e => { base with elementId := e.elementId, field := e.pointer, originalJson := some l.detail,
+                              restorable := counts.get? e.elementId == some 1 && !inList e.pointer }
+      | none => { base with field := path, originalJson := some l.detail, restorable := !inList path }
     | .inputLine n =>
       { base with field := s!"line {n}", originalJson := some (Lean.Json.str ((inputLine n).getD l.detail)).compress }
     | .input | .structural => base

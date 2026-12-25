@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Check (or with --write, regenerate) the generated blocks of docs/conversion-rules.md.
 
-The blocks are rendered from the output of `oracle rules`, `oracle tables`, and `oracle rules-back`.
+The blocks are rendered from the output of `oracle rules`, `oracle tables`, and `oracle rules-to-spdx2`.
 Row formats: docs/p1/e3-contract.md C13 and the rules specification, section 8, and R15 of
-docs/p1/e4-contract.md for `oracle rules-back`.
+docs/p1/e4-contract.md for `oracle rules-to-spdx2`.
 """
 
 import argparse
@@ -33,7 +33,7 @@ class Rules(NamedTuple):
     patterns: list
 
 
-class RulesBack(NamedTuple):
+class RulesToSpdx2(NamedTuple):
     props: dict
     rels: list
     patterns: list
@@ -108,9 +108,9 @@ def parse_tables(text):
     return tables
 
 
-def parse_rules_back(text):
+def parse_rules_to_spdx2(text):
     props, rels, patterns = {}, [], []
-    for n, row in split_rows(text, "oracle rules-back"):
+    for n, row in split_rows(text, "oracle rules-to-spdx2"):
         kind = row[0]
         if kind == "prop" and len(row) == 5:
             props.setdefault(row[1], []).append(row[2:])
@@ -119,12 +119,12 @@ def parse_rules_back(text):
         elif kind == "pattern" and len(row) == 3:
             patterns.append(row[1:])
         else:
-            sys.exit(f"error: oracle rules-back line {n}: row kind {kind!r} with {len(row)} columns is not known")
-    return RulesBack(props, rels, patterns)
+            sys.exit(f"error: oracle rules-to-spdx2 line {n}: row kind {kind!r} with {len(row)} columns is not known")
+    return RulesToSpdx2(props, rels, patterns)
 
 
-def render_back(rules_back_text):
-    props, rels, patterns = parse_rules_back(rules_back_text)
+def render_to_spdx2(rules_to_spdx2_text):
+    props, rels, patterns = parse_rules_to_spdx2(rules_to_spdx2_text)
     out = {}
     for node, rows in props.items():
         body = []
@@ -140,7 +140,7 @@ def render_back(rules_back_text):
     return out
 
 
-def render_all(rules_text, tables_text, rules_back_text):
+def render_all(rules_text, tables_text, rules_to_spdx2_text):
     fields, noinfo, patterns = parse_rules(rules_text)
     tables = parse_tables(tables_text)
     out = {}
@@ -161,7 +161,7 @@ def render_all(rules_text, tables_text, rules_back_text):
         out[f"table {kind}"] = table(
             TABLES[kind].header, [[cell(c, True) for c in r] for r in rows]
         )
-    out.update(render_back(rules_back_text))
+    out.update(render_to_spdx2(rules_to_spdx2_text))
     return out
 
 
@@ -170,14 +170,14 @@ def main():
     ap.add_argument("--write", action="store_true", help="rewrite the generated blocks")
     ap.add_argument("--rules", help="saved output of `oracle rules`")
     ap.add_argument("--tables", help="saved output of `oracle tables`")
-    ap.add_argument("--rules-back", help="saved output of `oracle rules-back`")
+    ap.add_argument("--rules-to-spdx2", help="saved output of `oracle rules-to-spdx2`")
     ap.add_argument("--doc", default=str(DOC), help="the document to check")
     args = ap.parse_args()
 
     rules_text = Path(args.rules).read_text() if args.rules else oracle(["rules"])
     tables_text = Path(args.tables).read_text() if args.tables else oracle(["tables"])
-    rules_back_text = Path(args.rules_back).read_text() if args.rules_back else oracle(["rules-back"])
-    expected = render_all(rules_text, tables_text, rules_back_text)
+    rules_to_spdx2_text = Path(args.rules_to_spdx2).read_text() if args.rules_to_spdx2 else oracle(["rules-to-spdx2"])
+    expected = render_all(rules_text, tables_text, rules_to_spdx2_text)
 
     doc_path = Path(args.doc)
     text = doc_path.read_text()
@@ -218,7 +218,7 @@ def main():
         print("\n\n".join(failures))
         print(f"FAIL: {len(failures)} problem(s); {len(seen)} blocks in the document, {len(expected)} expected")
         return 1
-    print(f"ok: {len(seen)} blocks equal the output of oracle rules, oracle tables, and oracle rules-back")
+    print(f"ok: {len(seen)} blocks equal the output of oracle rules, oracle tables, and oracle rules-to-spdx2")
     return 0
 
 

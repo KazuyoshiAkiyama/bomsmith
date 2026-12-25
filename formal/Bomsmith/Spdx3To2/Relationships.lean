@@ -216,7 +216,7 @@ def readRelationship (c : Ctx) (n : Node) : M Plan := do
   let plan := c.plan (RelParts.of n)
   for (k, d) in plan.losses do
     if k == .unsupportedElement && plan.written.isEmpty then addNodeLoss n.subject d else addLoss k n.subject d
-  for i in plan.generatedIds do addLoss .elementId n.subject i
+  for i in plan.generatedIds do addLoss .generatedIdentifier n.subject i
   let plan ← readNode relRules c (Site.of n) n plan (unruled := if plan.written.isEmpty then .readElsewhere else .lost)
   if plan.written.isEmpty then visitWithParts c n.subject
   return plan

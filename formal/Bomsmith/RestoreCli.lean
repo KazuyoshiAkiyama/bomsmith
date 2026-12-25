@@ -18,7 +18,7 @@ structure LossList where
 def readEntry (j : Json) : Except String LossFile.Entry := do
   let location ← j.getObjVal? "location"
   let name ← j.getObjValAs? String "action"
-  let some action := [LossFile.Action.dropped, .rewritten, .merged, .defaulted].find? (·.name == name)
+  let some action := [LossFile.Action.dropped, .rewritten, .merged, .synthesized].find? (·.name == name)
     | throw s!"unknown action {name}"
   let text (k : String) := ((j.getObjVal? k).toOption).map Json.compress
   return { kind := ← j.getObjValAs? String "kind", action,
@@ -30,7 +30,7 @@ def readEntry (j : Json) : Except String LossFile.Entry := do
 def readLossList (text : String) : Except String LossList := do
   let j ← Json.parse text
   let version ← j.getObjValAs? Nat "version"
-  unless version == 1 do throw s!"the version {version} of the loss list file is not known"
+  unless version == LossFile.formatVersion do throw s!"the version {version} of the loss list file is not known"
   let formatOf (k : String) := do (← j.getObjVal? k).getObjValAs? String "version"
   return { source := ← formatOf "from", target := ← formatOf "to",
            inputId := ← (← j.getObjVal? "input").getObjValAs? String "documentId",
@@ -125,8 +125,8 @@ def fuzz (ctxPath : String) (n seed : Nat) : IO UInt32 := do
     | .ok e =>
       missing := missing + (d.packages.length + d.files.length + d.snippets.length) -
         (e.packages.length + e.files.length + e.snippets.length)
-      let us := (Spdx3To2.Roundtrip.compare .r8 d e left { r with doc := e, synthesized := x.synthesized }).filter
-        (·.side != .backLoss)
+      let us := (Spdx3To2.Roundtrip.compare .allowedLosses d e left { r with doc := e, synthesized := x.synthesized }).filter
+        (·.side != .lossToSpdx2)
       unless us.isEmpty do
         differences := differences + us.length
         if differences ≤ 20 then
@@ -162,7 +162,7 @@ def lossTexts (r : Spdx3To2.Result) : List String :=
 def matchesLoss (e : LossFile.Entry) (l : Spdx2.Loss) : Bool :=
   "spdx3-to-spdx2/" ++ e.kind == l.pattern && e.detail.endsWith s!"Detail: {l.detail}."
 
-def fuzzBack (ctxPath : String) (n seed : Nat) : IO UInt32 := do
+def fuzzSpdx3 (ctxPath : String) (n seed : Nat) : IO UInt32 := do
   let ctx ← IO.ofExcept (Json.parse (← IO.FS.readFile ctxPath) >>= Spdx3.JsonLd.loadContext)
   IO.setRandSeed seed
   let mut differences := 0

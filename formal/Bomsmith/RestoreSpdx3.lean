@@ -37,7 +37,7 @@ def originalIris (outputMatches : Bool) (inputId : String) (d : Doc) (es : List 
   let document := if outputMatches && inputId != "" then [(c.docIri, inputId)] else []
   let taken : Std.HashSet String := Std.HashSet.ofList ((toSpdx3 d).graph.map (·.subject.key))
   let step (acc : Std.HashSet String × Std.HashMap String String) (e : LossFile.Entry) :=
-    match e.kind == Spdx3To2.LossKind.elementId.name, ids.contains e.elementId, e.originalJson.map Json.parse with
+    match e.kind == Spdx3To2.LossKind.generatedIdentifier.name, ids.contains e.elementId, e.originalJson.map Json.parse with
     | true, true, some (.ok (.str iri)) =>
       if iri.isEmpty || acc.1.contains iri then acc else (acc.1.insert iri, acc.2.insert (c.iri e.elementId) iri)
     | _, _, _ => acc
@@ -56,7 +56,8 @@ def Spdx3Env.of (context : Spdx3.JsonLd.Context) (outputMatches : Bool) (inputId
   let elements := (Spdx3To2.Roundtrip.elementIris d).filterMap fun (_, l) =>
     (Spdx3To2.Roundtrip.elementId? l).map (·, l)
   let whole := es.filterMap fun e =>
-    if e.restorable && e.field.isEmpty && e.kind != Spdx3To2.LossKind.elementId.name then some e.elementId else none
+    if e.restorable && e.field.isEmpty &&
+      ![Spdx3To2.LossKind.generatedIdentifier, .nodeIri].any (·.name == e.kind) then some e.elementId else none
   let graph := (toSpdx3 d).graph.map (withIris iris)
   { context, outputMatches, document := d, names := c, written := Parts.of d.write, iris,
     documentIri := iris.getD c.docIri c.docIri,
@@ -102,24 +103,33 @@ def withLabelsSharedByEntries (graph : List Triple) : List Triple :=
 def readNodes (env : Spdx3Env) (nodes : Json) : Except String (List Triple) := do
   return withLabelsSharedByEntries (← Spdx3.JsonLd.read env.context (Json.mkObj [("@graph", nodes)])).toList
 
-def severalValues : List String := ["externalDocumentRefs", "checksums"]
+def whyNotRestorable (e : LossFile.Entry) : String :=
+  if e.kind == Spdx3To2.synthesizedKind then
+    if e.field == "documentNamespace" then "The loss list file does not hold the namespace of the input."
+    else "The field can hold values of the input too, and the entry does not say which value the conversion synthesized."
+  else if e.originalJson.isNone then "The entry has no original value."
+  else if e.kind == Spdx3To2.LossKind.nodeIri.name then "SPDX 2.3 keeps no identifier for the node."
+  else if e.kind == Spdx3To2.LossKind.generatedIdentifier.name then "The entry is about an end of a relationship."
+  else if e.field == shortTerm P.element then
+    "The list names elements of the input, and SPDX 2.3 does not keep the identifier of each."
+  else if e.field.isEmpty then "The entry of another blank node holds this one."
+  else "SPDX 2.3 keeps no identifier for the node, so the restored document does not hold it."
 
 def plan (env : Spdx3Env) (changes : List Change) (e : LossFile.Entry) : Except String (List Change) := do
-  unless e.restorable do throw "The loss list file says that the value cannot be put back."
+  unless e.restorable do throw (whyNotRestorable e)
   let some text := e.originalJson | throw "The entry has no original value."
   let original ← Json.parse text
-  if e.kind == Spdx3To2.LossKind.elementId.name then
+  if e.kind == Spdx3To2.LossKind.generatedIdentifier.name then
     unless env.locations.contains e.elementId do throw "The output does not hold the element."
     let .str iri := original | throw "The entry has no original value."
     unless env.iris.get? (env.names.iri e.elementId) == some iri do
       throw "The original identifier is empty, or another element has it."
     return changes
+  if e.kind == Spdx3To2.LossKind.nodeIri.name then
+    unless original == .str env.documentIri do throw "The output is another document."
+    return changes
   if e.kind == Spdx3To2.synthesizedKind then
     let some l := env.locations.get? e.elementId | throw "The output does not hold the element."
-    if severalValues.contains e.field then
-      throw "The field can hold values of the input too, and the entry does not say which value the conversion synthesized."
-    if e.field == "documentNamespace" then
-      throw "The loss list file does not hold the namespace of the input."
     let now := ((env.written.holder l).bind (getAt (e.field.splitOn "/"))).map (toLean · |>.compress)
     unless now == e.convertedJson do
       throw "The output does not hold the converted value, so it was changed after the conversion."
@@ -128,8 +138,6 @@ def plan (env : Spdx3Env) (changes : List Change) (e : LossFile.Entry) : Except 
   let known := env.locations.contains e.elementId
   unless env.outputMatches || known do
     throw "The output was changed, and it does not name the node of the entry."
-  if e.field == shortTerm P.element then
-    throw "The list names elements of the input, and SPDX 2.3 does not keep the identifier of each."
   let added ← readNodes env original
   unless e.field.isEmpty || env.nodes.contains node do
     throw "SPDX 2.3 keeps no identifier for the node, so the restored document does not hold it."

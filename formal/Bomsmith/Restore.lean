@@ -187,6 +187,14 @@ def restoreRelationship (env : Spdx2Env) (e : LossFile.Entry) (original : JV) (p
   return p.modify (.document "relationships")
     (setField "relationships" (some (.arr (rels.filter (!isNode ·) ++ [original]))))
 
+def restoreUnreadOfRelationship (env : Spdx2Env) (e : LossFile.Entry) (path : List String) (original : JV)
+    (p : Parts) : Except String Parts := do
+  let rels := match (fields p.document).get? "relationships" with | some (.arr xs) => xs | _ => []
+  let isNode (x : JV) := env.nodeOfRelationshipText.get? (Spdx3To2.Roundtrip.jvText x) == some e.elementId
+  unless rels.countP isNode == 1 do throw "The conversion to SPDX 2.3 does not write the element."
+  return p.modify (.document "relationships") (setField "relationships" (some (.arr (rels.map fun x =>
+    if isNode x then setAt path (some original) x else x))))
+
 def pointerPath (pointer : String) : List String :=
   ((pointer.splitOn "/").drop 1).map fun k => (k.replace "~1" "/").replace "~0" "~"
 
@@ -198,12 +206,13 @@ def restoreField (env : Spdx2Env) (p : Parts) (e : LossFile.Entry) : Except Stri
     throw "The output does not hold the converted value, so it was changed after the conversion."
   if e.field == "relationships" then return ← restoreRelationship env e original p
   let unread := e.field.startsWith "/"
-  let (loc, path) ← if unread then do
-      unless env.inputNamespace == some e.elementId do throw "The output is another document."
-      pure (Loc.document "", pointerPath e.field)
+  let path := if unread then pointerPath e.field else e.field.splitOn "/"
+  let loc ← if unread && env.inputNamespace == some e.elementId then pure (Loc.document "")
     else match env.elements.get? e.elementId with
-      | some l => pure (l, e.field.splitOn "/")
-      | none => throw "The conversion to SPDX 2.3 does not write the element."
+      | some l => pure l
+      | none =>
+        if unread then return ← restoreUnreadOfRelationship env e path original p
+        throw "The conversion to SPDX 2.3 does not write the element."
   unless ((p.holder loc).bind (getAt path.dropLast)).any fun | .obj _ => true | _ => false do
     throw "The location is in a list, and the loss list file does not say in which element of the output."
   let held := !env.placeholders.contains (e.elementId, e.field) && ((p.holder loc).bind (getAt path)).isSome &&

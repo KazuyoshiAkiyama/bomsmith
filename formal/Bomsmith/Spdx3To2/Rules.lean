@@ -15,7 +15,7 @@ structure Registry where
   kind : String
   rules : List RuleInfo
 
-def backRegistries : List Registry :=
+def toSpdx2Registries : List Registry :=
   [⟨"SpdxDocument", documentRules.map PropRule.info⟩,
    ⟨"software_Sbom (root)", sbomRules.map PropRule.info⟩,
    ⟨"CreationInfo (document)", (ciRules .document).map PropRule.info⟩,
@@ -67,8 +67,8 @@ def relRow (r : String × String × String × Bool) : String :=
 
 def patternRow (k : LossKind) : String := "\t".intercalate ["pattern", k.pattern, k.meaning]
 
-def rulesBackLines : List String :=
-  backRegistries.flatMap (fun g => g.rules.map (propRow g.kind)) ++
+def rulesToSpdx2Lines : List String :=
+  toSpdx2Registries.flatMap (fun g => g.rules.map (propRow g.kind)) ++
   relationshipTable.map relRow ++
   LossKind.all.map patternRow
 

@@ -1,22 +1,22 @@
-# Conversion examples: SPDX 2.3 to SPDX 3.0.1 and back
+# Conversion examples: SPDX 2.3 to SPDX 3.0.1 to SPDX 2.3
 
-Each directory holds one conversion by bomsmith, and the conversion of its output back to SPDX 2.3.
+Each directory holds one conversion by bomsmith, and the conversion of its output to SPDX 2.3.
 
 - `input.spdx.json` is the SPDX 2.3 input.
 - `output.spdx3.json` is the SPDX 3.0.1 JSON-LD output.
-- `report.json` is the loss report. It lists every field that is not in the output, and every node that the conversion made.
-- `back.spdx.json` is the SPDX 2.3 JSON document that the conversion of `output.spdx3.json` back to SPDX 2.3 gives.
-- `back.report.json` is the report of that conversion to SPDX 2.3. It lists every part of `output.spdx3.json` that SPDX 2.3 cannot hold, and every value of `back.spdx.json` that is not in `output.spdx3.json`.
+- `report.json` is the report. It lists every field that is not in the output, and every node that the conversion made.
+- `roundtrip.spdx.json` is the SPDX 2.3 JSON document that the conversion of `output.spdx3.json` to SPDX 2.3 gives.
+- `roundtrip.report.json` is the report of that conversion to SPDX 2.3. It lists every part of `output.spdx3.json` that SPDX 2.3 cannot hold, and every value of `roundtrip.spdx.json` that is not in `output.spdx3.json`.
 
 [The conversion rules](../docs/conversion-rules.md) explain each line of an output and each entry of a report.
 
 ## Where the inputs come from
 
-The bomsmith project wrote every input. No input comes from a third party. The first seven are test inputs of bomsmith 0.1, kept under `tests/regression/`. The last two are test inputs of the conversion. `lossy` is malformed on purpose, so its output is not valid SPDX 3.0.1. bomsmith produced `back.spdx.json` and `back.report.json` from the outputs. The inputs, the outputs, the reports, and the conversions back are under the license of this repository, Apache-2.0.
+The bomsmith project wrote every input. No input comes from a third party. The first seven are test inputs of bomsmith 0.1, kept under `tests/regression/`. The last two are test inputs of the conversion. `lossy` is malformed on purpose, so its output is not valid SPDX 3.0.1. bomsmith produced `roundtrip.spdx.json` and `roundtrip.report.json` from the outputs. The inputs, the outputs, the reports, and the converted SPDX 2.3 documents are under the license of this repository, Apache-2.0.
 
 ## The examples
 
-| Example | Input | Elements in the output | Losses | Loss patterns | Losses back | Loss patterns back | Synthesized back |
+| Example | Input | Elements in the output | Losses | Loss patterns | Losses to SPDX 2.3 | Loss patterns to SPDX 2.3 | Synthesized to SPDX 2.3 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [`yocto-recipe-zlib`](yocto-recipe-zlib/) | `tests/regression/files/tests-data/yocto/recipe-zlib.spdx.json` | 11 | 3 | `no-assertion` 1, `relationship-source` 1, `spelling` 1 | 0 | none | 3 |
 | [`yocto-zlib`](yocto-zlib/) | `tests/regression/files/tests-data/yocto/zlib.spdx.json` | 16 | 4 | `no-assertion` 1, `relationship-source` 2, `spelling` 1 | 0 | none | 2 |

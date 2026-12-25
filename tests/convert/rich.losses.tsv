@@ -21,7 +21,7 @@ spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-data	c
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-file-a	contentType application/mk036-custom
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-file-a	originatedBy https://example.org/spdx/rich#SPDXRef-someone
 spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-dir	no checksum
-spdx3-to-spdx2/element-id	urn:uuid:11111111-2222-3333-4444-555555555555	SPDXRef-e7eefd61439c807d
+spdx3-to-spdx2/generated-identifier	urn:uuid:11111111-2222-3333-4444-555555555555	SPDXRef-e7eefd61439c807d
 spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-snip-norange	no software_byteRange
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-expr-1	simplelicensing_customIdToUri LicenseRef-mk049-unknown https://elsewhere.example/mk050
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-expr-2	simplelicensing_licenseListVersion 3.26.1
@@ -40,3 +40,33 @@ spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-rel-12	
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-rel-13	startTime 2026-03-01T00:00:00Z
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-lic-06	comment mk061-license-rel-comment
 spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-ann-2	subject https://example.org/spdx/rich#SPDXRef-vuln
+spdx3-to-spdx2/node-iri	http://spdx.org/licenses/Apache-2.0	expandedlicensing_ListedLicense
+spdx3-to-spdx2/node-iri	http://spdx.org/licenses/GPL-2.0-only	expandedlicensing_ListedLicense
+spdx3-to-spdx2/node-iri	http://spdx.org/licenses/LLVM-exception	expandedlicensing_ListedLicenseException
+spdx3-to-spdx2/node-iri	http://spdx.org/licenses/MIT	expandedlicensing_ListedLicense
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-acme	Organization
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-alice	Person
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-and	expandedlicensing_ConjunctiveLicenseSet
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-ann-1	Annotation
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-ann-3	Annotation
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-bot	SoftwareAgent
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-expr-1	simplelicensing_LicenseExpression
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-expr-2	simplelicensing_LicenseExpression
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-lic-01	Relationship
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-lic-02	Relationship
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-lic-03	Relationship
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-lic-04	Relationship
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-lic-05	Relationship
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-lic-06	Relationship
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-or	expandedlicensing_DisjunctiveLicenseSet
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-orlater	expandedlicensing_OrLaterOperator
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-rel-02	Relationship
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-rel-03	LifecycleScopedRelationship
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-rel-04	LifecycleScopedRelationship
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-rel-09	Relationship
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-rel-10	Relationship
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-rel-13	Relationship
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-someone	Agent
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-tool	Tool
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-with	expandedlicensing_WithAdditionOperator
+spdx3-to-spdx2/node-iri	https://example.org/spdx/rich#SPDXRef-rel-01	Relationship

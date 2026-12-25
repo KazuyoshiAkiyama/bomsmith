@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Compare the result of `oracle convert spdx3` with the expected files of tests/convert.
 
-  check_back.py losses REPORT.json EXPECTED.tsv
-  check_back.py synthesized REPORT.json EXPECTED.tsv
-  check_back.py document OUTPUT.spdx.json EXPECTED.spdx.json
-  check_back.py markers INPUT.spdx3.json OUTPUT.spdx.json REPORT.json
-  check_back.py relabel INPUT.spdx3.json OUTPUT.spdx3.json
-  check_back.py checksums OUTPUT.spdx.json
-  check_back.py patterns RULES.tsv EXPECTED.tsv...
+  check_to_spdx2.py losses REPORT.json EXPECTED.tsv
+  check_to_spdx2.py synthesized REPORT.json EXPECTED.tsv
+  check_to_spdx2.py document OUTPUT.spdx.json EXPECTED.spdx.json
+  check_to_spdx2.py markers INPUT.spdx3.json OUTPUT.spdx.json REPORT.json
+  check_to_spdx2.py relabel INPUT.spdx3.json OUTPUT.spdx3.json
+  check_to_spdx2.py checksums OUTPUT.spdx.json
+  check_to_spdx2.py patterns RULES.tsv EXPECTED.tsv...
 
 losses: the set of (pattern, node id, detail) rows of the report equals the rows of the TSV file.
 synthesized: the set of synthesized (location, value) pairs of the report equals the lines of the file.
@@ -40,7 +40,7 @@ checksums (R14): the SPDX 2.3 output of the fixture holds a file with checksums 
 that the reversed arrays of relabel give the conversion two checksums in another order. The mode
 fails when no file holds two.
 
-patterns (R11): each loss pattern of the `pattern` rows of `oracle rules-back`, other than the validity step
+patterns (R11): each loss pattern of the `pattern` rows of `oracle rules-to-spdx2`, other than the validity step
 pattern invalid-output, is the first column of a row of one of the tables of expected losses. The mode
 fails when a pattern is in none of them, and when RULES.tsv lists no pattern.
 
@@ -386,25 +386,25 @@ def main(argv):
             relabel(*argv[2:])
             return 0
         except (OSError, ValueError, KeyError) as e:
-            print(f"check_back.py: {e}", file=sys.stderr)
+            print(f"check_to_spdx2.py: {e}", file=sys.stderr)
             return 2
     if len(argv) == 3 and argv[1] == "checksums":
         try:
             return 1 if check_checksums(argv[2]) else 0
         except (OSError, ValueError, KeyError) as e:
-            print(f"check_back.py: {e}", file=sys.stderr)
+            print(f"check_to_spdx2.py: {e}", file=sys.stderr)
             return 2
     if len(argv) >= 4 and argv[1] == "patterns":
         try:
             return 1 if check_patterns(argv[2], argv[3:]) else 0
         except OSError as e:
-            print(f"check_back.py: {e}", file=sys.stderr)
+            print(f"check_to_spdx2.py: {e}", file=sys.stderr)
             return 2
     if len(argv) == 5 and argv[1] == "markers":
         try:
             return 1 if check_markers(*argv[2:]) else 0
         except (OSError, ValueError, KeyError) as e:
-            print(f"check_back.py: {e}", file=sys.stderr)
+            print(f"check_to_spdx2.py: {e}", file=sys.stderr)
             return 2
     if len(argv) != 4 or argv[1] not in ("losses", "synthesized", "document"):
         print(__doc__, file=sys.stderr)
@@ -426,7 +426,7 @@ def main(argv):
                 print(f"{kind}\t{path or '/'}\t{text}")
             problems = len(diffs)
     except (OSError, ValueError, KeyError) as e:
-        print(f"check_back.py: {e}", file=sys.stderr)
+        print(f"check_to_spdx2.py: {e}", file=sys.stderr)
         return 2
     print(f"{mode}: {problems} difference(s)")
     return 1 if problems else 0

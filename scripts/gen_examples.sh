@@ -1,6 +1,6 @@
 #!/bin/sh
 # Regenerate examples/: convert each sample of tests/convert/samples.tsv and
-# the two conversion fixtures to SPDX 3.0.1 JSON-LD with a loss report, convert
+# the two conversion fixtures to SPDX 3.0.1 JSON-LD with a report, convert
 # each output back to SPDX 2.3 with a report, and rewrite examples/README.md.
 set -eu
 cd "$(dirname "$0")/.."
@@ -25,7 +25,7 @@ while IFS='	' read -r name input; do
 	"$oracle" convert json "$context" "$input" \
 		"$out/$name/output.spdx3.json" "$out/$name/report.json" --verify >/dev/null
 	"$oracle" convert spdx3 "$context" "$out/$name/output.spdx3.json" \
-		"$out/$name/back.spdx.json" "$out/$name/back.report.json" --verify >/dev/null
+		"$out/$name/roundtrip.spdx.json" "$out/$name/roundtrip.report.json" --verify >/dev/null
 done <"$out/.index"
 
 python3 scripts/examples_readme.py "$out/.index" >"$out/README.md"

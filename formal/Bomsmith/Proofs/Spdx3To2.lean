@@ -62,3 +62,33 @@ theorem toSpdx2_respects_equiv (g g' : Rdf.Graph) (h : Rdf.Graph.Equiv g g') :
   exact DocEquiv.refl _
 
 end Bomsmith.Stage1
+
+namespace Bomsmith.Spdx3To2
+
+open Bomsmith.Stage1 Bomsmith.Rdf
+
+/-- Each node with an IRI that the conversion reads has a loss about that node, or the conversion of
+the output to SPDX 3 gives a node with that IRI. -/
+theorem convert_declares_iris (m : Nodes) (n : Node) (hn : n ∈ (convert m).nodes.nodes)
+    (hi : isBNode n.subject = false) :
+    (∃ t ∈ (toSpdx3 (convert m).doc).graph, t.subject = n.subject) ∨
+    ∃ l ∈ (convert m).losses, l.subject = n.subject ∧ isAboutSubject kindsThatDeclareAnIri l := by
+  simp only [convert] at hn ⊢
+  generalize (build (relabelBlanks m)).losses ++ _ ++ externalIdLosses _ _ _ _ = declared
+  by_cases hg : ∃ t ∈ (toSpdx3 (makeValid (build (relabelBlanks m)).doc)).graph, t.subject = n.subject
+  · exact .inl hg
+  refine .inr ?_
+  by_cases hd : ∃ l ∈ declared, l.subject = n.subject ∧ isAboutSubject kindsThatDeclareAnIri l
+  · obtain ⟨l, hl, h⟩ := hd
+    exact ⟨l, List.mem_append_left _ hl, h⟩
+  refine ⟨LossKind.nodeIri.at n.subject n.typeTerms, List.mem_append_right _ ?_, rfl, by
+    simp [isAboutSubject, kindsThatDeclareAnIri, LossKind.at]⟩
+  simp only [nodeIriLosses, List.mem_filterMap]
+  refine ⟨n, hn, ite_eq_right ?_⟩
+  simp only [hi, Bool.false_or, Bool.or_eq_true, Std.HashSet.contains_ofList, List.contains_iff_mem,
+    List.mem_map, List.mem_filter, Bool.and_eq_true]
+  rintro (⟨t, ht, h⟩ | ⟨⟨l, ⟨hl, hp⟩, h⟩, _⟩)
+  · exact hg ⟨t, ht, h⟩
+  · exact hd ⟨l, hl, h, hp⟩
+
+end Bomsmith.Spdx3To2

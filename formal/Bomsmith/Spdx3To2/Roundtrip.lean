@@ -13,21 +13,22 @@ namespace Bomsmith.Spdx3To2.Roundtrip
 
 open Bomsmith.Stage1 Bomsmith.Json Bomsmith.Spdx2.Json
 
+/-- `docs/p1/e4-contract.md` section 4. -/
 inductive Mode where
-  | r7
-  | r8
+  | strict
+  | allowedLosses
   deriving DecidableEq, Repr
 
 inductive Side where
   | inputOnly
   | resultOnly
-  | backLoss
+  | lossToSpdx2
   deriving DecidableEq, Repr
 
 def Side.name : Side → String
   | .inputOnly => "input-only"
   | .resultOnly => "result-only"
-  | .backLoss => "back-loss"
+  | .lossToSpdx2 => "loss-to-spdx2"
 
 inductive Place where
   | loc (l : Loc)
@@ -317,6 +318,15 @@ def nodeAllowed (d : Doc) (a : List Loss23) (unsupported : List String) (node : 
         [r.spdxElementId, r.relatedSpdxElement].any fun s => (endIri c s).any unsupported.contains
       | l => holdsAt a l || (elementId? l).any unsupportedAt
 
+/-- `docs/p1/e4-contract.md` section 21. -/
+def externalIdAllowed (d : Doc) (unsupported : List String) (l : Spdx2.Loss) : Bool :=
+  let c := Spdx2To3.Ctx.ofDoc d
+  l.pattern == LossKind.unsupportedProperty.pattern && l.subject.key == c.docIri &&
+  d.relationships.any fun r =>
+    let ends := [endIri c r.spdxElementId, endIri c r.relatedSpdxElement]
+    ends.any (·.any unsupported.contains) &&
+      ends.any (·.any fun i => l.detail == "import/externalSpdxId " ++ i)
+
 def nodeKind (d : Doc) (node : String) : String :=
   match (elementIris d).lookup node with
   | some l => locKind l
@@ -460,14 +470,14 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     !(match x.loc with
       | .relationship r => holdsAtEnds a r
       | _ => false)
-  let backLosses := b.losses.filter fun l =>
-    mode == .r7 || !nodeAllowed d a unsupported l.subject.key
+  let lossesToSpdx2 := b.losses.filter fun l =>
+    mode == .strict || !(nodeAllowed d a unsupported l.subject.key || externalIdAllowed d unsupported l)
   let undeclared : List Undeclared :=
     inputOnly.map (fun x => Undeclared.mk .inputOnly (.loc x.loc) s!"not in the result: {jvText x.value}"
       (locKind x.loc) (locField x.loc)) ++
     resultOnly.map (fun x => Undeclared.mk .resultOnly (.loc x.loc) s!"not in the input: {jvText x.value}"
       (locKind x.loc) (locField x.loc)) ++
-    backLosses.map (fun l => Undeclared.mk .backLoss (.node l.subject.key) (l.pattern ++ ": " ++ l.detail)
+    lossesToSpdx2.map (fun l => Undeclared.mk .lossToSpdx2 (.node l.subject.key) (l.pattern ++ ": " ++ l.detail)
       (nodeKind d l.subject.key) l.pattern)
   undeclared.eraseDups
 

@@ -45,6 +45,7 @@ structure Ctx where
   retreatedNodes : Thunk (Std.HashSet String)
   actorDigits : Thunk (List (String × String × String × String))
   inputIds : Thunk (List String)
+  describedByEntries : Thunk (Std.HashSet String)
 
 def base (ns : String) : String := if ns.endsWith "#" || ns.endsWith "/" then ns else ns ++ "#"
 
@@ -368,8 +369,10 @@ def Ctx.relNode? (c : Ctx) (r : Relationship) : Option RelNode := do
 def Ctx.describesFromDocument (c : Ctx) (n : RelNode) : Bool :=
   n.rule.type == V.RelationshipType.describes && n.frm == c.docIri && n.to != c.docIri
 
-def Ctx.describesByEntry (c : Ctx) (to : String) : Bool :=
-  c.doc.relationships.any fun r => (c.relNode? r).any fun n => c.describesFromDocument n && n.to == to
+def Ctx.findDescribedByEntries (c : Ctx) : Std.HashSet String :=
+  Std.HashSet.ofList (((c.doc.relationships.filterMap c.relNode?).filter c.describesFromDocument).map (·.to))
+
+def Ctx.describesByEntry (c : Ctx) (to : String) : Bool := c.describedByEntries.get.contains to
 
 def Ctx.describesByMember (c : Ctx) (to : String) : Bool :=
   c.doc.documentDescribes.any fun m => (c.resolve m).iri? == some to

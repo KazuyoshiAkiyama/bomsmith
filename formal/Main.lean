@@ -370,7 +370,7 @@ def Options.parse : List String → Option Options
   | [] => some {}
   | "--nt" :: f :: rest => (Options.parse rest).map ({ · with nt := some f })
   | "--verify" :: rest => (Options.parse rest).map ({ · with verify := true })
-  | "--loss-report" :: f :: rest => (Options.parse rest).map fun o => { o with loss.path := some f }
+  | "--loss-list" :: f :: rest => (Options.parse rest).map fun o => { o with loss.path := some f }
   | "--fail-on-loss" :: rest => (Options.parse rest).map fun o => { o with loss.failOnLoss := true }
   | _ => none
 
@@ -497,12 +497,12 @@ def main (args : List String) : IO UInt32 := do
   | ["spdx2-convert", f, t, path] => spdx2ConvertCmd (f == "tv") (t == "tv") path
   | ["spdx2-tv-fuzz", n, seed] => TvFuzz.run n.toNat! seed.toNat!
   | ["rules"] => ConvertCmd.rules
-  | ["rules-back"] => Bomsmith.Spdx3To2.Cli.rulesBack
+  | ["rules-to-spdx2"] => Bomsmith.Spdx3To2.Cli.rulesToSpdx2
   | ["restore", ctx, output, losses, restored, report] => Bomsmith.RestoreCli.run ctx output losses restored report
   | "restore" :: _ => IO.eprintln Bomsmith.RestoreCli.usage; return 2
-  | ["restore-fuzz", ctx, "spdx3", n, seed] => Bomsmith.RestoreCli.fuzzBack ctx n.toNat! seed.toNat!
+  | ["restore-fuzz", ctx, "spdx3", n, seed] => Bomsmith.RestoreCli.fuzzSpdx3 ctx n.toNat! seed.toNat!
   | ["restore-fuzz", ctx, n, seed] => Bomsmith.RestoreCli.fuzz ctx n.toNat! seed.toNat!
-  | ["loss-schema"] => do IO.print Bomsmith.LossSchema.text; return 0
+  | ["loss-list-schema"] => do IO.print Bomsmith.LossSchema.text; return 0
   | ["convert-fuzz", n, seed] => ConvertCmd.fuzz n.toNat! seed.toNat!
   | "convert" :: "spdx3" :: ctx :: input :: out :: report :: rest =>
     match Bomsmith.Spdx3To2.Cli.Options.parse rest with
@@ -512,15 +512,15 @@ def main (args : List String) : IO UInt32 := do
     match fmt == "json" || fmt == "tv", ConvertCmd.Options.parse rest with
     | true, some opts => ConvertCmd.convert (fmt == "tv") ctx input out report opts
     | _, _ =>
-      IO.eprintln "usage: oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify] [--loss-report FILE] [--fail-on-loss]"
+      IO.eprintln "usage: oracle convert (json|tv) CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify] [--loss-list FILE] [--fail-on-loss]"
       return 2
   | ["compare-docs", d, e, a, b, mode] => Bomsmith.Spdx3To2.RoundtripCli.compareDocs d e a b mode
   | ["roundtrip", input] => Bomsmith.Spdx3To2.RoundtripCli.roundtrip input false
-  | ["roundtrip", input, "--allow-back-loss"] => Bomsmith.Spdx3To2.RoundtripCli.roundtrip input true
-  | ["back-orders", ctx, input, output] => Bomsmith.Spdx3To2.RoundtripCli.backOrders ctx input output
+  | ["roundtrip", input, "--allow-loss-to-spdx2"] => Bomsmith.Spdx3To2.RoundtripCli.roundtrip input true
+  | ["to-spdx2-orders", ctx, input, output] => Bomsmith.Spdx3To2.RoundtripCli.toSpdx2Orders ctx input output
   | "roundtrip-fuzz" :: n :: seed :: rest =>
     match Bomsmith.Spdx3To2.RoundtripCli.FuzzOptions.parse rest {}, n.toNat?, seed.toNat? with
     | some opts, some n, some seed => Bomsmith.Spdx3To2.RoundtripCli.roundtripFuzz n seed opts
     | _, _, _ => IO.eprintln "usage: oracle roundtrip-fuzz N SEED [--identity] [--print P]"; return 2
-  | ["back-fuzz", n, seed] => Bomsmith.Spdx3To2.RoundtripCli.backFuzz n.toNat! seed.toNat!
+  | ["to-spdx2-fuzz", n, seed] => Bomsmith.Spdx3To2.RoundtripCli.toSpdx2Fuzz n.toNat! seed.toNat!
   | _ => IO.eprintln "usage: oracle decode|project FILE.nt"; return 2

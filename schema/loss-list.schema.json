@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "bomsmith loss list file, version 1",
+  "title": "bomsmith loss list file, version 2",
   "description": "A new kind is a compatible change. A change of the meaning of a kind or of a member raises version.",
   "type": "object",
   "additionalProperties": false,
@@ -78,7 +78,7 @@
               "dropped",
               "rewritten",
               "merged",
-              "defaulted"
+              "synthesized"
             ]
           },
           "converted": {
@@ -109,7 +109,8 @@
               "unread-input",
               "unsupported-element",
               "unsupported-property",
-              "element-id",
+              "generated-identifier",
+              "node-iri",
               "external-document-checksum",
               "invalid-output",
               "synthesized"
@@ -539,7 +540,7 @@
             "if": {
               "properties": {
                 "kind": {
-                  "const": "element-id"
+                  "const": "generated-identifier"
                 }
               }
             },
@@ -549,6 +550,25 @@
                 "action": {
                   "enum": [
                     "rewritten"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "node-iri"
+                }
+              }
+            },
+            "then": {
+              "description": "SPDX 2.3 keeps no identifier for this node, or gives the document another one, so the IRI is not written.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "dropped"
                   ]
                 }
               }
@@ -605,7 +625,7 @@
               "properties": {
                 "action": {
                   "enum": [
-                    "defaulted"
+                    "synthesized"
                   ]
                 }
               }
@@ -645,7 +665,7 @@
             "if": {
               "properties": {
                 "action": {
-                  "const": "defaulted"
+                  "const": "synthesized"
                 }
               }
             },
@@ -740,7 +760,7 @@
       "type": "string"
     },
     "version": {
-      "const": 1
+      "const": 2
     }
   }
 }
