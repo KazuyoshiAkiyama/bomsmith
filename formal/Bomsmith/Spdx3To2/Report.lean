@@ -46,15 +46,19 @@ def reportKeyOrder : List String :=
 def Result.reportText (r : Result) : String :=
   Spdx3.JsonLd.render reportKeyOrder r.reportJson ++ "\n"
 
+/-- A value that is a part of its owner and not an element: a blank node, or a node with an IRI
+and no `creationInfo`, which every element has. -/
+def isPart (byKey : Std.HashMap Term Node) : Term → Bool
+  | .bnode _ => true
+  | t => (byKey.get? t).any fun n => (n.first? Spdx2To3.Terms.P.creationInfo).isNone
+
 def reach (byKey : Std.HashMap Term Node) : Nat → List Term → List Term → List Triple
   | 0, _, _ | _, [], _ => []
   | n + 1, t :: rest, seen =>
     if seen.contains t then reach byKey n rest seen
     else
       let ts := ((byKey.get? t).map fun nd => nd.props.map fun (p, o) => Triple.mk t p o).getD []
-      ts ++ reach byKey n (rest ++ ts.filterMap fun x => match x.object with
-        | .bnode _ => some x.object
-        | _ => none) (t :: seen)
+      ts ++ reach byKey n (rest ++ (ts.map (·.object)).filter (isPart byKey)) (t :: seen)
 
 def member? (v : Bomsmith.Json.JV) (k : String) : Option Bomsmith.Json.JV :=
   match v with
@@ -85,9 +89,7 @@ def Result.lossEntries (r : Result) (inputTriples : List Triple)
   let ownTriples (t : Term) (only : Option String) : List Triple :=
     let ts := ((c.byKey.get? t).map fun nd =>
       (nd.props.filter fun (p, _) => only.all (· == p)).map fun (p, o) => Triple.mk t p o).getD []
-    ts ++ reach c.byKey fuel (ts.filterMap fun x => match x.object with
-      | .bnode _ => some x.object
-      | _ => none) [t]
+    ts ++ reach c.byKey fuel ((ts.map (·.object)).filter (isPart c.byKey)) [t]
   let render (ts : List Triple) : Option String := if ts.isEmpty then none else some (renderOriginal ts)
   let outId (t : Term) : Option String := if t == c.docLocation then some r.doc.spdxId else c.ids.get? t
   let first : Std.HashMap Term Nat := inputTriples.zipIdx.foldl (init := {}) fun m (t, i) =>

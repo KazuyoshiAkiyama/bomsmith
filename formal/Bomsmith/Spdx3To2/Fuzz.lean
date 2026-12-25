@@ -123,7 +123,7 @@ def annotation (n : Nat) : IO Annotation := do
 def pointer (file : String) (offset line : Option Nat) : Pointer :=
   { reference := some file, offset, lineNumber := line }
 
-/-- Now and then a pointer with no `reference` (the tenth equivalence). -/
+/-- Now and then a pointer with no `reference` (the ninth equivalence of `docs/p1/e4-contract.md` section 4). -/
 def dropReferences (r : Range) : IO Range := do
   let drop (p : Pointer) : IO Pointer := do
     if ← chance 1 8 then return { p with reference := none } else return p

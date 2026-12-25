@@ -99,7 +99,7 @@ def contentRules : List (PropRule RefAcc) :=
   [refTypeRule P.contentIdentifierType, refValuesRule P.contentIdentifierValue, refCommentRule]
 
 /-- The category and the type of an entry, from the table of E3 read from right to left; any
-other type is `OTHER` with the local name. -/
+other type is `OTHER` with the local name, and `refEntries` says whether it is written. -/
 def refEntry (pick : RefTarget → Option String) (iri : String) : String × String :=
   match RefTarget.known.find? (fun (_, _, r) => pick r == some iri) with
   | some (t, c, _) => (ctorName c, t)
@@ -117,6 +117,8 @@ def contentIri : RefTarget → Option String
   | .content t => some t.iri
   | _ => none
 
+/-- `written` holds for `other` alone, which comes back as itself. For any other type SPDX 2.3
+has no name, and both choices give a loss. -/
 inductive UnlistedType where
   | written
   | lost
@@ -135,7 +137,8 @@ def refEntries {α : Type} (add : α → ExternalRef → α) (p cls : String) (r
         | none => propLoss c site p v
         | some iri =>
           let (cat, ty) := refEntry pick iri
-          if cat == "OTHER" && unlisted == .lost then propLoss c site p v
+          if cat == "OTHER" && (unlisted == .lost || iri != V.ExternalRefType.other.iri) then
+            propLoss c site p v
           else
             let comments : List (Option String) :=
               if r.comments.isEmpty then [none] else r.comments.map some
@@ -164,7 +167,7 @@ def purlRule {α : Type} (add : α → ExternalRef → α) : PropRule α :=
 
 def externalRefRules {α : Type} (add : α → ExternalRef → α) : List (PropRule α) :=
   [purlRule add,
-   refEntries add P.externalIdentifier C.externalIdentifier identifierRules identifierIri .written,
+   refEntries add P.externalIdentifier C.externalIdentifier identifierRules identifierIri .lost,
    refEntries add P.contentIdentifier C.contentIdentifier contentRules contentIri .lost,
    refEntries add P.externalRef C.externalRef referenceRules referenceIri .written]
 

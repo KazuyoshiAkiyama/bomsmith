@@ -122,6 +122,37 @@ class LossReport(unittest.TestCase):
         self.assertEqual(data["input"], {"documentId": "https://example.org/spdx/lossy#SPDXRef-DOCUMENT", "sha256": sha(r.source)})
         self.assertEqual(data["output"], {"documentId": back["documentNamespace"], "sha256": sha(r.output)})
 
+    def test_a_piped_input_gives_the_same_loss_file(self):
+        tag_value = ROOT / "tests" / "convert" / "lossy.spdx"
+        for direction, source in [("json", tag_value.with_suffix(".spdx.json")), ("tv", tag_value), ("spdx3", LOSSY3)]:
+            with self.subTest(direction):
+                named = Run("named-" + direction, ["--loss-report", "FILE"], str(source), direction)
+                piped = WORK / f"piped-{direction}.losses.json"
+                piped.unlink(missing_ok=True)
+                subprocess.run([str(ORACLE), "convert", direction, CONTEXT, "/dev/stdin", str(WORK / "piped.out"),
+                                str(WORK / "piped.report"), "--loss-report", str(piped)],
+                               input=pathlib.Path(source).read_bytes(), capture_output=True)
+                self.assertGreater(named.json()["summary"]["total"], 0)
+                self.assertEqual(piped.read_text(encoding="utf-8"), named.text())
+
+    def test_back_original_holds_the_parts_of_a_lost_value_also_when_they_have_an_iri(self):
+        base = NS + "#"
+        info = {"type": "CreationInfo", "@id": "_:ci", "created": "2026-01-01T00:00:00Z", "specVersion": "3.0.1",
+                "createdBy": [base + "SPDXRef-acme"]}
+        node = lambda kind, ref, **fields: {"type": kind, "spdxId": base + ref, "creationInfo": "_:ci", **fields}
+        for iri in ["_:r", base + "ref"]:
+            with self.subTest(iri):
+                part = {"type": "ExternalRef", "@id": iri, "externalRefType": "vcs", "locator": ["https://example.org/x"]}
+                source = {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+                    info, node("Organization", "SPDXRef-acme", name="acme"), part,
+                    node("software_Package", "SPDXRef-p1", name="p1", externalRef=[iri]),
+                    node("SpdxDocument", "SPDXRef-DOCUMENT", name="d", rootElement=[base + "SPDXRef-p1"],
+                         element=[base + "SPDXRef-p1"])]}
+                losses = Run("back-iri-part", ["--loss-report", "FILE"], source, "spdx3").json()["losses"]
+                [loss] = [x for x in losses if x["kind"] == "unsupported-property"]
+                self.assertIn("https://example.org/x", json.dumps(loss["original"]))
+                self.assertNotIn("Organization", json.dumps(loss["original"]))
+
     def test_the_file_is_two_space_json_in_utf8_with_a_final_newline(self):
         text = Run("format", ["--loss-report", "FILE"], lossy()).text()
         data = json.loads(text)

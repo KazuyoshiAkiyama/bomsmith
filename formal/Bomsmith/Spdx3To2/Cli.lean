@@ -41,10 +41,11 @@ def writeWithParents (path text : String) : IO Unit := do
   if let some dir := (System.FilePath.mk path).parent then IO.FS.createDirAll dir
   IO.FS.writeFile path text
 
-def readInput (ctx : Spdx3.JsonLd.Context) (path : String) : IO (Except String Rdf.Graph) := do
+/-- The text comes back too: a pipe cannot be read a second time. -/
+def readInput (ctx : Spdx3.JsonLd.Context) (path : String) : IO (Except String (Rdf.Graph × String)) := do
   try
     let text ← IO.FS.readFile path
-    return (Lean.Json.parse text >>= Spdx3.JsonLd.read ctx).map (·.toList)
+    return (Lean.Json.parse text >>= Spdx3.JsonLd.read ctx).map (·.toList, text)
   catch e => return .error (toString e)
 
 def verifyProblems (doc : Doc) (jsonText tvText : String) : List String :=
@@ -81,7 +82,7 @@ def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt3
     (Lean.Json.parse (← IO.FS.readFile ctxPath) >>= Spdx3.JsonLd.loadContext)
   match ← readInput ctx inPath with
   | .error e => IO.eprintln s!"{inPath}: {e}"; return 2
-  | .ok graph =>
+  | .ok (graph, inputText) =>
     match convertGraph graph with
     | none => IO.eprintln s!"{inPath}: a subject is a literal"; return 1
     | some r =>
@@ -93,7 +94,7 @@ def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt3
         { direction := "spdx3-to-spdx2", source := LossFile.spdx3JsonLd, target := LossFile.spdx2Json,
           inputId := ((graph.find? fun t => t.predicate == Rdf.rdfType &&
               t.object == .iri Spdx2To3.Terms.C.spdxDocument).map (·.subject.key)).getD "",
-          inputBytes := ← IO.FS.readBinFile inPath,
+          inputBytes := inputText.toUTF8,
           outputId := r.doc.documentNamespace, outputBytes := jsonText.toUTF8 }
         (r.lossEntries graph fun ts =>
           ((Spdx3.JsonLd.write ctx ts).getObjValD "@graph").compress)

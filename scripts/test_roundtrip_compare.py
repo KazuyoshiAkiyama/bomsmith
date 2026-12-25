@@ -354,15 +354,16 @@ class Equivalences(Same):
         lone = doc(packages=packages, relationships=[plain])
         self.assertEqual(compare(lone, doc(packages=packages)).code, 1)
 
-    def test_9_external_reference_without_comment_equals_none_beside_one_with(self):
+    def test_a_reference_beside_its_commented_copy_is_not_lost_in_silence(self):
         plain = {"referenceCategory": "SECURITY", "referenceType": "url", "referenceLocator": "https://example.org/a"}
         noted = dict(plain, comment="c1")
         spelled = dict(noted, referenceCategory="security")
-        self.assertEqualDocs(doc(packages=[pkg(externalRefs=[plain, noted])]), doc(packages=[pkg(externalRefs=[noted])]))
-        self.assertEqualDocs(doc(packages=[pkg(externalRefs=[noted])]), doc(packages=[pkg(externalRefs=[plain, noted])]))
-        self.assertEqualDocs(doc(packages=[pkg(externalRefs=[plain, spelled])]), doc(packages=[pkg(externalRefs=[noted])]))
+        both, one = doc(packages=[pkg(externalRefs=[plain, noted])]), doc(packages=[pkg(externalRefs=[noted])])
+        self.assertEqual(compare(both, one).code, 1)
+        self.assertEqual(compare(one, both).code, 1)
+        self.assertEqualDocs(doc(packages=[pkg(externalRefs=[plain, spelled])]), both)
 
-    def test_9_near_misses(self):
+    def test_external_reference_near_misses(self):
         plain = {"referenceCategory": "SECURITY", "referenceType": "url", "referenceLocator": "https://example.org/a"}
         noted = dict(plain, comment="c1")
         other = "https://example.org/b"
@@ -476,7 +477,7 @@ class Equivalences(Same):
                      ranges({"reference": "SPDXRef-f2"}, {})),
         ]
 
-    def test_8_and_10_spellings_the_way_back_changes(self):
+    def test_8_and_9_spellings_the_way_back_changes(self):
         for s in self.spellings():
             with self.subTest(s.name):
                 self.assertEqualDocs(s.spelled, s.written, mode="r7")

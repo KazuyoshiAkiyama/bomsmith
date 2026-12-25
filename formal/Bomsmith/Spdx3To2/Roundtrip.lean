@@ -157,13 +157,6 @@ def mergeRels (rs : List Rel) : List Rel :=
 def normalRels (d : Doc) : List Rel :=
   mergeRels (((relSources d).map Rel.exchange).filter fun x => !fromSnippetFile d x.rel)
 
-/-- "An external reference of a package with no comment equals no reference when the
-package holds a reference with the same category, type, and locator, and a comment." -/
-def mergeRefs (rs : List ExternalRef) : List ExternalRef :=
-  rs.filter fun x => x.comment.isSome ||
-    !rs.any fun y => y.comment.isSome && y.referenceCategory == x.referenceCategory &&
-      y.referenceType == x.referenceType && y.referenceLocator == x.referenceLocator
-
 /-- "A range whose pointers hold both an `offset` and a `lineNumber` equals two
 ranges, one with the offsets and one with the line numbers." -/
 def splitRange (r : Range) : List Range :=
@@ -209,8 +202,8 @@ def normalDoc (d : Doc) (rels : List Rel) : Doc :=
         originator := p.originator.map dropEmptyParens,
         primaryPackagePurpose := p.primaryPackagePurpose.map categorySpelling,
         checksums := p.checksums.map spellChecksum,
-        externalRefs := mergeRefs (p.externalRefs.map fun r =>
-          { r with referenceCategory := categorySpelling r.referenceCategory }),
+        externalRefs := p.externalRefs.map fun r =>
+          { r with referenceCategory := categorySpelling r.referenceCategory },
         annotations := p.annotations.map spellAnnotation,
         hasFiles := [] },
     files := d.files.map fun f =>
@@ -471,7 +464,7 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
   /- "`e` must hold a field at the location that keeps every part of the field of
   `d` and differs from it only in synthesized values." -/
   let keptWithSynthesized (x : Field) :=
-    (fe.find? (·.loc == x.loc)).any fun y =>
+    !(synthOf x).isEmpty && (fe.find? (·.loc == x.loc)).any fun y =>
       keepsEveryPart x.value y.value && onlySynthesized (synthOf x) y.value (some x.value)
   /- Sections 15 and 16: "For a relationship of `d` that has no comment and no equal in
   `e`, it is enough that `e` holds a relationship with the same two ends, in the same

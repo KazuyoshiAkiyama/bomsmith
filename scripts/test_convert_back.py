@@ -172,6 +172,33 @@ def licensed_package(expression):
                  document(NS, NS + "SPDXRef-p1"))
 
 
+class UnlistedReferenceTypes(Case):
+    def convert(self, name, **fields):
+        value = graph(creation("_:ci", NS + "SPDXRef-acme"), element("Organization", NS + "SPDXRef-acme", name="acme"),
+                      element("software_Package", NS + "SPDXRef-p1", name="p1", **fields),
+                      document(NS, NS + "SPDXRef-p1"))
+        o = convert(name, value)
+        return o.doc()["packages"][0].get("externalRefs"), o.losses()
+
+    def test_a_type_that_spdx_2_3_does_not_have_is_a_loss_and_makes_no_type_name(self):
+        for prop, node in [
+            ("externalRef", {"type": "ExternalRef", "externalRefType": "vcs", "locator": ["https://example.org/x"]}),
+            ("externalIdentifier", {"type": "ExternalIdentifier", "externalIdentifierType": "cve", "identifier": "CVE-1"}),
+            ("externalIdentifier", {"type": "ExternalIdentifier", "externalIdentifierType": "other", "identifier": "x"}),
+        ]:
+            with self.subTest(node):
+                refs, losses = self.convert("unlisted-type", **{prop: [node]})
+                self.assertIsNone(refs)
+                self.assertEqual([(kind, iri, detail.split(" ")[0]) for kind, iri, detail in losses],
+                                 [("unsupported-property", NS + "SPDXRef-p1", prop)])
+
+    def test_the_type_other_of_an_external_ref_is_written(self):
+        node = {"type": "ExternalRef", "externalRefType": "other", "locator": ["x"], "comment": "c"}
+        self.assertEqual(self.convert("type-other", externalRef=[node]),
+                         ([{"referenceCategory": "OTHER", "referenceType": "other", "referenceLocator": "x",
+                            "comment": "c"}], []))
+
+
 class TagValueOption(Case):
     """`--tv FILE` writes tag-value only for a document that tag-value can hold."""
 

@@ -84,8 +84,6 @@
 			"description": "mk017-description",
 			"comment": "mk018-pkg-comment",
 			"externalRefs": [
-				{"referenceCategory": "OTHER", "referenceType": "cve", "referenceLocator": "CVE-2026-0001-mk024"},
-				{"referenceCategory": "OTHER", "referenceType": "vcs", "referenceLocator": "https://example.org/mk027-vcs"},
 				{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:generic/mk020-purl@1"},
 				{
 					"referenceCategory": "PERSISTENT-ID",

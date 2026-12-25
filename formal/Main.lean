@@ -350,14 +350,15 @@ open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Stage1
 open Bomsmith.Spdx2To3 (Report ReportLoss jsonReaderLosses tvReaderLosses registries noInfoRules
   lossPatterns ruleFor? relationshipRow shortName)
 
-def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss)) := do
+/-- The text comes back too: a pipe cannot be read a second time. -/
+def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss × String)) := do
   let text ← IO.FS.readFile path
   if tv then
     let (d, warnings) := Bomsmith.Spdx2.TagValue.readText text
-    return .ok (d, tvReaderLosses text d warnings)
+    return .ok (d, tvReaderLosses text d warnings, text)
   else
     return Lean.Json.parse text >>= ofLean >>= fun raw =>
-      (Doc.read raw).map fun d => (d, jsonReaderLosses raw d)
+      (Doc.read raw).map fun d => (d, jsonReaderLosses raw d, text)
 
 structure Options where
   nt : Option String := none
@@ -392,13 +393,13 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
     IO UInt32 := do
   match ← load tv inPath with
   | .error e => IO.eprintln s!"{inPath}: {e}"; return 2
-  | .ok (d, reader) =>
+  | .ok (d, reader, inputText) =>
     let ctx ← IO.ofExcept
       (Lean.Json.parse (← IO.FS.readFile ctxPath) >>= Bomsmith.Spdx3.JsonLd.loadContext)
     let graph := (toSpdx3 d).graph
     let doc3 := Bomsmith.Spdx3.JsonLd.write ctx graph
     let text := Bomsmith.Spdx3.JsonLd.render Bomsmith.Spdx3.JsonLd.keyOrder doc3 ++ "\n"
-    let inputLines := ((← IO.FS.readFile inPath).splitOn "\n").toArray
+    let inputLines := (inputText.splitOn "\n").toArray
     let written := ((doc3.getObjValD "@graph").getArr?).toOption.getD #[]
     IO.FS.writeFile outPath text
     let report := Report.build d reader
@@ -407,7 +408,7 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
       { direction := "spdx2-to-spdx3",
         source := { Bomsmith.LossFile.spdx2Json with serialization := if tv then "tag-value" else "JSON" },
         target := Bomsmith.LossFile.spdx3JsonLd,
-        inputId := d.documentNamespace, inputBytes := ← IO.FS.readBinFile inPath,
+        inputId := d.documentNamespace, inputBytes := inputText.toUTF8,
         outputId := (Bomsmith.Spdx2To3.Ctx.ofDoc d).docIri, outputBytes := text.toUTF8 }
       (report.lossEntries d
         (fun ts => (Bomsmith.LossFile.asWritten written
@@ -444,7 +445,9 @@ def fuzz (n seed : Nat) : IO UInt32 := do
   IO.setRandSeed seed
   let known := lossPatterns.map (·.1)
   let predicates : Std.HashSet String := Std.HashSet.ofList
-    (Bomsmith.Spdx2To3.Terms.P.all ++ [Bomsmith.Spdx2To3.Terms.P.seeAlso, Bomsmith.Rdf.rdfType])
+    (Bomsmith.Spdx2To3.Terms.P.all ++ [Bomsmith.Spdx2To3.Terms.P.seeAlso, Bomsmith.Rdf.rdfType,
+      Bomsmith.Spdx2To3.Terms.P.extension, Bomsmith.Spdx2To3.Terms.P.cdxProperty,
+      Bomsmith.Spdx2To3.Terms.P.cdxPropName, Bomsmith.Spdx2To3.Terms.P.cdxPropValue])
   let mut unmapped := 0
   let mut unlisted := 0
   let mut badPredicate := 0

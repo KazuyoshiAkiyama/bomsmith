@@ -10,6 +10,8 @@ spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-pkg	so
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-pkg	suppliedBy https://example.org/spdx/rich#SPDXRef-supplier-tool
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-pkg	verifiedUsing sha3_224:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-pkg	externalRef altDownloadLocation mk028 with space
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-pkg	externalIdentifier cve CVE-2026-0001-mk024
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-pkg	externalRef vcs https://example.org/mk027-vcs
 spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-supplier-tool	Tool
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-model	ai_typeOfModel mk030-transformer
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-model	ai_informationAboutTraining mk031-training

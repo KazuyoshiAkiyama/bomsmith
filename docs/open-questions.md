@@ -44,7 +44,8 @@ Status legend.
 | B29 | Round trips from SPDX 2.3 that the E4 contract does not cover | Needs review |
 | B30 | Limits of the conversion to SPDX 2.3 that the review of the implementation found | Needs review |
 | B33 | The statement of the theorem that kept relationship entries come back | Proposed, waiting for the user's decision |
-| B34 | Check C11 does not know the predicates of the kept entries | Needs a decision |
+| B34 | Check C11 does not know the predicates of the kept entries | Decided (answer (a). Answer (b) is a later unit) |
+| B35 | How to choose a conversion rule, and a route through another format | Decided (2026-12-25) |
 
 ## B1. Mapping between SPDX 3.0.1 and CycloneDX 1.6
 
@@ -293,7 +294,7 @@ Possible answers.
 
 Decision of 2026-12-22. The user chose (c), with a `CdxPropertiesExtension` as the place. It is in use for the relationships of row G49 of `docs/ambiguities.md`: a node whose end has a second name, and a node whose entries the conversion back does not write from the node alone, such as `A DEPENDENCY_OF B`. On 2026-12-22 the user chose a declared loss, not a kept entry, for `documentDescribes` and `hasFiles` (rows 1 and 2 of the contract table): the report declares `relationship-source`. On 2026-12-22 the user chose a kept entry for `revieweds` (row 4 of the contract table): the annotation keeps the entry, and the annotation of the document that gives the same node, and the conversion back writes them when nobody edited the annotation. The other places of this item still wait for a decision. On 2026-12-22 the user chose a declared loss for the rest, and no kept value. A value that the conversion back writes in another spelling gives the loss `spelling` of E3, with the original spelling as the detail. It covers letter case and `_` in an enumerated value, a final `#` of a namespace, a final `.0` of `licenseListVersion`, the letter case of a checksum, and an actor that the conversion back writes in another way. A snippet range that the conversion back writes in another form, rows 6 and 10 of the contract table, gives `snippet-range`.
 
-Decision of 2026-12-22 on row 9 of the contract table. The user chose two nodes for two external references that differ only in the comment. The label of the node holds the comment, so the round trip gives both references back. Checks R7 and R8 apply the ninth equivalence of section 4 of `docs/p1/e4-contract.md` all the same, and the source that the contract gives for it describes the conversion before this decision. Whether the comparison and the contract drop the equivalence waits for the user.
+Decision of 2026-12-22 on row 9 of the contract table. The user chose two nodes for two external references that differ only in the comment. The label of the node holds the comment, so the round trip gives both references back. The comparison of checks R7 and R8 and section 4 of `docs/p1/e4-contract.md` dropped the row on 2026-12-25, by the policy of B35.
 
 State before the decision. The checks R7 and R8 of the E4 contract compare after the rewrite of (b), and say so. The theorems `roundtrip_2_3_2` and `norm23_losses`, and the definitions `norm23` and `KnownValues`, stay unproved and unfilled in `formal/Drafts/Stage1.lean`. Waiting for the user's decision.
 
@@ -304,7 +305,7 @@ Problem. The adversarial review of the E4 implementation wrote SPDX 2.3 document
 | Input | What the round trip gives | Where the difference starts |
 | --- | --- | --- |
 | A package with `homepage` `""` | The field does not come back. The conversion back declares `unsupported-property`, because the value has no URI scheme. The conversion to SPDX 3 declares nothing. | Both conversions follow their rule. Resolved on 2026-12-25 by the decision of 2026-12-22: the conversion to SPDX 3 does not write the value and declares `invalid-value`. |
-| A package with a `homepage` that has no URI scheme, such as `www.example.org` or one space; a `downloadLocation` that is empty or has no URI scheme; an external reference whose locator is empty or holds white space | The value does not come back. The conversion back declares `unsupported-property`. The conversion to SPDX 3 writes the value and declares nothing, so `oracle roundtrip` reports an undeclared loss. | The same cause as the empty `homepage`. The decision of 2026-12-22 names only the empty `homepage`. Whether `invalid-value` covers these values waits for the user. |
+| A package with a `homepage` that has no URI scheme, such as `www.example.org` or one space; a `downloadLocation` that is empty or has no URI scheme; an external reference whose locator is empty or holds white space | The value does not come back. The conversion back declares `unsupported-property`. The conversion to SPDX 3 writes the value and declares nothing, so `oracle roundtrip` reports an undeclared loss. | The same cause as the empty `homepage`. Decided on 2026-12-25 by the policy of B35: `invalid-value` does not cover these values. The Java library and the Python tools of SPDX write a `homepage` with no check, so the conversion to SPDX 3 keeps the value, and the loss is declared by the conversion back, which cannot write it. |
 | A supplier `Person: ()`, or a creator `Organization: (info@x.example)` | `Person: ` with a final space, and `Organization:  (info@x.example)` with two spaces. No loss in either report. | An actor with an empty name. SPDX 2.3 requires a name. Resolved on 2026-12-22. The conversion to SPDX 3 declares `spelling`. |
 | A supplier `Organization: Acme(info@acme.example)` | `Organization: Acme (info@acme.example)`. No loss in either report. | The conversion to SPDX 3 reads both spellings as one agent. Resolved on 2026-12-22. The conversion to SPDX 3 declares `spelling`. |
 | Two entries of `externalDocumentRefs` with one `spdxDocument`, and one relationship to an element of each | When both ends have the same local part, the relationship through the second entry does not come back. When the local parts differ, both relationships come back with the name of the first entry. No loss in either report. | The conversion to SPDX 3 builds an IRI from `spdxDocument` and the local part. The IRI is correct, and nothing in the output says which `DocumentRef-` name the end had. Resolved on 2026-12-22. The relationship keeps the original entry (G49), and both entries come back. |
@@ -314,6 +315,7 @@ Problem. The adversarial review of the E4 implementation wrote SPDX 2.3 document
 | A member of `hasFiles` that names no element | The conversion back declares `unsupported-element` at the relationship. The conversion to SPDX 3 declares nothing. | `docs/conversion-rules.md` section 10 names the unchecked reference as a limit. |
 | A package whose `SPDXID` is `SPDXRef-Actor-Tool-<8 hex>`, the identifier that the conversion to SPDX 3 makes for the creator `Tool: t` | The package and the agent share one IRI. The creators come back as two tools, and the conversion back declares `unsupported-property` for the second name. The conversion to SPDX 3 declares nothing. | The conversion to SPDX 3 makes an IRI that an element of the input already has. Resolved on 2026-12-19. The agent gets the suffix `-1` (G2), and the round trip gives the package and the creator back. |
 | An entry of `externalDocumentRefs` whose `spdxDocument` is the namespace of the document itself, and a relationship to `DocumentRef-self:SPDXRef-p` | The relationship comes back with the end `SPDXRef-p`. No loss in either report. | The conversion to SPDX 3 gives the element of the document and the element behind the reference one IRI. The IRI is correct, because both names mean one element. Resolved on 2026-12-22. The relationship keeps the original entry (G49), and the entry comes back. |
+| Two entries of `externalDocumentRefs` with the same `externalDocumentId` and `spdxDocument`, one of them with no `checksum` | The entry with no `checksum` does not come back. No loss in either report. Found on 2026-12-25, when the comparison became stricter. | Not resolved. SPDX 2.3 requires the `checksum`, so the input is not valid. |
 | A relationship `F CONTAINS S`, where the snippet `S` has `snippetFromFile` `F` | The relationship does not come back. No loss in either report. Found by the adversarial review of 2026-12-22, and reproduced at commit `5bbc707` and with the change of unit A1. | The conversion back reads the node as the relationship that `snippetFromFile` gives, and the conversion to SPDX 3 does not keep the entry. Resolved on 2026-12-22. The node keeps the entry (G49), and the round trip gives it back. |
 
 The fourth and the last row have one cause, found on 2026-12-22. The conversion to SPDX 3 drops the `DocumentRef-` name of a reference. Three inputs that differ only in the names `DocumentRef-a` and `DocumentRef-b` of the ends give the same SPDX 3 file, byte for byte. A document that holds both the relationship to `DocumentRef-self:SPDXRef-p` and the relationship to `SPDXRef-p` gives the same file as a document that holds only the first. So no change to the conversion back alone can return the input. The suffix of G2 does not apply, because no two elements share an IRI here. The paragraph describes the conversion before G49. A `DocumentRef-` name in `documentDescribes` or in `snippetFromFile` is not kept yet.
@@ -429,4 +431,25 @@ Possible answers.
 - (a) The fuzz of `formal/Main.lean` accepts the four predicates beside `seeAlso`.
 - (b) `P.all` lists the four predicates, so that the theorem `all_known` covers them. The generated model holds `Core/extension` and does not hold the three properties of the `Extension` profile, so the generator must read that profile first.
 
-Recommendation: (a) at once, and (b) as a later unit. Waiting for the user's decision, because (a) changes what a check accepts.
+Decision. Answer (a), on 2026-12-25, by the policy of B35: the kept entries are a lossless conversion, so their predicates are part of the output. Answer (b) is a later unit.
+
+## B35. How to choose a conversion rule, and a route through another format
+
+Decision. The user decided on 2026-12-25 how to choose a rule. The first line that applies decides.
+
+1. An SPDX document defines the conversion. Follow it.
+2. A CycloneDX document defines the conversion. Follow it.
+3. A very well-known tool defines the conversion. Follow it.
+4. A lossless conversion is possible without strain. Implement it.
+5. In every other case, declare the loss in the loss list. This covers a conversion that would be lossless only with constraints on the parsing or on the documents.
+
+- Do not reread the meaning of a value to make a conversion look lossless. Different data models lose some information, and the loss list says so.
+- Lossless means that bomsmith converts the result back. A conversion that also reads the loss list may restore more, and nothing guarantees it.
+- A route through another format, such as SPDX 3 to SPDX 2.3 to CycloneDX, is used when it loses less than the direct route. The choice needs the loss lists of both routes, with the number and the kinds of the losses, and `docs/conversion-rules.md` records the comparison. No conversion to CycloneDX exists in `formal/`, so no route has been compared yet. The loss file has no member for a route, and a change of its format needs the user's decision.
+- When an earlier decision about one case contradicts this policy, report it and keep the earlier decision until the user changes it.
+
+Sources read on 2026-12-25 for lines 1 and 3.
+
+- The SPDX guide from 2.3 to 3.0: <https://github.com/spdx/using/blob/main/docs/diff/v2.3-v3.0.md> (last changed in commit `80eba34`). It covers the direction to SPDX 3 only.
+- The converter of the SPDX Java library: <https://github.com/spdx/Spdx-Java-Library/blob/master/src/main/java/org/spdx/library/conversion/Spdx2to3Converter.java> (commit `78615de`, latest release v2.0.5). It converts to SPDX 3 only.
+- The converter of the SPDX Python tools: <https://github.com/spdx/tools-python/tree/main/src/spdx_tools/spdx3/bump_from_spdx2> (commit `cef432a`). It converts to SPDX 3 only.
