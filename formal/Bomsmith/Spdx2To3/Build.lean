@@ -37,14 +37,19 @@ def fileType2Table : List (String × FileType2) := FileType2.all.map fun a => (c
 /-- Upper case, with `_` read as `-` (SPDX 2.3 clauses 7.21 and 7.24 write both). -/
 def normEnum (s : String) : String := s.toUpper.map fun c => if c == '_' then '-' else c
 
+structure ActorTables where
+  /-- The distinct (name, email) of each kind and hash. -/
+  rivals : Std.HashMap (String × String) (List (String × String))
+  taken : Std.HashSet String
+  takenList : List String
+
 structure Ctx where
   doc : Doc
   nsBase : String
   docIri : String
   sbomIri : String
   retreatedNodes : Thunk (Std.HashSet String)
-  actorDigits : Thunk (List (String × String × String × String))
-  inputIds : Thunk (List String)
+  actorTables : Thunk ActorTables
   describedByEntries : Thunk (Std.HashSet String)
 
 def base (ns : String) : String := if ns.endsWith "#" || ns.endsWith "/" then ns else ns ++ "#"
@@ -262,7 +267,6 @@ def actorOrder (a b : String × String) : Bool := decide (a.1 < b.1 ∨ (a.1 = b
 def suffixed (base : String) (n : Nat) (taken : List String) : List String :=
   ((List.range n).map fun j => base ++ "-" ++ toString (j + 1)).filter (!taken.contains ·)
 
-/-- `actorId` on the lists of the document, so that a conversion computes them once. -/
 def actorIdIn (actors : List (String × String × String × String)) (taken : List String)
     (kind name email : String) : String :=
   let base := actorBase kind name email
@@ -279,9 +283,26 @@ identifier of the input. -/
 def actorId (d : Doc) (kind name email : String) : String :=
   actorIdIn (actorDigits d) (inputIds d) kind name email
 
+def ActorTables.of (actors : List (String × String × String × String)) (taken : List String) : ActorTables :=
+  { rivals := actors.foldr (init := ∅) fun (k, h, a) m =>
+      let l := m.getD (k, h) []
+      if l.contains a then m else m.insert (k, h) (a :: l)
+    taken := .ofList taken
+    takenList := taken }
+
+/-- Equal to `actorIdIn` (`actorTables_id`). Only an actor that needs a suffix searches the identifiers. -/
+def ActorTables.id (t : ActorTables) (kind name email : String) : String :=
+  let base := actorBase kind name email
+  let l := t.rivals.getD (kind, hash8 [name, email]) []
+  let rivals := if l.contains (name, email) then l else (name, email) :: l
+  if rivals.length == 1 && !t.taken.contains base then base
+  else
+    (suffixed base (rivals.length + t.takenList.length) t.takenList).getD
+      ((rivals.mergeSort actorOrder).idxOf (name, email)) base
+
 def actor (c : Ctx) (kind : String) (cls : String) (name : String) (email : Option String) :
     String × List Triple :=
-  let a := c.iri (actorIdIn c.actorDigits.get c.inputIds.get kind name (email.getD ""))
+  let a := c.iri (c.actorTables.get.id kind name (email.getD ""))
   let s : Term := .iri a
   let ext : List Triple := match email with
     | some m =>

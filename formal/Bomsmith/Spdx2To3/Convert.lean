@@ -65,8 +65,7 @@ def Ctx.ofDoc (d : Doc) : Ctx :=
   let c : Ctx := { doc := d, nsBase, docIri := nsBase ++ d.spdxId, sbomIri := nsBase ++ "sbom",
                    retreatedNodes := Thunk.pure ∅,
                    describedByEntries := Thunk.pure ∅,
-                   actorDigits := Thunk.mk fun _ => Spdx2To3.actorDigits d,
-                   inputIds := Thunk.mk fun _ => Spdx2To3.inputIds d }
+                   actorTables := Thunk.mk fun _ => .of (actorDigits d) (inputIds d) }
   { c with retreatedNodes := Thunk.mk fun _ => c.findRetreatedNodes,
            describedByEntries := Thunk.mk fun _ => c.findDescribedByEntries }
 

@@ -133,6 +133,89 @@ abbrev actorFree (d : Doc) (k n e : String) : List String :=
 abbrev actorIndex (d : Doc) (k n e : String) : Nat :=
   ((collidingActors d k n e).mergeSort actorOrder).idxOf (n, e)
 
+theorem actorTables_rivals (actors : List (String × String × String × String)) (taken : List String) (k h : String) :
+    ((ActorTables.of actors taken).rivals.getD (k, h) []).Nodup ∧
+      ∀ x, x ∈ (ActorTables.of actors taken).rivals.getD (k, h) [] ↔ (k, h, x) ∈ actors := by
+  simp only [ActorTables.of]
+  induction actors with
+  | nil => simp
+  | cons a l ih =>
+    obtain ⟨k', h', y⟩ := a
+    simp only [List.foldr_cons]
+    generalize List.foldr _ _ l = m at ih ⊢
+    split
+    · rename_i hc
+      refine ⟨ih.1, fun x => ?_⟩
+      rw [ih.2 x, List.mem_cons]
+      refine ⟨Or.inr, ?_⟩
+      rintro (e | hx)
+      · simp only [Prod.mk.injEq] at e
+        obtain ⟨rfl, rfl, rfl⟩ := e
+        exact (ih.2 x).mp (by simpa using hc)
+      · exact hx
+    · rename_i hc
+      by_cases e : (k', h') = (k, h)
+      · simp only [Prod.mk.injEq] at e
+        obtain ⟨rfl, rfl⟩ := e
+        simp only [Std.HashMap.getD_insert_self]
+        refine ⟨List.nodup_cons.mpr ⟨by simpa using hc, ih.1⟩, fun x => ?_⟩
+        rw [List.mem_cons, ih.2 x, List.mem_cons]
+        simp
+      · have ne : ((k', h') == (k, h)) = false := by simpa using e
+        rw [Std.HashMap.getD_insert, ne]
+        refine ⟨ih.1, fun x => ?_⟩
+        rw [ite_eq_right (by simp), ih.2 x, List.mem_cons]
+        refine ⟨Or.inr, ?_⟩
+        rintro (e' | hx)
+        · simp only [Prod.mk.injEq] at e'
+          exact absurd (by rw [e'.1, e'.2.1]) e
+        · exact hx
+
+theorem mergeSort_actorOrder_eq {a b : List (String × String)} (h : a.Perm b) :
+    a.mergeSort actorOrder = b.mergeSort actorOrder :=
+  List.Perm.eq_of_pairwise (fun x y _ _ => actorOrder_antisymm x y)
+    (List.pairwise_mergeSort actorOrder_trans actorOrder_total a)
+    (List.pairwise_mergeSort actorOrder_trans actorOrder_total b)
+    (((List.mergeSort_perm _ _).trans h).trans (List.mergeSort_perm _ _).symm)
+
+theorem actorTables_id (actors : List (String × String × String × String)) (taken : List String)
+    (k n e : String) : (ActorTables.of actors taken).id k n e = actorIdIn actors taken k n e := by
+  have ⟨hn, hm⟩ := actorTables_rivals actors taken k (hash8 [n, e])
+  simp only [ActorTables.id, actorIdIn]
+  generalize (ActorTables.of actors taken).rivals.getD (k, hash8 [n, e]) [] = l at hn hm ⊢
+  have perm : (if l.contains (n, e) then l else (n, e) :: l).Perm (collidingIn actors k n e) := by
+    have mem (x : String × String) : x ∈ collidingIn actors k n e ↔ x = (n, e) ∨ x ∈ l := by
+      rw [hm x]
+      simp only [collidingIn, List.mem_eraseDups, List.mem_cons, List.mem_filterMap]
+      refine or_congr Iff.rfl ⟨?_, fun h => ⟨_, h, by simp⟩⟩
+      rintro ⟨⟨k', h', n', e'⟩, ha, hs⟩
+      by_cases c : (k' == k && h' == hash8 [n, e]) = true
+      · simp only [c, ite_true, Option.some.injEq] at hs
+        simp only [Bool.and_eq_true, beq_iff_eq] at c
+        rw [← hs, ← c.1, ← c.2]; exact ha
+      · simp [c] at hs
+    have nodup : (collidingIn actors k n e).Nodup := nodup_eraseDups _
+    split
+    · rename_i hc
+      have hc : (n, e) ∈ l := by simpa using hc
+      refine (List.perm_ext_iff_of_nodup hn nodup).mpr fun x => ?_
+      rw [mem x]
+      exact ⟨Or.inr, fun h => h.elim (fun h => h ▸ hc) id⟩
+    · rename_i hc
+      refine (List.perm_ext_iff_of_nodup (List.nodup_cons.mpr ⟨by simpa using hc, hn⟩) nodup).mpr fun x => ?_
+      rw [mem x, List.mem_cons]
+  have contains : (ActorTables.of actors taken).taken.contains (actorBase k n e) = taken.contains (actorBase k n e) := by
+    simp [ActorTables.of]
+  rw [mergeSort_actorOrder_eq perm, perm.length_eq, contains]
+  rfl
+
+theorem actor_iri (d : Doc) (kind cls name : String) (email : Option String) :
+    (actor (Ctx.ofDoc d) kind cls name email).1 = (Ctx.ofDoc d).iri (actorId d kind name (email.getD "")) := by
+  have h := actorTables_id (actorDigits d) (inputIds d) kind name (email.getD "")
+  unfold actorId
+  rw [← h]
+  rfl
+
 theorem actorId_cases (d : Doc) (k n e : String) :
     (actorId d k n e = actorBase k n e ∧ (collidingActors d k n e).length = 1 ∧
       actorBase k n e ∉ inputIds d) ∨
@@ -204,12 +287,7 @@ theorem actorId_inj (d : Doc) {a b : String × String × String} (ha : a ∈ act
   · rcases cb with ⟨rfl, -⟩ | ⟨-, hib, idb⟩
     · exact absurd rfl ne
     have perm := collidingActors_perm d ha hb hh
-    have sorted (k n e : String) := List.pairwise_mergeSort actorOrder_trans actorOrder_total
-      (collidingActors d k n e)
-    have order : (collidingActors d ka na ea).mergeSort actorOrder =
-        (collidingActors d ka nb eb).mergeSort actorOrder :=
-      List.Perm.eq_of_pairwise (fun x y _ _ => actorOrder_antisymm x y) (sorted ka na ea)
-        (sorted ka nb eb) (((List.mergeSort_perm _ _).trans perm).trans (List.mergeSort_perm _ _).symm)
+    have order := mergeSort_actorOrder_eq perm
     have free : actorFree d ka na ea = actorFree d ka nb eb := by
       simp only [actorFree, actorBase, hh, perm.length_eq]
     have hib' : actorIndex d ka nb eb < (actorFree d ka na ea).length := by rw [free]; exact hib

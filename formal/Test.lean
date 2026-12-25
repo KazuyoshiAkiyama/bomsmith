@@ -29,6 +29,9 @@ open Bomsmith.Stage1 in
 open Bomsmith.Stage1 in
 #assert_standard_axioms actorIri_unique
 
+open Bomsmith.Spdx2To3 in
+#assert_standard_axioms actorTables_id actor_iri
+
 open Bomsmith.Stage1 in
 #assert_standard_axioms toSpdx2_valid toSpdx2_respects_equiv
 
