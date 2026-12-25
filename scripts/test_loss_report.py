@@ -122,7 +122,7 @@ class LossReport(unittest.TestCase):
         self.assertEqual(data["input"], {"documentId": "https://example.org/spdx/lossy#SPDXRef-DOCUMENT", "sha256": sha(r.source)})
         self.assertEqual(data["output"], {"documentId": back["documentNamespace"], "sha256": sha(r.output)})
 
-    def test_a_piped_input_gives_the_same_loss_file(self):
+    def test_a_piped_input_gives_the_same_loss_list_file(self):
         tag_value = ROOT / "tests" / "convert" / "lossy.spdx"
         for direction, source in [("json", tag_value.with_suffix(".spdx.json")), ("tv", tag_value), ("spdx3", LOSSY3)]:
             with self.subTest(direction):

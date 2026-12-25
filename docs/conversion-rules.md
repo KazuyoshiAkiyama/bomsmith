@@ -1512,7 +1512,7 @@ The approved statement `norm23_losses` requires a loss at each field of these re
 
 This section defines the words that bomsmith uses in a sense of its own. It is for a reader of these documents, of the code, and of the files that bomsmith writes. A word that SPDX, RDF, SHACL, or Lean defines keeps that meaning and is not listed here.
 
-The column "Not" lists names that the project used before for the same thing. `scripts/check_sources.py` reads that column and fails when one of them comes back. `docs/worklog.md`, `docs/spec.md`, and `docs/mapping/` are outside this check, because they are a record or need a separate approval.
+The column "Not" lists names that the project used before for the same thing. `scripts/check_sources.py` reads that column and fails when one of them comes back. The check reads Lean, Python, Rust, shell, and Markdown files. It skips records of the past, the specification, the mapping, and files copied from elsewhere (`TERM_EXEMPT` in the script). A replaced name that is also ordinary English, such as "guard" or "original entry", is not in the column.
 
 ### Conversion
 
@@ -1524,7 +1524,7 @@ The column "Not" lists names that the project used before for the same thing. `s
 | conversion rule | What the conversion does with one field or one property. | |
 | external document | Another document that this document refers to: by `externalDocumentRefs` in SPDX 2.3, by `import` or `namespaceMap` in SPDX 3. | |
 | external element | An element of an external document. | element of another document; elements of another document |
-| retreat, retreated entry | To retreat a value is to keep its original form in an extension of the SPDX 3 output, so that the conversion to SPDX 2.3 returns it unchanged. A retreated entry is the JSON text of one entry of `relationships`, `revieweds`, or `annotations` that is kept in this way (section 6). | kept entry; kept entries |
+| retreat, retreated entry | To retreat a value is to keep its original form in an extension of the SPDX 3 output, so that the conversion to SPDX 2.3 returns it unchanged when nobody edited the node. A retreated entry is the JSON text of one entry of `relationships`, `revieweds`, or `annotations` that is kept in this way (section 6). | kept entry; kept entries |
 | ambiguous name | The name of an end when the SPDX 2.3 document has more than one name for that element, for example two `DocumentRef-` names of one namespace. | |
 | actor | A person, an organization, or a tool, both as the SPDX 2.3 string and as the SPDX 3 element. In SPDX 3, a `Tool` is not an `Agent`. | |
 | end | One side of a relationship: `from` or `to` in SPDX 3, `spdxElementId` or `relatedSpdxElement` in SPDX 2.3. To swap the ends is to exchange the two sides. | |

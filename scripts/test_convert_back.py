@@ -149,7 +149,7 @@ class MadeUpNamespace(Case):
     def test_no_document_node(self):
         self.check_invariant("ns-nodoc", self.without_namespace(with_document=False))
 
-    def test_given_namespace_with_the_made_up_prefix_is_kept(self):
+    def test_given_namespace_with_the_generated_prefix_is_kept(self):
         ns = "https://spdx.org/spdxdocs/bomsmith-0123456789abcdef#"
         value = graph(creation("_:ci", ns + "SPDXRef-acme"),
                       element("Organization", ns + "SPDXRef-acme", name="acme"),

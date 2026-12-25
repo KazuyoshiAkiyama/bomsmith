@@ -39,7 +39,7 @@ def replaced_names() -> list[tuple[str, re.Pattern[str]]]:
     names = [n.strip() for cell in cells for c in cell for n in c.split(";") if n.strip()]
     if not names:
         raise SystemExit(f"{TERMS}: no replaced name in section 12")
-    return [(n, re.compile(rf"(?<!\w){re.escape(n)}(?!\w)", re.I)) for n in names]
+    return [(n, re.compile(r"(?<![^\W_])" + re.escape(n).replace(r"\ ", "[ _-]").replace(r"\-", "[ _-]") + r"(?![^\W_])", re.I)) for n in names]
 
 
 def tracked_files() -> list[str]:

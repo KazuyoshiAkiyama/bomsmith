@@ -68,7 +68,7 @@ class RestoreSpdx2(unittest.TestCase):
             (d["documentNamespace"], "/files/0/artifactOfs"): FALSE_ENTRY,
             (d["documentNamespace"], "/packages/0/packageExtra"): FALSE_ENTRY})
 
-    def test_a_file_and_a_snippet_that_the_conversion_back_drops_come_back(self):
+    def test_a_file_and_a_snippet_that_the_conversion_to_spdx2_drops_come_back(self):
         f = {"SPDXID": "SPDXRef-f", "fileName": "./f", "copyrightText": "me",
              "checksums": [{"algorithm": "X-1", "checksumValue": "00"}]}
         s = {"SPDXID": "SPDXRef-s", "snippetFromFile": "SPDXRef-f", "name": "part",
@@ -89,7 +89,7 @@ class RestoreSpdx2(unittest.TestCase):
         alone = Restored("patch-alone", doc(packages=[pkg(p), pkg(q)], relationships=rels[1:]))
         self.assertEqual(alone.doc["relationships"], rels[1:])
 
-    def test_a_value_that_the_input_did_not_have_is_not_made_up(self):
+    def test_a_value_that_the_input_did_not_have_is_not_generated(self):
         r = Restored("generated", doc(packages=[pkg()]))
         self.assertNotIn("filesAnalyzed", r.element("packages", "SPDXRef-p1"))
         self.assertNotIn("filesAnalyzed", [s["location"]["field"] for s in r.report["synthesized"]])
@@ -189,7 +189,7 @@ class RestoreSpdx2(unittest.TestCase):
         self.assertNotIn("top", moved.doc)
         self.assertEqual(moved.reasons()[(NS, "/top")], "The output is another document.")
 
-    def test_a_made_up_license_and_a_required_name(self):
+    def test_a_generated_license_and_a_required_name(self):
         r = Restored("license", doc(packages=[dict(pkg(), licenseConcluded="LicenseRef-b")]))
         self.assertEqual((r.code, r.doc.get("hasExtractedLicensingInfos", [])), (0, []))
         self.assertEqual(Restored("no-name", doc(packages=[dict(pkg(), name="")])).code, 0)

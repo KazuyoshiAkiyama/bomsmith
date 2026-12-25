@@ -477,7 +477,7 @@ class Equivalences(Same):
                      ranges({"reference": "SPDXRef-f2"}, {})),
         ]
 
-    def test_8_and_9_spellings_the_way_back_changes(self):
+    def test_8_and_9_spellings_the_second_conversion_changes(self):
         for s in self.spellings():
             with self.subTest(s.name):
                 self.assertEqualDocs(s.spelled, s.written, mode="r7")
@@ -1199,7 +1199,7 @@ class RelationshipSource(unittest.TestCase):
                         documentDescribes=[self.p], relationships=[self.describes, *relationships])
                 self.assertSources(d, name, (field("package", self.p, "hasFiles"), self.f))
 
-    def test_control_what_the_conversion_back_writes_is_no_loss(self):
+    def test_control_what_the_conversion_to_spdx2_writes_is_no_loss(self):
         for name, fields in [
             ("source-both", dict(documentDescribes=[self.p], relationships=[self.describes])),
             ("source-member-and-described-by", dict(documentDescribes=[self.p], relationships=[self.described_by])),
@@ -1789,7 +1789,7 @@ class Homepage(unittest.TestCase):
         back = [l["pattern"] for l in load(b)["losses"]]
         return written, losses, back, load(e)["packages"][0].get("homepage")
 
-    def test_an_empty_homepage_is_written_and_the_conversion_back_declares_it(self):
+    def test_an_empty_homepage_is_written_and_the_conversion_to_spdx2_declares_it(self):
         written, losses, back, homepage = self.convert("", "homepage-empty")
         self.assertEqual((written, losses, back, homepage),
                          ([""], [], ["spdx3-to-spdx2/unsupported-property"], None))
