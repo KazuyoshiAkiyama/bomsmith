@@ -140,5 +140,5 @@ A new session reads this file first and resumes from "What to do next". The desi
    - The comparison of R7 and R8 calls `structural`, `rule`, and `noInformation` (the function behind `NoInformation`) of E3, and those definitions are not approved. A change of them in the review of E3 changes the comparison and the generator of R8. The conversion `toSpdx2` does not call them.
    - Open points in the code from the comment reviews: the fuel of `blankColors.go` and of `freshId` rests on an argument that is tested and not proved, and `namespaceGenerated` copies a private condition of `Spdx2.context`.
    - Whether `artifactOfs` enters the model (carried over from E3).
-3. The Rust implementation, with `spdx3-rs` (B41). The Lean model moves to a pinned branch first. E8, the comparison with 0.1, is left out.
+3. The Rust implementation, with `spdx3-rs` (B41). The model is complete, and the branch `lean-model` keeps it. Do not change the Lean files on `main`. E8, the comparison with 0.1, is left out.
 4. Preparation for stage 2. Define the semantics of the fragment (I2), and how blank-node replacement is treated (I3).

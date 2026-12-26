@@ -580,9 +580,11 @@ The next table gives the state of each part. No work of P1 is open.
 | 2. Semantics of SHACL | Nothing. `report_iff` is the proof. | `docs/p1/shacl-contract.md` |
 | 3. Verified JSON-LD reader | Nothing. `readValue_correct` proves which triples come from which node object. The contract lists the definitions that it relies on. | `docs/p1/jsonld-contract.md` |
 | 4. Speed of `decode` | Nothing. The measurements call for no change. | J43 of B43 |
-| Loss list and restoration | Nothing. `docs/loss-list.md` is the specification, and `apply_entries` is the proof. | J2 to J7 and J23 to J35 of B43 |
+| Loss list and restoration | Nothing. `docs/loss-list.md` is the specification, and `apply_entries` is the proof. | J2 to J7, J23 to J35, and J48 to J53 of B43 |
 
 The maintainer decided on 2026-12-26 to leave out E8, the comparison with bomsmith 0.1. The completion of P1 does not depend on it. No test therefore shows where the results of the model differ from those of 0.1. The proofs, the official examples, and the generated documents are the evidence for the model.
+
+All of P1 was done on 2026-12-26, so the model is complete. The branch `lean-model` keeps it. The branch starts at the commit that adds this paragraph, and it gets no more commits. `main` still holds the Lean files until the Rust implementation replaces them, and nobody develops them there. The maintainer has not reviewed the definitions of E3 and E4 that `docs/worklog.md` lists. An order that comes from this review, or from the pages of the judgments, changes the Rust implementation.
 
 The four parts of P1 do not name OpenVEX, CSAF, `merge`, `diff`, `query`, or `normalize` of `docs/spec.md`. Those functions have no Lean model.
 
