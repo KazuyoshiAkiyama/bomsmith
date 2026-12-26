@@ -191,6 +191,4 @@ def restore (f : Format) (l : Losses) (outputMatches : Bool) (back : Json) : Exc
   let lost := es.filter fun e => !(e.original.all (inDocument.contains ·.fact))
   return { document, notApplied := notApplied ++ lost }
 
-def contentText (j : Json) : String := (canonical j).compress
-
 end Bomsmith.LossList

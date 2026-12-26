@@ -251,7 +251,7 @@ class Entries(unittest.TestCase):
                 ("cdx", CDX, (cdx, spdx3), None), ("spdx3-to-cdx", LOSSY3, (spdx3, cdx), None)]:
             with self.subTest(direction):
                 r = Run("header-" + direction, direction, source)
-                self.assertEqual((r.list["version"], r.list["tool"], r.list["toolVersion"]), (4, "bomsmith", version))
+                self.assertEqual((r.list["version"], r.list["tool"], r.list["toolVersion"]), (5, "bomsmith", version))
                 self.assertEqual((r.list["from"], r.list["to"]), formats)
                 self.assertEqual((r.list["input"]["sha256"], r.list["output"]["sha256"]), (sha(r.source), sha(r.path("out"))))
                 if ids:
@@ -397,6 +397,14 @@ class Entries(unittest.TestCase):
         r = Run("creation", "spdx3", one_package_document(*packages, other)).restore()
         self.assertTrue(r.report["givesInputBack"])
         self.assertLess(len([e for e in r.list["losses"] if e["location"]["field"] == "/creationInfo"]), 10)
+
+    def test_blank_nodes_that_differ_in_the_type_of_a_value_stay_two(self):
+        foo = lambda v: {"type": "Foo", "a": v}
+        values = ["1", 1, "true", True, "1.5", 1.5, {"@id": "urn:x"}, "urn:x"]
+        v = {"type": "security_Vulnerability", "spdxId": NS + "#v", "creationInfo": "_:ci", "name": "v", "one": [foo(x) for x in values]}
+        r = Run("types-of-values", "spdx3", one_package_document(v)).restore()
+        self.assertTrue(r.report["givesInputBack"])
+        self.assertEqual(len(node(r.restored, "v")["one"]), len(values))
 
     def test_a_shared_long_text_is_written_once(self):
         shared = {"@id": "_:x", "type": "ExternalRef", "externalRefType": "other", "locator": ["https://e.org"], "comment": "long " * 40_000}

@@ -4,7 +4,7 @@
     {
       "type": "SpdxDocument",
       "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
-      "creationInfo": "_:b16196339661143796163",
+      "creationInfo": "_:b05cb11552da8500073a01f5b8c87e5dc",
       "element": [
         "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom",
         "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app",
@@ -43,7 +43,7 @@
     {
       "type": "software_Sbom",
       "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom",
-      "creationInfo": "_:b16196339661143796163",
+      "creationInfo": "_:b05cb11552da8500073a01f5b8c87e5dc",
       "element": [
         "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib",
         "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#old",
@@ -56,7 +56,7 @@
     {
       "type": "software_Package",
       "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app",
-      "creationInfo": "_:b16196339661143796163",
+      "creationInfo": "_:b05cb11552da8500073a01f5b8c87e5dc",
       "name": "app",
       "software_packageVersion": "1.0",
       "software_primaryPurpose": "application"
@@ -64,7 +64,7 @@
     {
       "type": "security_VexAffectedVulnAssessmentRelationship",
       "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-2806277dd9a26cde",
-      "creationInfo": "_:b16196339661143796163",
+      "creationInfo": "_:b05cb11552da8500073a01f5b8c87e5dc",
       "from": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#v",
       "relationshipType": "affects",
       "security_actionStatement": "Update.",
@@ -75,27 +75,27 @@
     {
       "type": "Person",
       "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798",
-      "creationInfo": "_:b16196339661143796163",
+      "creationInfo": "_:b05cb11552da8500073a01f5b8c87e5dc",
       "name": "Example"
     },
     {
       "type": "software_Package",
       "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib",
-      "creationInfo": "_:b16196339661143796163",
+      "creationInfo": "_:b05cb11552da8500073a01f5b8c87e5dc",
       "name": "lib",
       "software_primaryPurpose": "library"
     },
     {
       "type": "software_Package",
       "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#old",
-      "creationInfo": "_:b16196339661143796163",
+      "creationInfo": "_:b05cb11552da8500073a01f5b8c87e5dc",
       "name": "old",
       "software_primaryPurpose": "library"
     },
     {
       "type": "security_Vulnerability",
       "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#v",
-      "creationInfo": "_:b16196339661143796163",
+      "creationInfo": "_:b05cb11552da8500073a01f5b8c87e5dc",
       "extension": [
         {
           "type": "extension_CdxPropertiesExtension",
@@ -119,7 +119,7 @@
     },
     {
       "type": "CreationInfo",
-      "@id": "_:b16196339661143796163",
+      "@id": "_:b05cb11552da8500073a01f5b8c87e5dc",
       "created": "2026-01-01T00:00:00Z",
       "createdBy": [
         "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798"

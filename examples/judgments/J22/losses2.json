@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "tool": "bomsmith",
   "toolVersion": "0.0.1",
   "from": {
@@ -15,7 +15,7 @@
   "input": {
     "documentId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
     "sha256": "54c361b3250b2353bc264ca058e4dcee16f6a53c0a182e0e3eafaaed5e98872c",
-    "contentSha256": "fcf35678a3d0027d8c444136beafe232333beff23b75ed2f137e3e863a05212b"
+    "contentSha256": "6dc2f0b9d741bb366863db6a098934fdd912a23776dfe178d9d554853291f8ee"
   },
   "output": {
     "documentId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",

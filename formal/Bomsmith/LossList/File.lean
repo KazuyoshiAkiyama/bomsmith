@@ -1,5 +1,4 @@
 import Bomsmith.LossList.Directions
-import Bomsmith.Convert.Sha256
 import Bomsmith.Json.Limits
 
 /-! `docs/loss-list.md`, "The file". -/
@@ -9,7 +8,7 @@ namespace Bomsmith.LossList
 open Lean (Json)
 open Bomsmith.Rdf
 
-def formatVersion : Nat := 4
+def formatVersion : Nat := 5
 def toolVersion : String := "0.0.1"
 
 inductive Direction where
@@ -114,9 +113,7 @@ def notReturned : Kind :=
 
 def heldByOutput : List Place := [⟨root, ["dataLicense"], false⟩, ⟨root, ["specVersion"], false⟩]
 
-def contentDigest (j : Json) : String := Convert.Sha256.digest (contentText j).toUTF8
-
-def File.isInput (f : File) (document : Json) : Bool := f.contentSha256 == some (contentDigest document)
+def File.isInput (f : File) (document : Json) : Bool := f.contentSha256 == some (canonicalDigest document)
 
 def File.lossCounts (f : File) : List (String × Nat) :=
   let kinds := (f.losses.entries.filter (·.original.isSome)).map (·.kind) ++ f.unread.map (·.kind)
@@ -263,7 +260,7 @@ def Conversion.file (c : Conversion) (ctx : Spdx3.JsonLd.Context) : Except Strin
   let file : File :=
     { direction := c.direction, sourceSerialization := c.sourceSerialization, renamed, losses, unread := c.unread
       inputId := c.inputId, inputSha256 := Convert.Sha256.digest c.inputText.toUTF8
-      contentSha256 := if exact then some (contentDigest (format.normal input)) else none
+      contentSha256 := if exact then some (canonicalDigest (format.normal input)) else none
       outputId := c.outputId, outputSha256 := Convert.Sha256.digest c.outputText.toUTF8, givesInputBack := false }
   let givesInputBack := match File.ofText file.text >>= (·.restore ctx true back) with
     | .ok restored => file.isInput restored.document

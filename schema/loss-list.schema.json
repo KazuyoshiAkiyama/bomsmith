@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "bomsmith loss list, version 4",
+  "title": "bomsmith loss list, version 5",
   "description": "A new kind is a compatible change. A change of the meaning of a kind or of a member raises version.",
   "type": "object",
   "additionalProperties": false,
@@ -833,7 +833,7 @@
       }
     },
     "version": {
-      "const": 4
+      "const": 5
     }
   }
 }

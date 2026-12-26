@@ -4,7 +4,7 @@
     {
       "type": "SpdxDocument",
       "spdxId": "https://example.org/judgment#SPDXRef-DOCUMENT",
-      "creationInfo": "_:b7013741963799206208",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
       "name": "judgment",
       "profileConformance": [
         "core",
@@ -17,20 +17,20 @@
     {
       "type": "software_Package",
       "spdxId": "https://example.org/judgment#SPDXRef-app",
-      "creationInfo": "_:b7013741963799206208",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
       "name": "app",
       "software_primaryPurpose": "application"
     },
     {
       "type": "Organization",
       "spdxId": "https://example.org/judgment#SPDXRef-author",
-      "creationInfo": "_:b7013741963799206208",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
       "name": "Example"
     },
     {
       "type": "Relationship",
       "spdxId": "https://example.org/judgment#SPDXRef-r1",
-      "creationInfo": "_:b7013741963799206208",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
       "from": "https://example.org/judgment#SPDXRef-app",
       "relationshipType": "dependsOn",
       "to": [
@@ -41,14 +41,14 @@
     {
       "type": "software_Sbom",
       "spdxId": "https://example.org/judgment#sbom",
-      "creationInfo": "_:b7013741963799206208",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
       "rootElement": [
         "https://example.org/judgment#SPDXRef-app"
       ]
     },
     {
       "type": "CreationInfo",
-      "@id": "_:b7013741963799206208",
+      "@id": "_:bfbda5ccd047a9360246e8c0b45a9f510",
       "created": "2026-01-01T00:00:00Z",
       "createdBy": [
         "https://example.org/judgment#SPDXRef-author"

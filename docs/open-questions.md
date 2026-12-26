@@ -920,3 +920,24 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. The reader stays as it is, and `docs/p1/jsonld-contract.md` lists the differences.
 - Reason. The serialization that SPDX 3.0.1 describes does not use these forms. A key that is not in the context becomes a loss, and JSON-LD would drop it in silence.
 - Other options. Drop a `null` as JSON-LD does. A file from a careless tool is then read. Implement all of JSON-LD 1.1. Every JSON-LD document is read.
+
+### J48. The label of a blank node
+
+- Problem. The label was a hash of 64 bits that the Lean library defines, so no other program could compute it. It also left out the type of a value. Two blank nodes that differed only in `"1"` and `1` became one node, and `givesInputBack` was still `true`.
+- Adopted. The label is the start of a SHA-256 digest, with 32 hexadecimal digits. It is over a JSON text that has the type of each value. `version` becomes 5.
+- Reason. Every language has SHA-256, and two different nodes keep two labels. A loss list with entries takes about a fifth longer for a document with 4,000 packages.
+- Other options. The labels of RDF Dataset Canonicalization. A library exists for many languages, and rings of blank nodes get labels as well. Keep the hash and add the type. The file stays at version 4 in its form, but only Lean can read it.
+
+### J49. The text under `input.contentSha256`
+
+- Problem. The specification did not say which text the digest is over, so only bomsmith could check it.
+- Adopted. The section "Canonical text" of `docs/loss-list.md` defines the text. An array is in the order of its texts and holds each text once. A number has no exponent.
+- Reason. The order and the repetition of members say nothing (B36), and a number can have up to 64 digits.
+- Other options. The JSON Canonicalization Scheme of RFC 8785. Libraries exist, but it keeps the order of an array and cuts a number to the precision of a `double`. No definition, and a digest that only bomsmith checks. It needs no work.
+
+### J50. How the specification of the loss list is checked
+
+- Problem. The Rust implementation will follow `docs/loss-list.md`. A gap in the text shows only when someone writes a program from it.
+- Adopted. `scripts/test_loss_list_spec.py` restores documents from the text alone. It shares no code with Lean, and it calls `oracle` only for the reverse conversion. Its digest has to equal the one in the loss list.
+- Reason. Such a program finds each gap now, and the Rust implementation can use it as a comparison.
+- Other options. Wait for the Rust implementation. One program less to maintain. A list of input files with their expected results. Any language can use it with no Python.

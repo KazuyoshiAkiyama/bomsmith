@@ -1172,6 +1172,48 @@
    ]
   },
   {
+   "id": "J48",
+   "group": "The loss list and the restoration",
+   "input": "j48.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "look": "The two nodes differ only in the text `1` and the number `1`. The restored document has both.",
+   "checks": [
+    [
+     "restored",
+     "has",
+     "\"example_value\":\"1\""
+    ],
+    [
+     "restored",
+     "has",
+     "\"example_value\":1"
+    ]
+   ]
+  },
+  {
+   "id": "J49",
+   "group": "The loss list and the restoration",
+   "input": "j49.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "look": "`contentSha256` is the digest of the content. The restored document has `b` once, and its digest is the same.",
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"contentSha256\""
+    ],
+    [
+     "restoreReport",
+     "has",
+     "\"givesInputBack\":true"
+    ]
+   ]
+  },
+  {
    "id": "J1",
    "group": "Input limits",
    "input": "j1.spdx.json",
@@ -1289,6 +1331,14 @@
    "input": null,
    "steps": [],
    "look": "The document would need millions of pairs.",
+   "checks": []
+  },
+  {
+   "id": "J50",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "It is about a test.",
    "checks": []
   },
   {

@@ -1,4 +1,5 @@
 import Bomsmith.LossList.Entry
+import Bomsmith.LossList.Text
 import Bomsmith.Spdx3.JsonLdWrite
 import Bomsmith.Spdx2To3.Terms
 import Bomsmith.Json.Limits
@@ -27,17 +28,24 @@ def isBlank : Term → Bool
   | .bnode _ => true
   | _ => false
 
+def labelFrom (names : Names) (properties : List (String × Term)) : Term :=
+  .bnode ("b" ++ ((canonicalDigest (.arr (properties.map fun (p, o) => .mkObj (("property", .str p) :: match names.getD o o with
+    | .iri s => [("iri", .str s)]
+    | .bnode b => [("label", .str b)]
+    | .literal s d lang => [("text", .str s), ("datatype", .str d)] ++ (lang.map fun l => ("language", Json.str l)).toList)).toArray)).take 32).toString)
+
 def contentLabels (props : Properties) : Names :=
-  let blanks := props.toList.filter (isBlank ·.1)
-  let round (names : Names) : Names := .ofList (blanks.map fun (t, ps) =>
-    let parts := (ps.map fun (p, o) => s!"{p}\x1f{(names.getD o o).key}").mergeSort
-    (t, .bnode s!"b{hash parts}"))
+  let described := props.toList.filter (isBlank ·.1)
+  let undescribed := props.toList.flatMap fun (_, ps) => ps.filterMap fun (_, o) => if isBlank o && !props.contains o then some (o, []) else none
+  let blanks := described ++ undescribed
+  let (inner, leaves) := blanks.partition fun (_, ps) => ps.any (isBlank ·.2)
+  let start : Names := leaves.foldl (init := .ofList (inner.map fun (t, _) => (t, .bnode "b"))) fun m (t, ps) => m.insert t (labelFrom ∅ ps)
   let rec go : Nat → Names → Names
     | 0, names => names
     | n + 1, names =>
-      let next := round names
-      if blanks.all fun (t, _) => names.get? t == next.get? t then names else go n next
-  go (({} : Json.Limits).depth + 1) (.ofList (blanks.map fun (t, _) => (t, .bnode "b")))
+      let next := inner.map fun (t, ps) => (t, labelFrom names ps)
+      if next.all fun (t, label) => names.get? t == some label then names else go n (next.foldl (fun m (t, label) => m.insert t label) names)
+  go (({} : Json.Limits).depth + 1) start
 
 def withContentLabels (g : Graph) : Graph := distinctTriples (rename (contentLabels (propertiesOf g)) g)
 

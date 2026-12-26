@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "tool": "bomsmith",
   "toolVersion": "0.0.1",
   "from": {
@@ -15,7 +15,7 @@
   "input": {
     "documentId": "https://example.org/judgment#SPDXRef-DOCUMENT",
     "sha256": "aed102244b7c2ad493948f1cc4eac2f15ab14457df89537f44cefcf0f3ef523c",
-    "contentSha256": "64d67a509dbbd36ed07557239cd0ee51ef2c8dfcb3dd6360f06f7a8ce4e18a93"
+    "contentSha256": "b49502cb9ab76dfb1e01f927e87fd277b840f7ebd7229bca4c73990fac9fb716"
   },
   "output": {
     "documentId": "https://example.org/judgment",
@@ -82,7 +82,7 @@
         "field": "/@graph/-"
       },
       "original": {
-        "@id": "_:b16258130366635070901",
+        "@id": "_:b8f1e51619ae59e50835cfed335818380",
         "software_contentIdentifierType": "gitoid",
         "software_contentIdentifierValue": "gitoid:blob:sha1:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "type": "software_ContentIdentifier"
@@ -177,7 +177,7 @@
         "field": "/@graph/-"
       },
       "converted": {
-        "creationInfo": "_:b7013741963799206208",
+        "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
         "simplelicensing_licenseExpression": "CC0-1.0",
         "spdxId": "https://example.org/judgment#SPDXRef-LicenseExpression-2254407e0c6b0121",
         "type": "simplelicensing_LicenseExpression"
@@ -196,7 +196,7 @@
         "to": [
           "https://example.org/judgment#SPDXRef-app"
         ],
-        "creationInfo": "_:b7013741963799206208",
+        "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
         "relationshipType": "describes",
         "spdxId": "https://example.org/judgment#SPDXRef-Relationship-a68fafd9df69c60a",
         "type": "Relationship"

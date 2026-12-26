@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "tool": "bomsmith",
   "toolVersion": "0.0.1",
   "from": {
@@ -85,13 +85,11 @@
         "field": "/@graph/-"
       },
       "original": {
-        "@id": "_:b14686065510990785365",
-        "comment": "two",
+        "@id": "_:b91816dcdddefd93ec34fb9fbb9f5aa7c",
+        "comment": "one",
         "type": "Hash",
         "x": {
-          "comment": "one",
-          "type": "Hash",
-          "x": "_:r2"
+          "@id": "_:b91816dcdddefd93ec34fb9fbb9f5aa7c"
         }
       },
       "detail": "CycloneDX 1.6 has no place for this value."
@@ -104,11 +102,13 @@
         "field": "/@graph/-"
       },
       "original": {
-        "@id": "_:b5979173971082415018",
-        "comment": "one",
+        "@id": "_:ba6fefa83e54cce381416a36902ab07d4",
+        "comment": "two",
         "type": "Hash",
         "x": {
-          "@id": "_:b5979173971082415018"
+          "comment": "one",
+          "type": "Hash",
+          "x": "_:r2"
         }
       },
       "detail": "CycloneDX 1.6 has no place for this value."

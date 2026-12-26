@@ -4,7 +4,7 @@ A loss list is a JSON file that `oracle convert` writes next to its output. It h
 
 SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6 have different data models, so some values have no place in the other format. The conversion does not force a value into a place with another meaning. It declares the value as a loss, and the loss list keeps it.
 
-This document specifies version 4 of the file for each program that writes or reads one. The conversion rules are in [conversion-rules.md](conversion-rules.md). The decisions behind this document are B42 and B43 of [open-questions.md](open-questions.md).
+This document specifies version 5 of the file for each program that writes or reads one. The conversion rules are in [conversion-rules.md](conversion-rules.md). The decisions behind this document are B42 and B43 of [open-questions.md](open-questions.md).
 
 ## Commands
 
@@ -19,7 +19,7 @@ oracle restore CONTEXT OUTPUT LOSSES.json RESTORED.json REPORT.json
 - With `--fail-on-loss` and without `--loss-list`, the line gives the number of losses, such as `bomsmith: spdx2-to-spdx3: 3 losses (no-assertion 1, spelling 2)`.
 - With `--fail-on-loss`, `oracle convert` exits with 3 when `summary.total` is not 0 and no other condition of a non-zero exit code holds. Without it, a loss does not change the exit code.
 - `oracle restore` finds the direction in the loss list.
-- `oracle restore` exits with 2 and writes nothing when a file does not read, when a file is over a limit, or when the version of the loss list is not 4. Otherwise it exits with 0.
+- `oracle restore` exits with 2 and writes nothing when a file does not read, when a file is over a limit, or when the version of the loss list is not 5. Otherwise it exits with 0.
 - Both commands exit with 2 when they cannot write a file. Files that they wrote before stay.
 
 ## The guarantee
@@ -44,7 +44,7 @@ A comparison in each conversion covers the rest. The proof does not cover the st
 - `unread` has an entry, because the conversion did not read that part of the input.
 - An SPDX 3 input has a ring of blank nodes, or a chain of more than 64 of them. The labels of the section SPDX 3 documents do not tell such nodes apart. No SBOM needs them.
 
-`input.contentSha256` lets `oracle restore` make the comparison again. The command computes the same digest for the restored document, so its own `givesInputBack` holds also when someone changed the loss list.
+`input.contentSha256` lets `oracle restore` make the comparison again. The command computes the digest of the restored document, so its own `givesInputBack` holds also when someone changed the loss list.
 
 When someone changed the output, `oracle restore` guarantees nothing. The section Restoration says what it does then.
 
@@ -67,7 +67,7 @@ The example is the loss list of an SPDX 2.3 document whose package has the suppl
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "tool": "bomsmith",
   "toolVersion": "0.0.1",
   "from": {
@@ -129,11 +129,11 @@ The file is JSON in UTF-8, with an indent of two spaces and a final line break. 
 
 | Member | Content |
 | --- | --- |
-| `version` | `4`. A change of the meaning of a kind or of a member raises it. A new kind does not. |
+| `version` | `5`. A change of the meaning of a kind or of a member raises it. A new kind does not. |
 | `tool`, `toolVersion` | `bomsmith` and the `version` of `formal/lakefile.toml`. |
 | `from`, `to` | The `format`, its `version`, and the `serialization`: `JSON`, `JSON-LD`, or `tag-value`. |
 | `input`, `output` | `sha256` is the SHA-256 (FIPS 180-4) of the bytes of the file. `documentId` is the `documentNamespace` of an SPDX 2.3 document, the IRI of the `SpdxDocument` of an SPDX 3 document, or the `serialNumber` of a CycloneDX document. It is empty when the document has none. |
-| `input.contentSha256` | The SHA-256 of the content of the input as the section The guarantee compares it. It is absent when `givesInputBack` cannot be `true`. |
+| `input.contentSha256` | The digest of the content of the input. See the section Canonical text. It is absent when `givesInputBack` cannot be `true`. |
 | `givesInputBack` | See the section The guarantee. |
 | `summary` | `byKind` counts the entries of `losses` that have an original value, and the entries of `unread`, by their kind. `total` is their number without the kind `other-form`. |
 | `renamed` | The nodes of an SPDX 3 input that have another identifier after the reverse conversion, each with `original` and `converted`. |
@@ -142,6 +142,28 @@ The file is JSON in UTF-8, with an indent of two spaces and a final line break. 
 | `unread` | The parts of the input that the conversion does not read. |
 
 An entry of `unread` has a `kind`, a `location`, the `original`, and a `detail`. The `location` is a JSON Pointer (RFC 6901) from the top of the input, or `line` and a number for tag-value. The restoration does not use these entries. A person can.
+
+## Canonical text
+
+The canonical text of a JSON value is one text for all JSON files that say the same. The digests of this document are SHA-256 over its bytes in UTF-8.
+
+| Value | Canonical text |
+| --- | --- |
+| text | The escapes are `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, and `\t`. Each other character below U+0020 is `\u` and four lowercase hexadecimal digits. Every other character stands as it is. |
+| number | A decimal number with no exponent, no `+`, no zero at the end of the fraction, and no fraction of zero. For example, `1e2` is `100`, `1.50` is `1.5`, and `-0` is `0`. |
+| array | The canonical texts of the members in the order of their code points, each text once |
+| object | The keys in the order of their code points, each with the canonical text of its value |
+
+There is no white space between the parts. For example, the canonical text of `{"b": [2, 1.0, 2], "a": null}` is `{"a":null,"b":[1,2]}`.
+
+`input.contentSha256` is the digest of the content of the input. The content is this document:
+
+| Input | Content |
+| --- | --- |
+| SPDX 2.3 JSON | the JSON document, without each key whose value is an empty array |
+| SPDX 2.3 tag-value | the same for the SPDX 2.3 JSON of the document |
+| SPDX 3.0.1 | the written form of the section SPDX 3 documents |
+| CycloneDX 1.6 | the JSON document |
 
 ## Facts
 
@@ -159,10 +181,14 @@ An identifier that a document has more than once does not name one object, so an
 
 A place is an element, a path of keys from that element, and a mark that tells a member of an array from the value of a key. The facts of a document are these:
 
-- a value that is not an object, an array, or an element is one fact at its place;
+- a value that is not an object or an array is one fact at its place, and so is an empty object or an empty array;
 - an object is taken apart, and each of its keys adds a step to the path;
-- a member of an array is one fact as a whole, and an array inside it is part of it;
-- an element is one fact that names it, at the place that holds it, and its keys start at the element.
+- a member of an array that is not an element is one fact as a whole, and everything inside it is part of the fact;
+- an element is one fact that names it, at the place that holds it, and its keys start at the element. Its identifier is one of these keys.
+
+In an SPDX document, a key whose value is an empty array gives no fact.
+
+Two facts are equal when their places are equal and they name the same element, or when their places and the canonical texts of their values are equal.
 
 A member of an array has no number. Two arrays with the same members give the same facts, in any order.
 
@@ -191,9 +217,66 @@ An entry holds one lost value, never the whole list around it. The size of the f
 
 An SPDX 3 document is a graph, and one graph has many JSON-LD texts. The comparison therefore uses one written form for both documents.
 
-1. The nodes get the identifiers of the input. SPDX 2.3 and CycloneDX do not keep each IRI, so an element can have another IRI after the reverse conversion. `renamed` lists each such pair. The conversion knows the pairs that its rules made. For the other nodes, it pairs two nodes with the same content.
-2. A blank node gets a label from its content, so two blank nodes with equal content become one. The label starts with `_:b` and holds a hash of 64 bits. The hash is not cryptographic, so a person can construct two nodes with one label.
-3. A blank node with at most 16 nodes in it is written at each place that holds it. Its number of places then makes no difference. Each full 1,024 bytes of texts and IRIs in it count as one more node. A larger blank node, a ring of blank nodes, and a `CreationInfo` are written once in `@graph` under their label.
+1. The nodes get the identifiers of the input. SPDX 2.3 and CycloneDX do not keep each IRI, so an element can have another IRI after the reverse conversion. `renamed` lists each such pair, and a program that restores a document needs only this list. The conversion knows the pairs that its rules made. For the other nodes, it pairs two nodes with the same content.
+2. Each blank node gets a label from its content. Two blank nodes with equal content become one.
+3. The pairs of `renamed` whose identifiers start with `_:` apply to these labels. They name `CreationInfo` nodes.
+4. A small blank node is written at each place that holds it. Its number of places then makes no difference.
+5. The triples become JSON.
+
+### The label of a blank node
+
+A label is `b` and the first 32 hexadecimal digits of a digest. The digest is over the canonical text of an array with one object for each triple of the node. The object has `property` with the IRI of the predicate, and these members for the value:
+
+| Value | Members |
+| --- | --- |
+| IRI | `iri` |
+| literal | `text`, and `datatype` with its IRI |
+| blank node | `label` with the label of that node |
+
+A node with no blank node among its values gets its label first. A blank node with no triple of its own has an empty array. Every other blank node starts with the label `b`. The labels of these nodes are then computed again, each time from the labels of the time before, until no label changes, and at most 65 times.
+
+### A copied blank node
+
+The size of a blank node is 1, plus 1 for each full 1,024 bytes in all its IRIs and literals together, plus the sizes of the blank nodes among its values. The type of the node is one of these IRIs, and the predicates are not. A `CreationInfo` has no size and counts as nothing in the size of another node.
+
+A node with a size of at most 16 is copied to each place that holds it. A node has no size, and is not copied, when its size is over 16 or when it has a value with no size that is not a `CreationInfo`. A ring of blank nodes has no size for this reason.
+
+### The JSON form
+
+`@context` is `https://spdx.org/rdf/3.0.1/spdx-context.jsonld`. `@graph` has one object for each node with an IRI that has a triple, and for each blank node that no other object holds.
+
+A node with an IRI has it in `spdxId`. A blank node in `@graph` has `_:` and its label in `@id`. A blank node that is the value of exactly one triple is an object at that place, with no `@id`. However, the members of a ring stay in `@graph` when nothing outside the ring holds them.
+
+`type` holds the class. A class or a property has its name in the SPDX 3.0.1 context file, and its IRI when the file has no name for it. When the file has several names, the first in the order of code points counts.
+
+A property with one value holds the value, and a property with more values holds an array. The properties in the list below hold an array also for one value. For example, `to` of a relationship to one package is an array with one member.
+
+The value depends on the `@type` of the property in the context file.
+
+| Value | `@type` | JSON |
+| --- | --- | --- |
+| IRI | `@vocab` with a vocabulary of its own | The IRI without the IRI of the vocabulary, when the rest is not empty, has no `:`, and is no name in the context file. Otherwise as in the next row. |
+| IRI | `@id`, or `@vocab` with no vocabulary of its own | the name in the context file, or the IRI |
+| IRI | any other, or none | an object with the IRI in `spdxId` |
+| blank node that is no object here | `@id` or `@vocab` | `_:` and the label |
+| blank node that is no object here | any other, or none | an object with `_:` and the label in `@id` |
+| `xsd:integer`, `xsd:nonNegativeInteger`, `xsd:positiveInteger` | any | a number, when the canonical text of the number is the text of the literal |
+| `xsd:boolean` | any | `true` or `false`, when the literal is one of these texts |
+| `xsd:decimal` | none | a number, when its canonical text has a fraction and is the text of the literal |
+| any other literal | any | a text |
+
+These properties always hold an array:
+
+<!-- array properties -->
+```text
+createdBy createdUsing element expandedlicensing_seeAlso extension extension_cdxProperty
+externalIdentifier externalRef identifierLocator import locator namespaceMap originatedBy
+packageVerificationCodeExcludedFile profileConformance rootElement simplelicensing_customIdToUri
+software_additionalPurpose software_attributionText software_contentIdentifier software_sbomType
+standardName supportLevel to verifiedUsing
+```
+
+### Lost elements
 
 An element of the input that no element of the reconverted document matches is lost as a whole. Its entry is at `/@graph/-` of the document, and `original` is the whole element.
 
@@ -245,6 +328,10 @@ The other kinds occur in every direction.
 
 The entries come from the comparison, and the rules only explain them. A rule that forgets to declare a loss therefore gives an entry of one of these kinds, and never a missing entry.
 
+## Another program
+
+A program that restores a document needs the reverse conversion of `docs/conversion-rules.md` and the sections Canonical text, Facts, Entries, SPDX 3 documents, and Restoration of this document. `scripts/test_loss_list_spec.py` is such a program in Python, apart from the reverse conversion, for which it calls `oracle`. It uses no other code of bomsmith, and it compares its results with those of `oracle restore`.
+
 ## Limits
 
 A loss list holds values of the input with more structure around them. Its limits are therefore the ones of section 13 of the conversion rules with 192 levels, strings of 8 MiB, and 8,192 different property names.
@@ -253,7 +340,12 @@ A loss list holds values of the input with more structure around them. Its limit
 
 ## Versions
 
-Version 4 replaces version 3, and `oracle restore` reads version 4 only. The changes are these:
+Version 5 replaces version 4, and `oracle restore` reads version 5 only. The changes are these:
+
+- The label of a blank node is a part of a SHA-256 digest, and the type of a value counts. In version 4, two blank nodes that differed only in `"1"` and `1` became one node.
+- `input.contentSha256` is over the canonical text of this document. Version 4 did not define the text.
+
+Version 4 replaced version 3 with these changes:
 
 - An entry holds one lost value. In version 3, it held the whole field and each node that a rule wrote.
 - The place is the element of the input. In the direction `spdx2-to-spdx3`, version 3 named the element of the output.
