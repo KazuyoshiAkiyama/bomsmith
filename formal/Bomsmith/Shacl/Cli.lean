@@ -33,7 +33,7 @@ def run (ctxPath inPath reportPath : String) (chosen : List Pack) : IO UInt32 :=
     let ctx ← IO.ofExcept (Json.parse (← IO.FS.readFile ctxPath) >>= Spdx3.JsonLd.loadContext)
     let json ← IO.ofExcept (Bomsmith.Json.parseSbom (← IO.FS.readFile inPath))
     let document := (← IO.ofExcept (Spdx3.JsonLd.read ctx json)).toList
-    let edges := relationEdgeCount (Sparql.index document)
+    let edges := relationEdgeBound (Sparql.index document)
     let limit := (Bomsmith.Json.Limits.elements {})
     if edges > limit then throw (.userError s!"the relationships have {edges} pairs of `from` and `to`, more than {limit}")
     let results := chosen.map fun p => (p, eachOnce (p.check document))

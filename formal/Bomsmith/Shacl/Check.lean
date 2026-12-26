@@ -30,15 +30,13 @@ def world (document : Graph) (sets : List (String × List String)) : World :=
     subClasses := Generated.superClasses
     env := Host.env sets }
 
-/-- An upper bound for the number of triples that `relationEdges` makes. -/
-def relationEdgeCount (ix : Index) : Nat :=
+def relationEdgeBound (ix : Index) : Nat :=
   ix.all.foldl (init := 0) fun n t =>
     if t.predicate = core "relationshipType" then
       n + (objects ix t.subject (core "from")).length * (objects ix t.subject (core "to")).length
     else n
 
-/-- The IRIs that an `ExternalMap` declares and to which the document gives no type. -/
-def externalMapIris (document : Graph) : Std.HashSet String :=
+def untypedExternalMapIris (document : Graph) : Std.HashSet String :=
   let typed : Std.HashSet String := .ofList (document.filterMap fun t => if t.predicate = rdfType then t.subject.iri? else none)
   .ofList (document.filterMap fun t =>
     if t.predicate = core "externalSpdxId" ∧ !typed.contains t.object.text then some t.object.text else none)
@@ -60,7 +58,7 @@ def packs : List Pack := [
   { id := "bsi-tr-03183-2", rules := Generated.bsi, sets := Generated.sets }]
 
 def Pack.check (p : Pack) (document : Graph) : List Result :=
-  let known := externalMapIris document
+  let known := untypedExternalMapIris document
   (report (world document p.sets) p.rules).filter (!·.isWaived known)
 
 end Bomsmith.Shacl

@@ -9,13 +9,12 @@ structure Ready where
   world : World
   index : Index
   document : Index
-  /-- The type triples alone: an element can be the subject of thousands of derived edges. -/
-  types : Std.HashMap Term (List Triple)
+  typesBySubject : Std.HashMap Term (List Triple)
   subClasses : Std.HashSet (String × String)
 
 def World.ready (w : World) : Ready :=
   { world := w, index := Sparql.index w.data, document := Sparql.index w.document
-    types := groupBy (·.subject) (w.data.filter (·.predicate = rdfType)), subClasses := .ofList w.subClasses }
+    typesBySubject := groupBy (·.subject) (w.data.filter (·.predicate = rdfType)), subClasses := .ofList w.subClasses }
 
 def objects (ix : Index) (s : Term) (p : String) : List Term :=
   (ix.bySubject.getD s []).filterMap fun t => if t.predicate = p then some t.object else none
@@ -28,7 +27,7 @@ def valueNodes (r : Ready) (path : List String) (focus : Term) : List Term :=
   eraseDupsFast ∅ (reach r.index path [focus])
 
 def Ready.instance? (r : Ready) (v : Term) (c : String) : Bool :=
-  (r.types.getD v []).any fun x => match x.object with
+  (r.typesBySubject.getD v []).any fun x => match x.object with
     | .iri t => t == c || r.subClasses.contains (t, c)
     | _ => false
 

@@ -17,7 +17,7 @@ The reader differs from JSON-LD 1.1 in the following cases (J47 of B43 in `docs/
 | A value of `type` that is no text | Nothing, so `oracle check` does not find the class of the element | Drops a `null`, and refuses other values |
 | `@value`, `@set`, and the other keywords inside a node object, a context inside the document, and a compact IRI | Ordinary properties and texts | Their own meaning |
 
-`docs/conversion-rules.md` says which loss names them.
+Section 11 of `docs/conversion-rules.md` says which loss a conversion declares for such input.
 
 ## The definition
 

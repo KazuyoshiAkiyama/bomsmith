@@ -30,7 +30,7 @@ theorem mem_relationEdges (g : Graph) (x : Triple) : x ∈ relationEdges (index 
     exact ⟨a, ha, b, hb, rfl⟩
 
 theorem check_iff (p : Pack) (document : Graph) (r : Result) : r ∈ p.check document ↔
-    Reported (world document p.sets) p.rules r ∧ r.isWaived (externalMapIris document) = false := by
+    Reported (world document p.sets) p.rules r ∧ r.isWaived (untypedExternalMapIris document) = false := by
   simp [Pack.check, report_iff]
 
 end Bomsmith.Shacl
