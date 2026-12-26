@@ -559,7 +559,7 @@ The review of the decisions of B1 found these cases on 2026-12-26. The conversio
 
 Decision. The maintainer decided on 2026-12-26 how the Lean model and the Rust implementation follow each other.
 
-1. The work in Lean goes on until the model is complete. The model is complete when all of P1 is done. P1 has four parts, in this order: the element-level correspondence, the semantics of SHACL, the verified JSON-LD reader, and the speed of `decode`. The end of E5 alone does not complete the model.
+1. The work in Lean goes on until the model is complete. The model is complete when all of P1 is done. P1 has four parts, in this order: the element-level correspondence, the semantics of SHACL, the verified JSON-LD reader, and the speed of `decode`. The end of E5 alone does not complete the model. The specification of the loss list, and of the restoration that uses it, must also be settled (B42).
 2. The complete model is then implemented in Rust. The implementation uses `spdx3-rs`.
 3. At that point the Lean model is archived. A pinned branch keeps it, and it is no longer developed.
 4. In the end, `main` holds no Lean.
@@ -568,9 +568,9 @@ Decision. The maintainer decided on 2026-12-26 how the Lean model and the Rust i
 
 This changes the part of B38 in which the conversion stays in Lean and the Rust core serves only for comparison in tests. That part holds until the model is complete.
 
-The next table lists the work that P1 still has on the day of the decision.
+The next table lists the work that the complete model still needs on the day of the decision.
 
-| Part of P1 | Open work | Source |
+| Part | Open work | Source |
 | --- | --- | --- |
 | 1. Element-level correspondence | E5, SPDX 3 to CycloneDX | `docs/p1/e5-contract.md` section 2, stage 4 |
 | 1. Element-level correspondence | E5, the loss list, the restoration with its proof, and the comparison with the route through SPDX 2.3 | same section, stage 5 |
@@ -579,5 +579,19 @@ The next table lists the work that P1 still has on the day of the decision.
 | 2. Semantics of SHACL | The semantics of the fragment, the evaluation, and the proof that they agree | `docs/p1/sparql-inventory.md` |
 | 3. Verified JSON-LD reader | The proof of the reader, which only tests cover today | `docs/worklog.md`, the row of the P1 start |
 | 4. Speed of `decode` | Measurements on SBOMs of a real size after `decodeFast`, and the changes that they call for | `formal/Bomsmith/Rdf/Nodes.lean` |
+| Loss list and restoration | The specification, and the proof of what the restoration guarantees | B42 |
 
-The four parts do not name OpenVEX, CSAF, `merge`, `diff`, `query`, or `normalize` of `docs/spec.md`. Those functions have no Lean model.
+The four parts of P1 do not name OpenVEX, CSAF, `merge`, `diff`, `query`, or `normalize` of `docs/spec.md`. Those functions have no Lean model.
+
+## B42. The specification of the loss list and of the restoration
+
+Problem. The maintainer decided on 2026-12-26 that the loss list and the restoration are a main feature of bomsmith, and that the model is complete only when their specification is settled. Section 8 of `docs/conversion-rules.md` describes version 3 of the file and `oracle restore`. It leaves these points open.
+
+1. What an entry holds. `original` is the whole field of the input. When one field has many lost values, each entry repeats all of them, and only the text of `detail` says which value the entry is about. An SPDX 3 document of 89 kB with 1,000 values of `externalIdentifier` that SPDX 2.3 does not hold gives a loss list of 157 MB. The proposal is that an entry holds the lost value and its place, and nothing else. A list in SPDX 2.3 JSON or in CycloneDX has an order, so the place is the number of the member. A property with several values in SPDX 3 has no order, so the value itself is the place. The restoration then adds the value to the field, and does not replace the field. This change raises `version` to 4.
+2. CycloneDX. `from` and `to` accept SPDX only, and the kinds of `spdx3-to-cdx` are not in the schema. The proposal is one file format for every direction.
+3. A route through another format. The file has no member for a route. The proposal is one file for each step. `input.sha256` and `output.sha256` already connect the files of two steps, so the format does not change. The restoration then goes through the steps in reverse.
+4. What the restoration guarantees. The specification says that no result is guaranteed to equal the input. The proposal is a theorem with premises. When the output was not changed, and every entry is `restorable`, the restored document equals the input under the comparison of section 11. In every other case, nothing is guaranteed, as B35 says.
+5. The place of the specification. It is one part of a long document about the conversion rules. The proposal is a document of its own that a second implementation can follow, because the Rust implementation needs it.
+6. Limits. `oracle restore` reads a loss list file with no limit of section 13. The proposal is that the limits on levels, strings, numbers, and property names hold for the file too.
+
+The maintainer has not decided these points.
