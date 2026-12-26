@@ -8,6 +8,7 @@ Exit 0: both accept the same inputs with equal results. Exit 1: they differ, or 
 
 import base64
 import argparse
+import contextlib
 import json
 import pathlib
 import random
@@ -144,8 +145,10 @@ def run(binary, arguments, text, folder):
         printed = b"\n".join(sorted(set(printed.splitlines())))
     if arguments[0] == "spdx2-convert" and arguments[2] == "json" and done.returncode == 0:
         printed = json.dumps(json.loads(printed), sort_keys=True).encode()
-    if arguments[:2] == ("convert", "spdx3") and "OUT" in files:
-        files["OUT"] = json.dumps(json.loads(files["OUT"]), sort_keys=True).encode()
+    as_json = {"spdx3": ("OUT",), "cdx": ("REPORT",), "spdx3-to-cdx": ("OUT", "REPORT")}
+    for name in as_json.get(arguments[1], ()) if arguments[0] == "convert" else ():
+        if name in files:
+            files[name] = json.dumps(json.loads(files[name]), sort_keys=True).encode()
     if arguments[0] == "jsonld-roundtrip":
         return written_document(done)
     code = done.returncode if arguments[0] == "check" else outcome(done.returncode)
@@ -175,6 +178,40 @@ def differences_without_input(model, binary, units):
     return differences
 
 
+def without_repeats(text):
+    """The document with each triple once."""
+    document = json.loads(text)
+    seen, moved = {}, []
+
+    def name_of(node):
+        return next((node[key] for key in ("spdxId", "@id") if isinstance(node.get(key), str)), None)
+
+    def reduced(node):
+        said = seen.setdefault(name_of(node) or id(node), {})
+        kept = {}
+        for key, value in node.items():
+            values = value if isinstance(value, list) else [value]
+            known = said.setdefault("type" if key == "@type" else key, [])
+            new = []
+            for one in values:
+                target = name_of(one) if isinstance(one, dict) else one
+                is_repeated = target is not None and target in known
+                known.append(target)
+                one = reduced(one) if isinstance(one, dict) else one
+                if not is_repeated:
+                    new.append(one)
+                elif isinstance(one, dict) and len(one) > 1:
+                    moved.append(one)
+            if key in ("spdxId", "@id"):
+                kept[key] = value
+            elif new or not values:
+                kept[key] = new if isinstance(value, list) else new[0]
+        return kept
+
+    document["@graph"] = [reduced(node) for node in document["@graph"]] + moved
+    return json.dumps(document).encode()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("model")
@@ -201,6 +238,11 @@ def main():
                 actual = run(binary, command.arguments, case.text, pathlib.Path(folder) / "b")
             except subprocess.TimeoutExpired:
                 return expected.code, f"{where}: the binary does not finish"
+            if expected != actual and command.arguments[1] == "spdx3-to-cdx" and expected.code == 0:
+                # J61 of docs/open-questions.md: the model counts a triple that the input states twice as two.
+                with contextlib.suppress(KeyError, TypeError, AttributeError, ValueError, subprocess.TimeoutExpired):
+                    if run(model, command.arguments, without_repeats(case.text), pathlib.Path(folder) / "c") == actual:
+                        return "known", None
         if expected != actual and is_known(expected, actual):
             return "known", None
         if expected.code != actual.code:

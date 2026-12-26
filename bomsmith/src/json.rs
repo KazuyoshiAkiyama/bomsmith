@@ -5,9 +5,9 @@ use std::fmt::{self, Write};
 
 pub const DEPTH: usize = 64;
 const STRING_BYTES: usize = 4 << 20;
-const ID_BYTES: usize = 32 << 10;
+pub(crate) const ID_BYTES: usize = 32 << 10;
 const NAME_BYTES: usize = 1 << 10;
-const NUMBER_CHARS: usize = 64;
+pub(crate) const NUMBER_CHARS: usize = 64;
 const PROPERTIES: usize = 256;
 const TYPES: usize = 100;
 const NAMES: usize = 4096;
@@ -151,6 +151,22 @@ impl Json {
                     .collect(),
             ),
             other => other.clone(),
+        }
+    }
+
+    pub(crate) fn with_shortest_numbers(self) -> Json {
+        match self {
+            Json::Number(number) => Json::Number(Number::from_json(&number.canonical())),
+            Json::Array(items) => {
+                Json::Array(items.into_iter().map(Json::with_shortest_numbers).collect())
+            }
+            Json::Object(object) => Json::Object(
+                object
+                    .into_iter()
+                    .map(|(key, value)| (key, value.with_shortest_numbers()))
+                    .collect(),
+            ),
+            other => other,
         }
     }
 

@@ -18,7 +18,7 @@ const LISTED: [&str; 2] = [
     "expandedlicensing_ListedLicense",
     "expandedlicensing_ListedLicenseException",
 ];
-const LICENSES: [&str; 9] = [
+pub(crate) const LICENSES: [&str; 9] = [
     "simplelicensing_LicenseExpression",
     "expandedlicensing_CustomLicense",
     "expandedlicensing_ListedLicense",
@@ -165,10 +165,7 @@ impl<'g> LicenseReader<'_, 'g> {
             expression: expression.to_owned(),
             nodes: vec![&node.subject],
         };
-        let only = |property| match node.values(property) {
-            [value] => Some(value),
-            _ => None,
-        };
+        let only = |property| node.only(property);
         if node.is_a(&["simplelicensing_LicenseExpression"]) {
             let expression = literal(only("simplelicensing_licenseExpression")?)?;
             (!expression.trim_matches([' ', '\t', '\r', '\n']).is_empty())
@@ -231,6 +228,20 @@ impl<'g> LicenseReader<'_, 'g> {
     }
 }
 
+/// `ids` gives the identifier of each custom license.
+pub(crate) fn license_expression<'g>(
+    nodes: &Nodes<'g>,
+    ids: &HashMap<&'g Term, String>,
+    license: &Term,
+) -> Option<String> {
+    let mut reader = LicenseReader {
+        nodes,
+        ids,
+        path: Vec::new(),
+    };
+    Some(reader.read(license)?.expression)
+}
+
 /// What the conversion decides once for a graph (`docs/mapping/spdx2-spdx3.md` section 10.1).
 pub(super) struct Context<'g> {
     pub in_order: &'g [Node],
@@ -244,7 +255,7 @@ pub(super) struct Context<'g> {
     pub roots: Vec<&'g Term>,
     pub external_documents: Vec<ExternalDocument<'g>>,
     place_of_document: HashMap<String, usize>,
-    longest_document_name: usize,
+    document_names: DocumentNames,
     pub external_elements: HashMap<String, ExternalElement>,
     pub written: HashMap<&'g Term, Written>,
     pub ids: HashMap<&'g Term, String>,
@@ -257,20 +268,24 @@ pub(super) struct Context<'g> {
     pub distribution_relationships: HashSet<&'g Term>,
 }
 
-fn first_of_class<'g>(nodes: &'g [Node], classes: &HashSet<Iri>, class: &str) -> Option<&'g Node> {
+pub(crate) fn first_of_class<'g>(
+    nodes: &'g [Node],
+    classes: &HashSet<Iri>,
+    class: &str,
+) -> Option<&'g Node> {
     let class = iri(class);
     nodes
         .iter()
         .find(|node| node.classes().find(|class| classes.contains(*class)) == Some(&class))
 }
 
-fn namespace_of_iri(iri: &str) -> Option<&str> {
+pub(crate) fn namespace_of_iri(iri: &str) -> Option<&str> {
     let end = iri.rfind('#').or_else(|| iri.rfind("/SPDXRef-"))?;
     iri.get(..=end)
 }
 
 /// MurmurHash64A (https://github.com/aappleby/smhasher) with the seed 11.
-fn murmur(bytes: &[u8]) -> u64 {
+pub(crate) fn murmur(bytes: &[u8]) -> u64 {
     const FACTOR: u64 = 0xc6a4_a793_5bd1_e995;
     let number = |bytes: &[u8]| {
         bytes
@@ -336,6 +351,21 @@ fn made_namespace(nodes: &[Node]) -> String {
     )
 }
 
+pub(crate) fn most_used_namespace(nodes: &[Node]) -> Option<String> {
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for node in nodes {
+        if let Term::Iri(iri) = &node.subject
+            && let Some(namespace) = namespace_of_iri(iri)
+        {
+            *counts.entry(namespace).or_default() += 1;
+        }
+    }
+    let most = counts
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(a.0)));
+    most.map(|(namespace, _)| namespace.to_owned())
+}
+
 impl<'g> Context<'g> {
     pub fn new(in_order: &'g [Node], classes: &HashSet<Iri>) -> Context<'g> {
         let nodes: Nodes = in_order.iter().map(|node| (&node.subject, node)).collect();
@@ -349,22 +379,8 @@ impl<'g> Context<'g> {
             .and_then(iri_of)
             .and_then(namespace_of_iri)
             .map(str::to_owned)
-            .unwrap_or_else(|| {
-                let mut counts: HashMap<&str, usize> = HashMap::new();
-                for namespace in in_order
-                    .iter()
-                    .filter_map(|node| namespace_of_iri(iri_of(node)?))
-                {
-                    *counts.entry(namespace).or_default() += 1;
-                }
-                let most = counts
-                    .into_iter()
-                    .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(a.0)));
-                most.map_or_else(
-                    || made_namespace(in_order),
-                    |(namespace, _)| namespace.to_owned(),
-                )
-            });
+            .or_else(|| most_used_namespace(in_order))
+            .unwrap_or_else(|| made_namespace(in_order));
         let document_node = document.map_or_else(
             || Term::Iri(format!("{namespace}{DOCUMENT_ID}").into()),
             |d| d.subject.clone(),
@@ -454,7 +470,7 @@ impl<'g> Context<'g> {
                 .find_map(|root| node(root).filter(|node| node.is_a(&["software_Sbom"]))),
             creation: document.and_then(|document| document.first("creationInfo")),
             roots: roots_of_document,
-            longest_document_name: place_of_document.keys().map(String::len).max().unwrap_or(0),
+            document_names: DocumentNames::new(place_of_document.keys()),
             place_of_document,
             external_documents,
             external_elements,
@@ -496,15 +512,9 @@ impl<'g> Context<'g> {
     }
 
     pub fn are_documents_known(&self, expression: &str) -> bool {
-        let is_known = |operand: &str| {
-            let ends = operand.match_indices(':').map(|(at, _)| at);
-            let mut names = ends
-                .take_while(|at| *at <= self.longest_document_name)
-                .map(|at| &operand[..at]);
-            !operand.starts_with(DOCUMENT_REF)
-                || names.any(|name| self.external_document(name).is_some())
-        };
-        operands(expression).into_iter().all(is_known)
+        operands(expression).into_iter().all(|operand| {
+            !operand.starts_with(DOCUMENT_REF) || self.document_names.has_document_of(operand)
+        })
     }
 
     pub fn external_document(&self, name: &str) -> Option<&ExternalDocument<'g>> {
@@ -674,7 +684,40 @@ pub(super) fn classes_text(node: &Node) -> String {
     sorted(node.classes().map(|class| short(class))).join(",")
 }
 
-pub(super) fn member_or_value(enumeration: &str, value: &Term) -> String {
-    let value = key(value);
-    member(enumeration, &value).unwrap_or(&value).to_owned()
+/// A literal, or an IRI outside the enumeration, is no value of it.
+pub(super) fn member_of<'t>(enumeration: &str, value: &'t Term) -> Option<&'t str> {
+    match value {
+        Term::Iri(iri) => member(enumeration, iri),
+        _ => None,
+    }
+}
+
+/// The names of external documents. A name can hold a colon, and the text after the name starts with one.
+#[derive(Default)]
+pub(super) struct DocumentNames(HashMap<String, Vec<String>>);
+
+fn before_colon(text: &str) -> &str {
+    text.split(':').next().unwrap_or_default()
+}
+
+impl DocumentNames {
+    pub fn new<'a>(names: impl Iterator<Item = &'a String>) -> DocumentNames {
+        let mut by_first_part: HashMap<String, Vec<String>> = HashMap::new();
+        for name in names {
+            by_first_part
+                .entry(before_colon(name).to_owned())
+                .or_default()
+                .push(name.clone());
+        }
+        DocumentNames(by_first_part)
+    }
+
+    pub fn has_document_of(&self, reference: &str) -> bool {
+        let names = self.0.get(before_colon(reference));
+        names.into_iter().flatten().any(|name| {
+            reference
+                .strip_prefix(&**name)
+                .is_some_and(|rest| rest.starts_with(':'))
+        })
+    }
 }

@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::nodes::{Node, literal, sorted};
 use crate::graph::{RDF_TYPE, Term};
+use crate::json::NUMBER_CHARS;
 use crate::mapping;
 use crate::spdx2::document::Checksum;
 use crate::spdx2_to_spdx3::identifiers::{hash16, without_end_hash};
@@ -10,7 +11,7 @@ use crate::vocabulary::{iri, member};
 pub(super) const DOCUMENT_ID: &str = "SPDXRef-DOCUMENT";
 pub(super) const DOCUMENT_REF: &str = "DocumentRef-";
 
-pub(super) type Nodes<'g> = HashMap<&'g Term, &'g Node>;
+pub(crate) type Nodes<'g> = HashMap<&'g Term, &'g Node>;
 
 fn id_of_iri(namespace: &str, prefix: &str, iri: &str) -> Option<String> {
     let id = iri.strip_prefix(namespace)?;
@@ -339,7 +340,9 @@ fn is_iri(term: &Term) -> bool {
 }
 
 pub(super) fn digits(term: &Term) -> Option<&str> {
-    literal(term).filter(|text| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()))
+    literal(term).filter(|text| {
+        (1..=NUMBER_CHARS).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit())
+    })
 }
 
 pub(super) fn range<'g>(nodes: &Nodes<'g>, value: &Term) -> Option<(&'g str, &'g str)> {
@@ -453,13 +456,16 @@ pub(super) fn distribution_files<'g>(
         let has_hash = hashes.any(|hash| nodes.get(hash).is_some_and(|hash| hash.is_a(&["Hash"])));
         let name = name_of_plain_file(nodes, nodes.get(file)?)?;
         let made = format!("{namespace}SPDXRef-File-{}", hash16(&[id, name]));
+        let is_made = matches!(file, Term::Iri(iri) if **iri == *made);
+        if has_hash || !is_made {
+            return None;
+        }
         let mut names = naming.get(file)?.iter();
         let is_named_only_here = names.all(|(subject, property)| {
             (*subject == &relationship.subject && **property == *iri("to"))
                 || **property == *iri("element")
         });
-        let is_made = matches!(file, Term::Iri(iri) if **iri == *made);
-        (!has_hash && is_made && is_named_only_here).then_some((
+        is_named_only_here.then_some((
             package,
             DistributionFile {
                 relationship: &relationship.subject,

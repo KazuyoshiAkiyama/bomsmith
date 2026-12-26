@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
@@ -9,10 +10,10 @@ use bomsmith::spdx2::tag_value;
 use bomsmith::spdx2_to_spdx3::unread::{self, Input};
 use bomsmith::spdx2_to_spdx3::{self, report, rules};
 use bomsmith::spdx3::{self, Context, Lists};
-use bomsmith::{mapping, spdx3_to_spdx2};
+use bomsmith::{cdx, cdx_to_spdx3, mapping, spdx3_to_cdx, spdx3_to_spdx2};
 
 const REFUSED: u8 = 2;
-const USAGE: &str = "usage: bomsmith convert (json|tv) CONTEXT INPUT OUTPUT REPORT\n       bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE]\n       bomsmith tables\n       bomsmith rules\n       bomsmith rules-to-spdx2\n       bomsmith spdx2-convert (json|tv) (json|tv) FILE\n       bomsmith read-jsonld CONTEXT FILE --nt\n       bomsmith jsonld-roundtrip CONTEXT FILE --write";
+const USAGE: &str = "usage: bomsmith convert (json|tv|cdx|spdx3-to-cdx) CONTEXT INPUT OUTPUT REPORT\n       bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE]\n       bomsmith tables\n       bomsmith cdx-json FILE...\n       bomsmith cdx-tables\n       bomsmith rules\n       bomsmith rules-to-spdx2\n       bomsmith spdx2-convert (json|tv) (json|tv) FILE\n       bomsmith read-jsonld CONTEXT FILE --nt\n       bomsmith jsonld-roundtrip CONTEXT FILE --write";
 const MODEL: &[u8] = include_bytes!("../../formal/Bomsmith/Generated/model.json");
 
 fn main() -> ExitCode {
@@ -82,6 +83,12 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
             let losses = report::report(&conversion, &input.losses);
             write_file(report, &format!("{}\n", losses.pretty(&report::KEY_ORDER)))
         }
+        ["convert", "cdx", context, input, output, report] => {
+            convert_cyclonedx(context, input, output, report)
+        }
+        ["convert", "spdx3-to-cdx", context, input, output, report] => {
+            convert_to_cyclonedx(context, input, output, report)
+        }
         ["convert", "spdx3", context, input, output, report] => {
             return convert_to_spdx2(context, input, output, report, None);
         }
@@ -95,12 +102,60 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
             "--tv",
             tag_value,
         ] => return convert_to_spdx2(context, input, output, report, Some(tag_value)),
+        ["cdx-json", ref files @ ..] => return read_and_write_cyclonedx(files),
+        ["cdx-tables"] => print(&cdx::tables::tables()),
         ["rules-to-spdx2"] => print(&spdx3_to_spdx2::rules::rules()),
         ["tables"] => print(&mapping::tables()),
         ["rules"] => print(&rules::rules()),
         _ => Err(USAGE.to_owned()),
     }?;
     Ok(ExitCode::SUCCESS)
+}
+
+fn convert_cyclonedx(context: &str, input: &str, output: &str, report: &str) -> Result<(), String> {
+    let cdx::Input {
+        fields,
+        spec_version,
+        lone_surrogates,
+    } = cdx::read(&file_bytes(input)?).map_err(|e| format!("{input}: {e}"))?;
+    if *spec_version < *"1.6" {
+        eprintln!("{input}: warning: CycloneDX {spec_version} is read as 1.6");
+    }
+    let name = Path::new(input)
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or(input);
+    let graph = cdx_to_spdx3::convert(&fields, name);
+    write_file(output, &spdx3_text(&read_context(context)?, &graph)?)?;
+    let loss = |(path, value): &(String, Json)| {
+        Json::object([
+            ("pattern", "cdx-to-spdx3/lone-surrogate".into()),
+            ("location", path.as_str().into()),
+            ("detail", Json::Text(value.to_string())),
+        ])
+    };
+    let losses = Json::Array(lone_surrogates.iter().map(loss).collect());
+    write_file(
+        report,
+        &format!("{}\n", Json::object([("losses", losses)]).pretty(&[])),
+    )
+}
+
+fn convert_to_cyclonedx(
+    context: &str,
+    input: &str,
+    output: &str,
+    report: &str,
+) -> Result<(), String> {
+    let context = read_context(context)?;
+    let bytes = file_bytes(input)?;
+    let graph = spdx3::read(&context, &bytes).map_err(|e| format!("{input}: {e}"))?;
+    let classes = spdx3::classes(&json::parse(MODEL)?);
+    let conversion =
+        spdx3_to_cdx::convert(&graph, &classes).map_err(|e| format!("{input}: {e}"))?;
+    write_file(output, &conversion.output)?;
+    let losses = conversion.report(&context, &graph, &bytes)?;
+    write_file(report, &format!("{}\n", losses.pretty(&[])))
 }
 
 fn convert_to_spdx2(
@@ -145,6 +200,20 @@ fn convert_to_spdx2(
     }
     eprintln!("{path}: the document cannot be written as tag-value");
     Ok(ExitCode::FAILURE)
+}
+
+fn read_and_write_cyclonedx(files: &[&str]) -> Result<ExitCode, String> {
+    let mut code = ExitCode::SUCCESS;
+    for file in files {
+        let (comes_back, row) = file_bytes(file)
+            .and_then(|bytes| cdx::read_and_write(&bytes))
+            .unwrap_or_else(|error| (false, format!("ERROR\t{error}")));
+        print(&format!("{file}\t{row}\n"))?;
+        if !comes_back {
+            code = ExitCode::FAILURE;
+        }
+    }
+    Ok(code)
 }
 
 fn file_bytes(path: &str) -> Result<Vec<u8>, String> {

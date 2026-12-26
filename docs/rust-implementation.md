@@ -26,7 +26,7 @@ The data has one form for each stage, and each form has one owner.
 | `Conversion` | The graph, the losses with their places, and the places that gave each other node | `spdx2_to_spdx3` |
 | `LossList` | The content of a loss list file | `loss_list` |
 
-`spdx3_rs::Document` occurs only in the module `spdx3`, which turns it into a `Graph`. The module `json` reads each SPDX 3 input first. It applies the limits, finds the lone surrogates and the parts that the reader does not use, and keeps the input for the loss list. `spdx3-rs` accepts some input that the model refuses, such as `1e64` or 101 items under `@type`, and it does not tell where a lone surrogate was. An SPDX 3 input is therefore parsed twice.
+`spdx3_rs::Document` occurs only in the module `spdx3`, which turns it into a `Graph`. The module `json` reads each SPDX 3 input first. It applies the limits, finds the lone surrogates and the parts that the reader does not use, and keeps the input for the loss list. `spdx3-rs` accepts some input that the model refuses, such as `1e64` or 101 items under `@type`, and it does not tell where a lone surrogate was. An SPDX 3 input is therefore parsed twice, and `convert spdx3` and `convert spdx3-to-cdx` read it once more for the report.
 
 ## Modules
 
@@ -37,10 +37,14 @@ A module uses only modules in the rows above it.
 | `json` | Reads JSON within the limits, and writes it. Computes the canonical text. |
 | `graph` | Holds triples |
 | `spdx3` | Reads SPDX 3 with `spdx3-rs`, applies the context, and writes JSON-LD |
-| `spdx2`, `cdx` | Read and write the other formats |
-| `mapping` | The tables of `docs/mapping/` |
+| `record` | Reads and writes a JSON object as a record with a fixed list of keys |
+| `mapping` | The tables of `docs/mapping/spdx2-spdx3.md` |
+| `spdx2`, `cdx` | Read and write the other formats. `cdx` also has the tables of `docs/mapping/spdx3-cdx16.md`. |
 | `vocabulary` | The IRIs of SPDX 3, by the short names of the context |
-| `spdx2_to_spdx3` | The conversion from SPDX 2.3, the places that the reader leaves out, and the report. The other directions get a module each. |
+| `spdx2_to_spdx3` | The conversion from SPDX 2.3, the places that the reader leaves out, and the report |
+| `spdx3_to_spdx2` | The conversion to SPDX 2.3, its validity check, and the report |
+| `cdx_to_spdx3` | The conversion from CycloneDX |
+| `spdx3_to_cdx` | The conversion to CycloneDX, and the report. It uses `cdx_to_spdx3` to convert the output back, and the node index of `spdx3_to_spdx2`. |
 | `loss_list` | Compares two documents, writes the loss list, and restores |
 | `check` | The rule packs |
 | `main` | The commands |
@@ -53,7 +57,7 @@ A module uses only modules in the rows above it.
 | R1 | `json`, `graph`, `spdx3`. `read-jsonld`, and `jsonld-roundtrip --write` for each file. | `tests/spdx3-reader/cases.json` without the reported places, and the comparison of the written graphs | done |
 | R2 | `spdx2-convert`, `convert json`, `convert tv`, `rules`, `tables` | The comparison, and random documents with odd values and random tag-value texts | done |
 | R3 | `convert spdx3`, `rules-to-spdx2`, and the validity check of the SPDX 2.3 output | `test_convert_to_spdx2.py` without the loss lists, and the comparison with shuffled and damaged inputs | done |
-| R4 | `cdx-json`, `cdx-tables`, `convert cdx`, `convert spdx3-to-cdx` | `test_cdx_json.py`, `test_cdx_tables.py`, `test_convert_cdx.py`, `test_convert_to_cdx.py`, and the comparison | open |
+| R4 | `cdx-json`, `cdx-tables`, `convert cdx`, `convert spdx3-to-cdx` | `test_cdx_json.py`, `test_cdx_tables.py`, `test_convert_cdx.py`, `test_convert_to_cdx.py`, and the comparison | done |
 | R5 | `--loss-list`, `--fail-on-loss`, `--verify`, `--nt`, `restore`, `loss-list-schema` | `check_convert.sh`, `test_loss_list.py`, `test_loss_list_spec.py`, `test_limits.py`, `test_spdx3_reader.py`, and the comparison | open |
 | R6 | `gen-rust` for the rule packs, the patterns, and the license identifiers. `check`. | `test_check.py`, the comparison, and a script that compares with pyshacl | open |
 | R7 | The expected results become files. CI, the pages, `CLAUDE.md`, `REUSE.toml`, and all scripts use `bomsmith`. `main` loses the Lean files. | All suites on a checkout with no Lean | open |
@@ -84,12 +88,12 @@ Rust has no proofs. Each theorem of the model instead gives a property that a te
 | `actorIri_unique`, `actorTables_id`, `actor_iri` | Two different actors have two IRIs. | Equal output on inputs with collisions | R2 |
 | `licenseInfo_exact` | A license list comes back exactly from the output. | Round trip of generated license lists | R2 |
 | `contributorText_splitContributor`, `splitContributor_*`, `contributorMisread_iff`, `emailOf_isEmail` | A contributor text comes back, or the loss is declared. | Unit tests on texts with parentheses and addresses, and equal reports | R2, R3 |
-| `toSpdx2_valid` | Each reference of the output has a target, each license has a definition, and each identifier occurs once. | `convert spdx3` checks its own output. It removes each part that is not valid, with the loss `invalid-output`. `check_to_spdx2.sh` refuses a report with this loss, and no generated document gives it. | R3 |
+| `toSpdx2_valid` | Each reference of the output has a target, each license has a definition, and each identifier occurs once. | `convert spdx3` checks its own output. It removes each part that is not valid, with the loss `invalid-output`. No sample and no generated document gives this loss. `check_to_spdx2.sh`, which refuses a report with it, runs with the Rust binary from R5 on. | R3 |
 | `toSpdx2_respects_equiv` | The order of the triples does not matter. | Shuffled inputs | R3 |
 | `convert_declares_iris`, `RefNames.hold_of` | Each changed IRI is declared, and each name of a reference has one element. | Equal output and report on inputs with collisions | R3 |
 | `Cdx.Json.Doc.read_write` | A CycloneDX document that is written and read again is the same. | `test_cdx_json.py` | R4 |
 | `items_cover`, `components_cover`, `services_cover`, `vulnerabilities_cover`, `heldElsewhere_cases`, `*_kept`, `*_written` | No part of a CycloneDX document is dropped in silence. | Official samples and generated documents come back from the output alone. | R4 |
-| `affects_silent` | When each listed version is `unaffected` or `unknown`, the output has no relationship that says "affected". | An input for each state in `test_convert_cdx.py` | R4 |
+| `affects_silent` | When each listed version is `unaffected` or `unknown`, the output has no relationship that says "affected". | The inputs of `test_convert_cdx.py`, and equal output on generated documents | R4 |
 | `losses_complete`, `losses_sound` | The report names the values that the CycloneDX output lacks. It leaves out the members of `element` and `rootElement` that follow from the structure. | Equal report | R4 |
 | `apply_entries`, `lost_iff_listed` | The loss list with the output gives the input back, and it lists exactly the lost values. | `test_loss_list_spec.py`, a second implementation of `docs/loss-list.md` | R5 |
 | `report_iff`, `check_iff`, `mem_relationEdges`, `eval_iff`, `accepts_iff`, `valid_iff`, `problem_iff` | `check` reports exactly the violations that SHACL defines. | Equal reports, and the comparison with pyshacl | R6 |
@@ -105,6 +109,8 @@ The table shows one run each on an SPDX 2.3 document of 91 MB with 100,000 packa
 
 - Many packages with one `SPDXID`, and many tag-value annotations for that identifier. Each package gets each annotation, as in the model. One thousand of both need 7 s and 2.3 GB.
 - Many files whose identifiers are the ones that bomsmith makes for one actor. 16,000 files need 32 s.
+- License sets of SPDX 3 that share members over many levels. The time doubles with each level, as in the model. 18 levels need 1.2 s, and 24 levels do not finish in 25 s.
+- A long chain of blank nodes in SPDX 3. The time grows with the square of its length, as in the model. 1,000 nodes need 0.5 s.
 - A JSON text with a lone surrogate and thousands of characters of the private use areas. 16 MB need 10 s.
 
 | Command | Time | Memory |

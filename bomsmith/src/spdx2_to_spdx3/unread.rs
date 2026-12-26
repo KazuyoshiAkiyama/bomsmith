@@ -4,7 +4,8 @@ use std::rc::Rc;
 use super::identifiers::namespace_base;
 use super::loss_kind::LossKind;
 use super::{Loss, Place};
-use crate::json::{self, Json, pointer_key};
+use crate::json::{self, Json};
+use crate::record::unread_keys;
 use crate::spdx2::document::{Document, Relationship, Value};
 use crate::spdx2::tag_value::{self, Line, TaggedLines, Warning};
 
@@ -25,8 +26,17 @@ fn at_path(kind: LossKind, path: String, value: &Json) -> Loss {
 pub fn read_json(bytes: &[u8]) -> Result<Input, String> {
     let json = json::parse_sbom(bytes)?;
     let document = Document::from_sbom(&json)?;
-    let mut losses = Vec::new();
-    unread_keys(&json, &document.to_json(), "", &mut losses);
+    let mut unread = Vec::new();
+    unread_keys(&json, &document.to_json(), "", &mut unread);
+    let lose = |(path, key, value)| {
+        let kind = if key == "artifactOfs" {
+            LossKind::DeprecatedField
+        } else {
+            LossKind::UnreadInput
+        };
+        at_path(kind, path, value)
+    };
+    let mut losses: Vec<Loss> = unread.into_iter().map(lose).collect();
     let surrogates = json::lone_surrogates(&String::from_utf8_lossy(bytes), &json);
     losses.extend(
         surrogates
@@ -39,34 +49,6 @@ pub fn read_json(bytes: &[u8]) -> Result<Input, String> {
         losses,
         warnings: Vec::new(),
     })
-}
-
-fn unread_keys(input: &Json, read: &Json, path: &str, losses: &mut Vec<Loss>) {
-    match (input, read) {
-        (Json::Object(input), Json::Object(read)) => {
-            for (key, value) in input {
-                let path = format!("{path}/{}", pointer_key(key));
-                match read.get(key) {
-                    Some(read) => unread_keys(value, read, &path, losses),
-                    None if value.as_array().is_some_and(<[Json]>::is_empty) => {}
-                    None => {
-                        let kind = if key == "artifactOfs" {
-                            LossKind::DeprecatedField
-                        } else {
-                            LossKind::UnreadInput
-                        };
-                        losses.push(at_path(kind, path, value));
-                    }
-                }
-            }
-        }
-        (Json::Array(input), Json::Array(read)) => {
-            for (i, (value, read)) in input.iter().zip(read).enumerate() {
-                unread_keys(value, read, &format!("{path}/{i}"), losses);
-            }
-        }
-        _ => {}
-    }
 }
 
 fn repeated_identifiers(document: &Document) -> Vec<Loss> {

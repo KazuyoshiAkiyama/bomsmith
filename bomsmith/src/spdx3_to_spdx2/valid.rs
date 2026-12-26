@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use super::context::DocumentNames;
 use super::identifiers::{DOCUMENT_ID, DOCUMENT_REF};
 use super::loss_kind::LossKind;
 use super::read::{Loss, State, Synthesized};
@@ -86,17 +87,9 @@ pub(super) fn make_valid(document: &mut Document, document_node: &Term, state: &
         |_| of_document("externalDocumentRefs"),
         |r| !r.document.is_empty(),
     );
-    let names: HashSet<String> = document
-        .external_document_refs
-        .iter()
-        .map(|r| r.id.clone())
-        .collect();
-    let is_external = |reference: &str| {
-        reference.starts_with(DOCUMENT_REF)
-            && reference
-                .match_indices(':')
-                .any(|(at, _)| names.contains(&reference[..at]))
-    };
+    let names = DocumentNames::new(document.external_document_refs.iter().map(|r| &r.id));
+    let is_external =
+        |reference: &str| reference.starts_with(DOCUMENT_REF) && names.has_document_of(reference);
     let are_known = |expressions: Vec<&String>| {
         expressions.into_iter().all(|e| {
             operands(e)

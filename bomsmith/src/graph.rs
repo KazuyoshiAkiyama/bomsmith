@@ -1,6 +1,6 @@
 //! The triples of an SPDX 3 document, grouped by node.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 pub type Iri = Arc<str>;
@@ -20,19 +20,23 @@ pub enum Term {
     Literal { text: Arc<str>, datatype: Iri },
 }
 
-/// Most properties have one, and a set takes memory for eleven.
+/// Most properties have one, and a map takes memory for eleven.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Objects {
     One(Term),
-    Many(BTreeSet<Term>),
+    /// Each with its place in the order of insertion.
+    Many(BTreeMap<Term, usize>),
 }
 
 impl Objects {
     fn insert(&mut self, object: Term) {
         match self {
             Objects::One(one) if *one == object => {}
-            Objects::One(one) => *self = Objects::Many(BTreeSet::from([one.clone(), object])),
-            Objects::Many(many) => drop(many.insert(object)),
+            Objects::One(one) => *self = Objects::Many([(one.clone(), 0), (object, 1)].into()),
+            Objects::Many(many) => {
+                let place = many.len();
+                many.entry(object).or_insert(place);
+            }
         }
     }
 
@@ -41,7 +45,19 @@ impl Objects {
             Objects::One(one) => (Some(one), None),
             Objects::Many(many) => (None, Some(many)),
         };
-        one.into_iter().chain(many.into_iter().flatten())
+        one.into_iter()
+            .chain(many.into_iter().flat_map(BTreeMap::keys))
+    }
+
+    pub fn in_insertion_order(&self) -> Vec<&Term> {
+        match self {
+            Objects::One(one) => vec![one],
+            Objects::Many(many) => {
+                let mut objects: Vec<_> = many.iter().collect();
+                objects.sort_unstable_by_key(|(_, place)| **place);
+                objects.into_iter().map(|(object, _)| object).collect()
+            }
+        }
     }
 
     pub fn is_one(&self) -> bool {
@@ -54,13 +70,17 @@ pub type Properties = BTreeMap<Iri, Objects>;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Graph {
     pub nodes: BTreeMap<Term, Properties>,
+    pub subjects_in_insertion_order: Vec<Term>,
 }
 
 impl Graph {
     pub fn insert(&mut self, subject: &Term, predicate: &Iri, object: Term) {
         let properties = match self.nodes.get_mut(subject) {
             Some(properties) => properties,
-            None => self.nodes.entry(subject.clone()).or_default(),
+            None => {
+                self.subjects_in_insertion_order.push(subject.clone());
+                self.nodes.entry(subject.clone()).or_default()
+            }
         };
         match properties.get_mut(predicate) {
             Some(objects) => objects.insert(object),

@@ -164,6 +164,15 @@ def damaged_spdx3(document, rng):
     return document
 
 
+def full_iri(name):
+    """A key that is a full IRI has no type in the context, so its text becomes a string."""
+    profile, _, rest = name.partition("_")
+    profiles = {"software": "Software", "simplelicensing": "SimpleLicensing", "expandedlicensing": "ExpandedLicensing",
+                "security": "Security", "extension": "Extension"}
+    place = f"{profiles[profile]}/{rest}" if profile in profiles else f"Core/{name}"
+    return f"https://spdx.org/rdf/3.0.1/terms/{place}"
+
+
 def damaged_once(document, rng):
     graph = document["@graph"]
     every = list(objects(graph))
@@ -174,7 +183,11 @@ def damaged_once(document, rng):
     key = rng.choice(list(one) or ["name"])
     value = rng.choice(SPDX3_TEXTS) if rng.random() < 0.6 else rng.choice(names)
     node = copy.deepcopy(rng.choice(SPDX3_NODES))
-    match rng.randrange(11):
+    match rng.randrange(12):
+        case 11 if isinstance(one.get(key), str) and key not in ("spdxId", "@id", "type"):
+            one[key] = {"@id": one[key]} if rng.random() < 0.5 else one[key]
+            if rng.random() < 0.5:
+                one[full_iri(key)] = one.pop(key)
         case 0:
             one.pop(key, None)
         case 1:

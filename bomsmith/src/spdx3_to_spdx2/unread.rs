@@ -99,13 +99,12 @@ impl<'a> Unread<'a> {
     }
 }
 
-pub fn lose_unread(
-    conversion: &mut Conversion,
-    context: &Context,
-    graph: &Graph,
-    bytes: &[u8],
-) -> Result<(), String> {
-    let json = json::parse_sbom(bytes)?;
+/// The JSON pointer and the value of each part of an SPDX 3 document that the graph lacks.
+pub(crate) fn unread_parts<'a>(
+    context: &'a Context,
+    graph: &'a Graph,
+    json: &'a Json,
+) -> Vec<(String, &'a Json)> {
     let objects = graph
         .objects()
         .map(|(_, object)| object)
@@ -115,7 +114,17 @@ pub fn lose_unread(
         terms: graph.nodes.keys().chain(objects).collect(),
         parts: Vec::new(),
     };
-    unread.document(&json);
+    unread.document(json);
+    unread.parts
+}
+
+pub fn lose_unread(
+    conversion: &mut Conversion,
+    context: &Context,
+    graph: &Graph,
+    bytes: &[u8],
+) -> Result<(), String> {
+    let json = json::parse_sbom(bytes)?;
     let mut lose = |kind, path: &str, value: &Json| {
         conversion.losses.push(Loss {
             kind,
@@ -125,8 +134,7 @@ pub fn lose_unread(
             is_moved_to_document: false,
         });
     };
-    unread
-        .parts
+    unread_parts(context, graph, &json)
         .iter()
         .for_each(|(path, value)| lose(LossKind::UnreadInput, path, value));
     let surrogates = json::lone_surrogates(&String::from_utf8_lossy(bytes), &json);

@@ -1,8 +1,8 @@
-mod context;
+pub(crate) mod context;
 mod elements;
-mod identifiers;
+pub(crate) mod identifiers;
 pub mod loss_kind;
-mod nodes;
+pub(crate) mod nodes;
 mod read;
 mod relationships;
 pub mod report;
@@ -749,5 +749,63 @@ impl<'g> Converter<'_, 'g> {
                 self.lose(LossKind::NodeIri, &node.subject, classes_text(node), None);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{json, spdx3};
+
+    fn converted(nodes: &str) -> Result<Conversion, String> {
+        let context = include_bytes!("../../../spec-sources/spdx-context.jsonld");
+        let model = include_bytes!("../../../formal/Bomsmith/Generated/model.json");
+        let document = format!(
+            r#"{{"@graph":[
+                {{"type":"CreationInfo","@id":"_:c","specVersion":"3.0.1","created":"2024-01-01T00:00:00Z","createdBy":["urn:a#a"]}},
+                {{"type":"Person","spdxId":"urn:a#a","creationInfo":"_:c","name":"A"}},{nodes}]}}"#
+        );
+        let context = spdx3::Context::from_json(&json::parse(context)?)?;
+        let graph = spdx3::read(&context, document.as_bytes())?;
+        let classes = spdx3::classes(&json::parse(model)?);
+        Ok(convert(&graph, &classes))
+    }
+
+    #[test]
+    fn a_bare_name_is_no_value_of_an_enumeration() -> Result<(), String> {
+        let package = |algorithm: &str| {
+            format!(
+                r#"{{"type":"software_Package","spdxId":"urn:a#p","creationInfo":"_:c","name":"p",
+                "verifiedUsing":[{{"type":"Hash","algorithm":{algorithm},"hashValue":"aa"}}]}}"#
+            )
+        };
+        for (algorithm, count) in [(r#""sha1""#, 1), (r#"{"@id":"sha1"}"#, 0)] {
+            let conversion = converted(&package(algorithm))?;
+            assert_eq!(conversion.document.packages[0].checksums.len(), count);
+            let mut losses = conversion.losses.iter();
+            let is_lost = losses.any(|loss| loss.detail.starts_with("verifiedUsing"));
+            assert_eq!(is_lost, count == 0, "{algorithm}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_range_with_a_number_that_json_input_cannot_have_is_lost() -> Result<(), String> {
+        for (length, count) in [(64, 1), (65, 0)] {
+            let end = "9".repeat(length);
+            let conversion = converted(&format!(
+                r#"{{"type":"software_File","spdxId":"urn:a#f","creationInfo":"_:c","name":"f",
+                "verifiedUsing":[{{"type":"Hash","algorithm":"sha1","hashValue":"aa"}}]}},
+                {{"type":"software_Snippet","spdxId":"urn:a#s","creationInfo":"_:c","name":"s","software_snippetFromFile":"urn:a#f",
+                "software_byteRange":{{"type":"PositiveIntegerRange","beginIntegerRange":1,"endIntegerRange":2}},
+                "software_lineRange":{{"type":"PositiveIntegerRange","beginIntegerRange":1,"endIntegerRange":"{end}"}}}}"#
+            ))?;
+            assert_eq!(
+                conversion.document.snippets[0].ranges.len(),
+                1 + count,
+                "{length}"
+            );
+        }
+        Ok(())
     }
 }

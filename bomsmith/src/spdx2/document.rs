@@ -1,35 +1,6 @@
 use crate::json::{Json, Number, Object};
-
-pub trait Value: Sized {
-    fn from_json(json: &Json) -> Result<Self, String>;
-    fn to_json(&self) -> Json;
-}
-
-impl Value for String {
-    fn from_json(json: &Json) -> Result<String, String> {
-        json.as_text()
-            .map(str::to_owned)
-            .ok_or_else(|| "expected a text".to_owned())
-    }
-
-    fn to_json(&self) -> Json {
-        Json::Text(self.clone())
-    }
-}
-
-impl Value for bool {
-    fn from_json(json: &Json) -> Result<bool, String> {
-        if let Json::Bool(b) = json {
-            Ok(*b)
-        } else {
-            Err("expected a boolean".to_owned())
-        }
-    }
-
-    fn to_json(&self) -> Json {
-        Json::Bool(*self)
-    }
-}
+pub use crate::record::Value;
+use crate::record::{Field, Record, records, required_fields};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Natural(Number);
@@ -64,96 +35,7 @@ impl Value for Natural {
     }
 }
 
-impl<T: Value> Value for Vec<T> {
-    fn from_json(json: &Json) -> Result<Vec<T>, String> {
-        let items = json.as_array().ok_or("expected an array")?;
-        items.iter().map(T::from_json).collect()
-    }
-
-    fn to_json(&self) -> Json {
-        Json::Array(self.iter().map(T::to_json).collect())
-    }
-}
-
-pub trait Record {
-    fn fields(&self) -> Vec<(&'static str, Json)>;
-}
-
-trait Field: Sized {
-    fn read(object: &Object, key: &str) -> Result<Self, String>;
-    fn written(&self) -> Option<Json>;
-}
-
-fn read_present<T: Value>(json: &Json, key: &str) -> Result<T, String> {
-    T::from_json(json).map_err(|e| format!("{key}: {e}"))
-}
-
-impl<T: Value> Field for Option<T> {
-    fn read(object: &Object, key: &str) -> Result<Option<T>, String> {
-        object
-            .get(key)
-            .map(|json| read_present(json, key))
-            .transpose()
-    }
-
-    fn written(&self) -> Option<Json> {
-        self.as_ref().map(T::to_json)
-    }
-}
-
-impl<T: Value> Field for Vec<T> {
-    fn read(object: &Object, key: &str) -> Result<Vec<T>, String> {
-        object
-            .get(key)
-            .map_or_else(|| Ok(Vec::new()), |json| read_present(json, key))
-    }
-
-    fn written(&self) -> Option<Json> {
-        (!self.is_empty()).then(|| self.to_json())
-    }
-}
-
-macro_rules! required_fields {
-    ($($type:ty)*) => {$(
-        impl Field for $type {
-            fn read(object: &Object, key: &str) -> Result<$type, String> {
-                read_present(object.get(key).ok_or_else(|| format!("missing {key}"))?, key)
-            }
-
-            fn written(&self) -> Option<Json> {
-                Some(self.to_json())
-            }
-        }
-    )*};
-}
-required_fields!(String Pointer CreationInfo);
-
-macro_rules! records {
-    ($($(#[$attribute:meta])* $record:ident { $($field:ident: $type:ty = $key:literal,)* })*) => {$(
-        $(#[$attribute])*
-        #[derive(Debug, Clone, Default, PartialEq)]
-        pub struct $record {
-            $(pub $field: $type,)*
-        }
-
-        impl Record for $record {
-            fn fields(&self) -> Vec<(&'static str, Json)> {
-                [$(($key, Field::written(&self.$field)),)*].into_iter().filter_map(|(key, json)| Some((key, json?))).collect()
-            }
-        }
-
-        impl Value for $record {
-            fn from_json(json: &Json) -> Result<$record, String> {
-                let object = json.as_object().ok_or("expected an object")?;
-                Ok($record { $($field: Field::read(object, $key)?,)* })
-            }
-
-            fn to_json(&self) -> Json {
-                Json::Object(self.fields().into_iter().map(|(key, json)| (key.to_owned(), json)).collect())
-            }
-        }
-    )*};
-}
+required_fields!(Pointer CreationInfo);
 
 /// The names of the creators, which JSON always has.
 #[derive(Debug, Clone, Default, PartialEq)]

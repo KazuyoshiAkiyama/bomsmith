@@ -150,7 +150,7 @@ fn version_that_comes_back(version: &str) -> String {
     }
 }
 
-fn joined_licenses(licenses: &[String]) -> String {
+pub(crate) fn joined_licenses(licenses: &[String]) -> String {
     let stated: Vec<&String> = licenses
         .iter()
         .filter(|license| !mapping::is_keyword(license))

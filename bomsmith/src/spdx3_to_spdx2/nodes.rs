@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use crate::graph::{Graph, Iri, RDF_TYPE, Term};
 use crate::vocabulary::iri;
 
-pub(super) fn key(term: &Term) -> Cow<'_, str> {
+pub(crate) fn key(term: &Term) -> Cow<'_, str> {
     match term {
         Term::Iri(iri) => Cow::Borrowed(iri),
         Term::Blank(label) => Cow::Owned(format!("_:{label}")),
@@ -13,22 +13,22 @@ pub(super) fn key(term: &Term) -> Cow<'_, str> {
     }
 }
 
-pub(super) fn by_key(a: &Term, b: &Term) -> Ordering {
+pub(crate) fn by_key(a: &Term, b: &Term) -> Ordering {
     key(a).cmp(&key(b)).then_with(|| a.cmp(b))
 }
 
-pub(super) fn literal(term: &Term) -> Option<&str> {
+pub(crate) fn literal(term: &Term) -> Option<&str> {
     match term {
         Term::Literal { text, .. } => Some(text),
         _ => None,
     }
 }
 
-pub(super) fn is_blank(term: &Term) -> bool {
+pub(crate) fn is_blank(term: &Term) -> bool {
     matches!(term, Term::Blank(_))
 }
 
-pub(super) fn sorted<T: Ord>(items: impl IntoIterator<Item = T>) -> Vec<T> {
+pub(crate) fn sorted<T: Ord>(items: impl IntoIterator<Item = T>) -> Vec<T> {
     let mut items: Vec<T> = items.into_iter().collect();
     items.sort();
     items.dedup();
@@ -36,7 +36,7 @@ pub(super) fn sorted<T: Ord>(items: impl IntoIterator<Item = T>) -> Vec<T> {
 }
 
 #[derive(Debug)]
-pub(super) struct Node {
+pub(crate) struct Node {
     pub subject: Term,
     pub properties: BTreeMap<Iri, Vec<Term>>,
 }
@@ -50,6 +50,13 @@ impl Node {
 
     pub fn first(&self, property: &str) -> Option<&Term> {
         self.values(property).first()
+    }
+
+    pub fn only(&self, property: &str) -> Option<&Term> {
+        match self.values(property) {
+            [value] => Some(value),
+            _ => None,
+        }
     }
 
     pub fn first_literal(&self, property: &str) -> Option<&Term> {
@@ -176,7 +183,7 @@ fn blank_classes(graph: &Graph, place_of: &HashMap<&Term, usize>) -> Vec<usize> 
     classes
 }
 
-pub(super) fn relabeled(graph: &Graph) -> Vec<Node> {
+pub(crate) fn relabeled(graph: &Graph) -> Vec<Node> {
     let terms = graph
         .nodes
         .keys()
@@ -203,6 +210,15 @@ pub(super) fn relabeled(graph: &Graph) -> Vec<Node> {
             .get(term)
             .map_or_else(|| term.clone(), |place| labels[*place].clone())
     };
+    nodes_with(graph, new)
+}
+
+/// The nodes in the order of their names, with the labels of the graph.
+pub(crate) fn in_order(graph: &Graph) -> Vec<Node> {
+    nodes_with(graph, Term::clone)
+}
+
+fn nodes_with(graph: &Graph, new: impl Fn(&Term) -> Term) -> Vec<Node> {
     let mut nodes: Vec<Node> = graph
         .nodes
         .iter()
@@ -211,7 +227,7 @@ pub(super) fn relabeled(graph: &Graph) -> Vec<Node> {
             properties: properties
                 .iter()
                 .map(|(property, objects)| {
-                    let mut objects: Vec<Term> = objects.iter().map(new).collect();
+                    let mut objects: Vec<Term> = objects.iter().map(&new).collect();
                     objects.sort_by(by_key);
                     (property.clone(), objects)
                 })

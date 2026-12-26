@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use super::context::local_name;
+use super::context::{local_name, member_of};
 use super::identifiers::{DOCUMENT_REF, RELATIONSHIPS, Written};
 use super::loss_kind::LossKind;
 use super::nodes::{Node, key, literal, sorted};
@@ -259,22 +259,18 @@ impl<'g> Converter<'_, 'g> {
             );
             return plan;
         };
-        let kind = key(kind);
-        let scope = node.first("scope").map(key);
-        let scope_name = scope
-            .as_ref()
-            .map(|scope| member("LifecycleScopeType", scope).unwrap_or(scope));
+        let scope = node.first("scope");
+        let scope_name = scope.map(|scope| member_of("LifecycleScopeType", scope).unwrap_or(""));
         let (rows, is_scope_lost) = mapping::relationship_rows(
-            member("RelationshipType", &kind).unwrap_or(&kind),
+            member_of("RelationshipType", kind).unwrap_or(""),
             scope_name,
         );
         let end = scope
-            .as_ref()
-            .map(|scope| format!(" {}", local_name(scope)))
+            .map(|scope| format!(" {}", local_name(&key(scope))))
             .unwrap_or_default();
         let no_type = (
             LossKind::RelationshipType,
-            format!("{}{end}", local_name(&kind)),
+            format!("{}{end}", local_name(&key(kind))),
         );
         if rows.is_empty() {
             plan.losses.push(no_type);
@@ -283,7 +279,7 @@ impl<'g> Converter<'_, 'g> {
         if is_scope_lost {
             plan.losses.push((
                 LossKind::UnsupportedProperty,
-                format!("scope {}", scope.unwrap_or_default()),
+                format!("scope {}", scope.map(key).unwrap_or_default()),
             ));
         }
         let Some((from_id, new_from)) = context.reference(from) else {
@@ -602,7 +598,7 @@ impl<'g> Converter<'_, 'g> {
             }
             annotations.reviews[start..].reverse();
         }
-        // Of two equal reviews, the one of the last annotation is first.
+        // Of two equal reviews or annotations, the one of the last node is first.
         annotations.reviews.reverse();
         annotations.reviews.sort_by_cached_key(|r| {
             [
@@ -618,6 +614,7 @@ impl<'g> Converter<'_, 'g> {
             .values_mut()
             .chain([&mut annotations.of_document])
         {
+            of_owner.reverse();
             of_owner.sort_by_cached_key(|a| {
                 [&*a.date, &a.kind, &a.annotator, &a.comment].join("\u{1f}")
             });

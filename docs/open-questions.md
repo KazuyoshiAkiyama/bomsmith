@@ -1015,3 +1015,18 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. The Rust program knows by the IRI that the root is the document itself. Every package then becomes a root.
 - Reason. Section 2 of `docs/conversion-rules.md` says that the document is never a root, and that every package is a root when no other is left.
 - Other options. Follow the model. No difference to the model needs a record. Report the reference as a loss. The author of the document sees the mistake.
+
+### J61. An element that a document states twice, in the conversion to CycloneDX
+
+- Problem. An SPDX 3 document can state the same triple twice, for example when `@graph` has an element twice. The model counts two values. It then writes a library as `application`, and it reports values as lost that the output has.
+- Adopted. The Rust program counts a triple once.
+- Reason. An SPDX 3 document is an RDF graph, and a graph is a set of triples.
+- Other options. Follow the model. No difference to the model needs a record. Report each repetition. The author of the document sees the mistake.
+
+### J62. A snippet range with a number of more than 64 characters
+
+- Problem. An SPDX 3 file can state the end of a range as a text of more than 64 digits. The model writes it as a JSON number, and bomsmith then refuses its own output.
+- Adopted. The Rust program reports the range as a loss.
+- Reason. bomsmith has to read what it writes, and no file has a line or a byte of this number.
+- Other options. Refuse the input. The author of the document sees the mistake at once. Follow the model. No difference to the model needs a record.
+

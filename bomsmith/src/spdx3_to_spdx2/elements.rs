@@ -17,7 +17,7 @@ use crate::spdx2_to_spdx3::Owner;
 use crate::spdx2_to_spdx3::identifiers::ActorKind;
 use crate::vocabulary::{iri, member};
 
-use super::context::{local_name, member_or_value};
+use super::context::{local_name, member_of};
 
 const IN_LOWERCASE: &str = "SPDX 2.3 writes the value of a checksum in lowercase.";
 
@@ -86,10 +86,10 @@ impl<'g> Converter<'_, 'g> {
         Some(text)
     }
 
-    fn algorithm_and_value(&mut self, hash: &mut Reading<'g>) -> (Option<String>, Option<String>) {
+    fn algorithm_and_value(&mut self, hash: &mut Reading<'g>) -> (Option<&'g str>, Option<String>) {
         let algorithm = self
             .only(hash, "algorithm")
-            .map(|value| member_or_value("HashAlgorithm", value));
+            .and_then(|value| member_of("HashAlgorithm", value));
         (algorithm, self.text(hash, "hashValue"))
     }
 
@@ -145,7 +145,7 @@ impl<'g> Converter<'_, 'g> {
             let excluded_files = self.texts(&mut code, "packageVerificationCodeExcludedFile");
             self.finish(&code, "PackageVerificationCode");
             match read {
-                (Some(algorithm), Some(code)) if algorithm == "sha1" => {
+                (Some("sha1"), Some(code)) => {
                     found.push((
                         value,
                         PackageVerificationCode {
@@ -467,7 +467,7 @@ impl<'g> Converter<'_, 'g> {
             comment: self.text(&mut r, "comment"),
             attribution_texts: self.texts(&mut r, "software_attributionText"),
             primary_purpose: self.first_valid(&mut r, "software_primaryPurpose", |value| {
-                let purpose = member_or_value("software_SoftwarePurpose", value);
+                let purpose = member_of("software_SoftwarePurpose", value)?;
                 let (name, _) = mapping::PURPOSES
                     .iter()
                     .find(|(_, spdx3)| *spdx3 == purpose)?;
@@ -545,9 +545,11 @@ impl<'g> Converter<'_, 'g> {
             "contentType",
         ] {
             for value in reading.values(property) {
-                let purpose = member_or_value("software_SoftwarePurpose", value);
+                let purpose = member_of("software_SoftwarePurpose", value);
                 let is_type = |target: &FileTarget| match target {
-                    FileTarget::Purpose(name) => property != "contentType" && *name == purpose,
+                    FileTarget::Purpose(name) => {
+                        property != "contentType" && Some(*name) == purpose
+                    }
                     FileTarget::ContentType(name) => {
                         property == "contentType" && literal(value) == Some(name)
                     }
@@ -607,7 +609,7 @@ impl<'g> Converter<'_, 'g> {
         };
         let kinds = r.values("software_fileKind");
         self.wanted(&r.site, "software_fileKind", kinds, |kind| {
-            member_or_value("software_FileKindType", kind) == "file"
+            member_of("software_FileKindType", kind) == Some("file")
         });
         self.creation_of_document(&mut r);
         self.finish(&r, "software_File");

@@ -1385,6 +1385,22 @@
    "checks": []
   },
   {
+   "id": "J61",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "The model makes the examples, and it counts the triple twice.",
+   "checks": []
+  },
+  {
+   "id": "J62",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "The model makes the examples, and it writes the number.",
+   "checks": []
+  },
+  {
    "id": "J57",
    "group": "Judgments with no effect on a conversion",
    "input": null,
