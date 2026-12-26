@@ -7,8 +7,7 @@ properties (names, versions, licenses, checksums) are not projected here.
 
 - D6: the checksum of an external document comes only from its own
   `ExternalMap`.
-- D7: only the classes of the Core, Software, SimpleLicensing and Extension profiles are
-  known; AI and Dataset packages are unsupported elements here.
+- D7: AI and Dataset packages are unsupported elements here.
 - D10: a relationship whose `from` is NONE or NOASSERTION is a loss.
 -/
 

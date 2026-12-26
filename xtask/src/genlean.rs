@@ -17,6 +17,7 @@ const PROFILES: &[(&str, &str)] = &[
     ("Software", "software_"),
     ("SimpleLicensing", "simplelicensing_"),
     ("Extension", "extension_"),
+    ("Security", "security_"),
 ];
 
 pub(crate) const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
@@ -255,6 +256,11 @@ pub(crate) fn read_shape(g: &Graph, class_iri: &str, ps: &Node) -> Result<Option
         let ok = p.strip_prefix(SH).is_some_and(|k| known.contains(&k));
         if !ok {
             return Err(format!("{class_iri}: unknown key {p} in a property shape"));
+        }
+        if g.objects(ps, p).len() != 1 {
+            return Err(format!(
+                "{class_iri}: property shape with several values of {p}"
+            ));
         }
     }
     let path = g

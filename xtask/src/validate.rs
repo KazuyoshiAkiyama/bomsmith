@@ -93,11 +93,6 @@ impl Model {
             let mut is_abstract = false;
             let mut shapes = Vec::new();
             for ps in g.objects(&c, &sh_property) {
-                for p in g.predicates(ps) {
-                    if g.objects(ps, p).len() != 1 {
-                        return Err(format!("{iri}: property shape with several values of {p}"));
-                    }
-                }
                 match genlean::read_shape(&g, iri, ps)? {
                     Some(s) => {
                         if let Some(pat) = &s.pattern {

@@ -1246,6 +1246,466 @@
       "shapes": []
     },
     {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/CvssV2VulnAssessmentRelationship",
+      "name": "security_CvssV2VulnAssessmentRelationship",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Security/VulnAssessmentRelationship",
+      "shapes": [
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/score",
+          "pattern": null
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#string",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/vectorString",
+          "pattern": null
+        }
+      ]
+    },
+    {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/CvssV3VulnAssessmentRelationship",
+      "name": "security_CvssV3VulnAssessmentRelationship",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Security/VulnAssessmentRelationship",
+      "shapes": [
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/score",
+          "pattern": null
+        },
+        {
+          "class": "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType",
+          "datatype": null,
+          "in": [
+            "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/critical",
+            "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/high",
+            "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/medium",
+            "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/low",
+            "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/none"
+          ],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "iri",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/severity",
+          "pattern": null
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#string",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/vectorString",
+          "pattern": null
+        }
+      ]
+    },
+    {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/CvssV4VulnAssessmentRelationship",
+      "name": "security_CvssV4VulnAssessmentRelationship",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Security/VulnAssessmentRelationship",
+      "shapes": [
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/score",
+          "pattern": null
+        },
+        {
+          "class": "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType",
+          "datatype": null,
+          "in": [
+            "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/critical",
+            "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/high",
+            "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/medium",
+            "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/low",
+            "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/none"
+          ],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "iri",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/severity",
+          "pattern": null
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#string",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/vectorString",
+          "pattern": null
+        }
+      ]
+    },
+    {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/EpssVulnAssessmentRelationship",
+      "name": "security_EpssVulnAssessmentRelationship",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Security/VulnAssessmentRelationship",
+      "shapes": [
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/percentile",
+          "pattern": null
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/probability",
+          "pattern": null
+        }
+      ]
+    },
+    {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/ExploitCatalogVulnAssessmentRelationship",
+      "name": "security_ExploitCatalogVulnAssessmentRelationship",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Security/VulnAssessmentRelationship",
+      "shapes": [
+        {
+          "class": "https://spdx.org/rdf/3.0.1/terms/Security/ExploitCatalogType",
+          "datatype": null,
+          "in": [
+            "https://spdx.org/rdf/3.0.1/terms/Security/ExploitCatalogType/kev",
+            "https://spdx.org/rdf/3.0.1/terms/Security/ExploitCatalogType/other"
+          ],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "iri",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/catalogType",
+          "pattern": null
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/exploited",
+          "pattern": null
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#anyURI",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/locator",
+          "pattern": null
+        }
+      ]
+    },
+    {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/SsvcVulnAssessmentRelationship",
+      "name": "security_SsvcVulnAssessmentRelationship",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Security/VulnAssessmentRelationship",
+      "shapes": [
+        {
+          "class": "https://spdx.org/rdf/3.0.1/terms/Security/SsvcDecisionType",
+          "datatype": null,
+          "in": [
+            "https://spdx.org/rdf/3.0.1/terms/Security/SsvcDecisionType/act",
+            "https://spdx.org/rdf/3.0.1/terms/Security/SsvcDecisionType/attend",
+            "https://spdx.org/rdf/3.0.1/terms/Security/SsvcDecisionType/track",
+            "https://spdx.org/rdf/3.0.1/terms/Security/SsvcDecisionType/trackStar"
+          ],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "iri",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/decisionType",
+          "pattern": null
+        }
+      ]
+    },
+    {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/VexAffectedVulnAssessmentRelationship",
+      "name": "security_VexAffectedVulnAssessmentRelationship",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Security/VexVulnAssessmentRelationship",
+      "shapes": [
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#string",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 1,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/actionStatement",
+          "pattern": null
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTimeStamp",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/actionStatementTime",
+          "pattern": "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+        }
+      ]
+    },
+    {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/VexFixedVulnAssessmentRelationship",
+      "name": "security_VexFixedVulnAssessmentRelationship",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Security/VexVulnAssessmentRelationship",
+      "shapes": []
+    },
+    {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/VexNotAffectedVulnAssessmentRelationship",
+      "name": "security_VexNotAffectedVulnAssessmentRelationship",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Security/VexVulnAssessmentRelationship",
+      "shapes": [
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#string",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/impactStatement",
+          "pattern": null
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTimeStamp",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/impactStatementTime",
+          "pattern": "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+        },
+        {
+          "class": "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType",
+          "datatype": null,
+          "in": [
+            "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType/componentNotPresent",
+            "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType/vulnerableCodeNotPresent",
+            "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType/vulnerableCodeCannotBeControlledByAdversary",
+            "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType/vulnerableCodeNotInExecutePath",
+            "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType/inlineMitigationsAlreadyExist"
+          ],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "iri",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/justificationType",
+          "pattern": null
+        }
+      ]
+    },
+    {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/VexUnderInvestigationVulnAssessmentRelationship",
+      "name": "security_VexUnderInvestigationVulnAssessmentRelationship",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Security/VexVulnAssessmentRelationship",
+      "shapes": []
+    },
+    {
+      "abstract": true,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/VexVulnAssessmentRelationship",
+      "name": "security_VexVulnAssessmentRelationship",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Security/VulnAssessmentRelationship",
+      "shapes": [
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#string",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/statusNotes",
+          "pattern": null
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#string",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/vexVersion",
+          "pattern": null
+        }
+      ]
+    },
+    {
+      "abstract": true,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/VulnAssessmentRelationship",
+      "name": "security_VulnAssessmentRelationship",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Core/Relationship",
+      "shapes": [
+        {
+          "class": "https://spdx.org/rdf/3.0.1/terms/Core/Agent",
+          "datatype": null,
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "iri",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy",
+          "pattern": null
+        },
+        {
+          "class": "https://spdx.org/rdf/3.0.1/terms/Software/SoftwareArtifact",
+          "datatype": null,
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "iri",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/assessedElement",
+          "pattern": null
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTimeStamp",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/modifiedTime",
+          "pattern": "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTimeStamp",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/publishedTime",
+          "pattern": "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTimeStamp",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/withdrawnTime",
+          "pattern": "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+        }
+      ]
+    },
+    {
+      "abstract": false,
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/Vulnerability",
+      "name": "security_Vulnerability",
+      "nodeKind": "iri",
+      "parent": "https://spdx.org/rdf/3.0.1/terms/Core/Artifact",
+      "shapes": [
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTimeStamp",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/modifiedTime",
+          "pattern": "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTimeStamp",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/publishedTime",
+          "pattern": "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+        },
+        {
+          "class": null,
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTimeStamp",
+          "in": [],
+          "maxCount": 1,
+          "minCount": 0,
+          "nodeKind": "literal",
+          "notClasses": [],
+          "path": "https://spdx.org/rdf/3.0.1/terms/Security/withdrawnTime",
+          "pattern": "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+        }
+      ]
+    },
+    {
       "abstract": true,
       "iri": "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/AnyLicenseInfo",
       "name": "simplelicensing_AnyLicenseInfo",
@@ -1646,7 +2106,8 @@
     "Core",
     "Software",
     "SimpleLicensing",
-    "Extension"
+    "Extension",
+    "Security"
   ],
   "properties": [
     {
@@ -1943,6 +2404,106 @@
       "iri": "https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty",
       "kind": "object",
       "range": "https://spdx.org/rdf/3.0.1/terms/Extension/CdxPropertyEntry"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/actionStatement",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#string"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/actionStatementTime",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#dateTimeStamp"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/assessedElement",
+      "kind": "object",
+      "range": "https://spdx.org/rdf/3.0.1/terms/Software/SoftwareArtifact"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/catalogType",
+      "kind": "object",
+      "range": "https://spdx.org/rdf/3.0.1/terms/Security/ExploitCatalogType"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/decisionType",
+      "kind": "object",
+      "range": "https://spdx.org/rdf/3.0.1/terms/Security/SsvcDecisionType"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/exploited",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#boolean"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/impactStatement",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#string"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/impactStatementTime",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#dateTimeStamp"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/justificationType",
+      "kind": "object",
+      "range": "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/locator",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#anyURI"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/modifiedTime",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#dateTimeStamp"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/percentile",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#decimal"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/probability",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#decimal"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/publishedTime",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#dateTimeStamp"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/score",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#decimal"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/severity",
+      "kind": "object",
+      "range": "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/statusNotes",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#string"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/vectorString",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#string"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/vexVersion",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#string"
+    },
+    {
+      "iri": "https://spdx.org/rdf/3.0.1/terms/Security/withdrawnTime",
+      "kind": "datatype",
+      "range": "http://www.w3.org/2001/XMLSchema#dateTimeStamp"
     },
     {
       "iri": "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/customIdToUri",
@@ -2244,6 +2805,30 @@
       "https://spdx.org/rdf/3.0.1/terms/Core/SupportType/noAssertion",
       "https://spdx.org/rdf/3.0.1/terms/Core/SupportType/noSupport",
       "https://spdx.org/rdf/3.0.1/terms/Core/SupportType/support"
+    ],
+    "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType": [
+      "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/critical",
+      "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/high",
+      "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/low",
+      "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/medium",
+      "https://spdx.org/rdf/3.0.1/terms/Security/CvssSeverityType/none"
+    ],
+    "https://spdx.org/rdf/3.0.1/terms/Security/ExploitCatalogType": [
+      "https://spdx.org/rdf/3.0.1/terms/Security/ExploitCatalogType/kev",
+      "https://spdx.org/rdf/3.0.1/terms/Security/ExploitCatalogType/other"
+    ],
+    "https://spdx.org/rdf/3.0.1/terms/Security/SsvcDecisionType": [
+      "https://spdx.org/rdf/3.0.1/terms/Security/SsvcDecisionType/act",
+      "https://spdx.org/rdf/3.0.1/terms/Security/SsvcDecisionType/attend",
+      "https://spdx.org/rdf/3.0.1/terms/Security/SsvcDecisionType/track",
+      "https://spdx.org/rdf/3.0.1/terms/Security/SsvcDecisionType/trackStar"
+    ],
+    "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType": [
+      "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType/componentNotPresent",
+      "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType/inlineMitigationsAlreadyExist",
+      "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType/vulnerableCodeCannotBeControlledByAdversary",
+      "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType/vulnerableCodeNotInExecutePath",
+      "https://spdx.org/rdf/3.0.1/terms/Security/VexJustificationType/vulnerableCodeNotPresent"
     ],
     "https://spdx.org/rdf/3.0.1/terms/Software/ContentIdentifierType": [
       "https://spdx.org/rdf/3.0.1/terms/Software/ContentIdentifierType/gitoid",
