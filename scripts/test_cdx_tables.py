@@ -2,11 +2,9 @@
 import re
 import subprocess
 import unittest
-from pathlib import Path
 
-from binary import ORACLE
+from binary import ORACLE, ROOT
 
-ROOT = Path(__file__).resolve().parent.parent
 MAPPING = (ROOT / "docs" / "mapping" / "spdx3-cdx16.md").read_text()
 
 

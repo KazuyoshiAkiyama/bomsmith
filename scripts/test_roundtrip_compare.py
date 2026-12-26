@@ -12,9 +12,8 @@ import subprocess
 import unittest
 from typing import NamedTuple
 
-from binary import ORACLE
+from binary import ORACLE, ROOT
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORK = ROOT / "target" / "compare-tests"
 NS = "https://example.org/t"
 

@@ -6,9 +6,8 @@ import tempfile
 import time
 import unittest
 
-from binary import ORACLE
+from binary import ORACLE, ROOT
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
 CONTEXT = ROOT / "spec-sources/spdx-context.jsonld"
 NS = "https://e.org/t#"
 CORE = "https://spdx.org/rdf/3.0.1/terms/Core/"

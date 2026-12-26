@@ -2,10 +2,11 @@
 """Compare a binary with the model: compare_binaries.py MODEL BINARY [--unit R1]... [--documents N] [--seed N]
 
 Both run the commands of the units of docs/rust-implementation.md on the tracked samples and on generated documents.
-Exit 0: both accept the same inputs with equal results. Exit 1: they differ.
-An input that the model does not finish in time is left out and counted.
+Exit 0: both accept the same inputs with equal results. Exit 1: they differ, or nothing ran.
+`unfinished` counts the runs that the model does not finish in time.
 """
 
+import base64
 import argparse
 import json
 import pathlib
@@ -22,10 +23,11 @@ from random_spdx2 import random_document
 from test_convert_cdx import random_document as random_cyclonedx
 from test_loss_list_spec import random_graph
 
-SECONDS_FOR_MODEL = 10
+TIMEOUT_SECONDS = 10
+REFUSED = 2
 CONTEXT = "spec-sources/spdx-context.jsonld"
 SAMPLES = ("tests/**/*.json", "tests/**/*.spdx", "examples/**/*.json", "examples/**/*.spdx")
-PLAIN = {"R2": ("tables", "rules"), "R3": ("rules-to-spdx2",), "R4": ("cdx-tables",), "R5": ("loss-list-schema",)}
+COMMANDS_WITHOUT_INPUT = {"R2": ("tables", "rules"), "R3": ("rules-to-spdx2",), "R4": ("cdx-tables",), "R5": ("loss-list-schema",)}
 
 
 class Command(NamedTuple):
@@ -35,7 +37,7 @@ class Command(NamedTuple):
 
 
 COMMANDS = [
-    Command("R1", "spdx3", ("jsonld-roundtrip", CONTEXT, "IN", "--write")),
+    Command("R1", "spdx3", ("jsonld-roundtrip", CONTEXT, "IN", "--write")), Command("R1", "spdx3", ("read-jsonld", CONTEXT, "IN", "--nt")),
     Command("R2", "json", ("spdx2-json", "IN")), Command("R2", "tv", ("spdx2-tv", "tv", "IN")), Command("R2", "json", ("spdx2-tv", "json", "IN")),
     Command("R2", "json", ("spdx2-convert", "json", "tv", "IN")), Command("R2", "tv", ("spdx2-convert", "tv", "json", "IN")),
     Command("R2", "json", ("convert", "json", CONTEXT, "IN", "OUT", "REPORT")), Command("R2", "tv", ("convert", "tv", CONTEXT, "IN", "OUT", "REPORT")),
@@ -61,8 +63,25 @@ def samples():
         kind = "tv" if not is_object else "cdx" if b'"bomFormat"' in text else "spdx3" if b'"@graph"' in text else "json"
         yield Case(str(path.relative_to(ROOT)), kind, text)
     for case in json.loads((ROOT / "tests/spdx3-reader/cases.json").read_text(encoding="utf-8"))["cases"]:
-        if "input" in case:
-            yield Case(f"reader case {case['name']}", "spdx3", case["input"].encode())
+        text = case["input"].encode() if "input" in case else base64.b64decode(case["inputBase64"])
+        yield Case(f"reader case {case['name']}", "spdx3", text)
+
+
+def each_name_with_each_value():
+    context = json.loads((ROOT / CONTEXT).read_text(encoding="utf-8"))["@context"]
+    vocabularies = sorted({d["@context"]["@vocab"] for d in context.values() if isinstance(d, dict) and "@vocab" in d.get("@context", {})})
+    texts = ["", "0", "1", "01", "-1", "1.0", "1.5", "1e3", "true", "yes", "2026-01-01T00:00:00Z", "a b", "a:b", "a/b", "_:b", "_:", "sha256", "name", "spdxId",
+             "Hash", "@id", "@type", "NoneElement", "https://e.org/x", "https://spdx.org/rdf/3.0.1/terms/Core/name", "https://spdx.org/rdf/3.0.1/terms/Core/Hash",
+             *(v + rest for v in vocabularies for rest in ("", "other", "Hash", "a:b", "a/b"))]
+    values = [*texts, [], ["b", "a", "b"], [1, "1", 1.0], 0, 1, -1, 1.5, -0.0, True, False, None, [["a"]], {}, {"@id": "_:b"}, {"spdxId": "urn:x"}, {"@id": "urn:x", "spdxId": "urn:y"},
+              {"type": "Hash"}, {"type": ["Hash", "_:t", 1, None]}, {"spdxId": 1, "@id": "urn:z"}, [{"@id": "_:b"}, {"name": "n"}, {"name": "m"}]]
+    names = [*(n for n in context if n not in ("spdxId", "type")), "notAName", "https://e.org/p", "_:p", ""]
+    for value in values:
+        graph = [{"spdxId": f"urn:n{i}", **dict.fromkeys(names[i:i + 100], value)} for i in range(0, len(names), 100)]
+        graph += [{"@id": "_:b", "comment": "c"}, {"type": value, "spdxId": "urn:type"}, {"@type": value, "type": "Hash"}, {"spdxId": value, "name": "n"}, {"@id": value, "name": "n"}]
+        yield Case(f"each name with {json.dumps(value)}", "spdx3", json.dumps({"@graph": graph}).encode())
+        for i, node in enumerate(graph):
+            yield Case(f"node {i} of each name with {json.dumps(value)}", "spdx3", json.dumps({"@graph": [node]}).encode())
 
 
 def shuffled(document, seed):
@@ -95,18 +114,39 @@ class Result(NamedTuple):
     files: dict
 
 
+def written_document(done):
+    """What `jsonld-roundtrip` writes. The model prints its own check after the document, with an exit code for it."""
+    end = done.stdout.rfind(b"\n}\n") + 3
+    if end <= 2:
+        return Result(REFUSED, b"", {})
+    return Result(0 if done.stdout[end:] else done.returncode, done.stdout[:end], {})
+
+
 def run(binary, arguments, text, folder):
     folder.mkdir(parents=True, exist_ok=True)
     places = {name: folder / name for name in ("IN", "OUT", "REPORT", "TV", "LOSSES")}
     for place in places.values():
         place.unlink(missing_ok=True)
     places["IN"].write_bytes(text)
-    done = subprocess.run([binary, *(places.get(a, a) for a in arguments)], cwd=ROOT, capture_output=True, timeout=SECONDS_FOR_MODEL)
+    done = subprocess.run([binary, *(places.get(a, a) for a in arguments)], cwd=ROOT, capture_output=True, timeout=TIMEOUT_SECONDS)
     files = {name: place.read_bytes() for name, place in places.items() if name != "IN" and place.exists()}
     printed = done.stdout.replace(str(places["IN"]).encode(), b"IN")
-    # `check` exits with 1 for a violation. The other commands of the model refuse an input with 1 or 2.
-    code = done.returncode if arguments[0] == "check" else 2 * (done.returncode != 0)
-    return Result(code, printed if code < 2 else b"", files)
+    if arguments[0] == "read-jsonld":
+        printed = b"\n".join(sorted(set(printed.splitlines())))
+    if arguments[0] == "jsonld-roundtrip":
+        return written_document(done)
+    code = done.returncode if arguments[0] == "check" or done.returncode == 0 else REFUSED
+    return Result(code, printed if code != REFUSED else b"", files)
+
+
+def differences_without_input(model, binary, units):
+    differences = []
+    for unit, names in COMMANDS_WITHOUT_INPUT.items():
+        for name in names if units is None or unit in units else ():
+            expected, actual = (subprocess.run([p, name], capture_output=True, timeout=TIMEOUT_SECONDS) for p in (model, binary))
+            if (expected.returncode, expected.stdout) != (actual.returncode, actual.stdout):
+                differences.append(f"{name}: the output differs")
+    return differences
 
 
 def main():
@@ -119,34 +159,35 @@ def main():
     options = parser.parse_args()
     model, binary = (str(pathlib.Path(p).resolve()) for p in (options.model, options.binary))
     commands = [c for c in COMMANDS if options.unit is None or c.unit in options.unit]
-    cases = [*samples(), *generated(model, options.seed, options.documents)]
+    cases = [*samples(), *each_name_with_each_value(), *generated(model, options.seed, options.documents)]
     work = [(command, case) for command in commands for case in cases if case.format == command.format]
-    differences = [f"{name}: the output differs" for unit, names in PLAIN.items() if options.unit is None or unit in options.unit for name in names
-                   if subprocess.run([model, name], capture_output=True).stdout != subprocess.run([binary, name], capture_output=True).stdout]
+    differences = differences_without_input(model, binary, options.unit)
 
     def compare(item):
         command, case = item
         where = f"{' '.join(command.arguments[:2])}, {case.name}"
         with tempfile.TemporaryDirectory() as folder:
             try:
-                a = run(model, command.arguments, case.text, pathlib.Path(folder) / "a")
+                expected = run(model, command.arguments, case.text, pathlib.Path(folder) / "a")
             except subprocess.TimeoutExpired:
                 return None, None
             try:
-                b = run(binary, command.arguments, case.text, pathlib.Path(folder) / "b")
+                actual = run(binary, command.arguments, case.text, pathlib.Path(folder) / "b")
             except subprocess.TimeoutExpired:
-                return a.code, f"{where}: the binary does not finish"
-        if a.code != b.code:
-            return a.code, f"{where}: the exit codes are {a.code} and {b.code}"
-        parts = [name for name in {*a.files, *b.files} if a.files.get(name) != b.files.get(name)] + ["printed text"] * (a.printed != b.printed)
-        return a.code, f"{where}: {', '.join(sorted(parts))}" if parts else None
+                return expected.code, f"{where}: the binary does not finish"
+        if expected.code != actual.code:
+            return expected.code, f"{where}: the exit codes are {expected.code} and {actual.code}"
+        parts = [name for name in {*expected.files, *actual.files} if expected.files.get(name) != actual.files.get(name)]
+        if expected.printed != actual.printed:
+            parts.append("printed text")
+        return expected.code, f"{where}: {', '.join(sorted(parts))}" if parts else None
     with ThreadPoolExecutor() as pool:
         results = list(pool.map(compare, work))
     differences += [text for _, text in results if text]
     count = Counter(code for code, _ in results)
     print("\n".join(differences[:20]))
     print(f"runs={len(work)}\taccepted={count[0] + count[1]}\tunfinished={count[None]}\tdifferences={len(differences)}")
-    return 1 if differences or not work else 0
+    return 1 if differences or count[None] == len(work) else 0
 
 
 if __name__ == "__main__":

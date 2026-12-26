@@ -24,21 +24,20 @@ REFERENCES = (("PACKAGE-MANAGER", "purl", "pkg:npm/a@1"), ("PACKAGE-MANAGER", "p
               ("SECURITY", "cpe23Type", "cpe:2.3:a:v:p:1:*:*:*:*:*:*:*"), ("SECURITY", "cpe22Type", "cpe:/a:v:p:1"), ("SECURITY", "advisory", "https://e.org/a"),
               ("PERSISTENT-ID", "swh", "swh:1:cnt:94a9ed024d3859793618152ea559a168bbcbb5e2"), ("PERSISTENT-ID", "gitoid", "gitoid:blob:sha1:" + "a" * 40),
               ("OTHER", "odd", "x y"), ("ODD", "purl", ""))
-SAME_VALUE_AGAIN = 0.1
+REPEAT_PROBABILITY = 0.1
 
 
 def random_document(seed):
     r = random.Random(seed)
-    # The share of the optional fields that a document has: some documents are nearly empty, and some have every field.
-    share = r.choice((0.1, 0.3, 0.6, 1.0))
+    optional_field_share = r.choice((0.1, 0.3, 0.6, 1.0))
 
     def some(make, most=3):
         values = [make() for _ in range(r.randint(0, most))]
-        return values + [v for v in values if r.random() < SAME_VALUE_AGAIN]
+        return values + [v for v in values if r.random() < REPEAT_PROBABILITY]
 
     def fields(required, optional, extra=True):
         out = {k: make() for k, make in required.items()}
-        out.update({k: make() for k, make in optional.items() if r.random() < share})
+        out.update({k: make() for k, make in optional.items() if r.random() < optional_field_share})
         if extra and r.random() < 0.05:
             out["odd"] = r.choice((1, "x", None, True, [], {"a": [1]}))
         return out
@@ -81,8 +80,10 @@ def random_document(seed):
                                                                      "match": text, "order": one((0, 1, 7)), "timestamp": time})
 
     def elements(ids, required, optional):
-        return [{"SPDXID": i, **fields(required, optional)} for i in ids if r.random() < 0.6] + \
-               [{"SPDXID": ids[0], **fields(required, optional)} for _ in range(r.random() < 0.03)]
+        out = [{"SPDXID": i, **fields(required, optional)} for i in ids if r.random() < 0.6]
+        if out and r.random() < 0.03:
+            out.append({**fields(required, optional), "SPDXID": out[0]["SPDXID"]})
+        return out
     return fields(
         {"spdxVersion": lambda: "SPDX-2.3", "SPDXID": lambda: "SPDXRef-DOCUMENT", "dataLicense": one(("CC0-1.0", "CC0-1.0", "MIT")), "name": text,
          "documentNamespace": one(("https://e.org/d", "https://e.org/d#", "https://e.org/d/")),

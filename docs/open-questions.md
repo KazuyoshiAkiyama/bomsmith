@@ -994,3 +994,10 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. `Cargo.toml` names the repository and one commit. One module of bomsmith uses it. The module `json` of bomsmith parses the same input first, for the limits and the lone surrogates.
 - Reason. Each build uses the same code, and a new version changes one module. The cost is a second parse of each SPDX 3 input.
 - Other options. Wait for a publication on crates.io. `cargo install` from crates.io then works. Copy the code. The build needs no second repository.
+
+### J58. A document that would have more than 64 levels
+
+- Problem. The written form puts a blank node inside the one node that holds it. A long chain of blank nodes then gives a document that bomsmith does not read. A chain of 100,000 nodes needs about 20 GB of memory in the model.
+- Adopted. The Rust program refuses to write a document of more than 64 levels, with exit code 2. The model still writes it.
+- Reason. The limit for input is 64 levels, and no SBOM has such a chain.
+- Other options. Write the nodes side by side from some level on. Each chain can then be written. Follow the model. No difference to the model needs a record.

@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 import json
-import pathlib
 import subprocess
 import unittest
 
-from binary import ORACLE
+from binary import ORACLE, ROOT
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
 CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
 WORK = ROOT / "target/large-sbom-tests"
 SIZE = 2500

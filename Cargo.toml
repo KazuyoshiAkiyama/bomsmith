@@ -1,5 +1,5 @@
 [workspace]
-members = ["xtask"]
+members = ["bomsmith", "xtask"]
 resolver = "2"
 
 [workspace.lints.rust]

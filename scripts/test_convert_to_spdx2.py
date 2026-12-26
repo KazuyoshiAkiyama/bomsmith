@@ -3,20 +3,18 @@
 
 Each test writes a small SPDX 3 JSON-LD input under `target/convert-to-spdx2-tests/`,
 runs the command as a user does, and asserts the written document, the report,
-the exit code, and which files exist. `ORACLE` in the environment names another
-binary to test. Usage: python3 scripts/test_convert_to_spdx2.py
+the exit code, and which files exist.
+Usage: python3 scripts/test_convert_to_spdx2.py
 """
 
 import json
 import re
-import pathlib
 import shutil
 import subprocess
 import unittest
 
-from binary import ORACLE
+from binary import ORACLE, ROOT
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
 CONTEXT = ROOT / "spec-sources" / "spdx-context.jsonld"
 WORK = ROOT / "target" / "convert-to-spdx2-tests"
 NS = "https://example.org/t#"

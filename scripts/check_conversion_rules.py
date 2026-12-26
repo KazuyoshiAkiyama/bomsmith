@@ -14,9 +14,8 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-from binary import ORACLE
+from binary import ORACLE, ROOT
 
-ROOT = Path(__file__).resolve().parent.parent
 DOC = ROOT / "docs" / "conversion-rules.md"
 
 OWNERS = ("document", "creationInfo", "license", "package", "file", "snippet", "relationship")

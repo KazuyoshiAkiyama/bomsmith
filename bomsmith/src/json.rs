@@ -1,0 +1,659 @@
+//! Reads and writes JSON.
+
+use std::collections::{BTreeMap, HashSet};
+use std::fmt::{self, Write};
+
+pub const DEPTH: usize = 64;
+const STRING_BYTES: usize = 4 << 20;
+const ID_BYTES: usize = 32 << 10;
+const NAME_BYTES: usize = 1 << 10;
+const NUMBER_CHARS: usize = 64;
+const PROPERTIES: usize = 256;
+const TYPES: usize = 100;
+const NAMES: usize = 4096;
+const ELEMENTS: usize = 8 << 20;
+
+const ID_NAMES: [&str; 6] = [
+    "spdxId",
+    "@id",
+    "SPDXID",
+    "documentNamespace",
+    "bom-ref",
+    "serialNumber",
+];
+const TYPE_NAMES: [&str; 2] = ["type", "@type"];
+const ELEMENT_LISTS: [&str; 7] = [
+    "@graph",
+    "packages",
+    "files",
+    "snippets",
+    "components",
+    "services",
+    "vulnerabilities",
+];
+
+pub type Object = BTreeMap<String, Json>;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Json {
+    Null,
+    Bool(bool),
+    Number(Number),
+    Text(String),
+    Array(Vec<Json>),
+    Object(Object),
+}
+
+/// An exact decimal number, `digits` × 10^-`scale`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Number {
+    negative: bool,
+    digits: String,
+    scale: usize,
+}
+
+impl Number {
+    pub(crate) fn from_json(text: &str) -> Number {
+        let (negative, text) = text
+            .strip_prefix('-')
+            .map_or((false, text), |rest| (true, rest));
+        let (mantissa, exponent) = text.split_once(['e', 'E']).unwrap_or((text, "0"));
+        let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+        let exponent: isize = exponent.parse().unwrap_or(0);
+        let mut digits = format!("{whole}{fraction}");
+        let scale = fraction.len().saturating_add_signed(-exponent);
+        for _ in fraction.len()..usize::try_from(exponent).unwrap_or(0) {
+            digits.push('0');
+        }
+        let digits = digits.trim_start_matches('0');
+        Number {
+            negative: negative && !digits.is_empty(),
+            digits: digits.to_owned(),
+            scale,
+        }
+    }
+
+    pub fn is_integer(&self) -> bool {
+        self.fraction().is_empty()
+    }
+
+    fn padded(&self) -> String {
+        format!("{:0>width$}", self.digits, width = self.scale + 1)
+    }
+
+    fn fraction(&self) -> String {
+        let padded = self.padded();
+        padded[padded.len() - self.scale..]
+            .trim_end_matches('0')
+            .to_owned()
+    }
+
+    fn sign(&self) -> &'static str {
+        if self.negative { "-" } else { "" }
+    }
+
+    /// The canonical text of `docs/loss-list.md`, which has no exponent.
+    pub fn canonical(&self) -> String {
+        let padded = self.padded();
+        let whole = &padded[..padded.len() - self.scale];
+        let fraction = self.fraction();
+        let point = if fraction.is_empty() { "" } else { "." };
+        format!("{}{whole}{point}{fraction}", self.sign())
+    }
+
+    /// As `JsonNumber.toString` of Lean 4.36 writes it: more than 9 zeros after the point become an exponent.
+    fn written(&self) -> String {
+        let zeros = self.scale.saturating_sub(self.digits.len().max(1) + 9);
+        if zeros == 0 {
+            return self.canonical();
+        }
+        let shifted = Number {
+            scale: self.scale - zeros,
+            ..self.clone()
+        };
+        format!("{}e-{zeros}", shifted.canonical())
+    }
+}
+
+impl Json {
+    pub fn as_text(&self) -> Option<&str> {
+        match self {
+            Json::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+
+    pub fn as_object(&self) -> Option<&Object> {
+        match self {
+            Json::Object(object) => Some(object),
+            _ => None,
+        }
+    }
+
+    pub fn as_array(&self) -> Option<&[Json]> {
+        match self {
+            Json::Array(items) => Some(items),
+            _ => None,
+        }
+    }
+
+    pub fn get(&self, key: &str) -> Option<&Json> {
+        self.as_object()?.get(key)
+    }
+
+    /// The text with two spaces for each level. The keys of `first` come first, then the others in order.
+    pub fn pretty(&self, first: &[&str]) -> String {
+        let mut out = String::new();
+        self.write_pretty(first, 0, &mut out);
+        out
+    }
+
+    fn write_pretty(&self, first: &[&str], level: usize, out: &mut String) {
+        let line = |out: &mut String, level: usize| {
+            out.push('\n');
+            out.extend(std::iter::repeat_n("  ", level));
+        };
+        match self {
+            Json::Array(items) if !items.is_empty() => {
+                out.push('[');
+                for (i, item) in items.iter().enumerate() {
+                    out.push_str(if i == 0 { "" } else { "," });
+                    line(out, level + 1);
+                    item.write_pretty(first, level + 1, out);
+                }
+                line(out, level);
+                out.push(']');
+            }
+            Json::Object(object) if !object.is_empty() => {
+                let of_first = first.iter().filter_map(|name| object.get_key_value(*name));
+                let others = object
+                    .iter()
+                    .filter(|(key, _)| !first.contains(&key.as_str()));
+                out.push('{');
+                for (i, (key, value)) in of_first.chain(others).enumerate() {
+                    out.push_str(if i == 0 { "" } else { "," });
+                    line(out, level + 1);
+                    push_quoted(key, out);
+                    out.push_str(": ");
+                    value.write_pretty(first, level + 1, out);
+                }
+                line(out, level);
+                out.push('}');
+            }
+            other => {
+                let _ = write!(out, "{other}");
+            }
+        }
+    }
+}
+
+impl fmt::Display for Json {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Json::Null => f.write_str("null"),
+            Json::Bool(b) => write!(f, "{b}"),
+            Json::Number(n) => f.write_str(&n.written()),
+            Json::Text(text) => f.write_str(&quoted(text)),
+            Json::Array(items) => {
+                f.write_char('[')?;
+                for (i, item) in items.iter().enumerate() {
+                    write!(f, "{}{item}", if i == 0 { "" } else { "," })?;
+                }
+                f.write_char(']')
+            }
+            Json::Object(object) => {
+                f.write_char('{')?;
+                for (i, (key, value)) in object.iter().enumerate() {
+                    write!(
+                        f,
+                        "{}{}:{value}",
+                        if i == 0 { "" } else { "," },
+                        quoted(key)
+                    )?;
+                }
+                f.write_char('}')
+            }
+        }
+    }
+}
+
+fn quoted(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    push_quoted(text, &mut out);
+    out
+}
+
+fn push_quoted(text: &str, out: &mut String) {
+    out.push('"');
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            c if c < ' ' => {
+                let _ = write!(out, "\\u{:04x}", u32::from(c));
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+/// Like [`parse`], and refuses an SBOM over a limit of section 13 of `docs/conversion-rules.md`.
+pub fn parse_sbom(bytes: &[u8]) -> Result<Json, String> {
+    let json = parse(bytes)?;
+    check_limits(&json)?;
+    Ok(json)
+}
+
+/// Each lone surrogate becomes U+FFFD.
+pub fn parse(bytes: &[u8]) -> Result<Json, String> {
+    let text = std::str::from_utf8(bytes).map_err(|e| e.to_string())?;
+    let mut parser = Parser { text, at: 0 };
+    let value = parser.value(0)?;
+    parser.space();
+    if parser.at < text.len() {
+        Err(parser.error("the text goes on after the value"))
+    } else {
+        Ok(value)
+    }
+}
+
+struct Parser<'a> {
+    text: &'a str,
+    at: usize,
+}
+
+impl Parser<'_> {
+    fn error(&self, what: &str) -> String {
+        format!("offset {}: {what}", self.at)
+    }
+
+    fn peek(&self) -> Option<u8> {
+        self.text.as_bytes().get(self.at).copied()
+    }
+
+    fn space(&mut self) {
+        while matches!(self.peek(), Some(b' ' | b'\n' | b'\r' | b'\t')) {
+            self.at += 1;
+        }
+    }
+
+    fn eat(&mut self, byte: u8) -> bool {
+        self.space();
+        let found = self.peek() == Some(byte);
+        self.at += usize::from(found);
+        found
+    }
+
+    fn value(&mut self, depth: usize) -> Result<Json, String> {
+        self.space();
+        match self.peek() {
+            Some(b'{') => self.object(depth + 1),
+            Some(b'[') => self.array(depth + 1),
+            Some(b'"') => self.string().map(Json::Text),
+            Some(b'-' | b'0'..=b'9') => self.number().map(Json::Number),
+            _ => {
+                for (word, value) in [
+                    ("null", Json::Null),
+                    ("true", Json::Bool(true)),
+                    ("false", Json::Bool(false)),
+                ] {
+                    if self.text[self.at..].starts_with(word) {
+                        self.at += word.len();
+                        return Ok(value);
+                    }
+                }
+                Err(self.error("expected a value"))
+            }
+        }
+    }
+
+    fn open(&mut self, depth: usize) -> Result<(), String> {
+        if depth > DEPTH {
+            return Err(self.error(&format!("more than {DEPTH} levels")));
+        }
+        self.at += 1;
+        Ok(())
+    }
+
+    fn array(&mut self, depth: usize) -> Result<Json, String> {
+        self.open(depth)?;
+        let mut items = Vec::new();
+        if self.eat(b']') {
+            return Ok(Json::Array(items));
+        }
+        loop {
+            items.push(self.value(depth)?);
+            if self.eat(b']') {
+                return Ok(Json::Array(items));
+            }
+            if !self.eat(b',') {
+                return Err(self.error("expected `,` or `]`"));
+            }
+        }
+    }
+
+    fn object(&mut self, depth: usize) -> Result<Json, String> {
+        self.open(depth)?;
+        let mut object = Object::new();
+        if self.eat(b'}') {
+            return Ok(Json::Object(object));
+        }
+        loop {
+            self.space();
+            let key = self.string()?;
+            if !self.eat(b':') {
+                return Err(self.error("expected `:`"));
+            }
+            let value = self.value(depth)?;
+            if object.contains_key(&key) {
+                return Err(self.error(&format!("the key {} occurs twice", quoted(&key))));
+            }
+            object.insert(key, value);
+            if self.eat(b'}') {
+                return Ok(Json::Object(object));
+            }
+            if !self.eat(b',') {
+                return Err(self.error("expected `,` or `}`"));
+            }
+        }
+    }
+
+    fn digits(&mut self) -> Result<usize, String> {
+        let start = self.at;
+        while matches!(self.peek(), Some(b'0'..=b'9')) {
+            self.at += 1;
+        }
+        if self.at == start {
+            Err(self.error("expected a digit"))
+        } else {
+            Ok(self.at - start)
+        }
+    }
+
+    fn number(&mut self) -> Result<Number, String> {
+        let start = self.at;
+        self.at += usize::from(self.peek() == Some(b'-'));
+        let zero = self.peek() == Some(b'0');
+        if self.digits()? > 1 && zero {
+            return Err(self.error("a number starts with 0"));
+        }
+        if self.peek() == Some(b'.') {
+            self.at += 1;
+            self.digits()?;
+        }
+        if matches!(self.peek(), Some(b'e' | b'E')) {
+            self.at += 1;
+            self.at += usize::from(matches!(self.peek(), Some(b'+' | b'-')));
+            self.digits()?;
+        }
+        let text = &self.text[start..self.at];
+        if text.len() > NUMBER_CHARS {
+            return Err(self.error(&format!("more than {NUMBER_CHARS} characters in a number")));
+        }
+        if length_without_exponent(text) > NUMBER_CHARS {
+            return Err(self.error(&format!(
+                "more than {NUMBER_CHARS} characters in a number without its exponent"
+            )));
+        }
+        Ok(Number::from_json(text))
+    }
+
+    fn string(&mut self) -> Result<String, String> {
+        if self.peek() != Some(b'"') {
+            return Err(self.error("expected a text"));
+        }
+        self.at += 1;
+        let mut out = String::new();
+        loop {
+            let rest = &self.text[self.at..];
+            let plain = rest
+                .find(|c| c == '"' || c == '\\' || c < ' ')
+                .ok_or_else(|| self.error("a text has no end"))?;
+            out.push_str(&rest[..plain]);
+            self.at += plain;
+            match self.peek() {
+                Some(b'"') => {
+                    self.at += 1;
+                    return Ok(out);
+                }
+                Some(b'\\') => {
+                    self.at += 1;
+                    out.push(self.escape()?);
+                }
+                _ => return Err(self.error("a control character in a text")),
+            }
+        }
+    }
+
+    fn escape(&mut self) -> Result<char, String> {
+        let escape = self.peek();
+        self.at += 1;
+        Ok(match escape {
+            Some(c @ (b'"' | b'\\' | b'/')) => char::from(c),
+            Some(b'b') => '\u{8}',
+            Some(b'f') => '\u{c}',
+            Some(b'n') => '\n',
+            Some(b'r') => '\r',
+            Some(b't') => '\t',
+            Some(b'u') => {
+                let first = self
+                    .hex(self.at)
+                    .ok_or_else(|| self.error("expected 4 hexadecimal digits"))?;
+                self.at += 4;
+                let second = if self.text[self.at..].starts_with("\\u") {
+                    self.hex(self.at + 2)
+                } else {
+                    None
+                };
+                match second {
+                    Some(low @ 0xDC00..=0xDFFF) if (0xD800..0xDC00).contains(&first) => {
+                        self.at += 6;
+                        char::from_u32(0x10000 + ((first - 0xD800) << 10) + (low - 0xDC00))
+                            .unwrap_or(char::REPLACEMENT_CHARACTER)
+                    }
+                    _ => char::from_u32(first).unwrap_or(char::REPLACEMENT_CHARACTER),
+                }
+            }
+            _ => return Err(self.error("an escape that JSON does not have")),
+        })
+    }
+
+    fn hex(&self, at: usize) -> Option<u32> {
+        let digits = self.text.get(at..at + 4)?;
+        if digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+            u32::from_str_radix(digits, 16).ok()
+        } else {
+            None
+        }
+    }
+}
+
+fn length_without_exponent(number: &str) -> usize {
+    let (sign, number) = number
+        .strip_prefix('-')
+        .map_or((0, number), |rest| (1, rest));
+    let (mantissa, exponent) = number.split_once(['e', 'E']).unwrap_or((number, "0"));
+    let (whole, fraction) = mantissa
+        .split_once('.')
+        .map_or((mantissa.len(), 0), |(w, f)| (w.len(), f.len()));
+    let places = exponent
+        .trim_start_matches(['+', '-'])
+        .parse()
+        .unwrap_or(usize::MAX / 2);
+    let (whole, fraction) = if exponent.starts_with('-') {
+        (whole.saturating_sub(places).max(1), fraction + places)
+    } else {
+        (whole + places, fraction.saturating_sub(places))
+    };
+    sign + whole + if fraction == 0 { 0 } else { fraction + 1 }
+}
+
+fn check_limits(json: &Json) -> Result<(), String> {
+    let elements: usize = ELEMENT_LISTS
+        .iter()
+        .filter_map(|name| json.get(name)?.as_array())
+        .map(<[Json]>::len)
+        .sum();
+    if elements > ELEMENTS {
+        return Err(format!("the document: more than {ELEMENTS} elements"));
+    }
+    check_value(json, &mut Vec::new(), &mut HashSet::new())
+}
+
+fn check_value<'a>(
+    json: &'a Json,
+    path: &mut Vec<String>,
+    names: &mut HashSet<&'a str>,
+) -> Result<(), String> {
+    let exceeds = |limit: usize, what: &str, path: &[String]| {
+        Err(format!("{}: more than {limit} {what}", pointer(path)))
+    };
+    let is_under = |names: &[&str], path: &[String]| {
+        path.last().is_some_and(|key| names.contains(&key.as_str()))
+    };
+    match json {
+        Json::Text(text) if text.len() > STRING_BYTES => {
+            return exceeds(STRING_BYTES, "bytes in a string", path);
+        }
+        Json::Text(text) if text.len() > ID_BYTES && is_under(&ID_NAMES, path) => {
+            return exceeds(ID_BYTES, "bytes in an identifier", path);
+        }
+        Json::Array(items) => {
+            if items.len() > TYPES && is_under(&TYPE_NAMES, path) {
+                return exceeds(TYPES, "items in a list of types", path);
+            }
+            for (i, item) in items.iter().enumerate() {
+                path.push(i.to_string());
+                check_value(item, path, names)?;
+                path.pop();
+            }
+        }
+        Json::Object(object) => {
+            if object.len() > PROPERTIES {
+                return exceeds(PROPERTIES, "properties in an object", path);
+            }
+            for (key, value) in object {
+                if key.len() > NAME_BYTES {
+                    return exceeds(NAME_BYTES, "bytes in a property name", path);
+                }
+                names.insert(key);
+                if names.len() > NAMES {
+                    return exceeds(NAMES, "different property names", path);
+                }
+                path.push(key.clone());
+                check_value(value, path, names)?;
+                path.pop();
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn pointer(path: &[String]) -> String {
+    if path.is_empty() {
+        return "the document".to_owned();
+    }
+    path.iter()
+        .map(|key| format!("/{}", key.replace('~', "~0").replace('/', "~1")))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn number(text: &str) -> Number {
+        Number::from_json(text)
+    }
+
+    #[test]
+    fn a_number_keeps_its_exact_value() {
+        for (text, canonical) in [
+            ("0", "0"),
+            ("-0", "0"),
+            ("-0.0", "0"),
+            ("1e2", "100"),
+            ("1.50", "1.5"),
+            ("5.0", "5"),
+            ("12e-1", "1.2"),
+            ("1.25e1", "12.5"),
+            ("-1E-3", "-0.001"),
+            ("0e5", "0"),
+            (
+                "123456789012345678901234567890.5",
+                "123456789012345678901234567890.5",
+            ),
+        ] {
+            assert_eq!(number(text).canonical(), canonical, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_small_number_is_written_with_an_exponent() {
+        for (text, written) in [
+            ("1e-9", "0.000000001"),
+            ("1e-10", "0.0000000001"),
+            ("1e-11", "0.0000000001e-1"),
+            ("-25e-20", "-0.00000000025e-9"),
+        ] {
+            assert_eq!(Json::Number(number(text)).to_string(), written);
+        }
+    }
+
+    #[test]
+    fn a_text_that_is_not_json_is_refused() {
+        for text in [
+            "",
+            "{",
+            "[1,]",
+            "01",
+            "1.",
+            "-",
+            "+1",
+            "nul",
+            "\"\t\"",
+            "\"\\x\"",
+            "\"\\u12g4\"",
+            "\u{feff}1",
+            "1 2",
+            "{\"a\":1,\"a\":2}",
+            "{a:1}",
+            "\"\\",
+            "\"\\u12",
+        ] {
+            assert!(parse(text.as_bytes()).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_pair_of_surrogates_is_one_character_and_a_lone_one_is_replaced() {
+        for (text, wanted) in [
+            ("\"\\ud83d\\ude00\"", "\u{1f600}"),
+            ("\"\\ud800\"", "\u{fffd}"),
+            ("\"\\ude00\\ud83d\"", "\u{fffd}\u{fffd}"),
+            ("\"\\ud800\\u0041\"", "\u{fffd}A"),
+        ] {
+            assert_eq!(parse(text.as_bytes()), Ok(Json::Text(wanted.to_owned())));
+        }
+    }
+
+    #[test]
+    fn a_number_over_the_limit_without_its_exponent_is_refused() {
+        for (text, is_read) in [
+            ("1e63", true),
+            ("1e64", false),
+            ("-1e62", true),
+            ("-1e63", false),
+            ("1e-62", true),
+            ("1e-63", false),
+            ("0e100", false),
+            ("1e99999999999999999999", false),
+        ] {
+            assert_eq!(parse(text.as_bytes()).is_ok(), is_read, "{text}");
+        }
+    }
+}

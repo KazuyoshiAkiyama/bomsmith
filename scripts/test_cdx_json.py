@@ -3,11 +3,9 @@ import json
 import subprocess
 import tempfile
 import unittest
-from pathlib import Path
 
-from binary import ORACLE
+from binary import ORACLE, ROOT
 
-ROOT = Path(__file__).resolve().parent.parent
 EVERY_FIELD = ROOT / "tests" / "cdx" / "every-field.cdx.json"
 
 
