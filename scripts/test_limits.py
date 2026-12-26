@@ -113,6 +113,13 @@ class Limits(unittest.TestCase):
         name = lambda n: "SPDXRef-" + "i" * (32760 + n)
         self.assertLimit("json", spdx2({"SPDXID": name(0)}), spdx2({"SPDXID": name(1)}), "/packages/0/SPDXID: more than 32768")
 
+    def test_cyclonedx(self):
+        bom = lambda **fields: json.dumps({"bomFormat": "CycloneDX", "specVersion": "1.6", **fields})
+        ref = lambda n: bom(components=[{"type": "file", "name": "f", "bom-ref": "i" * (32768 + n)}])
+        self.assertLimit("cdx", ref(0), ref(1), "/components/0/bom-ref: more than 32768 bytes in an identifier")
+        serial = lambda n: bom(serialNumber="urn:uuid:" + "0" * (32759 + n))
+        self.assertLimit("cdx", serial(0), serial(1), "/serialNumber: more than 32768 bytes in an identifier")
+
     def test_an_escape_counts_as_the_character_that_it_stands_for(self):
         text = spdx3({"zz": "HERE"}).replace("HERE", "\\u0061" * (4 * 1024 * 1024 // 6 + 10))
         self.assertEqual(self.convert("spdx3", text)[0], 0)

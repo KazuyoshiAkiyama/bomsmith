@@ -65,11 +65,14 @@ open Bomsmith.LossFile in
 #guard (Bomsmith.Json.parseSbom "{\"@graph\": [1, 2]}" { elements := 2 }).isOk
 #guard !(Bomsmith.Json.parseSbom "{\"@graph\": [1, 2, 3]}" { elements := 2 }).isOk
 #guard !(Bomsmith.Json.parseSbom "{\"packages\": [1], \"files\": [2], \"snippets\": [3]}" { elements := 2 }).isOk
+#guard !(Bomsmith.Json.parseSbom "{\"components\": [1], \"services\": [2], \"vulnerabilities\": [3]}" { elements := 2 }).isOk
 
 open Bomsmith.Spdx3To2 in
 #assert_standard_axioms sortOn_eq_sortOnFast Bomsmith.RefNames.hold_of convert_declares_iris
 
 open Bomsmith.Restore in
 #assert_standard_axioms applyAll_entries applyAll_applied get?_setField get?_setField_other getAt_setAt mem_assemble
+
+#assert_standard_axioms Bomsmith.CdxToSpdx3.toSpdx3_sound Bomsmith.CdxToSpdx3.toSpdx3_complete Bomsmith.CdxToSpdx3.items_cover Bomsmith.CdxToSpdx3.components_cover Bomsmith.CdxToSpdx3.heldElsewhere_cases
 
 def main : IO UInt32 := pure 0

@@ -72,3 +72,7 @@ import Bomsmith.RestoreSpdx3
 import Bomsmith.Proofs.Restore
 import Bomsmith.Proofs.Contributor
 import Bomsmith.Proofs.DecimalText
+import Bomsmith.CdxToSpdx3.Time
+import Bomsmith.CdxToSpdx3.Input
+import Bomsmith.CdxToSpdx3.Rules
+import Bomsmith.Proofs.CdxToSpdx3

@@ -44,11 +44,11 @@ def Limits.checkText (l : Limits) (text : String) : Except String Unit := do
         if depth > l.depth then exceeds "levels" l.depth s!"offset {i}"
       else if c == '}' || c == ']' then depth := depth - 1
 
-def idNames : List String := ["spdxId", "@id", "SPDXID", "documentNamespace"]
+def idNames : List String := ["spdxId", "@id", "SPDXID", "documentNamespace", "bom-ref", "serialNumber"]
 
 def typeNames : List String := ["type", "@type"]
 
-def elementLists : List String := ["@graph", "packages", "files", "snippets"]
+def elementLists : List String := ["@graph", "packages", "files", "snippets", "components", "services", "vulnerabilities"]
 
 private def pointer (path : List String) : String :=
   if path.isEmpty then "the document" else

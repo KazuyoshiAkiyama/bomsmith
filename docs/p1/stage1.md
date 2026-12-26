@@ -129,7 +129,7 @@ The statements of T1 to T4 and T6 were approved the same day. Definitions that s
 
 ## 8. E5: the tables between CycloneDX and SPDX 3
 
-- Tables. `formal/Bomsmith/Mapping/Cdx.lean` holds the enumeration tables of `docs/mapping/spdx3-cdx16.md` as data, in the shape of E0. Each CycloneDX enumeration is one type, and the SPDX 3 side is a generated vocabulary type. No conversion uses the tables yet.
+- Tables. `formal/Bomsmith/Mapping/Cdx.lean` holds the enumeration tables of `docs/mapping/spdx3-cdx16.md` as data, in the shape of E0. Each CycloneDX enumeration is one type, and the SPDX 3 side is a generated vocabulary type. `docs/p1/e5-contract.md` describes the conversion that uses them.
 
 | Table | CycloneDX values | Fact that was proved |
 | --- | --- | --- |

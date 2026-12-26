@@ -1675,13 +1675,13 @@ These names changed on 2026-12-25. The old names no longer work.
 | Objects and arrays inside each other, with the outermost one | 64 levels |
 | A string, in UTF-8 after its escapes are read | 4,194,304 bytes |
 | A value of a tag-value input that the reader does not read in full, with its tag and all its lines | 4,194,304 bytes. A carriage return at the end of a line counts. |
-| An identifier, which is the value of `spdxId`, `@id`, `SPDXID`, or `documentNamespace` | 32,768 bytes |
+| An identifier, which is the value of `spdxId`, `@id`, `SPDXID`, `documentNamespace`, `bom-ref`, or `serialNumber` | 32,768 bytes |
 | A property name | 1,024 bytes |
 | A number, as the input writes it, also in a snippet range of a tag-value input | 64 characters |
 | The properties of one object | 256 |
 | The items of a list that is the value of `type` or of `@type`, in each object | 100 |
 | The different property names of a document | 4,096 |
-| The members of `@graph`, or of `packages`, `files`, and `snippets` together | 8,388,608 |
+| The members of `@graph`, or of `packages`, `files`, and `snippets` together, or of the top-level `components`, `services`, and `vulnerabilities` together | 8,388,608 |
 
 The length of any other list and the size of the file have no limit. For a tag-value input, the other limits apply to the document as SPDX 2.3 JSON holds it, so an offset is one in that JSON text. A comment line, which starts with `#`, and white space that the reader drops have no limit. The loss list file that `oracle restore` reads has no limits. The files that the commands write are not checked. `oracle restore` writes the types and the properties of one element in one object, so an input that spreads them over several lists or objects can give a file over a limit.
 

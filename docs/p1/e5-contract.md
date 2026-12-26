@@ -1,0 +1,73 @@
+# P1 E5: verification contract for the conversion between CycloneDX and SPDX 3.0.1
+
+- Scope: work item E5 of `docs/p1/stage1.md`. The first direction reads CycloneDX JSON with the reader of E2, and writes SPDX 3.0.1 JSON-LD and a report.
+- Mapping source: `docs/mapping/spdx3-cdx16.md`, which the maintainer approved on 2026-12-26.
+- Theorem statements: section 3. The maintainer has not reviewed them yet.
+
+## 1. Shape of the conversion
+
+The conversion works on the JSON objects of the input. The typed reader first refuses a document that is not CycloneDX. A key that the model does not hold, such as `isExternal` of 1.7, then goes through the same rules as any other key.
+
+`formal/Bomsmith/CdxToSpdx3/Input.lean` lists the objects that become elements and gives each its IRI. An item is one key of the document, of `metadata`, or of a component. `Rules.lean` has one rule for each key. A rule returns triples and says whether they are exact. When they are not exact, or when no rule exists, the conversion also writes the JSON value to the extension of the element.
+
+The only loss in this direction is a Unicode escape that is no character (`cdx-to-spdx3/lone-surrogate`). The order of a list and the repetition of equal items are differences of form and not losses (B36 of `docs/open-questions.md`).
+
+The design that was not chosen has the shape of the conversion from SPDX 2.3: rules on the typed document, and a declared loss for a field with no rule. It would need a second path for the keys that the model does not hold.
+
+## 2. Stages
+
+| Stage | Content | State |
+| --- | --- | --- |
+| 1 | The document, `metadata`, and the components. Each other top-level key is kept as JSON in the extension of the `SpdxDocument`. | Done |
+| 2 | `dependencies`, `compositions`, `services`, and `annotations` | Not started |
+| 3 | `vulnerabilities` | Not started |
+| 4 | SPDX 3 to CycloneDX, with its losses | Not started |
+| 5 | The loss list, the restoration, and the comparison with the route through SPDX 2.3 | Not started |
+
+A stage changes the output for the keys that it adds.
+
+## 3. Theorems
+
+`formal/Bomsmith/Proofs/CdxToSpdx3.lean` proves these statements.
+
+| Theorem | Statement |
+| --- | --- |
+| `toSpdx3_sound` | Every triple of the output belongs to the structure, or to the rule for one item of the input. |
+| `toSpdx3_complete` | For every item, one of three cases holds. An IRI or other items hold the value. The rule says that its triples are exact, it wrote at least one, and all of them are in the output. The JSON value is in an extension of the output. |
+| `items_cover` | Every key of the document, of `metadata`, and of each component in the list of the conversion is an item. |
+| `components_cover` | That list holds every component of the input: the one of `metadata`, the top-level ones, and all below them. The premise is that each of them reads as a tree of components. |
+| `heldElsewhere_cases` | The first case of `toSpdx3_complete` covers four keys: `bomFormat` with the value `CycloneDX`, a `serialNumber` that is `urn:uuid:` and a UUID and is the namespace, an object with at least one key under `metadata`, and a `bom-ref` that is in the IRI of its component. |
+
+These points have no proof.
+
+- Triples that a rule calls exact give the value back, except for the order and the repetition of items. The restoration of stage 5 will need this proof. Until then, K4 tests it.
+- The number of equal components, and the links between a component and its children, are those of the input. K4 tests this.
+- The typed reader accepts a document only when the premise of `components_cover` holds.
+- Two different nodes never get one IRI or one blank node. The conversion names a node by a 64-bit hash (FNV-1a) of its content, so two contents with one hash would merge.
+
+## 4. Checks
+
+`scripts/test_convert_cdx.py` runs K2 to K5, and `scripts/check_to_spdx2.sh` runs the script.
+
+| ID | What it checks | Pass condition |
+| --- | --- | --- |
+| K1 | The theorems of section 3 | `lake build --wfail` and `lake test` exit 0. |
+| K2 | The written text | The JSON-LD reader gets the converted triples back (`--verify`). |
+| K3 | The rules that fill in a value, name an element, or choose between forms | Each test compares the output with values written by hand. |
+| K4 | No value is lost | A program in Python rebuilds the CycloneDX document from the output alone. For 300 random documents, the result equals the input, except for the order of a list that the mapping does not keep, and for equal items in such a list. Two equal components stay two. |
+| K5 | Input that is refused | The exit code is 2, and nothing is written. |
+
+On 2026-12-26, two checks also ran outside the repository. The 66 official samples of `docs/p1/stage1.md` section 7 all came back by K4. `xtask validate-spdx3` found 0 violations in the outputs of these samples and of 300 random documents.
+
+## 5. Choices that the mapping leaves to the code
+
+- When two components have one `bom-ref`, the first has the IRI of the mapping. Each later one gets the IRI of a component with no `bom-ref`, and the extension keeps its `bom-ref`. The same holds for a `bom-ref` that starts with `bomsmith-`, `SPDXRef-`, or `LicenseRef-`, because the conversion gives such names to its own elements.
+- A license name with a character that a `LicenseRef-` does not allow, a name that starts with `bomsmith-`, or a license with a text gets the name `LicenseRef-bomsmith-<hash>`. The `CustomLicense` holds the name and the text.
+- A list of `properties` in which a name starts with `bomsmith:` is kept as JSON. Otherwise the conversion to CycloneDX would take such a property for its own.
+- A `serialNumber` that is not `urn:uuid:` and a UUID gives no namespace. The extension keeps it.
+- bomsmith reads a string of at most 4,194,304 bytes (section 13 of `docs/conversion-rules.md`), and a value that the extension keeps is one JSON string. A document with a larger `dependencies`, `vulnerabilities`, or `evidence` therefore gives an output that bomsmith does not read back. Stages 2 and 3 split the first two into elements.
+- The IRI of a component has at most 32,768 bytes. A longer `bom-ref` is treated like a reserved name.
+- SPDX 3 does not keep the order of external identifiers. A `syft:cpe23` property marks each CPE that is not the `cpe` of the component. When `cpe` has the value of such a property, the extension keeps `cpe` too.
+- A manufacturer counts as an author, so a tool is in `createdBy` only when neither has a name.
+- A `timestamp` is treated as missing when it is not an RFC 3339 time, or when its year in UTC is outside 1 to 9999. The extension keeps it. The second 60 is accepted at any minute and becomes 59. A time with an offset, a fraction of a second, or a leap second becomes whole seconds in UTC, and the extension keeps the original.
+- A top-level key that starts with `metadata.` is refused, because the output gives such names to the keys of `metadata`.

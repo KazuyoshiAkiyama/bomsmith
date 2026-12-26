@@ -481,6 +481,44 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
       for t in back.extra.take 10 do IO.eprintln s!"{outPath}: read back but not converted: {repr t}"
       return if back.missing.isEmpty && back.extra.isEmpty then lossCode else 1
 
+def cdxVersions : List String := ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7"]
+
+def loadCdx (text : String) : Except String (Bomsmith.Cdx.Json.O × String × List (String × Lean.Json)) := do
+  let json ← parseSbom text
+  let raw ← Bomsmith.Cdx.Json.ofJson json
+  let d ← Bomsmith.Cdx.Json.Doc.read raw
+  unless d.bomFormat == "CycloneDX" do throw s!"bomFormat is {repr d.bomFormat}, not CycloneDX"
+  unless cdxVersions.contains d.specVersion do throw s!"CycloneDX {d.specVersion} is not supported"
+  let fields ← asObj raw
+  for (k, _) in fields do
+    if "metadata.".isPrefixOf k then throw s!"the key {k} is not a key of CycloneDX, and it is the name that the output gives to a key of metadata"
+  return (fields, d.specVersion, loneSurrogateParts text json)
+
+def convertCdx (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt32 := do
+  match loadCdx (← IO.FS.readFile inPath) with
+  | .error e => IO.eprintln s!"{inPath}: {e}"; return 2
+  | .ok (fields, version, surrogates) =>
+    if version < "1.6" then
+      IO.eprintln s!"{inPath}: warning: CycloneDX {version} is read as 1.6"
+    let ctx ← IO.ofExcept
+      (Lean.Json.parse (← IO.FS.readFile ctxPath) >>= Bomsmith.Spdx3.JsonLd.loadContext)
+    let name := (System.FilePath.fileName inPath).getD inPath
+    let graph := Bomsmith.CdxToSpdx3.toSpdx3 (.of fields name)
+    let text := Bomsmith.Spdx3.JsonLd.render Bomsmith.Spdx3.JsonLd.keyOrder
+      (Bomsmith.Spdx3.JsonLd.write ctx graph) ++ "\n"
+    IO.FS.writeFile outPath text
+    let losses := surrogates.map fun (path, v) =>
+      Lean.Json.mkObj [("pattern", "cdx-to-spdx3/lone-surrogate"), ("location", path), ("detail", v.compress)]
+    IO.FS.writeFile reportPath ((Lean.Json.mkObj [("losses", .arr losses.toArray)]).pretty ++ "\n")
+    if let some f := opts.nt then IO.FS.writeFile f (Bomsmith.Rdf.NTriples.renderSorted graph)
+    unless opts.verify do return 0
+    match readBack ctx graph text with
+    | .error e => IO.eprintln s!"{outPath}: the written text does not read: {e}"; return 1
+    | .ok back =>
+      for t in back.missing.take 10 do IO.eprintln s!"{outPath}: not read back: {repr t}"
+      for t in back.extra.take 10 do IO.eprintln s!"{outPath}: read back but not converted: {repr t}"
+      return if back.missing.isEmpty && back.extra.isEmpty then 0 else 1
+
 def lossesText (losses : List Bomsmith.Spdx2To3.LossKind) : String :=
   if losses.isEmpty then "-" else ",".intercalate (losses.map (·.name))
 
@@ -565,6 +603,13 @@ def main (args : List String) : IO UInt32 := do
     match Bomsmith.Spdx3To2.Cli.Options.parse rest with
     | some opts => Bomsmith.Spdx3To2.Cli.run ctx input out report opts
     | none => IO.eprintln Bomsmith.Spdx3To2.Cli.usage; return 2
+  | "convert" :: "cdx" :: ctx :: input :: out :: report :: rest =>
+    match ConvertCmd.Options.parse rest with
+    | some { nt, verify, loss := { path := none, failOnLoss := false } } =>
+      ConvertCmd.convertCdx ctx input out report { nt, verify }
+    | _ =>
+      IO.eprintln "usage: oracle convert cdx CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify]"
+      return 2
   | "convert" :: fmt :: ctx :: input :: out :: report :: rest =>
     match fmt == "json" || fmt == "tv", ConvertCmd.Options.parse rest with
     | true, some opts => ConvertCmd.convert (fmt == "tv") ctx input out report opts
