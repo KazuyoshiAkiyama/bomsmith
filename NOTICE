@@ -9,11 +9,19 @@ This product includes material developed by the SPDX Project:
 These files are the SPDX 3.0.1 model and JSON-LD context, retrieved from
 https://spdx.org/rdf/3.0.1/ and distributed under the Community
 Specification License 1.0. The full license text is in
-LICENSES/Community-Specification-1.0.txt. These files remain under that
+LICENSES/Community-Spec-1.0.txt. These files remain under that
 license; they are not covered by this repository's Apache License 2.0.
 
-formal/Bomsmith/Generated/Model.lean is generated from the SPDX 3.0.1
-model above.
+The files in formal/Bomsmith/Generated/ are generated from the SPDX 3.0.1
+model above. docs/mapping/spdx2-spdx3.md holds tables of "Using SPDX"
+(https://github.com/spdx/using), and spec-sources/packs/core/shapes/core.ttl
+holds three sentences of the SPDX 3.0.1 model documents
+(https://github.com/spdx/spdx-3-model). These files are under the Apache
+License 2.0 and the Community Specification License 1.0.
+
+Three test inputs hold values of examples in the OpenVEX specification
+(https://github.com/openvex/spec), which is under CC0-1.0. REUSE.toml names
+the files.
 
 Everything else in this repository is licensed under the Apache License,
 Version 2.0 (see LICENSE). See THIRD-PARTY.md for the full breakdown.

@@ -18,6 +18,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-26 | REUSE 3.3. `REUSE.toml` gives the copyright holder and the license of each file, and CI runs `reuse lint`. `THIRD-PARTY.md` says how to add a file. A comparison with 17 public repositories found material from other sources in five files: three test inputs (OpenVEX, CC0-1.0), `docs/mapping/spdx2-spdx3.md`, and `core.ttl` of the rule packs (both SPDX, Community-Spec-1.0). |
 | 2026-12-26 | Stage 3 of `docs/p1/e5-contract.md`: `oracle convert cdx` converts `vulnerabilities` of CycloneDX to `security_Vulnerability` elements, and `affects` with `analysis` to VEX relationships. `scripts/test_cdx_tables.py` compares the two VEX tables with the mapping. |
 | 2026-12-26 | Stage 2 of `docs/p1/e5-contract.md`: `oracle convert cdx` converts `dependencies`, `services`, and `annotations` of CycloneDX, and takes the `completeness` of a dependency from `compositions`. A list that SPDX 3 does not hold exactly is also kept as JSON. The maintainer approved the five theorem statements of stage 1 and the four of stage 2 on the same day. |
 | 2026-12-26 | `oracle convert cdx` converts the document, `metadata`, and the components of CycloneDX to SPDX 3, and `toSpdx3_complete` proves that each key either has a rule that claims to hold its value, or is kept as JSON. It is stage 1 of `docs/p1/e5-contract.md`. The other keys are kept as JSON in an extension until stages 2 and 3. |

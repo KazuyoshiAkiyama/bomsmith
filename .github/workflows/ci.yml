@@ -65,3 +65,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 scripts/check_english.py
       - run: python3 scripts/check_sources.py
+  licenses:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run reuse==6.3.0 lint

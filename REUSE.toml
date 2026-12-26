@@ -1,0 +1,68 @@
+version = 1
+SPDX-PackageName = "bomsmith"
+SPDX-PackageDownloadLocation = "https://github.com/KazuyoshiAkiyama/bomsmith"
+
+# The last table that matches a file applies to it.
+
+[[annotations]]
+path = [
+  "*",
+  ".github/**",
+  "docs/**",
+  "examples/**",
+  "formal/**",
+  "schema/**",
+  "scripts/**",
+  "spec-sources/packs/**",
+  "tests/**",
+  "xtask/**",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "spec-sources/spdx-model.ttl"
+precedence = "override"
+SPDX-FileCopyrightText = "2024 SPDX Project"
+SPDX-License-Identifier = "Community-Spec-1.0"
+SPDX-FileComment = "Retrieved from https://spdx.org/rdf/3.0.1/. The file states this copyright holder and this license."
+
+[[annotations]]
+path = "spec-sources/spdx-context.jsonld"
+precedence = "override"
+SPDX-FileCopyrightText = "NOASSERTION"
+SPDX-License-Identifier = "Community-Spec-1.0"
+SPDX-FileComment = "Retrieved from https://spdx.org/rdf/3.0.1/. The file names no copyright holder and no license. The license is that of the SPDX 3.0.1 specification, which says that its earlier parts are under CC-BY-3.0, but not which parts."
+
+[[annotations]]
+path = "formal/Bomsmith/Generated/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Kazuyoshi Akiyama", "2024 SPDX Project"]
+SPDX-License-Identifier = "Apache-2.0 AND Community-Spec-1.0"
+SPDX-FileComment = "Generated from spec-sources/spdx-model.ttl."
+
+[[annotations]]
+path = [
+  "tests/regression/files/bomsmith-fmt-openvex/example.openvex.json",
+  "tests/regression/files/tests-data/vex/app.csaf.json",
+  "tests/regression/files/tests-data/vex/app.openvex.json",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama"
+SPDX-License-Identifier = "Apache-2.0 AND CC0-1.0"
+SPDX-FileComment = "Holds values of examples in https://github.com/openvex/spec/blob/93139bd2c65390b504e47f82f11c50451289f93a/OPENVEX-SPEC.md, which names no copyright holder."
+
+[[annotations]]
+path = "docs/mapping/spdx2-spdx3.md"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama"
+SPDX-License-Identifier = "Apache-2.0 AND Community-Spec-1.0"
+SPDX-FileComment = "Holds tables of docs/diffs-from-previous-editions.md in https://github.com/spdx/using, commit 10e4b14, which names no copyright holder."
+
+[[annotations]]
+path = "spec-sources/packs/core/shapes/core.ttl"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama"
+SPDX-License-Identifier = "Apache-2.0 AND Community-Spec-1.0"
+SPDX-FileComment = "Three comments hold sentences of https://github.com/spdx/spdx-3-model, tag 3.0.1, which names no copyright holder."
