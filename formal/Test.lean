@@ -72,6 +72,9 @@ example (input back : List Written) (explain) (w : Written) :
     (∃ e ∈ entries (patch input back) back explain, e.original = some w) ↔ w ∈ input ∧ ¬ holds back w.fact :=
   lost_iff_listed input back explain w
 
+#assert_standard_axioms Bomsmith.Sparql.eval_iff Bomsmith.Regex.accepts_iff Bomsmith.Shacl.report_iff Bomsmith.Shacl.check_iff Bomsmith.Shacl.mem_relationEdges
+#assert_standard_axioms Bomsmith.LicenseExpression.valid_iff Bomsmith.LicenseExpression.problem_iff
+
 #guard ({} : Bomsmith.Json.Limits).elements == 8388608
 #guard (Bomsmith.Json.parseSbom "{\"@graph\": [1, 2]}" { elements := 2 }).isOk
 #guard !(Bomsmith.Json.parseSbom "{\"@graph\": [1, 2, 3]}" { elements := 2 }).isOk

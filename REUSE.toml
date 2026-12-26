@@ -36,6 +36,13 @@ SPDX-License-Identifier = "Community-Spec-1.0"
 SPDX-FileComment = "Retrieved from https://spdx.org/rdf/3.0.1/. The file names no copyright holder and no license. The license is that of the SPDX 3.0.1 specification, which says that its earlier parts are under CC-BY-3.0, but not which parts."
 
 [[annotations]]
+path = "spec-sources/spdx-license-ids.json"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama"
+SPDX-License-Identifier = "Apache-2.0"
+SPDX-FileComment = "Holds only the identifiers of https://github.com/spdx/license-list-data/tree/v3.29.0/json. That repository names no copyright holder and no license."
+
+[[annotations]]
 path = "formal/Bomsmith/Generated/**"
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Kazuyoshi Akiyama", "2024 SPDX Project"]

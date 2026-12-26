@@ -145,7 +145,7 @@ fn term(iri: &str) -> Option<String> {
     (!local.is_empty() && !local.contains('/')).then(|| format!("{prefix}{local}"))
 }
 
-fn lean_str(s: &str) -> String {
+pub(crate) fn lean_str(s: &str) -> String {
     let mut out = String::from("\"");
     for c in s.chars() {
         match c {
@@ -170,7 +170,7 @@ pub(crate) enum NodeKind {
 }
 
 impl NodeKind {
-    fn lean(self) -> &'static str {
+    pub(crate) fn lean(self) -> &'static str {
         match self {
             NodeKind::Iri => ".iri",
             NodeKind::BlankNode => ".blankNode",

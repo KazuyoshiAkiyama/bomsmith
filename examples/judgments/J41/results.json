@@ -1,0 +1,27 @@
+{
+  "packs": [
+    {
+      "id": "spdx-3.0.1",
+      "violations": 1,
+      "warnings": 0,
+      "results": [
+        {
+          "shape": "https://spdx.org/rdf/3.0.1/terms/Core/Relationship",
+          "severity": "violation",
+          "component": "minCount",
+          "focus": "https://example.org/judgment#SPDXRef-r1",
+          "path": [
+            "https://spdx.org/rdf/3.0.1/terms/Core/to"
+          ],
+          "message": ""
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "violations": 0,
+      "warnings": 0,
+      "results": []
+    }
+  ]
+}

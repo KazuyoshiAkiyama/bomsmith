@@ -3,6 +3,7 @@ import Bomsmith.Spdx3To2.RoundtripCli
 import Bomsmith.LossList.Conversions
 import Bomsmith.LossList.Schema
 import Bomsmith.LossList.Fuzz
+import Bomsmith.Shacl.Cli
 import Lean.Data.Json
 
 open Bomsmith.Rdf
@@ -624,6 +625,7 @@ def main (args : List String) : IO UInt32 := do
   | ["restore", ctx, output, losses, restored, report] => Bomsmith.LossList.run ctx output losses restored report
   | "restore" :: _ => IO.eprintln Bomsmith.LossList.usage; return 2
   | ["restore-fuzz", ctx, n, seed] => Bomsmith.LossList.fuzz ctx n.toNat! seed.toNat!
+  | "check" :: rest => Bomsmith.Shacl.main rest
   | ["loss-list-schema"] => do IO.print Bomsmith.LossList.Schema.schemaText; return 0
   | ["convert-fuzz", n, seed] => ConvertCmd.fuzz n.toNat! seed.toNat!
   | "convert" :: "spdx3" :: ctx :: input :: out :: report :: rest =>

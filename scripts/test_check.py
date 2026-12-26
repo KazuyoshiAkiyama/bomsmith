@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+import json
+import pathlib
+import subprocess
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ORACLE = ROOT / "formal/.lake/build/bin/oracle"
+CONTEXT = ROOT / "spec-sources/spdx-context.jsonld"
+NS = "https://e.org/t#"
+CORE = "https://spdx.org/rdf/3.0.1/terms/Core/"
+
+
+def document(*nodes, **fields):
+    package = {"type": "software_Package", "spdxId": NS + "p", "creationInfo": "_:c", "name": "p", **fields}
+    return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+        {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": [NS + "a"]},
+        {"type": "Organization", "spdxId": NS + "a", "creationInfo": "_:c", "name": "A"},
+        {k: v for k, v in package.items() if v is not None}, *({"creationInfo": "_:c", **n} for n in nodes)]}
+
+
+def relationship(*to, name="r", **fields):
+    return {"type": "Relationship", "spdxId": NS + name, "from": NS + "p", "relationshipType": "dependsOn", "to": list(to), **fields}
+
+
+def expression(text):
+    return document({"type": "simplelicensing_LicenseExpression", "spdxId": NS + "l", "simplelicensing_licenseExpression": text})
+
+
+def oracle(doc, *options):
+    with tempfile.TemporaryDirectory() as d:
+        source, report = pathlib.Path(d, "in.json"), pathlib.Path(d, "report.json")
+        source.write_text(doc if isinstance(doc, str) else json.dumps(doc), encoding="utf-8")
+        p = subprocess.run([ORACLE, "check", CONTEXT, source, report, *options], capture_output=True, text=True, timeout=60)
+        packs = json.loads(report.read_text(encoding="utf-8"))["packs"] if report.exists() else None
+        return p.returncode, packs
+
+
+def results(doc, *packs):
+    _, found = oracle(doc, *(x for p in packs for x in ("--pack", p)))
+    return [(r["component"].rsplit(":", 1)[-1], r["focus"].removeprefix(NS), "/".join(p.rsplit("/", 1)[-1] for p in r["path"]),
+             r.get("value", "").removeprefix(NS)) for p in found for r in p["results"]]
+
+
+class Command(unittest.TestCase):
+    def test_a_valid_document_exits_with_0_after_two_packs(self):
+        code, packs = oracle(document())
+        self.assertEqual((code, [p["id"] for p in packs]), (0, ["spdx-3.0.1", "core"]))
+
+    def test_a_violation_exits_with_1(self):
+        self.assertEqual(oracle(document(name=5, software_packageUrl="x"))[0], 1)
+
+    def test_a_warning_alone_exits_with_0(self):
+        person = {"type": "Person", "spdxId": NS + "b", "name": "B",
+                  "externalIdentifier": [{"type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": "no address"}]}
+        code, packs = oracle(document(person), "--pack", "core")
+        self.assertEqual((code, packs[0]["violations"], packs[0]["warnings"]), (0, 0, 1))
+
+    def test_a_wrong_argument_or_input_exits_with_2_and_writes_nothing(self):
+        self.assertEqual(oracle(document(), "--pack", "other"), (2, None))
+        self.assertEqual(oracle("{"), (2, None))
+
+
+class Model(unittest.TestCase):
+    def test_required_and_repeated_properties(self):
+        self.assertEqual(results(document(creationInfo=None), "spdx-3.0.1"), [("minCount", "p", "creationInfo", "")])
+        self.assertEqual(results(document(name=["a", "b"]), "spdx-3.0.1"), [("maxCount", "p", "name", "")])
+
+    def test_the_class_of_a_value(self):
+        self.assertEqual(results(document(suppliedBy=NS + "p"), "spdx-3.0.1"), [("class", "p", "suppliedBy", "p")])
+
+    def test_a_subclass_is_enough(self):
+        self.assertEqual(results(document(suppliedBy=NS + "a"), "spdx-3.0.1"), [])
+
+    def test_an_element_that_an_external_map_declares(self):
+        other = "https://e.org/other#x"
+        self.assertEqual(results(document(relationship(other)), "spdx-3.0.1"), [("class", "r", "to", other)])
+        declared = {"type": "SpdxDocument", "spdxId": NS + "d", "rootElement": [NS + "p"],
+                    "import": [{"type": "ExternalMap", "externalSpdxId": other}]}
+        self.assertEqual(results(document(relationship(other), declared), "spdx-3.0.1"), [])
+
+    def test_a_declaration_drops_only_results_about_the_class(self):
+        other = "https://e.org/other#x"
+        declared = {"type": "SpdxDocument", "spdxId": NS + "d", "rootElement": [NS + "p"],
+                    "import": [{"type": "ExternalMap", "externalSpdxId": other}]}
+        self.assertIn(("datatype", "p", "name", other), results(document(declared, name={"@id": other}), "spdx-3.0.1"))
+
+    def test_an_individual_of_the_model_has_a_class_and_is_not_checked(self):
+        self.assertEqual(results(document(relationship(CORE + "NoneElement")), "spdx-3.0.1"), [])
+
+    def test_the_form_of_a_time(self):
+        self.assertEqual(results(document(builtTime="2026-01-01T00:00:00+09:00"), "spdx-3.0.1"),
+                         [("pattern", "p", "builtTime", "2026-01-01T00:00:00+09:00")])
+
+
+class HostFunctions(unittest.TestCase):
+    def accepted(self, doc):
+        return not results(doc, "core")
+
+    def test_license_expressions(self):
+        for text, valid in (("MIT", True), ("mit", True), ("GPL-2.0", True), ("GPL-2.0-only+", True), ("MIT AND (Apache-2.0 OR 0BSD)", True),
+                            ("(MIT)OR(0BSD)", True), ("GPL-2.0-only WITH Classpath-exception-2.0", True), ("DocumentRef-a:LicenseRef-b", True),
+                            ("GPL-2.0-only with AdditionRef-x", True), ("", False), ("MIT and 0BSD or Zlib", True), ("MIT AND", False), ("MIT 0BSD", False), ("(MIT", False),
+                            ("MIT)", False), ("MIT And 0BSD", False), ("MIT WITH MIT", False), ("(MIT) WITH Classpath-exception-2.0", False),
+                            ("licenseref-a", False), ("NOASSERTION", False), ("MIT +", False)):
+            with self.subTest(text):
+                self.assertEqual(self.accepted(expression(text)), valid)
+
+    def test_package_urls(self):
+        for text, valid in (("pkg:npm/a@1.0", True), ("pkg:npm/%40s/a", True), ("pkg:npm/@s/a@1", True), ("pkg://npm/a", True),
+                            ("pkg:deb/debian/a@1?arch=x&b=#sub/dir", True), ("npm/a", False), ("pkg:npm", False), ("pkg:npm/", False),
+                            ("pkg:3n/a", False), ("PKG:npm/a", False), ("pkg:npm/a?1=b", False)):
+            with self.subTest(text):
+                self.assertEqual(self.accepted(document(software_packageUrl=text)), valid)
+
+    def test_hash_values_have_the_length_of_their_algorithm(self):
+        for algorithm, value, valid in (("sha256", "aF" * 32, True), ("sha256", "0" * 63, False), ("sha1", "0" * 40, True),
+                                        ("md5", "g" * 32, False), ("other", "xyz", True)):
+            with self.subTest(algorithm=algorithm, value=value):
+                self.assertEqual(self.accepted(document(verifiedUsing=[{"type": "Hash", "algorithm": algorithm, "hashValue": value}])), valid)
+
+    def test_two_equal_hashes_give_one_result(self):
+        wrong = {"type": "Hash", "algorithm": "sha256", "hashValue": "0"}
+        self.assertEqual(len(results(document(verifiedUsing=[{**wrong, "comment": "a"}, {**wrong, "comment": "b"}]), "core")), 1)
+
+    def test_cpe_names(self):
+        for kind, text, valid in (("cpe23", "cpe:2.3:a:b:c:1.0:*:*:en-us:*:*:*:*", True), ("cpe23", "cpe:2.3:a:b:c\\!:1:*:*:*:*:*:*:*", True),
+                                  ("cpe23", "cpe:2.3:a:b", False), ("cpe22", "cpe:/a:b:c", True), ("cpe22", "cpe:a:b", False)):
+            with self.subTest(text):
+                doc = document(externalIdentifier=[{"type": "ExternalIdentifier", "externalIdentifierType": kind, "identifier": text}])
+                self.assertEqual(self.accepted(doc), valid)
+
+
+class Packs(unittest.TestCase):
+    def test_ntia_requires_a_supplier_and_a_version(self):
+        missing = results(document(), "ntia")
+        self.assertIn(("minCount", "p", "suppliedBy", ""), missing)
+        self.assertIn(("minCount", "p", "packageVersion", ""), missing)
+        complete = results(document(suppliedBy=NS + "a", software_packageVersion="1"), "ntia")
+        self.assertFalse([r for r in complete if r[2]])
+
+    def test_bsi_requires_a_hash_from_its_list(self):
+        def with_hash(algorithm):
+            message = "hash"
+            _, packs = oracle(document(verifiedUsing=[{"type": "Hash", "algorithm": algorithm, "hashValue": "0" * 128}]), "--pack", "bsi-tr-03183-2")
+            return [r for r in packs[0]["results"] if message in r["message"].lower() and r["focus"] == NS + "p"]
+        self.assertTrue(with_hash("md5"))
+        self.assertFalse(with_hash("sha512"))
+
+    def test_bsi_finds_the_file_name_through_a_relationship(self):
+        def without_file_name(*nodes):
+            _, packs = oracle(document(*nodes), "--pack", "bsi-tr-03183-2")
+            return [r.get("value") for r in packs[0]["results"] if "file name" in r["message"].lower() or "filename" in r["message"].lower()]
+        self.assertEqual(without_file_name(), [NS + "p"])
+        file = {"type": "software_File", "spdxId": NS + "f", "name": "p.so"}
+        self.assertEqual(without_file_name(file, relationship(NS + "f", relationshipType="contains")), [])
+
+    def test_each_pack_reports_on_an_almost_empty_document(self):
+        for pack in ("ntia", "cisa", "bsi-tr-03183-2"):
+            with self.subTest(pack):
+                self.assertTrue(results(document(), pack))
+
+
+if __name__ == "__main__":
+    unittest.main()

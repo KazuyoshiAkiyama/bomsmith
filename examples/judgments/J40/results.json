@@ -1,0 +1,39 @@
+{
+  "packs": [
+    {
+      "id": "spdx-3.0.1",
+      "violations": 0,
+      "warnings": 0,
+      "results": []
+    },
+    {
+      "id": "core",
+      "violations": 2,
+      "warnings": 0,
+      "results": [
+        {
+          "shape": "urn:bomsmith:pack:core:LicenseExpressionSyntax",
+          "severity": "violation",
+          "component": "urn:bomsmith:sh:LicenseExpressionConstraintComponent",
+          "focus": "https://example.org/judgment#SPDXRef-l2",
+          "path": [
+            "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/licenseExpression"
+          ],
+          "value": "MIT AND NOASSERTION",
+          "message": "'MIT AND NOASSERTION' is not a valid SPDX license expression: unknown identifier NOASSERTION"
+        },
+        {
+          "shape": "urn:bomsmith:pack:core:LicenseExpressionSyntax",
+          "severity": "violation",
+          "component": "urn:bomsmith:sh:LicenseExpressionConstraintComponent",
+          "focus": "https://example.org/judgment#SPDXRef-l3",
+          "path": [
+            "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/licenseExpression"
+          ],
+          "value": "MIT Apache-2.0",
+          "message": "'MIT Apache-2.0' is not a valid SPDX license expression: syntax error"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "packs": [
+    {
+      "id": "spdx-3.0.1",
+      "violations": 2,
+      "warnings": 0,
+      "results": [
+        {
+          "shape": "https://spdx.org/rdf/3.0.1/terms/Core/Artifact",
+          "severity": "violation",
+          "component": "class",
+          "focus": "https://example.org/judgment#SPDXRef-app",
+          "path": [
+            "https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy"
+          ],
+          "value": "https://example.org/nobody",
+          "message": ""
+        },
+        {
+          "shape": "https://spdx.org/rdf/3.0.1/terms/Core/Relationship",
+          "severity": "violation",
+          "component": "class",
+          "focus": "https://example.org/judgment#SPDXRef-r1",
+          "path": [
+            "https://spdx.org/rdf/3.0.1/terms/Core/to"
+          ],
+          "value": "https://example.org/nobody",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "violations": 1,
+      "warnings": 0,
+      "results": [
+        {
+          "shape": "urn:bomsmith:pack:core:ReferencedElementDefined",
+          "severity": "violation",
+          "component": "or",
+          "focus": "https://example.org/nobody",
+          "path": [],
+          "value": "https://example.org/nobody",
+          "message": "the referenced element is not defined in the inputs and not declared in an ExternalMap"
+        }
+      ]
+    }
+  ]
+}

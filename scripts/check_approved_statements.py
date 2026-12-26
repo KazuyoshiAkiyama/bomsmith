@@ -31,7 +31,7 @@ STATEMENTS = (
     "toSpdx3_sound", "toSpdx3_complete", "toSpdx2_valid", "toSpdx2_respects_equiv",
 )
 
-PENDING_REVIEW to
+# Recorded decision (2026-12-05): move a name from PENDING_REVIEW to
 # DEFINITIONS, with a new baseline, when the user approves it.
 PENDING_REVIEW = ("structural", "rule", "ruleWith", "NoInformation", "toSpdx2")
 

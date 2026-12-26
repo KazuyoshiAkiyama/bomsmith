@@ -1,0 +1,13 @@
+{
+ "input": "input.spdx3.json",
+ "steps": [
+  {
+   "direction": "check",
+   "from": "input.spdx3.json",
+   "output": "results.json",
+   "losses": null,
+   "exit": 1,
+   "message": "spdx-3.0.1\tviolations=2\twarnings=0\ncore\tviolations=1\twarnings=0"
+  }
+ ]
+}

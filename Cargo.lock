@@ -402,6 +402,7 @@ dependencies = [
  "oxrdf",
  "oxttl",
  "regex",
+ "regex-syntax",
  "serde_json",
  "sha2",
  "spargebra",

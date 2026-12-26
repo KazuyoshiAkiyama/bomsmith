@@ -343,7 +343,7 @@ def restore_section(folder: Path, step) -> str:
 
 
 FORMATS = {"json": ("SPDX 2.3 JSON", "SPDX 3.0.1"), "tv": ("SPDX 2.3 tag-value", "SPDX 3.0.1"), "cdx": ("CycloneDX", "SPDX 3.0.1"),
-           "spdx3": ("SPDX 3.0.1", "SPDX 2.3 JSON"), "spdx3-to-cdx": ("SPDX 3.0.1", "CycloneDX 1.6")}
+           "spdx3": ("SPDX 3.0.1", "SPDX 2.3 JSON"), "spdx3-to-cdx": ("SPDX 3.0.1", "CycloneDX 1.6"), "check": ("SPDX 3.0.1", "the results of the rule packs")}
 
 
 def judgment_page(case, judgment) -> str:
@@ -377,6 +377,8 @@ title: {json.dumps(case["id"] + ". " + judgment["title"])}
         if not step["output"]:
             continue
         parts.append(file_block(folder, step["output"], "Output", opened=True))
+        if step["direction"] == "check":
+            continue
         if i == case.get("change", {}).get("after", -1) + 1:
             parts.append(f'A change by hand: {run["change"]}\n')
         parts.append(f"### Loss list\n\n{loss_section(folder, step)}")

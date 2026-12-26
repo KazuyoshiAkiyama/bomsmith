@@ -1,0 +1,16 @@
+{
+  "packs": [
+    {
+      "id": "spdx-3.0.1",
+      "violations": 0,
+      "warnings": 0,
+      "results": []
+    },
+    {
+      "id": "core",
+      "violations": 0,
+      "warnings": 0,
+      "results": []
+    }
+  ]
+}

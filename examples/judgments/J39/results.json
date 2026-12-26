@@ -1,0 +1,28 @@
+{
+  "packs": [
+    {
+      "id": "spdx-3.0.1",
+      "violations": 0,
+      "warnings": 0,
+      "results": []
+    },
+    {
+      "id": "core",
+      "violations": 1,
+      "warnings": 0,
+      "results": [
+        {
+          "shape": "urn:bomsmith:pack:core:PackageUrlSyntax",
+          "severity": "violation",
+          "component": "urn:bomsmith:sh:PurlConstraintComponent",
+          "focus": "https://example.org/judgment#SPDXRef-lib",
+          "path": [
+            "https://spdx.org/rdf/3.0.1/terms/Software/packageUrl"
+          ],
+          "value": "npm/lib@2.0",
+          "message": ""
+        }
+      ]
+    }
+  ]
+}

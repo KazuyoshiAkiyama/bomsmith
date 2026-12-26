@@ -4,7 +4,8 @@
 cases.json says which conversion shows each judgment. For each case this writes
 <out>/<id>/ with the input, and for each step the output, the loss list, the
 report, and the restored document, as run.json lists them. The restoration goes
-through the steps in reverse. A "change" of a case edits the output or the loss
+through the steps in reverse. The step "check" writes only the results of the
+rule packs. A "change" of a case edits the output or the loss
 list of one step before the restoration, as a person would. "checks" are the
 statements of the caption about the last step, and a false one is an error.
 
@@ -56,6 +57,11 @@ def run(folder, *args):
     return {"exit": p.returncode, "message": (p.stdout + p.stderr).strip()}
 
 
+def check(folder, current):
+    step = {"direction": "check", "from": current, "output": "results.json", "losses": None}
+    return step | run(folder, "check", CONTEXT, current, step["output"])
+
+
 def edited(folder, name, edit):
     document = json.loads((folder / name).read_text(encoding="utf-8"))
     said = apply_and_describe(document, edit)
@@ -82,6 +88,10 @@ def build(case, folder):
     shutil.copyfile(CASES / case["input"], folder / current)
     record = {"input": current, "steps": []}
     edit = case.get("change", {})
+    if case["steps"] == ["check"]:
+        record["steps"].append(check(folder, current))
+        (folder / "run.json").write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        return failed_checks_of_last_step(case, folder, record)
     for i, direction in enumerate(case["steps"]):
         n = "" if len(case["steps"]) == 1 else str(i + 1)
         step = {"direction": direction, "from": current, "output": f"output{n}.{SUFFIX[direction]}",

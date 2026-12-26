@@ -578,7 +578,7 @@ The next table lists the work that the complete model still needs on the day of 
 | 1. Element-level correspondence | E5, the loss list, the restoration with its proof, and the comparison with the route through SPDX 2.3 | same section, stage 5 |
 | 1. Element-level correspondence | Nothing in E4. Its two open theorems are withdrawn. | J35 of B43 |
 | 1. Element-level correspondence | E8, the differential test against 0.1, whose binary is not on the development machine | `docs/worklog.md`, "What to do next" |
-| 2. Semantics of SHACL | The semantics of the fragment, the evaluation, and the proof that they agree | `docs/p1/sparql-inventory.md` |
+| 2. Semantics of SHACL | Nothing. `report_iff` is the proof. | `docs/p1/shacl-contract.md` |
 | 3. Verified JSON-LD reader | The proof of the reader, which only tests cover today | `docs/worklog.md`, the row of the P1 start |
 | 4. Speed of `decode` | Measurements on SBOMs of a real size after `decodeFast`, and the changes that they call for | `formal/Bomsmith/Rdf/Nodes.lean` |
 | Loss list and restoration | Nothing. `docs/loss-list.md` is the specification, and `apply_entries` is the proof. | J2 to J7 and J23 to J35 of B43 |
@@ -837,3 +837,52 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. Both statements are withdrawn, with `norm23`, `Kept`, `KnownValues`, and `WellFormed2`. The loss list takes over their purpose, which is that a value that does not come back is written down. `lost_iff_listed` and `apply_entries` prove this for the comparison of any two lists of facts, and every direction uses that comparison.
 - Reason. The comparison finds a loss also when a rule forgets to declare it. Three things have no proof, and tests check them. The first is that the facts hold the whole input (`docs/loss-list.md`, "Restoration"). The second is that the report of the conversion, without a loss list, names each change. The third is the exact SPDX 2.3 document that a round trip gives. Checks R7 and R8 of `docs/p1/e4-contract.md` report an undeclared difference on the examples and on 2,000 random documents.
 - Other options. Change the two statements and prove them for the documents where they hold. The exact result of a round trip is then proved for SPDX 2.3. Keep the statements open. Nothing is withdrawn.
+
+### J36. A result that has several causes
+
+- Problem. SPARQL gives a list of solutions, which can hold one solution twice. SHACL then has two equal results.
+- Adopted. Solutions and results are sets. The report has each result once.
+- Reason. A second equal result tells a reader nothing. The rule packs use no operator that counts solutions, so the violations are the same.
+- Other options. Keep the number of equal solutions. The report has as many results as another SHACL engine could give.
+
+### J37. A variable of the outer query inside `EXISTS`
+
+- Problem. SPARQL 1.1 defines the evaluation of `EXISTS` through a substitution that is not defined for every query (`docs/p1/sparql-inventory.md`, section 4).
+- Adopted. The outer solution gives the inner pattern its values from the start. An inner variable with an outer value has that value everywhere in the inner pattern.
+- Reason. Every query of the rule packs has the same meaning under each published repair of the definition, and this rule has a short proof.
+- Other options. Join the inner solutions with the outer solution at the end. A pattern then has one meaning, alone and inside `EXISTS`. Refuse a query in which the two rules give different results. No query depends on the choice.
+
+### J38. Which data a rule pack sees, and which elements it checks
+
+- Problem. A document can refer to `NoneElement` and to the other individuals of the SPDX 3 model. The document does not describe them, so each reference would violate `sh:class`. With the model in the data, a rule pack would check the individuals of the model too.
+- Adopted. The data has the document, the types of the individuals of the model, and the derived edges of B16. The rule packs check only elements that the document describes.
+- Reason. A person who reads the report can change only the document.
+- Other options. Check everything in the data, as SHACL does with one data graph. The result equals that of another engine with no filter. Check the document alone. It needs no data from the model.
+
+### J39. What a valid Package URL is
+
+- Problem. ECMA-427 defines the canonical form. Many SBOMs hold a Package URL that is not canonical, for example with an `@` that is not encoded.
+- Adopted. `purl.valid` accepts the lenient grammar of the Package URL project, at commit `7c32581`. It does not apply the rules of each package type.
+- Reason. The project recommends that a reader accepts this grammar. The rules of the package types change without a new version of the standard.
+- Other options. Accept only the canonical form. A program can compare two accepted texts directly. Add the rules of the package types. The check finds more mistakes.
+
+### J40. The names in a license expression
+
+- Problem. A license expression is valid only if the SPDX License List has its names. The list has several versions, and it marks some names as deprecated. `NONE` and `NOASSERTION` are not in the list.
+- Adopted. `spec-sources/spdx-license-ids.json` holds the names of version 3.29.0. A deprecated name is valid. Case does not matter in a name of the list. `NONE` and `NOASSERTION` are not valid.
+- Reason. SPDX 3.0.1 states the grammar and the rule about case, and it has individuals of its own for `NONE` and `NOASSERTION`. A deprecated name stays on the list.
+- Other options. Report a deprecated name. A person sees that a newer name exists. Accept `NONE` and `NOASSERTION`. An expression copied from SPDX 2.3 passes.
+
+### J41. Which rule packs `oracle check` runs
+
+- Problem. The packs `ntia`, `cisa`, `cisa-vex`, and `bsi-tr-03183-2` state the requirements of one authority each. A document that is valid SPDX 3 can violate them. The Lean model also has to have the rules as data.
+- Adopted. `oracle check` runs `spdx-3.0.1` and `core`, and `--pack ID` selects other packs. The exit code is 1 when a result has the severity violation. A generator writes the shapes of `spec-sources` as Lean data, and the command reads no other rule file.
+- Reason. The two packs are about SPDX 3 itself. The proof is about the data that the command uses.
+- Other options. Run every pack. One command shows every result. Read rule files at run time. A user can check rules of their own, which is work for the Rust implementation.
+
+### J42. The comparison of two times
+
+- Problem. XML Schema allows a time with any offset. A comparison of all forms needs a calendar.
+- Adopted. The comparison is defined for two times in the form of SPDX 3, such as `2026-01-01T00:00:00Z`. Any other pair is not comparable, and `sh:lessThanOrEquals` reports it.
+- Reason. SPDX 3.0.1 allows only this form, and the rule pack `spdx-3.0.1` reports every other form.
+- Other options. Compare every form of XML Schema. A document with an offset in a time gets one result for that time, not two.

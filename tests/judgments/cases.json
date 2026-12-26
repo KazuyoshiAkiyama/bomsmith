@@ -1256,6 +1256,130 @@
    "steps": [],
    "look": "It is about theorem statements.",
    "checks": []
+  },
+  {
+   "id": "J37",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "No rule pack has a query that shows the difference.",
+   "checks": []
+  },
+  {
+   "id": "J36",
+   "group": "Rule packs",
+   "input": "j36.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "look": "`to` holds the undeclared IRI twice. The rule pack `spdx-3.0.1` reports it once for `to`.",
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"violations\":2"
+    ]
+   ]
+  },
+  {
+   "id": "J38",
+   "group": "Rule packs",
+   "input": "j38.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "look": "Only the SPDX 3 model describes `NoneElement`, and it has no `creationInfo` there. The check finds its class and reports nothing about it.",
+   "checks": [
+    [
+     "output",
+     "lacks",
+     "NoneElement"
+    ],
+    [
+     "output",
+     "lacks",
+     "\"component\""
+    ]
+   ]
+  },
+  {
+   "id": "J39",
+   "group": "Rule packs",
+   "input": "j39.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "look": "The first text has a character that the canonical form encodes, and it passes. The second one has no `pkg:` and is a violation.",
+   "checks": [
+    [
+     "output",
+     "has",
+     "npm/lib@2.0"
+    ],
+    [
+     "output",
+     "lacks",
+     "pkg:npm/@scope"
+    ]
+   ]
+  },
+  {
+   "id": "J40",
+   "group": "Rule packs",
+   "input": "j40.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "look": "The first expression passes: `mit` differs only in case, and `GPL-2.0` is deprecated but listed. The two others are violations.",
+   "checks": [
+    [
+     "output",
+     "has",
+     "unknown identifier NOASSERTION"
+    ],
+    [
+     "output",
+     "has",
+     "syntax error"
+    ],
+    [
+     "output",
+     "lacks",
+     "GPL-2.0"
+    ]
+   ]
+  },
+  {
+   "id": "J41",
+   "group": "Rule packs",
+   "input": "j41.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "look": "The relationship has no `to`. The command prints one line for each rule pack and exits with 1.",
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"component\":\"minCount\""
+    ]
+   ]
+  },
+  {
+   "id": "J42",
+   "group": "Rule packs",
+   "input": "j42.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "look": "The form of `builtTime` is a violation, because SPDX 3 requires the form with `Z`.",
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"component\":\"pattern\""
+    ]
+   ]
   }
  ]
 }

@@ -85,3 +85,5 @@ import Bomsmith.LossList.Explain
 import Bomsmith.LossList.Conversions
 import Bomsmith.LossList.Schema
 import Bomsmith.LossList.Fuzz
+import Bomsmith.Proofs.Sparql
+import Bomsmith.Proofs.Check

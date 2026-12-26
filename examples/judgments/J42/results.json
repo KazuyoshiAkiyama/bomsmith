@@ -1,0 +1,28 @@
+{
+  "packs": [
+    {
+      "id": "spdx-3.0.1",
+      "violations": 1,
+      "warnings": 0,
+      "results": [
+        {
+          "shape": "https://spdx.org/rdf/3.0.1/terms/Core/Artifact",
+          "severity": "violation",
+          "component": "pattern",
+          "focus": "https://example.org/judgment#SPDXRef-app",
+          "path": [
+            "https://spdx.org/rdf/3.0.1/terms/Core/builtTime"
+          ],
+          "value": "2026-01-01T00:00:00+09:00",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "violations": 0,
+      "warnings": 0,
+      "results": []
+    }
+  ]
+}
