@@ -73,6 +73,15 @@ impl Number {
         }
     }
 
+    /// `1.0` is an integer, but not in this form.
+    pub(crate) fn is_written_as_integer(&self) -> bool {
+        self.scale == 0
+    }
+
+    pub(crate) fn is_natural(&self) -> bool {
+        self.is_written_as_integer() && !self.negative
+    }
+
     pub fn is_integer(&self) -> bool {
         self.fraction().is_empty()
     }
@@ -134,6 +143,15 @@ impl Json {
         match self {
             Json::Array(items) => Some(items),
             _ => None,
+        }
+    }
+
+    pub(crate) fn has_number(&self, is_wanted: &impl Fn(&Number) -> bool) -> bool {
+        match self {
+            Json::Number(number) => is_wanted(number),
+            Json::Array(items) => items.iter().any(|item| item.has_number(is_wanted)),
+            Json::Object(object) => object.values().any(|value| value.has_number(is_wanted)),
+            _ => false,
         }
     }
 
@@ -491,7 +509,7 @@ fn length_without_exponent(number: &str) -> usize {
     sign + whole + if fraction == 0 { 0 } else { fraction + 1 }
 }
 
-fn check_limits(json: &Json) -> Result<(), String> {
+pub fn check_limits(json: &Json) -> Result<(), String> {
     let elements: usize = ELEMENT_LISTS
         .iter()
         .filter_map(|name| json.get(name)?.as_array())

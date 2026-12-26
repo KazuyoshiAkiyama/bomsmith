@@ -444,31 +444,30 @@ fn literal(coercion: &Coercion, text: &str, datatype: &str) -> Json {
 mod tests {
     use super::*;
 
-    fn context() -> Context {
-        Context::from_json(
-            &json::parse(include_bytes!("../../spec-sources/spdx-context.jsonld")).unwrap(),
-        )
-        .unwrap()
+    fn context() -> Result<Context, String> {
+        Context::from_json(&json::parse(include_bytes!(
+            "../../spec-sources/spdx-context.jsonld"
+        ))?)
     }
 
-    fn read_text(text: &str) -> Graph {
-        read(&context(), text.as_bytes()).unwrap()
+    fn read_text(text: &str) -> Result<Graph, String> {
+        read(&context()?, text.as_bytes())
     }
 
     fn written(text: &str) -> Result<String, String> {
-        write(
-            &context(),
+        let json = write(
+            &context()?,
             &Lists::from_model(&Json::Null),
-            &read_text(text),
-        )
-        .map(|json| json.pretty(&KEY_ORDER))
+            &read_text(text)?,
+        )?;
+        Ok(json.pretty(&KEY_ORDER))
     }
 
     #[test]
-    fn a_node_with_no_name_gets_a_label_that_the_document_does_not_hold() {
+    fn a_node_with_no_name_gets_a_label_that_the_document_does_not_hold() -> Result<(), String> {
         let graph = read_text(
             r#"{"note":"_:g0","@graph":[{"spdxId":"urn:a","b":{"x":1},"a":{"x":2},"_:g2":"c"}]}"#,
-        );
+        )?;
         let labels: Vec<_> = graph
             .nodes
             .keys()
@@ -481,18 +480,19 @@ mod tests {
             datatype: xsd("integer"),
         };
         assert!(graph.nodes[&labels[0]]["x"].contains(&two));
+        Ok(())
     }
 
     #[test]
-    fn a_written_document_has_at_most_the_levels_that_can_be_read() {
+    fn a_written_document_has_at_most_the_levels_that_can_be_read() -> Result<(), String> {
         let chain = |nodes: usize| {
             let nodes: Vec<_> = (0..nodes)
                 .map(|i| format!(r#"{{"@id":"_:b{i}","x":{{"@id":"_:b{}"}}}}"#, i + 1))
                 .collect();
             format!(r#"{{"@graph":[{}]}}"#, nodes.join(","))
         };
-        let longest = written(&chain(61)).unwrap();
-        assert_eq!(read_text(&longest).nodes.len(), 61);
+        let longest = written(&chain(61))?;
+        assert_eq!(read_text(&longest)?.nodes.len(), 61);
         assert!(written(&chain(62)).is_err());
         let ended_by = |last: &str| {
             format!(
@@ -505,37 +505,40 @@ mod tests {
         assert!(written(&ended_by(r#"[{"spdxId":"urn:a"},{"spdxId":"urn:b"}]"#)).is_err());
         assert!(written(&ended_by(r#"{"y":["a","b"]}"#)).is_err());
         assert!(written(&chain(100_000)).is_err());
+        Ok(())
     }
 
     #[test]
-    fn nodes_that_hold_each_other_in_a_ring_are_written_side_by_side() {
+    fn nodes_that_hold_each_other_in_a_ring_are_written_side_by_side() -> Result<(), String> {
         let ring =
             r#"{"@graph":[{"@id":"_:a","x":{"@id":"_:b"}},{"@id":"_:b","x":{"@id":"_:a"}}]}"#;
-        assert_eq!(read_text(&written(ring).unwrap()), read_text(ring));
+        assert_eq!(read_text(&written(ring)?)?, read_text(ring)?);
+        Ok(())
     }
 
     #[test]
-    fn a_property_is_a_list_when_one_class_allows_many_values() {
+    fn a_property_is_a_list_when_one_class_allows_many_values() -> Result<(), String> {
         let model = r#"{"classes":[{"shapes":[{"path":"urn:p","maxCount":null}]},{"shapes":[{"path":"urn:p","maxCount":1},{"path":"urn:q","maxCount":1}]}]}"#;
-        let lists = Lists::from_model(&json::parse(model.as_bytes()).unwrap());
+        let lists = Lists::from_model(&json::parse(model.as_bytes())?);
         assert!(lists.0.contains("urn:p") && !lists.0.contains("urn:q"));
+        Ok(())
     }
 
     #[test]
-    fn a_name_with_no_id_in_the_context_file_is_its_own_iri() {
-        let context =
-            Context::from_json(&json::parse(br#"{"@context":{"p":{"@type":"@id"}}}"#).unwrap())
-                .unwrap();
+    fn a_name_with_no_id_in_the_context_file_is_its_own_iri() -> Result<(), String> {
+        let context = Context::from_json(&json::parse(br#"{"@context":{"p":{"@type":"@id"}}}"#)?)?;
         assert_eq!(context.property("p").iri, "p".into());
+        Ok(())
     }
 
     #[test]
-    fn a_decimal_literal_with_the_text_of_an_integer_stays_a_text() {
+    fn a_decimal_literal_with_the_text_of_an_integer_stays_a_text() -> Result<(), String> {
         let decimal = format!("{XSD}decimal");
         assert_eq!(
             literal(&Coercion::None, "1", &decimal),
             Json::Text("1".to_owned())
         );
         assert_eq!(literal(&Coercion::None, "1.5", &decimal).to_string(), "1.5");
+        Ok(())
     }
 }

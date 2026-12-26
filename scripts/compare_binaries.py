@@ -38,8 +38,7 @@ class Command(NamedTuple):
 
 COMMANDS = [
     Command("R1", "spdx3", ("jsonld-roundtrip", CONTEXT, "IN", "--write")), Command("R1", "spdx3", ("read-jsonld", CONTEXT, "IN", "--nt")),
-    Command("R2", "json", ("spdx2-json", "IN")), Command("R2", "tv", ("spdx2-tv", "tv", "IN")), Command("R2", "json", ("spdx2-tv", "json", "IN")),
-    Command("R2", "json", ("spdx2-convert", "json", "tv", "IN")), Command("R2", "tv", ("spdx2-convert", "tv", "json", "IN")),
+    *(Command("R2", f, ("spdx2-convert", f, to, "IN")) for f in ("json", "tv") for to in ("json", "tv")),
     Command("R2", "json", ("convert", "json", CONTEXT, "IN", "OUT", "REPORT")), Command("R2", "tv", ("convert", "tv", CONTEXT, "IN", "OUT", "REPORT")),
     Command("R3", "spdx3", ("convert", "spdx3", CONTEXT, "IN", "OUT", "REPORT", "--tv", "TV")),
     Command("R4", "cdx", ("cdx-json", "IN")), Command("R4", "cdx", ("convert", "cdx", CONTEXT, "IN", "OUT", "REPORT")),
@@ -133,6 +132,8 @@ def run(binary, arguments, text, folder):
     printed = done.stdout.replace(str(places["IN"]).encode(), b"IN")
     if arguments[0] == "read-jsonld":
         printed = b"\n".join(sorted(set(printed.splitlines())))
+    if arguments[0] == "spdx2-convert" and arguments[2] == "json" and done.returncode == 0:
+        printed = json.dumps(json.loads(printed), sort_keys=True).encode()
     if arguments[0] == "jsonld-roundtrip":
         return written_document(done)
     code = done.returncode if arguments[0] == "check" or done.returncode == 0 else REFUSED

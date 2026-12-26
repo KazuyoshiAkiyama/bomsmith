@@ -3,10 +3,12 @@ use std::process::ExitCode;
 
 use bomsmith::graph::{Graph, Term};
 use bomsmith::json;
+use bomsmith::spdx2::document::{Document, Value};
+use bomsmith::spdx2::tag_value;
 use bomsmith::spdx3::{self, Context, Lists};
 
 const REFUSED: u8 = 2;
-const USAGE: &str = "usage: bomsmith read-jsonld CONTEXT FILE --nt\n       bomsmith jsonld-roundtrip CONTEXT FILE --write";
+const USAGE: &str = "usage: bomsmith spdx2-convert (json|tv) (json|tv) FILE\n       bomsmith read-jsonld CONTEXT FILE --nt\n       bomsmith jsonld-roundtrip CONTEXT FILE --write";
 const MODEL: &[u8] = include_bytes!("../../formal/Bomsmith/Generated/model.json");
 
 fn main() -> ExitCode {
@@ -25,6 +27,19 @@ fn run(arguments: &[String]) -> Result<(), String> {
     match arguments[..] {
         ["read-jsonld", context, file, "--nt"] => {
             print_triples_without_blank_nodes(&read_graph(&read_context(context)?, file)?)
+        }
+        [
+            "spdx2-convert",
+            from @ ("json" | "tv"),
+            to @ ("json" | "tv"),
+            file,
+        ] => {
+            let document = read_spdx2(from, file)?;
+            print(&if to == "tv" {
+                tag_value::write(&document)
+            } else {
+                format!("{}\n", document.to_json().pretty(&[]))
+            })
         }
         ["jsonld-roundtrip", context, file, "--write"] => {
             let context = read_context(context)?;
@@ -46,6 +61,27 @@ fn read_context(path: &str) -> Result<Context, String> {
 
 fn read_graph(context: &Context, path: &str) -> Result<Graph, String> {
     spdx3::read(context, &file_bytes(path)?).map_err(|e| format!("{path}: {e}"))
+}
+
+fn read_spdx2(format: &str, path: &str) -> Result<Document, String> {
+    let in_file = |e: String| format!("{path}: {e}");
+    let bytes = file_bytes(path)?;
+    if format == "json" {
+        return json::parse_sbom(&bytes)
+            .and_then(|json| Document::from_sbom(&json))
+            .map_err(in_file);
+    }
+    let text = std::str::from_utf8(&bytes).map_err(|e| in_file(e.to_string()))?;
+    let (document, warnings) = tag_value::read(text).map_err(in_file)?;
+    json::check_limits(&document.to_json()).map_err(in_file)?;
+    for warning in warnings {
+        eprintln!(
+            "{path}:{}: warning: {}",
+            warning.line.unwrap_or(0),
+            warning.message
+        );
+    }
+    Ok(document)
 }
 
 fn print(text: &str) -> Result<(), String> {
