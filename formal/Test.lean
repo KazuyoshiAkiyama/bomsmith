@@ -59,8 +59,8 @@ open Bomsmith.Spdx2To3 in
 open Bomsmith.Spdx3To2 in
 #assert_standard_axioms contributorMisread_iff emailOf_isEmail
 
-open Bomsmith.LossFile in
-#assert_standard_axioms mem_order_iff withCounts_perm withCounts_order_perm withCounts_nodup
+open Bomsmith.LossList in
+#assert_standard_axioms apply_patch mem_added apply_entries
 
 #guard ({} : Bomsmith.Json.Limits).elements == 8388608
 #guard (Bomsmith.Json.parseSbom "{\"@graph\": [1, 2]}" { elements := 2 }).isOk
@@ -70,9 +70,6 @@ open Bomsmith.LossFile in
 
 open Bomsmith.Spdx3To2 in
 #assert_standard_axioms sortOn_eq_sortOnFast Bomsmith.RefNames.hold_of convert_declares_iris
-
-open Bomsmith.Restore in
-#assert_standard_axioms applyAll_entries applyAll_applied get?_setField get?_setField_other getAt_setAt mem_assemble
 
 #assert_standard_axioms Bomsmith.CdxToSpdx3.toSpdx3_sound Bomsmith.CdxToSpdx3.toSpdx3_complete Bomsmith.CdxToSpdx3.items_cover Bomsmith.CdxToSpdx3.components_cover Bomsmith.CdxToSpdx3.heldElsewhere_cases Bomsmith.CdxToSpdx3.services_cover Bomsmith.CdxToSpdx3.services_kept Bomsmith.CdxToSpdx3.dependencies_written Bomsmith.CdxToSpdx3.annotations_written Bomsmith.CdxToSpdx3.vulnerabilities_cover Bomsmith.CdxToSpdx3.vulnerabilities_kept Bomsmith.CdxToSpdx3.affects_written Bomsmith.CdxToSpdx3.affects_silent
 #assert_standard_axioms Bomsmith.Spdx3ToCdx.losses_complete Bomsmith.Spdx3ToCdx.losses_sound

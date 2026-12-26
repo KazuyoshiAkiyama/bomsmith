@@ -554,6 +554,14 @@ class Findings(Conversion):
         self.assertEqual(d["vulnerabilities"], [{"bom-ref": "v", "id": "CVE-2024-12345", "affects": [{"ref": "a"}]}])
         self.assertEqual({p for _, p, _ in losses if p != NODE_IRI}, set())
 
+    def test_two_vulnerabilities_of_one_component(self):
+        def named(name):
+            return {"type": "security_Vulnerability", "spdxId": BASE + name, "name": name}
+        both = [relation("hasAssociatedVulnerability", "a", [v], spdxId=BASE + "r" + v) for v in ("v1", "v2")]
+        d, losses = self.out(package(spdxId=BASE + "a"), named("v1"), named("v2"), *both)
+        self.assertEqual({v["bom-ref"]: v.get("affects") for v in d["vulnerabilities"]}, {"v1": [{"ref": "a"}], "v2": [{"ref": "a"}]})
+        self.assertEqual({p for _, p, _ in losses if p != NODE_IRI}, set())
+
     def test_a_justification_with_no_row_is_a_loss(self):
         d, losses = self.out(package(spdxId=BASE + "a"), {"type": "security_Vulnerability", "spdxId": BASE + "v", "name": "x"},
                              self.vex("NotAffected", "doesNotAffect", ["a"], security_impactStatement="s", security_justificationType="componentNotPresent"))

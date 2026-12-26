@@ -1,6 +1,8 @@
 import Bomsmith
 import Bomsmith.Spdx3To2.RoundtripCli
-import Bomsmith.RestoreCli
+import Bomsmith.LossList.Conversions
+import Bomsmith.LossList.Schema
+import Bomsmith.LossList.Fuzz
 import Lean.Data.Json
 
 open Bomsmith.Rdf
@@ -404,7 +406,7 @@ open Bomsmith.Spdx2To3 (Report ReportLoss jsonReaderLosses repeatedIdentifierLos
   lossPatterns ruleFor? relationshipRow kindName)
 
 /-- The text comes back too: a pipe cannot be read a second time. -/
-def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss × String)) := do
+def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss × String × Lean.Json)) := do
   let text ← IO.FS.readFile path
   if tv then
     return do
@@ -414,18 +416,18 @@ def load (tv : Bool) (path : String) : IO (Except String (Doc × List ReportLoss
       for loss in losses do
         if let .inputLine n := loss.loc then
           ({} : Bomsmith.Json.Limits).checkString s!"line {n}" (Bomsmith.Spdx2To3.valueText lines n)
-      return (d, losses ++ repeatedIdentifierLosses d, text)
+      return (d, losses ++ repeatedIdentifierLosses d, text, .null)
   else
     return do
       let json ← parseSbom text
       let raw ← ofLean json
       let d ← Doc.read raw
-      return (d, jsonReaderLosses raw d ++ surrogateLosses text json ++ repeatedIdentifierLosses d, text)
+      return (d, jsonReaderLosses raw d ++ surrogateLosses text json ++ repeatedIdentifierLosses d, text, json)
 
 structure Options where
   nt : Option String := none
   verify : Bool := false
-  loss : Bomsmith.LossFile.Options := {}
+  loss : Bomsmith.LossList.Options := {}
 
 def Options.parse : List String → Option Options
   | [] => some {}
@@ -455,27 +457,17 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
     IO UInt32 := do
   match ← load tv inPath with
   | .error e => IO.eprintln s!"{inPath}: {e}"; return 2
-  | .ok (d, reader, inputText) =>
+  | .ok (d, reader, inputText, inputJson) =>
     let ctx ← IO.ofExcept
       (Lean.Json.parse (← IO.FS.readFile ctxPath) >>= Bomsmith.Spdx3.JsonLd.loadContext)
     let graph := (toSpdx3 d).graph
     let doc3 := Bomsmith.Spdx3.JsonLd.write ctx graph
     let text := Bomsmith.Spdx3.JsonLd.render Bomsmith.Spdx3.JsonLd.keyOrder doc3 ++ "\n"
-    let inputLines := (inputText.splitOn "\n").toArray
-    let written := ((doc3.getObjValD "@graph").getArr?).toOption.getD #[]
     IO.FS.writeFile outPath text
     let report := Report.build d reader
     IO.FS.writeFile reportPath (Bomsmith.Spdx3.JsonLd.render Report.keyOrder report.toJson ++ "\n")
-    let lossCode ← Bomsmith.LossFile.emit opts.loss
-      { direction := "spdx2-to-spdx3",
-        source := { Bomsmith.LossFile.spdx2Json with serialization := if tv then "tag-value" else "JSON" },
-        target := Bomsmith.LossFile.spdx3JsonLd,
-        inputId := d.documentNamespace, inputBytes := inputText.toUTF8,
-        outputId := (Bomsmith.Spdx2To3.Ctx.ofDoc d).docIri, outputBytes := text.toUTF8 }
-      (report.lossEntries d
-        (fun ts => (Bomsmith.LossFile.asWritten written
-          ((Bomsmith.Spdx3.JsonLd.write ctx ts).getObjValD "@graph")).compress)
-        (fun n => some (Bomsmith.Spdx2To3.valueText inputLines n)))
+    let lossCode ← Bomsmith.LossList.emit opts.loss ctx
+      (Bomsmith.LossList.conversionToSpdx3 d report (if tv then none else some inputJson) inputText text)
     if let some f := opts.nt then IO.FS.writeFile f (Bomsmith.Rdf.NTriples.renderSorted graph)
     unless opts.verify do return lossCode
     match readBack ctx graph text with
@@ -487,7 +479,7 @@ def convert (tv : Bool) (ctxPath inPath outPath reportPath : String) (opts : Opt
 
 def cdxVersions : List String := ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7"]
 
-def loadCdx (text : String) : Except String (Bomsmith.Cdx.Json.O × String × List (String × Lean.Json)) := do
+def loadCdx (text : String) : Except String (Bomsmith.Cdx.Json.O × String × List (String × Lean.Json) × Lean.Json) := do
   let json ← parseSbom text
   let raw ← Bomsmith.Cdx.Json.ofJson json
   let d ← Bomsmith.Cdx.Json.Doc.read raw
@@ -501,12 +493,13 @@ def loadCdx (text : String) : Except String (Bomsmith.Cdx.Json.O × String × Li
   refuse fields ("metadata.".isPrefixOf ·)
   for x in Bomsmith.CdxToSpdx3.rawComponents fields do
     refuse x.fields fun k => "dependency.".isPrefixOf k || k == "service" || k == "nestedService"
-  return (fields, d.specVersion, loneSurrogateParts text json)
+  return (fields, d.specVersion, loneSurrogateParts text json, json)
 
 def convertCdx (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt32 := do
-  match loadCdx (← IO.FS.readFile inPath) with
+  let inputText ← IO.FS.readFile inPath
+  match loadCdx inputText with
   | .error e => IO.eprintln s!"{inPath}: {e}"; return 2
-  | .ok (fields, version, surrogates) =>
+  | .ok (fields, version, surrogates, json) =>
     if version < "1.6" then
       IO.eprintln s!"{inPath}: warning: CycloneDX {version} is read as 1.6"
     let ctx ← IO.ofExcept
@@ -519,16 +512,17 @@ def convertCdx (ctxPath inPath outPath reportPath : String) (opts : Options) : I
     let losses := surrogates.map fun (path, v) =>
       Lean.Json.mkObj [("pattern", "cdx-to-spdx3/lone-surrogate"), ("location", path), ("detail", v.compress)]
     IO.FS.writeFile reportPath ((Lean.Json.mkObj [("losses", .arr losses.toArray)]).pretty ++ "\n")
+    let lossCode ← Bomsmith.LossList.emit opts.loss ctx (Bomsmith.LossList.conversionFromCdx fields json surrogates graph inputText text)
     if let some f := opts.nt then IO.FS.writeFile f (Bomsmith.Rdf.NTriples.renderSorted graph)
-    unless opts.verify do return 0
+    unless opts.verify do return lossCode
     match readBack ctx graph text with
     | .error e => IO.eprintln s!"{outPath}: the written text does not read: {e}"; return 1
     | .ok back =>
       for t in back.missing.take 10 do IO.eprintln s!"{outPath}: not read back: {repr t}"
       for t in back.extra.take 10 do IO.eprintln s!"{outPath}: read back but not converted: {repr t}"
-      return if back.missing.isEmpty && back.extra.isEmpty then 0 else 1
+      return if back.missing.isEmpty && back.extra.isEmpty then lossCode else 1
 
-def convertToCdx (ctxPath inPath outPath reportPath : String) : IO UInt32 := do
+def convertToCdx (ctxPath inPath outPath reportPath : String) (loss : Bomsmith.LossList.Options) : IO UInt32 := do
   let ctx ← IO.ofExcept
     (Lean.Json.parse (← IO.FS.readFile ctxPath) >>= Bomsmith.Spdx3.JsonLd.loadContext)
   let text ← IO.FS.readFile inPath
@@ -548,9 +542,10 @@ def convertToCdx (ctxPath inPath outPath reportPath : String) : IO UInt32 := do
     | .ok (out, output) =>
     IO.FS.writeFile outPath output
     let unread := Bomsmith.Spdx3.JsonLd.unread ctx json graph.toArray
-    let report := Bomsmith.Spdx3ToCdx.reportJson graph out unread (loneSurrogateParts text json)
+    let surrogates := loneSurrogateParts text json
+    let report := Bomsmith.Spdx3ToCdx.reportJson graph out unread surrogates
     IO.FS.writeFile reportPath (report.pretty ++ "\n")
-    return 0
+    Bomsmith.LossList.emit loss ctx (Bomsmith.LossList.conversionToCdx graph out unread surrogates text output)
 
 def lossesText (losses : List Bomsmith.Spdx2To3.LossKind) : String :=
   if losses.isEmpty then "-" else ",".intercalate (losses.map (·.name))
@@ -626,11 +621,10 @@ def main (args : List String) : IO UInt32 := do
   | ["spdx2-tv-fuzz", n, seed] => TvFuzz.run n.toNat! seed.toNat!
   | ["rules"] => ConvertCmd.rules
   | ["rules-to-spdx2"] => Bomsmith.Spdx3To2.Cli.rulesToSpdx2
-  | ["restore", ctx, output, losses, restored, report] => Bomsmith.RestoreCli.run ctx output losses restored report
-  | "restore" :: _ => IO.eprintln Bomsmith.RestoreCli.usage; return 2
-  | ["restore-fuzz", ctx, "spdx3", n, seed] => Bomsmith.RestoreCli.fuzzSpdx3 ctx n.toNat! seed.toNat!
-  | ["restore-fuzz", ctx, n, seed] => Bomsmith.RestoreCli.fuzz ctx n.toNat! seed.toNat!
-  | ["loss-list-schema"] => do IO.print Bomsmith.LossSchema.text; return 0
+  | ["restore", ctx, output, losses, restored, report] => Bomsmith.LossList.run ctx output losses restored report
+  | "restore" :: _ => IO.eprintln Bomsmith.LossList.usage; return 2
+  | ["restore-fuzz", ctx, n, seed] => Bomsmith.LossList.fuzz ctx n.toNat! seed.toNat!
+  | ["loss-list-schema"] => do IO.print Bomsmith.LossList.Schema.schemaText; return 0
   | ["convert-fuzz", n, seed] => ConvertCmd.fuzz n.toNat! seed.toNat!
   | "convert" :: "spdx3" :: ctx :: input :: out :: report :: rest =>
     match Bomsmith.Spdx3To2.Cli.Options.parse rest with
@@ -638,15 +632,16 @@ def main (args : List String) : IO UInt32 := do
     | none => IO.eprintln Bomsmith.Spdx3To2.Cli.usage; return 2
   | "convert" :: "cdx" :: ctx :: input :: out :: report :: rest =>
     match ConvertCmd.Options.parse rest with
-    | some { nt, verify, loss := { path := none, failOnLoss := false } } =>
-      ConvertCmd.convertCdx ctx input out report { nt, verify }
-    | _ =>
-      IO.eprintln "usage: oracle convert cdx CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify]"
+    | some opts => ConvertCmd.convertCdx ctx input out report opts
+    | none =>
+      IO.eprintln "usage: oracle convert cdx CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify] [--loss-list FILE] [--fail-on-loss]"
       return 2
-  | ["convert", "spdx3-to-cdx", ctx, input, out, report] => ConvertCmd.convertToCdx ctx input out report
-  | "convert" :: "spdx3-to-cdx" :: _ =>
-    IO.eprintln "usage: oracle convert spdx3-to-cdx CONTEXT INPUT OUTPUT.json REPORT.json"
-    return 2
+  | "convert" :: "spdx3-to-cdx" :: ctx :: input :: out :: report :: rest =>
+    match ConvertCmd.Options.parse rest with
+    | some { nt := none, verify := false, loss } => ConvertCmd.convertToCdx ctx input out report loss
+    | _ =>
+      IO.eprintln "usage: oracle convert spdx3-to-cdx CONTEXT INPUT OUTPUT.json REPORT.json [--loss-list FILE] [--fail-on-loss]"
+      return 2
   | "convert" :: fmt :: ctx :: input :: out :: report :: rest =>
     match fmt == "json" || fmt == "tv", ConvertCmd.Options.parse rest with
     | true, some opts => ConvertCmd.convert (fmt == "tv") ctx input out report opts

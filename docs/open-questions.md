@@ -581,7 +581,7 @@ The next table lists the work that the complete model still needs on the day of 
 | 2. Semantics of SHACL | The semantics of the fragment, the evaluation, and the proof that they agree | `docs/p1/sparql-inventory.md` |
 | 3. Verified JSON-LD reader | The proof of the reader, which only tests cover today | `docs/worklog.md`, the row of the P1 start |
 | 4. Speed of `decode` | Measurements on SBOMs of a real size after `decodeFast`, and the changes that they call for | `formal/Bomsmith/Rdf/Nodes.lean` |
-| Loss list and restoration | The specification, and the proof of what the restoration guarantees | J2 to J7 of B43 |
+| Loss list and restoration | Nothing. `docs/loss-list.md` is the specification, and `apply_entries` is the proof. | J2 to J7 and J23 to J34 of B43 |
 
 The four parts of P1 do not name OpenVEX, CSAF, `merge`, `diff`, `query`, or `normalize` of `docs/spec.md`. Those functions have no Lean model.
 
@@ -603,7 +603,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J2. What an entry of the loss list holds
 
 - Problem. Each entry repeats the whole field. An SPDX 3 document of 89 kB with 1,000 values of `externalIdentifier` that SPDX 2.3 does not hold gives a loss list of 157 MB. Only the text of `detail` says which value an entry is about.
-- Adopted. An entry holds the lost value and its place. The place in a list of SPDX 2.3 JSON or of CycloneDX is the number of the member. The values of an SPDX 3 property have no order, so the value itself is the place. The restoration adds the value to the field. `version` becomes 4.
+- Adopted. An entry holds the lost value and its place. A value in a list is its own place (J24). The restoration adds the value to the field. `version` becomes 4.
 - Reason. The size of the file grows with the size of the losses, and a program can read which value was lost.
 - Other options. Write each field once and refer to it. The restoration stays as it is. Keep version 3. It needs no work.
 
@@ -624,8 +624,8 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J5. What the restoration guarantees
 
 - Problem. The specification says only that no result is guaranteed to equal the input.
-- Adopted. A theorem with premises. When the output was not changed, and every entry is `restorable`, the restored document equals the input under the comparison of section 11 of `docs/conversion-rules.md`. In every other case, nothing is guaranteed.
-- Reason. A user can rely on the promise, and it agrees with B35. Nobody has tried the proof as of 2026-12-26.
+- Adopted. A guarantee with a proof. When nobody changed the output and `givesInputBack` is `true`, the restored document has the content of the input. J25 says what "the content" means, and `apply_entries` is the proof for the values. In every other case, nothing is guaranteed.
+- Reason. A user can rely on the promise, and it agrees with B35.
 - Other options. No guarantee, and random tests only. It needs no proof. Keep the text. It needs no work.
 
 ### J6. The place of the specification
@@ -638,7 +638,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J7. Limits for a loss list file
 
 - Problem. `oracle restore` reads a loss list file with no limit.
-- Adopted. The limits of section 13 of `docs/conversion-rules.md` on levels, strings, numbers, and property names hold for the file.
+- Adopted. The limits of section 13 of `docs/conversion-rules.md` hold for the file, with 192 levels, strings of 8 MiB, and 8,192 property names, because an entry holds a value of the input with more structure around it.
 - Reason. B39 refuses input beyond a generous estimate, and the file is input.
 - Other options. Limits of their own. They could fit large loss lists. No limit. Every file that exists stays readable.
 
@@ -746,3 +746,87 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. The relationships decide. An entry of `affects` that names a component without a statement is left out.
 - Reason. The JSON would call a component exploitable although SPDX 3 does not say it.
 - Other options. Write the JSON as it is. The vulnerability of the first CycloneDX file comes back. Refuse the document. A person sees the disagreement.
+
+### J23. Where the entries of the loss list come from
+
+- Problem. In version 3 each rule wrote its own entry. A rule that forgot one gave a loss that no file named, and only a test could find it. CycloneDX would have needed a third set of such code.
+- Adopted. The conversion converts its output back and compares the result with the input. Each difference is an entry, and the declared losses of the rules only give its kind.
+- Reason. No difference can be missing, one piece of code serves every direction, and the restoration has a proof.
+- Other options. Entries from the rules, with smaller values. The conversion does not run the reverse conversion, so it takes less time. Entries from the rules, checked against the comparison. Two sources agree or the conversion fails.
+
+### J24. The place of a value in an array
+
+- Problem. J2 gave the number of the member as the place in SPDX 2.3 JSON and in CycloneDX. A number is wrong as soon as someone adds or removes a member.
+- Adopted. A member of an array has no number in any format. The value is its own place, and the pointer ends with `/-`. J2 first said the number.
+- Reason. The order of values says nothing in the three formats (B36), and the elements of a list have identifiers.
+- Other options. The number of the member. The restored list has the order of the input. Both the number and the value. A person finds the member faster.
+
+### J25. When the restored document is the same as the input
+
+- Problem. A guarantee needs a definition of "the same".
+- Adopted. The order and the repetition of members, the form of a number, the order of keys, and the labels of blank nodes make no difference. An empty array makes none in SPDX. In CycloneDX it does, because an empty `dependsOn` says that a component depends on nothing.
+- Reason. B36 decided the first point, and the others follow from JSON and JSON-LD.
+- Other options. The same bytes. A signature over the input stays valid, but the loss list would then hold the layout of the whole file. The comparison of section 11 of the conversion rules, as J5 said. It allows more differences, so the promise is weaker.
+
+### J26. An output that someone changed
+
+- Problem. A person can edit the output before the restoration. An entry can then undo the change.
+- Adopted. The change wins. An entry is applied only where it fits the changed document, and `notApplied` lists the others. A lost annotation does not come back when the person removed or edited the form of it that the output showed.
+- Reason. The person changed the document on purpose, and the report shows what did not come back.
+- Other options. Refuse a changed output. The result is always the input. Apply every entry. Each lost value comes back.
+
+### J27. A value that only changes its form
+
+- Problem. The comparison also finds a value that no rule calls a loss. The reverse conversion writes it in another place or spelling, as section 11 of the conversion rules lists.
+- Adopted. The loss list holds the value with the kind `other-form`, and `total`, the message, and `--fail-on-loss` do not count it. A field that comes back with another value is `other-value`, and it counts.
+- Reason. The restoration needs the value, but B36 decided that such a difference is not a loss. Another value is no difference in form.
+- Other options. Count it. A loss that a rule forgets to declare then also stops a script that uses `--fail-on-loss`. Leave it out of the file. The file is smaller, and the input does not come back.
+
+### J28. The code and the theorems of version 3
+
+- Problem. `LossFile`, `LossSchema`, `Restore`, `RestoreCli`, and `RestoreSpdx3` wrote and read version 3, and two files of theorems described them.
+- Adopted. They are removed. `formal/Test.lean` checks `apply_patch`, `mem_added`, and `apply_entries` in place of their theorems.
+- Reason. `oracle restore` reads one version, as it did before, and a theorem about removed code says nothing.
+- Other options. Keep version 3 for reading. An old file can still be used, but no release of bomsmith has written one.
+
+### J29. Blank nodes that several places share
+
+- Problem. An SPDX 3 document can write one checksum for 8,000 elements as one shared blank node, or as 8,000 equal ones. The reverse conversion writes the other form, and the loss list then held 24,000 entries for no difference in content.
+- Adopted. The comparison copies a blank node with at most 16 nodes in it to each place. Each full 1,024 bytes of texts and IRIs in it count as one more node. A larger one, a ring, and a `CreationInfo` stay shared.
+- Reason. The list for that document went from 21 MB to 697 bytes. A checksum and an external reference have fewer than 5 nodes, and a limit is necessary because nested shared nodes and long texts can multiply.
+- Other options. Copy nothing. A restored document keeps the sharing. Copy with no limit. No shared node ever gives an entry.
+
+### J30. The part of the input that the conversion does not read
+
+- Problem. The reader skips some parts, such as a repeated tag of tag-value. The comparison cannot see them.
+- Adopted. `unread` lists them with their place and value, and `givesInputBack` is then `false`.
+- Reason. The file does not promise more than it can do, and a person still has the value.
+- Other options. Read these parts into the comparison. The guarantee would cover them, but SPDX 2.3 has no place for a repeated tag. Refuse such an input. Every loss list would give the input back.
+
+### J31. A conversion with no loss list
+
+- Problem. The comparison takes longer than the conversion. For an SPDX 3 document of 3.8 MB, the conversion to SPDX 2.3 went from 7.5 to 26 seconds, in one run each. A person who asks for no loss list paid for it as well.
+- Adopted. Without `--loss-list` and `--fail-on-loss`, the conversion makes no comparison. One line says that there are losses, and it gives no number. The report still lists what the rules declare.
+- Reason. The speed stays as it was, and no loss goes without a message.
+- Other options. Always compare. The line has the exact number. Print the number of losses of the report. It costs nothing, but the number differs from the one of the loss list.
+
+### J32. The route from SPDX 3 to CycloneDX
+
+- Problem. B35 asks for a route through another format when that route loses less.
+- Adopted. The direct conversion. Section 14 of `docs/conversion-rules.md` has the counts.
+- Reason. In 38 documents, the route through SPDX 2.3 never lost less, and it lost more in 31 of them.
+- Other options. The route through SPDX 2.3. There are fewer rules to maintain. The better route for each document. It would help if a document existed that gains from SPDX 2.3.
+
+### J33. How `oracle restore` knows that the input came back
+
+- Problem. The restoration repeated the promise of the loss list. A person could empty the list, and the command still said that the input came back.
+- Adopted. The loss list holds the SHA-256 of the content of the input, and `oracle restore` compares the restored document with it.
+- Reason. The statement is then a check of the result, and it costs one digest.
+- Other options. A signature over the loss list. It also protects the entries. Repeat the promise. The file has one member less.
+
+### J34. Rings and long chains of blank nodes
+
+- Problem. The labels of blank nodes come from their content, up to 64 levels. Two different rings, or two chains that differ only after 64 levels, get one label and become one node.
+- Adopted. The conversion works, and `givesInputBack` is `false`.
+- Reason. No SBOM has such nodes, and B39 spends no work on them. The answer is still honest.
+- Other options. A canonical labeling, as RDF Dataset Canonicalization defines it. The guarantee covers every graph. Refuse the input. The rule is the same as for the other limits.

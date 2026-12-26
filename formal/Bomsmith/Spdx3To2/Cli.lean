@@ -3,7 +3,7 @@ import Bomsmith.Spdx2.TagValue
 import Bomsmith.Spdx3.JsonLd
 import Bomsmith.Json.Surrogates
 import Bomsmith.Spdx3To2.Decide
-import Bomsmith.Spdx3To2.Report
+import Bomsmith.LossList.Conversions
 import Bomsmith.Spdx3To2.Rules
 
 /-!
@@ -17,7 +17,7 @@ open Bomsmith.Json Bomsmith.Spdx2.Json Bomsmith.Stage1
 structure Options where
   tv : Option String := none
   verify : Bool := false
-  loss : LossFile.Options := {}
+  loss : LossList.Options := {}
 
 def Options.parse : List String → Option Options
   | [] => some {}
@@ -97,14 +97,7 @@ def run (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt3
       let tvText := Spdx2.TagValue.writeText r.doc
       writeWithParents outPath jsonText
       writeWithParents reportPath r.reportText
-      let lossCode ← LossFile.emit opts.loss
-        { direction := "spdx3-to-spdx2", source := LossFile.spdx3JsonLd, target := LossFile.spdx2Json,
-          inputId := ((graph.find? fun t => t.predicate == Rdf.rdfType &&
-              t.object == .iri Spdx2To3.Terms.C.spdxDocument).map (·.subject.key)).getD "",
-          inputBytes := inputText.toUTF8,
-          outputId := r.doc.documentNamespace, outputBytes := jsonText.toUTF8 }
-        (r.lossEntries graph fun ts =>
-          ((Spdx3.JsonLd.write ctx ts).getObjValD "@graph").compress)
+      let lossCode ← LossList.emit opts.loss ctx (LossList.conversionToSpdx2 graph r inputText jsonText)
       let tvOk := Spdx2.TagValue.tvOk r.doc
       let tvWritten ← match opts.tv with
         | some f => writeTagValue f tvText tvOk

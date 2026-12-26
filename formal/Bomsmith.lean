@@ -1,8 +1,6 @@
 import Bomsmith.Distinct
 import Bomsmith.RefNames
 import Bomsmith.Basic
-import Bomsmith.LossFile
-import Bomsmith.LossSchema
 import Bomsmith.Model.Facts
 import Bomsmith.Rdf.Nodes
 import Bomsmith.Rdf.NTriples
@@ -33,7 +31,6 @@ import Bomsmith.Spdx2To3.Fields
 import Bomsmith.Spdx2To3.Convert
 import Bomsmith.Proofs.Spdx2To3
 import Bomsmith.Proofs.ActorIri
-import Bomsmith.Proofs.LossFile
 import Bomsmith.Rdf.NTriplesWrite
 import Bomsmith.Spdx2To3.Report
 import Bomsmith.Spdx3To2.Types
@@ -67,9 +64,6 @@ import Bomsmith.Spdx3To2.Annotations
 import Bomsmith.Spdx3To2.Document
 import Bomsmith.Spdx3To2.Finish
 import Bomsmith.Spdx3To2.Rules
-import Bomsmith.Restore
-import Bomsmith.RestoreSpdx3
-import Bomsmith.Proofs.Restore
 import Bomsmith.Proofs.Contributor
 import Bomsmith.Proofs.DecimalText
 import Bomsmith.CdxToSpdx3.Time
@@ -81,3 +75,13 @@ import Bomsmith.Spdx3ToCdx.Rules
 import Bomsmith.Spdx3ToCdx.Convert
 import Bomsmith.Spdx3ToCdx.Report
 import Bomsmith.Proofs.Spdx3ToCdx
+import Bomsmith.LossList.Facts
+import Bomsmith.LossList.Patch
+import Bomsmith.LossList.Entry
+import Bomsmith.LossList.Graph
+import Bomsmith.LossList.Directions
+import Bomsmith.LossList.File
+import Bomsmith.LossList.Explain
+import Bomsmith.LossList.Conversions
+import Bomsmith.LossList.Schema
+import Bomsmith.LossList.Fuzz

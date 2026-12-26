@@ -22,16 +22,22 @@ def blankNames (g : Graph) (creation? : Option Term) : Std.HashMap Term Term :=
     match t.subject with
     | .bnode _ => m.insert t.subject ((t.predicate, t.object) :: m.getD t.subject [])
     | _ => m
-  let text (names : Std.HashMap Term Term) (props : List (String × Term)) : Term :=
-    .bnode (CdxToSpdx3.digest (Spdx3To2.sortedStrings (props.map fun (p, o) =>
-      CdxToSpdx3.digest (p :: match rename names o with
-        | .iri s => ["iri", s]
-        | .bnode s => ["blank", s]
-        | .literal l d lang => ["literal", l, d] ++ lang.toList))))
+  let digestOf (p : String) (o : Term) : String := CdxToSpdx3.digest (p :: match o with
+    | .iri s => ["iri", s]
+    | .bnode s => ["blank", s]
+    | .literal l d lang => ["literal", l, d] ++ lang.toList)
+  let isBlank : Term → Bool | .bnode _ => true | _ => false
+  let nodes : List (Term × List (String × Term) × List String) := content.toList.map fun (t, props) =>
+    let (blanks, others) := props.partition fun (_, o) => isBlank o
+    (t, blanks, others.map fun (p, o) => digestOf p o)
+  let text (names : Std.HashMap Term Term) (blanks : List (String × Term)) (others : List String) : Term :=
+    .bnode (CdxToSpdx3.digest (Spdx3To2.sortedStrings (others ++ blanks.map fun (p, o) => digestOf p (rename names o))))
+  let (holders, leaves) := nodes.partition fun (_, blanks, _) => !blanks.isEmpty
+  let start : Std.HashMap Term Term := .ofList (nodes.map fun (t, _) => (t, .bnode ""))
+  let withLeaves (names : Std.HashMap Term Term) := leaves.foldl (init := names) fun m (t, _, others) => m.insert t (text ∅ [] others)
   let round (names : Std.HashMap Term Term) : Std.HashMap Term Term :=
-    content.fold (init := ∅) fun m t props => m.insert t (text names props)
-  let start : Std.HashMap Term Term := content.fold (init := ∅) fun m t _ => m.insert t (.bnode "")
-  let names := (List.range blankDepth).foldl (fun names _ => round names) start
+    holders.foldl (init := names) fun m (t, blanks, others) => m.insert t (text names blanks others)
+  let names := (List.range (blankDepth - 1)).foldl (fun names _ => round names) (withLeaves (round start))
   let names := match creation?.bind names.get? with
     | some shared => names.fold (init := ∅) fun m t n => m.insert t (if n == shared then .bnode "creationinfo" else n)
     | none => names

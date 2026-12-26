@@ -252,7 +252,7 @@ class TagValueOption(Case):
     """`--tv FILE` writes tag-value only for a document that tag-value can hold."""
 
     def messages(self, o):
-        return [l for l in o.stderr.splitlines() if not re.match(r"bomsmith: \S+: \d+ losses \(node-iri", l)]
+        return [l for l in o.stderr.splitlines() if not re.match(r"bomsmith: \S+: the report lists losses", l)]
 
     def test_document_that_tag_value_cannot_hold(self):
         d = WORK / "tv-bad"
@@ -620,10 +620,8 @@ class LostParts(Case):
             subprocess.run([str(ORACLE), "convert", "spdx3", str(CONTEXT), *map(str, paths[:3]), "--loss-list", str(paths[3])],
                            capture_output=True, check=True, timeout=20)
             return paths[3].read_text()
-        originals = [e["original"] for e in json.loads(loss_list_text(61))["losses"] if e["location"]["field"] == "zz"]
-        self.assertTrue(originals)
-        for o in originals:
-            self.assertEqual(o, [{"spdxId": NS + "SPDXRef-p", "zz": nested(61)}])
+        lost = [e for e in json.loads(loss_list_text(61))["losses"] if e["location"]["field"].startswith("/zz")]
+        self.assertEqual([(e["location"]["field"], e["original"]) for e in lost], [("/zz" + "/a" * 61, nested(0))])
 
     def test_a_node_that_has_only_an_identifier(self):
         for name, iri, comment, lost in (("known", NS + "SPDXRef-p", "x", 0), ("unknown", "urn:zz", "x", 1),

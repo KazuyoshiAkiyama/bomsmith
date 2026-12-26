@@ -36,7 +36,8 @@ The design that was not chosen is the one of `formal/Bomsmith/Spdx3To2`, where e
 | 4a | SPDX 3 to CycloneDX, with its losses: the document, `metadata`, and the components | Done |
 | 4b | The same direction: the relationships and the licenses | Done |
 | 4c | The same direction: the services, the vulnerabilities, and the annotations | Done |
-| 5 | The loss list, the restoration, and the comparison with the route through SPDX 2.3 | Not started |
+| 5a | The loss list and the restoration in both directions, as `docs/loss-list.md` specifies them | Done |
+| 5b | The comparison with the route through SPDX 2.3, in section 14 of `docs/conversion-rules.md` | Done |
 
 A stage changes the output for the keys that it adds.
 

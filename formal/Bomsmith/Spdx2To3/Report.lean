@@ -1,8 +1,8 @@
 import Bomsmith.Spdx2To3.Convert
+import Bomsmith.Spdx3.JsonLdWrite
 import Bomsmith.Spdx2.TagValue
 import Lean.Data.Json
 import Std.Data.HashMap
-import Bomsmith.LossFile
 import Bomsmith.Json.Surrogates
 
 namespace Bomsmith.Spdx2To3
@@ -211,89 +211,5 @@ def Report.toJson (r : Report) : Json :=
     ("synthesized", Json.arr (r.synthesized.map fun s =>
       Json.mkObj [("node", s.node), ("type", Json.arr (s.types.map Json.str).toArray),
                   ("from", Json.arr (s.origins.map ReportLoc.toJson).toArray)]).toArray)]
-
-def elementIri? (c : Ctx) : Loc → Option String
-  | .relationship r => (c.relNode? r).map (·.iri)
-  | loc => some (locSite c loc).iri
-
-structure ElementPointer where
-  elementId : String
-  pointer : String
-
-def elementPointer (d : Doc) (c : Ctx) (pointer : String) : Option ElementPointer := do
-  let "" :: list :: index :: rest := pointer.splitOn "/" | none
-  let i ← index.toNat?
-  let locs : List Loc := match list with
-    | "packages" => d.packages.map (.package ·.spdxId "")
-    | "files" => d.files.map (.file ·.spdxId "")
-    | "snippets" => d.snippets.map (.snippet ·.spdxId "")
-    | "hasExtractedLicensingInfos" => d.hasExtractedLicensingInfos.map (.license ·.licenseId "")
-    | "relationships" => d.relationships.map .relationship
-    | _ => []
-  let loc ← locs[i]?
-  return { elementId := ← elementIri? c loc, pointer := String.join (rest.map ("/" ++ ·)) }
-
-/-- How many parts of the input have each IRI in the output. -/
-def iriCounts (d : Doc) (c : Ctx) : Std.HashMap String Nat :=
-  let locs : List Loc := d.packages.map (.package ·.spdxId "") ++ d.files.map (.file ·.spdxId "") ++
-    d.snippets.map (.snippet ·.spdxId "") ++ d.hasExtractedLicensingInfos.map (.license ·.licenseId "") ++
-    d.relationships.map .relationship
-  (c.docIri :: locs.filterMap (elementIri? c)).foldl (init := {}) fun m i => m.alter i fun n => some (n.getD 0 + 1)
-
-def mergedKinds : List LossKind := [.relationshipSource, .licenseInfoJoined, .repeatedIdentifier]
-
-def Report.lossEntries (d : Doc) (r : Report) (renderConverted : List Triple → String)
-    (inputLine : Nat → Option String) :
-    List LossFile.Entry :=
-  let c := Ctx.ofDoc d
-  let results : Array (Item × List Triple) := ((items d).map fun i => (i, (ruleWith c i).triples)).toArray
-  let firstAt : Std.HashMap Loc Nat := (items d).zipIdx.foldl (init := ∅) fun m (i, n) => m.insertIfNew i.loc n
-  let itemOf (l : ReportLoss) : Option Nat := l.itemIndex <|> match l.loc with
-    | .loc loc => firstAt.get? loc
-    | _ => none
-  let texts : Std.HashMap Nat String := r.losses.foldl (init := ∅) fun m l =>
-    match (itemOf l).bind fun n => results[n]?.map (n, ·.2) with
-    | some (n, ts) => if ts.isEmpty || m.contains n then m else m.insert n (renderConverted ts)
-    | none => m
-  let originals : Std.HashMap Nat (String × Bool) := r.losses.foldl (init := ∅) fun m l =>
-    match (itemOf l).bind fun n => results[n]?.map (n, ·.1) with
-    | some (n, i) =>
-      if m.contains n then m
-      else
-        let first := (firstAt.get? i.loc).bind (results[·]?)
-        m.insert n ((toLean i.value).compress, first.map (·.1.value) == some i.value)
-    | none => m
-  let counts := if r.losses.any (·.loc matches .inputPath _) then iriCounts d c else {}
-  r.losses.map fun l =>
-    let k := LossKind.all.find? (·.pattern == l.pattern)
-    let base : LossFile.Entry :=
-      { kind := (k.map (·.name)).getD l.pattern, action := .dropped, elementId := d.documentNamespace,
-        field := "", originalJson := some "null", restorable := false, detail := (k.map (·.meaning)).getD "" }
-    match l.loc with
-    | .loc loc =>
-      let found := (itemOf l).bind (results[·]?)
-      let triples : List Triple := (found.map (·.2)).getD []
-      let converted := (itemOf l).bind texts.get?
-      let action : LossFile.Action :=
-        if k.any (mergedKinds.contains ·) then .merged else if converted.isSome then .rewritten else .dropped
-      let (elementId, field) := match loc with
-        | .relationship rel =>
-          let node := triples.find? fun (t : Triple) => t.predicate == rdfType && t.object == Term.iri Terms.C.relationship
-          ((node.map fun (t : Triple) => t.subject.key).getD (c.iri rel.spdxElementId), "relationships")
-        | _ => ((locSite c loc).iri, (locParts loc).2.2)
-      let (original, isFirstValue) := ((itemOf l).bind originals.get?).getD ("null", true)
-      { base with action := action, elementId := elementId, field := field, convertedJson := converted,
-                  restorable := isFirstValue && (action == .dropped || converted.isSome), originalJson := some original }
-    | .inputPath path =>
-      let readable := l.pattern != LossKind.loneSurrogate.pattern
-      let inList (p : String) := (p.splitOn "/").dropLast.any (·.isNat)
-      let base := if k.any (mergedKinds.contains ·) then { base with action := .merged } else base
-      match elementPointer d c path with
-      | some e => { base with elementId := e.elementId, field := e.pointer, originalJson := some l.detail,
-                              restorable := readable && counts.get? e.elementId == some 1 && !inList e.pointer }
-      | none => { base with field := path, originalJson := some l.detail, restorable := readable && base.action != .merged && !inList path }
-    | .inputLine n =>
-      { base with field := s!"line {n}", originalJson := some (Lean.Json.str ((inputLine n).getD l.detail)).compress }
-    | .input | .structural => base
 
 end Bomsmith.Spdx2To3

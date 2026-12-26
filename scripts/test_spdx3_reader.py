@@ -13,7 +13,6 @@ CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
 WORK = ROOT / "target/spdx3-reader-tests"
 CORE = "https://spdx.org/rdf/3.0.1/terms/Core/"
 CASES = json.loads((ROOT / "tests/spdx3-reader/cases.json").read_text(encoding="utf-8"))["cases"]
-READER_KINDS = ("unread-input", "lone-surrogate")
 
 
 def convert(path):
@@ -23,8 +22,7 @@ def convert(path):
                         str(path.with_suffix(".report")), "--loss-list", str(losses)], capture_output=True)
     if p.returncode:
         return p.returncode, []
-    entries = json.loads(losses.read_text(encoding="utf-8"))["losses"]
-    return 0, [e["location"]["field"] for e in entries if e["kind"] in READER_KINDS]
+    return 0, [e["location"] for e in json.loads(losses.read_text(encoding="utf-8"))["unread"]]
 
 
 def values(path):
@@ -83,8 +81,7 @@ class Reader(unittest.TestCase):
                                 '{"type":"software_Package","spdxId":"https://e.org/p","x":' + n + "}]}")
                 self.assertEqual(convert(path)[0], 0)
                 losses = json.loads(path.with_suffix(".losses").read_text(), parse_float=fractions.Fraction)["losses"]
-                self.assertEqual([e["original"][0]["x"] for e in losses if e["location"]["field"] == "x"],
-                                 [fractions.Fraction(n)])
+                self.assertEqual([e["original"] for e in losses if e["location"]["field"] == "/x"], [fractions.Fraction(n)])
 
 
 if __name__ == "__main__":
