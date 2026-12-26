@@ -14,8 +14,8 @@ if [ -f Cargo.toml ]; then
   scripts/check_to_spdx2.sh
   cargo run -q -p xtask -- gen-lean
   git diff --exit-code formal/Bomsmith/Generated
-  python3 -I scripts/gen_json_lemmas.py > formal/Bomsmith/Proofs/Spdx2Json.lean
-  git diff --exit-code formal/Bomsmith/Proofs/Spdx2Json.lean
+  python3 -I scripts/gen_json_lemmas.py
+  git diff --exit-code formal/Bomsmith/Proofs/Spdx2Json.lean formal/Bomsmith/Proofs/CdxJson.lean
   if python3 -c "import rdflib" 2>/dev/null; then
     tmp=$(mktemp)
     cargo run -q -p xtask -- sparql-features > "$tmp"

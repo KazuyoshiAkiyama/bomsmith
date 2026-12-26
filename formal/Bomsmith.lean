@@ -19,6 +19,7 @@ import Bomsmith.Json.Limits
 import Bomsmith.Json.Surrogates
 import Bomsmith.Spdx2.Json
 import Bomsmith.Proofs.Spdx2Json
+import Bomsmith.Proofs.CdxJson
 import Bomsmith.Spdx2.TagValue
 import Bomsmith.Proofs.TagValue.Lex
 import Bomsmith.Proofs.TagValue.RoundTrip

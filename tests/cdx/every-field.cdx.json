@@ -1,0 +1,2921 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+ "serialNumber": "serialNumber",
+ "version": 1,
+ "metadata": {
+  "timestamp": "timestamp",
+  "lifecycles": [
+   {
+    "phase": "phase",
+    "name": "name",
+    "description": "description"
+   }
+  ],
+  "tools": {
+   "components": [
+    {
+     "type": "type",
+     "name": "name",
+     "bom-ref": "bom-ref",
+     "mime-type": "mime-type",
+     "supplier": {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "address": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": [
+       "url"
+      ],
+      "contact": [
+       {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "email": "email",
+        "phone": "phone"
+       }
+      ]
+     },
+     "manufacturer": {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "address": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": [
+       "url"
+      ],
+      "contact": [
+       {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "email": "email",
+        "phone": "phone"
+       }
+      ]
+     },
+     "authors": [
+      {
+       "bom-ref": "bom-ref",
+       "name": "name",
+       "email": "email",
+       "phone": "phone"
+      }
+     ],
+     "author": "author",
+     "publisher": "publisher",
+     "group": "group",
+     "version": "version",
+     "description": "description",
+     "scope": "scope",
+     "hashes": [
+      {
+       "alg": "alg",
+       "content": "content"
+      }
+     ],
+     "licenses": [
+      {
+       "license": {
+        "bom-ref": "bom-ref",
+        "id": "id",
+        "name": "name",
+        "acknowledgement": "acknowledgement",
+        "text": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": "url",
+        "licensing": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "properties": [
+         {
+          "name": "name",
+          "value": "value"
+         }
+        ]
+       },
+       "expression": "expression",
+       "acknowledgement": "acknowledgement",
+       "bom-ref": "bom-ref"
+      }
+     ],
+     "copyright": "copyright",
+     "cpe": "cpe",
+     "purl": "purl",
+     "omniborId": [
+      "omniborId"
+     ],
+     "swhid": [
+      "swhid"
+     ],
+     "swid": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "modified": true,
+     "pedigree": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "externalReferences": [
+      {
+       "url": "url",
+       "type": "type",
+       "comment": "comment",
+       "hashes": [
+        {
+         "alg": "alg",
+         "content": "content"
+        }
+       ]
+      }
+     ],
+     "evidence": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "releaseNotes": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "modelCard": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "data": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "cryptoProperties": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "properties": [
+      {
+       "name": "name",
+       "value": "value"
+      }
+     ],
+     "tags": [
+      "tags"
+     ],
+     "signature": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "components": [
+      {
+       "type": "type",
+       "name": "name",
+       "bom-ref": "bom-ref",
+       "mime-type": "mime-type",
+       "supplier": {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "address": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": [
+         "url"
+        ],
+        "contact": [
+         {
+          "bom-ref": "bom-ref",
+          "name": "name",
+          "email": "email",
+          "phone": "phone"
+         }
+        ]
+       },
+       "manufacturer": {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "address": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": [
+         "url"
+        ],
+        "contact": [
+         {
+          "bom-ref": "bom-ref",
+          "name": "name",
+          "email": "email",
+          "phone": "phone"
+         }
+        ]
+       },
+       "authors": [
+        {
+         "bom-ref": "bom-ref",
+         "name": "name",
+         "email": "email",
+         "phone": "phone"
+        }
+       ],
+       "author": "author",
+       "publisher": "publisher",
+       "group": "group",
+       "version": "version",
+       "description": "description",
+       "scope": "scope",
+       "hashes": [
+        {
+         "alg": "alg",
+         "content": "content"
+        }
+       ],
+       "licenses": [
+        {
+         "license": {
+          "bom-ref": "bom-ref",
+          "id": "id",
+          "name": "name",
+          "acknowledgement": "acknowledgement",
+          "text": {
+           "value": 0.25,
+           "list": [
+            1,
+            {
+             "a": null
+            }
+           ]
+          },
+          "url": "url",
+          "licensing": {
+           "value": 0.25,
+           "list": [
+            1,
+            {
+             "a": null
+            }
+           ]
+          },
+          "properties": [
+           {
+            "name": "name",
+            "value": "value"
+           }
+          ]
+         },
+         "expression": "expression",
+         "acknowledgement": "acknowledgement",
+         "bom-ref": "bom-ref"
+        }
+       ],
+       "copyright": "copyright",
+       "cpe": "cpe",
+       "purl": "purl",
+       "omniborId": [
+        "omniborId"
+       ],
+       "swhid": [
+        "swhid"
+       ],
+       "swid": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "modified": true,
+       "pedigree": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "externalReferences": [
+        {
+         "url": "url",
+         "type": "type",
+         "comment": "comment",
+         "hashes": [
+          {
+           "alg": "alg",
+           "content": "content"
+          }
+         ]
+        }
+       ],
+       "evidence": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "releaseNotes": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "modelCard": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "data": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "cryptoProperties": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "properties": [
+        {
+         "name": "name",
+         "value": "value"
+        }
+       ],
+       "tags": [
+        "tags"
+       ],
+       "signature": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       }
+      },
+      {
+       "name": "leaf",
+       "type": "library",
+       "components": []
+      }
+     ]
+    }
+   ],
+   "services": [
+    {
+     "name": "name",
+     "bom-ref": "bom-ref",
+     "provider": {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "address": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": [
+       "url"
+      ],
+      "contact": [
+       {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "email": "email",
+        "phone": "phone"
+       }
+      ]
+     },
+     "group": "group",
+     "version": "version",
+     "description": "description",
+     "endpoints": [
+      "endpoints"
+     ],
+     "authenticated": true,
+     "x-trust-boundary": true,
+     "trustZone": "trustZone",
+     "data": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "licenses": [
+      {
+       "license": {
+        "bom-ref": "bom-ref",
+        "id": "id",
+        "name": "name",
+        "acknowledgement": "acknowledgement",
+        "text": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": "url",
+        "licensing": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "properties": [
+         {
+          "name": "name",
+          "value": "value"
+         }
+        ]
+       },
+       "expression": "expression",
+       "acknowledgement": "acknowledgement",
+       "bom-ref": "bom-ref"
+      }
+     ],
+     "externalReferences": [
+      {
+       "url": "url",
+       "type": "type",
+       "comment": "comment",
+       "hashes": [
+        {
+         "alg": "alg",
+         "content": "content"
+        }
+       ]
+      }
+     ],
+     "releaseNotes": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "properties": [
+      {
+       "name": "name",
+       "value": "value"
+      }
+     ],
+     "tags": [
+      "tags"
+     ],
+     "signature": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "services": [
+      {
+       "name": "name",
+       "bom-ref": "bom-ref",
+       "provider": {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "address": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": [
+         "url"
+        ],
+        "contact": [
+         {
+          "bom-ref": "bom-ref",
+          "name": "name",
+          "email": "email",
+          "phone": "phone"
+         }
+        ]
+       },
+       "group": "group",
+       "version": "version",
+       "description": "description",
+       "endpoints": [
+        "endpoints"
+       ],
+       "authenticated": true,
+       "x-trust-boundary": true,
+       "trustZone": "trustZone",
+       "data": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "licenses": [
+        {
+         "license": {
+          "bom-ref": "bom-ref",
+          "id": "id",
+          "name": "name",
+          "acknowledgement": "acknowledgement",
+          "text": {
+           "value": 0.25,
+           "list": [
+            1,
+            {
+             "a": null
+            }
+           ]
+          },
+          "url": "url",
+          "licensing": {
+           "value": 0.25,
+           "list": [
+            1,
+            {
+             "a": null
+            }
+           ]
+          },
+          "properties": [
+           {
+            "name": "name",
+            "value": "value"
+           }
+          ]
+         },
+         "expression": "expression",
+         "acknowledgement": "acknowledgement",
+         "bom-ref": "bom-ref"
+        }
+       ],
+       "externalReferences": [
+        {
+         "url": "url",
+         "type": "type",
+         "comment": "comment",
+         "hashes": [
+          {
+           "alg": "alg",
+           "content": "content"
+          }
+         ]
+        }
+       ],
+       "releaseNotes": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "properties": [
+        {
+         "name": "name",
+         "value": "value"
+        }
+       ],
+       "tags": [
+        "tags"
+       ],
+       "signature": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       }
+      },
+      {
+       "name": "leaf",
+       "services": []
+      }
+     ]
+    }
+   ]
+  },
+  "manufacturer": {
+   "bom-ref": "bom-ref",
+   "name": "name",
+   "address": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "url": [
+    "url"
+   ],
+   "contact": [
+    {
+     "bom-ref": "bom-ref",
+     "name": "name",
+     "email": "email",
+     "phone": "phone"
+    }
+   ]
+  },
+  "authors": [
+   {
+    "bom-ref": "bom-ref",
+    "name": "name",
+    "email": "email",
+    "phone": "phone"
+   }
+  ],
+  "component": {
+   "type": "type",
+   "name": "name",
+   "bom-ref": "bom-ref",
+   "mime-type": "mime-type",
+   "supplier": {
+    "bom-ref": "bom-ref",
+    "name": "name",
+    "address": {
+     "value": 0.25,
+     "list": [
+      1,
+      {
+       "a": null
+      }
+     ]
+    },
+    "url": [
+     "url"
+    ],
+    "contact": [
+     {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "email": "email",
+      "phone": "phone"
+     }
+    ]
+   },
+   "manufacturer": {
+    "bom-ref": "bom-ref",
+    "name": "name",
+    "address": {
+     "value": 0.25,
+     "list": [
+      1,
+      {
+       "a": null
+      }
+     ]
+    },
+    "url": [
+     "url"
+    ],
+    "contact": [
+     {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "email": "email",
+      "phone": "phone"
+     }
+    ]
+   },
+   "authors": [
+    {
+     "bom-ref": "bom-ref",
+     "name": "name",
+     "email": "email",
+     "phone": "phone"
+    }
+   ],
+   "author": "author",
+   "publisher": "publisher",
+   "group": "group",
+   "version": "version",
+   "description": "description",
+   "scope": "scope",
+   "hashes": [
+    {
+     "alg": "alg",
+     "content": "content"
+    }
+   ],
+   "licenses": [
+    {
+     "license": {
+      "bom-ref": "bom-ref",
+      "id": "id",
+      "name": "name",
+      "acknowledgement": "acknowledgement",
+      "text": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": "url",
+      "licensing": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "properties": [
+       {
+        "name": "name",
+        "value": "value"
+       }
+      ]
+     },
+     "expression": "expression",
+     "acknowledgement": "acknowledgement",
+     "bom-ref": "bom-ref"
+    }
+   ],
+   "copyright": "copyright",
+   "cpe": "cpe",
+   "purl": "purl",
+   "omniborId": [
+    "omniborId"
+   ],
+   "swhid": [
+    "swhid"
+   ],
+   "swid": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "modified": true,
+   "pedigree": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "externalReferences": [
+    {
+     "url": "url",
+     "type": "type",
+     "comment": "comment",
+     "hashes": [
+      {
+       "alg": "alg",
+       "content": "content"
+      }
+     ]
+    }
+   ],
+   "evidence": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "releaseNotes": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "modelCard": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "data": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "cryptoProperties": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "properties": [
+    {
+     "name": "name",
+     "value": "value"
+    }
+   ],
+   "tags": [
+    "tags"
+   ],
+   "signature": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "components": [
+    {
+     "type": "type",
+     "name": "name",
+     "bom-ref": "bom-ref",
+     "mime-type": "mime-type",
+     "supplier": {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "address": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": [
+       "url"
+      ],
+      "contact": [
+       {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "email": "email",
+        "phone": "phone"
+       }
+      ]
+     },
+     "manufacturer": {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "address": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": [
+       "url"
+      ],
+      "contact": [
+       {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "email": "email",
+        "phone": "phone"
+       }
+      ]
+     },
+     "authors": [
+      {
+       "bom-ref": "bom-ref",
+       "name": "name",
+       "email": "email",
+       "phone": "phone"
+      }
+     ],
+     "author": "author",
+     "publisher": "publisher",
+     "group": "group",
+     "version": "version",
+     "description": "description",
+     "scope": "scope",
+     "hashes": [
+      {
+       "alg": "alg",
+       "content": "content"
+      }
+     ],
+     "licenses": [
+      {
+       "license": {
+        "bom-ref": "bom-ref",
+        "id": "id",
+        "name": "name",
+        "acknowledgement": "acknowledgement",
+        "text": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": "url",
+        "licensing": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "properties": [
+         {
+          "name": "name",
+          "value": "value"
+         }
+        ]
+       },
+       "expression": "expression",
+       "acknowledgement": "acknowledgement",
+       "bom-ref": "bom-ref"
+      }
+     ],
+     "copyright": "copyright",
+     "cpe": "cpe",
+     "purl": "purl",
+     "omniborId": [
+      "omniborId"
+     ],
+     "swhid": [
+      "swhid"
+     ],
+     "swid": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "modified": true,
+     "pedigree": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "externalReferences": [
+      {
+       "url": "url",
+       "type": "type",
+       "comment": "comment",
+       "hashes": [
+        {
+         "alg": "alg",
+         "content": "content"
+        }
+       ]
+      }
+     ],
+     "evidence": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "releaseNotes": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "modelCard": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "data": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "cryptoProperties": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "properties": [
+      {
+       "name": "name",
+       "value": "value"
+      }
+     ],
+     "tags": [
+      "tags"
+     ],
+     "signature": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     }
+    },
+    {
+     "name": "leaf",
+     "type": "library",
+     "components": []
+    }
+   ]
+  },
+  "manufacture": {
+   "bom-ref": "bom-ref",
+   "name": "name",
+   "address": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "url": [
+    "url"
+   ],
+   "contact": [
+    {
+     "bom-ref": "bom-ref",
+     "name": "name",
+     "email": "email",
+     "phone": "phone"
+    }
+   ]
+  },
+  "supplier": {
+   "bom-ref": "bom-ref",
+   "name": "name",
+   "address": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "url": [
+    "url"
+   ],
+   "contact": [
+    {
+     "bom-ref": "bom-ref",
+     "name": "name",
+     "email": "email",
+     "phone": "phone"
+    }
+   ]
+  },
+  "licenses": [
+   {
+    "license": {
+     "bom-ref": "bom-ref",
+     "id": "id",
+     "name": "name",
+     "acknowledgement": "acknowledgement",
+     "text": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "url": "url",
+     "licensing": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "properties": [
+      {
+       "name": "name",
+       "value": "value"
+      }
+     ]
+    },
+    "expression": "expression",
+    "acknowledgement": "acknowledgement",
+    "bom-ref": "bom-ref"
+   }
+  ],
+  "properties": [
+   {
+    "name": "name",
+    "value": "value"
+   }
+  ]
+ },
+ "components": [
+  {
+   "type": "type",
+   "name": "name",
+   "bom-ref": "bom-ref",
+   "mime-type": "mime-type",
+   "supplier": {
+    "bom-ref": "bom-ref",
+    "name": "name",
+    "address": {
+     "value": 0.25,
+     "list": [
+      1,
+      {
+       "a": null
+      }
+     ]
+    },
+    "url": [
+     "url"
+    ],
+    "contact": [
+     {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "email": "email",
+      "phone": "phone"
+     }
+    ]
+   },
+   "manufacturer": {
+    "bom-ref": "bom-ref",
+    "name": "name",
+    "address": {
+     "value": 0.25,
+     "list": [
+      1,
+      {
+       "a": null
+      }
+     ]
+    },
+    "url": [
+     "url"
+    ],
+    "contact": [
+     {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "email": "email",
+      "phone": "phone"
+     }
+    ]
+   },
+   "authors": [
+    {
+     "bom-ref": "bom-ref",
+     "name": "name",
+     "email": "email",
+     "phone": "phone"
+    }
+   ],
+   "author": "author",
+   "publisher": "publisher",
+   "group": "group",
+   "version": "version",
+   "description": "description",
+   "scope": "scope",
+   "hashes": [
+    {
+     "alg": "alg",
+     "content": "content"
+    }
+   ],
+   "licenses": [
+    {
+     "license": {
+      "bom-ref": "bom-ref",
+      "id": "id",
+      "name": "name",
+      "acknowledgement": "acknowledgement",
+      "text": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": "url",
+      "licensing": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "properties": [
+       {
+        "name": "name",
+        "value": "value"
+       }
+      ]
+     },
+     "expression": "expression",
+     "acknowledgement": "acknowledgement",
+     "bom-ref": "bom-ref"
+    }
+   ],
+   "copyright": "copyright",
+   "cpe": "cpe",
+   "purl": "purl",
+   "omniborId": [
+    "omniborId"
+   ],
+   "swhid": [
+    "swhid"
+   ],
+   "swid": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "modified": true,
+   "pedigree": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "externalReferences": [
+    {
+     "url": "url",
+     "type": "type",
+     "comment": "comment",
+     "hashes": [
+      {
+       "alg": "alg",
+       "content": "content"
+      }
+     ]
+    }
+   ],
+   "evidence": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "releaseNotes": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "modelCard": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "data": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "cryptoProperties": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "properties": [
+    {
+     "name": "name",
+     "value": "value"
+    }
+   ],
+   "tags": [
+    "tags"
+   ],
+   "signature": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "components": [
+    {
+     "type": "type",
+     "name": "name",
+     "bom-ref": "bom-ref",
+     "mime-type": "mime-type",
+     "supplier": {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "address": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": [
+       "url"
+      ],
+      "contact": [
+       {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "email": "email",
+        "phone": "phone"
+       }
+      ]
+     },
+     "manufacturer": {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "address": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": [
+       "url"
+      ],
+      "contact": [
+       {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "email": "email",
+        "phone": "phone"
+       }
+      ]
+     },
+     "authors": [
+      {
+       "bom-ref": "bom-ref",
+       "name": "name",
+       "email": "email",
+       "phone": "phone"
+      }
+     ],
+     "author": "author",
+     "publisher": "publisher",
+     "group": "group",
+     "version": "version",
+     "description": "description",
+     "scope": "scope",
+     "hashes": [
+      {
+       "alg": "alg",
+       "content": "content"
+      }
+     ],
+     "licenses": [
+      {
+       "license": {
+        "bom-ref": "bom-ref",
+        "id": "id",
+        "name": "name",
+        "acknowledgement": "acknowledgement",
+        "text": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": "url",
+        "licensing": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "properties": [
+         {
+          "name": "name",
+          "value": "value"
+         }
+        ]
+       },
+       "expression": "expression",
+       "acknowledgement": "acknowledgement",
+       "bom-ref": "bom-ref"
+      }
+     ],
+     "copyright": "copyright",
+     "cpe": "cpe",
+     "purl": "purl",
+     "omniborId": [
+      "omniborId"
+     ],
+     "swhid": [
+      "swhid"
+     ],
+     "swid": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "modified": true,
+     "pedigree": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "externalReferences": [
+      {
+       "url": "url",
+       "type": "type",
+       "comment": "comment",
+       "hashes": [
+        {
+         "alg": "alg",
+         "content": "content"
+        }
+       ]
+      }
+     ],
+     "evidence": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "releaseNotes": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "modelCard": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "data": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "cryptoProperties": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "properties": [
+      {
+       "name": "name",
+       "value": "value"
+      }
+     ],
+     "tags": [
+      "tags"
+     ],
+     "signature": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     }
+    },
+    {
+     "name": "leaf",
+     "type": "library",
+     "components": []
+    }
+   ]
+  }
+ ],
+ "services": [
+  {
+   "name": "name",
+   "bom-ref": "bom-ref",
+   "provider": {
+    "bom-ref": "bom-ref",
+    "name": "name",
+    "address": {
+     "value": 0.25,
+     "list": [
+      1,
+      {
+       "a": null
+      }
+     ]
+    },
+    "url": [
+     "url"
+    ],
+    "contact": [
+     {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "email": "email",
+      "phone": "phone"
+     }
+    ]
+   },
+   "group": "group",
+   "version": "version",
+   "description": "description",
+   "endpoints": [
+    "endpoints"
+   ],
+   "authenticated": true,
+   "x-trust-boundary": true,
+   "trustZone": "trustZone",
+   "data": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "licenses": [
+    {
+     "license": {
+      "bom-ref": "bom-ref",
+      "id": "id",
+      "name": "name",
+      "acknowledgement": "acknowledgement",
+      "text": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": "url",
+      "licensing": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "properties": [
+       {
+        "name": "name",
+        "value": "value"
+       }
+      ]
+     },
+     "expression": "expression",
+     "acknowledgement": "acknowledgement",
+     "bom-ref": "bom-ref"
+    }
+   ],
+   "externalReferences": [
+    {
+     "url": "url",
+     "type": "type",
+     "comment": "comment",
+     "hashes": [
+      {
+       "alg": "alg",
+       "content": "content"
+      }
+     ]
+    }
+   ],
+   "releaseNotes": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "properties": [
+    {
+     "name": "name",
+     "value": "value"
+    }
+   ],
+   "tags": [
+    "tags"
+   ],
+   "signature": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "services": [
+    {
+     "name": "name",
+     "bom-ref": "bom-ref",
+     "provider": {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "address": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": [
+       "url"
+      ],
+      "contact": [
+       {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "email": "email",
+        "phone": "phone"
+       }
+      ]
+     },
+     "group": "group",
+     "version": "version",
+     "description": "description",
+     "endpoints": [
+      "endpoints"
+     ],
+     "authenticated": true,
+     "x-trust-boundary": true,
+     "trustZone": "trustZone",
+     "data": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "licenses": [
+      {
+       "license": {
+        "bom-ref": "bom-ref",
+        "id": "id",
+        "name": "name",
+        "acknowledgement": "acknowledgement",
+        "text": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": "url",
+        "licensing": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "properties": [
+         {
+          "name": "name",
+          "value": "value"
+         }
+        ]
+       },
+       "expression": "expression",
+       "acknowledgement": "acknowledgement",
+       "bom-ref": "bom-ref"
+      }
+     ],
+     "externalReferences": [
+      {
+       "url": "url",
+       "type": "type",
+       "comment": "comment",
+       "hashes": [
+        {
+         "alg": "alg",
+         "content": "content"
+        }
+       ]
+      }
+     ],
+     "releaseNotes": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "properties": [
+      {
+       "name": "name",
+       "value": "value"
+      }
+     ],
+     "tags": [
+      "tags"
+     ],
+     "signature": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     }
+    },
+    {
+     "name": "leaf",
+     "services": []
+    }
+   ]
+  }
+ ],
+ "externalReferences": [
+  {
+   "url": "url",
+   "type": "type",
+   "comment": "comment",
+   "hashes": [
+    {
+     "alg": "alg",
+     "content": "content"
+    }
+   ]
+  }
+ ],
+ "dependencies": [
+  {
+   "ref": "ref",
+   "dependsOn": [
+    "dependsOn"
+   ],
+   "provides": [
+    "provides"
+   ]
+  }
+ ],
+ "compositions": [
+  {
+   "aggregate": "aggregate",
+   "bom-ref": "bom-ref",
+   "assemblies": [
+    "assemblies"
+   ],
+   "dependencies": [
+    "dependencies"
+   ],
+   "vulnerabilities": [
+    "vulnerabilities"
+   ],
+   "signature": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   }
+  }
+ ],
+ "vulnerabilities": [
+  {
+   "bom-ref": "bom-ref",
+   "id": "id",
+   "source": {
+    "url": "url",
+    "name": "name"
+   },
+   "references": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "ratings": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "cwes": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "description": "description",
+   "detail": "detail",
+   "recommendation": "recommendation",
+   "workaround": "workaround",
+   "proofOfConcept": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "advisories": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "created": "created",
+   "published": "published",
+   "updated": "updated",
+   "rejected": "rejected",
+   "credits": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "tools": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   },
+   "analysis": {
+    "state": "state",
+    "justification": "justification",
+    "response": [
+     "response"
+    ],
+    "detail": "detail",
+    "firstIssued": "firstIssued",
+    "lastUpdated": "lastUpdated"
+   },
+   "affects": [
+    {
+     "ref": "ref",
+     "versions": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     }
+    }
+   ],
+   "properties": [
+    {
+     "name": "name",
+     "value": "value"
+    }
+   ]
+  }
+ ],
+ "annotations": [
+  {
+   "subjects": [
+    "subjects"
+   ],
+   "annotator": {
+    "organization": {
+     "bom-ref": "bom-ref",
+     "name": "name",
+     "address": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "url": [
+      "url"
+     ],
+     "contact": [
+      {
+       "bom-ref": "bom-ref",
+       "name": "name",
+       "email": "email",
+       "phone": "phone"
+      }
+     ]
+    },
+    "individual": {
+     "bom-ref": "bom-ref",
+     "name": "name",
+     "email": "email",
+     "phone": "phone"
+    },
+    "component": {
+     "type": "type",
+     "name": "name",
+     "bom-ref": "bom-ref",
+     "mime-type": "mime-type",
+     "supplier": {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "address": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": [
+       "url"
+      ],
+      "contact": [
+       {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "email": "email",
+        "phone": "phone"
+       }
+      ]
+     },
+     "manufacturer": {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "address": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": [
+       "url"
+      ],
+      "contact": [
+       {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "email": "email",
+        "phone": "phone"
+       }
+      ]
+     },
+     "authors": [
+      {
+       "bom-ref": "bom-ref",
+       "name": "name",
+       "email": "email",
+       "phone": "phone"
+      }
+     ],
+     "author": "author",
+     "publisher": "publisher",
+     "group": "group",
+     "version": "version",
+     "description": "description",
+     "scope": "scope",
+     "hashes": [
+      {
+       "alg": "alg",
+       "content": "content"
+      }
+     ],
+     "licenses": [
+      {
+       "license": {
+        "bom-ref": "bom-ref",
+        "id": "id",
+        "name": "name",
+        "acknowledgement": "acknowledgement",
+        "text": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": "url",
+        "licensing": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "properties": [
+         {
+          "name": "name",
+          "value": "value"
+         }
+        ]
+       },
+       "expression": "expression",
+       "acknowledgement": "acknowledgement",
+       "bom-ref": "bom-ref"
+      }
+     ],
+     "copyright": "copyright",
+     "cpe": "cpe",
+     "purl": "purl",
+     "omniborId": [
+      "omniborId"
+     ],
+     "swhid": [
+      "swhid"
+     ],
+     "swid": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "modified": true,
+     "pedigree": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "externalReferences": [
+      {
+       "url": "url",
+       "type": "type",
+       "comment": "comment",
+       "hashes": [
+        {
+         "alg": "alg",
+         "content": "content"
+        }
+       ]
+      }
+     ],
+     "evidence": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "releaseNotes": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "modelCard": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "data": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "cryptoProperties": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "properties": [
+      {
+       "name": "name",
+       "value": "value"
+      }
+     ],
+     "tags": [
+      "tags"
+     ],
+     "signature": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "components": [
+      {
+       "type": "type",
+       "name": "name",
+       "bom-ref": "bom-ref",
+       "mime-type": "mime-type",
+       "supplier": {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "address": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": [
+         "url"
+        ],
+        "contact": [
+         {
+          "bom-ref": "bom-ref",
+          "name": "name",
+          "email": "email",
+          "phone": "phone"
+         }
+        ]
+       },
+       "manufacturer": {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "address": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": [
+         "url"
+        ],
+        "contact": [
+         {
+          "bom-ref": "bom-ref",
+          "name": "name",
+          "email": "email",
+          "phone": "phone"
+         }
+        ]
+       },
+       "authors": [
+        {
+         "bom-ref": "bom-ref",
+         "name": "name",
+         "email": "email",
+         "phone": "phone"
+        }
+       ],
+       "author": "author",
+       "publisher": "publisher",
+       "group": "group",
+       "version": "version",
+       "description": "description",
+       "scope": "scope",
+       "hashes": [
+        {
+         "alg": "alg",
+         "content": "content"
+        }
+       ],
+       "licenses": [
+        {
+         "license": {
+          "bom-ref": "bom-ref",
+          "id": "id",
+          "name": "name",
+          "acknowledgement": "acknowledgement",
+          "text": {
+           "value": 0.25,
+           "list": [
+            1,
+            {
+             "a": null
+            }
+           ]
+          },
+          "url": "url",
+          "licensing": {
+           "value": 0.25,
+           "list": [
+            1,
+            {
+             "a": null
+            }
+           ]
+          },
+          "properties": [
+           {
+            "name": "name",
+            "value": "value"
+           }
+          ]
+         },
+         "expression": "expression",
+         "acknowledgement": "acknowledgement",
+         "bom-ref": "bom-ref"
+        }
+       ],
+       "copyright": "copyright",
+       "cpe": "cpe",
+       "purl": "purl",
+       "omniborId": [
+        "omniborId"
+       ],
+       "swhid": [
+        "swhid"
+       ],
+       "swid": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "modified": true,
+       "pedigree": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "externalReferences": [
+        {
+         "url": "url",
+         "type": "type",
+         "comment": "comment",
+         "hashes": [
+          {
+           "alg": "alg",
+           "content": "content"
+          }
+         ]
+        }
+       ],
+       "evidence": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "releaseNotes": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "modelCard": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "data": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "cryptoProperties": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "properties": [
+        {
+         "name": "name",
+         "value": "value"
+        }
+       ],
+       "tags": [
+        "tags"
+       ],
+       "signature": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       }
+      },
+      {
+       "name": "leaf",
+       "type": "library",
+       "components": []
+      }
+     ]
+    },
+    "service": {
+     "name": "name",
+     "bom-ref": "bom-ref",
+     "provider": {
+      "bom-ref": "bom-ref",
+      "name": "name",
+      "address": {
+       "value": 0.25,
+       "list": [
+        1,
+        {
+         "a": null
+        }
+       ]
+      },
+      "url": [
+       "url"
+      ],
+      "contact": [
+       {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "email": "email",
+        "phone": "phone"
+       }
+      ]
+     },
+     "group": "group",
+     "version": "version",
+     "description": "description",
+     "endpoints": [
+      "endpoints"
+     ],
+     "authenticated": true,
+     "x-trust-boundary": true,
+     "trustZone": "trustZone",
+     "data": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "licenses": [
+      {
+       "license": {
+        "bom-ref": "bom-ref",
+        "id": "id",
+        "name": "name",
+        "acknowledgement": "acknowledgement",
+        "text": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": "url",
+        "licensing": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "properties": [
+         {
+          "name": "name",
+          "value": "value"
+         }
+        ]
+       },
+       "expression": "expression",
+       "acknowledgement": "acknowledgement",
+       "bom-ref": "bom-ref"
+      }
+     ],
+     "externalReferences": [
+      {
+       "url": "url",
+       "type": "type",
+       "comment": "comment",
+       "hashes": [
+        {
+         "alg": "alg",
+         "content": "content"
+        }
+       ]
+      }
+     ],
+     "releaseNotes": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "properties": [
+      {
+       "name": "name",
+       "value": "value"
+      }
+     ],
+     "tags": [
+      "tags"
+     ],
+     "signature": {
+      "value": 0.25,
+      "list": [
+       1,
+       {
+        "a": null
+       }
+      ]
+     },
+     "services": [
+      {
+       "name": "name",
+       "bom-ref": "bom-ref",
+       "provider": {
+        "bom-ref": "bom-ref",
+        "name": "name",
+        "address": {
+         "value": 0.25,
+         "list": [
+          1,
+          {
+           "a": null
+          }
+         ]
+        },
+        "url": [
+         "url"
+        ],
+        "contact": [
+         {
+          "bom-ref": "bom-ref",
+          "name": "name",
+          "email": "email",
+          "phone": "phone"
+         }
+        ]
+       },
+       "group": "group",
+       "version": "version",
+       "description": "description",
+       "endpoints": [
+        "endpoints"
+       ],
+       "authenticated": true,
+       "x-trust-boundary": true,
+       "trustZone": "trustZone",
+       "data": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "licenses": [
+        {
+         "license": {
+          "bom-ref": "bom-ref",
+          "id": "id",
+          "name": "name",
+          "acknowledgement": "acknowledgement",
+          "text": {
+           "value": 0.25,
+           "list": [
+            1,
+            {
+             "a": null
+            }
+           ]
+          },
+          "url": "url",
+          "licensing": {
+           "value": 0.25,
+           "list": [
+            1,
+            {
+             "a": null
+            }
+           ]
+          },
+          "properties": [
+           {
+            "name": "name",
+            "value": "value"
+           }
+          ]
+         },
+         "expression": "expression",
+         "acknowledgement": "acknowledgement",
+         "bom-ref": "bom-ref"
+        }
+       ],
+       "externalReferences": [
+        {
+         "url": "url",
+         "type": "type",
+         "comment": "comment",
+         "hashes": [
+          {
+           "alg": "alg",
+           "content": "content"
+          }
+         ]
+        }
+       ],
+       "releaseNotes": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       },
+       "properties": [
+        {
+         "name": "name",
+         "value": "value"
+        }
+       ],
+       "tags": [
+        "tags"
+       ],
+       "signature": {
+        "value": 0.25,
+        "list": [
+         1,
+         {
+          "a": null
+         }
+        ]
+       }
+      },
+      {
+       "name": "leaf",
+       "services": []
+      }
+     ]
+    }
+   },
+   "timestamp": "timestamp",
+   "text": "text",
+   "bom-ref": "bom-ref",
+   "signature": {
+    "value": 0.25,
+    "list": [
+     1,
+     {
+      "a": null
+     }
+    ]
+   }
+  }
+ ],
+ "formulation": {
+  "value": 0.25,
+  "list": [
+   1,
+   {
+    "a": null
+   }
+  ]
+ },
+ "declarations": {
+  "value": 0.25,
+  "list": [
+   1,
+   {
+    "a": null
+   }
+  ]
+ },
+ "definitions": {
+  "value": 0.25,
+  "list": [
+   1,
+   {
+    "a": null
+   }
+  ]
+ },
+ "properties": [
+  {
+   "name": "name",
+   "value": "value"
+  }
+ ],
+ "signature": {
+  "value": 0.25,
+  "list": [
+   1,
+   {
+    "a": null
+   }
+  ]
+ }
+}

@@ -20,6 +20,9 @@ open Bomsmith.Mapping in
 open Bomsmith.Spdx2.Json in
 #assert_standard_axioms Doc.read_write
 
+open Bomsmith.Cdx.Json in
+#assert_standard_axioms Doc.read_write
+
 open Bomsmith.Spdx2.TagValue in
 #assert_standard_axioms lexLines_renderLines readLines_writeLines toLines_eq_toLinesFast
   orphans_eq_orphansFast impliedRels_eq_impliedRelsFast tvNorm_eq_tvNormFast tvOk_eq_tvOkFast

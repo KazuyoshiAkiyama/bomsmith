@@ -166,7 +166,8 @@ run python3 scripts/test_loss_list.py
 run python3 scripts/test_restore.py
 run python3 scripts/test_spdx3_reader.py
 run python3 scripts/test_limits.py
+run python3 scripts/test_cdx_json.py
 run python3 scripts/test_large_sbom.py
 run "$oracle" restore-fuzz spec-sources/spdx-context.jsonld 1000 1
 run "$oracle" restore-fuzz spec-sources/spdx-context.jsonld spdx3 1000 1
-echo "tests ok: test_check_to_spdx2.py, test_check_spdx2_schema.py, test_roundtrip_compare.py, test_convert_to_spdx2.py, test_loss_list.py, test_restore.py, test_spdx3_reader.py, test_limits.py, test_large_sbom.py"
+echo "tests ok: test_check_to_spdx2.py, test_check_spdx2_schema.py, test_roundtrip_compare.py, test_convert_to_spdx2.py, test_loss_list.py, test_restore.py, test_spdx3_reader.py, test_limits.py, test_cdx_json.py, test_large_sbom.py"

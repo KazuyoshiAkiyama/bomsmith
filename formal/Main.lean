@@ -178,6 +178,23 @@ def spdx2JsonCmd (paths : List String) : IO UInt32 := do
       IO.println s!"{path}\t{if ok then "OK" else "MISMATCH"}\tpackages={d.packages.length}\tfiles={d.files.length}\trelationships={d.relationships.length}\tignored={ignoredTop.eraseDups}\tpackageIgnored={ignoredPkg.eraseDups}\tfileIgnored={ignoredFile.eraseDups}"
   return if bad == 0 then 0 else 1
 
+open Bomsmith.Json Bomsmith.Cdx.Json in
+/-- `oracle cdx-json FILE…`: read CycloneDX JSON, write it and read it back, as values and through
+text. `sameAsInput` compares the written document with the input as `Lean.Json.parse` reads it.
+`notRead` lists the keys that the model does not hold, except a key whose value is `[]`. -/
+def cdxJsonCmd (paths : List String) : IO UInt32 := do
+  let mut bad := 0
+  for path in paths do
+    match parseSbom (← IO.FS.readFile path) >>= ofJson >>= fun v => (Doc.read v).map (v, ·) with
+    | .error e => IO.println s!"{path}\tERROR\t{e}"; bad := bad + 1
+    | .ok (v, d) =>
+      let viaText := Lean.Json.parse (toJson d.write).compress >>= ofJson >>= Doc.read
+      let ok := [Doc.read d.write, viaText].all (·.toOption.any (· == d))
+      unless ok do bad := bad + 1
+      let notRead := (Bomsmith.Spdx2To3.unreadKeys "" v d.write).map (·.path)
+      IO.println s!"{path}\t{if ok then "OK" else "MISMATCH"}\tversion={d.specVersion}\tcomponents={(d.components.getD []).length}\tsameAsInput={toJson v == toJson d.write}\tnotRead={notRead}"
+  return if bad == 0 then 0 else 1
+
 def linesWithoutMark (text : String) : List String :=
   (text.dropPrefix "\uFEFF").toString.splitOn "\n"
 
@@ -513,6 +530,7 @@ def main (args : List String) : IO UInt32 := do
     | "--write" :: files => jsonLdRoundtripCmd ctx files.reverse true
     | _ => jsonLdRoundtripCmd ctx rest false
   | "spdx2-json" :: paths => spdx2JsonCmd paths
+  | "cdx-json" :: paths => cdxJsonCmd paths
   | "spdx2-tv" :: "json" :: paths => spdx2TvCmd false paths
   | "spdx2-tv" :: "tv" :: paths => spdx2TvCmd true paths
   | ["spdx2-convert", f, t, path] => spdx2ConvertCmd (f == "tv") (t == "tv") path

@@ -34,12 +34,12 @@ structure Report where
   losses : List ReportLoss
   synthesized : List SynthesizedNode
 
-structure UnreadKey where
+structure UnreadKey (ν : Type) where
   path : String
   key : String
-  value : JV
+  value : JV ν
 
-partial def unreadKeys (path : String) (raw written : JV) : List UnreadKey :=
+partial def unreadKeys {ν : Type} (path : String) (raw written : JV ν) : List (UnreadKey ν) :=
   match raw, written with
   | .obj rs, .obj ws => rs.flatMap fun (k, rv) =>
     let p := path ++ "/" ++ Spdx3.JsonLd.pointerEscape k
@@ -58,8 +58,6 @@ def jsonReaderLosses (raw : JV) (d : Doc) : List ReportLoss :=
 def surrogateLosses (text : String) (read : Lean.Json) : List ReportLoss :=
   (loneSurrogateParts text read).map fun (path, v) =>
     { pattern := LossKind.loneSurrogate.pattern, loc := .inputPath path, detail := v.compress }
-
-deriving instance BEq for JV
 
 def repeatedIdentifierLosses (d : Doc) : List ReportLoss :=
   let c := Ctx.ofDoc d
