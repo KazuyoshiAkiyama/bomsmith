@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-26 | To give a blank node of SPDX 3 its label, `convert spdx3` compared all blank nodes in each round. It now compares only the neighbors of the nodes that the round before told apart. A chain of 2,000 nodes below a package needs 0.2 s, not 1.6 s. No output and no report changes. |
 | 2026-12-26 | The conversions from SPDX 3 no longer write a license expression of more than 4 MiB, which bomsmith could not read (J74). They report the licenses as losses, and they remember each expression that they made. License sets of 60 levels that share members need less than 0.1 s. Before, 24 levels needed more than 25 s. |
 | 2026-12-26 | When elements of SPDX 2.3 share one `SPDXID` and have the same annotations, the conversion to SPDX 3 makes the annotations once and repeats their losses. 1,000 packages with one `SPDXID` and 1,000 annotations need 2.1 s, not 6.3 s, without `--loss-list`. No output and no report changes. |
 | 2026-12-26 | Each conversion writes its report one entry at a time (J73 of B43). `convert json` on a generated SBOM of 48 MB needs 2.3 GB, not 2.8 GB. `convert spdx3` on 2,000 annotations that share 2,000 creators needs 1.5 GB, not 5.4 GB. No output and no report changes. |

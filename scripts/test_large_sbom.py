@@ -110,6 +110,17 @@ class LargeSbom(unittest.TestCase):
                       "expandedlicensing_member": [f"https://e.org/l#s{i - 1}"]} for i in range(1, sets + 1)]
             self.assertEqual(self.written_expressions_with_input_given_back([leaf, *chain]), expected, sets)
 
+    def test_a_long_chain_of_blank_nodes(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        info = {"@id": "_:c", "type": "CreationInfo", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z",
+                "createdBy": ["https://e.org/c#a"]}
+        nodes = [{"@id": f"_:n{i}", "type": "Hash", "https://e.org/next": {"@id": f"_:n{i + 1}"}} for i in range(20_000)]
+        source = WORK / "chain.3.json"
+        source.write_text(json.dumps({"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+            info, {"type": "Person", "spdxId": "https://e.org/c#a", "name": "A", "creationInfo": "_:c"},
+            {"type": "SpdxDocument", "spdxId": "https://e.org/c#d", "name": "d", "creationInfo": "_:c"}, *nodes]}))
+        self.bomsmith("convert", "spdx3", CONTEXT, source, WORK / "chain.2.json", WORK / "chain.report")
+
     def test_packages_with_no_file(self):
         WORK.mkdir(parents=True, exist_ok=True)
         source = WORK / "shared.json"
