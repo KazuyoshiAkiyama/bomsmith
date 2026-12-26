@@ -538,8 +538,15 @@ def convertToCdx (ctxPath inPath outPath reportPath : String) : IO UInt32 := do
   match input with
   | .error e => IO.eprintln s!"{inPath}: {e}"; return 2
   | .ok (json, graph) =>
-    let some out := Bomsmith.Spdx3ToCdx.toCdx graph | IO.eprintln s!"{inPath}: a subject is a literal"; return 1
-    IO.FS.writeFile outPath ((Bomsmith.Cdx.Json.toJson (.obj out.fields)).pretty ++ "\n")
+    let render (out : Bomsmith.Spdx3ToCdx.Out) := (Bomsmith.Cdx.Json.toJson (.obj out.fields)).pretty ++ "\n"
+    let convert (usesKept : Bool) : Except String (Bomsmith.Spdx3ToCdx.Out × String) := do
+      let some out := Bomsmith.Spdx3ToCdx.toCdx graph usesKept | throw "a subject is a literal"
+      discard <| (loadCdx (render out)).mapError ("bomsmith does not read the output of this conversion: " ++ ·)
+      return (out, render out)
+    match convert true <|> convert false with
+    | .error e => IO.eprintln s!"{inPath}: {e}"; return 2
+    | .ok (out, output) =>
+    IO.FS.writeFile outPath output
     let unread := Bomsmith.Spdx3.JsonLd.unread ctx json graph.toArray
     let report := Bomsmith.Spdx3ToCdx.reportJson graph out unread (loneSurrogateParts text json)
     IO.FS.writeFile reportPath (report.pretty ++ "\n")

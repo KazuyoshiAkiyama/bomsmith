@@ -49,17 +49,15 @@ def package(**members):
     return {"type": "software_Package", "name": "n", **members}
 
 
+def extension_with(*entries):
+    return [{"type": "extension_CdxPropertiesExtension", "extension_cdxProperty": [
+        {"type": "extension_CdxPropertyEntry", "extension_cdxPropName": "bomsmith:cdx:" + name, "extension_cdxPropValue": value} for name, value in entries]}]
+
+
 def references(value):
     if isinstance(value, dict):
         return [value[k] for k in value if k == "bom-ref"] + [r for x in value.values() for r in references(x)]
     return [r for x in value for r in references(x)] if isinstance(value, list) else []
-
-
-def without_later_stages(document):
-    document = {k: v for k, v in document.items() if k not in ("services", "vulnerabilities", "annotations")}
-    if document["specVersion"] == "1.4":
-        document["specVersion"] = "1.6"
-    return document
 
 
 class Conversion(unittest.TestCase):
@@ -82,7 +80,7 @@ class Conversion(unittest.TestCase):
 class ConvertToCdx(Conversion):
     def test_random_cyclonedx_documents_come_back(self):
         def difference(seed):
-            document = json.loads(json.dumps(without_later_stages(random_document(seed))).replace("e.org\\u001fc", "e.org/c"))
+            document = json.loads(json.dumps({**random_document(seed), "specVersion": "1.6"}).replace("e.org\\u001fc", "e.org/c"))
             back, losses = there_and_back(document)
             if "version" not in document:
                 self.assertEqual(back.pop("version"), 1)
@@ -93,7 +91,7 @@ class ConvertToCdx(Conversion):
                 losses = []
             return seed, [] if (shape(back), losses) == (shape(document), []) else [shape(document), shape(back), losses]
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
-            self.assertEqual([r for r in pool.map(difference, range(RANDOM_DOCUMENTS)) if r[1]][:1], [])
+            self.assertEqual([r for r in pool.map(difference, [*range(RANDOM_DOCUMENTS), 2108]) if r[1]][:1], [])
 
     def test_the_document(self):
         d, losses = self.out(package(), roots=["n0"], sbom={"software_sbomType": ["runtime", *PHASES]})
@@ -450,6 +448,254 @@ class Relationships(Conversion):
             d, losses = self.out(expression("l", text), document={"dataLicense": BASE + "l"})
             self.assertEqual(d["metadata"]["licenses"], [written])
             self.assertEqual(self.unsupported(losses), set())
+
+    def test_a_single_identifier_is_not_always_a_list_entry(self):
+        for text in ("LicenseRef-x", "Apache-2.0+", "DocumentRef-d:LicenseRef-x"):
+            self.assertEqual(self.licenses(("declared", text))[0], [{"expression": text, "acknowledgement": "declared"}])
+        for text in ("NONE", "NOASSERTION"):
+            licenses, losses = self.licenses(("declared", text))
+            self.assertIsNone(licenses)
+            self.assertIn(("simplelicensing_licenseExpression", text), losses)
+
+    def test_the_text_of_a_license_reference(self):
+        custom = {"type": "expandedlicensing_CustomLicense", "spdxId": BASE + "c", "name": "Mine", "simplelicensing_licenseText": "words"}
+        for key, text, written in (("LicenseRef-x", "LicenseRef-x", {"license": {"name": "Mine", "text": {"content": "words"}, "acknowledgement": "declared"}}),
+                                   ("LicenseRef-x", "MIT", {"license": {"id": "MIT", "acknowledgement": "declared"}})):
+            node = expression("e", text, simplelicensing_customIdToUri=[{"type": "DictionaryEntry", "key": key, "value": BASE + "c"}])
+            self.assertEqual(self.licenses(("declared", ("e",)), nodes=[custom, node])[0], [written])
+
+    def test_version_1_7_holds_lists_and_expressions(self):
+        d, losses = self.out(*self.packages("a"), expression("m", "MIT"), expression("o", "MIT OR ISC"), relation("hasDeclaredLicense", "a", ["m"]),
+                             relation("hasConcludedLicense", "a", ["o"]), document={"extension": extension_with(("specVersion", '"1.7"'))})
+        self.assertEqual(d["components"][0]["licenses"], [{"license": {"id": "MIT", "acknowledgement": "declared"}},
+                                                          {"expression": "MIT OR ISC", "acknowledgement": "concluded"}])
+
+    def test_a_dependency_with_a_scope(self):
+        d, losses = self.out(*self.packages("a", "b"), {**relation("dependsOn", "a", ["b"], completeness="complete"),
+                                                        "type": "LifecycleScopedRelationship", "scope": "development"})
+        self.assertEqual(d["dependencies"], [{"ref": "a", "dependsOn": ["b"]}])
+        self.assertNotIn("compositions", d)
+        self.assertEqual({p for _, p, _ in self.unsupported(losses)}, {"type", "scope", "completeness"})
+
+    def test_no_dependency_in_one_scope_is_not_no_dependency(self):
+        none = "https://spdx.org/rdf/3.0.1/terms/Core/NoneElement"
+        d, losses = self.out(package(spdxId=BASE + "a"), {**relation("dependsOn", "a", [none]), "type": "LifecycleScopedRelationship", "scope": "development"})
+        self.assertNotIn("dependencies", d)
+        self.assertIn("relationshipType", {p for _, p, _ in losses})
+
+    def test_a_component_that_takes_the_name_of_another_one(self):
+        d, _ = self.out(package(spdxId=BASE + "a"), package(spdxId=BASE + "b", extension=extension_with(("bom-ref", '"a"'))), relation("dependsOn", "b", ["a"]))
+        self.assertNotIn("dependencies", d)
+
+    def test_no_component_has_a_bom_link_as_its_name(self):
+        iri = BASE + "urn%3Acdx%3A3e671687-395b-41f5-a30f-a58921a69b79%2F1%23x"
+        self.assertEqual(self.out(package(spdxId=iri))[0]["components"][0]["bom-ref"], iri)
+
+    def test_kept_components_do_not_replace_the_contained_ones(self):
+        d, losses = self.out(package(spdxId=BASE + "a", extension=extension_with(("components", '[{"type":"library","name":"old"}]'))),
+                             package(spdxId=BASE + "b"), relation("contains", "a", ["b"]))
+        self.assertEqual([x["bom-ref"] for x in d["components"][0]["components"]], ["b"])
+        self.assertTrue([p for _, p, _ in losses if p.startswith("extension")])
+
+    def test_a_dependency_on_an_element_of_another_kind(self):
+        link = "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x"
+        agent = {"type": "Agent", "spdxId": link, "name": "A"}
+        d, _ = self.out(*self.packages("a"), agent, relation("dependsOn", "a", [link]))
+        self.assertNotIn("dependencies", d)
+        d, _ = self.out(*self.packages("a"), relation("dependsOn", "a", [link]))
+        self.assertEqual(d["dependencies"], [{"ref": "a", "dependsOn": [link]}])
+
+    def test_references_use_the_name_that_is_written(self):
+        d, losses = self.out(package(spdxId=BASE + "r", extension=extension_with(("bom-ref", '"SPDXRef-r"'))), package(spdxId=BASE + "a"),
+                             relation("contains", "r", ["a"]), relation("dependsOn", "a", ["r"]), roots=["r"])
+        self.assertEqual(d["metadata"]["component"]["bom-ref"], "SPDXRef-r")
+        self.assertEqual(d["components"][0]["properties"], [{"name": "bomsmith:cdx-contained-by", "value": "SPDXRef-r"}])
+        self.assertEqual(d["dependencies"], [{"ref": "a", "dependsOn": ["SPDXRef-r"]}])
+
+    def test_the_root_has_a_name_when_something_refers_to_it(self):
+        root = "bomsmith-0123456789abcdef"
+        d, _ = self.out(package(spdxId=BASE + root), package(spdxId=BASE + "a"), relation("contains", root, ["a"]), roots=[root])
+        self.assertEqual(d["components"][0]["properties"], [{"name": "bomsmith:cdx-contained-by", "value": d["metadata"]["component"]["bom-ref"]}])
+
+
+SECURITY = TERMS + "Security/"
+
+
+class Findings(Conversion):
+    def vex(self, kind, relationship, to, **members):
+        return {**relation(relationship, "v", to), "type": f"security_Vex{kind}VulnAssessmentRelationship", **members}
+
+    def test_a_vulnerability(self):
+        cve = {"type": "ExternalIdentifier", "externalIdentifierType": "cve", "identifier": "CVE-2024-12345", "identifierLocator": ["https://e.org/v"]}
+        other = {"type": "ExternalIdentifier", "externalIdentifierType": "securityOther", "identifier": "A-1"}
+        about = {"type": "security_Vulnerability", "spdxId": BASE + "v", "description": "d", "security_publishedTime": "2024-01-01T00:00:00Z",
+                 "security_modifiedTime": "2024-01-02T00:00:00Z"}
+        written = {"bom-ref": "v", "description": "d", "published": "2024-01-01T00:00:00Z", "updated": "2024-01-02T00:00:00Z"}
+        for fields, expected in (
+                ({"name": "CVE-2024-12345", "externalIdentifier": [cve]}, {"id": "CVE-2024-12345", "source": {"url": "https://e.org/v"}}),
+                ({"externalIdentifier": [other, cve]}, {"id": "CVE-2024-12345", "source": {"url": "https://e.org/v"}}),
+                ({"externalIdentifier": [other]}, {"id": "A-1"}), ({"name": "N", "externalIdentifier": [cve]}, {"id": "N"}), ({}, {})):
+            d, losses = self.out({**about, **fields})
+            self.assertEqual(d["vulnerabilities"], [{**written, **expected}])
+            self.assertEqual({d for _, p, d in losses if p in ("name", "description", "security_publishedTime", "security_modifiedTime")}, set())
+
+    def test_the_vex_statements(self):
+        v = {"type": "security_Vulnerability", "spdxId": BASE + "v", "name": "CVE-2024-12345"}
+        for relationship, analysis in (
+                (self.vex("Affected", "affects", ["a"], security_actionStatement="act"), {"state": "exploitable", "detail": "act"}),
+                (self.vex("NotAffected", "doesNotAffect", ["a"], security_impactStatement="none", security_justificationType="vulnerableCodeNotPresent"),
+                 {"state": "not_affected", "justification": "code_not_present", "detail": "none"}),
+                (self.vex("Fixed", "fixedIn", ["a"]), {"state": "resolved"}),
+                (self.vex("UnderInvestigation", "underInvestigationFor", ["a"]), {"state": "in_triage"})):
+            d, losses = self.out(package(spdxId=BASE + "a"), v, relationship)
+            self.assertEqual(d["vulnerabilities"], [{"bom-ref": "v", "id": "CVE-2024-12345", "analysis": analysis, "affects": [{"ref": "a"}]}])
+            self.assertEqual({p for _, p, _ in losses if p != NODE_IRI}, set())
+        d, losses = self.out(package(spdxId=BASE + "a"), v, relation("hasAssociatedVulnerability", "a", ["v"]))
+        self.assertEqual(d["vulnerabilities"], [{"bom-ref": "v", "id": "CVE-2024-12345", "affects": [{"ref": "a"}]}])
+        self.assertEqual({p for _, p, _ in losses if p != NODE_IRI}, set())
+
+    def test_a_justification_with_no_row_is_a_loss(self):
+        d, losses = self.out(package(spdxId=BASE + "a"), {"type": "security_Vulnerability", "spdxId": BASE + "v", "name": "x"},
+                             self.vex("NotAffected", "doesNotAffect", ["a"], security_impactStatement="s", security_justificationType="componentNotPresent"))
+        self.assertEqual(d["vulnerabilities"][0]["analysis"], {"state": "not_affected", "detail": "s"})
+        self.assertEqual({(p, d) for _, p, d in losses if p != NODE_IRI}, {("security_justificationType", SECURITY + "VexJustificationType/componentNotPresent")})
+
+    def test_a_justification_of_another_statement_is_a_loss(self):
+        d, losses = self.out(package(spdxId=BASE + "a"), {"type": "security_Vulnerability", "spdxId": BASE + "v", "name": "x"},
+                             self.vex("Fixed", "fixedIn", ["a"], security_justificationType="vulnerableCodeNotPresent"))
+        self.assertEqual(d["vulnerabilities"][0]["analysis"], {"state": "resolved"})
+        self.assertIn("security_justificationType", {p for _, p, _ in losses})
+
+    def test_a_bom_link_in_another_spelling_is_one_target(self):
+        link = "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#a%20b"
+        affects = [{"ref": link.replace("%20", " ")}]
+        v = {"type": "security_Vulnerability", "spdxId": BASE + "v", "extension": extension_with(
+            ("vulnerability", json.dumps({"bom-ref": "v", "id": "x", "analysis": {"state": "resolved"}, "affects": affects})))}
+        self.assertEqual(self.out(v, self.vex("Fixed", "fixedIn", [link]))[0]["vulnerabilities"][0]["affects"], affects)
+
+    def test_each_statement_is_one_entry(self):
+        d, _ = self.out(*(package(spdxId=BASE + n) for n in "abc"), {"type": "security_Vulnerability", "spdxId": BASE + "v", "name": "x"},
+                        self.vex("Fixed", "fixedIn", ["b", "a"]), self.vex("UnderInvestigation", "underInvestigationFor", ["c"]))
+        self.assertEqual({(x["analysis"]["state"], *(a["ref"] for a in x["affects"])) for x in d["vulnerabilities"]}, {("resolved", "a", "b"), ("in_triage", "c")})
+        self.assertEqual([x.get("bom-ref") for x in d["vulnerabilities"]], ["v", None])
+
+    def test_a_target_that_was_added_after_the_conversion(self):
+        source = bom(components=[{"type": "library", "name": n, "bom-ref": n} for n in "ab"],
+                     vulnerabilities=[{"bom-ref": "v", "id": "x", "ratings": [{"score": 1.5}], "analysis": {"state": "resolved"}, "affects": [{"ref": "a"}]}])
+        graph3 = json.loads(convert("cdx", json.dumps(source))[1])
+        base = next(n["spdxId"] for n in graph3["@graph"] if n["type"] == "SpdxDocument").removesuffix("SPDXRef-DOCUMENT")
+        fixed = next(n for n in graph3["@graph"] if "VexFixed" in n["type"])
+        fixed["to"].append(base + "b")
+        d = json.loads(convert("spdx3-to-cdx", json.dumps(graph3))[1])
+        self.assertEqual(d["vulnerabilities"], [{**source["vulnerabilities"][0], "affects": [{"ref": "a"}, {"ref": "b"}]}])
+
+    def test_the_statements_about_a_vulnerability_decide_its_affects(self):
+        def convert_kept(affects, *relationships, analysis="exploitable"):
+            v = {"type": "security_Vulnerability", "spdxId": BASE + "v", "extension": extension_with(
+                ("vulnerability", json.dumps({"bom-ref": "v", "id": "x", "analysis": {"state": analysis}, "affects": affects})))}
+            d, losses = self.out(package(spdxId=BASE + "a"), package(spdxId=BASE + "b"), v, *relationships)
+            return d["vulnerabilities"][0].get("affects"), losses
+        a, b, gone = ({"ref": n, "versions": [{"version": "1", "status": "affected"}]} for n in ("a", "b", "gone"))
+        silent = {"ref": "a", "versions": [{"version": "1", "status": "unaffected"}]}
+        about_b = self.vex("Affected", "affects", ["b"])
+        for affects, relationships, expected in (([a, b], [about_b], [b]), ([a], [about_b], [{"ref": "b"}]), ([gone, b], [about_b], [gone, b]), ([silent, b], [about_b], [silent, b]),
+                                                 ([a, b], [about_b, self.vex("Fixed", "fixedIn", ["a"])], [a, b]), ([b], [about_b, self.vex("Fixed", "fixedIn", ["a"])], [b])):
+            written, losses = convert_kept(affects, *relationships)
+            self.assertEqual(written, expected)
+            if [x for x in affects if x not in expected]:
+                self.assertTrue([p for _, p, _ in losses if p.startswith("extension")])
+
+    def test_a_statement_about_no_written_element_is_a_loss(self):
+        d, losses = self.out({"type": "security_Vulnerability", "spdxId": BASE + "v", "name": "x"}, self.vex("NotAffected", "doesNotAffect", ["https://o.org/x"], security_impactStatement="s"))
+        self.assertEqual(d["vulnerabilities"], [{"bom-ref": "v", "id": "x"}])
+        self.assertIn("security_impactStatement", {p for _, p, _ in losses})
+
+    def test_the_description_is_in_the_first_entry(self):
+        d, _ = self.out(package(spdxId=BASE + "a"), package(spdxId=BASE + "b"), {"type": "security_Vulnerability", "spdxId": BASE + "v", "name": "x", "description": "d"},
+                        self.vex("Fixed", "fixedIn", ["b"]), self.vex("Affected", "affects", ["a"]))
+        self.assertEqual([(x["id"], x.get("description")) for x in d["vulnerabilities"]], [("x", "d"), ("x", None)])
+
+    def test_a_vulnerability_has_a_name_of_its_own(self):
+        d, _ = self.out(package(spdxId=BASE + "a%20b"), {"type": "security_Vulnerability", "spdxId": BASE + "a b", "name": "x"})
+        self.assertEqual((d["components"][0]["bom-ref"], d["vulnerabilities"][0]["bom-ref"]), ("a b", BASE + "a b"))
+
+    def test_a_service_that_no_service_holds(self):
+        orphan = package(spdxId=BASE + "s", extension=extension_with(("nestedService", "true")))
+        d, _ = self.out(package(spdxId=BASE + "a"), orphan, relation("dependsOn", "a", ["s"], completeness="complete"))
+        self.assertNotIn("dependencies", d)
+
+    def test_many_annotations(self):
+        note = lambda k: {"type": "Annotation", "annotationType": "other", "subject": BASE + "a", "statement": f"s{k}"}
+        d, _ = self.out(package(spdxId=BASE + "a"), *map(note, range(8000)))
+        self.assertEqual(len(d["annotations"]), 8000)
+
+    def test_annotations(self):
+        def info(name, kind):
+            return [{"type": kind, "spdxId": BASE + name, "name": name}, {"type": "CreationInfo", "@id": "_:" + name, "specVersion": "3.0.1",
+                                                                         "created": "2024-02-01T00:00:00Z", "createdBy": [BASE + name]}]
+        def note(subject, by, kind="other"):
+            return {"type": "Annotation", "annotationType": kind, "subject": BASE + subject, "statement": "text", "creationInfo": "_:" + by}
+        for kind, annotator in (("Organization", {"organization": {"name": "O"}}), ("Person", {"individual": {"name": "O"}}),
+                                ("SoftwareAgent", {"component": {"type": "application", "name": "O"}})):
+            nodes = [n if n["type"] != "CreationInfo" else {**n, "spdxId": None, "creationInfo": None} for n in info("O", kind)]
+            nodes = [{k: v for k, v in n.items() if v is not None} for n in nodes]
+            text = graph(package(spdxId=BASE + "a"), package(spdxId=BASE + "b"), note("a", "O"), note("b", "O"), nodes[0])
+            text["@graph"].append(nodes[1])
+            code, out, losses = convert("spdx3-to-cdx", json.dumps(text))
+            self.assertEqual(code, 0, out)
+            self.assertEqual(json.loads(out)["annotations"], [{"subjects": ["a", "b"], "annotator": annotator, "timestamp": "2024-02-01T00:00:00Z", "text": "text"}])
+            self.assertEqual({x.get("property") for x in losses} - {None}, set())
+
+    def test_the_type_of_an_annotation_is_a_loss(self):
+        _, losses = self.out(package(spdxId=BASE + "a"), {"type": "Annotation", "annotationType": "review", "subject": BASE + "a", "statement": "s"})
+        self.assertIn(("Core/AnnotationType/review"), {(d or "").removeprefix(TERMS) for _, p, d in losses if p == "annotationType"})
+
+
+class Merged(Conversion):
+    """No element of the input stands for another one without a loss."""
+
+    def test_an_element_that_has_the_name_of_another_one(self):
+        second = {"type": "software_Sbom", "spdxId": BASE + "SPDXRef-Sbom", "software_sbomType": ["build"], "element": [BASE + "n0"]}
+        text = graph(package(), second)
+        main = next(n for n in text["@graph"] if n["type"] == "software_Sbom")
+        main.update(spdxId=BASE + "main", software_sbomType=["build"])
+        next(n for n in text["@graph"] if n["type"] == "SpdxDocument")["rootElement"] = [BASE + "main"]
+        losses = convert("spdx3-to-cdx", json.dumps(text))[2]
+        rows = [x for x in losses if x["subject"] == BASE + "SPDXRef-Sbom"]
+        self.assertTrue({"type", "element", "software_sbomType"} <= {x.get("property") for x in rows}, losses)
+
+    def test_two_agents_that_become_one(self):
+        ids = [f"{BASE}bomsmith-{c * 16}" for c in "12"]
+        people = [{"type": "Person", "spdxId": i, "name": "A"} for i in ids]
+        _, losses = self.out(*people, *(package(spdxId=BASE + n, originatedBy=[i]) for n, i in zip("ab", ids)))
+        self.assertEqual({s for s, p, _ in losses if p == NODE_IRI} - {"p"}, {i.removeprefix(BASE) for i in ids})
+
+    def test_kept_values_that_no_document_holds(self):
+        service = package(spdxId=BASE + "s", extension=extension_with(("service", '{"bom-ref":"s","name":"s"}')))
+        self.assertEqual(self.out(service, document={"extension": extension_with(("bomFormat", '"X"'))})[0]["services"], [{"bom-ref": "s", "name": "s"}])
+        for key, value in (("bomFormat", '"X"'), ("metadata.component", '{"type":"library","name":"x","service":1}')):
+            d, losses = self.out(package(), document={"extension": extension_with((key, value))})
+            self.assertEqual((d["bomFormat"], d["components"][0]["name"]), ("CycloneDX", "n"))
+            self.assertIn("extension_cdxProperty", {p for _, p, _ in losses} | {"extension_cdxProperty" for _, p, d in losses if p == "extension" and key in d})
+        for value in ("[" * 3000 + "]" * 3000, "1e99999"):
+            d, losses = self.out(package(extension=extension_with(("foo", value))))
+            self.assertNotIn("foo", d["components"][0])
+            self.assertTrue([p for _, p, _ in losses if p.startswith("extension")])
+
+    def test_the_owner_of_a_row(self):
+        def ring(n):
+            return [{"type": "Annotation", "@id": f"_:r{i}", "annotationType": "other", "subject": f"_:r{(i + 1) % n}", "statement": f"s{i}"} for i in range(n)]
+        for n in (2, 3, 5):
+            text = graph(package())
+            text["@graph"] += ring(n)
+            rows = [x for x in convert("spdx3-to-cdx", json.dumps(text))[2] if x.get("property") == "statement"]
+            self.assertEqual(len(rows), n)
+            self.assertEqual({(x["subject"], x["detail"]) for x in rows}, {(x["subject"], f"s{x['subject'].removeprefix('_:r')}") for x in rows})
+
+    def test_input_that_the_reader_leaves_out(self):
+        text = json.dumps({**graph(package(name="\ud800")), "odd": 1})
+        self.assertEqual({x["pattern"] for x in convert("spdx3-to-cdx", text)[2]} & {"spdx3-to-cdx/unread-input", "spdx3-to-cdx/lone-surrogate"},
+                         {"spdx3-to-cdx/unread-input", "spdx3-to-cdx/lone-surrogate"})
 
 
 if __name__ == "__main__":

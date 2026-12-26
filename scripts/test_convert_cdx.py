@@ -776,6 +776,13 @@ class ConvertCdx(unittest.TestCase):
             root, a = ([n for n in o.of_type("software_Package") if n["name"] == name][0] for name in "ra")
             self.assertEqual([n["name"] for n in o.targets(root, "contains")], ["a"] if contained else [])
             self.assertEqual("properties" in o.kept(a), not contained)
+        o = self.convert(bom(metadata={"component": {"type": "application", "name": "r", "bom-ref": "r"}},
+                             components=[{"type": "library", "name": "a", "components": [{"type": "library", "name": "b", "properties": mark("r")}]}]))
+        root, a, b = ([n for n in o.of_type("software_Package") if n["name"] == name][0] for name in "rab")
+        self.assertEqual((o.targets(root, "contains"), o.targets(a, "contains")), ([], [b]))
+        o = self.convert(bom(metadata={"component": {"type": "application", "name": "r"}},
+                             components=[{"type": "library", "name": "a", "properties": [{"name": "bomsmith:cdx-contained-by"}]}]))
+        self.assertEqual(o.targets(o.nodes[o.sbom["rootElement"][0]], "contains"), [])
 
     def test_a_license_name_does_not_meet_the_name_of_another_license(self):
         o = self.convert(bom(components=[{"type": "file", "name": "f", "licenses": [{"license": {"name": "Own", "text": {"content": "T"}}}]}]))

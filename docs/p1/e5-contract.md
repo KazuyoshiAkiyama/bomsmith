@@ -35,7 +35,7 @@ The design that was not chosen is the one of `formal/Bomsmith/Spdx3To2`, where e
 | 3 | `vulnerabilities` | Done |
 | 4a | SPDX 3 to CycloneDX, with its losses: the document, `metadata`, and the components | Done |
 | 4b | The same direction: the relationships and the licenses | Done |
-| 4c | The same direction: the services, the vulnerabilities, and the annotations | Not started |
+| 4c | The same direction: the services, the vulnerabilities, and the annotations | Done |
 | 5 | The loss list, the restoration, and the comparison with the route through SPDX 2.3 | Not started |
 
 A stage changes the output for the keys that it adds.
@@ -99,7 +99,7 @@ These points have no proof.
 | K3 | The rules that fill in a value, name an element, or choose between forms | Each test compares the output with values written by hand. |
 | K4 | No value is lost | A program in Python rebuilds the CycloneDX document from the output alone. For 300 random documents, the result equals the input, except for the order of a list that the mapping does not keep, and for equal items in such a list. Two equal components stay two. |
 | K5 | Input that is refused | The exit code is 2, and nothing is written. |
-| K6 | CycloneDX to SPDX 3 to CycloneDX | 300 random documents, without the parts of the later stages, come back with no loss. A document in which two objects have one `bom-ref` comes back too, but the losses can name the IRIs that the two exchange. |
+| K6 | CycloneDX to SPDX 3 to CycloneDX | 300 random documents come back with no loss. A document in which two objects have one `bom-ref` comes back too, but the losses can name the IRIs that the two exchange. |
 | K7 | The rules and the losses of the conversion to CycloneDX | Each test compares the output and the losses with values written by hand. |
 
 On 2026-12-26, two checks also ran outside the repository. The 66 official samples of `docs/p1/stage1.md` section 7 all came back by K4. `xtask validate-spdx3` found 0 violations in the outputs of these samples and of 300 random documents.
@@ -139,11 +139,11 @@ These choices are about the conversion to CycloneDX.
 - The version of a tool starts with a digit, or with `v` and a digit.
 - A supplier or a manufacturer that is not an `Organization`, and every one after the first, is a loss.
 - When `software_homePage` or `software_downloadLocation` is not among the `externalRef` values, the conversion writes it as a `website` or `distribution` reference. It writes that reference first.
-- An extension value that is not JSON, or that would make the component or the document unreadable, has no effect. It is a loss.
+- An extension value that is not JSON, or that would make the component or the document unreadable, has no effect. It is a loss. A value for `component`, `components`, `services`, or `vulnerabilities` has no effect either when the conversion wrote that key.
 - An empty list in the extension does not remove a value of the graph.
 - An IRI of the form `<namespace>bomsmith-<16 hexadecimal digits>` is a name that bomsmith made. When it changes to another name of that form, there is no loss.
 - `rfc-9116` with a URL that does not end in `/security.txt` becomes `securityPolicy`, and the mapping writes that as `other`. The conversion from CycloneDX therefore keeps the original references as JSON.
-- The report writes a blank node with one holder as its properties, inside its holder, down to 64 levels. A blank node with several holders is written as its label, and its lost properties are rows of their own. Written inside each holder, its content could grow with a power of the depth. The creation information that an element shares with the document has a short text in its place.
+- The report writes a blank node with one holder as its properties, inside its holder, down to 64 levels. A blank node with several holders is written as its label, and its lost properties are rows of their own. The same holds for a blank node in a ring. Written inside each holder, its content could grow with a power of the depth. The creation information that an element shares with the document has a short text in its place.
 - Without a UUID in `serialNumber`, the conversion from CycloneDX makes the namespace from the name of the file. A changed file name is no loss.
 - A value that breaks a pattern of the CycloneDX schema, such as a hash that is too short, is written as it is.
 - The comparison is one of text. An extension value with other white space than bomsmith writes is a declared loss, although the output holds the value.
@@ -157,3 +157,18 @@ These choices are about the conversion to CycloneDX.
 - A single identifier that does not start with `LicenseRef-` is written as `license.id`. The code does not check that the SPDX License List has it.
 - `NoAssertionLicense` and `NoneLicense` are not written, and both are losses.
 - An SPDX 3 document has an IRI for each relationship and each license, and CycloneDX has no place for it. The loss `spdx3-to-cdx/node-iri` names it, except when bomsmith made both the old name and the new one.
+- A relationship with a scope, a start, or an end says nothing about all dependencies of the element, so its group gets no entry of `compositions`.
+- An identifier that ends in `+` is written as an `expression`, because the CycloneDX schema does not list `Apache-2.0+` as an id. `NONE` and `NOASSERTION` in an expression are not written.
+- The text of a `LicenseRef-` comes from `customIdToUri` only when the key is the whole expression.
+- The licenses of a list have one `hasDeclaredLicense` or `hasConcludedLicense` in the reverse conversion, joined with `AND`. The report therefore names the relationship to each single license as a loss, although the output has the identifier.
+- A service and a vulnerability that came from CycloneDX are written from the JSON that the extension keeps. The relationships decide `affects`. A target that the JSON does not name is added when its statement has the `state` of the JSON. An entry of the JSON that names an element of the output is left out when no statement names that element. An entry that names no element of the output stays as it is, so the old name of a renamed element stays too.
+- A vulnerability with no such JSON gives one entry for each different statement about it. Only the first entry has the `bom-ref` and the description, and the relationships of the others are losses, because the reverse conversion makes another element of each entry.
+- The class of a VEX relationship decides the `state`. `detail` is the first of `security_impactStatement`, `security_actionStatement`, and `security_statusNotes`.
+- The annotations with the same annotator, time, and text become one entry with several `subjects`. An annotation about the document or about an element that has no `bom-ref` is a loss.
+- The IRI of a service inside another service holds a hash of the JSON of the top-level service and of its place in it. SPDX 3 does not keep the order of the services, so a number would name another one after the conversion.
+- An extension value past a limit of section 13 of `docs/conversion-rules.md` has no effect. When `oracle` does not read the finished CycloneDX document, it converts the input again without every extension value of bomsmith, and each of them is a loss.
+- When two elements of the input become one element of the output, each name that changes is a `spdx3-to-cdx/node-iri` loss. The exception is a relationship.
+- A VEX statement whose targets are all outside the document is a loss. Without `affects`, the entry would speak about the whole document.
+- A dependency on `NoneElement` with a scope, a start, or an end is a loss, because `dependsOn: []` says that there is no dependency in any scope.
+- The generated names of `Tool` and vulnerability elements are not in the output, so two such elements with equal content give two equal members of a list.
+- The output does not name the agent `bomsmith-<version>` as the creator of a document, because the reverse conversion adds that agent.

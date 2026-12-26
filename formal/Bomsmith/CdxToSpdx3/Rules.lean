@@ -112,7 +112,7 @@ def licenseText (l : LicenseChoice) : Option LicenseText :=
   match l.expression, l.license with
   | some e, none => some { expression := e, holdsValue := !e.isEmpty && !isOneId e && l.bomRef.isNone }
   | none, some { bomRef := none, id := some i, name := none, text := none, url := none, licensing := none,
-                 properties := none, .. } => some { expression := i, holdsValue := isOneId i }
+                 properties := none, .. } => some { expression := i, holdsValue := isOneId i && !i.contains '+' }
   | none, some { id := some i, .. } => some { expression := i, holdsValue := false }
   | none, some { name := some n, text, bomRef, url, licensing, properties, .. } =>
     let content := strOf (objOf text) "content"
@@ -238,14 +238,13 @@ def syftCpes (fields : O) : List String :=
 
 def containedBy : String := "bomsmith:cdx-contained-by"
 
-/-- The IRI of the component that the mark names. -/
-def Ctx.container? (c : Ctx) (x : Component) (p : Cdx.Json.Property) : Option String := do
+def Ctx.containerIri? (c : Ctx) (x : Component) (p : Cdx.Json.Property) : Option String := do
   guard (x.isTopLevel && p.name == containedBy && p.value.isSome &&
     p.value == strOf (objOf (c.metadata.get? "component")) "bom-ref")
   c.iriOfPointer.get? "/metadata/component"
 
-def propertyTriples (c : Ctx) (iri : String) (container? : Option String) (p : Cdx.Json.Property) : List Triple :=
-  match container? with
+def propertyTriples (c : Ctx) (iri : String) (containerIri? : Option String) (p : Cdx.Json.Property) : List Triple :=
+  match containerIri? with
   | some root => relationship c root V.RelationshipType.contains [iri]
   | none =>
     entry iri p.name p.value ++
@@ -254,13 +253,13 @@ def propertyTriples (c : Ctx) (iri : String) (container? : Option String) (p : C
     | _, _ => []
 
 def propertiesRule (c : Ctx) (iri : String) (v : V)
-    (container? : Cdx.Json.Property → Option String := fun _ => none) : Written :=
+    (containerIri? : Cdx.Json.Property → Option String := fun _ => none) : Written :=
   match readAs (asList Property.read) v with
   | none => notMapped
   | some ps =>
     if ps.isEmpty || !onlyKeys ["name", "value"] v ||
-        ps.any (fun p => "bomsmith:".isPrefixOf p.name && (container? p).isNone) then notMapped
-    else { triples := ps.flatMap fun p => propertyTriples c iri (container? p) p }
+        ps.any (fun p => "bomsmith:".isPrefixOf p.name && (containerIri? p).isNone) then notMapped
+    else { triples := ps.flatMap fun p => propertyTriples c iri (containerIri? p) p }
 
 def strRule (v : V) (f : String → Written) : Written :=
   match v with
@@ -343,7 +342,7 @@ def componentRule (c : Ctx) (x : Component) (key : String) (v : V) : Written :=
   | "omniborId" => contentIdentifiersRule x.iri .gitoid v
   | "swhid" => contentIdentifiersRule x.iri .swhid v
   | "externalReferences" => externalReferencesRule x.iri (!x.isFile) v
-  | "properties" => propertiesRule c x.iri v (c.container? x)
+  | "properties" => propertiesRule c x.iri v (c.containerIri? x)
   | "components" =>
     if x.children.isEmpty then notMapped
     else { triples := relationship c x.iri V.RelationshipType.contains x.children ++

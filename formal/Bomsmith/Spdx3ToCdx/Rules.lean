@@ -18,8 +18,11 @@ def setField (fields : O) (key : String) (v : V) : O :=
   if fields.any (·.1 == key) then fields.map fun (k, w) => (k, if k == key then v else w)
   else fields ++ [(key, v)]
 
+def keysWhosePlaceGivesAnIri : List String := ["component", "components", "services", "vulnerabilities"]
+
 def withKept (reads : O → Bool) (fields kept : O) : O :=
   kept.foldl (init := fields) fun acc (k, v) =>
+    if keysWhosePlaceGivesAnIri.contains k && (fields.get? k).isSome then acc else
     match v with
     | .null => let next := acc.filter (·.1 != k)
                if reads next then next else acc
@@ -116,8 +119,7 @@ def property (name : String) (value : Option String) : V := .obj (("name", .str 
 def ownProperties (i : Input) (n : Node) : List (String × Option String) :=
   (entries i n).filter fun (k, _) => !"bomsmith:".isPrefixOf k
 
-/-- In the order of the input, because a scanner reads the first one only. -/
-def cpes (i : Input) (n : Node) : List String :=
+def cpesInInputOrder (i : Input) (n : Node) : List String :=
   ((n.values P.externalIdentifier).filterMap i.node?).filterMap fun x => do
     let s ← x.lit? P.identifier
     let t ← cpeType? s
@@ -126,7 +128,7 @@ def cpes (i : Input) (n : Node) : List String :=
 
 def cpeFields (i : Input) (n : Node) : Option String × List (String × Option String) :=
   let own := ownProperties i n
-  let unmarked := (cpes i n).filter fun s => !own.contains (syftCpe, some s)
+  let unmarked := (cpesInInputOrder i n).filter fun s => !own.contains (syftCpe, some s)
   (unmarked.head?, own ++ (unmarked.drop 1).filterMap fun s =>
     if cpeType? s == some .cpe23 then some (syftCpe, some s) else none)
 
@@ -146,8 +148,8 @@ def nameWithoutGroup (n : Node) (kept : O) (name : String) : String :=
     if purlUsesGroup purl && !g.isEmpty && (g ++ "/").isPrefixOf name then (name.drop (g.length + 1)).toString else name
   | _, _ => name
 
-def customLicenses (i : Input) (n : Node) : List Node :=
-  (i.nodesAt n P.customIdToUri).filterMap fun e =>
+def customLicense? (i : Input) (n : Node) (id : String) : Option Node :=
+  ((i.nodesAt n P.customIdToUri).find? (·.lit? P.key == some id)).bind fun e =>
     (e.lit? P.value).bind fun iri => (i.node? (.iri iri)).filter (isA · [C.customLicense])
 
 structure WrittenLicense where
@@ -158,12 +160,13 @@ def Ctx.licenseOf? (c : Ctx) (t : Term) : Option WrittenLicense := do
   let n ← c.input.node? t
   if isA n [C.customLicense] then return { expression := customId n, custom? := some n }
   let (expression, _) ← Spdx3To2.licenseExpressionOf c.licenseEnv 64 [] true t
-  match customLicenses c.input n with
-  | [x] => if CdxToSpdx3.isOneId expression then return { expression := customId x, custom? := some x } else return { expression }
-  | _ => return { expression }
+  guard (!["NOASSERTION", "NONE"].contains expression)
+  match customLicense? c.input n expression with
+  | some x => return { expression := customId x, custom? := some x }
+  | none => return { expression }
 
 def WrittenLicense.isListEntry (l : WrittenLicense) : Bool :=
-  l.custom?.isSome || (CdxToSpdx3.isOneId l.expression && !"LicenseRef-".isPrefixOf l.expression)
+  l.custom?.isSome || (CdxToSpdx3.isOneId l.expression && !l.expression.contains '+' && !"LicenseRef-".isPrefixOf l.expression)
 
 def WrittenLicense.toCdx (l : WrittenLicense) (acknowledgement : Option String) : V :=
   let ack := strField "acknowledgement" acknowledgement
@@ -214,7 +217,7 @@ def componentFields (c : Ctx) (p : Placed) (children : List V) : O :=
     arrField "externalReferences" (externalReferences i n) ++
     arrField "components" children ++
     arrField "properties" ((properties ++ (if c.topLevelInRoot.contains n.subject then
-      (c.root?.bind (·.bomRef)).toList.map fun r => (CdxToSpdx3.containedBy, some r) else [])).map fun (k, v) => property k v)
+      (c.root?.bind (c.ref? ·.node.subject)).toList.map fun r => (CdxToSpdx3.containedBy, some r) else [])).map fun (k, v) => property k v)
 
 def componentTree (c : Ctx) : Nat → Placed → O
   | 0, p => componentFields c p []
@@ -231,13 +234,16 @@ def dependencyGroup? (c : Ctx) (frm : Term) (rels : List Rel) : Option Dependenc
   let ref ← c.ref? frm
   let ends := (rels.flatMap (·.to)).filter (· != .iri I.noneElement)
   let written := ends.filterMap c.ref?
-  guard (!written.isEmpty || ends.isEmpty)
-  let stated := (rels.map fun r => r.node.values P.completeness).eraseDups
+  let isUnconditional (r : Rel) : Bool := isA r.node [C.relationship] &&
+    [core "startTime", core "endTime"].all fun p => (r.node.values p).isEmpty
+  let allUnconditional := rels.all isUnconditional
+  guard (!written.isEmpty || (ends.isEmpty && allUnconditional))
+  let stated := if allUnconditional then (rels.map fun r => r.node.values P.completeness).eraseDups else []
   let sharedCompleteness? := match stated with
     | [[t]] => if written.length == ends.length && !ends.isEmpty then
         V.RelationshipCompleteness.all.find? fun a => t == .iri a.iri else none
     | _ => none
-  return { ref, dependsOn := (Spdx3To2.sortedStrings written).eraseDups, sharedCompleteness? }
+  return { ref, dependsOn := (Spdx3To2.sortedStrings written).eraseReps, sharedCompleteness? }
 
 def dependencyGroups (c : Ctx) : List (Term × DependencyGroup) :=
   sortOn (·.2.ref) <| c.relsFrom.toList.filterMap fun (t, rels) =>
@@ -280,6 +286,109 @@ def serialNumber (c : Ctx) : String :=
   if isUuidUrn uuid && c.input.nsBase.endsWith "#" then uuid
   else hashedUuid (((c.input.doc? <|> c.input.sbom?).map (·.subject.key)).getD c.input.nsBase)
 
+structure Statement where
+  status? : Option VexStatus := none
+  justification? : Option String := none
+  detail? : Option String := none
+
+def Statement.key (s : Statement) : List String :=
+  [(s.status?.map (·.toClass.iri)).getD "", s.justification?.getD "", if s.detail?.isSome then "1" else "0", s.detail?.getD ""]
+
+def vexStatusOf? (r : Rel) : Option VexStatus := vexStatuses.find? fun s => isA r.node [s.toClass.iri]
+
+def statementOf (r : Rel) (status : VexStatus) : Statement :=
+  let justification? := V.security_VexJustificationType.all.find? fun a =>
+    r.node.values (CdxToSpdx3.security "justificationType") == [.iri a.iri]
+  { status? := some status,
+    justification? := if status == .notAffected then (justification?.bind Justification.ofSpdx3).map ctorName else none,
+    detail? := ["impactStatement", "actionStatement", "statusNotes"].findSome? fun p => r.node.lit? (CdxToSpdx3.security p) }
+
+def generalState : VexStatus → AnalysisState
+  | .affected => .exploitable
+  | .notAffected => .not_affected
+  | .fixed => .resolved
+  | .underInvestigation => .in_triage
+
+def Statement.analysis (s : Statement) : O :=
+  match s.status? with
+  | none => []
+  | some status => [("analysis", .obj (("state", .str (ctorName (generalState status))) ::
+      strField "justification" s.justification? ++ strField "detail" s.detail?))]
+
+def statedTargets (c : Ctx) (n : Node) : List (Statement × List String) :=
+  let vex := (c.relsFrom.getD n.subject []).filterMap fun r =>
+    (vexStatusOf? r).map fun status => (statementOf r status, r.to.filterMap c.ref?)
+  let associated := ((c.relsTo.getD n.subject []).filter (·.is .hasAssociatedVulnerability)).filterMap fun r =>
+    (c.ref? r.frm).map fun ref => (({} : Statement), [ref])
+  let groups := (sortOn (fun (s, _) => "\x00".intercalate s.key) (associated ++ vex)).splitBy fun a b => a.1.key == b.1.key
+  groups.filterMap fun g => match g, (Spdx3To2.sortedStrings (g.flatMap (·.2))).eraseReps with
+    | (s, _) :: _, refs => if refs.isEmpty then none else some (s, refs)
+    | [], _ => none
+
+def affectedRefs (refs : List String) : O := arrField "affects" (refs.map fun ref => .obj [("ref", .str ref)])
+
+def idAndLocator (i : Input) (n : Node) : Option String × Option String :=
+  let listed : List (Bool × String × Option String) := (i.nodesAt n P.externalIdentifier).filterMap fun x =>
+    (x.lit? P.identifier).map fun id => (x.values P.externalIdentifierType == [.iri V.ExternalIdentifierType.cve.iri], id,
+      x.lit? (core "identifierLocator"))
+  let chosen? : Option (Bool × String × Option String) := match n.lit? P.name with
+    | some name => some ((listed.find? (·.2.1 == name)).getD (false, name, none))
+    | none => (listed.find? (·.1)) <|> listed.head?
+  (chosen?.map (·.2.1), chosen?.bind (·.2.2))
+
+def vulnerabilityFields (c : Ctx) (n : Node) : List O :=
+  let (id, url) := idAndLocator c.input n
+  let identified := strField "id" id ++ url.toList.map fun u => ("source", .obj [("url", .str u)])
+  let about := identified ++ strField "description" (n.lit? P.description) ++
+    strField "published" (n.lit? (CdxToSpdx3.security "publishedTime")) ++
+    strField "updated" (n.lit? (CdxToSpdx3.security "modifiedTime"))
+  let bomRef := strField "bom-ref" (c.ref? n.subject)
+  match statedTargets c n with
+  | [] => [bomRef ++ about]
+  | (s, refs) :: rest => (bomRef ++ about ++ s.analysis ++ affectedRefs refs) ::
+      rest.map fun (s, refs) => identified ++ s.analysis ++ affectedRefs refs
+
+def withStatedTargets (c : Ctx) (n : Node) (fields : O) : O :=
+  match Vulnerability.readObj fields with
+  | .error _ => fields
+  | .ok v =>
+    let refs (r : String) : List String := r :: (CdxToSpdx3.bomLink? r).toList
+    let targets := statedTargets c n
+    let stated : Std.HashSet String := .ofList (targets.flatMap (·.2))
+    let namesAnotherElement (a : Affected) : Bool :=
+      CdxToSpdx3.statesRelationship v a && c.elementRefs.contains a.ref && !(refs a.ref).any stated.contains
+    let kept := (((v.affects.getD []).zip (CdxToSpdx3.listOf (fields.get? "affects"))).filter (!namesAnotherElement ·.1)).map (·.2)
+    let known : Std.HashSet String := .ofList ((v.affects.getD []).flatMap (refs ·.ref))
+    let status? := CdxToSpdx3.vexStatus? v
+    let new := targets.flatMap fun (s, refs) => if s.status? == status? then refs.filter (!known.contains ·) else []
+    if new.isEmpty && kept.length == (v.affects.getD []).length then fields
+    else setField fields "affects" (.arr (kept ++ new.map fun ref => .obj [("ref", .str ref)]))
+
+def vulnerabilityEntries (c : Ctx) : List (Term × O) :=
+  c.vulnerabilities.flatMap fun (n, kept?) => match kept? with
+    | some fields => [(n.subject, withStatedTargets c n fields)]
+    | none => (vulnerabilityFields c n).map (n.subject, ·)
+
+def annotatorOf (i : Input) (n : Node) : Option V :=
+  match (keptValues i n).get? "annotator" with
+  | some v => some v
+  | none => (i.nodesAt n P.creationInfo).head?.bind fun info =>
+    ((agents i info P.createdBy C.organization).head?.map fun a => .obj [("organization", organization a)]) <|>
+    ((agents i info P.createdBy C.person).head?.map fun a => .obj [("individual", contact a)]) <|>
+    ((agents i info P.createdBy C.softwareAgent).head?.map fun a => .obj [("component", tool a)])
+
+def annotationParts? (c : Ctx) (n : Node) : Option (String × O) := do
+  let ref ← (← (n.sorted P.subject).head? |> (·.map c.ref?)).join
+  let text ← n.lit? P.statement
+  let created ← ((c.input.nodesAt n P.creationInfo).head?).bind (·.lit? P.created)
+  return (ref, [("annotator", ← annotatorOf c.input n), ("timestamp", .str created), ("text", .str text)])
+
+def annotations (c : Ctx) : List V :=
+  let parts := (c.input.nodes.filter (isA · [C.annotation])).filterMap (annotationParts? c)
+  let keyed : List (String × String × O) := parts.map fun (ref, o) => ((toJson (.obj o)).compress, ref, o)
+  ((sortOn (fun (k, ref, _) => k ++ "\x00" ++ ref) keyed).splitBy fun a b => a.1 == b.1).filterMap fun g =>
+    g.head?.map fun (_, _, o) => .obj (("subjects", .arr ((g.map (·.2.1)).eraseReps.map .str)) :: o)
+
 def metadataPrefix : String := "metadata."
 
 def metadataFields (c : Ctx) (kept : O) : O :=
@@ -308,13 +417,16 @@ def documentFields (c : Ctx) : O :=
   let kept := keptValues i doc
   let metadata := metadataFields c kept
   let groups := dependencyGroups c
-  withKept readsAsDocument (kept := kept.filter fun (k, _) => !(metadataPrefix.isPrefixOf k) && k != "specVersion") <|
+  withKept readsAsDocument (kept := kept.filter fun (k, _) => !(metadataPrefix.isPrefixOf k) && !["bomFormat", "specVersion"].contains k) <|
     [("bomFormat", .str "CycloneDX"), ("specVersion", .str c.specVersion),
      ("serialNumber", .str (serialNumber c)), ("version", .num 1)] ++
     (if metadata.isEmpty then [] else [("metadata", .obj metadata)]) ++
     arrField "components" (c.components.map c.tree) ++
     arrField "dependencies" (groups.map fun (t, g) => dependency c t g) ++
     arrField "compositions" (compositions (groups.map (·.2))) ++
+    arrField "services" (c.topLevelServices.map (.obj ·.2)) ++
+    arrField "vulnerabilities" ((vulnerabilityEntries c).map (.obj ·.2)) ++
+    arrField "annotations" (annotations c) ++
     arrField "externalReferences" (externalReferences i doc) ++
     arrField "properties" ((ownProperties i doc).map fun (k, v) => property k v)
 

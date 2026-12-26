@@ -57,18 +57,20 @@ def Blanks.shown (b : Blanks) : Nat → List Term → Std.HashSet Term → Std.H
     if ts.isEmpty then seen
     else b.shown n (ts.flatMap fun t => (b.content.getD t []).map (·.2)) (seen.insertMany ts)
 
-def Blanks.ownerText (b : Blanks) : Nat → Term → String
+def Blanks.owner? (b : Blanks) : Nat → Term → Option Term
+  | 0, _ => none
   | n + 1, t => match t, b.soleHolder.get? t with
-    | .bnode _, some h => b.ownerText n h
-    | _, _ => b.text 0 t
-  | 0, t => b.text 0 t
+    | .bnode _, some h => b.owner? n h
+    | _, _ => some t
+
+def Blanks.ownerText (b : Blanks) (t : Term) : String := b.text 0 ((b.owner? nestedDepth t).getD t)
 
 def tripleLosses (g : Graph) (losses : List Triple) (sharedCreation : Std.HashSet Term) : List Lean.Json :=
   let b := Blanks.of g sharedCreation
   let held : Std.HashSet Term := .ofList (losses.map (·.object))
   let (inner, outer) := losses.partition fun t => b.isNested t.subject && held.contains t.subject
   let shown := b.shown nestedDepth (outer.map (·.object)) ∅
-  let row (depth : Nat) (t : Triple) := (b.ownerText nestedDepth t.subject, shortTerm t.predicate, b.text depth t.object)
+  let row (depth : Nat) (t : Triple) := (b.ownerText t.subject, shortTerm t.predicate, b.text depth t.object)
   let rows := outer.map (row nestedDepth) ++ (inner.filter (!shown.contains ·.subject)).map (row 0)
   (Spdx3To2.sortedOn (fun (s, p, v) => "\x00".intercalate [s, p, v]) rows).map fun (s, p, v) =>
     lossJson unsupported [("subject", s), ("property", p), ("detail", v)]

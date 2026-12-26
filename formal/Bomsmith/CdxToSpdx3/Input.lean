@@ -68,7 +68,16 @@ def rawComponents (o : O) : List RawComponent :=
    | none => []) ++
   flattenList "components" "/components/" false 0 (topComponents o)
 
-def rawServices (o : O) : List RawComponent := flattenList "services" "/services/" false 0 (topTrees "services" o)
+def orderFreeNamesOfTopServices (o : O) : Std.HashMap String String :=
+  .ofList ((listOf (o.get? "services")).zipIdx.map fun (v, i) => (toString i, (toJson v).compress))
+
+def withOrderFreeName (names : Std.HashMap String String) (r : RawComponent) : RawComponent :=
+  match r.pointer.splitOn "/" with
+  | "" :: "services" :: i :: rest@(_ :: _) => { r with hashedInName := digest ((names.getD i "") :: rest) }
+  | _ => r
+
+def rawServices (o : O) : List RawComponent :=
+  (flattenList "services" "/services/" false 0 (topTrees "services" o)).map (withOrderFreeName (orderFreeNamesOfTopServices o))
 
 def rawVulnerability (v : V) (i : Nat) : RawComponent :=
   { pointer := s!"/vulnerabilities/{i}", hashedInName := (toJson v).compress, fields := objOf (some v),

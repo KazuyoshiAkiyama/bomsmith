@@ -384,6 +384,8 @@ Problem. The review of the E4 implementation showed behavior that E4 kept, becau
 - An `ExternalMap` with no namespace is one loss for the whole map, and the report names each `externalSpdxId` of it. A `locationHint` that gives no namespace, a `definingArtifact`, and a `comment` of that map are in no loss of their own. A map with a namespace declares each of them. Rules fix round 7 found the difference and did not change it, because the loss of the map already says that the map is not written.
 - A snippet that is not written declares each value of a range that gives no range, since the fix of section 19 of `docs/p1/e4-contract.md`. A range with two numbers has no loss there. Before that fix, the conversion declared a value of such a range that is not a number, such as a second `beginIntegerRange` `+6`. It no longer does, because the loss of the snippet covers a complete range. Any other property of such a range, such as a `comment`, was in no loss before the fix and is in none after it. A written snippet declares each of these values.
 
+- The text of a license set takes time that doubles with each level when two sets at each level hold the same two sets below. 18 levels take 2.4 seconds, and 20 levels take 14.7 seconds. The two conversions from SPDX 3 share this code. No SBOM is known to have such sets, so the principle of B39 applies.
+
 Provisional answer. None. Each item is written as a limit in `docs/conversion-rules.md` section 11. Waiting for the maintainer's decision.
 
 ## B31. Wrong results that the round-trip comparison still accepts
@@ -678,8 +680,8 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J13. A license identifier that is not in the SPDX License List
 
 - Problem. The CycloneDX 1.6 schema allows only identifiers of the list in `license.id`, and bomsmith does not hold the list.
-- Adopted. Any single identifier that does not start with `LicenseRef-` becomes `license.id`.
-- Reason. An SPDX license expression allows no other identifier, so only an input that is already wrong gives such an output.
+- Adopted. A single identifier becomes `license.id`, except one that starts with `LicenseRef-` or ends in `+`. Those two become an `expression`.
+- Reason. An SPDX license expression allows only identifiers of the list, `LicenseRef-` names, and a `+` after an identifier. Only an input that is already wrong gives an unknown id.
 - Other options. Keep a copy of the list. The output always follows the schema. Write every license as an `expression`. No list is needed.
 
 ### J14. A relationship to an element that the document does not hold
@@ -716,3 +718,31 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. The declared license decides. When it is a single license, all single licenses are written, and each expression is a loss. When it is an expression, only this expression is written.
 - Reason. The mapping has this rule, and the declared license is the statement of the author of the package.
 - Other options. Join all licenses with `AND`. Every identifier stays visible. Always write a list. More than one license stays in most files.
+
+### J19. Several VEX statements about one vulnerability
+
+- Problem. SPDX 3 can say that a vulnerability affects one package and is fixed in another. An entry of CycloneDX `vulnerabilities` has one `analysis`.
+- Adopted. Each different statement is one entry. The first has the `bom-ref`.
+- Reason. The mapping says that CycloneDX lists entries with the same `id` once for each analysis, and every statement stays readable.
+- Other options. Write the first statement only. One vulnerability stays one entry. Refuse the document. No reader sees two entries with one `id`.
+
+### J20. The severity of a vulnerability
+
+- Problem. SPDX 3 has relationships with CVSS, EPSS, and SSVC scores, and CycloneDX has `ratings`. The mapping has no row for them.
+- Adopted. They are losses when the vulnerability did not come from CycloneDX. The `ratings` of a CycloneDX input come back from the kept JSON.
+- Reason. The mapping calls every relationship without a row a loss, and a rule needs a table of methods and severities that nobody has checked.
+- Other options. Map the CVSS classes to `ratings`. The score stays in the CycloneDX file.
+
+### J21. The names of a vulnerability
+
+- Problem. An SPDX 3 vulnerability can have a `name` such as `Log4Shell` and a CVE in `externalIdentifier`. CycloneDX has one `id`.
+- Adopted. The `name` is the `id`, and the identifier is used only when there is no name. An identifier that is not the `id` is a loss.
+- Reason. The mapping has this rule.
+- Other options. Prefer the CVE. A scanner finds the vulnerability by its id. Write the identifier into `references`. Both names stay.
+
+### J22. `affects` when the JSON of CycloneDX and the relationships disagree
+
+- Problem. A person can merge two SPDX 3 documents or change a relationship after the conversion. The kept JSON of the vulnerability then names a component that no VEX relationship names.
+- Adopted. The relationships decide. An entry of `affects` that names a component without a statement is left out.
+- Reason. The JSON would call a component exploitable although SPDX 3 does not say it.
+- Other options. Write the JSON as it is. The vulnerability of the first CycloneDX file comes back. Refuse the document. A person sees the disagreement.

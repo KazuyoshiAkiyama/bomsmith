@@ -192,6 +192,10 @@ theorem heldElsewhere_cases (c : Ctx) (i : Item) (h : heldElsewhere c i = true) 
 def InputService (fields q : O) : Prop :=
   ∃ o, WithinBy "services" o q ∧ JV.obj o ∈ listOf (fields.get? "services")
 
+theorem withOrderFreeName_fields (names : Std.HashMap String String) (r : RawComponent) :
+    (withOrderFreeName names r).fields = r.fields := by
+  unfold withOrderFreeName; split <;> rfl
+
 theorem services_cover (fields : O) (inputName : String)
     (readable : ∀ o, InputService fields o → ∃ t, readTreeOf "services" (.obj o) = .ok t) :
     ∀ q, InputService fields q → ∃ x ∈ (Ctx.of fields inputName).services, x.fields = q := by
@@ -203,12 +207,16 @@ theorem services_cover (fields : O) (inputName : String)
   obtain ⟨p, hp⟩ := flattenList_of_mem hm "services" "/services/" false 0
   obtain ⟨u, p', hu, hsub⟩ := within_flatten hw ht p false
   obtain ⟨r, hr, hd⟩ := data_mem_flatten u "services" p' false
-  have hraw : r ∈ rawServices fields := hp r (hsub r hr)
+  have hraw : withOrderFreeName (orderFreeNamesOfTopServices fields) r ∈ rawServices fields :=
+    List.mem_map_of_mem (hp r (hsub r hr))
   rw [← nameAll_raw (namespaceOf fields inputName)
     (nameAll (namespaceOf fields inputName) ∅ (rawComponents fields)).2 (rawServices fields), List.mem_map] at hraw
-  obtain ⟨⟨r', name, named⟩, hn, rfl⟩ := hraw
+  obtain ⟨⟨r', name, named⟩, hn, hr'⟩ := hraw
   simp only [Ctx.of, Ctx.within, List.mem_map]
-  exact ⟨_, ⟨_, hn, rfl⟩, hd.trans (readTree_obj hu).1⟩
+  refine ⟨_, ⟨_, hn, rfl⟩, ?_⟩
+  simp only at hr' ⊢
+  rw [hr', withOrderFreeName_fields]
+  exact hd.trans (readTree_obj hu).1
 
 theorem written_mem {c : Ctx} {key : String} {v : V} (h : (key, v) ∈ c.fields)
     (hk : heldElsewhere c ⟨.document, key, v⟩ = false) {t : Triple} (ht : t ∈ (documentRule c key v).triples) :
