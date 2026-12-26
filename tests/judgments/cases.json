@@ -1509,6 +1509,14 @@
    "checks": []
   },
   {
+   "id": "J73",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "The text of a report does not change.",
+   "checks": []
+  },
+  {
    "id": "J55",
    "group": "Judgments with no effect on a conversion",
    "input": null,

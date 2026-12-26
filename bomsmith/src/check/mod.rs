@@ -153,5 +153,5 @@ pub fn report(results: &[PackResult]) -> String {
         "value",
         "message",
     ];
-    format!("{}\n", report.pretty(&keys))
+    report.pretty(&keys)
 }

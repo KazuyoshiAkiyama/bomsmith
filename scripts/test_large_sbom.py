@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import resource
 import subprocess
 import unittest
 
@@ -25,8 +26,9 @@ def document(size=SIZE):
 
 
 class LargeSbom(unittest.TestCase):
-    def bomsmith(self, *args):
-        p = subprocess.run([str(BOMSMITH), *map(str, args)], capture_output=True, text=True, timeout=SECONDS)
+    def bomsmith(self, *args, memory=resource.RLIM_INFINITY):
+        p = subprocess.run([str(BOMSMITH), *map(str, args)], capture_output=True, text=True, timeout=SECONDS,
+                           preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_AS, (memory, memory)))
         self.assertEqual(p.returncode, 0, p.stderr[:500])
 
     def test_each_direction_ends_in_time(self):
@@ -43,6 +45,15 @@ class LargeSbom(unittest.TestCase):
             d = json.loads(f[name].read_text())
             self.assertEqual((len(d["packages"]), len(d["files"])), (SIZE, SIZE))
         self.assertEqual(f["2.spdx"].read_text().count("FileName: "), SIZE)
+
+    def test_a_report_that_the_disk_cannot_hold_is_an_error(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        source = WORK / "one.json"
+        source.write_text(json.dumps(document(1)))
+        p = subprocess.run([str(BOMSMITH), "convert", "json", CONTEXT, str(source), str(WORK / "one.3.json"), "/dev/full"],
+                           capture_output=True, text=True, timeout=SECONDS)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("/dev/full: No space left on device", p.stderr)
 
     def test_packages_with_no_file(self):
         WORK.mkdir(parents=True, exist_ok=True)
@@ -97,6 +108,23 @@ class LargeSbom(unittest.TestCase):
         self.bomsmith("convert", "cdx", CONTEXT, source, result, WORK / "report")
         packages = {n["spdxId"] for n in json.loads(result.read_text())["@graph"] if n["type"] == "software_Package"}
         self.assertEqual(len(packages), count + 1)
+
+    def test_annotations_that_share_many_creators(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        source, report = WORK / "creators.json", WORK / "creators.report"
+        count = 1000
+        def element(kind, label, creation="_:c", **more):
+            return {"type": kind, "spdxId": f"urn:a#{label}", "creationInfo": creation, **more}
+        def creation(label, people):
+            return {"type": "CreationInfo", "@id": label, "specVersion": "3.0.1", "created": "2024-01-01T00:00:00Z",
+                    "createdBy": [f"urn:a#a{i}" for i in range(people)]}
+        graph = [creation("_:c", 1), creation("_:n", count), element("software_Package", "p", name="p"),
+                 element("SpdxDocument", "d", name="d", rootElement=["urn:a#p"])]
+        graph += [element("Person", f"a{i}", name=f"A{i}") for i in range(count)]
+        graph += [element("Annotation", f"n{i}", "_:n", annotationType="other", subject="urn:a#p", statement=f"s{i}") for i in range(count)]
+        source.write_text(json.dumps({"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": graph}))
+        self.bomsmith("convert", "spdx3", CONTEXT, source, WORK / "creators.2.json", report, memory=800 << 20)
+        self.assertEqual(report.read_text().count('"detail": "createdBy '), count * (count - 1))
 
 
 if __name__ == "__main__":

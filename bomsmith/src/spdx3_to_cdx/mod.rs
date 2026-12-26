@@ -36,7 +36,7 @@ fn convert_with(
     let vulnerabilities = plan.vulnerability_entries();
     let fields = plan.document(&vulnerabilities);
     let losses = returned::losses(&plan, &fields, &vulnerabilities);
-    let output = format!("{}\n", Json::Object(fields).pretty(&[]));
+    let output = Json::Object(fields).pretty(&[]);
     cdx::read(output.as_bytes())
         .map_err(|e| format!("bomsmith does not read the output of this conversion: {e}"))?;
     Ok(Conversion { output, losses })
@@ -82,15 +82,15 @@ pub(crate) fn unread_input(
 }
 
 impl Conversion {
-    pub fn has_losses(&self, report: &Json) -> bool {
-        let losses = report.get("losses").and_then(Json::as_array);
-        losses.is_some_and(|losses| !losses.is_empty())
-    }
-
     /// `bytes` is the document that `graph` comes from.
-    pub fn report(&self, context: &Context, graph: &Graph, bytes: &[u8]) -> Result<Json, String> {
+    pub fn reported_losses(
+        &self,
+        context: &Context,
+        graph: &Graph,
+        bytes: &[u8],
+    ) -> Result<Vec<Json>, String> {
         let (unread, surrogates) = unread_input(context, graph, bytes)?;
-        Ok(report::report(graph, &self.losses, &unread, &surrogates))
+        Ok(report::losses(graph, &self.losses, &unread, &surrogates))
     }
 }
 

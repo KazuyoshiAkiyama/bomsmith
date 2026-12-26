@@ -112,14 +112,14 @@ The table shows one run each on an SPDX 2.3 document of 48 MB, the result of `do
 - Many packages with one `SPDXID`, and many tag-value annotations for that identifier. Each package gets each annotation, as in the model. One thousand of both need 7 s and 2.3 GB.
 - License sets of SPDX 3 that share members over many levels. The time doubles with each level, as in the model. 18 levels need 1.2 s, and 24 levels do not finish in 25 s.
 - A long chain of blank nodes in SPDX 3. The time grows with the square of its length, as in the model. 1,000 nodes need 0.5 s.
-- Annotations of SPDX 3 that share one creation information with many creators. 2,000 of both need 2.3 s, and 4,000 need 41 s.
+- Annotations of SPDX 3 that share one creation information with many creators. The report has one entry for each annotation and each creator that SPDX 2.3 does not keep. 2,000 of both give a report of 756 MB in 9 s, with 1.5 GB of memory.
 - Packages of SPDX 3 that share one license set. 1,000 packages with a set of 1,000 members need 2.6 s, because each package of SPDX 2.3 states the whole expression. The input has 0.4 MB, and the output has 32 MB.
 - An element of SPDX 3 with thousands of properties that several objects of `@graph` give in descending order. A file of 12 MB with 400 elements of 4,090 properties each needs 4.4 s, and 2.0 s in ascending order.
 
 | Command | Time | Memory |
 | --- | --- | --- |
-| `convert json` | 13 s | 2.7 GB |
+| `convert json` | 12 s | 2.3 GB |
 | `convert spdx3` on the result | 27 s | 2.7 GB |
 | `convert spdx3-to-cdx` on the result | 48 s | 4.6 GB |
 
-The objects of `Json`, the properties of `Graph`, and the properties of the nodes that a conversion reads are in a `SmallMap`, a sorted `Vec`. J72 of `docs/open-questions.md` gives the reason and the numbers before and after.
+The objects of `Json`, the properties of `Graph`, and the properties of the nodes that a conversion reads are in a `SmallMap`, a sorted `Vec`. J72 of `docs/open-questions.md` gives the reason and the numbers before and after. A conversion writes its report one entry at a time (J73).

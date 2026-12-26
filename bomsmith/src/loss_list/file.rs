@@ -154,7 +154,7 @@ impl<'a> File<'a> {
             ),
             ("unread", Json::Array(unread.collect())),
         ]);
-        format!("{}\n", file.pretty(&KEY_ORDER))
+        file.pretty(&KEY_ORDER)
     }
 
     pub fn from_json(json: &'a Json) -> Result<File<'a>, String> {

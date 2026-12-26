@@ -1,11 +1,12 @@
 use std::ffi::OsStr;
+use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
 use bomsmith::check::{self, PACKS, Severity};
 use bomsmith::graph::{Graph, Term};
-use bomsmith::json::{self, Json};
+use bomsmith::json::{self, Json, List};
 use bomsmith::loss_list::{self, Direction, Failure, with_content_labels};
 use bomsmith::spdx2::document::{Document, Value};
 use bomsmith::spdx2::tag_value;
@@ -75,7 +76,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
             print(&if to == "tv" {
                 tag_value::write(&document)
             } else {
-                format!("{}\n", document.to_json().pretty(&[]))
+                document.to_json().pretty(&[])
             })
         }
         ["jsonld-roundtrip", context, file, "--write"] => {
@@ -181,8 +182,11 @@ impl Convert<'_> {
         Ok(text)
     }
 
-    fn write_report(&self, report: &Json, key_order: &[&str]) -> Result<(), String> {
-        write_file(self.report, &format!("{}\n", report.pretty(key_order)))
+    fn write_report(&self, lists: Vec<List>, key_order: &[&str]) -> Result<(), String> {
+        let mut file = BufWriter::new(new_file(self.report)?);
+        json::write_lists(&mut file, key_order, lists)
+            .and_then(|()| file.flush())
+            .map_err(|e| format!("{}: {e}", self.report))
     }
 
     fn spdx2_to_spdx3(&self, is_tag_value: bool, bytes: &[u8]) -> Result<ExitCode, String> {
@@ -194,7 +198,7 @@ impl Convert<'_> {
         let conversion = spdx2_to_spdx3::convert(&input.document);
         let output = self.write_spdx3(&conversion.graph)?;
         self.write_report(
-            &report::report(&conversion, &input.losses),
+            report::report(&conversion, &input.losses),
             &report::KEY_ORDER,
         )?;
         let has_losses = !(conversion.losses.is_empty() && input.losses.is_empty());
@@ -225,8 +229,8 @@ impl Convert<'_> {
                 ("detail", Json::Text(value.to_string())),
             ])
         };
-        let losses = Json::Array(input.lone_surrogates.iter().map(loss).collect());
-        self.write_report(&Json::object([("losses", losses)]), &[])?;
+        let losses = input.lone_surrogates.iter().map(loss);
+        self.write_report(vec![("losses", Box::new(losses))], &[])?;
         let has_losses = !input.lone_surrogates.is_empty();
         let code = self.write_losses(Direction::CycloneDxToSpdx3, has_losses, || {
             Ok(loss_list::from_cyclonedx(input, bytes, &graph, &output))
@@ -238,9 +242,9 @@ impl Convert<'_> {
         let graph = self.at_input(spdx3::read(&self.model.context, bytes))?;
         let conversion = self.at_input(spdx3_to_cdx::convert(&graph, &self.model.classes))?;
         write_file(self.output, &conversion.output)?;
-        let report = conversion.report(&self.model.context, &graph, bytes)?;
-        self.write_report(&report, &[])?;
-        let has_losses = conversion.has_losses(&report);
+        let losses = conversion.reported_losses(&self.model.context, &graph, bytes)?;
+        let has_losses = !losses.is_empty();
+        self.write_report(vec![("losses", Box::new(losses.into_iter()))], &[])?;
         self.write_losses(Direction::Spdx3ToCycloneDx, has_losses, || {
             loss_list::to_cyclonedx(&self.model, graph, bytes, &conversion)
         })
@@ -251,10 +255,10 @@ impl Convert<'_> {
         let mut conversion = spdx3_to_spdx2::convert(&graph, &self.model.classes);
         let context = &self.model.context;
         let unread = spdx3_to_spdx2::unread::lose_unread(&mut conversion, context, &graph, bytes)?;
-        let output = format!("{}\n", conversion.document.to_json().pretty(&[]));
+        let output = conversion.document.to_json().pretty(&[]);
         write_file(self.output, &output)?;
-        let report = spdx3_to_spdx2::report::report(&conversion);
-        self.write_report(&report, &spdx3_to_spdx2::report::KEY_ORDER)?;
+        let report = spdx3_to_spdx2::report::Report::new(&conversion);
+        self.write_report(report.lists(), &spdx3_to_spdx2::report::KEY_ORDER)?;
         let has_losses = !conversion.losses.is_empty();
         let code = self.write_losses(Direction::Spdx3ToSpdx2, has_losses, || {
             Ok(loss_list::to_spdx2(
@@ -267,14 +271,10 @@ impl Convert<'_> {
         })?;
         let document = &conversion.document;
         let is_writable = tag_value::is_writable(document);
-        let count = |list: &str| {
-            let list = report.get(list).and_then(Json::as_array);
-            list.map_or(0, <[Json]>::len)
-        };
         print(&format!(
             "valid2=true\ttvOk={is_writable}\tlosses={}\tsynthesized={}\n",
-            count("losses"),
-            count("synthesized")
+            report.losses.len(),
+            report.synthesized.len()
         ))?;
         let text = is_writable.then(|| tag_value::write(document));
         if let Some(path) = self.options.tag_value {
@@ -472,17 +472,20 @@ fn read_spdx2(format: &str, path: &str) -> Result<Input, String> {
 }
 
 fn spdx3_text(model: &Model, graph: &Graph) -> Result<String, String> {
-    Ok(format!(
-        "{}\n",
-        model.write(graph)?.pretty(&spdx3::KEY_ORDER)
-    ))
+    Ok(model.write(graph)?.pretty(&spdx3::KEY_ORDER))
 }
 
-fn write_file(path: &str, text: &str) -> Result<(), String> {
+fn new_file(path: &str) -> Result<File, String> {
     if let Some(folder) = Path::new(path).parent() {
         std::fs::create_dir_all(folder).map_err(|e| format!("{path}: {e}"))?;
     }
-    std::fs::write(path, text).map_err(|e| format!("{path}: {e}"))
+    File::create(path).map_err(|e| format!("{path}: {e}"))
+}
+
+fn write_file(path: &str, text: &str) -> Result<(), String> {
+    new_file(path)?
+        .write_all(text.as_bytes())
+        .map_err(|e| format!("{path}: {e}"))
 }
 
 fn print(text: &str) -> Result<(), String> {

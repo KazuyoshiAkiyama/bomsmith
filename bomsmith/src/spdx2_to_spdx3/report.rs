@@ -1,5 +1,5 @@
 use super::{Conversion, Loss, Place, key_of};
-use crate::json::{Json, Number};
+use crate::json::{Json, List, Number};
 
 pub const KEY_ORDER: [&str; 10] = [
     "losses",
@@ -49,7 +49,7 @@ impl Place {
     }
 }
 
-pub fn report(conversion: &Conversion, of_reader: &[Loss]) -> Json {
+pub fn report<'a>(conversion: &'a Conversion, of_reader: &'a [Loss]) -> Vec<List<'a>> {
     let losses = conversion.losses.iter().chain(of_reader).map(|loss| {
         Json::object([
             ("pattern", loss.kind.pattern().as_str().into()),
@@ -88,8 +88,8 @@ pub fn report(conversion: &Conversion, of_reader: &[Loss]) -> Json {
             ),
         ])
     });
-    Json::object([
-        ("losses", Json::Array(losses.collect())),
-        ("synthesized", Json::Array(synthesized.collect())),
-    ])
+    vec![
+        ("losses", Box::new(losses)),
+        ("synthesized", Box::new(synthesized)),
+    ]
 }

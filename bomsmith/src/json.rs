@@ -1,7 +1,8 @@
 //! Reads and writes JSON.
 
 use std::collections::{BTreeMap, HashSet};
-use std::fmt::{self, Write};
+use std::fmt::{self, Write as _};
+use std::io;
 
 use crate::small_map::SmallMap;
 
@@ -226,6 +227,7 @@ impl Json {
     pub fn pretty(&self, first: &[&str]) -> String {
         let mut out = String::new();
         self.write_pretty(first, 0, &mut out);
+        out.push('\n');
         out
     }
 
@@ -265,6 +267,30 @@ impl Json {
             }
         }
     }
+}
+
+pub type List<'a> = (&'a str, Box<dyn Iterator<Item = Json> + 'a>);
+
+/// Writes the text that `pretty` gives for an object with these arrays, and holds one entry at a time.
+pub fn write_lists(out: &mut impl io::Write, first: &[&str], lists: Vec<List>) -> io::Result<()> {
+    let mut text = String::new();
+    for (i, (name, entries)) in lists.into_iter().enumerate() {
+        write!(
+            out,
+            "{}\n  {}: [",
+            if i == 0 { "{" } else { "," },
+            quoted(name)
+        )?;
+        let mut end = "]";
+        for (i, entry) in entries.enumerate() {
+            text.clear();
+            entry.write_pretty(first, 2, &mut text);
+            write!(out, "{}\n    {text}", if i == 0 { "" } else { "," })?;
+            end = "\n  ]";
+        }
+        out.write_all(end.as_bytes())?;
+    }
+    out.write_all(b"\n}\n")
 }
 
 impl fmt::Display for Json {
@@ -796,7 +822,26 @@ mod tests {
     fn an_object_is_written_with_the_given_keys_first_and_each_key_once() {
         let object = Json::object(["a", "b", "c"].map(|key| (key, Json::Null)));
         let text = object.pretty(&["c", "x", "b", "c"]);
-        assert_eq!(text, "{\n  \"c\": null,\n  \"b\": null,\n  \"a\": null\n}");
+        assert_eq!(
+            text,
+            "{\n  \"c\": null,\n  \"b\": null,\n  \"a\": null\n}\n"
+        );
+    }
+
+    #[test]
+    fn lists_are_written_as_the_object_that_holds_them() -> Result<(), String> {
+        let entry = || Json::object([("x", Json::Array(vec!["\u{1}".into()])), ("y", Json::Null)]);
+        for counts in [[0, 0], [1, 0], [0, 2], [3, 1]] {
+            let entries = |count| std::iter::repeat_with(entry).take(count);
+            let [a, b] = counts.map(entries);
+            let lists: Vec<List> = vec![("a", Box::new(a)), ("b", Box::new(b))];
+            let mut out = Vec::new();
+            write_lists(&mut out, &["y"], lists).map_err(|e| e.to_string())?;
+            let [a, b] = counts.map(|count| Json::Array(entries(count).collect()));
+            let object = Json::object([("a", a), ("b", b)]);
+            assert_eq!(String::from_utf8(out), Ok(object.pretty(&["y"])));
+        }
+        Ok(())
     }
 
     #[test]

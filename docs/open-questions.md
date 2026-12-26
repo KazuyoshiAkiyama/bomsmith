@@ -1101,3 +1101,10 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. `SmallMap` keeps the entries in a sorted `Vec`. `Json`, `Graph`, and the nodes that a conversion reads use it. `document(20000)` of `scripts/test_large_sbom.py` has 9.5 MB. On it, the peak of `convert json` falls from 767 MB to 557 MB. The peak of `convert spdx3` and of `convert spdx3-to-cdx` falls by 24 percent. The time and the 16,215 recorded results stay the same.
 - Reason. One small type replaces the map in each place, and the callers stay as they are. An insertion moves the later entries, and section 13 of `docs/conversion-rules.md` limits an object to 256 properties.
 - Other options. Write the SPDX 3 text one node at a time. No tree of the whole document is needed, but the peak of `convert json` falls by 3 MB only, because the report sets it. Share the text of the keys between objects. Each object gets smaller, but every caller that makes a key changes.
+
+### J73. How a report is written
+
+- Problem. A conversion built a JSON tree of its whole report and then the whole text. When 2,000 annotations of SPDX 3 share 2,000 creators, the report has 756 MB, and `convert spdx3` needed 5.4 GB of memory.
+- Adopted. `write_lists` makes and writes one entry at a time. `convert spdx3` sorts references to the losses, not their JSON. The same input now needs 1.5 GB. On the 9.5 MB document of J72, the peak of `convert json` falls from 557 MB to 461 MB. No report changes.
+- Reason. No later step reads the tree of a report. The report of `convert json` set the peak of its memory.
+- Other options. State the losses of many creators in one entry. The report gets smaller, but each loss no longer has an entry of its own. Keep the tree and make its nodes smaller. The code that writes a report stays as it is, but the memory still grows with a tree of the whole report.

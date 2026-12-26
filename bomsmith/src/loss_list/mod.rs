@@ -271,8 +271,8 @@ pub fn restore(model: &Model, output: &[u8], loss_list: &[u8]) -> Result<Restora
         .chain(file::KEY_ORDER)
         .collect();
     Ok(Restoration {
-        document: format!("{}\n", document.pretty(&spdx3::KEY_ORDER)),
-        report: format!("{}\n", report.pretty(&first)),
+        document: document.pretty(&spdx3::KEY_ORDER),
+        report: report.pretty(&first),
         is_output_unchanged,
         gives_input_back,
         applied,

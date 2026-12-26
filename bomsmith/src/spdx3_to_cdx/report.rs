@@ -135,12 +135,12 @@ fn of_triples(graph: &Graph, losses: &Losses) -> Vec<Json> {
     rows.into_iter().map(loss).collect()
 }
 
-pub(super) fn report(
+pub(super) fn losses(
     graph: &Graph,
     losses: &Losses,
     unread: &[(String, Json)],
     lone_surrogates: &[(String, Json)],
-) -> Json {
+) -> Vec<Json> {
     let iris = losses
         .iris
         .iter()
@@ -151,10 +151,10 @@ pub(super) fn report(
     let surrogates = lone_surrogates.iter();
     let surrogates =
         surrogates.map(|(path, value)| loss("lone-surrogate", path, &value.to_string()));
-    let all = of_triples(graph, losses)
+    of_triples(graph, losses)
         .into_iter()
         .chain(iris)
         .chain(unread)
-        .chain(surrogates);
-    Json::object([("losses", Json::Array(all.collect()))])
+        .chain(surrogates)
+        .collect()
 }
