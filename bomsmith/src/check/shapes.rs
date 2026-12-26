@@ -37,13 +37,11 @@ pub struct Finding {
     pub message: String,
 }
 
-/// The time has the lexical form of `dateTimeStamp`.
 fn is_calendar_day(time: &str) -> bool {
     let date = time.split('T').next().unwrap_or_default();
     let mut parts = date.rsplit('-');
     let mut number = || {
         let digits = parts.next().unwrap_or_default();
-        // The last four digits of a year decide whether it is a leap year.
         let last = digits.len().saturating_sub(4);
         digits[last..].parse::<u32>().unwrap_or(0)
     };
@@ -80,7 +78,6 @@ fn is_at_most(a: &Term, b: &Term) -> bool {
     order(a, b).is_some_and(Ordering::is_le)
 }
 
-/// Replaces each `{?name}` with the value of the variable.
 fn filled(template: &str, bindings: &Bindings) -> String {
     let mut parts = template.split('{');
     let mut text = parts.next().unwrap_or_default().to_owned();
@@ -160,7 +157,7 @@ impl<'i, 'g> Checker<'i, 'g> {
                 Target::Class(class) => {
                     focuses.extend(
                         self.index
-                            .described
+                            .document_nodes_of_class
                             .get(class)
                             .into_iter()
                             .flatten()

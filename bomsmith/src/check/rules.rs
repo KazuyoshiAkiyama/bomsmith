@@ -1,5 +1,3 @@
-//! The parts of SHACL and SPARQL that the rule packs use. `cargo run -p xtask -- gen-rust` writes the rules in these types.
-
 use crate::graph::Term;
 
 pub(super) enum Constant {
@@ -45,7 +43,6 @@ pub enum Severity {
     Info,
 }
 
-/// The ones that the rules use. A rule with another one does not compile.
 pub(super) enum NodeKind {
     Iri,
     Literal,

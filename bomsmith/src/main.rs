@@ -325,7 +325,7 @@ impl Convert<'_> {
             }
             return Ok(ExitCode::SUCCESS);
         }
-        let losses = conversion()?.loss_list(&self.model)?;
+        let losses = self.at_input(conversion()?.loss_list(&self.model))?;
         let total = losses.total();
         if let Some(path) = path {
             write_file(path, &losses.text)?;

@@ -218,8 +218,12 @@ impl<'r> Reasons<'r> {
     }
 }
 
-fn element_at(format: &Format, input: &Json, pointer: &str) -> (String, Vec<String>) {
-    let elements = format.elements(input);
+fn element_at(
+    format: &Format,
+    elements: &HashSet<&str>,
+    input: &Json,
+    pointer: &str,
+) -> (String, Vec<String>) {
     let (mut element, mut keys) = (DOCUMENT.to_owned(), Vec::new());
     let mut json = input;
     for key in keys_of(pointer) {
@@ -242,6 +246,7 @@ fn element_at(format: &Format, input: &Json, pointer: &str) -> (String, Vec<Stri
 pub(super) fn reasons_to_spdx3(input: &Json, losses: &[&spdx2_to_spdx3::Loss]) -> Vec<Reason> {
     use spdx2_to_spdx3::{Owner, Place};
     let format = Direction::Spdx2ToSpdx3.source();
+    let elements = format.elements(input);
     let mut reasons = Vec::new();
     for loss in losses {
         let kind = Kind::from(loss.kind);
@@ -272,7 +277,7 @@ pub(super) fn reasons_to_spdx3(input: &Json, losses: &[&spdx2_to_spdx3::Loss]) -
                 reasons.push(reason(DOCUMENT, "relationships", of_detail()));
             }
             Place::InputPath(path) => {
-                let (element, keys) = element_at(format, input, path);
+                let (element, keys) = element_at(format, &elements, input, path);
                 let value = crate::json::parse(loss.detail.as_bytes()).unwrap_or(Json::Null);
                 let values: Vec<String> = texts(&value).into_iter().map(str::to_owned).collect();
                 reasons.extend(keys.iter().map(|key| reason(&element, key, values.clone())));

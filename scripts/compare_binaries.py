@@ -216,15 +216,26 @@ def has_roots(text):
 
 def is_known(expected, actual):
     different = {name for name in {*expected.files, *actual.files} if expected.files.get(name) != actual.files.get(name)}
-    if expected.code != actual.code or expected.printed != actual.printed or not different or any(name not in result.files for name in different for result in (expected, actual)):
+    if expected.printed != actual.printed or not different or any(name not in result.files for name in different for result in (expected, actual)):
         return False
     if different <= {"OUT", "restored from a changed output"}:
-        return all(not has_roots(expected.files[name]) and without_roots(expected.files[name]) == without_roots(actual.files[name]) for name in different)
-    # J64 of docs/open-questions.md: two nodes became one node.
+        return expected.code == actual.code and all(
+            not has_roots(expected.files[name]) and without_roots(expected.files[name]) == without_roots(actual.files[name]) for name in different)
+    if not different <= {"LOSSES", "restored (report)", "restored from a changed output", "restored from a changed output (report)"}:
+        return False
     model, rust = (json.loads(result.files.get("LOSSES", b"{}")) for result in (expected, actual))
-    converted = [pair["converted"] for pair in model.get("renamed", [])]
-    follows = {"LOSSES", "restored (report)", "restored from a changed output", "restored from a changed output (report)"}
-    return different <= follows and len(converted) > len(set(converted)) and model["givesInputBack"] == rust["givesInputBack"]
+    if not model:
+        return False
+    originals, converted = ([pair[side] for pair in model["renamed"]] for side in ("original", "converted"))
+    # J66 of docs/open-questions.md: the model applies a chain of new names twice.
+    if set(originals) & set(converted):
+        return model["givesInputBack"] == rust["givesInputBack"]
+    # J64: two nodes became one node.
+    if len(converted) > len(set(converted)):
+        return expected.code == actual.code and model["givesInputBack"] == rust["givesInputBack"]
+    # J67: the model promises an input whose written form is another graph, or none.
+    promised = model.pop("givesInputBack") and model["input"].pop("contentSha256")
+    return expected.code == actual.code and bool(promised) and not rust.pop("givesInputBack") and model == rust and different <= {"LOSSES", "restored (report)"}
 
 
 def differences_without_input(model, binary, units):

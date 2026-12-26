@@ -1425,6 +1425,30 @@
    "checks": []
   },
   {
+   "id": "J66",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "The model makes the examples, and it applies the pairs twice.",
+   "checks": []
+  },
+  {
+   "id": "J67",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "The model makes the examples, and it keeps the promise.",
+   "checks": []
+  },
+  {
+   "id": "J68",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "The model makes the examples, and it has the old rule.",
+   "checks": []
+  },
+  {
    "id": "J57",
    "group": "Judgments with no effect on a conversion",
    "input": null,

@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use super::canonical;
 use crate::graph::{Graph, Iri, RDF_TYPE, Term};
 use crate::json::{DEPTH, Json};
-use crate::spdx3::Model;
+use crate::spdx3::{self, Model};
 use crate::spdx3_to_spdx2::nodes::{by_key, is_blank, key};
 use crate::vocabulary::iri;
 
@@ -352,7 +352,34 @@ fn with_copies(graph: &Graph) -> Graph {
     copier.out
 }
 
-pub(super) fn written_form(model: &Model, names: &Names, graph: &Graph) -> Result<Json, String> {
-    let graph = with_content_labels(&with_names(graph, names));
-    model.write(&with_copies(&with_names(&graph, names)))
+/// `names` has the original of each converted node.
+pub(super) fn written_form(model: &Model, names: Names, graph: &Graph) -> Result<Json, String> {
+    let (of_labels, of_iris): (Names, Names) =
+        names.into_iter().partition(|(node, _)| is_blank(node));
+    let graph = with_content_labels(&with_names(graph, &of_iris));
+    model.write(&with_copies(&with_names(&graph, &of_labels)))
+}
+
+fn without_datatypes(graph: &Graph) -> Graph {
+    let mut out = Graph::default();
+    for (subject, property, object) in triples(graph) {
+        let object = match object {
+            Term::Literal { text, .. } => Term::Literal {
+                text: text.clone(),
+                datatype: "".into(),
+            },
+            _ => object.clone(),
+        };
+        out.insert(subject, property, object);
+    }
+    with_content_labels(&out)
+}
+
+/// Whether the reader accepts the written form, and each link is still a link.
+pub(super) fn reads_back(model: &Model, written: &Json, graph: &Graph) -> bool {
+    let read = spdx3::read(&model.context, written.to_string().as_bytes());
+    read.is_ok_and(|read| {
+        let (read, graph) = (without_datatypes(&read), without_datatypes(graph));
+        triples(&read).eq(triples(&graph))
+    })
 }

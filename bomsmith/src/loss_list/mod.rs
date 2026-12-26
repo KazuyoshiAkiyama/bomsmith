@@ -8,8 +8,6 @@ mod file;
 mod kinds;
 mod written_form;
 
-use std::collections::HashSet;
-
 use crate::cdx::json_of;
 use crate::cdx_to_spdx3::convert_input;
 use crate::cdx_to_spdx3::input::Input;
@@ -24,9 +22,11 @@ pub use conversions::{from_cyclonedx, from_spdx2, to_cyclonedx, to_spdx2};
 use entries::{Entry, Restored};
 use facts::{CYCLONEDX, Format, SPDX2, SPDX3};
 use file::{File, Origin, Unread};
-use kinds::{OTHER_FORM, Reason, Reasons, texts};
+use kinds::{OTHER_FORM, Reason, Reasons};
 pub use written_form::with_content_labels;
-use written_form::{Names, Renamed, are_labels_exact, originals, renamed_nodes, written_form};
+use written_form::{
+    Names, Renamed, are_labels_exact, originals, reads_back, renamed_nodes, written_form,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
@@ -111,7 +111,7 @@ impl Content {
     fn document(self, model: &Model, format: &Format, renamed: &Renamed) -> Result<Json, String> {
         let document = match self {
             Content::Json(json) => json,
-            Content::Graph(graph) => written_form(model, &originals(renamed), &graph)?,
+            Content::Graph(graph) => written_form(model, originals(renamed), &graph)?,
         };
         Ok(format.normal(document))
     }
@@ -160,21 +160,31 @@ impl Conversion<'_> {
     pub fn loss_list(self, model: &Model) -> Result<LossList, String> {
         let format = self.direction.source();
         let back = self.direction.reconvert(model, self.output.as_bytes())?;
-        let (renamed, are_labels_exact) = match (&self.content, &back) {
-            (Content::Graph(input), Content::Graph(back)) => (
-                renamed_nodes(&self.known_names, input, back),
-                are_labels_exact(input),
-            ),
-            _ => (Renamed::new(), true),
+        let renamed = match (&self.content, &back) {
+            (Content::Graph(input), Content::Graph(back)) => {
+                renamed_nodes(&self.known_names, input, back)
+            }
+            _ => Renamed::new(),
         };
-        let input = self.content.document(model, format, &Renamed::new())?;
+        let (input, is_written_exactly) = match self.content {
+            Content::Json(json) => (format.normal(json), true),
+            Content::Graph(graph) => {
+                let input = written_form(model, Names::new(), &graph)?;
+                let is_exact = are_labels_exact(&graph) && reads_back(model, &input, &graph);
+                (format.normal(input), is_exact)
+            }
+        };
         let back = back.document(model, format, &renamed)?;
-        let returned: HashSet<&str> = texts(&back).into_iter().collect();
         let reasons = Reasons::new(&self.reasons);
-        let losses = entries::losses(format, &input, &back, |place, original, converted| {
-            reasons.explain(format, &returned, place, original, converted)
-        });
-        let is_exact = self.unread.is_empty() && are_labels_exact;
+        let losses = entries::losses(
+            format,
+            &input,
+            &back,
+            |returned, place, original, converted| {
+                reasons.explain(format, returned, place, original, converted)
+            },
+        );
+        let is_exact = self.unread.is_empty() && is_written_exactly;
         let mut file = File {
             direction: self.direction,
             serialization: self.serialization.to_owned(),

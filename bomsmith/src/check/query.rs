@@ -1,6 +1,7 @@
 //! The solutions of a query: SPARQL 1.1 section 18, with the pre-bound variables of SHACL appendix A.
 
 use std::borrow::Cow;
+use std::ops::ControlFlow;
 
 use super::data::Index;
 use super::expression::{Bindings, evaluate, holds, value_of};
@@ -40,80 +41,81 @@ pub(super) struct Queries<'i, 'g> {
     pub sets: Sets,
 }
 
+type Visit<'v> = &'v mut dyn FnMut(Bindings) -> ControlFlow<()>;
+
 impl Queries<'_, '_> {
-    /// Each solution at least once. `bound` has the pre-bound variables.
     pub fn solutions(&self, pattern: &'static Pattern, bound: &Bindings) -> Vec<Bindings> {
+        let mut found = Vec::new();
+        let _ = self.visit(pattern, bound, &mut |solution| {
+            found.push(solution);
+            ControlFlow::Continue(())
+        });
+        found
+    }
+
+    fn has_solution(&self, pattern: &'static Pattern, bound: &Bindings) -> bool {
+        self.visit(pattern, bound, &mut |_| ControlFlow::Break(()))
+            .is_break()
+    }
+
+    fn visit(&self, pattern: &'static Pattern, bound: &Bindings, each: Visit) -> ControlFlow<()> {
         match pattern {
-            Pattern::Triples(triples) => {
-                let mut found = Vec::new();
-                self.add_matches(triples, bound, &mut found);
-                found
-            }
-            Pattern::Join(a, Pattern::Triples(triples)) => {
-                let mut found = Vec::new();
-                for left in self.solutions(a, bound) {
-                    if is_compatible(&left, bound) {
-                        self.add_matches(triples, &merged(&left, bound), &mut found);
-                    }
+            Pattern::Triples(triples) => self.visit_matches(triples, bound, each),
+            Pattern::Join(a, Pattern::Triples(triples)) => self.visit(a, bound, &mut |left| {
+                if is_compatible(&left, bound) {
+                    self.visit_matches(triples, &merged(&left, bound), each)?;
                 }
-                found
-            }
+                ControlFlow::Continue(())
+            }),
             Pattern::Join(a, b) => {
                 let right = self.solutions(b, bound);
-                let left = self.solutions(a, bound);
-                let pairs = left.iter().flat_map(|a| right.iter().map(move |b| (a, b)));
-                pairs
-                    .filter(|(a, b)| is_compatible(a, b))
-                    .map(|(a, b)| merged(a, b))
-                    .collect()
+                self.visit(a, bound, &mut |left| {
+                    let mut fitting = right.iter().filter(|right| is_compatible(&left, right));
+                    fitting.try_for_each(|right| each(merged(&left, right)))
+                })
             }
             Pattern::Union(a, b) => {
-                let mut found = self.solutions(a, bound);
-                found.extend(self.solutions(b, bound));
-                found
+                self.visit(a, bound, each)?;
+                self.visit(b, bound, each)
             }
-            Pattern::Filter(expression, inner) => {
-                let mut found = self.solutions(inner, bound);
-                found.retain(|solution| holds(self.sets, solution, expression));
-                found
-            }
+            Pattern::Filter(expression, inner) => self.visit(inner, bound, &mut |solution| {
+                if holds(self.sets, &solution, expression) {
+                    each(solution)?;
+                }
+                ControlFlow::Continue(())
+            }),
             Pattern::FilterExists(is_wanted, exists, inner) => {
-                let mut found = self.solutions(inner, bound);
-                found.retain(|solution| {
-                    let inner = self.solutions(exists, &merged(solution, bound));
-                    inner.is_empty() != *is_wanted
-                });
-                found
+                self.visit(inner, bound, &mut |solution| {
+                    if self.has_solution(exists, &merged(&solution, bound)) == *is_wanted {
+                        each(solution)?;
+                    }
+                    ControlFlow::Continue(())
+                })
             }
             Pattern::Extend(inner, variable, expression) => {
-                let mut found = self.solutions(inner, bound);
-                for solution in &mut found {
-                    if let Some(value) = evaluate(self.sets, solution, expression) {
+                self.visit(inner, bound, &mut |mut solution| {
+                    if let Some(value) = evaluate(self.sets, &solution, expression) {
                         solution.retain(|(name, _)| name != variable);
                         solution.push((variable, value));
                     }
-                }
-                found
+                    each(solution)
+                })
             }
-            Pattern::Project(variables, inner) => {
-                let mut found = self.solutions(inner, bound);
-                for solution in &mut found {
-                    solution.retain(|(name, _)| variables.contains(name));
-                }
-                found
-            }
+            Pattern::Project(variables, inner) => self.visit(inner, bound, &mut |mut solution| {
+                solution.retain(|(name, _)| variables.contains(name));
+                each(solution)
+            }),
         }
     }
 
-    fn add_matches(
+    fn visit_matches(
         &self,
         triples: &'static [TriplePattern],
         bindings: &Bindings,
-        found: &mut Vec<Bindings>,
-    ) {
+        each: Visit,
+    ) -> ControlFlow<()> {
         let Some((first, others)) = triples.split_first() else {
-            found.push(bindings.clone());
-            return;
+            return each(bindings.clone());
         };
         let mut add = |subject: &Term, predicate: &Iri, object: &Term| {
             let mut bindings = bindings.clone();
@@ -127,15 +129,16 @@ impl Queries<'_, '_> {
                     Slot::Constant(constant) => constant == term,
                 });
             if is_match {
-                self.add_matches(others, &bindings, found);
+                self.visit_matches(others, &bindings, each)?;
             }
+            ControlFlow::Continue(())
         };
         let object = known(bindings, &first.object);
         let nodes = &self.index.data.nodes;
         match (known(bindings, &first.subject), object) {
             (Some(subject), object) => {
                 let Some(properties) = nodes.get(&*subject) else {
-                    return;
+                    return ControlFlow::Continue(());
                 };
                 let of_iris = |iris: &[&str]| -> Vec<_> {
                     let found = iris.iter().map(|iri| properties.get_key_value(*iri));
@@ -148,25 +151,30 @@ impl Queries<'_, '_> {
                 for (predicate, objects) in candidates {
                     match &object {
                         Some(object) if objects.contains(object) => {
-                            add(&subject, predicate, object);
+                            add(&subject, predicate, object)?;
                         }
                         Some(_) => {}
-                        None => objects.iter().for_each(|o| add(&subject, predicate, o)),
+                        None => objects
+                            .iter()
+                            .try_for_each(|o| add(&subject, predicate, o))?,
                     }
                 }
             }
             (None, Some(object)) => {
                 for (subject, predicate) in self.index.holders.get(&*object).into_iter().flatten() {
-                    add(subject, predicate, &object);
+                    add(subject, predicate, &object)?;
                 }
             }
             (None, None) => {
                 for (subject, properties) in nodes {
                     for (predicate, objects) in properties {
-                        objects.iter().for_each(|o| add(subject, predicate, o));
+                        objects
+                            .iter()
+                            .try_for_each(|o| add(subject, predicate, o))?;
                     }
                 }
             }
         }
+        ControlFlow::Continue(())
     }
 }

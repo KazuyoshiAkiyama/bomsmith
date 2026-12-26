@@ -55,4 +55,4 @@ The command refuses a document whose relationships have more than 8,388,608 pair
 
 ## A known limit
 
-The time for one rule can grow with the square of the values that one element has. The rule for `profileConformance` lite compares each two licenses of a package. A package with 4,000 concluded licenses takes 9 s, and such a document is invalid.
+The time for one rule can grow with the square of the values that one element has. The rule for `profileConformance` lite compares each two licenses of a package. A package with 4,000 concluded licenses takes 17 s with `oracle` and 0.1 s with `bomsmith`, which stops at the first pair. Such a document is invalid.

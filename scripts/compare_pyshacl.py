@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Compare `check` with pyshacl: compare_pyshacl.py [--documents N] [--seed N]
 
-ORACLE names the binary. Needs `pip install pyshacl==0.40.2`. The documents are those of random_checked.py.
-rdflib reads them, and the functions of the packs are written here again, so only the rules themselves are shared.
-Exit 0: equal results. The script takes out the differences that docs/p1/shacl-contract.md states: B18, J41, and the targets.
+ORACLE names the binary. Needs `pip install pyshacl==0.40.2`.
+Exit 0: equal results in each run that pyshacl finishes.
 """
 
 import argparse
@@ -14,13 +13,14 @@ import re
 import subprocess
 import sys
 import tempfile
-from collections import Counter
+from collections import Counter, defaultdict
+from datetime import date
 
 import pyshacl
 import rdflib
 from rdflib import OWL, RDF, RDFS, BNode, Graph, Literal, URIRef
 from rdflib.collection import Collection
-from rdflib.namespace import SH
+from rdflib.namespace import SH, XSD
 from rdflib.plugins.sparql.operators import register_custom_function
 
 from binary import ORACLE, ROOT
@@ -30,12 +30,13 @@ rdflib.NORMALIZE_LITERALS = False
 rdflib.term._is_valid_uri = lambda _: True
 logging.disable(logging.CRITICAL)
 SOURCES = ROOT / "spec-sources"
+CONTEXT_TYPES = {d["@id"]: d.get("@type") for d in CONTEXT.values() if isinstance(d, dict)}
 PACKS = {"spdx-3.0.1": ["spdx-model.ttl"], **{name: [f"packs/{folder}/shapes/{folder}.ttl", "packs/lib/components.ttl"]
          for name, folder in (("core", "core"), ("ntia", "ntia"), ("cisa", "cisa"), ("cisa-vex", "cisa-vex"), ("bsi-tr-03183-2", "bsi"))}}
 IDENTIFIERS = {kind: {i.lower() for i in ids} for kind, ids in json.loads((SOURCES / "spdx-license-ids.json").read_text(encoding="utf-8")).items() if isinstance(ids, list)}
 DIGITS = {"adler32": 8, "md2": 32, "md4": 32, "md5": 32, "sha1": 40, "blake2b256": 64, "blake2b384": 96, "blake2b512": 128, "sha224": 56, "sha256": 64, "sha384": 96,
           "sha512": 128, "sha3_224": 56, "sha3_256": 64, "sha3_384": 96, "sha3_512": 128}
-COMPONENTS_WITH_SELECT = ("urn:bomsmith:sh:PurlConstraintComponent",)
+COMPONENTS_WITHOUT_VALUE = ("urn:bomsmith:sh:PurlConstraintComponent",)
 FORMS = (("boolean", "true|false|True|False", "true"), ("decimal", r"-?[0-9]+(\.[0-9]+)?", "0.5"), ("Integer", "-?[0-9]+", "1"))
 KEYWORDS = {"(", ")", "AND", "and", "OR", "or", "WITH", "with"}
 
@@ -54,7 +55,6 @@ def is_addition(word):
 
 
 def is_expression(text):
-    """Reduces the words with the rules of the grammar until one operand is left."""
     kinds = "".join("(" if w == "(" else ")" if w == ")" else "&" if w in ("AND", "and", "OR", "or") else "w" if w in ("WITH", "with")
                     else "b" if is_license(w) and is_addition(w) else "l" if is_license(w) else "a" if is_addition(w) else "?" for w in words(text))
     kinds, before = re.sub("[lb]w[ab]", "e", kinds), None
@@ -116,14 +116,14 @@ def register(name, function):
 
 def shapes(files):
     graph = Graph()
-    for file in files:  # rdflib cannot write a prefix for `urn:bomsmith:sh:`.
+    for file in files:
         graph.parse(data=(SOURCES / file).read_text(encoding="utf-8").replace("urn:bomsmith:sh:", "urn:bomsmith:sh#"), format="turtle")
     return graph
 
 
 def with_equal_reading(value, name=None):
-    """JSON-LD makes a number that is not an integer an xsd:double, and it resolves a relative IRI. The reader of bomsmith does neither.
-    rdflib gives some ill-formed booleans and numbers a value, so there are none. compare_binaries.py covers them."""
+    """JSON-LD resolves a relative IRI.
+    rdflib gives some ill-formed booleans and numbers a value."""
     if isinstance(value, dict):
         return {k: with_equal_reading(v, k) for k, v in value.items()}
     if isinstance(value, list):
@@ -172,21 +172,46 @@ def expected(document, data, rules):
         if node is None or isinstance(node, URIRef):
             return str(node or "")
         return " ".join(next(filter(None, ([str(i) for i in Collection(g, node)] for g in (report, rules)))))
-    found = set()
+
+    def rule_of(shape):
+        while isinstance(shape, BNode):
+            shape = rules.value(None, SH.property, shape)
+        return str(shape).replace("sh#", "sh:")
+
+    found = defaultdict(set)
     for result in report.subjects(RDF.type, SH.ValidationResult):
         focus, value = report.value(result, SH.focusNode), report.value(result, SH.value)
         name = component(str(report.value(result, SH.sourceConstraintComponent)))
         if (None, SH.detail, result) in report or focus not in described or name == "class" and isinstance(value, URIRef) and str(value) in declared:
             continue
-        # pyshacl gives no value for a component with a SELECT query.
-        value = None if name in COMPONENTS_WITH_SELECT else value
-        found.add((key(focus), name, path(report.value(result, SH.resultPath)), "" if value is None else key(value), str(report.value(result, SH.resultSeverity)).rpartition("#")[2].lower()))
+        value = None if name in COMPONENTS_WITHOUT_VALUE else value
+        shape, constraint = report.value(result, SH.sourceShape), report.value(result, SH.sourceConstraint)
+        row = (key(focus), name, path(report.value(result, SH.resultPath)), "" if value is None else key(value),
+               str(report.value(result, SH.resultSeverity)).rpartition("#")[2].lower(), rule_of(shape))
+        # pyshacl gives each result of a component of a rule pack the message of the first one.
+        has_message = ":" not in name and any(node and (node, SH.message, None) in rules for node in (shape, constraint))
+        found[row].add(str(report.value(result, SH.resultMessage)) if has_message else None)
     return found
 
 
-def is_only_stricter(row):
-    """J41: `dateTimeStamp` needs a day of the calendar. J42: two times have an order only in one form."""
-    return row[1] in ("datatype", "lessThanOrEquals") and re.search("(created|Time|Date|From|Until)$", row[2], re.IGNORECASE)
+def is_date_time_stamp(text):
+    zone = r"(Z|[+-](0[0-9]|1[0-3]):[0-5][0-9]|[+-]14:00)"
+    time = r"(([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?|24:00:00(\.0+)?)"
+    if not re.fullmatch(f"[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T{time}{zone}", text):
+        return False
+    try:
+        return bool(date.fromisoformat(text[:10]))
+    except ValueError:
+        return False
+
+
+def is_only_stricter(row, document):
+    """rdflib accepts each text as an `xsd:dateTimeStamp`."""
+    focus, name, path, value, *_ = row
+    if name == "lessThanOrEquals":
+        times = document.objects(None if focus == "_:" else URIRef(focus))
+        return any(getattr(o, "datatype", None) == XSD.dateTimeStamp and not is_date_time_stamp(str(o)) for o in times)
+    return name == "datatype" and CONTEXT_TYPES.get(path) == str(XSD.dateTimeStamp) and not is_date_time_stamp(value)
 
 
 def main():
@@ -210,19 +235,22 @@ def main():
             document = Graph().parse(data=json.dumps({**text, "@context": CONTEXT}), format="json-ld")
             data = with_added_triples(document, rules["spdx-3.0.1"])
             for pack in json.loads(report.read_text(encoding="utf-8"))["packs"]:
-                actual = {(re.sub("^_:.*", "_:", r["focus"]), r["component"], " ".join(r["path"]),
-                           "" if r["component"] in COMPONENTS_WITH_SELECT else re.sub("^_:.*", "_:", r.get("value", "")), r["severity"]) for r in pack["results"]}
+                actual = defaultdict(set)
+                for r in pack["results"]:
+                    value = "" if r["component"] in COMPONENTS_WITHOUT_VALUE else re.sub("^_:.*", "_:", r.get("value", ""))
+                    actual[re.sub("^_:.*", "_:", r["focus"]), r["component"], " ".join(r["path"]), value, r["severity"], r["shape"]].add(r["message"])
                 try:
                     wanted = expected(document, data, rules[pack["id"]])
                 except TypeError:  # pyshacl stops at sh:lessThanOrEquals with two values that have no order.
                     count["unfinished"] += 1
                     continue
-                extra = {row for row in actual - wanted if not is_only_stricter(row)}
-                missing = wanted - actual
-                count.update(runs=1, results=len(wanted), stricter=len(actual - wanted - extra), differences=len(extra) + len(missing))
-                for side, rows in (("only check", extra), ("only pyshacl", missing)):
+                extra = {row for row in actual.keys() - wanted.keys() if not is_only_stricter(row, document)}
+                missing = wanted.keys() - actual.keys()
+                other_message = {row for row in wanted.keys() & actual.keys() if None not in wanted[row] and wanted[row] != actual[row]}
+                count.update(runs=1, results=len(wanted), stricter=len(actual.keys() - wanted.keys() - extra), differences=len(extra) + len(missing) + len(other_message))
+                for side, rows in (("only check", extra), ("only pyshacl", missing), ("other message", other_message)):
                     for row in sorted(rows)[:3]:
-                        print(f"seed {seed}, {pack['id']}, {side}: {row}")
+                        print(f"seed {seed}, {pack['id']}, {side}: {row} {wanted.get(row, '')} {actual.get(row, '')}")
     print("\t".join(f"{name}={count[name]}" for name in ("runs", "unfinished", "results", "stricter", "differences")))
     return 1 if count["differences"] or not count["results"] else 0
 

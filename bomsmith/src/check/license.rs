@@ -106,22 +106,20 @@ pub(super) fn is_valid(text: &str) -> bool {
     is_expression(&tokens(text))
 }
 
-/// Empty for a valid expression.
-pub(super) fn problem(text: &str) -> String {
+pub(super) fn problem(text: &str) -> Option<String> {
     let tokens = tokens(text);
     if is_expression(&tokens) {
-        return String::new();
+        return None;
     }
     let unknown = tokens.iter().find_map(|token| match token {
         Token::Word(word) if !is_license(word) && !is_addition(word) => Some(word),
         _ => None,
     });
-    unknown.map_or("syntax error".to_owned(), |word| {
+    Some(unknown.map_or("syntax error".to_owned(), |word| {
         format!("unknown identifier {word}")
-    })
+    }))
 }
 
-/// Whether the expression has only the licenses of `allowed`, a list with spaces or commas.
 pub(super) fn is_within(text: &str, allowed: &str) -> bool {
     let allowed: HashSet<String> = allowed
         .split([' ', ','])
@@ -153,7 +151,7 @@ mod tests {
             "MIT WITH AdditionRef-x",
         ] {
             assert!(is_valid(text), "{text}");
-            assert_eq!(problem(text), "");
+            assert_eq!(problem(text), None);
         }
         for text in [
             "",
@@ -173,10 +171,13 @@ mod tests {
             ")(",
         ] {
             assert!(!is_valid(text), "{text}");
-            assert_ne!(problem(text), "");
+            assert_ne!(problem(text), None);
         }
-        assert_eq!(problem("MIT OR x y"), "unknown identifier x");
-        assert_eq!(problem("MIT OR"), "syntax error");
+        assert_eq!(
+            problem("MIT OR x y").as_deref(),
+            Some("unknown identifier x")
+        );
+        assert_eq!(problem("MIT OR").as_deref(), Some("syntax error"));
     }
 
     #[test]

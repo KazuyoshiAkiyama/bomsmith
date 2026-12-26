@@ -220,10 +220,10 @@ def written_form(triples):
 
 def spdx3_form(triples, pairs):
     term = lambda s: Term("blank", s[2:]) if s.startswith("_:") else Term("iri", s)
-    names = {term(r["converted"]): term(r["original"]) for r in pairs}
-    triples = renamed(triples, names)
+    names = lambda is_label: {term(r["converted"]): term(r["original"]) for r in pairs if r["converted"].startswith("_:") == is_label}
+    triples = renamed(triples, names(False))
     triples = renamed(triples, labels(triples))
-    return without_empty(written_form(renamed(triples, names)))
+    return without_empty(written_form(renamed(triples, names(True))))
 
 
 def identifier(v, keys):

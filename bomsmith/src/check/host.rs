@@ -1,5 +1,3 @@
-//! The functions that a pack calls: B15, J39, and J40 of `docs/open-questions.md`.
-
 use std::collections::HashMap;
 use std::sync::{LazyLock, OnceLock};
 
@@ -11,7 +9,6 @@ use super::license;
 use super::shapes::LEXICAL_FORMS;
 use crate::graph::{Term, xsd};
 
-/// The named lists of a pack.
 pub(super) type Sets = &'static [(&'static str, &'static [&'static str])];
 
 /// SPDX 2.3 annex F.2. The published pattern of `CPE_23` has soft hyphens and line breaks, which are not in this one.
@@ -39,17 +36,15 @@ static REGEXES: LazyLock<HashMap<&'static str, Compiled>> = LazyLock::new(|| {
     all.map(|pattern| (pattern, OnceLock::new())).collect()
 });
 
-/// `None` for a pattern that is not in the packs.
 pub(super) fn matches_pattern(pattern: &str, text: &str) -> Option<bool> {
     let (pattern, regex) = REGEXES.get_key_value(pattern)?;
     let regex = regex.get_or_init(|| Regex::new(pattern).ok()).as_ref()?;
     Some(regex.is_match(text))
 }
 
-/// The number of hexadecimal digits, or 0 for an algorithm with no fixed length.
-fn digest_digits(algorithm: &str) -> usize {
+fn digest_digits(algorithm: &str) -> Option<usize> {
     let name = algorithm.strip_prefix("https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/");
-    match name.unwrap_or_default() {
+    Some(match name? {
         "adler32" => 8,
         "md2" | "md4" | "md5" => 32,
         "sha1" => 40,
@@ -57,8 +52,8 @@ fn digest_digits(algorithm: &str) -> usize {
         "blake2b256" | "sha256" | "sha3_256" => 64,
         "blake2b384" | "sha384" | "sha3_384" => 96,
         "blake2b512" | "sha512" | "sha3_512" => 128,
-        _ => 0,
-    }
+        _ => return None,
+    })
 }
 
 pub(super) fn of_one(name: &str, text: &str) -> Option<Term> {
@@ -67,9 +62,9 @@ pub(super) fn of_one(name: &str, text: &str) -> Option<Term> {
         "cpe.valid" => boolean(matches_pattern(CPE_22, text)? || matches_pattern(CPE_23, text)?),
         "semver.valid" => boolean(matches_pattern(SEMVER, text)?),
         "license.valid" => boolean(license::is_valid(text)),
-        "license.problem" => string(&license::problem(text)),
+        "license.problem" => string(&license::problem(text).unwrap_or_default()),
         "hash.digits" => Term::Literal {
-            text: digest_digits(text).to_string().into(),
+            text: digest_digits(text).unwrap_or(0).to_string().into(),
             datatype: xsd("integer"),
         },
         _ => return None,
@@ -79,7 +74,8 @@ pub(super) fn of_one(name: &str, text: &str) -> Option<Term> {
 pub(super) fn of_two(sets: Sets, name: &str, a: &str, b: &str) -> Option<bool> {
     Some(match name {
         "hash.valid" => {
-            b.len() == digest_digits(a) && b.bytes().all(|digit| digit.is_ascii_hexdigit())
+            b.len() == digest_digits(a).unwrap_or(0)
+                && b.bytes().all(|digit| digit.is_ascii_hexdigit())
         }
         "license.within" => license::is_within(a, b),
         "set.contains" => {

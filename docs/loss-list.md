@@ -40,12 +40,14 @@ For tag-value input, the restored document is the SPDX 2.3 JSON of the same docu
 
 A proof covers the entries. The theorem `apply_entries` in `formal/Bomsmith/LossList/Entry.lean` says that the entries, applied to the reconverted document, give exactly the facts of the input. The section Facts defines a fact.
 
-A comparison in each conversion covers the rest. The proof does not cover the step from the facts to the JSON text and back. Before the conversion writes the loss list, it therefore reads its own loss list, restores the document from it, and compares the result with the input. `givesInputBack` is the result of this comparison.
+A comparison in each conversion covers the rest. The proof does not cover the step from the facts to the JSON text and back. Before the conversion writes the loss list, it therefore reads its own loss list, restores the document from it, and compares the result with the input. `givesInputBack` is the result of this comparison. For an SPDX 3 input, the conversion also reads the written form of the input again and compares the two graphs without the datatypes.
 
 `givesInputBack` is `false` in these cases:
 
 - `unread` has an entry, because the conversion did not read that part of the input.
 - An SPDX 3 input has a ring of blank nodes, or a chain of more than 64 of them. The labels of the section SPDX 3 documents do not tell such nodes apart. No SBOM needs them. The Rust program refuses the input when the written form has more than 64 levels (J63).
+- The reader refuses the written form of an SPDX 3 input. An example is an element whose properties are over a limit when one object holds all of them (J67).
+- An SPDX 3 input has a text at a place where the written form has a link. An example is a text under the full IRI of `suppliedBy` (J67).
 
 `input.contentSha256` lets `oracle restore` make the comparison again. The command computes the digest of the restored document, so its own `givesInputBack` holds also when someone changed the loss list.
 
@@ -344,7 +346,7 @@ The other kinds occur in every direction.
 - `synthesized` is a value that the input does not have. The conversion adds it because the format requires it, or the reverse conversion adds it.
 - `other-form` is a value that no rule declares as a loss, and that the reverse conversion writes in another place or in another form. An example is a package that the `SpdxDocument` names as its root. After the reverse conversion, a `software_Sbom` between them names it. The value is in the file so that the restoration can put it back. `total` and `--fail-on-loss` do not count it.
 - `other-value` is a value that no rule declares as a loss, and for which the reverse conversion writes another value. An example is `software_primaryPurpose` of a file with an additional purpose, because `fileTypes` of SPDX 2.3 does not say which one is primary. This kind counts as a loss. `dataLicense` of SPDX 2.3 and `specVersion` of CycloneDX are `other-form` in this case, because the output holds them.
-- `not-returned` is a value that no rule declares as a loss, and of which the reverse conversion writes no text. An example is a `homepage` with no URI scheme, such as `www.example.org`. The SPDX 3 output holds it, and the conversion to SPDX 2.3 does not write it. This kind counts as a loss.
+- `not-returned` is a value that no rule declares as a loss, and of which the reverse conversion writes no text. For the value of a key, a text that both documents have at the same place does not count as one that the reverse conversion writes (J68). An example is a `homepage` with no URI scheme, such as `www.example.org`. The SPDX 3 output holds it, and the conversion to SPDX 2.3 does not write it. This kind counts as a loss.
 
 The entries come from the comparison, and the rules only explain them. A rule that forgets to declare a loss therefore gives an entry of one of these kinds, and never a missing entry.
 

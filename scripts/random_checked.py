@@ -1,5 +1,3 @@
-"""Random SPDX 3 documents for the rule packs: every class of the model, with values that fit its shapes and values that do not."""
-
 import json
 import random
 import re

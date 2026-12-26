@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::canonical;
 use super::facts::{self, Fact, Format, Place, Value, Written, facts};
+use super::kinds::texts;
 use crate::json::Json;
 
 #[derive(Debug, Clone)]
@@ -115,7 +116,7 @@ pub(super) fn losses<'a>(
     format: &Format,
     input: &'a Json,
     back: &'a Json,
-    explain: impl Fn(&Place, Option<&Json>, Option<&Json>) -> (String, String),
+    explain: impl Fn(&HashSet<&str>, &Place, Option<&Json>, Option<&Json>) -> (String, String),
 ) -> Losses<'a> {
     let (of_input, of_back) = (format.elements(input), format.elements(back));
     let elements = of_input.intersection(&of_back).copied().collect();
@@ -125,12 +126,20 @@ pub(super) fn losses<'a>(
     let lost = input.iter().filter(|w| !in_back.contains(&w.fact));
     let added = back.iter().filter(|w| !in_input.contains(&w.fact));
     let added: Vec<&Written> = added.collect();
+    let returned_of_member = back.iter().flat_map(|w| texts(w.json)).collect();
+    let returned_of_key = added.iter().flat_map(|w| texts(w.json)).collect();
     let of_key = added.iter().filter(|w| !w.fact.place.is_member);
     let of_key: HashMap<&Place, &Written> = of_key.map(|w| (&w.fact.place, *w)).collect();
 
     let entry = |original: Option<&Written<'a>>, converted: Option<&Written<'a>>| {
         let place = &original.or(converted)?.fact.place;
-        let (kind, detail) = explain(place, original.map(|w| w.json), converted.map(|w| w.json));
+        let returned = if place.is_member {
+            &returned_of_member
+        } else {
+            &returned_of_key
+        };
+        let (original_json, converted_json) = (original.map(|w| w.json), converted.map(|w| w.json));
+        let (kind, detail) = explain(returned, place, original_json, converted_json);
         Some(Entry {
             place: place.clone(),
             original: original.cloned(),

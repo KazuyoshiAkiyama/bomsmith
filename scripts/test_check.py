@@ -205,6 +205,22 @@ class Packs(unittest.TestCase):
         file = {"type": "software_File", "spdxId": NS + "f", "name": "p.so"}
         self.assertEqual(without_file_name(file, relationship(NS + "f", relationshipType="contains")), [])
 
+    def test_an_external_id_that_is_a_blank_node_declares_no_element(self):
+        spdx_document = {"type": "SpdxDocument", "spdxId": NS + "d", "import": [{"type": "ExternalMap", "externalSpdxId": {"@id": "_:b"}}]}
+        self.assertIn(("class", "r", "to", ""), results(document(spdx_document, relationship("")), "spdx-3.0.1"))
+
+    def test_the_name_of_an_edge_starts_after_the_first_separator(self):
+        kind = "https://x.org/RelationshipType/RelationshipType/contains"
+        found = results(document({"type": "software_Package", "spdxId": NS + "q", "name": "q"}, relationship(NS + "q", relationshipType=kind)), "ntia")
+        self.assertIn(("sparql", "p", "", "p"), found)
+
+    def test_many_concluded_licenses_take_little_time(self):
+        spdx_document = {"type": "SpdxDocument", "spdxId": NS + "d", "profileConformance": ["lite"]}
+        licenses = [relationship(NS + "a", name=f"r{i}", relationshipType="hasConcludedLicense") for i in range(4000)]
+        start = time.monotonic()
+        self.assertTrue(results(document(spdx_document, *licenses), "core"))
+        self.assertLess(time.monotonic() - start, 5)
+
     def test_each_pack_reports_on_an_almost_empty_document(self):
         for pack in ("ntia", "cisa", "bsi-tr-03183-2"):
             with self.subTest(pack):

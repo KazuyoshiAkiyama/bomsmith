@@ -21,7 +21,6 @@ pub enum Term {
     Literal { text: Arc<str>, datatype: Iri },
 }
 
-/// The IRI, the label with `_:`, or the text.
 pub(crate) fn key(term: &Term) -> Cow<'_, str> {
     match term {
         Term::Iri(iri) => Cow::Borrowed(iri),

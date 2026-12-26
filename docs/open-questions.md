@@ -902,7 +902,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Problem. In the SPDX 3.0.1 model, 15 classes have SHACL constraints and no type `sh:NodeShape`. By the text of SHACL section 2.1.3.3, these constraints select no element. Three of them say that a class is abstract, for example `AnyLicenseInfo`.
 - Adopted. The constraints of each class of the model apply to the instances of the class.
 - Reason. The model marks other abstract classes in the same way with the type, so the missing type looks like a mistake of the model. The prose of SPDX 3.0.1 says that the three classes are abstract.
-- Other options. Follow the text of SHACL. The result then equals that of pyshacl.
+- Other options. Follow the text of SHACL. Each SHACL processor that follows it to the letter gives the same result.
 
 ### J45. A relationship with many values in both `from` and `to`
 
@@ -1048,5 +1048,26 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 
 - Problem. The rules are SHACL and SPARQL in Turtle files. The Rust program needs them in a form that it can run.
 - Adopted. `cargo run -p xtask -- gen-rust` writes the rules as Rust data in `bomsmith/src/check/generated.rs`. The crate `regex` runs the regular expressions.
-- Reason. The compiler checks the types of the rules, and the program reads no rule file when it starts. The generator reads the patterns with the parser of `regex`, so both give a pattern the same meaning.
+- Reason. The compiler checks the types of the rules, and the program reads no rule file when it starts. The generator reads the patterns of the rule packs with the parser of `regex`, so both give such a pattern the same meaning.
 - Other options. Write the rules as JSON. The generated file is smaller. Read the Turtle files when the program starts. A user can add a rule without a new build.
+
+### J66. New names that form a chain
+
+- Problem. `renamed` can say that A is now B and that B is now A. An example is a CycloneDX document whose two components come back in another order. The model applies the pairs twice, so the exchange undoes itself. The loss list then names values that are not lost, and the change of a person goes to the other package.
+- Adopted. The pairs of IRIs apply once, before the blank nodes get their labels. The pairs of labels apply once, after that.
+- Reason. `docs/loss-list.md` already said so. Only the programs differed from it.
+- Other options. Give the components their old order in the reverse conversion. The names then change less often. Refuse a chain. The rule is shorter.
+
+### J67. A promise that restoration cannot keep
+
+- Problem. `givesInputBack` was `true` for two kinds of SPDX 3 input whose restored document is not the input. In the first kind, two objects of `@graph` describe one element, and the element as one object is over a limit. `bomsmith restore` then refuses its own result. In the second kind, a key with the full IRI of a property such as `suppliedBy` holds a text. The restored document holds a link there.
+- Adopted. The conversion reads the written form of the input again. `givesInputBack` is `false` when the reader refuses it, or when a link and a text differ. The loss list still names every loss.
+- Reason. The promise is the reason to keep the file, so it must hold.
+- Other options. Refuse the input. The user learns of the problem at once. Write a text at such a place in another form. The promise then holds for more inputs.
+
+### J68. The same text at two places
+
+- Problem. A lost value was `other-form`, which is no loss, when its text occurred anywhere in the reconverted document. A lost `homepage` with the text `www.example.org` did not count when another package had this text as its name.
+- Adopted. For the value of a key, the text must occur in a value that only the reconverted document has. For a member of an array, the old rule stays.
+- Reason. A value that both documents have was there before, so it is not the lost value in another form. For a member of an array, the stricter rule would count a relationship that the input states twice, once in each direction.
+- Other options. Use the stricter rule for members too. The rule is shorter. Keep the old rule. No count changes.

@@ -6,6 +6,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
@@ -358,6 +359,43 @@ class Entries(unittest.TestCase):
         r = Run("not-returned", "json", source, "--fail-on-loss")
         self.assertEqual(r.code, 3)
         self.assertEqual({e["location"]["field"]: e["kind"] for e in r.list["losses"] if "original" in e}, {"/homepage": "not-returned"})
+
+    def test_the_same_text_at_another_place_does_not_hide_a_loss(self):
+        source = doc(packages=[pkg("SPDXRef-p", homepage="www.example.org"), {**pkg("SPDXRef-q"), "name": "www.example.org"}])
+        r = Run("same-text-elsewhere", "json", source, "--fail-on-loss")
+        self.assertEqual((r.code, [e["kind"] for e in r.at("SPDXRef-p", "/homepage")]), (3, ["not-returned"]))
+
+    def test_two_nodes_that_exchange_their_names(self):
+        components = [{"type": "library", "name": name, "version": version} for name, version in (("zlib", "1.3"), ("curl", "8.0"))]
+        serial = "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79"
+        first = Run("exchange-1", "cdx", {"bomFormat": "CycloneDX", "specVersion": "1.6", "serialNumber": serial, "components": components})
+
+        def change(output):
+            next(c for c in output["components"] if c["name"] == "curl")["version"] = "8.1"
+        for name, edit, curl in (("same", None, "8.0"), ("changed", change, "8.1")):
+            with self.subTest(name):
+                r = Run("exchange-" + name, "spdx3-to-cdx", first.path("out"), "--fail-on-loss", change_output=edit).restore()
+                self.assertEqual((r.code, r.report["notApplied"]), (0, []))
+                versions = {n["name"]: n["software_packageVersion"] for n in r.restored["@graph"] if n["type"] == "software_Package"}
+                self.assertEqual(versions, {"curl": curl, "zlib": "1.3"})
+
+    def test_no_promise_for_a_document_that_does_not_read_back_as_the_same_graph(self):
+        half = lambda i: {"type": "software_Package", "spdxId": RICH_NS + "SPDXRef-half", "creationInfo": "_:ci", "name": "half",
+                          **{f"https://example.org/p{i}-{j}": "x" for j in range(200)}}
+        link = {"type": "software_Package", "spdxId": RICH_NS + "SPDXRef-link", "creationInfo": "_:ci", "name": "link",
+                "https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy": "https://example.org/text"}
+        for direction in ("spdx3", "spdx3-to-cdx"):
+            for name, nodes in (("too many properties", (half(0), half(1))), ("a text under the IRI of a link", (link,))):
+                with self.subTest(name, direction=direction):
+                    r = Run("no-promise", direction, one_package_document(*nodes))
+                    self.assertEqual((r.list["givesInputBack"], "contentSha256" in r.list["input"]), (False, False))
+
+    def test_many_unread_values_take_little_time(self):
+        source = doc(packages=[pkg(f"SPDXRef-p{i}", unknown=1) for i in range(8000)])
+        start = time.monotonic()
+        r = Run("many-unread", "json", source)
+        self.assertEqual(r.list["summary"]["byKind"]["unread-input"], 8000)
+        self.assertLess(time.monotonic() - start, 5)
 
     def test_a_value_that_the_output_holds_is_no_loss(self):
         source = json.loads((ROOT / "tests" / "judgments" / "d1.spdx.json").read_text())

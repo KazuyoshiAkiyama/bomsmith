@@ -1,5 +1,3 @@
-//! The data graph: section "The data" of `docs/p1/shacl-contract.md`.
-
 use std::collections::{HashMap, HashSet};
 
 use super::generated::{INDIVIDUALS, SUPER_CLASSES};
@@ -9,7 +7,6 @@ use crate::json::ELEMENTS;
 const CORE: &str = "https://spdx.org/rdf/3.0.1/terms/Core/";
 const RELATION: &str = "urn:bomsmith:rel:";
 
-/// `None` for a blank node.
 pub(super) fn text(term: &Term) -> Option<&str> {
     match term {
         Term::Iri(text) | Term::Literal { text, .. } => Some(text),
@@ -26,7 +23,6 @@ pub(super) fn objects<'g>(
     objects.into_iter().flat_map(Objects::iter)
 }
 
-/// The document with the types of the individuals of the model and one edge for each pair of a relationship.
 pub(super) fn data_graph(document: &Graph) -> Result<Graph, String> {
     let core = |name: &str| format!("{CORE}{name}");
     let (from, to, kind) = (core("from"), core("to"), core("relationshipType"));
@@ -49,7 +45,7 @@ pub(super) fn data_graph(document: &Graph) -> Result<Graph, String> {
     let mut data = document.clone();
     for (node, kind) in relationships() {
         let Term::Iri(kind) = kind else { continue };
-        let name = kind.rsplit("/RelationshipType/").next().unwrap_or(kind);
+        let name = kind.split("/RelationshipType/").last().unwrap_or(kind);
         let edge: Iri = format!("{RELATION}{name}").into();
         for source in objects(document, node, &from) {
             for target in objects(document, node, &to) {
@@ -65,13 +61,12 @@ pub(super) fn data_graph(document: &Graph) -> Result<Graph, String> {
     Ok(data)
 }
 
-/// The IRIs that an `ExternalMap` declares and that have no type in the document (B18, J46).
 pub(super) fn untyped_external_iris(document: &Graph) -> HashSet<&str> {
     let declared = document.nodes.values().filter_map(|properties| {
         let ids = properties.get(format!("{CORE}externalSpdxId").as_str())?;
         Some(ids.iter())
     });
-    let texts = declared.flatten().map(|id| text(id).unwrap_or_default());
+    let texts = declared.flatten().filter_map(text);
     texts
         .filter(|iri| {
             let node = document.nodes.get(&Term::Iri((*iri).into()));
@@ -82,10 +77,8 @@ pub(super) fn untyped_external_iris(document: &Graph) -> HashSet<&str> {
 
 pub(super) struct Index<'g> {
     pub data: &'g Graph,
-    /// The subjects and predicates of the triples with this object.
     pub holders: HashMap<&'g Term, Vec<(&'g Term, &'g Iri)>>,
-    /// The nodes of the document in each class, which includes those of its subclasses.
-    pub described: HashMap<&'g str, Vec<&'g Term>>,
+    pub document_nodes_of_class: HashMap<&'g str, Vec<&'g Term>>,
 }
 
 impl<'g> Index<'g> {
@@ -95,7 +88,7 @@ impl<'g> Index<'g> {
             super_classes.entry(class).or_default().push(above);
         }
         let mut holders: HashMap<_, Vec<_>> = HashMap::new();
-        let mut described: HashMap<_, Vec<_>> = HashMap::new();
+        let mut document_nodes_of_class: HashMap<_, Vec<_>> = HashMap::new();
         for (node, properties) in &data.nodes {
             for (predicate, objects) in properties {
                 for object in objects.iter() {
@@ -113,13 +106,13 @@ impl<'g> Index<'g> {
                 }
             }
             for class in classes {
-                described.entry(class).or_default().push(node);
+                document_nodes_of_class.entry(class).or_default().push(node);
             }
         }
         Index {
             data,
             holders,
-            described,
+            document_nodes_of_class,
         }
     }
 

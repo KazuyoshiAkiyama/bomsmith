@@ -6,7 +6,6 @@ use super::host::{self, Sets, matches_pattern};
 use super::rules::{Binary, Constant, Expression, Unary};
 use crate::graph::{Term, XSD, xsd};
 
-/// The values of the variables of one solution.
 pub(super) type Bindings = Vec<(&'static str, Term)>;
 
 pub(super) fn value_of<'b>(bindings: &'b Bindings, variable: &str) -> Option<&'b Term> {
@@ -44,7 +43,6 @@ pub(super) fn boolean(value: bool) -> Term {
     }
 }
 
-/// The text and the local name of the datatype, for a datatype of XSD.
 fn literal(term: &Term) -> Option<(&str, &str)> {
     match term {
         Term::Literal { text, datatype } => Some((text, datatype.strip_prefix(XSD)?)),
