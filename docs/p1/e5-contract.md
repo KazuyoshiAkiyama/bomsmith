@@ -2,7 +2,7 @@
 
 - Scope: work item E5 of `docs/p1/stage1.md`. The first direction reads CycloneDX JSON with the reader of E2, and writes SPDX 3.0.1 JSON-LD and a report.
 - Mapping source: `docs/mapping/spdx3-cdx16.md`, which the maintainer approved on 2026-12-26.
-- Theorem statements: section 3. The maintainer approved the statements of stage 1 on 2026-12-26. The maintainer has not reviewed those of stages 2 and 3 yet.
+- Theorem statements: section 3. The maintainer approved the statements of stages 1 and 2 on 2026-12-26. The maintainer has not reviewed those of stage 3 yet.
 
 ## 1. Shape of the conversion
 
