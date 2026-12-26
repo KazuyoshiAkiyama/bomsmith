@@ -12,6 +12,7 @@ structure Limits where
   nameBytes : Nat := 1024
   numberChars : Nat := 64
   properties : Nat := 256
+  types : Nat := 100
   names : Nat := 4096
   elements : Nat := 8 * 1024 * 1024
 
@@ -45,6 +46,8 @@ def Limits.checkText (l : Limits) (text : String) : Except String Unit := do
 
 def idNames : List String := ["spdxId", "@id", "SPDXID", "documentNamespace"]
 
+def typeNames : List String := ["type", "@type"]
+
 def elementLists : List String := ["@graph", "packages", "files", "snippets"]
 
 private def pointer (path : List String) : String :=
@@ -68,6 +71,8 @@ private partial def checkValue (l : Limits) (path : List String) (seen : Std.Has
       exceeds "bytes in an identifier" l.idBytes (pointer path)
     return seen
   | .arr xs => do
+    if xs.size > l.types && path.head?.any typeNames.contains then
+      exceeds "items in a list of types" l.types (pointer path)
     let mut seen := seen
     for x in xs, i in [0:xs.size] do seen ← checkValue l (toString i :: path) seen x
     return seen

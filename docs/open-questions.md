@@ -497,5 +497,6 @@ Decision. The maintainer decided on 2026-12-26 which input bomsmith refuses.
 1. The conversion refuses an SPDX 3 input in which the value of a property is a number with more than 100,000 decimal places. `Lean.Json.parse` refuses a positive exponent above the same number.
 2. bomsmith refuses input beyond a generous estimate of what an SBOM can hold. Proofs cover the properties that matter inside that range. Work on speed or proofs for input outside the range has no value.
 3. Section 13 of `docs/conversion-rules.md` holds the limits. The Rust SPDX 3 core gets the same ones. The maintainer wrote "about 8 million" elements, and both sides read it as 8,388,608.
+4. The list under `type` or `@type` of an object has at most 100 items. The limit counts the two names separately. The maintainer approved it on 2026-12-26 for bomsmith and for the Rust SPDX 3 core.
 
 No theorem covers the check of the limits, because of point 2. `formal/Test.lean` tests the number of elements with a small limit, and `scripts/test_limits.py` tests each other limit at its edge.

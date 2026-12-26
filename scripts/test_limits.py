@@ -86,6 +86,24 @@ class Limits(unittest.TestCase):
                 number = lambda n: spdx3({"zz": "N"}).replace('"N"', "1." + "2" * (59 + n) + exponent)
                 self.assertLimit("spdx3", number(0), number(1), "64 characters in a number")
 
+    def test_types(self):
+        for name in ("type", "@type"):
+            many = lambda n: ["software_Package"] + ["https://e.org/T"] * (99 + n)
+            places = {"/@graph/0": lambda n: spdx3({name: many(n)}),
+                      "/@graph/0/zz/0": lambda n: spdx3({"zz": [{name: many(n)}]})}
+            for place, make in places.items():
+                with self.subTest(name, place=place):
+                    self.assertLimit("spdx3", make(0), make(1), f"{place}/{name}: more than 100 items in a list of types")
+
+    def test_the_limit_of_types_counts_each_list_alone(self):
+        types = ["software_Package"] + ["https://e.org/T"] * 99
+        for name, fields in {"both names": {"type": types, "@type": types},
+                             "a list below a type": {"type": ["software_Package", types + ["x"]]},
+                             "another list": {"zz": types * 2}}.items():
+            with self.subTest(name):
+                code, stderr = self.convert("spdx3", spdx3(fields))
+                self.assertEqual(code, 0, stderr[:300])
+
     def test_identifiers(self):
         iri = lambda n: "https://e.org/" + "i" * (32768 - 14 + n)
         self.assertLimit("spdx3", spdx3({"spdxId": iri(0)}), spdx3({"spdxId": iri(1)}), "/@graph/0/spdxId: more than 32768 bytes in an identifier")
