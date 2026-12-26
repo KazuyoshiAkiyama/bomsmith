@@ -46,9 +46,9 @@ pattern invalid-output, is the first column of a row of one of the tables of exp
 fails when a pattern is in none of them, and when RULES.tsv lists no pattern.
 
 declared (R7): each value that the round trip loses has a rule that declares it, so LOSSES has no entry of the
-kinds `other-value` and `not-returned`. RESTORED equals INPUT except for the differences
-that docs/loss-list.md allows: a repeated member of an array, and a key with an empty array. The conversion to SPDX 2.3 of an example other
-than `lossy` declares no loss.
+kinds `other-value` and `not-returned`. RESTORED equals INPUT except for the differences that docs/loss-list.md
+allows: a repeated member of an array, and a key with an empty array. The conversion to SPDX 2.3 of an example
+other than `lossy` declares no loss.
 
 Each mode prints every difference and exits 1 when there is one. Exit 2: a file cannot be read.
 """

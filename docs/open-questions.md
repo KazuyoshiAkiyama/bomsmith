@@ -586,7 +586,7 @@ The next table gives the state of each part. No work of P1 is open.
 
 The maintainer decided on 2026-12-26 to leave out E8, the comparison with bomsmith 0.1. The completion of P1 does not depend on it. No test therefore shows where the results of the model differ from those of 0.1. The proofs, the official examples, and the generated documents are the evidence for the model.
 
-All of P1 was done on 2026-12-26, so the model is complete. The branch `lean-model` keeps it. The branch starts at the commit that adds this paragraph, and it gets no more commits. `main` still holds the Lean files until the Rust implementation replaces them, and nobody develops them there. The maintainer has not reviewed the definitions of E3 and E4 that `docs/worklog.md` lists. An order that comes from this review, or from the pages of the judgments, changes the Rust implementation.
+All of P1 was done on 2026-12-26, so the model is complete. The branch `lean-model` keeps it. The branch starts at the commit that adds this paragraph, and it gets no more commits. The Rust implementation replaced the Lean files on `main` on the same day. The maintainer has not reviewed the parts that `docs/worklog.md` lists. An order that comes from this review, or from the pages of the judgments, changes the Rust implementation.
 
 The four parts of P1 do not name OpenVEX, CSAF, `merge`, `diff`, `query`, or `normalize` of `docs/spec.md`. Those functions have no Lean model.
 
@@ -1078,7 +1078,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 
 - Problem. `CLAUDE.md` asked for a Lean proof with each feature. `main` has no Lean now, and B41 rules out work on both.
 - Adopted. Each feature has tests that fail when its behavior breaks. `docs/rust-implementation.md` keeps the property that each theorem of the model states, with its test. `givesInputBack` of the loss list also checks each conversion while it runs.
-- Reason. The properties stay the measure for the code, although no proof covers a new one.
+- Reason. A reviewer can still compare the code with the property of each theorem. No proof covers a new property.
 - Other options. Prove new rules in the archived model first. The proof covers all inputs. Verify the Rust code with a tool. The proof is about the code that runs.
 
 ### J70. The recorded results
@@ -1091,6 +1091,6 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J71. The name of bomsmith in the output, and a class that is no IRI
 
 - Problem. The model wrote the name `bomsmith-0.0.1` as the author when the input names none. The report of the conversion to SPDX 2.3 also left out a class of a written element when that class was a blank node or a text. The loss list had it.
-- Adopted. The name is `bomsmith`, with no version. The report names every class that is not written.
+- Adopted. The conversions write the name `bomsmith`, with no version. The report names every class that is not written.
 - Reason. `bomsmith restore` runs the reverse conversion again. With a version in the name, a new version of bomsmith would restore an older loss list to a document that is not the input. Section 11 of `docs/conversion-rules.md` already asks for a loss for every other class.
 - Other options. Write the version of the program. The output says which version wrote it. Keep `bomsmith-0.0.1`. No output changes.

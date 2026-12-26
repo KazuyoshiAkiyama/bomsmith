@@ -123,22 +123,15 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 ## What to do next
 
-The files under `formal/`, the scripts that read them, and `oracle` in items 1 and 2 are on the branch `lean-model`.
-
-1. User review of E3. The items are the definitions `structural`, `rule`, and `NoInformation` (`formal/Bomsmith/Spdx2To3/Convert.lean`), rows G1 to G21 of `docs/ambiguities.md`, and the 7 new loss patterns. After approval, move the three definitions from `PENDING_REVIEW` to `DEFINITIONS` in `scripts/check_approved_statements.py` with the approving commit as their baseline. The review also decides these points.
-   - The deletion of `rule_losses_known` and `relationship_losses_known` from `formal/Test.lean`.
-   - The seeded defect of C7 that changed after the contract was committed (`2e11899`).
-   - The detail of a tag-value reader message repeats the line when the message already quotes it.
+1. Reduce the memory of `Json` and `Graph` (`docs/rust-implementation.md`, "Speed and memory"). Then treat the slow inputs of the same section.
+2. Split the package into crates before the first publication (J55).
+3. Changes that the maintainer orders after a review. The maintainer has not reviewed these parts.
+   - The judgments of B43 in `docs/open-questions.md`, which the judgments pages show with examples.
+   - Rows G1 to G48 of `docs/ambiguities.md`, and the loss patterns of `docs/conversion-rules.md`.
+   - B30 of `docs/open-questions.md`. The conversion copies a malformed value as it is, and the report does not name each value of a snippet or a map that is not written. The loss list holds these values.
+   - The detail of a message of the tag-value reader repeats the line when the message already quotes it.
    - An annotation that names no element gives one loss at `input` and one loss for each of its lines.
    - A repeated tag that can occur once is a loss even when both lines hold the same value (G21).
-   - Open points in the code from the comment reviews: `Loss23.pattern : String` (approved type), the `seeAlso` constant in `singleValued`, the fuel of `contentLabel` and of `canInline`, the first-match lookup of `Ctx.package?`, and the name `OwnerKind.license`.
-2. User review of E4. The items are the definition `toSpdx2` (`formal/Bomsmith/Spdx3To2/Convert.lean`, the fourth name of `PENDING_REVIEW`), rows G22 to G48 of `docs/ambiguities.md` (B27), and the amendments of `docs/p1/e4-contract.md` that were written after code existed (sections 9 to 19). The review also decides these points.
-   - B28: the maintainer chose the losses and the retreated entries on 2026-12-22, and the conversions follow that. J35 of B43 withdrew `norm23`, `KnownValues`, `roundtrip_2_3_2`, and `norm23_losses`.
-   - B29: one case stays open, a member of `documentDescribes` or of `hasFiles` that names an element of the document through the namespace of the document. The output is correct, and the comparison reports a loss.
-   - B30, B31, B32, and B33 wait for a decision. In B30, the report does not name each value of a snippet or a map that is not written. The loss list file holds them.
-   - Commit `a8bee13` removed the theorem `LossKind.mem_all` of `formal/Bomsmith/Spdx3To2/Losses.lean` and the definitions `agentClasses` and `texts`, which E4 had added and nothing called. Commit `47ed832` restored the theorem. The two definitions stay removed.
-   - Commit `e1cf897` changed the shared reader `formal/Bomsmith/Spdx3/JsonLd.lean`: a node object with no `@id` gets a label that the input does not hold. `oracle read-jsonld` gives the same triples before and after on the 46 tracked SPDX 3 inputs. None of them holds a `_:g` label, which is the only case that the change affects, so only the class `ReaderLabels` of `scripts/test_convert_back.py` tests the change.
-   - The comparison of R7 and R8 calls `structural`, `rule`, and `noInformation` (the function behind `NoInformation`) of E3, and those definitions are not approved. A change of them in the review of E3 changes the comparison and the generator of R8. The conversion `toSpdx2` does not call them.
-   - Open points in the code from the comment reviews: the fuel of `blankColors.go` and of `freshId` rests on an argument that is tested and not proved, and `namespaceGenerated` copies a private condition of `Spdx2.context`.
-   - Whether `artifactOfs` enters the model (carried over from E3).
-3. The Rust implementation. First reduce the memory of `Json` and `Graph` (`docs/rust-implementation.md`, "Speed and memory"). Then the slow inputs of the same section, and the split into crates before the first publication (J55).
+4. `artifactOfs` of SPDX 2.3 is not in the document type. Decide whether to add it.
+
+The points about Lean definitions that waited for a review are in this file on the branch `lean-model`. B31, B32, and B33 are about the comparison and the theorems of the model, so no work on them follows.
