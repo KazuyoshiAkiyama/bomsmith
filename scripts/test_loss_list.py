@@ -406,6 +406,18 @@ class Entries(unittest.TestCase):
         self.assertTrue(r.report["givesInputBack"])
         self.assertEqual(len(node(r.restored, "v")["one"]), len(values))
 
+    def test_a_blank_node_that_is_a_type_keeps_its_content(self):
+        for kind in ("_:t", ["Foo", "_:t"]):
+            with self.subTest(kind):
+                source = one_package_document({"type": kind, "spdxId": NS + "#v", "creationInfo": "_:ci"}, {"@id": "_:t", "comment": "in the type"})
+                r = Run("blank-type", "spdx3", source).restore()
+                self.assertTrue(r.report["givesInputBack"])
+                self.assertIn("in the type", json.dumps(r.restored))
+
+    def test_a_number_with_no_fraction_is_an_integer(self):
+        r = Run("whole-number", "spdx3", one_package_document({"type": "Foo", "spdxId": NS + "#v", "x": [5.0, 5, 1.5]})).restore()
+        self.assertEqual(node(r.restored, "v")["x"], [1.5, 5])
+
     def test_a_shared_long_text_is_written_once(self):
         shared = {"@id": "_:x", "type": "ExternalRef", "externalRefType": "other", "locator": ["https://e.org"], "comment": "long " * 40_000}
         packages = [{"type": "software_Package", "spdxId": f"{RICH_NS}SPDXRef-e{i}", "creationInfo": "_:ci", "name": f"e{i}", "externalRef": ["_:x"]} for i in range(30)]
@@ -520,6 +532,14 @@ class ChangedOutput(unittest.TestCase):
         p1, p2 = sorted(r.restored["packages"], key=lambda p: p["SPDXID"])
         self.assertEqual((p1["name"], p1["homepage"], p1["checksums"], p2.get("supplier")), ("renamed", "https://example.org/new", sums, None))
         self.assertEqual(self.fields(r), {("SPDXRef-p1", "/homepage"), ("SPDXRef-p2", "/supplier")})
+
+    def test_a_value_does_not_replace_the_changed_keys_below_it(self):
+        def change(output):
+            next(n for n in output["@graph"] if n["type"] == "CreationInfo")["created"] = "2020-01-01T00:00:00Z"
+        r = Run("empty-object", "json", {**doc(packages=[pkg()]), "creationInfo": {}}, change_output=change).restore()
+        self.assertEqual(r.restored["creationInfo"]["created"], "2020-01-01T00:00:00Z")
+        self.assertFalse(r.report["givesInputBack"])
+        self.assertIn("/creationInfo", [e["location"]["field"] for e in r.report["notApplied"]])
 
     def test_a_removed_element_stays_removed(self):
         def change(data):

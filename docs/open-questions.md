@@ -570,17 +570,19 @@ Decision. The maintainer decided on 2026-12-26 how the Lean model and the Rust i
 
 This changes the part of B38 in which the conversion stays in Lean and the Rust core serves only for comparison in tests. That part holds until the model is complete.
 
-The next table lists the work that the complete model still needs. E8 is the only open row.
+The next table gives the state of each part. No work of P1 is open.
 
 | Part | Open work | Source |
 | --- | --- | --- |
 | 1. Element-level correspondence | Nothing in E5. The conversions work in both directions, and the comparison of the routes is done. | `docs/p1/e5-contract.md`, J32 of B43 |
 | 1. Element-level correspondence | Nothing in E4. Its two open theorems are withdrawn. | J35 of B43 |
-| 1. Element-level correspondence | E8, the differential test against 0.1, whose binary is not on the development machine | `docs/worklog.md`, "What to do next" |
+| 1. Element-level correspondence | Nothing in E8. The comparison with 0.1 is left out. | The decision of 2026-12-26 below |
 | 2. Semantics of SHACL | Nothing. `report_iff` is the proof. | `docs/p1/shacl-contract.md` |
 | 3. Verified JSON-LD reader | Nothing. `readValue_correct` proves which triples come from which node object. The contract lists the definitions that it relies on. | `docs/p1/jsonld-contract.md` |
 | 4. Speed of `decode` | Nothing. The measurements call for no change. | J43 of B43 |
 | Loss list and restoration | Nothing. `docs/loss-list.md` is the specification, and `apply_entries` is the proof. | J2 to J7 and J23 to J35 of B43 |
+
+The maintainer decided on 2026-12-26 to leave out E8, the comparison with bomsmith 0.1. The completion of P1 does not depend on it. No test therefore shows where the results of the model differ from those of 0.1. The proofs, the official examples, and the generated documents are the evidence for the model.
 
 The four parts of P1 do not name OpenVEX, CSAF, `merge`, `diff`, `query`, or `normalize` of `docs/spec.md`. Those functions have no Lean model.
 
@@ -938,6 +940,20 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J50. How the specification of the loss list is checked
 
 - Problem. The Rust implementation will follow `docs/loss-list.md`. A gap in the text shows only when someone writes a program from it.
-- Adopted. `scripts/test_loss_list_spec.py` restores documents from the text alone. It shares no code with Lean, and it calls `oracle` only for the reverse conversion. Its digest has to equal the one in the loss list.
-- Reason. Such a program finds each gap now, and the Rust implementation can use it as a comparison.
+- Adopted. `scripts/test_loss_list_spec.py` restores documents by the rules of the text. It shares no code with Lean, and it calls `oracle` only for the reverse conversion. For the input and for the restored document, its digest has to equal the one in the loss list. For a changed output, its list of entries that do not apply has to equal the one of `oracle restore`.
+- Reason. Such a program finds gaps now. Its first version and a review of it found six rules that the text did not state or stated wrongly. The Rust implementation can use it as a comparison.
 - Other options. Wait for the Rust implementation. One program less to maintain. A list of input files with their expected results. Any language can use it with no Python.
+
+### J51. A number with no fraction, written with one
+
+- Problem. The JSON-LD reader made `5.0` a decimal and `5` an integer. The reverse conversion then gave the text `"5"` for `5.0`.
+- Adopted. A number whose value is whole is an integer, so `5.0` and `5` are the same value.
+- Reason. JSON-LD 1.1 has the same rule, and a number stays a number.
+- Other options. Keep the decimal and write `5.0` again. The spelling of the input survives.
+
+### J52. A blank node as a type
+
+- Problem. `type` can name a blank node of the same document. The writer put that node into no object, so its content was lost, and `givesInputBack` was still `true`.
+- Adopted. Such a node stays in `@graph` with its label, and `type` holds the label.
+- Reason. No content is lost. SPDX 3 has no such document, so a rule for a nested form would serve nobody.
+- Other options. Refuse the input. The rules for the written form need one case less. Nest the node under `type`. The document has no label.

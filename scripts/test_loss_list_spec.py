@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""A second implementation of the restoration, from the text of docs/loss-list.md alone."""
-
 import hashlib
+import itertools
 import json
 import pathlib
+import random
 import re
 import subprocess
 import sys
 import unittest
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
@@ -25,7 +25,10 @@ ALWAYS_ARRAY = set(re.search(r"<!-- array properties -->\n```text\n(.*?)```", SP
 IDENTIFIERS = {"SPDX2": ("SPDXID", "licenseId"), "SPDX3": ("spdxId", "@id"), "CycloneDX": ("bom-ref",)}
 
 
-# --- Canonical text
+Term = namedtuple("Term", "kind text datatype", defaults=[None])
+Place = namedtuple("Place", "element path is_member")
+Fact = namedtuple("Fact", "place kind text")
+
 
 def number_text(n):
     text = format(Decimal(str(n)), "f")
@@ -57,21 +60,19 @@ def without_empty(v):
     return v
 
 
-# --- SPDX 3 documents. A term is ("iri", iri), ("blank", label), or ("literal", text, datatype).
-
 def triples_of(document):
     out, count = set(), 0
 
     def reference(s):
         term = TERMS.get(s)
-        return ("blank", s[2:]) if s.startswith("_:") else ("iri", s if term is None else term if isinstance(term, str) else term["@id"])
+        return Term("blank", s[2:]) if s.startswith("_:") else Term("iri", s if term is None else term if isinstance(term, str) else term["@id"])
 
     def literal(v, datatype):
         if isinstance(v, bool):
-            return ("literal", json.dumps(v), datatype or XSD + "boolean")
+            return Term("literal", json.dumps(v), datatype or XSD + "boolean")
         if isinstance(v, str):
-            return ("literal", v, datatype or XSD + "string")
-        return ("literal", number_text(v), datatype or XSD + ("integer" if v == int(v) else "decimal"))
+            return Term("literal", v, datatype or XSD + "string")
+        return Term("literal", number_text(v), datatype or XSD + ("integer" if v == int(v) else "decimal"))
 
     def value(term, v):
         kind = term.get("@type")
@@ -81,14 +82,14 @@ def triples_of(document):
             return reference(v)
         if isinstance(v, str) and kind == "@vocab":
             own = term.get("@context", {}).get("@vocab")
-            return reference(v) if v in TERMS or own is None or ":" in v else ("iri", own + v)
+            return reference(v) if v in TERMS or own is None or ":" in v else Term("iri", own + v)
         return literal(v, None if kind in ("@id", "@vocab") else kind)
 
     def node(fields):
         nonlocal count
         name = fields.get("spdxId", fields.get("@id"))
         count += name is None
-        subject = ("blank", f" {count}") if name is None else reference(name)
+        subject = Term("blank", f" {count}") if name is None else reference(name)
         for k, v in fields.items():
             if k in ("spdxId", "@id"):
                 continue
@@ -115,16 +116,16 @@ def renamed(triples, names):
 
 def labels(triples):
     nodes = by_subject(triples)
-    blanks = {t for s, _, o in triples for t in (s, o) if t[0] == "blank"}
+    blanks = {t for s, _, o in triples for t in (s, o) if t.kind == "blank"}
 
     def label(node, known):
         rows = []
         for p, o in nodes.get(node, ()):
-            value = {"iri": o[1]} if o[0] == "iri" else {"label": known[o][1]} if o[0] == "blank" else {"text": o[1], "datatype": o[2]}
+            value = {"iri": o.text} if o.kind == "iri" else {"label": known[o].text} if o.kind == "blank" else {"text": o.text, "datatype": o.datatype}
             rows.append({"property": p, **value})
-        return ("blank", "b" + digest(rows)[:32])
-    inner = {b for b in blanks if any(o[0] == "blank" for _, o in nodes.get(b, ()))}
-    known = {b: ("blank", "b") if b in inner else label(b, {}) for b in blanks}
+        return Term("blank", "b" + digest(rows)[:32])
+    inner = {b for b in blanks if any(o.kind == "blank" for _, o in nodes.get(b, ()))}
+    known = {b: Term("blank", "b") if b in inner else label(b, {}) for b in blanks}
     for _ in range(65):
         following = {b: label(b, known) for b in inner}
         if all(known[b] == following[b] for b in inner):
@@ -134,17 +135,35 @@ def labels(triples):
 
 
 def copied(nodes):
-    is_info = lambda n: (RDF_TYPE, ("iri", CREATION_INFO)) in nodes.get(n, ())
+    types = {o for rows in nodes.values() for p, o in rows if p == RDF_TYPE}
+    has_no_size = lambda n: n not in nodes or n in types or (RDF_TYPE, Term("iri", CREATION_INFO)) in nodes[n]
     sizes = {}
     for _ in range(17):
         for node, rows in nodes.items():
-            if node[0] == "blank" and node not in sizes and not is_info(node):
-                parts = [o for _, o in rows if o[0] == "blank" and o in nodes and not is_info(o)]
+            if node.kind == "blank" and node not in sizes and not has_no_size(node):
+                parts = [o for _, o in rows if o.kind == "blank" and not has_no_size(o)]
                 if all(o in sizes for o in parts):
-                    size = 1 + sum(len(o[1].encode()) for _, o in rows if o[0] != "blank") // 1024 + sum(sizes[o] for o in parts)
+                    size = 1 + sum(len(o.text.encode()) for _, o in rows if o.kind != "blank") // 1024 + sum(sizes[o] for o in parts)
                     if size <= 16:
                         sizes[node] = size
     return set(sizes)
+
+
+def with_copies(triples):
+    nodes, out, count = by_subject(triples), set(), itertools.count()
+    copies, held = copied(nodes), {o for _, _, o in triples}
+
+    def add(subject, rows):
+        for p, o in rows:
+            if o in copies:
+                copy = Term("blank", f"copy {next(count)}")
+                add(copy, nodes[o])
+                o = copy
+            out.add((subject, p, o))
+    for node, rows in nodes.items():
+        if node not in copies or node not in held:
+            add(node, rows)
+    return out
 
 
 NAMES = {}
@@ -155,59 +174,57 @@ for _name in sorted((k for k in TERMS if not k.startswith("@")), reverse=True):
 
 
 def written_form(triples):
+    triples = with_copies(triples)
     nodes = by_subject(triples)
-    copies = copied(nodes)
-    holders = Counter(o for _, _, o in triples if o[0] == "blank")
-    held = lambda o: o in nodes and (o in copies or holders[o] == 1)
+    holders = Counter(o for _, _, o in triples if o.kind == "blank")
+    types = {o for _, p, o in triples if p == RDF_TYPE}
+    held = lambda o: holders[o] == 1 and o not in types
 
-    def value(name, o):
+    def value(name, o, is_nested):
         term = TERMS.get(name)
         kind, own = (term.get("@type"), term.get("@context", {}).get("@vocab")) if isinstance(term, dict) else (None, None)
         reference = kind in ("@id", "@vocab")
-        if o[0] == "blank":
-            return fields(o) if held(o) else "_:" + o[1] if reference else {"@id": "_:" + o[1]}
-        if o[0] == "iri":
+        if o.kind == "blank":
+            return fields(o, is_nested) if is_nested(o) else "_:" + o.text if reference else {"@id": "_:" + o.text}
+        if o.kind == "iri":
             if not reference:
-                return {"spdxId": o[1]}
-            rest = o[1][len(own):] if kind == "@vocab" and own and o[1].startswith(own) else ""
-            return rest if rest and ":" not in rest and rest not in TERMS else NAMES.get(o[1], o[1])
-        _, text, datatype = o
+                return {"spdxId": o.text}
+            rest = o.text[len(own):] if kind == "@vocab" and own and o.text.startswith(own) else ""
+            return rest if rest and ":" not in rest and rest not in TERMS else NAMES.get(o.text, o.text)
+        text, datatype = o.text, o.datatype
         if datatype in (XSD + "integer", XSD + "nonNegativeInteger", XSD + "positiveInteger"):
             return int(text) if re.fullmatch(r"0|-?[1-9][0-9]*", text) else text
         if datatype == XSD + "boolean" and text in ("true", "false"):
             return text == "true"
-        if datatype == XSD + "decimal" and kind is None and re.fullmatch(r"-?[0-9]+\.[0-9]+", text) and number_text(text) == text:
+        if datatype == XSD + "decimal" and (kind is None or reference) and re.fullmatch(r"-?[0-9]+\.[0-9]+", text) and number_text(text) == text:
             return Decimal(text)
         return text
 
-    def fields(node):
+    def fields(node, is_nested):
         reached.add(node)
         values = defaultdict(list)
         for p, o in nodes[node]:
             name = "type" if p == RDF_TYPE else NAMES.get(p, p)
-            values[name].append(NAMES.get(o[1], o[1]) if p == RDF_TYPE else value(name, o))
+            values[name].append(("_:" + o.text if o.kind == "blank" else NAMES.get(o.text, o.text)) if p == RDF_TYPE else value(name, o, is_nested))
         return {k: vs if len(vs) > 1 or k in ALWAYS_ARRAY else vs[0] for k, vs in values.items()}
+    def write(node, is_nested):
+        name = {"spdxId": node.text} if node.kind == "iri" else {"@id": "_:" + node.text}
+        graph.append({**name, **fields(node, is_nested)})
     reached, graph = set(), []
-    top = [n for n in nodes if n[0] == "iri" or not (n in holders and held(n))]
-    write = lambda n: graph.append({**({"spdxId": n[1]} if n[0] == "iri" else {"@id": "_:" + n[1]}), **fields(n)})
-    for n in top:
-        write(n)
-    ring = [n for n in nodes if n not in reached]
-    held = lambda o: False  # noqa: E731
-    for n in ring:
-        write(n)
+    for node in [n for n in nodes if n.kind == "iri" or not (n in holders and held(n))]:
+        write(node, held)
+    for node in [n for n in nodes if n not in reached]:
+        write(node, lambda o: False)
     return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": graph}
 
 
 def spdx3_form(triples, pairs):
-    term = lambda s: ("blank", s[2:]) if s.startswith("_:") else ("iri", s)
+    term = lambda s: Term("blank", s[2:]) if s.startswith("_:") else Term("iri", s)
     names = {term(r["converted"]): term(r["original"]) for r in pairs}
     triples = renamed(triples, names)
     triples = renamed(triples, labels(triples))
     return without_empty(written_form(renamed(triples, names)))
 
-
-# --- Facts. A fact is ((element, path, is_member), kind, text), with its JSON value beside it.
 
 def identifier(v, keys):
     return next((v[k] for k in keys if isinstance(v.get(k), str)), None) if isinstance(v, dict) else None
@@ -229,28 +246,28 @@ def facts(document, elements, keys):
 
     def fields(element, path, v):
         for k, x in v.items():
-            at((element, (*path, k), False), x)
+            at(Place(element, (*path, k), False), x)
 
     def at(place, v):
         name = identifier(v, keys)
         if name in elements:
-            out[(place, "element", name)] = name
+            out[Fact(place, "element", name)] = name
             fields(name, (), v)
-        elif not place[2] and isinstance(v, dict) and v:
-            fields(place[0], place[1], v)
-        elif not place[2] and isinstance(v, list) and v:
+        elif not place.is_member and isinstance(v, dict) and v:
+            fields(place.element, place.path, v)
+        elif not place.is_member and isinstance(v, list) and v:
             for x in v:
-                at((*place[:2], True), x)
+                at(place._replace(is_member=True), x)
         else:
-            out[(place, "value", canonical(v))] = v
+            out[Fact(place, "value", canonical(v))] = v
     fields("", (), document)
     return out
 
 
 def document_from(found):
     rows = defaultdict(list)
-    for (place, kind, _), v in found.items():
-        rows[place[0]].append((place[1], place[2], kind, v))
+    for fact, v in found.items():
+        rows[fact.place.element].append((fact.place.path, fact.place.is_member, fact.kind, v))
 
     def element(name):
         out = {}
@@ -272,30 +289,53 @@ def place_of(location):
     unescape = lambda k: k.replace("~1", "/").replace("~0", "~")
     path = tuple(map(unescape, path))
     if last == "-":
-        return location["element"], path, True
-    return location["element"], (*path, "-" if last == "~2" else unescape(last)), False
+        return Place(location["element"], path, True)
+    return Place(location["element"], (*path, "-" if last == "~2" else unescape(last)), False)
 
 
-# --- Restoration of an output that nobody changed
-
-def restored(losses, back):
+def restored(losses, back, output_is_changed=False):
     source = losses["from"]
     keys = IDENTIFIERS["CycloneDX" if source["format"] == "CycloneDX" else "SPDX2" if source["version"] == "2.3" else "SPDX3"]
     once = {i for i, n in Counter(identifiers(back, keys)).items() if n == 1 and i}
-    found = facts(back, once - set(losses["convertedOnly"]), keys)
+    elements = once - set(losses["convertedOnly"])
+    found = facts(back, elements, keys)
 
     def fact(entry, key):
         place = place_of(entry["location"])
         if key + "Element" in entry:
-            return (place, "element", entry[key + "Element"]), entry[key + "Element"]
-        return ((place, "value", canonical(entry[key])), entry[key]) if key in entry else None
-    for entry in losses["losses"]:
-        if removed := fact(entry, "converted"):
-            del found[removed[0]]
-    for entry in losses["losses"]:
-        if added := fact(entry, "original"):
-            found[added[0]] = added[1]
-    return document_from(found)
+            return Fact(place, "element", entry[key + "Element"]), entry[key + "Element"]
+        return (Fact(place, "value", canonical(entry[key])), entry[key]) if key in entry else (None, None)
+    rows = [(entry, fact(entry, "original"), fact(entry, "converted")) for entry in losses["losses"]]
+    applied = applicable(rows, found) if output_is_changed else rows
+    for _, _, (converted, _) in applied:
+        if converted:
+            del found[converted]
+    for _, (original, value), _ in applied:
+        if original:
+            found[original] = value
+    document = document_from(found)
+    there = facts(document, elements, keys)
+    applied = [entry for entry, (original, _), _ in applied if original is None or original in there]
+    return document, [entry for entry, _, _ in rows if entry not in applied]
+
+
+def applicable(rows, found):
+    type_of = lambda v: canonical(v["type"]) if isinstance(v, dict) and "type" in v else ""
+    removed = {converted for _, _, (converted, _) in rows}
+    places = {f.place for f in found if f not in removed}
+    above = {(p.element, p.path[:n]) for p in places for n in range(len(p.path))}
+    filled = above | {(p.element, p.path) for p in places}
+    changed = {(place_of(e["location"]), type_of(v)) for e, (original, _), (converted, v) in rows
+               if original is None and converted.place.is_member and converted not in found}
+
+    def fits(entry, original, converted):
+        place = place_of(entry["location"])
+        if converted[0]:
+            return converted[0] in found
+        if place.is_member:
+            return place[:2] not in above and (place, type_of(original[1])) not in changed
+        return place[:2] not in filled
+    return [row for row in rows if fits(*row)]
 
 
 BACK = {"json": "spdx3", "tv": "spdx3", "spdx3": "json", "spdx3-to-cdx": "cdx", "cdx": "spdx3-to-cdx"}
@@ -316,16 +356,53 @@ def content(run, direction):
     return document if direction == "cdx" else without_empty(document)
 
 
-def restored_by_this_file(run, direction):
+def restored_by_this_file(run, direction, output_is_changed=False):
     losses, back = read(run.path("losses")), run.path("back")
     oracle("convert", BACK[direction], CONTEXT, run.path("out"), back, run.path("back-report"))
-    if direction.startswith("spdx3"):
-        return losses, restored(losses, spdx3_form(triples_of(read(back)), losses["renamed"]))
-    return losses, restored(losses, read(back))
+    document = spdx3_form(triples_of(read(back)), losses["renamed"]) if direction.startswith("spdx3") else read(back)
+    return losses, *restored(losses, document, output_is_changed)
+
+
+def random_graph(seed):
+    r = random.Random(seed)
+    names = [f"_:n{i}" for i in range(r.randint(1, 9))]
+    keys = ["x", "to", "comment", "software_primaryPurpose", "ai_energyQuantity", "verifiedUsing", "createdBy", "creationInfo"]
+    scalars = ["1", 1, 1.5, 2.0, -0.0, True, "true", "", "\u0001\t\u3042", "library", "a:b", "https://e.org/x", "y" * 1100, 10 ** 20, 0.000001]
+
+    def value(depth):
+        pick = r.random()
+        if pick < 0.45:
+            return r.choice(scalars)
+        return {"@id": r.choice(names)} if pick < 0.8 or depth > 2 else fields(depth + 1)
+
+    def fields(depth):
+        kinds = r.choice(["Foo", "Foo", "Hash", "CreationInfo", ["Foo", "Hash"], [r.choice(names), "Foo"]])
+        return {**({"type": kinds} if r.random() < 0.8 else {}),
+                **{k: [value(depth) for _ in range(r.randint(1, 3))] if r.random() < 0.4 else value(depth) for k in r.sample(keys, r.randint(0, 3))}}
+    tops = [{"spdxId": f"{NS}#{i}", **fields(0), "type": "Foo"} for i in range(3)]
+    return one_package_document(*tops, *({"@id": n, **fields(0)} for n in names if r.random() < 0.8))
+
+
+def change_one_value(seed):
+    def change(document):
+        r, places = random.Random(seed), []
+
+        def walk(v):
+            for k in v if isinstance(v, dict) else range(len(v)):
+                if k not in ("@context", "spdxVersion", "bomFormat", "specVersion", "SPDXID", "spdxId", "@id", "bom-ref", "type"):
+                    places.append((v, k))
+                    if isinstance(v[k], (dict, list)):
+                        walk(v[k])
+        walk(document)
+        holder, key = r.choice(places)
+        if isinstance(holder[key], str) and r.random() < 0.6:
+            holder[key] += "-changed"
+        else:
+            del holder[key]
+    return change
 
 
 def limits_document():
-    """Values on both sides of each limit and rule of the section SPDX 3 documents."""
     def chain(name, length, **last):
         link = lambda i: {"x": {"@id": f"_:{name}{i + 1}"}} if i < length else {"name": name, **last}
         return [{"@id": f"_:{name}{i}", "type": "Foo", **link(i)} for i in range(1, length + 1)]
@@ -339,7 +416,7 @@ def limits_document():
     return one_package_document(*shared, texts, *(n for c in chains.values() for n in c))
 
 
-class Specification(unittest.TestCase):
+class SecondImplementation(unittest.TestCase):
 
     def test_the_canonical_text(self):
         value = json.loads('{"b":[3,1.50,5.0,1e2,1E-3,-0.0,3,"\\t\\u0001\\"\\u007f"],"A":null,"\U0001f600":1,"\uffff":true}', parse_float=Decimal)
@@ -347,14 +424,15 @@ class Specification(unittest.TestCase):
 
     def test_every_document_comes_back_with_the_digest_of_its_loss_list(self):
         cases = [(direction, f"spec-{direction}-{name}", source) for direction, sources in CASES for name, source in sources().items()]
-        cases += [(direction, f"spec-{direction}-limits", limits_document()) for direction in ("spdx3", "spdx3-to-cdx")]
+        graphs = {"limits": limits_document(), **{f"graph-{seed}": random_graph(seed) for seed in range(150)}}
+        cases += [(direction, f"spec-{direction}-{name}", graph) for direction in ("spdx3", "spdx3-to-cdx") for name, graph in graphs.items()]
 
         def check(case):
             direction, name, source = case
             run = Run(name, direction, source)
             if run.code == 2:
                 return None
-            losses, document = restored_by_this_file(run, direction)
+            losses, document, _ = restored_by_this_file(run, direction)
             wanted = losses["input"].get("contentSha256")
             digests = {digest(document)} | ({digest(content(run, direction))} if direction != "tv" else set())
             return None if wanted is None or digests == {wanted} else f"{direction} {name}"
@@ -363,11 +441,32 @@ class Specification(unittest.TestCase):
         self.assertGreater(len(results), 200)
         self.assertEqual([r for r in results if r], [])
 
+    def test_the_same_entries_apply_to_a_changed_output(self):
+        cases = [(direction, name, source, seed) for direction, sources in CASES for name, source in sources().items()
+                 if not name.startswith("random") for seed in range(8)]
+
+        def check(case):
+            direction, name, source, seed = case
+            run = Run(f"changed-{direction}-{name}-{seed}", direction, source, change_output=change_one_value(seed))
+            if run.code == 2 or run.restore().restore_code == 2:
+                return None
+            try:
+                _, document, not_applied = restored_by_this_file(run, direction, output_is_changed=True)
+            except subprocess.CalledProcessError:
+                return None
+            theirs = read(run.path("restored")) if not direction.startswith("spdx3") else None
+            same = canonical(run.report["notApplied"]) == canonical(not_applied) and (theirs is None or canonical(theirs) == canonical(document))
+            return same or f"{direction} {name} {seed}"
+        with ThreadPoolExecutor() as pool:
+            results = list(pool.map(check, cases))
+        self.assertGreater(results.count(True), 250)
+        self.assertEqual([r for r in results if isinstance(r, str)], [])
+
     def test_each_property_of_the_context_has_the_array_form_of_the_specification(self):
         properties = [k for k, v in TERMS.items() if isinstance(v, dict) and k not in ("type", "spdxId")]
         node = {"type": "Foo", "spdxId": NS + "#v", **{k: "x" for k in properties}}
         run = Run("spec-array-properties", "spdx3", one_package_document(node))
-        losses, document = restored_by_this_file(run, "spdx3")
+        losses, document, _ = restored_by_this_file(run, "spdx3")
         self.assertGreater(len(properties), 100)
         self.assertEqual(digest(document), losses["input"]["contentSha256"])
         back = next(n for n in document["@graph"] if n.get("spdxId") == NS + "#v")

@@ -1,0 +1,60 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/judgment#SPDXRef-DOCUMENT",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
+      "name": "judgment",
+      "profileConformance": [
+        "core",
+        "software"
+      ],
+      "rootElement": [
+        "https://example.org/judgment#sbom"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/judgment#SPDXRef-app",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
+      "name": "app",
+      "software_primaryPurpose": "application"
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/judgment#SPDXRef-author",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
+      "name": "Example"
+    },
+    {
+      "type": "_:b38dd03b7006f57523396140134203bcd",
+      "spdxId": "https://example.org/judgment#SPDXRef-x",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
+      "name": "x"
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/judgment#sbom",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
+      "rootElement": [
+        "https://example.org/judgment#SPDXRef-app"
+      ]
+    },
+    {
+      "type": "Hash",
+      "@id": "_:b38dd03b7006f57523396140134203bcd",
+      "algorithm": "sha256",
+      "hashValue": "aa"
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:bfbda5ccd047a9360246e8c0b45a9f510",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/judgment#SPDXRef-author"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

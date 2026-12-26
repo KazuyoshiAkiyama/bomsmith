@@ -29,8 +29,11 @@ oracle restore CONTEXT OUTPUT LOSSES.json RESTORED.json REPORT.json
 - the order of the members of an array, and a repeated member;
 - the order of the keys of an object;
 - the form of a number, such as `5.0` for `5`;
+- an array with one member for the member alone, or the member alone for the array, in an SPDX 3 document;
+- the name of a key or of a value for the same IRI, such as `@id` for `spdxId`, in an SPDX 3 document;
+- a node object with no key but its identifier, in an SPDX 3 document;
 - in an SPDX document, a key whose value is an empty array;
-- in an SPDX 3 document, the label of a blank node, and whether a blank node is nested or stands in `@graph`;
+- in an SPDX 3 document, the label of a blank node, whether a node is nested or stands in `@graph`, and whether several places share a blank node or have equal ones;
 - in an SPDX 3 document, the JSON type of a value that the reader changes, such as `true` for the string `"true"` in `name`.
 
 For tag-value input, the restored document is the SPDX 2.3 JSON of the same document.
@@ -177,7 +180,7 @@ An object with an identifier is an element. The identifier is the value of one o
 | SPDX 3.0.1 | `spdxId`, `@id` |
 | CycloneDX 1.6 | `bom-ref` |
 
-An identifier that a document has more than once does not name one object, so an object with such an identifier is not an element. The same holds for an identifier that only one of the two documents has. The rest of the document is the element with the empty name.
+The first of these keys whose value is a text that is not empty counts. An identifier that a document has more than once does not name one object, so an object with such an identifier is not an element. The same holds for an identifier that only one of the two documents has. The rest of the document is the element with the empty name.
 
 A place is an element, a path of keys from that element, and a mark that tells a member of an array from the value of a key. The facts of a document are these:
 
@@ -219,9 +222,17 @@ An SPDX 3 document is a graph, and one graph has many JSON-LD texts. The compari
 
 1. The nodes get the identifiers of the input. SPDX 2.3 and CycloneDX do not keep each IRI, so an element can have another IRI after the reverse conversion. `renamed` lists each such pair, and a program that restores a document needs only this list. The conversion knows the pairs that its rules made. For the other nodes, it pairs two nodes with the same content.
 2. Each blank node gets a label from its content. Two blank nodes with equal content become one.
-3. The pairs of `renamed` whose identifiers start with `_:` apply to these labels. They name `CreationInfo` nodes.
+3. The pairs of `renamed` whose identifiers start with `_:` apply to these labels. They name `CreationInfo` nodes. In this step and in step 1, all pairs apply at the same time.
 4. A small blank node is written at each place that holds it. Its number of places then makes no difference.
 5. The triples become JSON.
+
+### The triples
+
+`docs/p1/jsonld-contract.md` defines how a document becomes triples. The datatype of a value is part of the label, so these rules matter here:
+
+- The `@type` of the property in the context file is the datatype, except for `@id` and `@vocab`.
+- With no such datatype, a text is `xsd:string`, a boolean is `xsd:boolean`, a number with a fraction is `xsd:decimal`, and any other number is `xsd:integer`. For example, `5.0` is the integer `5`.
+- The text of a number is its canonical text.
 
 ### The label of a blank node
 
@@ -237,15 +248,17 @@ A node with no blank node among its values gets its label first. A blank node wi
 
 ### A copied blank node
 
-The size of a blank node is 1, plus 1 for each full 1,024 bytes in all its IRIs and literals together, plus the sizes of the blank nodes among its values. The type of the node is one of these IRIs, and the predicates are not. A `CreationInfo` has no size and counts as nothing in the size of another node.
+The size of a blank node is 1, plus 1 for each full 1,024 bytes in all its IRIs and literals together, plus the sizes of the blank nodes among its values. The type of the node is one of these IRIs, and the predicates are not.
 
-A node with a size of at most 16 is copied to each place that holds it. A node has no size, and is not copied, when its size is over 16 or when it has a value with no size that is not a `CreationInfo`. A ring of blank nodes has no size for this reason.
+A `CreationInfo` has no size and counts as nothing in the size of another node. The same holds for a node with no triple of its own, and for a node that is the type of a node.
+
+A node with a size of at most 16 is copied to each place that holds it. A node has no size, and is not copied, when its size is over 16 or when it has a value with no size that is not of these three kinds. For this reason, a ring has no size when none of its nodes is of these kinds.
 
 ### The JSON form
 
 `@context` is `https://spdx.org/rdf/3.0.1/spdx-context.jsonld`. `@graph` has one object for each node with an IRI that has a triple, and for each blank node that no other object holds.
 
-A node with an IRI has it in `spdxId`. A blank node in `@graph` has `_:` and its label in `@id`. A blank node that is the value of exactly one triple is an object at that place, with no `@id`. However, the members of a ring stay in `@graph` when nothing outside the ring holds them.
+A node with an IRI has it in `spdxId`. A blank node in `@graph` has `_:` and its label in `@id`. A blank node that is the value of exactly one triple is an object at that place, with no `@id`. The triples are counted after the copies of the section before. However, a node that is the type of a node stays in `@graph`, and so does each node that no path from a node in `@graph` reaches. The members of a ring that nothing outside holds are an example.
 
 `type` holds the class. A class or a property has its name in the SPDX 3.0.1 context file, and its IRI when the file has no name for it. When the file has several names, the first in the order of code points counts.
 
@@ -262,7 +275,7 @@ The value depends on the `@type` of the property in the context file.
 | blank node that is no object here | any other, or none | an object with `_:` and the label in `@id` |
 | `xsd:integer`, `xsd:nonNegativeInteger`, `xsd:positiveInteger` | any | a number, when the canonical text of the number is the text of the literal |
 | `xsd:boolean` | any | `true` or `false`, when the literal is one of these texts |
-| `xsd:decimal` | none | a number, when its canonical text has a fraction and is the text of the literal |
+| `xsd:decimal` | none, `@id`, or `@vocab` | a number, when its canonical text has a fraction and is the text of the literal |
 | any other literal | any | a text |
 
 These properties always hold an array:
@@ -284,7 +297,7 @@ An element of the input that no element of the reconverted document matches is l
 
 The restoration takes these steps:
 
-1. Convert the output back, and give the nodes the identifiers of `renamed`.
+1. Convert the output back. This step reads what the conversion reads, and it also accepts a CycloneDX output that `oracle convert` refuses because a required key is missing. Give the nodes the identifiers of `renamed`.
 2. Take the document apart into its facts. An object with an identifier of `convertedOnly` is not an element.
 3. Remove the fact of each `converted` or `convertedElement`.
 4. Add the fact of each `original` or `originalElement`.
@@ -293,7 +306,7 @@ The restoration takes these steps:
 `REPORT.json` has these members:
 
 - `outputMatches` says whether the SHA-256 of the output is `output.sha256`.
-- `givesInputBack` is `true` when the restored document has the digest `input.contentSha256`.
+- `givesInputBack` is `true` when the content of the restored document has the digest `input.contentSha256`. For SPDX 3, the content is the written form, and `RESTORED.json` has each shared node once instead.
 - `applied` is the number of entries that the restoration applied.
 - `notApplied` lists the other entries.
 
@@ -302,7 +315,7 @@ The restoration takes these steps:
 When the SHA-256 differs, the command prints a warning. The change of the person wins over the loss list. An entry is applied only when one of these cases holds:
 
 - The entry has a converted value, and the document still has that value at the place.
-- The entry has no converted value, the document still has the element, and the place holds no value or is a member of an array. For a member of an array, no `synthesized` entry of the same place and the same `type` may be left out, because the person then changed the form in which the output showed the value.
+- The entry has no converted value, the document still has the element, and the place is free. The place of a key is free when the document has no fact there, at a member of an array there, or at a longer path. The place of a member of an array is free when no fact has a longer path. The facts of the `converted` values of all applied entries do not count here. For a member of an array, no `synthesized` entry of the same place and the same `type` may be left out, because the person then changed the form in which the output showed the value. Two members with no `type` count as members of the same `type`.
 
 `notApplied` lists each other entry, and each entry whose value the restored document does not hold.
 

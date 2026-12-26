@@ -133,7 +133,7 @@ def Entry.ofJson (j : Json) : Except String Entry := do
   let value (key : String) : Except String (Option Written) := do
     match j.getObjVal? key, j.getObjVal? (key ++ "Element") with
     | .ok _, .ok _ => throw s!"an entry has both {key} and {key}Element"
-    | .ok v, .error _ => return some ⟨⟨place, .text (canonical v).compress⟩, v⟩
+    | .ok v, .error _ => return some ⟨⟨place, .text (canonicalText v)⟩, v⟩
     | .error _, .ok (.str id) => return some ⟨⟨place, .link id⟩, .str id⟩
     | .error _, .ok _ => throw s!"{key}Element is not a string"
     | .error _, .error _ => return none
@@ -157,7 +157,10 @@ def losses (f : Format) (input back : Json) (explain : Place → Option Json →
 
 def fitting (back : List Written) (es : List Entry) : List Entry × List Entry :=
   let has := factSet back
-  let filled : Std.HashSet Place := .ofList (back.map (·.fact.place))
+  let removed := factSet (es.filterMap (·.converted))
+  let kept := (back.filter (!removed.contains ·.fact)).map (·.fact.place)
+  let above : Std.HashSet Place := .ofList (kept.flatMap fun p => (List.range p.path.length).map fun n => ⟨p.element, p.path.take n, false⟩)
+  let filled : Std.HashSet Place := kept.foldl (fun s p => s.insert { p with isArrayMember := false }) above
   let typeOf (w : Written) : String := ((w.json.getObjVal? "type").toOption.map (·.compress)).getD ""
   let changedMembers : Std.HashSet (Place × String) := .ofList (es.filterMap fun e =>
     match e.original, e.converted with
@@ -166,7 +169,8 @@ def fitting (back : List Written) (es : List Entry) : List Entry × List Entry :
   es.partition fun e => match e.original, e.converted with
     | _, some w => has.contains w.fact
     | original, none =>
-        if e.place.isArrayMember then original.all fun w => !changedMembers.contains (e.place, typeOf w)
+        if e.place.isArrayMember then
+          !above.contains { e.place with isArrayMember := false } && original.all fun w => !changedMembers.contains (e.place, typeOf w)
         else !filled.contains e.place
 
 structure Restored where

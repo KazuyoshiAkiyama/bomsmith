@@ -1,4 +1,4 @@
-import Lean.Data.Json
+import Bomsmith.LossList.Text
 import Std.Data.HashSet
 import Std.Data.HashMap
 
@@ -27,14 +27,6 @@ structure Fact where
 structure Written where
   fact : Fact
   json : Json
-
-partial def canonical : Json → Json
-  | .arr xs =>
-    let members := (xs.map fun x => let c := canonical x; (c.compress, c)).qsort (·.1 < ·.1)
-    .arr ((members.foldl (init := (#[], (none : Option String))) fun (out, last) (text, c) =>
-      if last == some text then (out, last) else (out.push c, some text)).1)
-  | .obj kvs => Json.mkObj (kvs.toList.map fun (k, v) => (k, canonical v))
-  | j => j
 
 structure Format where
   identifierKeys : List String
@@ -73,7 +65,7 @@ partial def factsAt (f : Format) (elements : Std.HashSet String) (p : Place) (j 
   | none => factsOfValue f elements p j
 
 partial def factsOfValue (f : Format) (elements : Std.HashSet String) (p : Place) (j : Json) : List Written :=
-  let whole := [⟨⟨p, .text (canonical j).compress⟩, j⟩]
+  let whole := [⟨⟨p, .text (canonicalText j)⟩, j⟩]
   if p.isArrayMember then whole else
   match j with
   | .arr #[] => whole

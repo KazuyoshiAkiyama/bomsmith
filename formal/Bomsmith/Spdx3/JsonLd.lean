@@ -135,7 +135,9 @@ def scalar (ctx : Context) : Coercion → Value → Option Term
   | .datatype dt, .str s => some (.literal s dt none)
   | .none, .str s => some (.literal s (xsd "string") none)
   | .datatype dt, .num n => some (.literal (decimalText n) dt none)
-  | _, .num n => some (.literal (decimalText n) (if n.exponent == 0 then xsd "integer" else xsd "decimal") none)
+  | _, .num n =>
+    let text := decimalText n
+    some (.literal text (if text.contains '.' then xsd "decimal" else xsd "integer") none)
   | .datatype dt, .bool b => some (.literal (toString b) dt none)
   | _, .bool b => some (.literal (toString b) (xsd "boolean") none)
   | _, _ => none

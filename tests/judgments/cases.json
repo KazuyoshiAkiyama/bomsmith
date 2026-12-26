@@ -1214,6 +1214,43 @@
    ]
   },
   {
+   "id": "J51",
+   "group": "The loss list and the restoration",
+   "input": "j51.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "look": "The restored document has the number `5`.",
+   "checks": [
+    [
+     "restored",
+     "has",
+     "\"example_value\":[1.5,5]"
+    ]
+   ]
+  },
+  {
+   "id": "J52",
+   "group": "The loss list and the restoration",
+   "input": "j52.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "look": "The restored document has the node that `type` names, with its `hashValue`.",
+   "checks": [
+    [
+     "restored",
+     "has",
+     "\"hashValue\":\"aa\""
+    ],
+    [
+     "restoreReport",
+     "has",
+     "\"givesInputBack\":true"
+    ]
+   ]
+  },
+  {
    "id": "J1",
    "group": "Input limits",
    "input": "j1.spdx.json",

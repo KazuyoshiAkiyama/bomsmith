@@ -105,7 +105,9 @@ def labelsAreExact (g : Graph) : Bool :=
   go ({} : Json.Limits).depth blanks open_
 
 def copiedSizes (props : Properties) : Std.HashMap Term Nat :=
-  let nodes := props.toList.filter fun (t, ps) => isBlank t && !ps.contains (rdfType, .iri Spdx2To3.Terms.C.creationInfo)
+  let types : Std.HashSet Term := .ofList (props.toList.flatMap fun (_, ps) => ps.filterMap fun (p, o) => if p == rdfType then some o else none)
+  let nodes := props.toList.filter fun (t, ps) =>
+    isBlank t && !types.contains t && !ps.contains (rdfType, .iri Spdx2To3.Terms.C.creationInfo)
   let names : Std.HashSet Term := .ofList (nodes.map (·.1))
   let rec go : Nat → List (Term × List (String × Term)) → Std.HashMap Term Nat → Std.HashMap Term Nat
     | 0, _, sizes => sizes

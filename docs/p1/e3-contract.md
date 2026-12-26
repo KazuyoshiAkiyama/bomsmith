@@ -82,6 +82,6 @@ Where the mapping gives no rule for a field or a value, the conversion declares 
 ## 6. What this contract does not cover
 
 - T3, T4, and T6 need `toSpdx2`, which is work item E4. E4 filled `toSpdx2`, and J35 of B43 in `docs/open-questions.md` withdrew T3 together with `norm23` and `KnownValues`.
-- The element-level differential test against bomsmith 0.1 is work item E8. The 0.1 binary is not on this machine.
+- There is no element-level comparison with bomsmith 0.1. The maintainer left out work item E8 (B41).
 - The SPDX 3.0.1 JSON Schema is not in `spec-sources/`, so no check uses it.
 - `structural`, `rule`, and `NoInformation` get a body in E3. The decision of 2026-12-05 sends those bodies back to review. Passing this contract does not approve them.

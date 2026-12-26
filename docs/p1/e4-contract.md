@@ -131,7 +131,7 @@ Where the mapping gives no rule for a case, the conversion declares a loss and `
 ## 7. What this contract does not cover
 
 - T3, the statements `roundtrip_2_3_2` and `norm23_losses`, was withdrawn on 2026-12-26 (J35 of B43 in `docs/open-questions.md`). R7 and R8 test that a round trip has no undeclared difference, up to the rewrites of section 4. They do not prove it.
-- The element-level differential test against bomsmith 0.1 is work item E8. The 0.1 binary is not on this machine.
+- There is no element-level comparison with bomsmith 0.1. The maintainer left out work item E8 (B41).
 - The annotate, drop, and fail policies of the mapping are a later layer. The conversion returns losses and does not act on them.
 - The definition `toSpdx2` gets a body in E4. The decision of 2026-12-05 sends that body back to review. Passing this contract does not approve it.
 - The equivalences of section 4 are places where the conversion to SPDX 3 merges two inputs and declares no loss. Whether each one needs a loss in E3 is a point for the maintainer's review. E4 does not change E3.

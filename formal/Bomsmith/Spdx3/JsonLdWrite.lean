@@ -50,7 +50,7 @@ private def inlineNodes (bySubject : Std.HashMap Term (Array Triple)) (indeg : S
 private def mkEnv (ctx : Context) (ts : List Triple) : Env :=
   let indeg := ts.foldl (init := (∅ : Std.HashMap String Nat)) fun m t =>
     match t.object with
-    | .bnode b => m.insert b (m.getD b 0 + 1)
+    | .bnode b => m.insert b (m.getD b 0 + if t.predicate == rdfType then 2 else 1)
     | _ => m
   let bySubject := ts.foldl (init := (∅ : Std.HashMap Term (Array Triple))) fun m t =>
     m.alter t.subject fun ts => some ((ts.getD #[]).push t)
