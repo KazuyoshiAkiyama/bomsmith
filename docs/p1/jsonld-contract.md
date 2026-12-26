@@ -13,6 +13,7 @@ The reader differs from JSON-LD 1.1 in the following cases (J47 of B43 in `docs/
 | A key that is not in the context and is no IRI | A triple with the key as its predicate | No triple |
 | A name of the vocabulary under `spdxId`, such as `Agent` | The IRI of that name | An IRI relative to the base |
 | Any other relative IRI under `spdxId` | The text as it is | An IRI relative to the base |
+| A number with a fraction, or from 10^21 on, with no datatype in the context | `xsd:decimal`, or `xsd:integer` when it is whole | `xsd:double` |
 | `null`, or a list in a list, as the value of a property | Refuses the document | Drops the `null`, or flattens the list |
 | A value of `type` that is no text | Nothing, so `oracle check` does not find the class of the element | Drops a `null`, and refuses other values |
 | `@value`, `@set`, and the other keywords inside a node object, a context inside the document, and a compact IRI | Ordinary properties and texts | Their own meaning |

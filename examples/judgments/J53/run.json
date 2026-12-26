@@ -1,0 +1,21 @@
+{
+ "input": "input.spdx.json",
+ "steps": [
+  {
+   "direction": "json",
+   "from": "input.spdx.json",
+   "output": "output-changed.spdx3.json",
+   "losses": "losses.json",
+   "report": "report.json",
+   "exit": 0,
+   "message": "",
+   "restore": {
+    "exit": 0,
+    "message": "givesInputBack=false\tapplied=1\tnotApplied=4\noutput-changed.spdx3.json: warning: not the bytes that losses.json names, so the result can differ from the input"
+   },
+   "restored": "restored.spdx.json",
+   "restoreReport": "restore-report.json"
+  }
+ ],
+ "change": "`verifiedUsing` of `SPDXRef-app` was set to `[{'type': 'Hash', 'algorithm': 'sha1', 'hashValue': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'}, {'type': 'Hash', 'algorithm': 'sha256', 'hashValue': 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'}]`."
+}

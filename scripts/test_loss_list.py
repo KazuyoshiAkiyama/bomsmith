@@ -541,6 +541,30 @@ class ChangedOutput(unittest.TestCase):
         self.assertFalse(r.report["givesInputBack"])
         self.assertIn("/creationInfo", [e["location"]["field"] for e in r.report["notApplied"]])
 
+    def test_a_change_of_one_member_keeps_the_others(self):
+        checksums = [{"algorithm": "SHA1", "checksumValue": "aa" * 20, "extra": "E"}, {"algorithm": "SHA256", "checksumValue": "bb" * 32, "extra": "F"}]
+        source = doc(packages=[{**pkg(), "checksums": checksums}])
+
+        def package(output):
+            return next(n for n in output["@graph"] if n["type"] == "software_Package")
+
+        def change(output):
+            next(h for h in package(output)["verifiedUsing"] if h["algorithm"] == "sha256")["hashValue"] = "cc" * 32
+
+        def delete(output):
+            package(output)["verifiedUsing"] = [h for h in package(output)["verifiedUsing"] if h["algorithm"] == "sha1"]
+        for change_output, wanted in ((change, ["aa" * 20, "cc" * 32]), (delete, ["aa" * 20])):
+            with self.subTest(change_output.__name__):
+                r = Run(f"one-member-{change_output.__name__}", "json", source, change_output=change_output).restore()
+                self.assertEqual(sorted(c["checksumValue"] for c in r.restored["packages"][0]["checksums"]), wanted)
+                self.assertEqual(sum("extra" in e.get("original", {}) for e in r.report["notApplied"]), 2)
+
+    def test_a_lost_element_does_not_mix_with_one_that_the_person_added(self):
+        lost = {"type": "Foo", "spdxId": NS + "#SPDXRef-x", "name": "lost", "creationInfo": "_:ci"}
+        r = Run("added-again", "spdx3", one_package_document(lost),
+                change_output=lambda output: output["packages"].append({**pkg(), "SPDXID": "SPDXRef-x", "name": "person"})).restore()
+        self.assertEqual(node(r.restored, "SPDXRef-x")["name"], "person")
+
     def test_a_removed_element_stays_removed(self):
         def change(data):
             gone = f"{NS}#SPDXRef-p1"

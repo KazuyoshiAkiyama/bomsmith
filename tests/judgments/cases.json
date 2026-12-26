@@ -1230,6 +1230,52 @@
    ]
   },
   {
+   "id": "J53",
+   "group": "The loss list and the restoration",
+   "input": "j53.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "look": "A person changed the SHA-256 value in the output. The restored document has the new value and still has the SHA-1 checksum. `notApplied` names the entries of both checksums.",
+   "change": {
+    "after": 0,
+    "part": "output",
+    "set": [
+     "SPDXRef-app",
+     "verifiedUsing",
+     [
+      {
+       "type": "Hash",
+       "algorithm": "sha1",
+       "hashValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+       "type": "Hash",
+       "algorithm": "sha256",
+       "hashValue": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+     ]
+    ]
+   },
+   "checks": [
+    [
+     "restored",
+     "has",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    [
+     "restored",
+     "has",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    ],
+    [
+     "restoreReport",
+     "has",
+     "\"extra\":\"F\""
+    ]
+   ]
+  },
+  {
    "id": "J52",
    "group": "The loss list and the restoration",
    "input": "j52.spdx3.json",

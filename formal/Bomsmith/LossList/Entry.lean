@@ -155,24 +155,27 @@ def losses (f : Format) (input back : Json) (explain : Place → Option Json →
   { convertedOnly := (inBack.toList.filter (!elements.contains ·)).mergeSort
     entries := entries (patch (facts f elements input) back) back explain }
 
-def fitting (back : List Written) (es : List Entry) : List Entry × List Entry :=
+def fitting (f : Format) (elements : Std.HashSet String) (back : List Written) (es : List Entry) : List Entry × List Entry :=
   let has := factSet back
-  let removed := factSet (es.filterMap (·.converted))
+  let group (place : Place) (w : Written) : Place × String :=
+    (place, ((w.json.getObjVal? "type").toOption.map (·.compress)).getD "")
+  let changedGroups : Std.HashSet (Place × String) := .ofList (es.filterMap fun e =>
+    e.converted.bind fun w => if e.place.isArrayMember && !has.contains w.fact then some (group e.place w) else none)
+  let inChangedGroup (e : Entry) (w : Written) : Bool := e.place.isArrayMember && changedGroups.contains (group e.place w)
+  let isShown (e : Entry) (w : Written) : Bool := has.contains w.fact && !inChangedGroup e w
+  let removed := factSet (es.filterMap fun e => e.converted.filter (isShown e))
   let kept := (back.filter (!removed.contains ·.fact)).map (·.fact.place)
   let above := kept.flatMap fun p => (List.range p.path.length).map fun n => ⟨p.element, p.path.take n, false⟩
   let single : Std.HashSet Place := .ofList (above ++ kept.filter (!·.isArrayMember))
   let filled : Std.HashSet Place := kept.foldl (fun s p => s.insert { p with isArrayMember := false }) single
-  let typeOf (w : Written) : String := ((w.json.getObjVal? "type").toOption.map (·.compress)).getD ""
-  let changedMembers : Std.HashSet (Place × String) := .ofList (es.filterMap fun e =>
-    match e.original, e.converted with
-    | none, some w => if e.place.isArrayMember && !has.contains w.fact then some (e.place, typeOf w) else none
-    | _, _ => none)
+  let isAddedAgain (w : Written) : Bool := match w.fact.value with
+    | .link _ => false
+    | .text _ => (f.identifier? w.json).any elements.contains
   es.partition fun e => match e.original, e.converted with
-    | _, some w => has.contains w.fact
+    | _, some w => isShown e w
     | original, none =>
-        if e.place.isArrayMember then
-          !single.contains { e.place with isArrayMember := false } && original.all fun w => !changedMembers.contains (e.place, typeOf w)
-        else !filled.contains e.place
+        !(original.any fun w => isAddedAgain w || inChangedGroup e w) &&
+          !(if e.place.isArrayMember then single.contains { e.place with isArrayMember := false } else filled.contains e.place)
 
 structure Restored where
   document : Json
@@ -188,7 +191,7 @@ def restore (f : Format) (l : Losses) (outputMatches : Bool) (back : Json) : Exc
   let back := f.normal back
   let elements := l.convertedOnly.foldl (·.erase ·) (f.elements back)
   let back := facts f elements back
-  let (es, notApplied) := if outputMatches then (l.entries, []) else fitting back l.entries
+  let (es, notApplied) := if outputMatches then (l.entries, []) else fitting f elements back l.entries
   let facts := (patchOf es).apply back
   unless inOnePlace facts do throw "the loss list puts one element in two places"
   let document := document facts

@@ -180,7 +180,7 @@ An object with an identifier is an element. The identifier is the value of one o
 | SPDX 3.0.1 | `spdxId`, `@id` |
 | CycloneDX 1.6 | `bom-ref` |
 
-The first of these keys whose value is a text that is not empty counts. An identifier that a document has more than once does not name one object, so an object with such an identifier is not an element. The same holds for an identifier that only one of the two documents has. The rest of the document is the element with the empty name.
+The first of these keys whose value is a text counts, and an empty text names no element. An identifier that a document has more than once does not name one object, so an object with such an identifier is not an element. The same holds for an identifier that only one of the two documents has. The rest of the document is the element with the empty name.
 
 A place is an element, a path of keys from that element, and a mark that tells a member of an array from the value of a key. The facts of a document are these:
 
@@ -214,7 +214,7 @@ The `field` ends with `/-` for a member of an array. RFC 6901 uses `-` for the m
 
 For a member of an array, a value that changed is two entries: the lost member is `dropped`, and the new one is `synthesized`. The file does not say that they belong together, because the array has no place that both of them share.
 
-An entry holds one lost value, never the whole list around it. The size of the file grows with the size of the differences.
+An entry holds one lost value, never the whole list around it. The size of the file grows with the size of the differences. In an SPDX 3 document, a copied blank node counts at each place that holds it, with at most 16 nodes and about 16 KiB of text for each place.
 
 ## SPDX 3 documents
 
@@ -312,10 +312,17 @@ The restoration takes these steps:
 
 ### A changed output
 
-When the SHA-256 differs, the command prints a warning. The change of the person wins over the loss list. An entry is applied only when one of these cases holds:
+When the SHA-256 differs, the command prints a warning. A change of the person takes precedence over the loss list. For this purpose, the entries of one place that are for members of an array and have the same `type` are a group. When the document no longer has the `converted` value of one of them, no entry of the group is applied. The person changed one member, and the file does not say which `original` belongs to it. Members with no `type` are members of the same `type`.
+
+Each other entry is applied only when one of these cases holds:
 
 - The entry has a converted value, and the document still has that value at the place.
-- The entry has no converted value, the document still has the element, and the place is free. The place of a key is free when the document has no fact there, at a member of an array there, or at a longer path. The place of a member of an array is free when every fact there is a member of an array, and no fact has a longer path. The facts of the `converted` values of all applied entries do not count here. For a member of an array, no `synthesized` entry of the same place and the same `type` may be left out, because the person then changed the form in which the output showed the value. Two members with no `type` count as members of the same `type`.
+- The entry has no converted value, the document still has the element, the place is free, and the `original` does not have the identifier of an element of the document. An `original` with such an identifier is an element that the person added again.
+
+A place is free under these conditions, which leave out the facts of the `converted` values of all applied entries:
+
+- The place of a key is free when the document has no fact there, at a member of an array there, or at a longer path.
+- The place of a member of an array is free when every fact there is a member of an array, and no fact has a longer path.
 
 `notApplied` lists each other entry, and each entry whose value the restored document does not hold.
 

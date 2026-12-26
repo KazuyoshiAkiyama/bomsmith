@@ -948,7 +948,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 
 - Problem. The JSON-LD reader made `5.0` a decimal and `5` an integer. The reverse conversion then gave the text `"5"` for `5.0`.
 - Adopted. A number whose value is whole is an integer, so `5.0` and `5` are the same value.
-- Reason. JSON-LD 1.1 has the same rule, and a number stays a number.
+- Reason. JSON-LD 1.1 has the same rule for whole numbers below 10^21, and a number stays a number.
 - Other options. Keep the decimal and write `5.0` again. The spelling of the input survives.
 
 ### J52. A blank node as a type
@@ -957,3 +957,10 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. Such a node stays in `@graph` with its label, and `type` holds the label.
 - Reason. No content is lost. SPDX 3 has no such document, so a rule for a nested form would serve nobody.
 - Other options. Refuse the input. The rules for the written form need one case less. Nest the node under `type`. The document has no label.
+
+### J53. A person changes one member of an array in the output
+
+- Problem. The loss list does not say which lost member belongs to which member of the output. After a change of one member, the restoration removed the other members and gave nothing back for them.
+- Adopted. No entry of that place and that `type` is applied. The members stay as the output shows them, and `notApplied` lists the entries.
+- Reason. No member that the person left alone disappears.
+- Other options. Record in the file which members belong together. The members that nobody changed come back in full.

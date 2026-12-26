@@ -306,7 +306,7 @@ def restored(losses, back, output_is_changed=False):
             return Fact(place, "element", entry[key + "Element"]), entry[key + "Element"]
         return (Fact(place, "value", canonical(entry[key])), entry[key]) if key in entry else (None, None)
     rows = [(entry, fact(entry, "original"), fact(entry, "converted")) for entry in losses["losses"]]
-    applied = applicable(rows, found) if output_is_changed else rows
+    applied = applicable(rows, found, elements, keys) if output_is_changed else rows
     for _, _, (converted, _) in applied:
         if converted:
             del found[converted]
@@ -319,22 +319,24 @@ def restored(losses, back, output_is_changed=False):
     return document, [entry for entry, _, _ in rows if entry not in applied]
 
 
-def applicable(rows, found):
+def applicable(rows, found, elements, keys):
     type_of = lambda v: canonical(v["type"]) if isinstance(v, dict) and "type" in v else ""
+    group = lambda entry, v: (entry["location"]["element"], entry["location"]["field"], type_of(v))
+    changed = {group(e, v) for e, _, (converted, v) in rows if converted and converted.place.is_member and converted not in found}
+    in_changed_group = lambda e, fact, v: fact is not None and fact.place.is_member and group(e, v) in changed
+    rows = [r for r in rows if not in_changed_group(r[0], *r[1]) and not in_changed_group(r[0], *r[2])]
     removed = {converted for _, _, (converted, _) in rows}
     places = {f.place for f in found if f not in removed}
     single = {(p.element, p.path[:n]) for p in places for n in range(len(p.path))} | {p[:2] for p in places if not p.is_member}
     filled = single | {p[:2] for p in places}
-    changed = {(place_of(e["location"]), type_of(v)) for e, (original, _), (converted, v) in rows
-               if original is None and converted.place.is_member and converted not in found}
 
     def fits(entry, original, converted):
-        place = place_of(entry["location"])
         if converted[0]:
             return converted[0] in found
-        if place.is_member:
-            return place[:2] not in single and (place, type_of(original[1])) not in changed
-        return place[:2] not in filled
+        if original[0].kind == "value" and identifier(original[1], keys) in elements:
+            return False
+        place = original[0].place
+        return place[:2] not in (single if place.is_member else filled)
     return [row for row in rows if fits(*row)]
 
 

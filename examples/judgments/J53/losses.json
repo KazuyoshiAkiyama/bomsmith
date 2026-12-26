@@ -1,0 +1,100 @@
+{
+  "version": 5,
+  "tool": "bomsmith",
+  "toolVersion": "0.0.1",
+  "from": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/judgment",
+    "sha256": "10007625fa4faff06075b90896c1295a31d42d013eb537b88bba29d9b12e3ea4",
+    "contentSha256": "3a25ac881c4e62696d6443a08dc2d7e29425ff74735eb71000834f8e6af1b8ac"
+  },
+  "output": {
+    "documentId": "https://example.org/judgment#SPDXRef-DOCUMENT",
+    "sha256": "d9d4ef67ae4c3ec9bd57f9fb72a2a7d0441fdd975bdbcdf3b2e3f00acd2ba3f8"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 2,
+    "byKind": {
+      "unread-input": 2
+    }
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "unread-input",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/checksums/-"
+      },
+      "original": {
+        "algorithm": "SHA1",
+        "checksumValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "extra": "E"
+      },
+      "detail": "The reader did not read this part of the input, so it is not converted."
+    },
+    {
+      "kind": "unread-input",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/checksums/-"
+      },
+      "original": {
+        "algorithm": "SHA256",
+        "checksumValue": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "extra": "F"
+      },
+      "detail": "The reader did not read this part of the input, so it is not converted."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "converted": "SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/checksums/-"
+      },
+      "converted": {
+        "algorithm": "SHA1",
+        "checksumValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/checksums/-"
+      },
+      "converted": {
+        "algorithm": "SHA256",
+        "checksumValue": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}
