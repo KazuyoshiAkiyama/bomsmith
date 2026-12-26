@@ -21,7 +21,6 @@ use super::context::{local_name, member_or_value};
 
 const IN_LOWERCASE: &str = "SPDX 2.3 writes the value of a checksum in lowercase.";
 
-/// What the nodes around an element say about it.
 #[derive(Default)]
 pub(super) struct Around<'g> {
     pub licensed: Licensed<'g>,
@@ -45,7 +44,6 @@ fn is_locator(text: &str) -> bool {
 }
 
 impl<'g> Converter<'_, 'g> {
-    /// The first value that has a text. Each other value is a loss.
     fn first_valid(
         &mut self,
         reading: &mut Reading<'g>,
@@ -242,7 +240,6 @@ impl<'g> Converter<'_, 'g> {
         refs
     }
 
-    /// One entry for each pair of a value and a comment.
     fn typed_refs(
         &mut self,
         reading: &mut Reading<'g>,
@@ -295,7 +292,6 @@ impl<'g> Converter<'_, 'g> {
         }
     }
 
-    /// The first license by its text. Each other relationship is a loss.
     fn one_license(&mut self, mut uses: Vec<LicenseUse<'g>>) -> Option<String> {
         uses.sort_by_cached_key(|u| {
             format!(
@@ -378,7 +374,6 @@ impl<'g> Converter<'_, 'g> {
                 reading.values(property);
             }
             if class == "simplelicensing_LicenseExpression" {
-                // The field `licenseListVersion` of the document takes the first version of all expressions.
                 let property = "simplelicensing_licenseListVersion";
                 let versions = reading.values(property);
                 self.wanted(&reading.site, property, versions, |value| {
@@ -391,7 +386,6 @@ impl<'g> Converter<'_, 'g> {
         }
     }
 
-    /// The conversion to SPDX 3 makes an entry for each `LicenseRef-` and `DocumentRef-` operand. Any other entry is a loss.
     fn custom_licenses_of_expression(&mut self, reading: &mut Reading<'g>) {
         let context = self.context;
         let expressions = reading.node.texts("simplelicensing_licenseExpression");
@@ -622,7 +616,6 @@ impl<'g> Converter<'_, 'g> {
         file
     }
 
-    /// The numbers of a range. A value that gives no range is a loss.
     fn range(
         &mut self,
         site: &Site,
@@ -687,7 +680,6 @@ impl<'g> Converter<'_, 'g> {
         snippet
     }
 
-    /// A snippet without the file or a range that SPDX 2.3 requires is one loss.
     pub fn unwritten_snippet(&mut self, node: &'g Node) {
         self.visit_with_parts(node);
         for property in RANGES {

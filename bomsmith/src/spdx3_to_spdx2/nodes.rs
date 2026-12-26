@@ -5,7 +5,6 @@ use std::collections::{BTreeMap, HashMap};
 use crate::graph::{Graph, Iri, RDF_TYPE, Term};
 use crate::vocabulary::iri;
 
-/// The IRI, `_:` and the label, or the text of a literal. The conversion orders terms by it.
 pub(super) fn key(term: &Term) -> Cow<'_, str> {
     match term {
         Term::Iri(iri) => Cow::Borrowed(iri),
@@ -39,7 +38,6 @@ pub(super) fn sorted<T: Ord>(items: impl IntoIterator<Item = T>) -> Vec<T> {
 #[derive(Debug)]
 pub(super) struct Node {
     pub subject: Term,
-    /// The objects are in the order of `by_key`.
     pub properties: BTreeMap<Iri, Vec<Term>>,
 }
 
@@ -85,7 +83,6 @@ impl Node {
             .any(|class| classes.iter().any(|name| iri(name) == *class))
     }
 
-    /// Whether the node has no property other than its class and `allowed`.
     pub fn has_only(&self, allowed: &[&str]) -> bool {
         self.properties.keys().all(|property| {
             &**property == RDF_TYPE || allowed.iter().any(|name| iri(name) == *property)
@@ -179,8 +176,6 @@ fn blank_classes(graph: &Graph, place_of: &HashMap<&Term, usize>) -> Vec<usize> 
     classes
 }
 
-/// The nodes in the order of `by_key`. The label of each blank node comes from its content, so the result of the
-/// conversion does not depend on the labels of the input.
 pub(super) fn relabeled(graph: &Graph) -> Vec<Node> {
     let terms = graph
         .nodes

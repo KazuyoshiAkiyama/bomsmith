@@ -27,8 +27,6 @@ impl<'a> Unread<'a> {
         }
     }
 
-    /// The reader takes the first identifier that is a text, and `spdxId` before `@id`. A node of `@graph` with nothing but
-    /// its identifier states nothing, unless another node names it.
     fn node(&mut self, path: &str, node: &'a Json, is_value: bool) {
         let Some(object) = node.as_object() else {
             return;
@@ -101,7 +99,6 @@ impl<'a> Unread<'a> {
     }
 }
 
-/// Adds the losses of what the reader does not take from the input.
 pub fn lose_unread(
     conversion: &mut Conversion,
     context: &Context,
@@ -125,7 +122,7 @@ pub fn lose_unread(
             node: conversion.document_node.clone(),
             detail: format!("{path} {value}"),
             property: None,
-            is_unplaced: false,
+            is_moved_to_document: false,
         });
     };
     unread

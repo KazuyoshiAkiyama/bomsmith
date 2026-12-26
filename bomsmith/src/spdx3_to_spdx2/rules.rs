@@ -3,7 +3,6 @@
 use super::loss_kind::LossKind;
 use crate::mapping::{self, RELATIONSHIPS};
 
-/// The properties that the conversion reads: the kind of node, the property, the field of SPDX 2.3, and the losses.
 const PROPERTIES: &[(&str, &str, &str, &[LossKind])] = &[
     (
         "SpdxDocument",

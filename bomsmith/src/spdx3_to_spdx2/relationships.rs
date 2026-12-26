@@ -16,7 +16,6 @@ use crate::spdx2_to_spdx3::{
 };
 use crate::vocabulary::{iri, member};
 
-/// A license that a relationship gives an element.
 pub(super) struct LicenseUse<'g> {
     pub expression: String,
     pub relationship: &'g Term,
@@ -29,17 +28,13 @@ pub(super) struct Licensed<'g> {
     pub declared: Vec<LicenseUse<'g>>,
 }
 
-/// The relationships of the output. The licenses are of the elements that the relationships are from.
 #[derive(Default)]
 pub(super) struct Relationships<'g> {
-    /// The entries that the relationships of SPDX 3 give.
-    pub made: Vec<Relationship>,
-    /// The entries with the retreated ones in place of those that were made for them.
-    pub output: Vec<Relationship>,
+    pub without_retreat: Vec<Relationship>,
+    pub with_retreat: Vec<Relationship>,
     pub licensed: HashMap<&'g Term, Licensed<'g>>,
 }
 
-/// The annotations of the output, by their elements. Those of the root Sbom are of the document.
 #[derive(Default)]
 pub(super) struct Annotations<'g> {
     pub of_element: HashMap<&'g Term, Vec<Annotation>>,
@@ -49,8 +44,7 @@ pub(super) struct Annotations<'g> {
 }
 
 enum Kind<'g> {
-    /// A field of an element has the relationship.
-    OfField,
+    WrittenAsField,
     License {
         is_concluded: bool,
         element: &'g Term,
@@ -87,7 +81,6 @@ struct Creator<'g> {
 pub(super) struct Creation<'g> {
     pub created: Option<String>,
     creators: Vec<Creator<'g>>,
-    /// The actors that have no text in SPDX 2.3.
     unwritable: Vec<String>,
     pub comment: Option<String>,
 }
@@ -97,7 +90,6 @@ impl Creation<'_> {
         sorted(self.creators.iter().map(|creator| creator.text.clone()))
     }
 
-    /// Whether the only actor is the one of the text.
     fn is_by(&self, text: Option<&str>) -> bool {
         let actors: HashSet<_> = self
             .creators
@@ -112,8 +104,7 @@ impl Creation<'_> {
     }
 }
 
-/// The value, when its text is the one that the conversion to SPDX 3 writes.
-fn from_text<T: Value>(text: &str) -> Option<T> {
+fn from_canonical_text<T: Value>(text: &str) -> Option<T> {
     let value = T::from_json(&json::parse(text.as_bytes()).ok()?).ok()?;
     (value.to_json().to_string() == text).then_some(value)
 }
@@ -152,7 +143,7 @@ impl<'g> Converter<'_, 'g> {
     fn kind(&self, node: &'g Node) -> Kind<'g> {
         let context = self.context;
         if context.distribution_relationships.contains(&node.subject) {
-            return Kind::OfField;
+            return Kind::WrittenAsField;
         }
         if node.values("relationshipType") == [Term::Iri(iri("RelationshipType/contains"))]
             && node.has_only(&["from", "to", "relationshipType", "creationInfo"])
@@ -163,7 +154,7 @@ impl<'g> Converter<'_, 'g> {
                 .and_then(|snippet| snippet.first("software_snippetFromFile"))
                 == Some(file)
         {
-            return Kind::OfField;
+            return Kind::WrittenAsField;
         }
         let (Some(kind), Some(element)) = (node.first("relationshipType"), node.first("from"))
         else {
@@ -192,7 +183,7 @@ impl<'g> Converter<'_, 'g> {
             .filter(|node| node.is_a(&RELATIONSHIPS))
         {
             match self.kind(node) {
-                Kind::OfField => self.relationship_of_field(node),
+                Kind::WrittenAsField => self.relationship_of_field(node),
                 Kind::License {
                     is_concluded,
                     element,
@@ -211,12 +202,12 @@ impl<'g> Converter<'_, 'g> {
         }
         for (made, retreated) in groups.into_iter().rev() {
             relationships
-                .output
+                .with_retreat
                 .extend(retreated.unwrap_or_else(|| made.clone()));
-            relationships.made.extend(made);
+            relationships.without_retreat.extend(made);
         }
-        sort_relationships(&mut relationships.made);
-        sort_relationships(&mut relationships.output);
+        sort_relationships(&mut relationships.without_retreat);
+        sort_relationships(&mut relationships.with_retreat);
         relationships
     }
 
@@ -344,7 +335,6 @@ impl<'g> Converter<'_, 'g> {
         node.is_a(&RELATIONSHIPS) && !self.plan(node).written.is_empty()
     }
 
-    /// The entries of SPDX 2.3, and the retreated entries that take their place.
     fn relationship(&mut self, node: &'g Node) -> (Vec<Relationship>, Option<Vec<Relationship>>) {
         let Plan {
             written,
@@ -443,7 +433,6 @@ impl<'g> Converter<'_, 'g> {
         self.lose_value(&retreated.site, "extension_cdxProperty", &retreated.entry);
     }
 
-    /// The retreated entries, when the relationship still says what they say.
     fn retreated_relationships(
         &mut self,
         site: &Site,
@@ -453,7 +442,7 @@ impl<'g> Converter<'_, 'g> {
         let found = self.retreated(site, extensions);
         let read: Vec<Option<Relationship>> = found
             .iter()
-            .map(|r| from_text(&r.text).filter(|_| r.name == RETREATED_RELATIONSHIP))
+            .map(|r| from_canonical_text(&r.text).filter(|_| r.name == RETREATED_RELATIONSHIP))
             .collect();
         let entries: Vec<Relationship> = read.iter().flatten().cloned().collect();
         let is_same = !entries.is_empty()
@@ -467,7 +456,6 @@ impl<'g> Converter<'_, 'g> {
         is_same.then_some(entries)
     }
 
-    /// Whether the conversion to SPDX 3 makes one node of the entries, with the values that this one has.
     fn gives_relationship(&self, node: &Node, entries: &[Relationship]) -> bool {
         let mut made: HashMap<&str, HashSet<Term>> = HashMap::new();
         let mut nodes = HashSet::new();
@@ -523,7 +511,6 @@ impl<'g> Converter<'_, 'g> {
             .all(has_same_values)
     }
 
-    /// Whether SPDX 2.3 writes each end of the entries for an end of the relationship, with any name of the document.
     fn names_ends(&self, node: &Node, entries: &[Relationship]) -> bool {
         let ends = node.values("from").iter().chain(node.values("to"));
         let ends: HashSet<&str> = ends
@@ -639,7 +626,6 @@ impl<'g> Converter<'_, 'g> {
         annotations
     }
 
-    /// Reads the annotation that the conversion to SPDX 3 makes of `licenseInfoFromFiles`.
     fn license_info(&mut self, node: &'g Node, annotations: &mut Annotations<'g>) -> bool {
         let context = self.context;
         let values = ["subject", "annotationType", "statement", "creationInfo"]
@@ -672,7 +658,6 @@ impl<'g> Converter<'_, 'g> {
         true
     }
 
-    /// The retreated entries, when the annotation still says what they say. Otherwise one annotation, or one loss.
     fn annotation(&mut self, node: &'g Node, annotations: &mut Annotations<'g>) {
         let context = self.context;
         let mark = self.state.mark();
@@ -700,8 +685,8 @@ impl<'g> Converter<'_, 'g> {
         let notes: Vec<Option<RetreatedNote>> = retreated
             .iter()
             .map(|r| match r.name.as_str() {
-                RETREATED_REVIEW => from_text(&r.text).map(RetreatedNote::Review),
-                RETREATED_ANNOTATION => from_text(&r.text).map(RetreatedNote::Annotation),
+                RETREATED_REVIEW => from_canonical_text(&r.text).map(RetreatedNote::Review),
+                RETREATED_ANNOTATION => from_canonical_text(&r.text).map(RetreatedNote::Annotation),
                 _ => None,
             })
             .collect();

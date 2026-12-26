@@ -12,7 +12,6 @@ pub(super) const DOCUMENT_REF: &str = "DocumentRef-";
 
 pub(super) type Nodes<'g> = HashMap<&'g Term, &'g Node>;
 
-/// The part of an IRI after the namespace, when SPDX 2.3 accepts it as an identifier.
 fn id_of_iri(namespace: &str, prefix: &str, iri: &str) -> Option<String> {
     let id = iri.strip_prefix(namespace)?;
     let end = id.strip_prefix(prefix)?.strip_prefix('-')?;
@@ -34,12 +33,9 @@ fn new_id(taken: &HashSet<String>, prefix: &str, iri: &str) -> String {
 
 pub(super) struct AssignedIds {
     pub ids: HashMap<String, String>,
-    /// The IRIs that got an identifier made from a hash.
     pub generated: Vec<(String, String)>,
 }
 
-/// The first of two IRIs keeps the identifier that both have. Then each other IRI gets the first identifier made from its
-/// hash that no element has and that is not in `reserved`.
 pub(super) fn assign_ids(
     namespace: &str,
     prefix: &str,
@@ -103,17 +99,14 @@ pub(super) fn checksums_of(nodes: &Nodes, node: &Node) -> Vec<Checksum> {
 }
 
 pub(super) struct ExternalDocument<'g> {
-    /// The namespace with its end.
     pub base: String,
     pub names: Vec<String>,
-    /// The names that `namespaceMap` gives.
     pub prefixes: Vec<String>,
     pub maps: Vec<&'g Term>,
     elements: Vec<String>,
     pub checksum: Option<Checksum>,
 }
 
-/// The namespace of an `ExternalMap`: what is before `SPDXRef-` in `externalSpdxId`, or else `locationHint`.
 pub(super) fn namespace_of_map(map: &Node) -> Option<&str> {
     let of_id = map
         .text("externalSpdxId")
@@ -154,8 +147,6 @@ fn checksum_of_document(nodes: &Nodes, maps: &[(&Term, &Node)]) -> Option<Checks
         .next()
 }
 
-/// The names of each external document. The first namespace keeps a prefix that two have, and a namespace with no prefix
-/// gets a name made from its hash.
 fn name_documents(documents: &mut [ExternalDocument], reserved: &[&str]) {
     let mut taken = HashSet::new();
     for document in documents.iter_mut() {
@@ -244,14 +235,11 @@ pub(super) fn external_documents<'g>(
     documents
 }
 
-/// How SPDX 2.3 names an external element.
 pub(super) struct ExternalElement {
     pub reference: String,
     pub generated_id: Option<String>,
 }
 
-/// An IRI belongs to the external document with the longest namespace that starts it, or else to the document of the map
-/// that names it.
 pub(super) fn external_elements(
     documents: &[ExternalDocument],
     nodes: &Nodes,
@@ -350,17 +338,15 @@ fn is_iri(term: &Term) -> bool {
     matches!(term, Term::Iri(_))
 }
 
-/// The digits of a literal that is a number.
-pub(super) fn number(term: &Term) -> Option<&str> {
+pub(super) fn digits(term: &Term) -> Option<&str> {
     literal(term).filter(|text| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// Of each end, the first number.
 pub(super) fn range<'g>(nodes: &Nodes<'g>, value: &Term) -> Option<(&'g str, &'g str)> {
     let range = nodes
         .get(value)
         .filter(|range| range.is_a(&["PositiveIntegerRange"]))?;
-    let end = |property| range.values(property).iter().find_map(number);
+    let end = |property| range.values(property).iter().find_map(digits);
     Some((end("beginIntegerRange")?, end("endIntegerRange")?))
 }
 
@@ -373,7 +359,6 @@ pub(super) fn has_range(nodes: &Nodes, snippet: &Node) -> bool {
         .any(|value| range(nodes, value).is_some())
 }
 
-/// The elements that SPDX 2.3 writes. A blank node is not one, because its identifier would come from its label.
 pub(super) fn written_elements<'g>(nodes: &Nodes<'g>) -> HashMap<&'g Term, Written> {
     let mut written = HashMap::new();
     for (subject, node) in nodes.iter().filter(|(subject, _)| is_iri(subject)) {
@@ -407,7 +392,6 @@ pub(super) struct DistributionFile<'g> {
 
 pub(super) const RELATIONSHIPS: [&str; 2] = ["Relationship", "LifecycleScopedRelationship"];
 
-/// Whether one checksum of the package, or one loss, can state all of the hash.
 fn is_plain_hash(hash: &Node) -> bool {
     hash.is_a(&["Hash"])
         && hash.has_only(&["algorithm", "hashValue"])
@@ -416,10 +400,7 @@ fn is_plain_hash(hash: &Node) -> bool {
 }
 
 fn name_of_plain_file<'g>(nodes: &Nodes<'g>, file: &'g Node) -> Option<&'g str> {
-    let is_plain = file
-        .properties
-        .get(RDF_TYPE)
-        .is_some_and(|classes| classes.len() == 1)
+    let is_plain = file.classes().count() == 1
         && file.is_a(&["software_File"])
         && file.has_only(&["creationInfo", "name", "software_fileKind", "verifiedUsing"])
         && file

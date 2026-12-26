@@ -64,7 +64,6 @@ impl ActorInfo<'_> {
         )
     }
 
-    /// Whether the conversion to SPDX 3 reads another name or email from the text of the contributor.
     pub fn is_contributor_misread(&self) -> bool {
         self.contributor().is_some_and(|text| {
             let read = Actor::from_contributor(&text);
@@ -102,7 +101,6 @@ fn actor<'g>(nodes: &Nodes<'g>, node: &'g Node) -> Option<ActorInfo<'g>> {
     })
 }
 
-/// The license expression of SPDX 2.3 for a node, and the nodes that it states.
 #[derive(Clone)]
 pub(super) struct License<'g> {
     pub expression: String,
@@ -144,7 +142,6 @@ fn has_space(text: &str) -> bool {
 struct LicenseReader<'a, 'g> {
     nodes: &'a Nodes<'g>,
     ids: &'a HashMap<&'g Term, String>,
-    /// The nodes from the license of the field down to the one that is read.
     path: Vec<&'g Term>,
 }
 
@@ -239,7 +236,6 @@ pub(super) struct Context<'g> {
     pub in_order: &'g [Node],
     pub nodes: Nodes<'g>,
     pub document: Option<&'g Node>,
-    /// The node of the document, or the IRI that it would have.
     pub document_node: Term,
     pub namespace: String,
     pub is_namespace_given: bool,
@@ -295,7 +291,6 @@ fn murmur(bytes: &[u8]) -> u64 {
     mix(mix(hash).wrapping_mul(FACTOR))
 }
 
-/// The hash is over the N-Triples lines of the graph, with one label for all blank nodes.
 fn made_namespace(nodes: &[Node]) -> String {
     let escaped_iri = |iri: &str| {
         let escaped = iri.chars().map(|c| {
@@ -438,15 +433,12 @@ impl<'g> Context<'g> {
             external_documents(&nodes, document, &used_documents)
         });
         let external_elements = external_elements(&external_documents, &nodes);
-        // The first document of a name wins, so the later ones are inserted first.
-        let place_of_document: HashMap<String, usize> = external_documents
-            .iter()
-            .enumerate()
-            .rev()
-            .flat_map(|(place, document)| {
-                document.names.iter().map(move |name| (name.clone(), place))
-            })
-            .collect();
+        let mut place_of_document = HashMap::new();
+        for (place, document) in external_documents.iter().enumerate() {
+            for name in &document.names {
+                place_of_document.entry(name.clone()).or_insert(place);
+            }
+        }
         let actors = in_order
             .iter()
             .filter_map(|node| Some((&node.subject, actor(&nodes, node)?)))
@@ -503,7 +495,6 @@ impl<'g> Context<'g> {
         licenses.collect()
     }
 
-    /// Whether an external document has each `DocumentRef-` name of the expression.
     pub fn are_documents_known(&self, expression: &str) -> bool {
         let is_known = |operand: &str| {
             let ends = operand.match_indices(':').map(|(at, _)| at);
@@ -532,7 +523,6 @@ impl<'g> Context<'g> {
         })
     }
 
-    /// A document with the external documents of the output, for the identifiers that the conversion to SPDX 3 makes.
     pub fn reference_document(&self) -> Document {
         let refs = self.external_documents.iter().flat_map(|document| {
             let of_name = |name: &String| ExternalDocumentRef {
@@ -562,7 +552,6 @@ impl<'g> Context<'g> {
         *term == self.document_node || self.root_sbom.is_some_and(|sbom| sbom.subject == *term)
     }
 
-    /// The identifier of an element in a relationship, and the external element that got a new one.
     pub fn reference(&self, element: &Term) -> Option<(&str, Option<&str>)> {
         if self.is_document(element) {
             return Some((DOCUMENT_ID, None));
@@ -594,8 +583,7 @@ impl<'g> Context<'g> {
         (id != DOCUMENT_ID && !mapping::is_keyword(id)).then_some(id)
     }
 
-    /// A value in a text of its node. A blank node has no name, so its classes stand for it.
-    fn inner(&self, term: &Term) -> String {
+    fn value_or_classes(&self, term: &Term) -> String {
         if is_blank(term) {
             self.node(term).map(classes_text).unwrap_or_default()
         } else {
@@ -613,7 +601,7 @@ impl<'g> Context<'g> {
         };
         let value = |property| {
             node.first(property)
-                .map(|value| self.inner(value))
+                .map(|value| self.value_or_classes(value))
                 .unwrap_or_default()
         };
         let name = |property| {
@@ -628,7 +616,7 @@ impl<'g> Context<'g> {
         let inner = |property| {
             node.values(property)
                 .iter()
-                .map(|value| self.inner(value))
+                .map(|value| self.value_or_classes(value))
                 .collect::<Vec<_>>()
         };
         if node.is_a(&["Hash", "PackageVerificationCode"]) {
@@ -668,7 +656,10 @@ impl<'g> Context<'g> {
                 all([inner("createdBy"), inner("createdUsing")].concat())
             )
         } else if node.classes().next().is_none() {
-            all(node.objects().map(|(_, value)| self.inner(value)).collect())
+            all(node
+                .objects()
+                .map(|(_, value)| self.value_or_classes(value))
+                .collect())
         } else {
             classes_text(node)
         }
@@ -683,7 +674,6 @@ pub(super) fn classes_text(node: &Node) -> String {
     sorted(node.classes().map(|class| short(class))).join(",")
 }
 
-/// The name of a value of the enumeration, or the whole value when it is not one.
 pub(super) fn member_or_value(enumeration: &str, value: &Term) -> String {
     let value = key(value);
     member(enumeration, &value).unwrap_or(&value).to_owned()

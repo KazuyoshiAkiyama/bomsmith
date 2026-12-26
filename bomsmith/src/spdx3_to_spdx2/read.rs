@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use super::context::{ActorInfo, Context};
-use super::identifiers::number;
+use super::identifiers::digits;
 use super::loss_kind::LossKind;
 use super::nodes::{Node, is_blank, key, literal, sorted};
 use crate::graph::{Iri, RDF_TYPE, Term};
@@ -9,8 +9,7 @@ use crate::spdx2_to_spdx3::Place;
 use crate::spdx2_to_spdx3::identifiers::{ActorKind, Identifiers};
 use crate::vocabulary::{iri, short};
 
-/// The classes that a node of an actor or a creation information can have, in the order of preference.
-const WRITTEN_CLASSES: [&str; 6] = [
+const CLASSES_BY_PREFERENCE: [&str; 6] = [
     "Person",
     "Organization",
     "Tool",
@@ -18,8 +17,7 @@ const WRITTEN_CLASSES: [&str; 6] = [
     "Agent",
     "CreationInfo",
 ];
-/// The properties whose value is an element of its own, so a loss of the node does not state the element.
-const REFERENCES: [&str; 10] = [
+const ELEMENT_PROPERTIES: [&str; 10] = [
     "from",
     "to",
     "subject",
@@ -38,11 +36,9 @@ pub struct Loss {
     pub node: Term,
     pub detail: String,
     pub property: Option<Iri>,
-    /// Whether `node` is the document in place of a blank node that no node with an IRI has.
-    pub is_unplaced: bool,
+    pub is_moved_to_document: bool,
 }
 
-/// A value of the output that is not a copy of a value of the input.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Synthesized {
     pub place: Place,
@@ -50,7 +46,6 @@ pub struct Synthesized {
     pub reason: String,
 }
 
-/// Where a loss is: a node, and the properties from there to a blank node.
 #[derive(Debug, Clone)]
 pub(super) struct Site {
     pub node: Term,
@@ -91,7 +86,6 @@ impl Site {
     }
 }
 
-/// A node that a rule reads. It holds the properties that the rule asked for, so `finish` can declare each other one.
 pub(super) struct Reading<'g> {
     pub site: Site,
     pub node: &'g Node,
@@ -111,11 +105,9 @@ pub(super) struct State {
     pub synthesized: Vec<Synthesized>,
     visited: HashSet<Term>,
     in_visit_order: Vec<Term>,
-    /// The nodes with a loss that says that no part of them is written.
     pub unwritten: HashSet<Term>,
 }
 
-/// How much of the state there was at a time.
 pub(super) struct Mark {
     losses: usize,
     synthesized: usize,
@@ -143,7 +135,6 @@ impl State {
         }
     }
 
-    /// Takes back what a rule did since the mark.
     pub fn go_back(&mut self, mark: &Mark) {
         self.losses.truncate(mark.losses);
         self.synthesized.truncate(mark.synthesized);
@@ -153,7 +144,6 @@ impl State {
     }
 }
 
-/// Gives `insert` each blank node that is a part of the nodes, and goes on with the parts of each one that is new.
 pub(super) fn reach_parts<'g>(
     context: &Context<'g>,
     nodes: impl IntoIterator<Item = &'g Term>,
@@ -164,7 +154,7 @@ pub(super) fn reach_parts<'g>(
         for (property, value) in context.node(node).into_iter().flat_map(Node::objects) {
             let is_part = is_blank(value)
                 && **property != *RDF_TYPE
-                && !REFERENCES.iter().any(|name| iri(name) == *property);
+                && !ELEMENT_PROPERTIES.iter().any(|name| iri(name) == *property);
             if is_part && insert(value) {
                 open.push(value);
             }
@@ -191,7 +181,7 @@ impl<'c, 'g> Converter<'c, 'g> {
             node: node.clone(),
             detail: detail.into(),
             property,
-            is_unplaced: false,
+            is_moved_to_document: false,
         });
     }
 
@@ -252,18 +242,14 @@ impl<'c, 'g> Converter<'c, 'g> {
         self.read(Site::of(node), node)
     }
 
-    /// The node on the first call for it.
     pub fn read_once(&mut self, node: &'g Node) -> Option<Reading<'g>> {
         (!self.state.has_visited(&node.subject)).then(|| self.read_node(node))
     }
 
-    /// Declares each class that the output does not say, and each property that nothing asked for.
     pub fn finish(&mut self, reading: &Reading<'g>, class: &str) {
         self.finish_with(reading, Some(iri(class)));
     }
 
-    /// The output says the first class of the node that it can write. A `SoftwareAgent` becomes a `Tool`, unless its IRI is
-    /// one that the conversion to SPDX 3 made for a `Tool`.
     fn finish_with_written_class(&mut self, reading: &Reading<'g>) {
         let becomes_tool = !matches!(&reading.node.subject, Term::Iri(iri) if !iri.contains("SPDXRef-Actor-Tool-"));
         let is_said = |class: &&str| {
@@ -271,7 +257,7 @@ impl<'c, 'g> Converter<'c, 'g> {
         };
         self.finish_with(
             reading,
-            WRITTEN_CLASSES
+            CLASSES_BY_PREFERENCE
                 .iter()
                 .find(|class| is_said(class))
                 .map(|class| iri(class)),
@@ -297,7 +283,6 @@ impl<'c, 'g> Converter<'c, 'g> {
         }
     }
 
-    /// The node of a value that has to be of the class. Another value is a loss, and its node keeps its own rule.
     pub fn child(
         &mut self,
         site: &Site,
@@ -314,7 +299,6 @@ impl<'c, 'g> Converter<'c, 'g> {
         }
     }
 
-    /// The first value. Each other one is a loss.
     pub fn one(
         &mut self,
         site: &Site,
@@ -334,7 +318,6 @@ impl<'c, 'g> Converter<'c, 'g> {
         self.one(&reading.site, property, values)
     }
 
-    /// The values that `is_wanted` accepts. Each other one is a loss.
     pub fn wanted(
         &mut self,
         site: &Site,
@@ -384,7 +367,7 @@ impl<'c, 'g> Converter<'c, 'g> {
         for property in ["beginIntegerRange", "endIntegerRange"] {
             let values = reading.values(property);
             let numbers = self.wanted(&reading.site, property, values, |value| {
-                number(value).is_some()
+                digits(value).is_some()
             });
             self.one(&reading.site, property, numbers);
         }
@@ -422,7 +405,6 @@ impl<'c, 'g> Converter<'c, 'g> {
         reach_parts(self.context, [&node.subject], |part| self.state.visit(part));
     }
 
-    /// A text of SPDX 2.3 has the name of the actor, and the email of a person, an organization, or a contributor.
     pub fn actor(&mut self, actor: &'g Term, is_contributor: bool) {
         let context = self.context;
         let (Some(node), Some(info)) = (context.node(actor), context.actors.get(actor)) else {
@@ -454,7 +436,6 @@ impl<'c, 'g> Converter<'c, 'g> {
             ) else {
                 continue;
             };
-            // Without the email, the loss of the whole identifier names its first type and its first value.
             for property in ["externalIdentifierType", "identifier"] {
                 let values = identifier.values(property);
                 let is_said = |value: &Term| match said {

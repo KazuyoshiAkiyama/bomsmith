@@ -31,6 +31,10 @@ SPDX3_PROPERTIES = """comment name extension scope completeness rootElement elem
 dataLicense unknownKey software_byteRange software_lineRange relationshipType to from externalIdentifier software_packageUrl software_homePage""".split()
 
 
+LISTED = "https://spdx.org/licenses/"
+EXPANDED = "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/"
+
+
 def objects(value):
     if isinstance(value, dict):
         yield value
@@ -85,9 +89,77 @@ def rename_external_documents(document, rng):
             package["hasFiles"] = [reference()]
 
 
+def license_nodes(places, rng):
+    """Licenses that hold each other at random, also in rings, and relationships that give them to the places."""
+    own = [f"https://e.org/d#LicenseRef-{i}" for i in range(6)]
+    others = [LISTED + "MIT", LISTED + "GPL-2.0-only", LISTED + "Classpath-exception-2.0", EXPANDED + "NoneLicense", EXPANDED + "NoAssertionLicense"]
+
+    def one():
+        return rng.choice((*own, *others))
+    kinds = (
+        lambda: {"type": "simplelicensing_LicenseExpression", "simplelicensing_licenseExpression": rng.choice(("MIT", "MIT OR Apache-2.0", "MIT AND b", " ", "NONE")),
+                 "simplelicensing_licenseListVersion": rng.choice(("3.20.0", "3.27", "3.27.0"))},
+        lambda: {"type": "expandedlicensing_ConjunctiveLicenseSet", "expandedlicensing_member": [one() for _ in range(rng.randrange(4))]},
+        lambda: {"type": "expandedlicensing_DisjunctiveLicenseSet", "expandedlicensing_member": [one() for _ in range(rng.randrange(4))]},
+        lambda: {"type": "expandedlicensing_OrLaterOperator", "expandedlicensing_subjectLicense": one()},
+        lambda: {"type": "expandedlicensing_WithAdditionOperator", "expandedlicensing_subjectExtendableLicense": one(),
+                 "expandedlicensing_subjectAddition": rng.choice((one(), others[2]))},
+        lambda: {"type": "expandedlicensing_CustomLicense", "simplelicensing_licenseText": rng.choice(("a", ""))},
+    )
+    yield from ({"spdxId": place, **rng.choice(kinds)()} for place in own)
+    yield {"spdxId": others[0], "type": "expandedlicensing_ListedLicense", "simplelicensing_licenseText": "t"}
+    yield {"spdxId": others[1], "type": "expandedlicensing_ListedLicense"}
+    yield {"spdxId": others[2], "type": "expandedlicensing_ListedLicenseException"}
+    for i in range(rng.randrange(1, 8)):
+        kind = rng.choice(("hasDeclaredLicense", "hasConcludedLicense"))
+        yield {"spdxId": f"https://e.org/d#license-of-{i}", "type": "Relationship", "relationshipType": kind, "from": rng.choice(places), "to": [one()]}
+
+
+def name_external_documents(document, places, rng):
+    """Namespaces that start each other, names that two of them have, and checksums that agree in part."""
+    namespaces = ("https://e.org/o", "https://e.org/o#", "https://e.org/o/", "https://e.org/o/x#", "https://e.org/o/x/", "#", "https://e.org/d#")
+    names = [f"DocumentRef-{name}" for name in "abc"]
+
+    def element():
+        return rng.choice(namespaces) + rng.choice(("SPDXRef-DOCUMENT", "SPDXRef-q", "SPDXRef-r", "q r", "SPDXRef-s SPDXRef-t"))
+
+    def some(make, most):
+        return [make() for _ in range(rng.randrange(most))]
+    document["namespaceMap"] = some(lambda: {"type": "NamespaceMap", "prefix": rng.choice((*names, "x")), "namespace": rng.choice(namespaces)}, 5)
+    document["import"] = some(lambda: {
+        "type": "ExternalMap", "externalSpdxId": rng.choice((element(), "urn:q")),
+        **rng.choice(({}, {"locationHint": rng.choice(namespaces)})),
+        "verifiedUsing": some(lambda: {"type": "Hash", "algorithm": rng.choice(("sha1", "sha256")), "hashValue": rng.choice(("aa", "AA", "bb"))}, 4)}, 7)
+    for i in range(rng.randrange(6)):
+        yield {"spdxId": f"https://e.org/d#to-{i}", "type": "Relationship", "relationshipType": "dependsOn", "from": rng.choice(places), "to": [element()]}
+    if rng.random() < 0.4:
+        yield {"spdxId": element(), "type": rng.choice(("software_Package", "Person"))}
+    if rng.random() < 0.4:
+        expression = f"{rng.choice(names)}:LicenseRef-1 OR DocumentRef-c:x:LicenseRef-2"
+        yield {"spdxId": "https://e.org/d#expression", "type": "simplelicensing_LicenseExpression", "simplelicensing_licenseExpression": expression}
+        yield {"spdxId": "https://e.org/d#of-expression", "type": "Relationship", "relationshipType": "hasDeclaredLicense",
+               "from": rng.choice(places), "to": ["https://e.org/d#expression"]}
+
+
+def emails(rng):
+    texts = ("b@e.org", "a@e.org", "z@e.org", "no address")
+    return [{"type": "ExternalIdentifier", "externalIdentifierType": rng.choice(("email", "email", "other")), "identifier": rng.choice(texts), "comment": rng.choice("xyz")}
+            for _ in range(3)]
+
+
 def damaged_spdx3(document, rng):
     document = copy.deepcopy(document)
-    for _ in range(rng.choice((1, 2, 3, 6, 12, 25))):
+    graph = document["@graph"]
+    places = [n["spdxId"] for n in graph if isinstance(n.get("spdxId"), str)] or ["urn:x"]
+    if rng.random() < 0.3:
+        graph += license_nodes(places, rng)
+    for root in [n for n in graph if n.get("type") == "SpdxDocument"]:
+        if rng.random() < 0.3:
+            graph += name_external_documents(root, places, rng)
+    for actor in graph:
+        if actor.get("type") in ("Person", "Organization") and rng.random() < 0.1:
+            actor["externalIdentifier"] = emails(rng)
+    for _ in range(rng.choice((0, 1, 2, 3, 6, 12, 25))):
         document = damaged_once(document, rng)
     return document
 

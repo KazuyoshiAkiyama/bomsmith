@@ -33,7 +33,6 @@ pub struct Conversion {
     pub document: Document,
     pub losses: Vec<Loss>,
     pub synthesized: Vec<Synthesized>,
-    /// Where a loss of the whole document is.
     pub document_node: Term,
 }
 
@@ -85,8 +84,6 @@ pub fn convert(graph: &Graph, classes: &HashSet<Iri>) -> Conversion {
     }
 }
 
-/// The nearest node with an IRI that reaches each blank node through blank nodes only, and the properties between them. Of
-/// two at one distance, the smaller IRI wins, and then the smaller path.
 fn places_of_blank_nodes(context: &Context) -> HashMap<Term, Site> {
     let mut places: HashMap<Term, Site> = HashMap::new();
     let has_iri = |node: &&Node| matches!(node.subject, Term::Iri(_));
@@ -126,7 +123,6 @@ fn places_of_blank_nodes(context: &Context) -> HashMap<Term, Site> {
     places
 }
 
-/// The report has no label of a blank node, so a loss at one goes to the node that reaches it, or to the document.
 fn relocate(loss: &mut Loss, places: &HashMap<Term, Site>, document: &Term) {
     if !is_blank(&loss.node) {
         return;
@@ -137,7 +133,7 @@ fn relocate(loss: &mut Loss, places: &HashMap<Term, Site>, document: &Term) {
         loss.property = place.first_property.clone().or(loss.property.take());
     } else {
         loss.node = document.clone();
-        loss.is_unplaced = true;
+        loss.is_moved_to_document = true;
     }
 }
 
@@ -148,7 +144,6 @@ fn license_list_version(text: &str) -> &str {
         .unwrap_or(text)
 }
 
-/// What the output says that a relationship of the document describes.
 fn described_by(relationships: &[Relationship]) -> HashSet<&str> {
     let described = relationships.iter().filter_map(|r| match r.kind.as_str() {
         "DESCRIBES" if r.element == DOCUMENT_ID => Some(r.related.as_str()),
@@ -207,7 +202,7 @@ impl<'g> Converter<'_, 'g> {
             created: fields.creation.created.or_else(|| self.earliest_created()),
             license_list_version: None,
         };
-        document.describes = self.describes(&relationships.made);
+        document.describes = self.describes(&relationships.without_retreat);
         document.external_document_refs = self.external_document_refs();
         document.creation_info.license_list_version = self.license_list_version();
         self.synthesize(
@@ -251,11 +246,11 @@ impl<'g> Converter<'_, 'g> {
             }
         }
         self.lose_unread_nodes();
-        let described = described_by(&relationships.made);
+        let described = described_by(&relationships.without_retreat);
         for node in context.document.into_iter().chain(context.root_sbom) {
             self.lose_roots(node, &described);
         }
-        document.relationships = relationships.output;
+        document.relationships = relationships.with_retreat;
         document
     }
 
@@ -272,7 +267,7 @@ impl<'g> Converter<'_, 'g> {
             .filter(|(_, kind)| **kind == Written::File)
             .filter_map(|(file, _)| context.ids.get(file).map(String::as_str))
             .collect();
-        let made = std::mem::take(&mut relationships.made);
+        let made = std::mem::take(&mut relationships.without_retreat);
         let containers: HashSet<&str> = made
             .iter()
             .filter(|r| r.kind == "CONTAINS" && file_ids.contains(r.related.as_str()))
@@ -308,7 +303,7 @@ impl<'g> Converter<'_, 'g> {
         document.files.sort_by(|a, b| a.id.cmp(&b.id));
         document.snippets.sort_by(|a, b| a.id.cmp(&b.id));
         drop(containers);
-        relationships.made = made;
+        relationships.without_retreat = made;
     }
 
     fn custom_licenses(&mut self) -> Vec<ExtractedLicensingInfo> {
@@ -379,7 +374,6 @@ impl<'g> Converter<'_, 'g> {
         });
     }
 
-    /// Of a field with one text, the node gives the first. Each other value is a loss.
     fn first_text(&mut self, reading: &mut Reading<'g>, property: &str) {
         let values = reading.values(property);
         let first = reading.node.first_literal(property);
@@ -620,7 +614,6 @@ impl<'g> Converter<'_, 'g> {
         refs
     }
 
-    /// The smallest version of the expressions that a field uses.
     fn license_list_version(&mut self) -> Option<String> {
         let property = "simplelicensing_licenseListVersion";
         let nodes = self.context.in_order.iter();
@@ -644,7 +637,6 @@ impl<'g> Converter<'_, 'g> {
         Some(first.to_owned())
     }
 
-    /// Each node that no rule read is a loss. A blank node that is a part of such a node belongs to its loss.
     fn lose_unread_nodes(&mut self) {
         let context = self.context;
         let unread: Vec<&Node> = context
@@ -732,7 +724,6 @@ impl<'g> Converter<'_, 'g> {
         }
     }
 
-    /// An IRI that the conversion to SPDX 3 does not give back is a loss, unless a loss of the whole node declares it.
     fn lose_iris(&mut self, output: &Graph) {
         let is_of_node = |loss: &&Loss| {
             let kinds = [
@@ -741,7 +732,7 @@ impl<'g> Converter<'_, 'g> {
                 LossKind::GeneratedIdentifier,
                 LossKind::NodeIri,
             ];
-            !loss.is_unplaced && loss.property.is_none() && kinds.contains(&loss.kind)
+            !loss.is_moved_to_document && loss.property.is_none() && kinds.contains(&loss.kind)
         };
         let declared: HashSet<Term> = self
             .state
