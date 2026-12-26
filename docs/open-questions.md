@@ -570,12 +570,11 @@ Decision. The maintainer decided on 2026-12-26 how the Lean model and the Rust i
 
 This changes the part of B38 in which the conversion stays in Lean and the Rust core serves only for comparison in tests. That part holds until the model is complete.
 
-The next table lists the work that the complete model still needs on the day of the decision.
+The next table lists the work that the complete model still needs. E8 is the only open row.
 
 | Part | Open work | Source |
 | --- | --- | --- |
-| 1. Element-level correspondence | E5, SPDX 3 to CycloneDX | `docs/p1/e5-contract.md` section 2, stage 4 |
-| 1. Element-level correspondence | E5, the loss list, the restoration with its proof, and the comparison with the route through SPDX 2.3 | same section, stage 5 |
+| 1. Element-level correspondence | Nothing in E5. The conversions work in both directions, and the comparison of the routes is done. | `docs/p1/e5-contract.md`, J32 of B43 |
 | 1. Element-level correspondence | Nothing in E4. Its two open theorems are withdrawn. | J35 of B43 |
 | 1. Element-level correspondence | E8, the differential test against 0.1, whose binary is not on the development machine | `docs/worklog.md`, "What to do next" |
 | 2. Semantics of SHACL | Nothing. `report_iff` is the proof. | `docs/p1/shacl-contract.md` |
