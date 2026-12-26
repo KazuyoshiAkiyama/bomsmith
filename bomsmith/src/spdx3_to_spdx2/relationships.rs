@@ -228,7 +228,7 @@ impl<'g> Converter<'_, 'g> {
         for license in node.values("to") {
             match self.context.license(license) {
                 Some(found) => uses.push(LicenseUse {
-                    expression: found.expression,
+                    expression: found.expression.to_string(),
                     relationship: &node.subject,
                     license,
                 }),

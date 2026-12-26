@@ -338,7 +338,7 @@ impl<'g> Converter<'_, 'g> {
             if is_expression
                 && context
                     .license(value)
-                    .is_some_and(|license| license.expression == "CC0-1.0")
+                    .is_some_and(|license| *license.expression == *"CC0-1.0")
             {
                 self.license(value);
                 has_data_license = true;

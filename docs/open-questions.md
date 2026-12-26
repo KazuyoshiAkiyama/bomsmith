@@ -1108,3 +1108,10 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. `write_lists` makes and writes one entry at a time. `convert spdx3` sorts references to the losses, not their JSON. The same input now needs 1.5 GB. On the 9.5 MB document of J72, the peak of `convert json` falls from 557 MB to 461 MB. No report changes.
 - Reason. No later step reads the tree of a report. The report of `convert json` set the peak of its memory.
 - Other options. State the losses of many creators in one entry. The report gets smaller, but each loss no longer has an entry of its own. Keep the tree and make its nodes smaller. The code that writes a report stays as it is, but the memory still grows with a tree of the whole report.
+
+### J74. A license expression of more than 4 MiB
+
+- Problem. License sets of SPDX 3 can share members, and SPDX 2.3 and CycloneDX state each member in full. The expression then doubles with each level of sets. At 18 levels it had 8.8 MB, and bomsmith did not read its own output, because a string of an input has at most 4 MiB. At 24 levels, the conversion needed more than 25 s.
+- Adopted. The conversions from SPDX 3 do not write an expression of more than 4,194,304 bytes. The report and the loss list name the lost licenses, and `bomsmith restore` gives them back. The conversions also remember each expression that they made, so they do not make it again for each set that holds it. 60 levels now need less than 0.1 s.
+- Reason. The conversions already do the same with license sets of more than 64 levels. The other parts of the SBOM are still converted.
+- Other options. Refuse the input, as J58 does for a document of more than 64 levels. The user sees at once that no SBOM should have such a license. Write each expression in full. The converted document names every license, but bomsmith does not read that document.

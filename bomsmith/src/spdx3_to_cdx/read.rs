@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use crate::cdx;
@@ -7,7 +8,7 @@ use crate::cdx_to_spdx3::licenses::license_ref;
 use crate::cdx_to_spdx3::{KEPT, NESTED_IN_METADATA, ROOTS};
 use crate::graph::{Graph, Iri, RDF_TYPE, Term};
 use crate::json::{Json, Object};
-use crate::spdx3_to_spdx2::context::{most_used_namespace, murmur, namespace_of_iri};
+use crate::spdx3_to_spdx2::context::{ReadLicenses, most_used_namespace, murmur, namespace_of_iri};
 use crate::spdx3_to_spdx2::identifiers::Nodes;
 use crate::spdx3_to_spdx2::nodes::{Node, key};
 use crate::vocabulary::iri;
@@ -259,6 +260,7 @@ pub(super) struct Plan<'g> {
     pub from: HashMap<&'g Term, Vec<Relationship<'g>>>,
     pub to: HashMap<&'g Term, Vec<Relationship<'g>>>,
     pub license_ids: HashMap<&'g Term, String>,
+    pub known_licenses: RefCell<ReadLicenses<'g>>,
     pub spec_version: &'static str,
 }
 
@@ -506,6 +508,7 @@ impl<'g> Plan<'g> {
             refs,
             from,
             to,
+            known_licenses: RefCell::default(),
             license_ids: customs
                 .map(|node| (&node.subject, custom_license_id(node)))
                 .collect(),

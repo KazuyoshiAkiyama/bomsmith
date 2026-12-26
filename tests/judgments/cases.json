@@ -1517,6 +1517,14 @@
    "checks": []
   },
   {
+   "id": "J74",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "An example would need an expression of more than 4 MB. `scripts/test_large_sbom.py` has one.",
+   "checks": []
+  },
+  {
    "id": "J55",
    "group": "Judgments with no effect on a conversion",
    "input": null,

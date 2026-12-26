@@ -317,11 +317,10 @@ impl<'g> Converter<'_, 'g> {
 
     pub fn license(&mut self, license: &'g Term) {
         let context = self.context;
-        for node in context
-            .license(license)
-            .into_iter()
-            .flat_map(|license| license.nodes)
-        {
+        let Some(license) = context.license(license) else {
+            return;
+        };
+        for node in license.nodes.iter() {
             let Some(node) = context.node(node) else {
                 continue;
             };

@@ -10,6 +10,7 @@ pub const DEPTH: usize = 64;
 pub(crate) const LOSS_LIST_DEPTH: usize = 3 * DEPTH;
 pub(crate) const ID_BYTES: usize = 32 << 10;
 const NAME_BYTES: usize = 1 << 10;
+pub(crate) const STRING_BYTES: usize = 4 << 20;
 pub(crate) const NUMBER_CHARS: usize = 64;
 const PROPERTIES: usize = 256;
 const TYPES: usize = 100;
@@ -23,13 +24,13 @@ struct Limits {
 
 const OF_SBOM: Limits = Limits {
     depth: DEPTH,
-    string_bytes: 4 << 20,
+    string_bytes: STRING_BYTES,
     names: 4096,
 };
 
 const OF_LOSS_LIST: Limits = Limits {
     depth: LOSS_LIST_DEPTH,
-    string_bytes: 2 * OF_SBOM.string_bytes,
+    string_bytes: 2 * STRING_BYTES,
     names: 2 * OF_SBOM.names,
 };
 

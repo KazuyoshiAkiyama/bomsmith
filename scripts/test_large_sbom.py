@@ -10,6 +10,7 @@ CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
 WORK = ROOT / "target/large-sbom-tests"
 SIZE = 2500
 SECONDS = 40
+NO_EXPRESSION = {"SPDX 2.3": None, "CycloneDX": []}
 
 
 def document(size=SIZE):
@@ -54,6 +55,60 @@ class LargeSbom(unittest.TestCase):
                            capture_output=True, text=True, timeout=SECONDS)
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("/dev/full: No space left on device", p.stderr)
+
+    def written_expressions_with_input_given_back(self, elements):
+        iri = "https://e.org/l#".__add__
+        info = {"@id": "_:c", "type": "CreationInfo", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": [iri("a")]}
+        graph = [{"type": "Person", "spdxId": iri("a"), "name": "A"}, {"type": "software_Package", "spdxId": iri("p"), "name": "p"},
+                 {"type": "Relationship", "spdxId": iri("r"), "from": iri("p"), "relationshipType": "hasDeclaredLicense", "to": [iri("top")]},
+                 {"type": "SpdxDocument", "spdxId": iri("d"), "name": "d", "rootElement": [iri("p")]},
+                 *({**e, "spdxId": iri(e["spdxId"])} for e in elements)]
+        source, losses = WORK / "license.3.json", WORK / "license.losses"
+        WORK.mkdir(parents=True, exist_ok=True)
+        source.write_text(json.dumps({"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+                                      "@graph": [info, *({**e, "creationInfo": "_:c"} for e in graph)]}))
+        written = {}
+        for form in ("spdx3", "spdx3-to-cdx"):
+            converted = WORK / f"license.{form}"
+            self.bomsmith("convert", form, CONTEXT, source, converted, WORK / "report", "--loss-list", losses)
+            self.assertTrue(json.loads(losses.read_text())["givesInputBack"])
+            self.bomsmith("restore", CONTEXT, converted, losses, WORK / "license.back", WORK / "report")
+            written[form] = json.loads(converted.read_text())
+        [package] = written["spdx3"]["packages"]
+        of_cdx = [entry["expression"] for entry in written["spdx3-to-cdx"]["metadata"]["component"].get("licenses", [])]
+        return {"SPDX 2.3": package.get("licenseDeclared"), "CycloneDX": of_cdx}
+
+    def test_a_license_expression_is_no_longer_than_a_string_of_the_input(self):
+        limit, separator = 4 << 20, " AND "
+        for excess, more in ((0, []), (1, []), (0, ["c"])):
+            sizes = (limit // 2, limit - limit // 2 - len(separator) + excess)
+            texts = [*(letter * size for letter, size in zip("ab", sizes)), *more]
+            members = [{"type": "simplelicensing_LicenseExpression", "spdxId": text[0] + "1", "simplelicensing_licenseExpression": text}
+                       for text in texts]
+            top = {"type": "expandedlicensing_ConjunctiveLicenseSet", "spdxId": "top",
+                   "expandedlicensing_member": [f"https://e.org/l#{m['spdxId']}" for m in members]}
+            expression = separator.join(texts)
+            expected = NO_EXPRESSION if excess or more else {"SPDX 2.3": expression, "CycloneDX": [expression]}
+            self.assertTrue(self.written_expressions_with_input_given_back([*members, top]) == expected, f"excess {excess}, more {more}")
+
+    def test_nested_license_sets_that_share_members(self):
+        for texts, expected in ((("a", "b"), NO_EXPRESSION), (("A OR B", "A OR B"), {"SPDX 2.3": "A OR B", "CycloneDX": ["A OR B"]})):
+            elements = [{"type": "simplelicensing_LicenseExpression", "spdxId": f"{side}0", "simplelicensing_licenseExpression": text}
+                        for side, text in zip("xy", texts)]
+            for level in range(1, 61):
+                for side, kind in (("x", "Conjunctive"), ("y", "Disjunctive")):
+                    elements.append({"type": f"expandedlicensing_{kind}LicenseSet", "spdxId": f"{side}{level}",
+                                     "expandedlicensing_member": [f"https://e.org/l#{member}{level - 1}" for member in "xy"]})
+            elements += [{"type": "expandedlicensing_ConjunctiveLicenseSet", "spdxId": name, "expandedlicensing_member": ["https://e.org/l#x60"]}
+                         for name in ("top", *(f"other{i}" for i in range(200)))]
+            self.assertEqual(self.written_expressions_with_input_given_back(elements), expected)
+
+    def test_license_sets_of_more_than_64_levels(self):
+        for sets, expected in ((63, {"SPDX 2.3": "A OR B", "CycloneDX": ["A OR B"]}), (64, NO_EXPRESSION)):
+            leaf = {"type": "simplelicensing_LicenseExpression", "spdxId": "s0", "simplelicensing_licenseExpression": "A OR B"}
+            chain = [{"type": "expandedlicensing_ConjunctiveLicenseSet", "spdxId": "top" if i == sets else f"s{i}",
+                      "expandedlicensing_member": [f"https://e.org/l#s{i - 1}"]} for i in range(1, sets + 1)]
+            self.assertEqual(self.written_expressions_with_input_given_back([leaf, *chain]), expected, sets)
 
     def test_packages_with_no_file(self):
         WORK.mkdir(parents=True, exist_ok=True)

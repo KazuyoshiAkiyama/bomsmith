@@ -14,7 +14,7 @@ use crate::cdx_to_spdx3::{
 use crate::graph::Term;
 use crate::json::{Json, Number, Object};
 use crate::record::Value;
-use crate::spdx3_to_spdx2::context::license_expression;
+use crate::spdx3_to_spdx2::context::read_license;
 use crate::spdx3_to_spdx2::nodes::{Node, key, sorted};
 use crate::vocabulary::{iri, member};
 
@@ -472,8 +472,16 @@ impl<'g> Plan<'g> {
         if is_custom(&node) {
             return Some(of_custom(node));
         }
-        let expression = license_expression(&self.source.node_of, &self.license_ids, license)
-            .filter(|expression| !["NOASSERTION", "NONE"].contains(&&**expression))?;
+        let license = read_license(
+            &self.source.node_of,
+            &self.license_ids,
+            &mut self.known_licenses.borrow_mut(),
+            license,
+        )?;
+        let expression = license.expression.to_string();
+        if ["NOASSERTION", "NONE"].contains(&&*expression) {
+            return None;
+        }
         let mut entries = self.source.nodes_at(node, "simplelicensing_customIdToUri");
         let custom = entries
             .find(|entry| entry.text("key") == Some(&expression))

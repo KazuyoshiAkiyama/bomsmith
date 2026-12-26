@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use super::identifiers::{
     AssignedIds, DOCUMENT_ID, DOCUMENT_REF, DistributionFile, ExternalDocument, ExternalElement,
@@ -7,6 +8,7 @@ use super::identifiers::{
 };
 use super::nodes::{Node, by_key, is_blank, key, literal, sorted};
 use crate::graph::{Iri, Term, xsd};
+use crate::json::STRING_BYTES;
 use crate::mapping;
 use crate::spdx2::document::{Document, ExternalDocumentRef};
 use crate::spdx2_to_spdx3::identifiers::{Actor, ActorKind, is_email};
@@ -102,10 +104,18 @@ fn actor<'g>(nodes: &Nodes<'g>, node: &'g Node) -> Option<ActorInfo<'g>> {
 }
 
 #[derive(Clone)]
-pub(super) struct License<'g> {
-    pub expression: String,
-    pub nodes: Vec<&'g Term>,
+pub(crate) struct License<'g> {
+    pub expression: Rc<str>,
+    pub nodes: Rc<[&'g Term]>,
+    levels: usize,
 }
+
+pub(crate) enum ReadLicense<'g> {
+    Written(License<'g>),
+    TooLong,
+}
+
+pub(crate) type ReadLicenses<'g> = HashMap<&'g Term, ReadLicense<'g>>;
 
 impl License<'_> {
     fn keyword(license: &Term) -> Option<Self> {
@@ -117,8 +127,9 @@ impl License<'_> {
             .into_iter()
             .find(|(name, _)| *license == Term::Iri(iri(name)))?;
         Some(License {
-            expression: keyword.to_owned(),
-            nodes: Vec::new(),
+            expression: keyword.into(),
+            nodes: Rc::default(),
+            levels: 1,
         })
     }
 }
@@ -143,6 +154,7 @@ struct LicenseReader<'a, 'g> {
     nodes: &'a Nodes<'g>,
     ids: &'a HashMap<&'g Term, String>,
     path: Vec<&'g Term>,
+    known: &'a mut ReadLicenses<'g>,
 }
 
 impl<'g> LicenseReader<'_, 'g> {
@@ -153,17 +165,33 @@ impl<'g> LicenseReader<'_, 'g> {
         if License::keyword(license).is_some() {
             return License::keyword(license).filter(|_| self.path.is_empty());
         }
+        match self.known.get(license) {
+            Some(ReadLicense::Written(known)) => {
+                let is_in_reach = self.path.len() + known.levels <= LICENSE_LEVELS;
+                return is_in_reach.then(|| known.clone());
+            }
+            Some(ReadLicense::TooLong) => return None,
+            None => {}
+        }
         let node = *self.nodes.get(license)?;
         self.path.push(&node.subject);
         let read = self.read_node(node);
         self.path.pop();
-        read
+        let read = read?;
+        if read.expression.len() > STRING_BYTES {
+            self.known.insert(&node.subject, ReadLicense::TooLong);
+            return None;
+        }
+        self.known
+            .insert(&node.subject, ReadLicense::Written(read.clone()));
+        Some(read)
     }
 
     fn read_node(&mut self, node: &'g Node) -> Option<License<'g>> {
         let of_node = |expression: &str| License {
-            expression: expression.to_owned(),
-            nodes: vec![&node.subject],
+            expression: expression.into(),
+            nodes: [&node.subject].into(),
+            levels: 1,
         };
         let only = |property| node.only(property);
         if node.is_a(&["simplelicensing_LicenseExpression"]) {
@@ -179,13 +207,12 @@ impl<'g> LicenseReader<'_, 'g> {
         } else if node.is_a(&["expandedlicensing_DisjunctiveLicenseSet"]) {
             self.read_set(node, " OR ")
         } else if node.is_a(&["expandedlicensing_OrLaterOperator"]) {
-            let mut license = self.read(only("expandedlicensing_subjectLicense")?)?;
-            license.expression.push('+');
-            license.nodes.push(&node.subject);
-            (!has_space(&license.expression)).then_some(license)
+            let license = self.read(only("expandedlicensing_subjectLicense")?)?;
+            let expression = format!("{}+", license.expression);
+            (!has_space(&expression)).then(|| license_of_parts(node, expression.into(), &[license]))
         } else if node.is_a(&["expandedlicensing_WithAdditionOperator"]) {
             let addition = only("expandedlicensing_subjectAddition")?;
-            let mut license = self.read(only("expandedlicensing_subjectExtendableLicense")?)?;
+            let license = self.read(only("expandedlicensing_subjectExtendableLicense")?)?;
             let is_exception = self
                 .nodes
                 .get(addition)?
@@ -194,10 +221,12 @@ impl<'g> LicenseReader<'_, 'g> {
                 return None;
             }
             let addition = self.read(addition)?;
-            license.expression = format!("{} WITH {}", license.expression, addition.expression);
-            license.nodes.extend(addition.nodes);
-            license.nodes.push(&node.subject);
-            Some(license)
+            let expression = format!("{} WITH {}", license.expression, addition.expression);
+            Some(license_of_parts(
+                node,
+                expression.into(),
+                &[license, addition],
+            ))
         } else {
             None
         }
@@ -208,37 +237,56 @@ impl<'g> LicenseReader<'_, 'g> {
         let members = members
             .map(|member| self.read(member))
             .collect::<Option<Vec<_>>>()?;
-        let expressions = sorted(members.iter().map(|member| member.expression.as_str()));
-        let is_many = expressions.len() > 1;
-        let operands = expressions.iter().map(|expression| {
-            if is_many && has_space(expression) {
-                format!("({expression})")
-            } else {
-                (*expression).to_owned()
-            }
-        });
-        let expression = operands.collect::<Vec<_>>().join(separator);
-        let has_members = !expressions.is_empty();
-        let nodes = members
-            .into_iter()
-            .flat_map(|member| member.nodes)
-            .chain([&node.subject])
-            .collect();
-        has_members.then_some(License { expression, nodes })
+        let expressions = sorted(members.iter().map(|member| &member.expression));
+        let expression = match expressions[..] {
+            [] => return None,
+            [one] => one.clone(),
+            _ => join_until_too_long(&expressions, separator).into(),
+        };
+        Some(license_of_parts(node, expression, &members))
     }
 }
 
-pub(crate) fn license_expression<'g>(
+fn join_until_too_long(expressions: &[&Rc<str>], separator: &str) -> String {
+    let mut joined = String::new();
+    for expression in expressions {
+        if joined.len() > STRING_BYTES {
+            break;
+        }
+        if !joined.is_empty() {
+            joined.push_str(separator);
+        }
+        if has_space(expression) {
+            joined.extend(["(", expression, ")"]);
+        } else {
+            joined.push_str(expression);
+        }
+    }
+    joined
+}
+
+fn license_of_parts<'g>(node: &'g Node, expression: Rc<str>, parts: &[License<'g>]) -> License<'g> {
+    let nodes = parts.iter().flat_map(|part| part.nodes.iter().copied());
+    License {
+        expression,
+        nodes: sorted(nodes.chain([&node.subject])).into(),
+        levels: 1 + parts.iter().map(|part| part.levels).max().unwrap_or(0),
+    }
+}
+
+pub(crate) fn read_license<'g>(
     nodes: &Nodes<'g>,
     ids: &HashMap<&'g Term, String>,
+    known: &mut ReadLicenses<'g>,
     license: &Term,
-) -> Option<String> {
+) -> Option<License<'g>> {
     let mut reader = LicenseReader {
         nodes,
         ids,
         path: Vec::new(),
+        known,
     };
-    Some(reader.read(license)?.expression)
+    reader.read(license)
 }
 
 /// What the conversion decides once for a graph (`docs/mapping/spdx2-spdx3.md` section 10.1).
@@ -493,17 +541,14 @@ impl<'g> Context<'g> {
     }
 
     fn read_licenses(&self) -> HashMap<&'g Term, License<'g>> {
+        let mut known = ReadLicenses::new();
         let licenses = self
             .in_order
             .iter()
             .filter(|node| node.is_a(&LICENSES))
             .filter_map(|node| {
-                let mut reader = LicenseReader {
-                    nodes: &self.nodes,
-                    ids: &self.license_ids,
-                    path: Vec::new(),
-                };
-                let license = reader.read(&node.subject)?;
+                let license =
+                    read_license(&self.nodes, &self.license_ids, &mut known, &node.subject)?;
                 self.are_documents_known(&license.expression)
                     .then_some((&node.subject, license))
             });
