@@ -966,3 +966,31 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. No entry of that place and that `type` is applied. The members stay as the output shows them, and `notApplied` lists the entries.
 - Reason. No member that the person left alone disappears.
 - Other options. Record in the file which members belong together. The members that nobody changed come back in full.
+
+### J54. The inner form of the Rust implementation
+
+- Problem. The Rust code can convert between documents directly, or go through triples as the model does.
+- Adopted. It goes through triples, grouped by node.
+- Reason. Each rule and each theorem of the model then has one counterpart, and the two programs can be compared at each step.
+- Other options. Convert between documents directly. The conversion needs less memory and less time.
+
+### J55. One Rust package
+
+- Problem. Section 3 of `docs/spec.md` asks for one crate for each function. The package has no users yet, and each boundary between crates needs a public interface.
+- Adopted. One package has one module for each function. A module uses only modules below it. The split into crates follows before the first publication.
+- Reason. The interfaces can change without cost until all commands work.
+- Other options. Make the crates now. The compiler then checks that no module uses a higher one.
+
+### J56. Evidence for the Rust code
+
+- Problem. The proofs hold for the Lean code and not for the Rust code.
+- Adopted. The Rust binary takes the commands of `oracle`, and the test suites and a comparison run on both. `docs/rust-implementation.md` names a check for each theorem.
+- Reason. The proved program gives the expected result for any input that a generator makes.
+- Other options. Verify the Rust code with a tool such as Verus or Aeneas. The result holds for all inputs.
+
+### J57. How bomsmith uses `spdx3-rs`
+
+- Problem. `spdx3-rs` is not on crates.io, and its API can change.
+- Adopted. `Cargo.toml` names the repository and one commit. One module of bomsmith uses it. The module `json` of bomsmith parses the same input first, for the limits and the lone surrogates.
+- Reason. Each build uses the same code, and a new version changes one module. The cost is a second parse of each SPDX 3 input.
+- Other options. Wait for a publication on crates.io. `cargo install` from crates.io then works. Copy the code. The build needs no second repository.

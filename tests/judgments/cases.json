@@ -1337,6 +1337,38 @@
    "checks": []
   },
   {
+   "id": "J54",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "It is about the structure of the program.",
+   "checks": []
+  },
+  {
+   "id": "J55",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "It is about the structure of the program.",
+   "checks": []
+  },
+  {
+   "id": "J56",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "It is about the tests of the program.",
+   "checks": []
+  },
+  {
+   "id": "J57",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "It is about a dependency.",
+   "checks": []
+  },
+  {
    "id": "J8",
    "group": "Judgments with no effect on a conversion",
    "input": null,
