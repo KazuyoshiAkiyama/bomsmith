@@ -1,0 +1,690 @@
+use std::collections::{HashMap, HashSet};
+
+use super::identifiers::{
+    AssignedIds, DOCUMENT_ID, DOCUMENT_REF, DistributionFile, ExternalDocument, ExternalElement,
+    Nodes, Written, assign_ids, distribution_files, external_documents, external_elements,
+    written_elements,
+};
+use super::nodes::{Node, by_key, is_blank, key, literal, sorted};
+use crate::graph::{Iri, Term, xsd};
+use crate::mapping;
+use crate::spdx2::document::{Document, ExternalDocumentRef};
+use crate::spdx2_to_spdx3::identifiers::{Actor, ActorKind, is_email};
+use crate::spdx2_to_spdx3::operands;
+use crate::vocabulary::{iri, member, short};
+
+const COLLECTIONS: [&str; 4] = ["software_Sbom", "Bom", "Bundle", "ElementCollection"];
+const LISTED: [&str; 2] = [
+    "expandedlicensing_ListedLicense",
+    "expandedlicensing_ListedLicenseException",
+];
+const LICENSES: [&str; 9] = [
+    "simplelicensing_LicenseExpression",
+    "expandedlicensing_CustomLicense",
+    "expandedlicensing_ListedLicense",
+    "expandedlicensing_ListedLicenseException",
+    "expandedlicensing_CustomLicenseAddition",
+    "expandedlicensing_ConjunctiveLicenseSet",
+    "expandedlicensing_DisjunctiveLicenseSet",
+    "expandedlicensing_OrLaterOperator",
+    "expandedlicensing_WithAdditionOperator",
+];
+const LICENSE_LEVELS: usize = 64;
+
+pub(super) struct ActorInfo<'g> {
+    /// `None` is an `Agent`, which SPDX 2.3 has no text for.
+    pub kind: Option<ActorKind>,
+    pub name: Option<&'g str>,
+    pub email: Option<&'g str>,
+}
+
+impl ActorInfo<'_> {
+    pub fn text(&self) -> Option<String> {
+        let (kind, email) = match self.kind? {
+            kind @ (ActorKind::Person | ActorKind::Organization) => {
+                (kind, self.email.map(str::to_owned))
+            }
+            ActorKind::Tool | ActorKind::SoftwareAgent => (ActorKind::Tool, None),
+        };
+        Some(
+            Actor {
+                kind,
+                name: self.name?.to_owned(),
+                email,
+            }
+            .text(),
+        )
+    }
+
+    pub fn contributor(&self) -> Option<String> {
+        let name = self.name?;
+        Some(
+            self.email
+                .map_or_else(|| name.to_owned(), |email| format!("{name} ({email})")),
+        )
+    }
+
+    /// Whether the conversion to SPDX 3 reads another name or email from the text of the contributor.
+    pub fn is_contributor_misread(&self) -> bool {
+        self.contributor().is_some_and(|text| {
+            let read = Actor::from_contributor(&text);
+            (Some(read.name.as_str()), read.email.as_deref()) != (self.name, self.email)
+        })
+    }
+}
+
+fn actor<'g>(nodes: &Nodes<'g>, node: &'g Node) -> Option<ActorInfo<'g>> {
+    let kinds = [
+        ("Person", Some(ActorKind::Person)),
+        ("Organization", Some(ActorKind::Organization)),
+        ("Tool", Some(ActorKind::Tool)),
+        ("SoftwareAgent", Some(ActorKind::SoftwareAgent)),
+        ("Agent", None),
+    ];
+    let (_, kind) = kinds.into_iter().find(|(class, _)| node.is_a(&[class]))?;
+    let email_type = Term::Iri(iri("ExternalIdentifierType/email"));
+    let emails = node
+        .values("externalIdentifier")
+        .iter()
+        .filter_map(|value| {
+            let identifier = nodes
+                .get(value)
+                .filter(|identifier| identifier.is_a(&["ExternalIdentifier"]))?;
+            let is_of_type = identifier.first("externalIdentifierType") == Some(&email_type);
+            identifier
+                .text("identifier")
+                .filter(|text| is_of_type && is_email(text))
+        });
+    Some(ActorInfo {
+        kind,
+        name: node.text("name"),
+        email: emails.min(),
+    })
+}
+
+/// The license expression of SPDX 2.3 for a node, and the nodes that it states.
+#[derive(Clone)]
+pub(super) struct License<'g> {
+    pub expression: String,
+    pub nodes: Vec<&'g Term>,
+}
+
+impl License<'_> {
+    fn keyword(license: &Term) -> Option<Self> {
+        let keywords = [
+            ("expandedlicensing_NoAssertionLicense", "NOASSERTION"),
+            ("expandedlicensing_NoneLicense", "NONE"),
+        ];
+        let (_, keyword) = keywords
+            .into_iter()
+            .find(|(name, _)| *license == Term::Iri(iri(name)))?;
+        Some(License {
+            expression: keyword.to_owned(),
+            nodes: Vec::new(),
+        })
+    }
+}
+
+fn listed_license(license: &Term) -> Option<&str> {
+    let Term::Iri(iri) = license else { return None };
+    let id = iri
+        .strip_prefix("https://spdx.org/licenses/")
+        .or_else(|| iri.strip_prefix("http://spdx.org/licenses/"))?;
+    let is_id = !id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+'));
+    is_id.then_some(id)
+}
+
+fn has_space(text: &str) -> bool {
+    text.contains([' ', '\t', '\r', '\n'])
+}
+
+struct LicenseReader<'a, 'g> {
+    nodes: &'a Nodes<'g>,
+    ids: &'a HashMap<&'g Term, String>,
+    /// The nodes from the license of the field down to the one that is read.
+    path: Vec<&'g Term>,
+}
+
+impl<'g> LicenseReader<'_, 'g> {
+    fn read(&mut self, license: &Term) -> Option<License<'g>> {
+        if self.path.len() == LICENSE_LEVELS || self.path.contains(&license) {
+            return None;
+        }
+        if License::keyword(license).is_some() {
+            return License::keyword(license).filter(|_| self.path.is_empty());
+        }
+        let node = *self.nodes.get(license)?;
+        self.path.push(&node.subject);
+        let read = self.read_node(node);
+        self.path.pop();
+        read
+    }
+
+    fn read_node(&mut self, node: &'g Node) -> Option<License<'g>> {
+        let of_node = |expression: &str| License {
+            expression: expression.to_owned(),
+            nodes: vec![&node.subject],
+        };
+        let only = |property| match node.values(property) {
+            [value] => Some(value),
+            _ => None,
+        };
+        if node.is_a(&["simplelicensing_LicenseExpression"]) {
+            let expression = literal(only("simplelicensing_licenseExpression")?)?;
+            (!expression.trim_matches([' ', '\t', '\r', '\n']).is_empty())
+                .then(|| of_node(expression))
+        } else if node.is_a(&LISTED) {
+            listed_license(&node.subject).map(of_node)
+        } else if node.is_a(&["expandedlicensing_CustomLicense"]) {
+            self.ids.get(&node.subject).map(|id| of_node(id))
+        } else if node.is_a(&["expandedlicensing_ConjunctiveLicenseSet"]) {
+            self.read_set(node, " AND ")
+        } else if node.is_a(&["expandedlicensing_DisjunctiveLicenseSet"]) {
+            self.read_set(node, " OR ")
+        } else if node.is_a(&["expandedlicensing_OrLaterOperator"]) {
+            let mut license = self.read(only("expandedlicensing_subjectLicense")?)?;
+            license.expression.push('+');
+            license.nodes.push(&node.subject);
+            (!has_space(&license.expression)).then_some(license)
+        } else if node.is_a(&["expandedlicensing_WithAdditionOperator"]) {
+            let addition = only("expandedlicensing_subjectAddition")?;
+            let mut license = self.read(only("expandedlicensing_subjectExtendableLicense")?)?;
+            let is_exception = self
+                .nodes
+                .get(addition)?
+                .is_a(&["expandedlicensing_ListedLicenseException"]);
+            if has_space(&license.expression) || !is_exception {
+                return None;
+            }
+            let addition = self.read(addition)?;
+            license.expression = format!("{} WITH {}", license.expression, addition.expression);
+            license.nodes.extend(addition.nodes);
+            license.nodes.push(&node.subject);
+            Some(license)
+        } else {
+            None
+        }
+    }
+
+    fn read_set(&mut self, node: &'g Node, separator: &str) -> Option<License<'g>> {
+        let members = node.values("expandedlicensing_member").iter();
+        let members = members
+            .map(|member| self.read(member))
+            .collect::<Option<Vec<_>>>()?;
+        let expressions = sorted(members.iter().map(|member| member.expression.as_str()));
+        let is_many = expressions.len() > 1;
+        let operands = expressions.iter().map(|expression| {
+            if is_many && has_space(expression) {
+                format!("({expression})")
+            } else {
+                (*expression).to_owned()
+            }
+        });
+        let expression = operands.collect::<Vec<_>>().join(separator);
+        let has_members = !expressions.is_empty();
+        let nodes = members
+            .into_iter()
+            .flat_map(|member| member.nodes)
+            .chain([&node.subject])
+            .collect();
+        has_members.then_some(License { expression, nodes })
+    }
+}
+
+/// What the conversion decides once for a graph (`docs/mapping/spdx2-spdx3.md` section 10.1).
+pub(super) struct Context<'g> {
+    pub in_order: &'g [Node],
+    pub nodes: Nodes<'g>,
+    pub document: Option<&'g Node>,
+    /// The node of the document, or the IRI that it would have.
+    pub document_node: Term,
+    pub namespace: String,
+    pub is_namespace_given: bool,
+    pub root_sbom: Option<&'g Node>,
+    pub creation: Option<&'g Term>,
+    pub roots: Vec<&'g Term>,
+    pub external_documents: Vec<ExternalDocument<'g>>,
+    place_of_document: HashMap<String, usize>,
+    longest_document_name: usize,
+    pub external_elements: HashMap<String, ExternalElement>,
+    pub written: HashMap<&'g Term, Written>,
+    pub ids: HashMap<&'g Term, String>,
+    pub generated_ids: Vec<(String, String)>,
+    pub license_ids: HashMap<&'g Term, String>,
+    pub generated_license_ids: Vec<(String, String)>,
+    pub actors: HashMap<&'g Term, ActorInfo<'g>>,
+    pub licenses: HashMap<&'g Term, License<'g>>,
+    pub distribution_files: HashMap<&'g Term, DistributionFile<'g>>,
+    pub distribution_relationships: HashSet<&'g Term>,
+}
+
+fn first_of_class<'g>(nodes: &'g [Node], classes: &HashSet<Iri>, class: &str) -> Option<&'g Node> {
+    let class = iri(class);
+    nodes
+        .iter()
+        .find(|node| node.classes().find(|class| classes.contains(*class)) == Some(&class))
+}
+
+fn namespace_of_iri(iri: &str) -> Option<&str> {
+    let end = iri.rfind('#').or_else(|| iri.rfind("/SPDXRef-"))?;
+    iri.get(..=end)
+}
+
+/// MurmurHash64A (https://github.com/aappleby/smhasher) with the seed 11.
+fn murmur(bytes: &[u8]) -> u64 {
+    const FACTOR: u64 = 0xc6a4_a793_5bd1_e995;
+    let number = |bytes: &[u8]| {
+        bytes
+            .iter()
+            .rev()
+            .fold(0, |number, byte| number << 8 | u64::from(*byte))
+    };
+    let mix = |hash: u64| hash ^ (hash >> 47);
+    let mut hash = 11 ^ (bytes.len() as u64).wrapping_mul(FACTOR);
+    let (words, rest) = bytes.as_chunks::<8>();
+    for word in words {
+        hash = (hash ^ mix(number(word).wrapping_mul(FACTOR)).wrapping_mul(FACTOR))
+            .wrapping_mul(FACTOR);
+    }
+    if !rest.is_empty() {
+        hash = (hash ^ number(rest)).wrapping_mul(FACTOR);
+    }
+    mix(mix(hash).wrapping_mul(FACTOR))
+}
+
+/// The hash is over the N-Triples lines of the graph, with one label for all blank nodes.
+fn made_namespace(nodes: &[Node]) -> String {
+    let escaped_iri = |iri: &str| {
+        let escaped = iri.chars().map(|c| {
+            if c <= ' ' || "<>\"{}|^`\\".contains(c) {
+                format!("\\u{:04X}", u32::from(c))
+            } else {
+                c.to_string()
+            }
+        });
+        escaped.collect::<String>()
+    };
+    let escaped_text = |text: &str| {
+        let text = text.replace('\\', "\\\\").replace('"', "\\\"");
+        text.replace('\n', "\\n")
+            .replace('\r', "\\r")
+            .replace('\t', "\\t")
+    };
+    let text = |term: &Term| match term {
+        Term::Blank(_) => "_:b".to_owned(),
+        Term::Iri(iri) => format!("<{}>", escaped_iri(iri)),
+        Term::Literal { text, datatype } if *datatype == xsd("string") => {
+            format!("\"{}\"", escaped_text(text))
+        }
+        Term::Literal { text, datatype } => {
+            format!("\"{}\"^^<{}>", escaped_text(text), escaped_iri(datatype))
+        }
+    };
+    let lines = nodes.iter().flat_map(|node| {
+        node.objects().map(|(property, value)| {
+            format!(
+                "{} <{}> {} .",
+                text(&node.subject),
+                escaped_iri(property),
+                text(value)
+            )
+        })
+    });
+    let mut lines: Vec<String> = lines.collect();
+    lines.sort();
+    format!(
+        "https://spdx.org/spdxdocs/bomsmith-{:x}#",
+        murmur(lines.join("\n").as_bytes())
+    )
+}
+
+impl<'g> Context<'g> {
+    pub fn new(in_order: &'g [Node], classes: &HashSet<Iri>) -> Context<'g> {
+        let nodes: Nodes = in_order.iter().map(|node| (&node.subject, node)).collect();
+        let document = first_of_class(in_order, classes, "SpdxDocument")
+            .or_else(|| first_of_class(in_order, classes, "software_Sbom"));
+        let iri_of = |node: &'g Node| match &node.subject {
+            Term::Iri(iri) => Some(&**iri),
+            _ => None,
+        };
+        let namespace = document
+            .and_then(iri_of)
+            .and_then(namespace_of_iri)
+            .map(str::to_owned)
+            .unwrap_or_else(|| {
+                let mut counts: HashMap<&str, usize> = HashMap::new();
+                for namespace in in_order
+                    .iter()
+                    .filter_map(|node| namespace_of_iri(iri_of(node)?))
+                {
+                    *counts.entry(namespace).or_default() += 1;
+                }
+                let most = counts
+                    .into_iter()
+                    .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(a.0)));
+                most.map_or_else(
+                    || made_namespace(in_order),
+                    |(namespace, _)| namespace.to_owned(),
+                )
+            });
+        let document_node = document.map_or_else(
+            || Term::Iri(format!("{namespace}{DOCUMENT_ID}").into()),
+            |d| d.subject.clone(),
+        );
+        let is_namespace_given = document.is_some_and(|document| {
+            let rest = key(&document.subject)
+                .strip_prefix(&*namespace)
+                .map(str::to_owned);
+            rest.is_some_and(|rest| namespace.ends_with('#') || rest.starts_with("SPDXRef-"))
+        });
+        let roots = document.map_or(&[][..], |document| document.values("rootElement"));
+        let node = |term: &Term| nodes.get(term).copied();
+        let mut roots_of_document: Vec<&Term> = roots
+            .iter()
+            .flat_map(
+                |root| match node(root).filter(|node| node.is_a(&COLLECTIONS)) {
+                    Some(collection) => collection.values("rootElement"),
+                    None => std::slice::from_ref(root),
+                },
+            )
+            .collect();
+        roots_of_document.sort_by(|a, b| by_key(a, b));
+        roots_of_document.dedup();
+
+        let expressions = in_order
+            .iter()
+            .flat_map(|node| node.texts("simplelicensing_licenseExpression"));
+        let used: Vec<&str> = expressions.flat_map(operands).collect();
+        let mut written = written_elements(&nodes);
+        let assign = |prefix, is_wanted: &dyn Fn(&Node) -> bool, reserved: &[&str]| {
+            let wanted = in_order.iter().filter(|node| is_wanted(node));
+            let AssignedIds { mut ids, generated } = assign_ids(
+                &namespace,
+                prefix,
+                wanted.clone().filter_map(iri_of).collect(),
+                reserved,
+            );
+            let ids: HashMap<&Term, String> = wanted
+                .filter_map(|node| Some((&node.subject, ids.remove(iri_of(node)?)?)))
+                .collect();
+            (ids, generated)
+        };
+        let (mut ids, generated_ids) =
+            assign("SPDXRef", &|node| written.contains_key(&node.subject), &[]);
+        let used_licenses: Vec<&str> = used
+            .iter()
+            .copied()
+            .filter(|operand| operand.starts_with("LicenseRef-"))
+            .collect();
+        let (license_ids, generated_license_ids) = assign(
+            "LicenseRef",
+            &|node| node.is_a(&["expandedlicensing_CustomLicense"]),
+            &used_licenses,
+        );
+        let distribution_files = distribution_files(in_order, &nodes, &namespace, &written, &ids);
+        for file in distribution_files.values() {
+            written.remove(file.file);
+            ids.remove(file.file);
+        }
+        let used_documents: Vec<&str> = used
+            .iter()
+            .filter(|operand| operand.starts_with(DOCUMENT_REF))
+            .map(|operand| operand.split_once(':').map_or(*operand, |(name, _)| name))
+            .collect();
+        let external_documents = document.map_or_else(Vec::new, |document| {
+            external_documents(&nodes, document, &used_documents)
+        });
+        let external_elements = external_elements(&external_documents, &nodes);
+        // The first document of a name wins, so the later ones are inserted first.
+        let place_of_document: HashMap<String, usize> = external_documents
+            .iter()
+            .enumerate()
+            .rev()
+            .flat_map(|(place, document)| {
+                document.names.iter().map(move |name| (name.clone(), place))
+            })
+            .collect();
+        let actors = in_order
+            .iter()
+            .filter_map(|node| Some((&node.subject, actor(&nodes, node)?)))
+            .collect();
+        let mut context = Context {
+            in_order,
+            document,
+            document_node,
+            is_namespace_given,
+            root_sbom: roots
+                .iter()
+                .filter(|root| document.is_some_and(|document| document.subject != **root))
+                .find_map(|root| node(root).filter(|node| node.is_a(&["software_Sbom"]))),
+            creation: document.and_then(|document| document.first("creationInfo")),
+            roots: roots_of_document,
+            longest_document_name: place_of_document.keys().map(String::len).max().unwrap_or(0),
+            place_of_document,
+            external_documents,
+            external_elements,
+            written,
+            ids,
+            generated_ids,
+            license_ids,
+            generated_license_ids,
+            actors,
+            licenses: HashMap::new(),
+            distribution_relationships: distribution_files
+                .values()
+                .map(|file| file.relationship)
+                .collect(),
+            distribution_files,
+            nodes,
+            namespace,
+        };
+        context.licenses = context.read_licenses();
+        context
+    }
+
+    fn read_licenses(&self) -> HashMap<&'g Term, License<'g>> {
+        let licenses = self
+            .in_order
+            .iter()
+            .filter(|node| node.is_a(&LICENSES))
+            .filter_map(|node| {
+                let mut reader = LicenseReader {
+                    nodes: &self.nodes,
+                    ids: &self.license_ids,
+                    path: Vec::new(),
+                };
+                let license = reader.read(&node.subject)?;
+                self.are_documents_known(&license.expression)
+                    .then_some((&node.subject, license))
+            });
+        licenses.collect()
+    }
+
+    /// Whether an external document has each `DocumentRef-` name of the expression.
+    pub fn are_documents_known(&self, expression: &str) -> bool {
+        let is_known = |operand: &str| {
+            let ends = operand.match_indices(':').map(|(at, _)| at);
+            let mut names = ends
+                .take_while(|at| *at <= self.longest_document_name)
+                .map(|at| &operand[..at]);
+            !operand.starts_with(DOCUMENT_REF)
+                || names.any(|name| self.external_document(name).is_some())
+        };
+        operands(expression).into_iter().all(is_known)
+    }
+
+    pub fn external_document(&self, name: &str) -> Option<&ExternalDocument<'g>> {
+        self.external_documents
+            .get(*self.place_of_document.get(name)?)
+    }
+
+    pub fn license(&self, license: &Term) -> Option<License<'g>> {
+        self.licenses.get(license).cloned().or_else(|| {
+            License::keyword(license).filter(|_| {
+                !self
+                    .nodes
+                    .get(license)
+                    .is_some_and(|node| node.is_a(&LICENSES))
+            })
+        })
+    }
+
+    /// A document with the external documents of the output, for the identifiers that the conversion to SPDX 3 makes.
+    pub fn reference_document(&self) -> Document {
+        let refs = self.external_documents.iter().flat_map(|document| {
+            let of_name = |name: &String| ExternalDocumentRef {
+                id: name.clone(),
+                document: document.base.clone(),
+                checksum: None,
+            };
+            document.names.iter().map(of_name)
+        });
+        Document {
+            id: DOCUMENT_ID.to_owned(),
+            namespace: self.namespace.clone(),
+            external_document_refs: refs.collect(),
+            ..Document::default()
+        }
+    }
+
+    pub fn node(&self, term: &Term) -> Option<&'g Node> {
+        self.nodes.get(term).copied()
+    }
+
+    pub fn is_a(&self, term: &Term, classes: &[&str]) -> bool {
+        self.node(term).is_some_and(|node| node.is_a(classes))
+    }
+
+    pub fn is_document(&self, term: &Term) -> bool {
+        *term == self.document_node || self.root_sbom.is_some_and(|sbom| sbom.subject == *term)
+    }
+
+    /// The identifier of an element in a relationship, and the external element that got a new one.
+    pub fn reference(&self, element: &Term) -> Option<(&str, Option<&str>)> {
+        if self.is_document(element) {
+            return Some((DOCUMENT_ID, None));
+        }
+        if let Some(id) = self.ids.get(element) {
+            return Some((id, None));
+        }
+        let Term::Iri(element_iri) = element else {
+            return None;
+        };
+        if *element_iri == iri("NoneElement") {
+            return Some(("NONE", None));
+        }
+        if *element_iri == iri("NoAssertionElement") {
+            return Some(("NOASSERTION", None));
+        }
+        if self
+            .node(element)
+            .is_some_and(|node| node.classes().next().is_some())
+        {
+            return None;
+        }
+        let external = self.external_elements.get(&**element_iri)?;
+        Some((&external.reference, external.generated_id.as_deref()))
+    }
+
+    pub fn id_for_describes(&self, element: &Term) -> Option<&str> {
+        let (id, _) = self.reference(element)?;
+        (id != DOCUMENT_ID && !mapping::is_keyword(id)).then_some(id)
+    }
+
+    /// A value in a text of its node. A blank node has no name, so its classes stand for it.
+    fn inner(&self, term: &Term) -> String {
+        if is_blank(term) {
+            self.node(term).map(classes_text).unwrap_or_default()
+        } else {
+            key(term).into_owned()
+        }
+    }
+
+    /// A value as the detail of a loss gives it (`docs/conversion-rules.md` section 11, "The report").
+    pub fn describe(&self, term: &Term) -> String {
+        if !is_blank(term) {
+            return key(term).into_owned();
+        }
+        let Some(node) = self.node(term) else {
+            return String::new();
+        };
+        let value = |property| {
+            node.first(property)
+                .map(|value| self.inner(value))
+                .unwrap_or_default()
+        };
+        let name = |property| {
+            let value = value(property);
+            if node.first(property).is_some_and(is_blank) {
+                value
+            } else {
+                local_name(&value).to_owned()
+            }
+        };
+        let all = |values: Vec<String>| sorted(values).join(" ");
+        let inner = |property| {
+            node.values(property)
+                .iter()
+                .map(|value| self.inner(value))
+                .collect::<Vec<_>>()
+        };
+        if node.is_a(&["Hash", "PackageVerificationCode"]) {
+            format!("{}:{}", name("algorithm"), value("hashValue"))
+        } else if node.is_a(&["ExternalIdentifier"]) {
+            format!("{} {}", name("externalIdentifierType"), value("identifier"))
+        } else if node.is_a(&["ExternalRef"]) {
+            format!("{} {}", name("externalRefType"), all(inner("locator")))
+        } else if node.is_a(&["software_ContentIdentifier"]) {
+            format!(
+                "{} {}",
+                name("software_contentIdentifierType"),
+                value("software_contentIdentifierValue")
+            )
+        } else if node.is_a(&["ExternalMap"]) {
+            value("externalSpdxId")
+        } else if node.is_a(&["NamespaceMap"]) {
+            format!("{} {}", value("prefix"), value("namespace"))
+        } else if node.is_a(&["DictionaryEntry"]) {
+            format!("{} {}", value("key"), value("value"))
+        } else if node.is_a(&["extension_CdxPropertyEntry"]) {
+            format!(
+                "{} {}",
+                value("extension_cdxPropName"),
+                value("extension_cdxPropValue")
+            )
+        } else if node.is_a(&["PositiveIntegerRange"]) {
+            format!(
+                "{}-{}",
+                value("beginIntegerRange"),
+                value("endIntegerRange")
+            )
+        } else if node.is_a(&["CreationInfo"]) {
+            format!(
+                "{} {}",
+                value("created"),
+                all([inner("createdBy"), inner("createdUsing")].concat())
+            )
+        } else if node.classes().next().is_none() {
+            all(node.objects().map(|(_, value)| self.inner(value)).collect())
+        } else {
+            classes_text(node)
+        }
+    }
+}
+
+pub(super) fn local_name(iri: &str) -> &str {
+    iri.rsplit('/').next().unwrap_or(iri)
+}
+
+pub(super) fn classes_text(node: &Node) -> String {
+    sorted(node.classes().map(|class| short(class))).join(",")
+}
+
+/// The name of a value of the enumeration, or the whole value when it is not one.
+pub(super) fn member_or_value(enumeration: &str, value: &Term) -> String {
+    let value = key(value);
+    member(enumeration, &value).unwrap_or(&value).to_owned()
+}

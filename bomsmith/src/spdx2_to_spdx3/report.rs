@@ -15,7 +15,7 @@ pub const KEY_ORDER: [&str; 10] = [
 ];
 
 impl Place {
-    fn to_json(&self) -> Json {
+    pub(crate) fn to_json(&self) -> Json {
         match self {
             Place::Field { owner, id, key } => {
                 let mut place = vec![("kind", owner.name()), ("field", key)];

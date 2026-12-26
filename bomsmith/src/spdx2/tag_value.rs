@@ -498,15 +498,76 @@ pub fn lines_of_document(d: &Document) -> Vec<Line> {
     lines.0
 }
 
+fn is_plain(value: &str) -> bool {
+    trim(value) == value && !value.contains('\n') && !value.starts_with(TEXT_OPEN)
+}
+
+fn is_word(text: &str) -> bool {
+    !text.is_empty() && !text.contains(is_space)
+}
+
+/// Whether `read` gives back the document that `write` writes.
+pub fn is_writable(d: &Document) -> bool {
+    let is_checksum =
+        |c: &Checksum| is_word(&c.algorithm) && !c.algorithm.contains(':') && is_word(&c.value);
+    let is_verification_code = |code: &PackageVerificationCode| {
+        let is_file = |f: &String| !f.is_empty() && trim(f) == f && !f.contains([',', '\n']);
+        is_word(&code.value) && !code.value.contains('(') && code.excluded_files.iter().all(is_file)
+    };
+    let is_range = |file: &String, range: &Range| {
+        let ends = [&range.start, &range.end];
+        let have = |has_offset: bool| {
+            ends.iter()
+                .all(|p| p.offset.is_some() == has_offset && p.line_number.is_some() != has_offset)
+        };
+        ends.iter().all(|p| p.reference.as_ref() == Some(file)) && (have(true) || have(false))
+    };
+    let elements = d.packages.iter().map(|p| &p.id);
+    let elements = elements.chain(d.files.iter().map(|f| &f.id));
+    let mut ids = elements
+        .chain(d.snippets.iter().map(|s| &s.id))
+        .chain([&d.id]);
+    let mut seen = HashSet::new();
+    let lines = lines_of_document(d);
+    lines
+        .iter()
+        .all(|line| is_plain(&line.value) || !line.value.contains(TEXT_CLOSE))
+        && ids.all(|id| is_word(id) && seen.insert(id))
+        && d.external_document_refs.iter().all(|r| {
+            is_word(&r.id) && is_word(&r.document) && r.checksum.as_ref().is_none_or(is_checksum)
+        })
+        && d.describes.iter().all(|id| is_word(id))
+        && d.reviews.iter().all(|review| review.reviewer.is_some())
+        && d.packages.iter().all(|p| {
+            p.checksums.iter().all(is_checksum)
+                && p.verification_code
+                    .as_ref()
+                    .is_none_or(is_verification_code)
+                && p.has_files.iter().all(|id| is_word(id))
+                && p.external_refs.iter().all(|r| {
+                    [&r.category, &r.kind, &r.locator]
+                        .into_iter()
+                        .all(|text| is_word(text))
+                })
+        })
+        && d.files.iter().all(|f| f.checksums.iter().all(is_checksum))
+        && d.snippets
+            .iter()
+            .all(|s| s.ranges.iter().all(|range| is_range(&s.from_file, range)))
+        && d.relationships.iter().all(|r| {
+            [&r.element, &r.kind, &r.related]
+                .into_iter()
+                .all(|text| is_word(text))
+        })
+}
+
 pub fn write(d: &Document) -> String {
     let mut out = String::new();
     for Line { tag, value } in lines_of_document(d) {
         if FIRST_TAGS_OF_ELEMENTS.contains(&tag.as_str()) {
             out.push('\n');
         }
-        let is_plain =
-            trim(&value) == value && !value.contains('\n') && !value.starts_with(TEXT_OPEN);
-        let (open, close) = if is_plain {
+        let (open, close) = if is_plain(&value) {
             ("", "")
         } else {
             (TEXT_OPEN, TEXT_CLOSE)

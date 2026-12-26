@@ -64,7 +64,7 @@ pub(crate) struct Actor {
     pub email: Option<String>,
 }
 
-fn is_email(text: &str) -> bool {
+pub(crate) fn is_email(text: &str) -> bool {
     text.contains('@') && !text.contains([' ', '\t', '<', '>', ',', '(', ')'])
 }
 

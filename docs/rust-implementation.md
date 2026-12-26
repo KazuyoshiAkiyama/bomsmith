@@ -7,7 +7,7 @@ The Rust implementation of bomsmith does what the Lean model on the branch `lean
 The Lean files do not change. The `oracle` binary of the model gives the expected result, and the Rust binary has to give the same one.
 
 - The Rust binary `bomsmith` takes the commands of the table below with the arguments of `oracle`. `jsonld-roundtrip` and `spdx2-convert` take one file for each call. The environment variable `ORACLE` names the binary that a test suite in `scripts/` runs, so each suite checks both.
-- A comparison runs both binaries on the test inputs and on generated documents. The outputs, the reports, and the loss lists have to be equal, and both have to accept or refuse the input. Error messages can differ. A refused input gives the exit code 2 for each command, although `oracle` gives 1 in a few cases, such as a file that is not UTF-8.
+- A comparison runs both binaries on the test inputs and on generated documents. `scripts/damage.py` changes some of the generated documents at random, so that they also hold values that no program writes on purpose. The outputs, the reports, and the loss lists have to be equal, and both have to accept or refuse the input. Error messages can differ. A refused input gives the exit code 2 for each command, although `oracle` gives 1 in a few cases, such as a file that is not UTF-8.
 - When all commands pass, the outputs of the model become files under `tests/`. They cover the samples and a set of generated documents, with the seed and the commit of `lean-model`. Then `main` loses the Lean files, and the tests need no Lean.
 
 When the two binaries differ, the Rust code is wrong, unless the specification says otherwise. In that case, a new entry in [open-questions.md](open-questions.md) records the difference, and the model keeps its behavior.
@@ -52,7 +52,7 @@ A module uses only modules in the rows above it.
 | R0 | Every suite takes `ORACLE`. The program that compares two binaries. A seeded generator of SPDX 2.3 documents. | The model equals itself, and a changed binary does not. | done |
 | R1 | `json`, `graph`, `spdx3`. `read-jsonld`, and `jsonld-roundtrip --write` for each file. | `tests/spdx3-reader/cases.json` without the reported places, and the comparison of the written graphs | done |
 | R2 | `spdx2-convert`, `convert json`, `convert tv`, `rules`, `tables` | The comparison, and random documents with odd values and random tag-value texts | done |
-| R3 | `convert spdx3`, `rules-to-spdx2`, and the validity check of the SPDX 2.3 output | `test_convert_to_spdx2.py` without the loss lists, the comparison, and shuffled inputs | open |
+| R3 | `convert spdx3`, `rules-to-spdx2`, and the validity check of the SPDX 2.3 output | `test_convert_to_spdx2.py` without the loss lists, and the comparison with shuffled and damaged inputs | done |
 | R4 | `cdx-json`, `cdx-tables`, `convert cdx`, `convert spdx3-to-cdx` | `test_cdx_json.py`, `test_cdx_tables.py`, `test_convert_cdx.py`, `test_convert_to_cdx.py`, and the comparison | open |
 | R5 | `--loss-list`, `--fail-on-loss`, `--verify`, `--nt`, `restore`, `loss-list-schema` | `check_convert.sh`, `test_loss_list.py`, `test_loss_list_spec.py`, `test_limits.py`, `test_spdx3_reader.py`, and the comparison | open |
 | R6 | `gen-rust` for the rule packs, the patterns, and the license identifiers. `check`. | `test_check.py`, the comparison, and a script that compares with pyshacl | open |
@@ -84,7 +84,7 @@ Rust has no proofs. Each theorem of the model instead gives a property that a te
 | `actorIri_unique`, `actorTables_id`, `actor_iri` | Two different actors have two IRIs. | Equal output on inputs with collisions | R2 |
 | `licenseInfo_exact` | A license list comes back exactly from the output. | Round trip of generated license lists | R2 |
 | `contributorText_splitContributor`, `splitContributor_*`, `contributorMisread_iff`, `emailOf_isEmail` | A contributor text comes back, or the loss is declared. | Unit tests on texts with parentheses and addresses, and equal reports | R2, R3 |
-| `toSpdx2_valid` | Each reference of the output has a target, each license has a definition, and each identifier occurs once. | `convert spdx3` checks its own output and stops when it is not valid. | R3 |
+| `toSpdx2_valid` | Each reference of the output has a target, each license has a definition, and each identifier occurs once. | `convert spdx3` checks its own output. It removes each part that is not valid, with the loss `invalid-output`. `check_to_spdx2.sh` refuses a report with this loss, and no generated document gives it. | R3 |
 | `toSpdx2_respects_equiv` | The order of the triples does not matter. | Shuffled inputs | R3 |
 | `convert_declares_iris`, `RefNames.hold_of` | Each changed IRI is declared, and each name of a reference has one element. | Equal output and report on inputs with collisions | R3 |
 | `Cdx.Json.Doc.read_write` | A CycloneDX document that is written and read again is the same. | `test_cdx_json.py` | R4 |

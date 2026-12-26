@@ -1,6 +1,6 @@
 //! Converts SPDX 2.3 to SPDX 3.0.1 by the tables of `docs/mapping/spdx2-spdx3.md`.
 
-mod identifiers;
+pub(crate) mod identifiers;
 pub mod loss_kind;
 pub mod report;
 pub mod rules;
@@ -25,11 +25,11 @@ use identifiers::{
 };
 use loss_kind::LossKind;
 
-const RETREATED_RELATIONSHIP: &str = "bomsmith:spdx2:relationship";
-const RETREATED_REVIEW: &str = "bomsmith:spdx2:reviewed";
-const RETREATED_ANNOTATION: &str = "bomsmith:spdx2:annotation";
+pub(crate) const RETREATED_RELATIONSHIP: &str = "bomsmith:spdx2:relationship";
+pub(crate) const RETREATED_REVIEW: &str = "bomsmith:spdx2:reviewed";
+pub(crate) const RETREATED_ANNOTATION: &str = "bomsmith:spdx2:annotation";
 /// The SPDX guide from 2.3 to 3.0 recommends this text (B35 of `docs/open-questions.md`).
-const LICENSE_INFO_PREFIX: &str = "SPDX 2.X LicenseInfoInFiles: ";
+pub(crate) const LICENSE_INFO_PREFIX: &str = "SPDX 2.X LicenseInfoInFiles: ";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Owner {
@@ -177,7 +177,16 @@ fn joined<'a>(texts: impl IntoIterator<Item = &'a String>) -> String {
         .join(", ")
 }
 
-fn operands(expression: &str) -> Vec<&str> {
+/// The completeness of SPDX 3 for a keyword in `relatedSpdxElement`.
+pub(crate) fn completeness(related: &str) -> Option<&'static str> {
+    match related {
+        "NONE" => Some("complete"),
+        "NOASSERTION" => Some("noAssertion"),
+        _ => None,
+    }
+}
+
+pub(crate) fn operands(expression: &str) -> Vec<&str> {
     let mut seen = HashSet::new();
     let operands = expression.split(['(', ')']).flat_map(tag_value::words);
     operands.filter(|operand| seen.insert(*operand)).collect()
@@ -1550,18 +1559,9 @@ impl<'a> Converter<'a> {
         self.external_map(&entry.element);
         self.external_map(&entry.related);
         let relationship = self.relationship(&entry.from, row.spdx3, row.scope, &entry.to);
-        match r.related.as_str() {
-            "NONE" => self.value(
-                &relationship,
-                "completeness",
-                "RelationshipCompleteness/complete",
-            ),
-            "NOASSERTION" => self.value(
-                &relationship,
-                "completeness",
-                "RelationshipCompleteness/noAssertion",
-            ),
-            _ => {}
+        if let Some(completeness) = completeness(&r.related) {
+            let completeness = format!("RelationshipCompleteness/{completeness}");
+            self.value(&relationship, "completeness", &completeness);
         }
         if let Some(comment) = &r.comment {
             self.text(&relationship, "comment", comment);

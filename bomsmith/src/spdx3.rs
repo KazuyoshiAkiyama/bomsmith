@@ -84,7 +84,7 @@ impl Context {
         })
     }
 
-    fn node(&self, text: &str) -> Term {
+    pub(crate) fn node(&self, text: &str) -> Term {
         match text.strip_prefix("_:") {
             Some(label) => Term::Blank(label.into()),
             None => Term::Iri(
@@ -255,6 +255,17 @@ impl Lists {
             .filter_map(|shape| shape.get("path")?.as_text());
         Lists(of_model.chain([SEE_ALSO]).map(str::to_owned).collect())
     }
+}
+
+pub fn classes(model: &Json) -> HashSet<Iri> {
+    let classes = model
+        .get("classes")
+        .and_then(Json::as_array)
+        .unwrap_or_default()
+        .iter();
+    classes
+        .filter_map(|class| Some(class.get("iri")?.as_text()?.into()))
+        .collect()
 }
 
 /// The written form of `docs/loss-list.md`, section "The JSON form".

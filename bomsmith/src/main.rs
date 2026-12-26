@@ -1,16 +1,18 @@
 use std::io::{BufWriter, Write};
+use std::path::Path;
 use std::process::ExitCode;
 
 use bomsmith::graph::{Graph, Term};
+use bomsmith::json::{self, Json};
 use bomsmith::spdx2::document::Value;
 use bomsmith::spdx2::tag_value;
 use bomsmith::spdx2_to_spdx3::unread::{self, Input};
 use bomsmith::spdx2_to_spdx3::{self, report, rules};
 use bomsmith::spdx3::{self, Context, Lists};
-use bomsmith::{json, mapping};
+use bomsmith::{mapping, spdx3_to_spdx2};
 
 const REFUSED: u8 = 2;
-const USAGE: &str = "usage: bomsmith convert (json|tv) CONTEXT INPUT OUTPUT REPORT\n       bomsmith tables\n       bomsmith rules\n       bomsmith spdx2-convert (json|tv) (json|tv) FILE\n       bomsmith read-jsonld CONTEXT FILE --nt\n       bomsmith jsonld-roundtrip CONTEXT FILE --write";
+const USAGE: &str = "usage: bomsmith convert (json|tv) CONTEXT INPUT OUTPUT REPORT\n       bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE]\n       bomsmith tables\n       bomsmith rules\n       bomsmith rules-to-spdx2\n       bomsmith spdx2-convert (json|tv) (json|tv) FILE\n       bomsmith read-jsonld CONTEXT FILE --nt\n       bomsmith jsonld-roundtrip CONTEXT FILE --write";
 const MODEL: &[u8] = include_bytes!("../../formal/Bomsmith/Generated/model.json");
 
 fn main() -> ExitCode {
@@ -22,7 +24,7 @@ fn main() -> ExitCode {
         .map_err(|argument| format!("{}: the argument is not UTF-8", argument.display()))
         .and_then(|arguments| run(&arguments));
     match done {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(message) => {
             eprintln!("{message}");
             ExitCode::from(REFUSED)
@@ -30,7 +32,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(arguments: &[String]) -> Result<(), String> {
+fn run(arguments: &[String]) -> Result<ExitCode, String> {
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
     match arguments[..] {
         ["read-jsonld", context, file, "--nt"] => {
@@ -80,10 +82,69 @@ fn run(arguments: &[String]) -> Result<(), String> {
             let losses = report::report(&conversion, &input.losses);
             write_file(report, &format!("{}\n", losses.pretty(&report::KEY_ORDER)))
         }
+        ["convert", "spdx3", context, input, output, report] => {
+            return convert_to_spdx2(context, input, output, report, None);
+        }
+        [
+            "convert",
+            "spdx3",
+            context,
+            input,
+            output,
+            report,
+            "--tv",
+            tag_value,
+        ] => return convert_to_spdx2(context, input, output, report, Some(tag_value)),
+        ["rules-to-spdx2"] => print(&spdx3_to_spdx2::rules::rules()),
         ["tables"] => print(&mapping::tables()),
         ["rules"] => print(&rules::rules()),
         _ => Err(USAGE.to_owned()),
+    }?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn convert_to_spdx2(
+    context: &str,
+    input: &str,
+    output: &str,
+    report: &str,
+    tag_value_output: Option<&str>,
+) -> Result<ExitCode, String> {
+    let context = read_context(context)?;
+    let bytes = file_bytes(input)?;
+    let graph = spdx3::read(&context, &bytes).map_err(|e| format!("{input}: {e}"))?;
+    let classes = spdx3::classes(&json::parse(MODEL)?);
+    let mut conversion = spdx3_to_spdx2::convert(&graph, &classes);
+    spdx3_to_spdx2::unread::lose_unread(&mut conversion, &context, &graph, &bytes)?;
+    let document = &conversion.document;
+    write_file(output, &format!("{}\n", document.to_json().pretty(&[])))?;
+    let report_json = spdx3_to_spdx2::report::report(&conversion);
+    let report_text = report_json.pretty(&spdx3_to_spdx2::report::KEY_ORDER);
+    write_file(report, &format!("{report_text}\n"))?;
+    let is_writable = tag_value::is_writable(document);
+    let count = |list: &str| {
+        report_json
+            .get(list)
+            .and_then(Json::as_array)
+            .map_or(0, <[Json]>::len)
+    };
+    print(&format!(
+        "valid2=true\ttvOk={is_writable}\tlosses={}\tsynthesized={}\n",
+        count("losses"),
+        count("synthesized")
+    ))?;
+    let Some(path) = tag_value_output else {
+        return Ok(ExitCode::SUCCESS);
+    };
+    if is_writable {
+        write_file(path, &tag_value::write(document))?;
+        return Ok(ExitCode::SUCCESS);
     }
+    if std::fs::exists(path).map_err(|e| format!("{path}: {e}"))? {
+        std::fs::remove_file(path).map_err(|e| format!("{path}: {e}"))?;
+    }
+    eprintln!("{path}: the document cannot be written as tag-value");
+    Ok(ExitCode::FAILURE)
 }
 
 fn file_bytes(path: &str) -> Result<Vec<u8>, String> {
@@ -114,6 +175,9 @@ fn spdx3_text(context: &Context, graph: &Graph) -> Result<String, String> {
 }
 
 fn write_file(path: &str, text: &str) -> Result<(), String> {
+    if let Some(folder) = Path::new(path).parent() {
+        std::fs::create_dir_all(folder).map_err(|e| format!("{path}: {e}"))?;
+    }
     std::fs::write(path, text).map_err(|e| format!("{path}: {e}"))
 }
 

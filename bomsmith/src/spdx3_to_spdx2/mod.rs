@@ -1,0 +1,762 @@
+mod context;
+mod elements;
+mod identifiers;
+pub mod loss_kind;
+mod nodes;
+mod read;
+mod relationships;
+pub mod report;
+pub mod rules;
+pub mod unread;
+mod valid;
+
+use std::collections::{HashMap, HashSet};
+
+use crate::graph::{Graph, Iri, RDF_TYPE, Term};
+use crate::spdx2::document::{
+    CreationInfo, Creators, Document, ExternalDocumentRef, ExtractedLicensingInfo, Relationship,
+};
+use crate::spdx2_to_spdx3::identifiers::{Identifiers, without_end_hash};
+use crate::spdx2_to_spdx3::{self, Owner, Place};
+use crate::vocabulary::iri;
+use context::{Context, classes_text};
+use elements::Around;
+use identifiers::{DOCUMENT_ID, DOCUMENT_REF, Written, checksum_of, is_document, namespace_of_map};
+use loss_kind::LossKind;
+use nodes::{Node, by_key, is_blank, key, literal, sorted};
+use read::{Converter, Loss, Reading, Site, State, Synthesized, reach_parts};
+use relationships::{Creation, Relationships};
+
+const NO_ASSERTION: &str = "NOASSERTION";
+
+pub struct Conversion {
+    pub document: Document,
+    pub losses: Vec<Loss>,
+    pub synthesized: Vec<Synthesized>,
+    /// Where a loss of the whole document is.
+    pub document_node: Term,
+}
+
+fn field(owner: Owner, id: &str, key: &'static str) -> Place {
+    Place::Field {
+        owner,
+        id: id.to_owned(),
+        key,
+    }
+}
+
+fn of_document(key: &'static str) -> Place {
+    field(Owner::Document, "", key)
+}
+
+/// `classes` has the IRI of each class of the SPDX 3 model.
+pub fn convert(graph: &Graph, classes: &HashSet<Iri>) -> Conversion {
+    let nodes = nodes::relabeled(graph);
+    let context = Context::new(&nodes, classes);
+    let reference = context.reference_document();
+    let mut converter = Converter {
+        context: &context,
+        ids_of_spdx3: &Identifiers::new(&reference),
+        state: State::default(),
+    };
+    let mut document = converter.document();
+    let document_node = match &context.document_node {
+        Term::Iri(_) => context.document_node.clone(),
+        _ => Term::Iri(format!("{}{DOCUMENT_ID}", context.namespace).into()),
+    };
+    let places = places_of_blank_nodes(&context);
+    for loss in &mut converter.state.losses {
+        relocate(loss, &places, &document_node);
+    }
+    valid::make_valid(&mut document, &document_node, &mut converter.state);
+    let output = spdx2_to_spdx3::convert(&document).graph;
+    converter.lose_external_ids(&output, &document_node);
+    converter.lose_iris(&output);
+    let State {
+        losses,
+        synthesized,
+        ..
+    } = converter.state;
+    Conversion {
+        document,
+        losses,
+        synthesized,
+        document_node,
+    }
+}
+
+/// The nearest node with an IRI that reaches each blank node through blank nodes only, and the properties between them. Of
+/// two at one distance, the smaller IRI wins, and then the smaller path.
+fn places_of_blank_nodes(context: &Context) -> HashMap<Term, Site> {
+    let mut places: HashMap<Term, Site> = HashMap::new();
+    let has_iri = |node: &&Node| matches!(node.subject, Term::Iri(_));
+    let mut layer: Vec<(&Node, Site)> = context
+        .in_order
+        .iter()
+        .filter(has_iri)
+        .map(|node| (node, Site::of(node)))
+        .collect();
+    while !layer.is_empty() {
+        let mut next: HashMap<&Term, Site> = HashMap::new();
+        for (node, place) in &layer {
+            for (property, value) in node.objects() {
+                if !is_blank(value) || **property == *RDF_TYPE || places.contains_key(value) {
+                    continue;
+                }
+                let found = place.under_iri(property, value);
+                let is_better = next.get(value).is_none_or(|old| {
+                    by_key(&found.node, &old.node)
+                        .then_with(|| found.path.cmp(&old.path))
+                        .is_lt()
+                });
+                if is_better {
+                    next.insert(value, found);
+                }
+            }
+        }
+        layer = next
+            .iter()
+            .filter_map(|(blank, place)| Some((context.node(blank)?, place.clone())))
+            .collect();
+        places.extend(
+            next.into_iter()
+                .map(|(blank, place)| (blank.clone(), place)),
+        );
+    }
+    places
+}
+
+/// The report has no label of a blank node, so a loss at one goes to the node that reaches it, or to the document.
+fn relocate(loss: &mut Loss, places: &HashMap<Term, Site>, document: &Term) {
+    if !is_blank(&loss.node) {
+        return;
+    }
+    if let Some(place) = places.get(&loss.node) {
+        loss.node = place.node.clone();
+        loss.detail.insert_str(0, &place.path);
+        loss.property = place.first_property.clone().or(loss.property.take());
+    } else {
+        loss.node = document.clone();
+        loss.is_unplaced = true;
+    }
+}
+
+/// SPDX 2.3 writes `3.27` for `3.27.0` of SPDX 3.
+fn license_list_version(text: &str) -> &str {
+    text.strip_suffix(".0")
+        .filter(|start| start.split('.').count() == 2)
+        .unwrap_or(text)
+}
+
+/// What the output says that a relationship of the document describes.
+fn described_by(relationships: &[Relationship]) -> HashSet<&str> {
+    let described = relationships.iter().filter_map(|r| match r.kind.as_str() {
+        "DESCRIBES" if r.element == DOCUMENT_ID => Some(r.related.as_str()),
+        "DESCRIBED_BY" if r.related == DOCUMENT_ID => Some(r.element.as_str()),
+        _ => None,
+    });
+    described.collect()
+}
+
+#[derive(Default)]
+struct DocumentFields<'g> {
+    name: Option<String>,
+    comment: Option<String>,
+    creation: Creation<'g>,
+    has_data_license: bool,
+}
+
+impl<'g> Converter<'_, 'g> {
+    fn document(&mut self) -> Document {
+        let context = self.context;
+        let mut annotations = self.annotations();
+        let mut relationships = self.relationships();
+        let mut document = Document {
+            version: "SPDX-2.3".to_owned(),
+            data_license: "CC0-1.0".to_owned(),
+            id: DOCUMENT_ID.to_owned(),
+            namespace: without_end_hash(&context.namespace).to_owned(),
+            reviews: std::mem::take(&mut annotations.reviews),
+            annotations: std::mem::take(&mut annotations.of_document),
+            ..Document::default()
+        };
+        let document_annotations = document.annotations.clone();
+        self.elements(&mut document, &mut relationships, |node| Around {
+            annotations: if *node == context.document_node {
+                document_annotations.clone()
+            } else {
+                annotations.of_element.remove(node).unwrap_or_default()
+            },
+            license_info: annotations.license_info.remove(node).unwrap_or_default(),
+            ..Around::default()
+        });
+        document.licenses = self.custom_licenses();
+        let fields = context
+            .document
+            .map(|node| self.document_fields(node))
+            .unwrap_or_default();
+        self.creators(&fields.creation);
+        document.name = self.name(fields.name);
+        document.comment = fields.comment;
+        if let Some(reading) = context.root_sbom.and_then(|sbom| self.read_once(sbom)) {
+            self.root_sbom(reading, &document.name);
+        }
+        document.creation_info = CreationInfo {
+            comment: fields.creation.comment.clone(),
+            creators: Creators(fields.creation.texts()),
+            created: fields.creation.created.or_else(|| self.earliest_created()),
+            license_list_version: None,
+        };
+        document.describes = self.describes(&relationships.made);
+        document.external_document_refs = self.external_document_refs();
+        document.creation_info.license_list_version = self.license_list_version();
+        self.synthesize(
+            of_document("spdxVersion"),
+            "SPDX-2.3",
+            "SPDX 2.3 requires the version.",
+        );
+        if !fields.has_data_license {
+            self.synthesize(
+                of_document("dataLicense"),
+                "CC0-1.0",
+                "SPDX 2.3 requires the data license CC0-1.0.",
+            );
+        }
+        let iri_of_document = Term::Iri(format!("{}{DOCUMENT_ID}", context.namespace).into());
+        if context
+            .document
+            .is_none_or(|node| node.subject != iri_of_document)
+        {
+            self.synthesize(
+                of_document("SPDXID"),
+                DOCUMENT_ID,
+                "The document has no identifier SPDXRef-DOCUMENT.",
+            );
+        }
+        if !context.is_namespace_given {
+            self.synthesize(
+                of_document("documentNamespace"),
+                &document.namespace,
+                "No document gave the namespace.",
+            );
+        }
+        for (iri, id) in context
+            .generated_ids
+            .iter()
+            .chain(&context.generated_license_ids)
+        {
+            let node = Term::Iri(iri.as_str().into());
+            if context.ids.contains_key(&node) || context.license_ids.contains_key(&node) {
+                self.lose(LossKind::GeneratedIdentifier, &node, id, None);
+            }
+        }
+        self.lose_unread_nodes();
+        let described = described_by(&relationships.made);
+        for node in context.document.into_iter().chain(context.root_sbom) {
+            self.lose_roots(node, &described);
+        }
+        document.relationships = relationships.output;
+        document
+    }
+
+    fn elements(
+        &mut self,
+        document: &mut Document,
+        relationships: &mut Relationships<'g>,
+        mut around: impl FnMut(&Term) -> Around<'g>,
+    ) {
+        let context = self.context;
+        let file_ids: HashSet<&str> = context
+            .written
+            .iter()
+            .filter(|(_, kind)| **kind == Written::File)
+            .filter_map(|(file, _)| context.ids.get(file).map(String::as_str))
+            .collect();
+        let made = std::mem::take(&mut relationships.made);
+        let containers: HashSet<&str> = made
+            .iter()
+            .filter(|r| r.kind == "CONTAINS" && file_ids.contains(r.related.as_str()))
+            .map(|r| r.element.as_str())
+            .collect();
+        for node in context.in_order {
+            let (Some(kind), Some(id)) = (
+                context.written.get(&node.subject),
+                context.ids.get(&node.subject),
+            ) else {
+                if node.is_a(&["software_Snippet"]) && !is_blank(&node.subject) {
+                    self.unwritten_snippet(node);
+                }
+                continue;
+            };
+            let mut around = around(&node.subject);
+            around.licensed = relationships
+                .licensed
+                .remove(&node.subject)
+                .unwrap_or_default();
+            match kind {
+                Written::Package => document.packages.push(self.package(
+                    node,
+                    id,
+                    around,
+                    containers.contains(id.as_str()),
+                )),
+                Written::File => document.files.push(self.file(node, id, around)),
+                Written::Snippet => document.snippets.push(self.snippet(node, id, around)),
+            }
+        }
+        document.packages.sort_by(|a, b| a.id.cmp(&b.id));
+        document.files.sort_by(|a, b| a.id.cmp(&b.id));
+        document.snippets.sort_by(|a, b| a.id.cmp(&b.id));
+        drop(containers);
+        relationships.made = made;
+    }
+
+    fn custom_licenses(&mut self) -> Vec<ExtractedLicensingInfo> {
+        let context = self.context;
+        let nodes = context
+            .in_order
+            .iter()
+            .filter_map(|node| Some((node, context.license_ids.get(&node.subject)?)));
+        let mut licenses: Vec<_> = nodes
+            .map(|(node, id)| self.custom_license(node, id))
+            .collect();
+        licenses.sort_by(|a, b| a.id.cmp(&b.id));
+        licenses
+    }
+
+    fn document_fields(&mut self, node: &'g Node) -> DocumentFields<'g> {
+        let context = self.context;
+        let mut r = self.read_node(node);
+        let name = self.text_if(&mut r, "name", |name| {
+            !name.is_empty() && name != NO_ASSERTION
+        });
+        let comment = self.text(&mut r, "comment");
+        let creation = r.values("creationInfo");
+        let creation = self.creation(&r.site, creation, true);
+        let mut has_data_license = false;
+        for value in r.values("dataLicense") {
+            let is_expression = context.is_a(value, &["simplelicensing_LicenseExpression"]);
+            if is_expression
+                && context
+                    .license(value)
+                    .is_some_and(|license| license.expression == "CC0-1.0")
+            {
+                self.license(value);
+                has_data_license = true;
+            } else {
+                self.lose_value(&r.site, "dataLicense", value);
+            }
+        }
+        r.values("rootElement");
+        self.lose_missing_elements(&mut r);
+        self.namespace_maps(&mut r);
+        self.imports(&mut r);
+        self.finish(&r, "SpdxDocument");
+        DocumentFields {
+            name,
+            comment,
+            creation,
+            has_data_license,
+        }
+    }
+
+    fn root_sbom(&mut self, mut reading: Reading<'g>, document_name: &str) {
+        reading.values("rootElement");
+        self.lose_missing_elements(&mut reading);
+        let names = reading.values("name");
+        self.wanted(&reading.site, "name", names, |name| {
+            literal(name) == Some(document_name)
+        });
+        self.creation_of_document(&mut reading);
+        self.finish(&reading, "software_Sbom");
+    }
+
+    fn lose_missing_elements(&mut self, reading: &mut Reading<'g>) {
+        let elements = reading.values("element");
+        let context = self.context;
+        self.wanted(&reading.site, "element", elements, |element| {
+            context.node(element).is_some()
+        });
+    }
+
+    /// Of a field with one text, the node gives the first. Each other value is a loss.
+    fn first_text(&mut self, reading: &mut Reading<'g>, property: &str) {
+        let values = reading.values(property);
+        let first = reading.node.first_literal(property);
+        self.wanted(&reading.site, property, values, |value| {
+            Some(value) == first
+        });
+    }
+
+    fn namespace_maps(&mut self, reading: &mut Reading<'g>) {
+        let context = self.context;
+        for value in reading.values("namespaceMap") {
+            let Some(mut entry) = self.child(&reading.site, "namespaceMap", "NamespaceMap", value)
+            else {
+                continue;
+            };
+            self.first_text(&mut entry, "prefix");
+            self.first_text(&mut entry, "namespace");
+            self.finish(&entry, "NamespaceMap");
+            let of_document = entry
+                .node
+                .text("prefix")
+                .zip(entry.node.text("namespace"))
+                .filter(|(prefix, namespace)| {
+                    prefix.starts_with(DOCUMENT_REF) && is_document(namespace)
+                });
+            let Some((prefix, namespace)) = of_document else {
+                self.lose_value(&reading.site, "namespaceMap", value);
+                continue;
+            };
+            let named = context.external_document(prefix);
+            if named.is_none_or(|document| {
+                without_end_hash(&document.base) != without_end_hash(namespace)
+            }) {
+                self.lose_at(
+                    &reading.site,
+                    &iri("namespaceMap"),
+                    format!("namespaceMap {prefix} {namespace}"),
+                );
+            }
+        }
+    }
+
+    fn imports(&mut self, reading: &mut Reading<'g>) {
+        let context = self.context;
+        let checksum_of_map: HashMap<&Term, _> = context
+            .external_documents
+            .iter()
+            .flat_map(|document| document.maps.iter().map(|map| (*map, &document.checksum)))
+            .collect();
+        for value in reading.values("import") {
+            let map = context
+                .node(value)
+                .filter(|node| node.is_a(&["ExternalMap"]));
+            if let Some(map) = map.filter(|map| !namespace_of_map(map).is_some_and(is_document)) {
+                self.visit(value);
+                self.lose_value(&reading.site, "import", value);
+                let site = reading.site.under("import", value);
+                for id in map.values("externalSpdxId").iter().skip(1) {
+                    self.lose_value(&site, "externalSpdxId", id);
+                }
+                continue;
+            }
+            let Some(mut map) = self.child(&reading.site, "import", "ExternalMap", value) else {
+                continue;
+            };
+            self.first_text(&mut map, "externalSpdxId");
+            let namespace = namespace_of_map(map.node).map(without_end_hash);
+            let hints = map.values("locationHint");
+            self.wanted(&map.site, "locationHint", hints, |hint| {
+                namespace.is_some() && literal(hint).map(without_end_hash) == namespace
+            });
+            for hash in map.values("verifiedUsing") {
+                let Some(mut read) = self.child(&map.site, "verifiedUsing", "Hash", hash) else {
+                    continue;
+                };
+                self.only(&mut read, "algorithm");
+                let text = self.text(&mut read, "hashValue");
+                self.finish(&read, "Hash");
+                let checksum = checksum_of(&context.nodes, hash);
+                let is_written = checksum.is_some()
+                    && checksum_of_map
+                        .get(value)
+                        .is_some_and(|written| **written == checksum);
+                if !is_written || text.is_some_and(|text| text != text.to_ascii_lowercase()) {
+                    self.lose_value(&map.site, "verifiedUsing", hash);
+                }
+            }
+            self.finish(&map, "ExternalMap");
+        }
+    }
+
+    fn name(&mut self, name: Option<String>) -> String {
+        let context = self.context;
+        if let Some(name) = name {
+            return name;
+        }
+        let of_root = context
+            .roots
+            .first()
+            .and_then(|root| context.node(root)?.text("name"));
+        if let Some(name) = of_root.filter(|name| !name.is_empty() && *name != NO_ASSERTION) {
+            let reason = "The document has no name, so it takes the name of its first root.";
+            self.synthesize(of_document("name"), name, reason);
+            return name.to_owned();
+        }
+        let last = context
+            .namespace
+            .trim_end_matches(['#', '/'])
+            .rsplit('/')
+            .next()
+            .unwrap_or_default();
+        if last.is_empty() || last == NO_ASSERTION {
+            return String::new();
+        }
+        self.synthesize(
+            of_document("name"),
+            last,
+            "The document and its first root have no name.",
+        );
+        last.to_owned()
+    }
+
+    fn earliest_created(&mut self) -> Option<String> {
+        let creations = self
+            .context
+            .in_order
+            .iter()
+            .filter(|node| node.is_a(&["CreationInfo"]));
+        let created = creations.flat_map(|node| node.texts("created")).min()?;
+        let reason = "The document has no creation time, so it takes the earliest of the graph.";
+        self.synthesize(of_document("creationInfo/created"), created, reason);
+        Some(created.to_owned())
+    }
+
+    fn describes(&mut self, relationships: &[Relationship]) -> Vec<String> {
+        let context = self.context;
+        let roots = sorted(
+            context
+                .roots
+                .iter()
+                .filter_map(|root| context.id_for_describes(root)),
+        );
+        let (members, reason) = if roots.is_empty() {
+            let contained: HashSet<&str> = relationships
+                .iter()
+                .filter_map(|r| match r.kind.as_str() {
+                    "CONTAINS" => Some(r.related.as_str()),
+                    "CONTAINED_BY" => Some(r.element.as_str()),
+                    _ => None,
+                })
+                .collect();
+            let written = context
+                .written
+                .iter()
+                .filter(|(_, kind)| **kind != Written::Snippet);
+            let ids = written
+                .filter_map(|(element, _)| context.ids.get(element))
+                .map(String::as_str);
+            let reason = if context.roots.is_empty() {
+                "The document names no root element, so it describes each element no other contains."
+            } else {
+                "The output holds no root element of the document, so it describes each element no other contains."
+            };
+            let members = sorted(ids.filter(|id| !contained.contains(id)));
+            (
+                members.clone(),
+                members
+                    .into_iter()
+                    .map(|id| (id, reason))
+                    .collect::<Vec<_>>(),
+            )
+        } else {
+            let described = described_by(relationships);
+            let reason = "No describes relationship from the document names this root element.";
+            let unnamed = roots
+                .iter()
+                .filter(|root| !described.contains(*root))
+                .map(|root| (*root, reason))
+                .collect();
+            (roots, unnamed)
+        };
+        for (id, reason) in reason {
+            self.synthesize(of_document("documentDescribes"), id, reason);
+        }
+        members.into_iter().map(str::to_owned).collect()
+    }
+
+    fn external_document_refs(&mut self) -> Vec<ExternalDocumentRef> {
+        let context = self.context;
+        let mut refs = Vec::new();
+        for document in &context.external_documents {
+            let place = || of_document("externalDocumentRefs");
+            if let Some(checksum) = &document.checksum {
+                let maps = document.maps.iter().filter_map(|map| context.node(map));
+                let mut hashes = maps.flat_map(|map| map.values("verifiedUsing"));
+                let is_given = hashes.any(|hash| {
+                    checksum_of(&context.nodes, hash).as_ref() == Some(checksum)
+                        && context
+                            .node(hash)
+                            .and_then(|hash| hash.first("hashValue"))
+                            .is_some_and(|value| key(value) == checksum.value)
+                });
+                if !is_given {
+                    self.synthesize(
+                        place(),
+                        &checksum.value,
+                        "SPDX 2.3 writes the value of a checksum in lowercase.",
+                    );
+                }
+            }
+            for name in &document.names {
+                let namespace = without_end_hash(&document.base);
+                refs.push(ExternalDocumentRef {
+                    id: name.clone(),
+                    document: namespace.to_owned(),
+                    checksum: document.checksum.clone(),
+                });
+                if !document.prefixes.contains(name) {
+                    let reason = if document.prefixes.is_empty() {
+                        "No namespaceMap prefix of this namespace starts with DocumentRef-, so the name is generated from a hash."
+                    } else {
+                        "Another namespace keeps each namespaceMap prefix of this namespace, so the name is generated from a hash."
+                    };
+                    self.synthesize(place(), name, reason);
+                }
+                if document.checksum.is_none() {
+                    let detail = format!("{name} {namespace}");
+                    self.lose(
+                        LossKind::ExternalDocumentChecksum,
+                        &context.document_node,
+                        detail,
+                        None,
+                    );
+                }
+            }
+        }
+        refs.sort_by(|a, b| a.id.cmp(&b.id));
+        refs
+    }
+
+    /// The smallest version of the expressions that a field uses.
+    fn license_list_version(&mut self) -> Option<String> {
+        let property = "simplelicensing_licenseListVersion";
+        let nodes = self.context.in_order.iter();
+        let used = nodes.filter(|n| {
+            n.is_a(&["simplelicensing_LicenseExpression"]) && self.state.has_visited(&n.subject)
+        });
+        let versions: Vec<_> = used
+            .flat_map(|node| node.texts(property).into_iter().map(move |v| (node, v)))
+            .collect();
+        let first = license_list_version(versions.iter().map(|(_, version)| *version).min()?);
+        for (node, version) in &versions {
+            if license_list_version(version) != first {
+                self.lose(
+                    LossKind::UnsupportedProperty,
+                    &node.subject,
+                    format!("{property} {version}"),
+                    Some(iri(property)),
+                );
+            }
+        }
+        Some(first.to_owned())
+    }
+
+    /// Each node that no rule read is a loss. A blank node that is a part of such a node belongs to its loss.
+    fn lose_unread_nodes(&mut self) {
+        let context = self.context;
+        let unread: Vec<&Node> = context
+            .in_order
+            .iter()
+            .filter(|node| !self.state.has_visited(&node.subject))
+            .collect();
+        let mut parts = HashSet::new();
+        let with_iri = unread
+            .iter()
+            .map(|node| &node.subject)
+            .filter(|subject| !is_blank(subject));
+        reach_parts(context, with_iri, |part| parts.insert(part));
+        for node in unread
+            .into_iter()
+            .filter(|node| !parts.contains(&node.subject))
+        {
+            let detail = if is_blank(&node.subject) && node.classes().next().is_none() {
+                context.describe(&node.subject)
+            } else if !is_blank(&node.subject) && node.is_a(&["software_File"]) {
+                "no checksum".to_owned()
+            } else {
+                classes_text(node)
+            };
+            self.lose_node(&node.subject, detail);
+        }
+    }
+
+    fn lose_roots(&mut self, node: &'g Node, described: &HashSet<&str>) {
+        let context = self.context;
+        for root in node.values("rootElement") {
+            let is_held = context.is_document(root)
+                || context.id_for_describes(root).is_some()
+                || context
+                    .reference(root)
+                    .is_some_and(|(id, _)| described.contains(id))
+                || self.state.unwritten.contains(root);
+            if !is_held {
+                self.lose_value(&Site::of(node), "rootElement", root);
+            }
+        }
+    }
+
+    /// SPDX 2.3 lists the external documents, but not their elements (clause 6.6 of
+    /// <https://spdx.github.io/spdx-spec/v2.3/document-creation-information/>).
+    fn lose_external_ids(&mut self, output: &Graph, document_node: &Term) {
+        let context = self.context;
+        let property = iri("externalSpdxId");
+        let given: HashSet<&str> = output
+            .objects()
+            .filter(|(p, _)| **p == property)
+            .filter_map(|(_, value)| literal(value))
+            .collect();
+        let import = iri("import");
+        let is_of_import =
+            |loss: &&Loss| loss.node == *document_node && loss.property.as_ref() == Some(&import);
+        let details = self
+            .state
+            .losses
+            .iter()
+            .filter(is_of_import)
+            .flat_map(|loss| loss.detail.split(' '));
+        let declared: HashSet<String> = details.map(str::to_owned).collect();
+        let imported: HashSet<&Term> = context
+            .in_order
+            .iter()
+            .flat_map(|node| node.values("import"))
+            .collect();
+        for map in context
+            .in_order
+            .iter()
+            .filter(|node| imported.contains(&node.subject))
+        {
+            for id in map.texts("externalSpdxId") {
+                if !given.contains(id) && !declared.contains(id) {
+                    let detail = format!("import/externalSpdxId {id}");
+                    self.lose(
+                        LossKind::UnsupportedProperty,
+                        document_node,
+                        detail,
+                        Some(import.clone()),
+                    );
+                }
+            }
+        }
+    }
+
+    /// An IRI that the conversion to SPDX 3 does not give back is a loss, unless a loss of the whole node declares it.
+    fn lose_iris(&mut self, output: &Graph) {
+        let is_of_node = |loss: &&Loss| {
+            let kinds = [
+                LossKind::UnsupportedElement,
+                LossKind::RelationshipType,
+                LossKind::GeneratedIdentifier,
+                LossKind::NodeIri,
+            ];
+            !loss.is_unplaced && loss.property.is_none() && kinds.contains(&loss.kind)
+        };
+        let declared: HashSet<Term> = self
+            .state
+            .losses
+            .iter()
+            .filter(is_of_node)
+            .map(|loss| loss.node.clone())
+            .collect();
+        for node in self.context.in_order {
+            let is_declared =
+                declared.contains(&node.subject) && !self.is_written_relationship(node);
+            if !is_blank(&node.subject) && !output.nodes.contains_key(&node.subject) && !is_declared
+            {
+                self.lose(LossKind::NodeIri, &node.subject, classes_text(node), None);
+            }
+        }
+    }
+}

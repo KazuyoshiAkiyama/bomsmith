@@ -3,7 +3,7 @@
 
 Both run the commands of the units of docs/rust-implementation.md on the tracked samples and on generated documents.
 Exit 0: both accept the same inputs with equal results. Exit 1: they differ, or nothing ran.
-`unfinished` counts the runs that the model does not finish in time.
+`unfinished` counts the runs that the model does not finish in time, and `known` counts the recorded differences.
 """
 
 import base64
@@ -19,11 +19,13 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
 
 from binary import ROOT
+from damage import damaged_spdx2, damaged_spdx3
 from random_spdx2 import random_document
 from test_convert_cdx import random_document as random_cyclonedx
 from test_loss_list_spec import random_graph
 
 TIMEOUT_SECONDS = 10
+DAMAGED = 5
 REFUSED = 2
 CONTEXT = "spec-sources/spdx-context.jsonld"
 SAMPLES = ("tests/**/*.json", "tests/**/*.spdx", "examples/**/*.json", "examples/**/*.spdx")
@@ -94,11 +96,14 @@ def generated(model, first, count):
         sources = {"json": random_document(seed), "cdx": random_cyclonedx(seed), "spdx3": random_graph(seed)}
         cases = [Case(f"{kind} {seed}", kind, json.dumps(d, ensure_ascii=False).encode()) for kind, d in sources.items()]
         with tempfile.TemporaryDirectory() as folder:
+            rng = random.Random(seed)
+            cases += [Case(f"damaged json {seed}.{i}", "json", json.dumps(damaged_spdx2(sources["json"], rng)).encode()) for i in range(DAMAGED)]
             for case in cases[:2]:
                 out = run(model, ("convert", case.format, CONTEXT, "IN", "OUT", "REPORT"), case.text, pathlib.Path(folder) / case.format)
                 if "OUT" in out.files:
                     document = shuffled(json.loads(out.files["OUT"]), seed)
                     cases.append(Case(f"spdx3 of {case.name}", "spdx3", json.dumps(document, ensure_ascii=False).encode()))
+                    cases += [Case(f"damaged spdx3 of {case.name}.{i}", "spdx3", json.dumps(damaged_spdx3(document, rng)).encode()) for i in range(DAMAGED)]
             tag_value = run(model, ("spdx2-convert", "json", "tv", "IN"), cases[0].text, pathlib.Path(folder) / "tv")
             if tag_value.code == 0:
                 cases.append(Case(f"tv {seed}", "tv", tag_value.printed))
@@ -139,10 +144,25 @@ def run(binary, arguments, text, folder):
         printed = b"\n".join(sorted(set(printed.splitlines())))
     if arguments[0] == "spdx2-convert" and arguments[2] == "json" and done.returncode == 0:
         printed = json.dumps(json.loads(printed), sort_keys=True).encode()
+    if arguments[:2] == ("convert", "spdx3") and "OUT" in files:
+        files["OUT"] = json.dumps(json.loads(files["OUT"]), sort_keys=True).encode()
     if arguments[0] == "jsonld-roundtrip":
         return written_document(done)
     code = done.returncode if arguments[0] == "check" else outcome(done.returncode)
     return Result(code, printed if code != REFUSED else b"", files)
+
+
+def is_known(expected, actual):
+    """J60 of docs/open-questions.md: the model writes an Sbom with no root for a document that describes itself through an external name."""
+    if "OUT" not in expected.files or "OUT" not in actual.files or {**expected.files, "OUT": b""} != {**actual.files, "OUT": b""}:
+        return False
+    old, new = (json.loads(result.files["OUT"]) for result in (expected, actual))
+    if "@graph" not in old or any(n.get("rootElement") for n in old["@graph"] if n.get("type") == "software_Sbom"):
+        return False
+    for node in new["@graph"]:
+        if node.get("type") == "software_Sbom":
+            node.pop("rootElement", None)
+    return old == new
 
 
 def differences_without_input(model, binary, units):
@@ -181,6 +201,8 @@ def main():
                 actual = run(binary, command.arguments, case.text, pathlib.Path(folder) / "b")
             except subprocess.TimeoutExpired:
                 return expected.code, f"{where}: the binary does not finish"
+        if expected != actual and is_known(expected, actual):
+            return "known", None
         if expected.code != actual.code:
             return expected.code, f"{where}: the exit codes are {expected.code} and {actual.code}"
         parts = [name for name in {*expected.files, *actual.files} if expected.files.get(name) != actual.files.get(name)]
@@ -192,7 +214,7 @@ def main():
     differences += [text for _, text in results if text]
     count = Counter(code for code, _ in results)
     print("\n".join(differences[:20]))
-    print(f"runs={len(work)}\taccepted={count[0] + count[1]}\tunfinished={count[None]}\tdifferences={len(differences)}")
+    print(f"runs={len(work)}\taccepted={count[0] + count[1]}\tunfinished={count[None]}\tknown={count['known']}\tdifferences={len(differences)}")
     return 1 if differences or count[None] == len(work) else 0
 
 
