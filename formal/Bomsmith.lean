@@ -87,3 +87,4 @@ import Bomsmith.LossList.Schema
 import Bomsmith.LossList.Fuzz
 import Bomsmith.Proofs.Sparql
 import Bomsmith.Proofs.Check
+import Bomsmith.Proofs.JsonLd

@@ -73,6 +73,14 @@ class Reader(unittest.TestCase):
                     self.assertEqual(convert(path)[0], code)
                     self.assertEqual(path.with_suffix(".out").exists(), code == 0)
 
+    def test_a_value_that_has_no_term_is_refused(self):
+        for value, code in (("null", 2), ("[1, null]", 2), ("[[1]]", 2), ("[1]", 0), ("[]", 0)):
+            with self.subTest(value):
+                path = WORK / "no-term.json"
+                path.write_text('{"@context":"https://spdx.org/rdf/3.0.1/spdx-context.jsonld","@graph":['
+                                '{"type":"software_Package","spdxId":"https://e.org/p","x":' + value + "}]}")
+                self.assertEqual(convert(path)[0], code)
+
     def test_the_loss_list_holds_a_small_number(self):
         for n in ("1e-11", "1e-60", "-2.50e-30"):
             with self.subTest(n):

@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Std.Data.HashMap
+import Bomsmith.Json.Value
 import Bomsmith.Rdf.Graph
 
 /-!
@@ -54,13 +55,11 @@ def loadContext (j : Json) : Except String Context := do
     | _ => pure ()
   return ctx
 
+abbrev Value := Bomsmith.Json.JV Lean.JsonNumber
+
 structure State where
   triples : Array Triple := #[]
   nextBlank : Nat := 0
-  /-- The blank node labels of the input (`inputLabels`), which `fresh` does not give. -/
-  taken : Std.HashSet String := {}
-
-abbrev M := StateT State (Except String)
 
 def rdfType : String := "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
 
@@ -70,35 +69,31 @@ def nodeRef (ctx : Context) (s : String) : Term :=
     | some d => .iri d.iri
     | none => .iri s
 
-def emit (t : Triple) : M Unit := modify fun st => { st with triples := st.triples.push t }
+mutual
+/-- Each string of the input. Any one that starts with `_:` can be a blank node label. -/
+def strings : Value → List String
+  | .str s => [s]
+  | .arr xs => stringsOfItems xs
+  | .obj kvs => stringsOfFields kvs
+  | _ => []
 
-/-- Each string of the input that starts with `_:`, without it. Any such string can be a blank
-node label of the input. -/
-partial def inputLabels (acc : Std.HashSet String) (j : Json) : Std.HashSet String :=
-  let add (acc : Std.HashSet String) (s : String) :=
-    if s.startsWith "_:" then acc.insert (s.drop 2).toString else acc
-  match j with
-  | .str s => add acc s
-  | .arr a => a.foldl inputLabels acc
-  | .obj _ =>
-    match j.getObj? with
-    | .ok fields => fields.toArray.foldl (fun acc ⟨k, v⟩ => inputLabels (add acc k) v) acc
-    | .error _ => acc
-  | _ => acc
+def stringsOfItems : List Value → List String
+  | [] => []
+  | x :: xs => strings x ++ stringsOfItems xs
+
+def stringsOfFields : List (String × Value) → List String
+  | [] => []
+  | (k, v) :: kvs => k :: (strings v ++ stringsOfFields kvs)
+end
+
+def inputLabels (doc : Value) : Std.HashSet String :=
+  .ofList ((strings doc).filterMap fun s => if s.startsWith "_:" then some (s.drop 2).toString else none)
 
 /-- The first `k` from `k` on whose label `g<k>` is not in `taken`. Of `fuel` tries one is free
 when `fuel` is more than the size of `taken`. -/
 def freeLabel (taken : Std.HashSet String) : Nat → Nat → Nat
   | 0, k => k
   | fuel + 1, k => if taken.contains s!"g{k}" then freeLabel taken fuel (k + 1) else k
-
-/-- A label for a node object with no `@id`: `g0`, `g1`, and so on, skipping each label of the
-input, so that the reader never merges two nodes (`docs/p1/e4-contract.md` section 16). -/
-def fresh : M Term := do
-  let st ← get
-  let k := freeLabel st.taken (st.taken.size + 1) st.nextBlank
-  set { st with nextBlank := k + 1 }
-  return .bnode s!"g{k}"
 
 /-- `Lean.Json.parse` refuses a positive exponent above the same limit. -/
 def maxDecimalPlaces : Nat := 100000
@@ -113,52 +108,107 @@ def decimalText (n : Lean.JsonNumber) : String :=
   let fraction := ((padded.drop (padded.length - n.exponent)).reverse.dropWhile (· == '0')).reverse
   String.ofList ((if n.mantissa < 0 then ['-'] else []) ++ whole ++ (if fraction.isEmpty then [] else '.' :: fraction))
 
-def numberText (n : Lean.JsonNumber) : M String :=
-  if n.exponent > maxDecimalPlaces then throw s!"a number has more than {maxDecimalPlaces} decimal places"
-  else return decimalText n
+def idOf (kvs : List (String × Value)) : Option String :=
+  let text (k : String) : Option String := kvs.findSome? fun
+    | (k', .str s) => if k' = k then some s else none
+    | _ => none
+  text "spdxId" <|> text "@id"
+
+def members : Value → List Value
+  | .arr xs => xs
+  | x => [x]
+
+def typeTriples (ctx : Context) (subject : Term) (v : Value) : List Triple :=
+  (members v).filterMap fun
+    | .str s => some ⟨subject, rdfType, nodeRef ctx s⟩
+    | _ => none
+
+def isId (k : String) : Bool := k == "spdxId" || k == "@id"
+def isType (k : String) : Bool := k == "type" || k == "@type"
+
+def termOf (ctx : Context) (k : String) : TermDef := (ctx.get? k).getD { iri := k, coercion := .none }
+
+/-- The term of a value that is not a node object. -/
+def scalar (ctx : Context) : Coercion → Value → Option Term
+  | .vocab base, .str s =>
+    match ctx.get? s, base with
+    | some t, _ => some (.iri t.iri)
+    | none, some b => some (if s.contains ':' then nodeRef ctx s else .iri (b ++ s))
+    | none, none => some (nodeRef ctx s)
+  | .id, .str s => some (nodeRef ctx s)
+  | .datatype dt, .str s => some (.literal s dt none)
+  | .none, .str s => some (.literal s (xsd "string") none)
+  | .datatype dt, .num n => some (.literal (decimalText n) dt none)
+  | _, .num n => some (.literal (decimalText n) (if n.exponent == 0 then xsd "integer" else xsd "decimal") none)
+  | .datatype dt, .bool b => some (.literal (toString b) dt none)
+  | _, .bool b => some (.literal (toString b) (xsd "boolean") none)
+  | _, _ => none
+
+def State.add (st : State) (ts : List Triple) : State := { st with triples := st.triples.appendList ts }
+
+section Read
+
+variable (ctx : Context) (taken : Std.HashSet String)
+
+/-- A node object with no `@id` gets `g0`, `g1`, and so on, without the labels of the input, so
+that the reader never merges two nodes (`docs/p1/e4-contract.md` section 16). -/
+def subject (kvs : List (String × Value)) (st : State) : Term × State :=
+  match idOf kvs with
+  | some s => (nodeRef ctx s, st)
+  | none =>
+    let k := freeLabel taken (taken.size + 1) st.nextBlank
+    (.bnode s!"g{k}", { st with nextBlank := k + 1 })
 
 mutual
-/-- The triples of one node object; its subject. -/
-partial def node (ctx : Context) (o : Json) : M Term := do
-  let subj ← match (o.getObjValAs? String "spdxId").toOption <|> (o.getObjValAs? String "@id").toOption with
-    | some s => pure (nodeRef ctx s)
-    | none => fresh
-  let some fields := (o.getObj?).toOption | throw "node is not an object"
-  for ⟨k, v⟩ in fields.toArray do
-    if k == "spdxId" || k == "@id" then continue
-    if k == "type" || k == "@type" then
-      for t in (match v with | .arr a => a | x => #[x]) do
-        if let .str s := t then emit ⟨subj, rdfType, nodeRef ctx s⟩
-      continue
-    let d := (ctx.get? k).getD { iri := k, coercion := .none }
-    for x in (match v with | .arr a => a | x => #[x]) do
-      let obj ← value ctx d x
-      emit ⟨subj, d.iri, obj⟩
-  return subj
+def readNode (kvs : List (String × Value)) (st : State) : Except String (Term × State) :=
+  let (s, st) := subject ctx taken kvs st
+  readFields s kvs st >>= fun st => .ok (s, st)
+termination_by (sizeOf kvs, 1)
 
-partial def value (ctx : Context) (d : TermDef) (x : Json) : M Term := do
-  match x, d.coercion with
-  | .obj _, _ => node ctx x
-  | .str s, .vocab base =>
-    if let some t := ctx.get? s then return .iri t.iri
-    match base with
-    | some b => if s.contains ':' then return nodeRef ctx s else return .iri (b ++ s)
-    | none => return nodeRef ctx s
-  | .str s, .id => return nodeRef ctx s
-  | .str s, .datatype dt => return .literal s dt none
-  | .str s, .none => return .literal s (xsd "string") none
-  | .num n, .datatype dt => return .literal (← numberText n) dt none
-  | .num n, _ => return .literal (← numberText n) (if n.exponent == 0 then xsd "integer" else xsd "decimal") none
-  | .bool b, .datatype dt => return .literal (toString b) dt none
-  | .bool b, _ => return .literal (toString b) (xsd "boolean") none
-  | _, _ => throw s!"unsupported value for {d.iri}"
+def readFields (s : Term) : List (String × Value) → State → Except String State
+  | [], st => .ok st
+  | (k, v) :: kvs, st =>
+    (if isId k then .ok st
+      else if isType k then .ok (st.add (typeTriples ctx s v))
+      else match v with
+        | .arr xs => readItems s (termOf ctx k) xs st
+        | x => readItem s (termOf ctx k) x st) >>= readFields s kvs
+termination_by kvs => (sizeOf kvs, 0)
+
+def readItems (s : Term) (d : TermDef) : List Value → State → Except String State
+  | [], st => .ok st
+  | x :: xs, st => readItem s d x st >>= readItems s d xs
+termination_by xs => (sizeOf xs, 0)
+
+def readItem (s : Term) (d : TermDef) (x : Value) (st : State) : Except String State :=
+  (match x with
+    | .obj kvs => readNode kvs st
+    | x => match scalar ctx d.coercion x with
+      | some o => .ok (o, st)
+      | none => .error s!"unsupported value for {d.iri}") >>= fun (o, st) =>
+  .ok (st.add [⟨s, d.iri, o⟩])
+termination_by (sizeOf x, 2)
 end
 
+def readGraph : List Value → State → Except String State
+  | [], st => .ok st
+  | .obj kvs :: xs, st => readNode ctx taken kvs st >>= fun (_, st) => readGraph xs st
+  | _ :: _, _ => .error "node is not an object"
+
+end Read
+
+def readValue (ctx : Context) (doc : Value) : Except String (Array Triple) :=
+  match doc with
+  | .obj kvs =>
+    match kvs.lookup "@graph" with
+    | some (.arr nodes) => (readGraph ctx (inputLabels doc) nodes {}).map (·.triples)
+    | some _ => .error "`@graph` is not an array"
+    | none => .error "the document has no `@graph`"
+  | _ => .error "the document is not an object"
+
 /-- Read a whole SPDX 3.0.1 JSON-LD document into triples. -/
-def read (ctx : Context) (doc : Json) : Except String (Array Triple) := do
-  let graph ← (doc.getObjVal? "@graph") >>= Json.getArr?
-  let ((), st) ← (graph.forM fun o => discard (node ctx o)).run { taken := inputLabels {} doc }
-  return st.triples
+def read (ctx : Context) (doc : Json) : Except String (Array Triple) :=
+  Bomsmith.Json.ofLeanWith .ok doc >>= readValue ctx
 
 def pointerEscape (k : String) : String := (k.replace "~" "~0").replace "/" "~1"
 

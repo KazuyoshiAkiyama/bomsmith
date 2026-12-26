@@ -1266,6 +1266,14 @@
    "checks": []
   },
   {
+   "id": "J43",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "It is about speed.",
+   "checks": []
+  },
+  {
    "id": "J36",
    "group": "Rule packs",
    "input": "j36.spdx3.json",

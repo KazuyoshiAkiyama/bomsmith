@@ -579,8 +579,8 @@ The next table lists the work that the complete model still needs on the day of 
 | 1. Element-level correspondence | Nothing in E4. Its two open theorems are withdrawn. | J35 of B43 |
 | 1. Element-level correspondence | E8, the differential test against 0.1, whose binary is not on the development machine | `docs/worklog.md`, "What to do next" |
 | 2. Semantics of SHACL | Nothing. `report_iff` is the proof. | `docs/p1/shacl-contract.md` |
-| 3. Verified JSON-LD reader | The proof of the reader, which only tests cover today | `docs/worklog.md`, the row of the P1 start |
-| 4. Speed of `decode` | Measurements on SBOMs of a real size after `decodeFast`, and the changes that they call for | `formal/Bomsmith/Rdf/Nodes.lean` |
+| 3. Verified JSON-LD reader | Nothing. `readValue_correct` is the proof. | `docs/p1/jsonld-contract.md` |
+| 4. Speed of `decode` | Nothing. The measurements call for no change. | J43 of B43 |
 | Loss list and restoration | Nothing. `docs/loss-list.md` is the specification, and `apply_entries` is the proof. | J2 to J7 and J23 to J35 of B43 |
 
 The four parts of P1 do not name OpenVEX, CSAF, `merge`, `diff`, `query`, or `normalize` of `docs/spec.md`. Those functions have no Lean model.
@@ -886,3 +886,10 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. The comparison is defined for two times in the form of SPDX 3, such as `2026-01-01T00:00:00Z`. Any other pair is not comparable, and `sh:lessThanOrEquals` reports it.
 - Reason. SPDX 3.0.1 allows only this form, and the rule pack `spdx-3.0.1` reports every other form.
 - Other options. Compare every form of XML Schema. A document with an offset in a time gets one result for that time, not two.
+
+### J43. The speed of `decode`
+
+- Problem. P1 ends with the speed of `decode`, which groups the triples of a document into nodes.
+- Adopted. `decode` stays as it is. On an AGL image with 83 MB and 935,783 triples it takes 0.53 s, and on two SBOMs of 2 MB it takes 3 ms and 6 ms. Each number is one run on 2026-12-26.
+- Reason. Reading the AGL image and converting it to SPDX 2.3 takes 34 s, so `decode` is less than 2% of it. The rules of the conversion take 27 s.
+- Other options. Make `decode` faster. The conversion could save at most 0.53 s. Make the rules of the conversion faster now. It saves the most time, and the Rust implementation replaces this code.
