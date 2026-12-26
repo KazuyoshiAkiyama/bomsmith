@@ -531,3 +531,19 @@ Decision. The maintainer decided on 2026-12-26 which input bomsmith refuses.
 4. The list under `type` or `@type` of an object has at most 100 items. The limit counts the two names separately. The maintainer approved it on 2026-12-26 for bomsmith and for the Rust SPDX 3 core.
 
 No theorem covers the check of the limits, because of point 2. `formal/Test.lean` tests the number of elements with a small limit, and `scripts/test_limits.py` tests each other limit at its edge.
+
+## B40. Cases that the CycloneDX mapping does not settle
+
+Status: needs a decision of the maintainer. The review of the decisions of B1 found these cases on 2026-12-26. The conversion meets each of them. The counts are of the 66 official CycloneDX samples of `docs/p1/stage1.md` section 7.
+
+| Case | Direction | What is missing |
+| --- | --- | --- |
+| No `metadata.timestamp` (17 samples), or no author, manufacturer, and tool (47 samples) | to SPDX 3 | SPDX 3.0.1 requires `created` and `createdBy`. G18 of `docs/ambiguities.md` leaves them out for SPDX 2.3 input, which also requires both. protobom writes the time of the run and names itself. |
+| `exploitable` with neither `detail` nor `response` (1 sample) | to SPDX 3 | SPDX 3.0.1 requires `security_actionStatement`. |
+| `annotations[]` | to SPDX 3 | SPDX 3.0.1 requires `annotationType`, and CycloneDX has no such field. |
+| A lifecycle named `runtime` with no phase | both | No phase maps to the SPDX 3 type `runtime`. protobom uses this name in both directions. |
+| The reference type `securityPolicy` | to CycloneDX | Only `rfc-9116` maps to it, and that type means a `security.txt` file. protobom writes `rfc-9116` only for a URL whose path ends in `/security.txt`, and `other` for any other URL. |
+| A reference type that no CycloneDX type maps to, such as `metrics` | to CycloneDX | The table has no row. protobom writes `other`. |
+| `incomplete`, `noAssertion`, and the VEX classes for `not_affected` and `resolved` | to CycloneDX | More than one CycloneDX value maps to each. |
+| An empty `dependsOn`, which becomes `complete` | to CycloneDX | The rule for `completeness` would add an entry of `compositions` that the input did not have. |
+| "The first" of several organizations, web pages, root elements, or CPEs | to CycloneDX | The values of an SPDX 3 property have no order. |
