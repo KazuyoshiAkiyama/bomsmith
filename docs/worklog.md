@@ -18,6 +18,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-26 | The maintainer decided the cases of B40 of `docs/open-questions.md`. The mapping between CycloneDX and SPDX 3 holds the rules. |
 | 2026-12-26 | The maintainer approved the mapping between CycloneDX and SPDX 3 with five decisions (B1 and B2 of `docs/open-questions.md`). The mapping, the tables of `Mapping/Cdx.lean`, and their theorems follow the decisions. |
 | 2026-12-26 | The Security profile in the generated model, which the vulnerability tables of E5 need. `gen-lean` adds 13 classes, 4 vocabularies, and 20 properties, and the rest of the model stays the same. No output of a conversion changes. `oracle decode` now counts a Security element as classified. `scripts/test_model_json.py` compares the names in `model.json` with the terms of `spec-sources/spdx-context.jsonld`, and the members of each vocabulary with the values that the shapes allow. `gen-lean` now also refuses a property shape that has several values of one key. |
 | 2026-12-26 | P1 E5: the enumeration tables between CycloneDX 1.6 and SPDX 3 (`Mapping/Cdx.lean`, `oracle cdx-tables`, `scripts/test_cdx_tables.py`). No conversion uses them yet. Eight rows differ from protobom, and B1 of `docs/open-questions.md` lists them for the maintainer. Section 8 of `docs/p1/stage1.md` has the design. |

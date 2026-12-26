@@ -534,7 +534,14 @@ No theorem covers the check of the limits, because of point 2. `formal/Test.lean
 
 ## B40. Cases that the CycloneDX mapping does not settle
 
-Status: needs a decision of the maintainer. The review of the decisions of B1 found these cases on 2026-12-26. The conversion meets each of them. The counts are of the 66 official CycloneDX samples of `docs/p1/stage1.md` section 7.
+Status: decided on 2026-12-26. The maintainer chose the recommended answer for each case, and `docs/mapping/spdx3-cdx16.md` holds the rules.
+
+- A missing author is `bomsmith-0.0.1`, and a missing time is `1970-01-01T00:00:00Z`. An extension property records each.
+- The lifecycle `runtime`, `securityPolicy`, and a reference type with no row follow protobom. A type that becomes `other` is a loss.
+- When several CycloneDX values map to one SPDX 3 value, the conversion writes the most general one.
+- The conversion fills in `security_actionStatement` and `annotationType`, and adds no `compositions` entry for an empty `dependsOn`. The first value is the first in code point order, except for a CPE.
+
+The review of the decisions of B1 found these cases on 2026-12-26. The conversion meets each of them. The counts are of the 66 official CycloneDX samples of `docs/p1/stage1.md` section 7.
 
 | Case | Direction | What is missing |
 | --- | --- | --- |
