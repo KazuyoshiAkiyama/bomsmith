@@ -77,6 +77,27 @@ class LargeSbom(unittest.TestCase):
             for key, by in ("externalDocumentRefs", "externalDocumentId"), ("relationships", "relatedSpdxElement"):
                 self.assertEqual(sorted(result[key], key=lambda x: x[by]), sorted(original[key], key=lambda x: x[by]))
 
+    def test_files_with_the_identifiers_of_one_actor(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        source, result = WORK / "actors.json", WORK / "actors.3.json"
+        actor = "SPDXRef-Actor-Person-f7e2c2a7"
+        count = 30_000
+        files = [{"SPDXID": actor + (f"-{i}" if i else ""), "fileName": f"./{i}", "fileContributors": ["Bob"]} for i in range(count)]
+        source.write_text(json.dumps({**document(1), "files": files, "relationships": []}))
+        self.bomsmith("convert", "json", CONTEXT, source, result, WORK / "report")
+        people = [n["spdxId"] for n in json.loads(result.read_text())["@graph"] if n["type"] == "Person"]
+        self.assertEqual(people, [f"https://e.org/large#{actor}-{count}"])
+
+    def test_services_with_no_name_in_one_service(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        source, result = WORK / "services.json", WORK / "services.3.json"
+        count = 30_000
+        source.write_text(json.dumps({"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+                                      "services": [{"name": "top", "services": [{"name": "s"}] * count}]}))
+        self.bomsmith("convert", "cdx", CONTEXT, source, result, WORK / "report")
+        packages = {n["spdxId"] for n in json.loads(result.read_text())["@graph"] if n["type"] == "software_Package"}
+        self.assertEqual(len(packages), count + 1)
+
 
 if __name__ == "__main__":
     unittest.main()

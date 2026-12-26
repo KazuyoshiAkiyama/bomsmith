@@ -1670,4 +1670,29 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn actors_with_the_same_digits_get_numbers_in_the_order_of_their_names() -> Result<(), String> {
+        for (id, numbers) in [
+            ("SPDXRef-f", [1, 2]),
+            ("SPDXRef-Actor-Person-af92c0f8-1", [2, 3]),
+        ] {
+            let files = format!(
+                r#","files":[{{"SPDXID":"{id}","fileName":"f","fileContributors":["n312893","n199797"]}}]"#
+            );
+            let graph = converted(&document("3.20", "CC0-1.0", &files))?.graph;
+            for (name, number) in ["n199797", "n312893"].iter().zip(numbers) {
+                let actor = node(&format!(
+                    "https://e.org/d#SPDXRef-Actor-Person-af92c0f8-{number}"
+                ));
+                let properties = graph.nodes.get(&actor).ok_or(format!("no {actor:?}"))?;
+                let mut names = properties
+                    .get(&iri("name"))
+                    .into_iter()
+                    .flat_map(|o| o.iter());
+                assert!(names.any(|n| key_of(n) == *name), "{name} {id}");
+            }
+        }
+        Ok(())
+    }
 }

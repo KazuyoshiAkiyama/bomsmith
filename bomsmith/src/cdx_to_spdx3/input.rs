@@ -1,14 +1,20 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::json::{ID_BYTES, Json, Object};
-use crate::spdx2_to_spdx3::identifiers::hash16;
+use crate::spdx2_to_spdx3::identifiers::{Fnv, hash16};
 
 const RESERVED: [&str; 3] = ["bomsmith-", "SPDXRef-", "LicenseRef-"];
 pub(crate) const ROOT_COMPONENT: &str = "/metadata/component";
 
+fn with_length(part: &str) -> String {
+    format!("{}:{part}", part.len())
+}
+
 pub(crate) fn digest<T: AsRef<str>>(parts: &[T]) -> String {
-    let with_length = |part: &T| format!("{}:{}", part.as_ref().len(), part.as_ref());
-    let parts: Vec<String> = parts.iter().map(with_length).collect();
+    let parts: Vec<String> = parts
+        .iter()
+        .map(|part| with_length(part.as_ref()))
+        .collect();
     hash16(&parts.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
@@ -152,7 +158,14 @@ impl<'a> Input<'a> {
             input.add_component(component, &pointer, false, true, &mut names);
         }
         for (i, service) in items(fields, "services").iter().enumerate() {
-            input.add_service(service, service, i, &mut Vec::new(), &mut names);
+            let hash_of_top = Fnv::of(&with_length(&service.to_string()));
+            input.add_service(
+                service,
+                format!("/services/{i}"),
+                hash_of_top,
+                false,
+                &mut names,
+            );
         }
         for vulnerability in items(fields, "vulnerabilities") {
             if let Some(fields) = vulnerability.as_object() {
@@ -192,34 +205,27 @@ impl<'a> Input<'a> {
         Some(iri)
     }
 
-    /// The name of a nested service does not depend on the order of `services`.
     fn add_service(
         &mut self,
-        top: &'a Json,
         service: &'a Json,
-        place_of_top: usize,
-        path: &mut Vec<String>,
+        for_digest: String,
+        hash_of_top_and_place: Fnv,
+        is_nested: bool,
         names: &mut Names<'a>,
     ) {
         let Some(fields) = service.as_object() else {
             return;
         };
-        let (iri, _) = names.name(fields, || {
-            if path.is_empty() {
-                format!("/services/{place_of_top}")
-            } else {
-                digest(&[&[top.to_string()], &path[..]].concat())
-            }
-        });
+        let (iri, _) = names.name(fields, || for_digest);
         self.services.push(Service {
             iri,
             fields,
-            is_nested: !path.is_empty(),
+            is_nested,
         });
         for (i, child) in items(fields, "services").iter().enumerate() {
-            path.extend(["services".to_owned(), i.to_string()]);
-            self.add_service(top, child, place_of_top, path, names);
-            path.truncate(path.len() - 2);
+            let place = [with_length("services"), with_length(&i.to_string())].join("\u{1f}");
+            let hash = hash_of_top_and_place.then("\u{1f}").then(&place);
+            self.add_service(child, hash.hex(), hash, true, names);
         }
     }
 

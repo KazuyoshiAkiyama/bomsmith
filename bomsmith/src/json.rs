@@ -365,10 +365,19 @@ pub fn lone_surrogates(text: &str, json: &Json) -> Vec<(String, Json)> {
     if !text.contains("\\u") {
         return Vec::new();
     }
-    let lower = text.to_ascii_lowercase();
-    let is_unused =
-        |c: &char| !text.contains(*c) && !lower.contains(&format!("\\u{:x}", u32::from(*c)));
-    let mark = ('\u{e000}'..'\u{f900}').find(is_unused);
+    let private_use = '\u{e000}'..'\u{f900}';
+    let escaped = text.match_indices(['\\']).filter_map(|(at, _)| {
+        text.get(at + 1..at + 2)
+            .filter(|c| c.eq_ignore_ascii_case("u"))?;
+        let digits = text.get(at + 2..at + 6)?;
+        char::from_u32(u32::from_str_radix(digits, 16).ok()?)
+    });
+    let used: HashSet<char> = text
+        .chars()
+        .chain(escaped)
+        .filter(|c| private_use.contains(c))
+        .collect();
+    let mark = private_use.clone().find(|c| !used.contains(c));
     match parse_marked(text, mark, DEPTH) {
         Ok((_, false)) => Vec::new(),
         Ok((marked, true)) if let Some(mark) = mark => {
@@ -836,6 +845,14 @@ mod tests {
             ),
             (r#"{"\ude00":1}"#, vec![(r"/\ude00", "1")]),
             (r#"["\ud83d\ude00","\\ud800"]"#, vec![]),
+            (
+                "[\"\\ud800 \u{e000} \\uE001 \\ue002\"]",
+                vec![("/0", "\"\\\\ud800 \u{e000} \u{e001} \u{e002}\"")],
+            ),
+            (
+                "{\"\\\\UE000\":0,\"\\ud800\":1,\"\u{e001}\\ud800\":2}",
+                vec![("/\u{e001}\\ud800", "2"), ("/\\ud800", "1")],
+            ),
         ] {
             let found = lone_surrogates(text, &parse(text.as_bytes())?);
             let found: Vec<_> = found

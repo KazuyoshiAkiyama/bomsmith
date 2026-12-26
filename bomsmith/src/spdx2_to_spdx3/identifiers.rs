@@ -6,13 +6,28 @@ use crate::spdx2::document::{
 };
 use crate::vocabulary::iri;
 
-/// FNV-1a with 64 bits (http://www.isthe.com/chongo/tech/comp/fnv/) of the fields with the byte 0x1F between them.
+/// FNV-1a with 64 bits (http://www.isthe.com/chongo/tech/comp/fnv/).
+#[derive(Clone, Copy)]
+pub(crate) struct Fnv(u64);
+
+impl Fnv {
+    pub(crate) fn of(text: &str) -> Fnv {
+        Fnv(0xcbf2_9ce4_8422_2325).then(text)
+    }
+
+    pub(crate) fn then(self, text: &str) -> Fnv {
+        Fnv(text.bytes().fold(self.0, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+        }))
+    }
+
+    pub(crate) fn hex(self) -> String {
+        format!("{:016x}", self.0)
+    }
+}
+
 pub(crate) fn hash16(fields: &[&str]) -> String {
-    let bytes = fields.join("\u{1f}");
-    let hash = bytes.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
-        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
-    });
-    format!("{hash:016x}")
+    Fnv::of(&fields.join("\u{1f}")).hex()
 }
 
 fn hash8(fields: &[&str]) -> String {
@@ -145,9 +160,13 @@ impl Actor {
         (&self.name, self.email.as_deref().unwrap_or(""))
     }
 
-    fn digits(&self) -> String {
+    fn id(&self) -> String {
         let (name, email) = self.name_and_email();
-        hash8(&[name, email])
+        format!(
+            "SPDXRef-Actor-{}-{}",
+            self.kind.class(),
+            hash8(&[name, email])
+        )
     }
 }
 
@@ -221,6 +240,29 @@ fn input_ids(document: &Document) -> impl Iterator<Item = &str> {
         .map(String::as_str)
 }
 
+/// Actors with the same digits, and an actor whose identifier is one of the input, get `-1`, `-2`, and so on in the
+/// order of name and email (G2 of `docs/ambiguities.md`).
+fn ids_of_actors(document: &Document, input_ids: &HashSet<&str>) -> HashMap<Actor, String> {
+    let mut rivals_by_id: HashMap<String, Vec<Actor>> = HashMap::new();
+    for actor in actors_of(document).collect::<HashSet<_>>() {
+        rivals_by_id.entry(actor.id()).or_default().push(actor);
+    }
+    let mut ids = HashMap::new();
+    for (id, mut rivals) in rivals_by_id {
+        rivals.sort_by(|a, b| a.name_and_email().cmp(&b.name_and_email()));
+        let same_name = |a: &Actor, b: &Actor| a.name_and_email() == b.name_and_email();
+        let is_alone = rivals.chunk_by(same_name).count() == 1;
+        let is_free = |id: &String| !input_ids.contains(id.as_str());
+        let numbered = (1_usize..).map(|n| format!("{id}-{n}"));
+        let plain = is_alone.then(|| id.clone());
+        let free_ids = plain.into_iter().chain(numbered).filter(is_free);
+        for (actors, id) in rivals.chunk_by(same_name).zip(free_ids) {
+            ids.extend(actors.iter().map(|actor| (actor.clone(), id.clone())));
+        }
+    }
+    ids
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Reference<'a> {
     Here(String),
@@ -265,25 +307,15 @@ pub(crate) struct Identifiers<'a> {
     name_by_namespace: HashMap<&'a str, &'a str>,
     names_with_namespace: HashSet<&'a str>,
     longest_name: usize,
-    actors: HashMap<(ActorKind, String), Vec<(String, String)>>,
+    actors: HashMap<Actor, String>,
     reviews: HashSet<Vec<String>>,
 }
 
 impl<'a> Identifiers<'a> {
     pub(crate) fn new(document: &'a Document) -> Identifiers<'a> {
         let base = namespace_base(&document.namespace);
-        let mut actors: HashMap<_, Vec<_>> = HashMap::new();
-        for actor in actors_of(document).collect::<HashSet<_>>() {
-            let (name, email) = actor.name_and_email();
-            actors
-                .entry((actor.kind, actor.digits()))
-                .or_default()
-                .push((name.to_owned(), email.to_owned()));
-        }
-        for rivals in actors.values_mut() {
-            rivals.sort();
-            rivals.dedup();
-        }
+        let input_ids = input_ids(document).collect();
+        let actors = ids_of_actors(document, &input_ids);
         let mut packages = HashMap::new();
         for package in &document.packages {
             packages.entry(package.id.as_str()).or_insert(package);
@@ -328,7 +360,7 @@ impl<'a> Identifiers<'a> {
             document: format!("{base}{}", document.id),
             sbom: format!("{base}sbom"),
             base,
-            input_ids: input_ids(document).collect(),
+            input_ids,
             packages,
             snippets,
             snippet_files: document
@@ -368,26 +400,11 @@ impl<'a> Identifiers<'a> {
         self.snippets.get(id).copied()
     }
 
-    /// Actors with the same digits, and an actor whose identifier is one of the input, get `-1`, `-2`, and so on in the
-    /// order of name and email (G2 of `docs/ambiguities.md`).
     pub(crate) fn actor(&self, actor: &Actor) -> String {
-        let digits = actor.digits();
-        let id = format!("SPDXRef-Actor-{}-{digits}", actor.kind.class());
-        let rivals = self
-            .actors
-            .get(&(actor.kind, digits))
-            .map_or(&[][..], Vec::as_slice);
-        if rivals.len() <= 1 && !self.input_ids.contains(id.as_str()) {
-            return self.iri(&id);
+        match self.actors.get(actor) {
+            Some(id) => self.iri(id),
+            None => self.iri(&actor.id()),
         }
-        let place = rivals
-            .iter()
-            .position(|(name, email)| (name.as_str(), email.as_str()) == actor.name_and_email())
-            .unwrap_or(0);
-        let mut free_ids = (1_usize..)
-            .map(|n| format!("{id}-{n}"))
-            .filter(|id| !self.input_ids.contains(id.as_str()));
-        self.iri(&free_ids.nth(place).unwrap_or(id))
     }
 
     pub(crate) fn resolve(&self, reference: &str) -> Reference<'a> {

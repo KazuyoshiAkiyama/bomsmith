@@ -13,6 +13,7 @@ import unittest
 import urllib.parse
 
 from binary import BOMSMITH, ROOT
+from identifiers import hash16
 
 CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
 SERIAL = "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79"
@@ -685,6 +686,17 @@ class ConvertCdx(unittest.TestCase):
         o = self.convert(bom(annotations=[{"subjects": [link], "annotator": {"organization": {"name": "O"}},
                                            "timestamp": "2024-01-01T00:00:00Z", "text": "x"}]))
         self.assertEqual(([a["subject"] for a in o.of_type("Annotation")], [m["externalSpdxId"] for m in o.document["import"]]), ([link], [link]))
+
+    def test_the_name_of_a_nested_service_is_a_hash_of_its_outermost_service_and_its_place(self):
+        top = {"name": "t", "services": [{"name": "a"}, {"name": "b", "services": [{"name": "c"}]}]}
+        text = json.dumps(top, separators=(",", ":"))
+        for services in ([top], [{"name": "other"}, top]):
+            o = self.convert(bom(services=services))
+            names = {n["name"]: n["spdxId"] for n in o.of_type("software_Package")}
+            for name, place in ("a", ["services", "0"]), ("b", ["services", "1"]), ("c", ["services", "1", "services", "0"]):
+                parts = [f"{len(part)}:{part}" for part in [text, *place]]
+                digits = hash16(f"16:{hash16(*parts)}")
+                self.assertEqual(names[name], f"{o.base}bomsmith-{digits}")
 
     def test_the_first_element_with_a_name_is_the_one_that_a_reference_means(self):
         o = self.convert(bom(components=[{"type": "library", "name": n, "bom-ref": "x"} for n in "ab"], services=[{"name": "s", "bom-ref": "x"}],
