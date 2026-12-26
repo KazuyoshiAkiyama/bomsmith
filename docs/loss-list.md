@@ -315,7 +315,7 @@ The restoration takes these steps:
 When the SHA-256 differs, the command prints a warning. The change of the person wins over the loss list. An entry is applied only when one of these cases holds:
 
 - The entry has a converted value, and the document still has that value at the place.
-- The entry has no converted value, the document still has the element, and the place is free. The place of a key is free when the document has no fact there, at a member of an array there, or at a longer path. The place of a member of an array is free when no fact has a longer path. The facts of the `converted` values of all applied entries do not count here. For a member of an array, no `synthesized` entry of the same place and the same `type` may be left out, because the person then changed the form in which the output showed the value. Two members with no `type` count as members of the same `type`.
+- The entry has no converted value, the document still has the element, and the place is free. The place of a key is free when the document has no fact there, at a member of an array there, or at a longer path. The place of a member of an array is free when every fact there is a member of an array, and no fact has a longer path. The facts of the `converted` values of all applied entries do not count here. For a member of an array, no `synthesized` entry of the same place and the same `type` may be left out, because the person then changed the form in which the output showed the value. Two members with no `type` count as members of the same `type`.
 
 `notApplied` lists each other entry, and each entry whose value the restored document does not hold.
 

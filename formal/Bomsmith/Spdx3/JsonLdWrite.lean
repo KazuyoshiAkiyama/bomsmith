@@ -31,30 +31,32 @@ private def singleValued : Std.HashMap String Bool :=
     c.shapes.foldl (init := m) fun m s =>
       m.insert s.path (s.maxCount? == some 1 && m.getD s.path true)
 
-private def canInline (indeg : Std.HashMap String Nat) (b : String) : Bool := indeg.getD b 0 == 1
+private def heldOnce (ts : List Triple) : Std.HashSet String :=
+  let holders := ts.foldl (init := (∅ : Std.HashMap String Nat)) fun m t =>
+    match t.object with
+    | .bnode b => m.insert b (m.getD b 0 + 1)
+    | _ => m
+  let types : Std.HashSet Term := .ofList (ts.filterMap fun t => if t.predicate == rdfType then some t.object else none)
+  .ofList (holders.toList.filterMap fun (b, n) => if n == 1 && !types.contains (.bnode b) then some b else none)
 
-private def inlineNodes (bySubject : Std.HashMap Term (Array Triple)) (indeg : Std.HashMap String Nat) :
+private def inlineNodes (bySubject : Std.HashMap Term (Array Triple)) (heldOnce : Std.HashSet String) :
     Std.HashSet String :=
   let nestedIn (t : Term) : List String := (bySubject.getD t #[]).toList.filterMap fun x =>
     match x.object with
-    | .bnode b => if canInline indeg b then some b else none
+    | .bnode b => if heldOnce.contains b then some b else none
     | _ => none
   let rec go : Nat → List String → Std.HashSet String → Std.HashSet String
     | 0, _, found | _, [], found => found
     | n + 1, b :: rest, found => go n (nestedIn (.bnode b) ++ rest) (found.insert b)
   let roots := bySubject.keys.filter fun
-    | .bnode b => !canInline indeg b
+    | .bnode b => !heldOnce.contains b
     | _ => true
-  go (indeg.size + 1) (roots.flatMap nestedIn) ∅
+  go (heldOnce.size + 1) (roots.flatMap nestedIn) ∅
 
 private def mkEnv (ctx : Context) (ts : List Triple) : Env :=
-  let indeg := ts.foldl (init := (∅ : Std.HashMap String Nat)) fun m t =>
-    match t.object with
-    | .bnode b => m.insert b (m.getD b 0 + if t.predicate == rdfType then 2 else 1)
-    | _ => m
   let bySubject := ts.foldl (init := (∅ : Std.HashMap Term (Array Triple))) fun m t =>
     m.alter t.subject fun ts => some ((ts.getD #[]).push t)
-  { ctx, names := termNames ctx, single := singleValued, inline := inlineNodes bySubject indeg, bySubject }
+  { ctx, names := termNames ctx, single := singleValued, inline := inlineNodes bySubject (heldOnce ts), bySubject }
 
 private def isIntegerType (dt : String) : Bool :=
   dt == xsd "positiveInteger" || dt == xsd "nonNegativeInteger" || dt == xsd "integer"

@@ -14,7 +14,7 @@ from decimal import Decimal
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from test_loss_list import CASES, CONTEXT, ORACLE, ROOT, Run, one_package_document  # noqa: E402
-from test_roundtrip_compare import NS  # noqa: E402
+from test_roundtrip_compare import NS, doc, pkg  # noqa: E402
 
 SPEC = (ROOT / "docs" / "loss-list.md").read_text(encoding="utf-8")
 TERMS = json.loads(pathlib.Path(CONTEXT).read_text(encoding="utf-8"))["@context"]
@@ -323,8 +323,8 @@ def applicable(rows, found):
     type_of = lambda v: canonical(v["type"]) if isinstance(v, dict) and "type" in v else ""
     removed = {converted for _, _, (converted, _) in rows}
     places = {f.place for f in found if f not in removed}
-    above = {(p.element, p.path[:n]) for p in places for n in range(len(p.path))}
-    filled = above | {(p.element, p.path) for p in places}
+    single = {(p.element, p.path[:n]) for p in places for n in range(len(p.path))} | {p[:2] for p in places if not p.is_member}
+    filled = single | {p[:2] for p in places}
     changed = {(place_of(e["location"]), type_of(v)) for e, (original, _), (converted, v) in rows
                if original is None and converted.place.is_member and converted not in found}
 
@@ -333,7 +333,7 @@ def applicable(rows, found):
         if converted[0]:
             return converted[0] in found
         if place.is_member:
-            return place[:2] not in above and (place, type_of(original[1])) not in changed
+            return place[:2] not in single and (place, type_of(original[1])) not in changed
         return place[:2] not in filled
     return [row for row in rows if fits(*row)]
 
@@ -461,6 +461,21 @@ class SecondImplementation(unittest.TestCase):
             results = list(pool.map(check, cases))
         self.assertGreater(results.count(True), 250)
         self.assertEqual([r for r in results if isinstance(r, str)], [])
+
+    def test_a_value_above_or_below_a_change_does_not_apply(self):
+        def change_output(output):
+            next(n for n in output["@graph"] if n["type"] == "CreationInfo")["created"] = "2020-01-01T00:00:00Z"
+
+        def lost(field, value):
+            return {"kind": "other-form", "action": "dropped", "location": {"element": "", "field": field}, "original": value, "detail": ""}
+        for field, value in (("/creationInfo", {}), ("/creationInfo", "x"), ("/creationInfo/-", "x"), ("/creationInfo/created/-", "x"), ("/free/-", "x")):
+            with self.subTest(field=field, value=value):
+                run = Run("spec-above", "json", doc(packages=[pkg()]), change_output=change_output,
+                          change_losses=lambda losses: losses["losses"].append(lost(field, value))).restore()
+                _, document, not_applied = restored_by_this_file(run, "json", output_is_changed=True)
+                self.assertEqual(canonical(document), canonical(read(run.path("restored"))))
+                self.assertEqual(canonical(not_applied), canonical(run.report["notApplied"]))
+                self.assertEqual([e["original"] for e in not_applied if e["location"]["field"] == field], [] if field == "/free/-" else [value])
 
     def test_each_property_of_the_context_has_the_array_form_of_the_specification(self):
         properties = [k for k, v in TERMS.items() if isinstance(v, dict) and k not in ("type", "spdxId")]

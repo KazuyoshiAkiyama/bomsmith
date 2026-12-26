@@ -159,8 +159,9 @@ def fitting (back : List Written) (es : List Entry) : List Entry × List Entry :
   let has := factSet back
   let removed := factSet (es.filterMap (·.converted))
   let kept := (back.filter (!removed.contains ·.fact)).map (·.fact.place)
-  let above : Std.HashSet Place := .ofList (kept.flatMap fun p => (List.range p.path.length).map fun n => ⟨p.element, p.path.take n, false⟩)
-  let filled : Std.HashSet Place := kept.foldl (fun s p => s.insert { p with isArrayMember := false }) above
+  let above := kept.flatMap fun p => (List.range p.path.length).map fun n => ⟨p.element, p.path.take n, false⟩
+  let single : Std.HashSet Place := .ofList (above ++ kept.filter (!·.isArrayMember))
+  let filled : Std.HashSet Place := kept.foldl (fun s p => s.insert { p with isArrayMember := false }) single
   let typeOf (w : Written) : String := ((w.json.getObjVal? "type").toOption.map (·.compress)).getD ""
   let changedMembers : Std.HashSet (Place × String) := .ofList (es.filterMap fun e =>
     match e.original, e.converted with
@@ -170,7 +171,7 @@ def fitting (back : List Written) (es : List Entry) : List Entry × List Entry :
     | _, some w => has.contains w.fact
     | original, none =>
         if e.place.isArrayMember then
-          !above.contains { e.place with isArrayMember := false } && original.all fun w => !changedMembers.contains (e.place, typeOf w)
+          !single.contains { e.place with isArrayMember := false } && original.all fun w => !changedMembers.contains (e.place, typeOf w)
         else !filled.contains e.place
 
 structure Restored where
