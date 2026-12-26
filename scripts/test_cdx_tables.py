@@ -4,8 +4,9 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from binary import ORACLE
+
 ROOT = Path(__file__).resolve().parent.parent
-ORACLE = ROOT / "formal" / ".lake" / "build" / "bin" / "oracle"
 MAPPING = (ROOT / "docs" / "mapping" / "spdx3-cdx16.md").read_text()
 
 

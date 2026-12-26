@@ -6,8 +6,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-(cd formal && lake build oracle >/dev/null)
-oracle=$PWD/formal/.lake/build/bin/oracle
+[ -n "${ORACLE:-}" ] || (cd formal && lake build oracle >/dev/null)
+oracle=${ORACLE:-$PWD/formal/.lake/build/bin/oracle}
 context=spec-sources/spdx-context.jsonld
 out=examples
 

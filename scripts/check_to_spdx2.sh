@@ -35,8 +35,8 @@ expect_in_log() {
 run scripts/check_convert.sh
 echo "R5 ok $(grep -c ' ok' "$log") checks of check_convert.sh"
 
-oracle=$PWD/formal/.lake/build/bin/oracle
-(cd formal && lake build oracle >/dev/null)
+[ -n "${ORACLE:-}" ] || (cd formal && lake build oracle >/dev/null)
+oracle=${ORACLE:-$PWD/formal/.lake/build/bin/oracle}
 
 count=$(wc -l <"$samples")
 if [ "$count" -ne "$expected_samples" ]; then

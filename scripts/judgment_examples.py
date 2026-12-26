@@ -17,9 +17,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+from binary import ORACLE
+
 ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "tests" / "judgments"
-ORACLE = ROOT / "formal" / ".lake" / "build" / "bin" / "oracle"
 CONTEXT = ROOT / "spec-sources" / "spdx-context.jsonld"
 SUFFIX = {"json": "spdx3.json", "tv": "spdx3.json", "cdx": "spdx3.json",
           "spdx3": "spdx.json", "spdx3-to-cdx": "cdx.json"}

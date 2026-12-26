@@ -7,8 +7,9 @@ import random
 import subprocess
 import unittest
 
+from binary import ORACLE
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ORACLE = ROOT / "formal/.lake/build/bin/oracle"
 CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
 WORK = ROOT / "target/spdx3-reader-tests"
 CORE = "https://spdx.org/rdf/3.0.1/terms/Core/"

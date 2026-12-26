@@ -48,7 +48,7 @@ A module uses only modules in the rows above it.
 
 | Unit | Content | Checks at the end | State |
 | --- | --- | --- | --- |
-| R0 | Every suite takes `ORACLE`. The program that compares two binaries. A seeded generator of SPDX 2.3 documents. | The model equals itself, and a changed binary does not. | open |
+| R0 | Every suite takes `ORACLE`. The program that compares two binaries. A seeded generator of SPDX 2.3 documents. | The model equals itself, and a changed binary does not. | done |
 | R1 | `json`, `graph`, `spdx3`. `read-jsonld`, and `jsonld-roundtrip --write` for each file. | `tests/spdx3-reader/cases.json` without the reported places, and the comparison of the written graphs | open |
 | R2 | `gen-rust` for the tables of the model. `spdx2-json`, `spdx2-tv`, `spdx2-convert`, `convert json`, `convert tv`, `rules`, `tables`. | `check_convert.sh` without the loss lists, and the comparison | open |
 | R3 | `convert spdx3`, `rules-to-spdx2`, and the validity check of the SPDX 2.3 output | `test_convert_to_spdx2.py` without the loss lists, the comparison, and shuffled inputs | open |

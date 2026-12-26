@@ -9,14 +9,14 @@ binary to test. Usage: python3 scripts/test_convert_to_spdx2.py
 
 import json
 import re
-import os
 import pathlib
 import shutil
 import subprocess
 import unittest
 
+from binary import ORACLE
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ORACLE = pathlib.Path(os.environ.get("ORACLE", ROOT / "formal" / ".lake" / "build" / "bin" / "oracle"))
 CONTEXT = ROOT / "spec-sources" / "spdx-context.jsonld"
 WORK = ROOT / "target" / "convert-to-spdx2-tests"
 NS = "https://example.org/t#"

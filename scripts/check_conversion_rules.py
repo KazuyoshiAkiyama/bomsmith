@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
+from binary import ORACLE
+
 ROOT = Path(__file__).resolve().parent.parent
 DOC = ROOT / "docs" / "conversion-rules.md"
 
@@ -63,10 +65,10 @@ def table(header, rows):
 
 def oracle(args):
     proc = subprocess.run(
-        ["lake", "exe", "oracle", *args], cwd=ROOT / "formal", capture_output=True, text=True
+        [ORACLE, *args], capture_output=True, text=True
     )
     if proc.returncode != 0:
-        sys.exit(f"error: `lake exe oracle {' '.join(args)}` exited {proc.returncode}\n{proc.stderr}")
+        sys.exit(f"error: `oracle {' '.join(args)}` exited {proc.returncode}\n{proc.stderr}")
     return proc.stdout
 
 

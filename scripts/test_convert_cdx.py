@@ -12,8 +12,9 @@ import tempfile
 import unittest
 import urllib.parse
 
+from binary import ORACLE
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ORACLE = ROOT / "formal/.lake/build/bin/oracle"
 CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
 SERIAL = "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79"
 KEPT = "bomsmith:cdx:"

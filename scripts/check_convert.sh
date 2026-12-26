@@ -9,8 +9,8 @@ samples=tests/convert/samples.tsv
 work=target/convert-check
 expected_samples=7
 
-(cd formal && lake build oracle >/dev/null)
-oracle=$PWD/formal/.lake/build/bin/oracle
+[ -n "${ORACLE:-}" ] || (cd formal && lake build oracle >/dev/null)
+oracle=${ORACLE:-$PWD/formal/.lake/build/bin/oracle}
 validate() {
 	cargo run -q ${CARGO_FLAGS:+"$CARGO_FLAGS"} -p xtask -- validate-spdx3 "$@"
 }

@@ -5,8 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from binary import ORACLE
+
 ROOT = Path(__file__).resolve().parent.parent
-ORACLE = ROOT / "formal" / ".lake" / "build" / "bin" / "oracle"
 EVERY_FIELD = ROOT / "tests" / "cdx" / "every-field.cdx.json"
 
 

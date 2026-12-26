@@ -7,8 +7,9 @@ import pathlib
 import subprocess
 import tempfile
 
+from binary import ORACLE
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ORACLE = ROOT / "formal/.lake/build/bin/oracle"
 CONTEXT = ROOT / "spec-sources/spdx-context.jsonld"
 DIRECT = ("spdx3-to-cdx",)
 THROUGH_SPDX2 = ("spdx3", "json", "spdx3-to-cdx")

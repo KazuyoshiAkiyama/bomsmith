@@ -4,8 +4,9 @@ import pathlib
 import subprocess
 import unittest
 
+from binary import ORACLE
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ORACLE = ROOT / "formal/.lake/build/bin/oracle"
 CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
 WORK = ROOT / "target/limits-tests"
 NS = "https://e.org/t"

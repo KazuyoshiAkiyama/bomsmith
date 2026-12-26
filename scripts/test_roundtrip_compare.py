@@ -7,14 +7,14 @@ command as a user does, and asserts the exit code and the printed locations.
 
 import copy
 import json
-import os
 import pathlib
 import subprocess
 import unittest
 from typing import NamedTuple
 
+from binary import ORACLE
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ORACLE = pathlib.Path(os.environ.get("ORACLE", ROOT / "formal" / ".lake" / "build" / "bin" / "oracle"))
 WORK = ROOT / "target" / "compare-tests"
 NS = "https://example.org/t"
 
