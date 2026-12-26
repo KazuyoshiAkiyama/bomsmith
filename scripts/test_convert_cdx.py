@@ -417,6 +417,11 @@ class ConvertCdx(unittest.TestCase):
             results = pool.map(lambda seed: (seed, difference(random_document(seed))), range(RANDOM_DOCUMENTS))
             self.assertEqual([r for r in results if r[1]][:2], [])
 
+    def test_a_security_policy_that_is_no_security_txt_is_kept(self):
+        for url, kept in (("https://e.org/security.txt", False), ("https://e.org/.well-known/security.txt?x#y", False), ("https://e.org/policy", True)):
+            o, n = self.one(externalReferences=[{"type": "rfc-9116", "url": url}])
+            self.assertEqual("externalReferences" in o.kept(n), kept)
+
     def test_a_missing_author_and_time_are_filled_in_and_recorded(self):
         o = self.convert(bom())
         agents = [(o.nodes[i]["type"], o.nodes[i]["name"]) for i in o.info["createdBy"]]

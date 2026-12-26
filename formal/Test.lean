@@ -75,5 +75,6 @@ open Bomsmith.Restore in
 #assert_standard_axioms applyAll_entries applyAll_applied get?_setField get?_setField_other getAt_setAt mem_assemble
 
 #assert_standard_axioms Bomsmith.CdxToSpdx3.toSpdx3_sound Bomsmith.CdxToSpdx3.toSpdx3_complete Bomsmith.CdxToSpdx3.items_cover Bomsmith.CdxToSpdx3.components_cover Bomsmith.CdxToSpdx3.heldElsewhere_cases Bomsmith.CdxToSpdx3.services_cover Bomsmith.CdxToSpdx3.services_kept Bomsmith.CdxToSpdx3.dependencies_written Bomsmith.CdxToSpdx3.annotations_written Bomsmith.CdxToSpdx3.vulnerabilities_cover Bomsmith.CdxToSpdx3.vulnerabilities_kept Bomsmith.CdxToSpdx3.affects_written Bomsmith.CdxToSpdx3.affects_silent
+#assert_standard_axioms Bomsmith.Spdx3ToCdx.losses_complete Bomsmith.Spdx3ToCdx.losses_sound
 
 def main : IO UInt32 := pure 0

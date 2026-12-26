@@ -528,6 +528,23 @@ def convertCdx (ctxPath inPath outPath reportPath : String) (opts : Options) : I
       for t in back.extra.take 10 do IO.eprintln s!"{outPath}: read back but not converted: {repr t}"
       return if back.missing.isEmpty && back.extra.isEmpty then 0 else 1
 
+def convertToCdx (ctxPath inPath outPath reportPath : String) : IO UInt32 := do
+  let ctx ← IO.ofExcept
+    (Lean.Json.parse (← IO.FS.readFile ctxPath) >>= Bomsmith.Spdx3.JsonLd.loadContext)
+  let text ← IO.FS.readFile inPath
+  let input : Except String (Lean.Json × Bomsmith.Rdf.Graph) := do
+    let json ← parseSbom text
+    return (json, (← Bomsmith.Spdx3.JsonLd.read ctx json).toList)
+  match input with
+  | .error e => IO.eprintln s!"{inPath}: {e}"; return 2
+  | .ok (json, graph) =>
+    let some out := Bomsmith.Spdx3ToCdx.toCdx graph | IO.eprintln s!"{inPath}: a subject is a literal"; return 1
+    IO.FS.writeFile outPath ((Bomsmith.Cdx.Json.toJson (.obj out.fields)).pretty ++ "\n")
+    let unread := Bomsmith.Spdx3.JsonLd.unread ctx json graph.toArray
+    let report := Bomsmith.Spdx3ToCdx.reportJson graph out unread (loneSurrogateParts text json)
+    IO.FS.writeFile reportPath (report.pretty ++ "\n")
+    return 0
+
 def lossesText (losses : List Bomsmith.Spdx2To3.LossKind) : String :=
   if losses.isEmpty then "-" else ",".intercalate (losses.map (·.name))
 
@@ -619,6 +636,10 @@ def main (args : List String) : IO UInt32 := do
     | _ =>
       IO.eprintln "usage: oracle convert cdx CONTEXT INPUT OUTPUT.json REPORT.json [--nt FILE] [--verify]"
       return 2
+  | ["convert", "spdx3-to-cdx", ctx, input, out, report] => ConvertCmd.convertToCdx ctx input out report
+  | "convert" :: "spdx3-to-cdx" :: _ =>
+    IO.eprintln "usage: oracle convert spdx3-to-cdx CONTEXT INPUT OUTPUT.json REPORT.json"
+    return 2
   | "convert" :: fmt :: ctx :: input :: out :: report :: rest =>
     match fmt == "json" || fmt == "tv", ConvertCmd.Options.parse rest with
     | true, some opts => ConvertCmd.convert (fmt == "tv") ctx input out report opts

@@ -190,6 +190,10 @@ def dataLicenseRule (c : Ctx) (v : V) : Written :=
           | [l] => isPlainLicense l v && (acknowledgement l).isNone && ((licenseText l).any (·.custom.isNone))
           | _ => false }
 
+def keptTypePrefix : String := "cdx:"
+
+def isSecurityTxt (url : String) : Bool := ((url.splitOn "?").headD "" |>.splitOn "#").headD "" |>.endsWith "/security.txt"
+
 def refTypeTable : List (String × RefType) := RefType.all.map fun a => (ctorName a, a)
 
 def externalReferencesRule (iri : String) (isPackage : Bool) (v : V) : Written :=
@@ -204,14 +208,15 @@ def externalReferencesRule (iri : String) (isPackage : Bool) (v : V) : Written :
         let target := (t?.map (·.toSpdx3)).getD .other
         let comment : Option String :=
           if target == .other && r.type != "other" then
-            some ("cdx:" ++ r.type ++ (r.comment.map (" " ++ ·)).getD "")
+            some (keptTypePrefix ++ r.type ++ (r.comment.map (" " ++ ·)).getD "")
           else r.comment
         let x : Term := .bnode ("extref-" ++ digest (iri :: r.type :: r.url :: r.comment.toList))
         [linkN (.iri iri) P.externalRef x, isA x C.externalRef, link x P.externalRefType target.iri,
          lit x P.locator r.url] ++ optLit x P.comment comment) ++
         first .website P.homePage ++ first .distribution P.downloadLocation,
       holdsValue := onlyKeys ["url", "type", "comment"] v && !rs.isEmpty &&
-        typed.all fun (_, t?) => t?.any fun t => RefType.sources t.toSpdx3 == [t] }
+        typed.all fun (r, t?) => t?.any fun t =>
+          RefType.sources t.toSpdx3 == [t] && (t != .«rfc-9116» || isSecurityTxt r.url) }
 
 def cpeType? (s : String) : Option V.ExternalIdentifierType :=
   if "cpe:2.3:".isPrefixOf s then some .cpe23

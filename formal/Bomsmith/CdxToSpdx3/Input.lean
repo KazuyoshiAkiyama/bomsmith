@@ -152,8 +152,7 @@ def nameStep (nsBase : String) (acc : Named) (r : RawComponent) : Named :=
 def nameAll (nsBase : String) (seen : Std.HashSet String) (raw : List RawComponent) : Named :=
   raw.foldl (nameStep nsBase) ([], seen)
 
-def Ctx.of (fields : O) (inputName : String) : Ctx :=
-  let nsBase := namespaceOf fields inputName
+def Ctx.within (nsBase : String) (fields : O) : Ctx :=
   let named := nameAll nsBase ∅ (rawComponents fields)
   let services := nameAll nsBase named.2 (rawServices fields)
   let vulnerabilities := (nameAll nsBase services.2 (rawVulnerabilities fields)).1.reverse
@@ -171,6 +170,8 @@ def Ctx.of (fields : O) (inputName : String) : Ctx :=
       match strOf r.fields "bom-ref" with
       | some ref => m.insertIfNew ref { iri := nsBase ++ name, holdsRef := namedByRef }
       | none => m }
+
+def Ctx.of (fields : O) (inputName : String) : Ctx := .within (namespaceOf fields inputName) fields
 
 inductive Owner where
   | document

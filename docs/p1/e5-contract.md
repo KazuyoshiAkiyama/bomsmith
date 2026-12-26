@@ -14,6 +14,18 @@ The only loss in this direction is a Unicode escape that is no character (`cdx-t
 
 The design that was not chosen has the shape of the conversion from SPDX 2.3: rules on the typed document, and a declared loss for a field with no rule. It would need a second path for the keys that the model does not hold.
 
+### From SPDX 3 to CycloneDX
+
+`formal/Bomsmith/Spdx3ToCdx/Read.lean` gives each component of the output its place and its `bom-ref`, and `Rules.lean` writes the fields. A rule declares no loss. `Convert.lean` finds the losses as follows.
+
+1. It converts the written CycloneDX document back to SPDX 3 with the rules of the first direction, under the namespace that the written `serialNumber` gives.
+2. It gives each element of the input the IRI that the reverse conversion gives it, and each blank node a name made of its content.
+3. Every triple of the input that the reverse conversion does not give is a loss (`spdx3-to-cdx/unsupported`).
+
+A rule that forgets a property, or that writes a wrong value, therefore gives a declared loss. An element that the output holds under another IRI is the loss `spdx3-to-cdx/node-iri`, and its `detail` is the other IRI. When the namespace changes, one such loss names the two namespaces, and an element whose IRI changes in the namespace only has no loss of its own.
+
+The design that was not chosen is the one of `formal/Bomsmith/Spdx3To2`, where each rule declares its own losses. A wrong rule there can drop a value and declare nothing, and only a test finds it.
+
 ## 2. Stages
 
 | Stage | Content | State |
@@ -21,7 +33,9 @@ The design that was not chosen has the shape of the conversion from SPDX 2.3: ru
 | 1 | The document, `metadata`, and the components. Each other top-level key is kept as JSON in the extension of the `SpdxDocument`. | Done |
 | 2 | `dependencies`, `compositions`, `services`, and `annotations` | Done |
 | 3 | `vulnerabilities` | Done |
-| 4 | SPDX 3 to CycloneDX, with its losses | Not started |
+| 4a | SPDX 3 to CycloneDX, with its losses: the document, `metadata`, and the components | Done |
+| 4b | The same direction: the relationships and the licenses | Not started |
+| 4c | The same direction: the services, the vulnerabilities, and the annotations | Not started |
 | 5 | The loss list, the restoration, and the comparison with the route through SPDX 2.3 | Not started |
 
 A stage changes the output for the keys that it adds.
@@ -56,6 +70,13 @@ Stage 3 adds these statements.
 | `affects_written` | When the `ref` of a member of `affects` names an element or a BOM-Link, the output has a relationship between the vulnerability and that target. With a known `analysis.state`, the relationship has the VEX class and the type of that state, from the vulnerability. Otherwise it is a `hasAssociatedVulnerability` from the target. The premises are that the vulnerability reads, and that the member states a relationship. A member states none when the `state` is `exploitable` or not known, its `versions` is not empty, and each of them has the `status` `unaffected` or `unknown`. |
 | `affects_silent` | When the `state` is `exploitable` or not known, and every member of `affects` has a `versions` that is not empty and whose `status` values are all `unaffected` or `unknown`, `affects` gives no triple. |
 
+Stage 4a adds these statements for the conversion from SPDX 3 to CycloneDX, in `formal/Bomsmith/Proofs/Spdx3ToCdx.lean`. The maintainer has not reviewed them yet.
+
+| Theorem | Statement |
+| --- | --- |
+| `losses_complete` | Every triple of the input is in one of three cases. The triple is a declared loss. The reverse conversion gives the triple, up to the names of step 2 of section 1. The triple makes an element a member or a root of the document or of the Sbom, and the reverse conversion has that element. The theorem is about the triples and not about the text of the report. |
+| `losses_sound` | Every declared loss is a triple of the input that the reverse conversion does not give. |
+
 These points have no proof.
 
 - Triples that a rule calls exact give the value back, except for the order and the repetition of items. The restoration of stage 5 will need this proof. Until then, K4 tests it.
@@ -64,9 +85,12 @@ These points have no proof.
 - The typed reader accepts a document only when the premise of `components_cover` holds.
 - Two different nodes never get one IRI or one blank node. The conversion names a node by a 64-bit hash (FNV-1a) of its content, so two contents with one hash would merge.
 
+- The names of step 2 say which elements of the input and of the reverse conversion are the same one. `losses_complete` holds for these names and does not say that they are the right ones. K6 tests the names. Two blank nodes are compared to a depth of eight.
+- The loss `spdx3-to-cdx/node-iri` is complete. K7 tests this.
+
 ## 4. Checks
 
-`scripts/test_convert_cdx.py` runs K2 to K5, and `scripts/check_to_spdx2.sh` runs the script.
+`scripts/test_convert_cdx.py` runs K2 to K5, and `scripts/test_convert_to_cdx.py` runs K6 and K7. `scripts/check_to_spdx2.sh` runs both.
 
 | ID | What it checks | Pass condition |
 | --- | --- | --- |
@@ -75,6 +99,8 @@ These points have no proof.
 | K3 | The rules that fill in a value, name an element, or choose between forms | Each test compares the output with values written by hand. |
 | K4 | No value is lost | A program in Python rebuilds the CycloneDX document from the output alone. For 300 random documents, the result equals the input, except for the order of a list that the mapping does not keep, and for equal items in such a list. Two equal components stay two. |
 | K5 | Input that is refused | The exit code is 2, and nothing is written. |
+| K6 | CycloneDX to SPDX 3 to CycloneDX | 300 random documents, without the parts of the later stages, come back with no loss. |
+| K7 | The rules and the losses of the conversion to CycloneDX | Each test compares the output and the losses with values written by hand. |
 
 On 2026-12-26, two checks also ran outside the repository. The 66 official samples of `docs/p1/stage1.md` section 7 all came back by K4. `xtask validate-spdx3` found 0 violations in the outputs of these samples and of 300 random documents.
 
@@ -106,3 +132,20 @@ On 2026-12-26, two checks also ran outside the repository. The 66 official sampl
 - An `analysis` without a known `state` counts as no `analysis`.
 - A version with no `status` counts as `affected`, which is the default of the CycloneDX 1.6 schema. An empty `versions` has no effect. When some of the versions are affected, the relationship names the whole component, and only the JSON of the vulnerability says which versions.
 - A vulnerability is an `element` of the `software_Sbom`. It is a `rootElement` only when the BOM has no component and no service.
+
+These choices are about the conversion to CycloneDX.
+
+- CycloneDX requires a `name`. A component with no name gets its IRI as the name.
+- The version of a tool starts with a digit, or with `v` and a digit.
+- A supplier or a manufacturer that is not an `Organization`, and every one after the first, is a loss.
+- When `software_homePage` or `software_downloadLocation` is not among the `externalRef` values, the conversion writes it as a `website` or `distribution` reference. It writes that reference first.
+- An extension value that is not JSON, or that would make the component or the document unreadable, has no effect. It is a loss.
+- An empty list in the extension does not remove a value of the graph.
+- An IRI of the form `<namespace>bomsmith-<16 hexadecimal digits>` is a name that bomsmith made. When it changes to another name of that form, there is no loss.
+- `rfc-9116` with a URL that does not end in `/security.txt` becomes `securityPolicy`, and the mapping writes that as `other`. The conversion from CycloneDX therefore keeps the original references as JSON.
+- The report writes a blank node with one holder as its properties, inside its holder, down to 64 levels. A blank node with several holders is written as its label, and its lost properties are rows of their own. Written inside each holder, its content could grow with a power of the depth. The creation information that an element shares with the document has a short text in its place.
+- Without a UUID in `serialNumber`, the conversion from CycloneDX makes the namespace from the name of the file. A changed file name is no loss.
+- A value that breaks a pattern of the CycloneDX schema, such as a hash that is too short, is written as it is.
+- The comparison is one of text. An extension value with other white space than bomsmith writes is a declared loss, although the output holds the value.
+- The mark `bomsmith:cdx-roots` says that CycloneDX has no `metadata.component`. It wins over `rootElement`. When a tool changed `rootElement` and left the mark, the output names no root, and the report does not say so.
+- Two components with equal content and no `bom-ref` give two equal members of `components`, which the CycloneDX schema refuses. Stage 4b nests the components, so this then needs two equal siblings.

@@ -176,7 +176,7 @@ theorem components_cover (fields : O) (inputName : String)
   obtain ⟨r, hr, hq⟩ := hraw
   rw [← nameAll_raw (namespaceOf fields inputName) ∅ (rawComponents fields), List.mem_map] at hr
   obtain ⟨⟨r', name, named⟩, hn, rfl⟩ := hr
-  simp only [Ctx.of, List.mem_map]
+  simp only [Ctx.of, Ctx.within, List.mem_map]
   exact ⟨_, ⟨_, hn, rfl⟩, hq⟩
 
 theorem heldElsewhere_cases (c : Ctx) (i : Item) (h : heldElsewhere c i = true) :
@@ -207,7 +207,7 @@ theorem services_cover (fields : O) (inputName : String)
   rw [← nameAll_raw (namespaceOf fields inputName)
     (nameAll (namespaceOf fields inputName) ∅ (rawComponents fields)).2 (rawServices fields), List.mem_map] at hraw
   obtain ⟨⟨r', name, named⟩, hn, rfl⟩ := hraw
-  simp only [Ctx.of, List.mem_map]
+  simp only [Ctx.of, Ctx.within, List.mem_map]
   exact ⟨_, ⟨_, hn, rfl⟩, hd.trans (readTree_obj hu).1⟩
 
 theorem written_mem {c : Ctx} {key : String} {v : V} (h : (key, v) ∈ c.fields)
@@ -291,7 +291,7 @@ theorem vulnerabilities_cover (fields : O) (inputName : String) :
     (nameAll (namespaceOf fields inputName) ∅ (rawComponents fields)).2 (rawServices fields)).2
     (rawVulnerabilities fields), List.mem_map] at hraw
   obtain ⟨⟨r', name, named⟩, hn, hr⟩ := hraw
-  simp only [Ctx.of, List.mem_map]
+  simp only [Ctx.of, Ctx.within, List.mem_map]
   exact ⟨_, ⟨_, hn, rfl⟩, congrArg RawComponent.fields hr⟩
 
 theorem vulnerability_mem {c : Ctx} {v : V} (h : ("vulnerabilities", v) ∈ c.fields) {x : VulnerabilityElement}

@@ -76,3 +76,8 @@ import Bomsmith.CdxToSpdx3.Time
 import Bomsmith.CdxToSpdx3.Input
 import Bomsmith.CdxToSpdx3.Rules
 import Bomsmith.Proofs.CdxToSpdx3
+import Bomsmith.Spdx3ToCdx.Read
+import Bomsmith.Spdx3ToCdx.Rules
+import Bomsmith.Spdx3ToCdx.Convert
+import Bomsmith.Spdx3ToCdx.Report
+import Bomsmith.Proofs.Spdx3ToCdx
