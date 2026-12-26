@@ -6,8 +6,8 @@
    "from": "input.spdx3.json",
    "output": "results.json",
    "losses": null,
-   "exit": 1,
-   "message": "spdx-3.0.1\tviolations=2\twarnings=0\ncore\tviolations=1\twarnings=0"
+   "exit": 0,
+   "message": "spdx-3.0.1\tviolations=0\twarnings=0\ncore\tviolations=0\twarnings=1"
   }
  ]
 }

@@ -111,7 +111,7 @@ def core18 : Rule :=
   { targets := [.subjectsOf "https://spdx.org/rdf/3.0.1/terms/Software/packageUrl"]
     shape := (.mk ⟨"urn:bomsmith:pack:core:PackageUrlSyntax", .violation, none⟩ []
     [.property (.mk ⟨"urn:bomsmith:pack:core:PackageUrlSyntax", .violation, none⟩ ["https://spdx.org/rdf/3.0.1/terms/Software/packageUrl"]
-    [.value (.ask "urn:bomsmith:sh:PurlConstraintComponent" [("purl", (.literal "true" "http://www.w3.org/2001/XMLSchema#boolean" none))] (.project [] (.filter (.or (.not (.var "purl")) (.and (.call1 .isLiteral (.var "value")) (.call1 (.host "purl.valid") (.call1 .str (.var "value"))))) (.bgp []))))])]) }
+    [.value (.ask "urn:bomsmith:sh:PurlConstraintComponent" (some "'{$value}' is not a valid Package URL") [("purl", (.literal "true" "http://www.w3.org/2001/XMLSchema#boolean" none))] (.project [] (.filter (.or (.not (.var "purl")) (.and (.call1 .isLiteral (.var "value")) (.call1 (.host "purl.valid") (.call1 .str (.var "value"))))) (.bgp []))))])]) }
 
 def core19 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/PositiveIntegerRange"]

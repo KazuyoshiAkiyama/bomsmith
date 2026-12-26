@@ -288,13 +288,103 @@ theorem bgp_iff (g : Graph) (ts : List TriplePattern) : ∀ (b : Bindings) (μ :
           · exact .inr (List.mem_flatMap.2 ⟨u, hu, hv⟩), fun u hu => all u (List.mem_cons_of_mem _ hu)⟩
       exact ⟨c, ⟨d, ⟨x, mem_candidates.2 (by simp [hd]) hx, hd⟩, hc⟩, e⟩
 
+theorem MatchesTriple_congr {m μ : Mapping} {t : TriplePattern} {x : Triple} (h : ∀ v ∈ t.vars, m v = μ v)
+    (e : t.MatchesTriple m x) : t.MatchesTriple μ x := by
+  have slot {s : Slot} (hs : ∀ v ∈ s.vars, m v = μ v) : s.inst μ = s.inst m := by
+    cases s <;> simp_all [Slot.vars, Slot.inst]
+  simp only [TriplePattern.vars, List.mem_append] at h
+  refine ⟨slot (fun v hv => h v (.inl (.inl hv))) ▸ e.1, ?_, slot (fun v hv => h v (.inr hv)) ▸ e.2.2⟩
+  have hv := fun v hv => h v (.inl (.inr hv))
+  have k := e.2.1
+  cases hw : t.verb with
+  | anyOf iris => rw [hw] at k; exact k
+  | var w => rw [hw] at k hv; exact (hv w (by simp [Verb.vars])).symm.trans k
+
+theorem join_bgp_iff (g : Graph) (env : Env) (ts : List TriplePattern) (m b : Bindings) (μ : Mapping) :
+    (∃ c ∈ (if m.agree b then (index g).bgp ts (m ++ b) else []), c.mapping = μ) ↔
+      ∃ n, (Pattern.bgp ts).Solution g env b.mapping n ∧ Mapping.Compatible m.mapping n ∧ μ = Mapping.merge m.mapping n := by
+  constructor
+  · rintro ⟨c, hc, rfl⟩
+    split at hc
+    · rename_i ha
+      have ha := (agree_iff m b).1 ha
+      obtain ⟨le, dom, all⟩ := (bgp_iff g ts (m ++ b) c.mapping).1 ⟨c, hc, rfl⟩
+      rw [mapping_append] at le dom
+      have lm : Mapping.Le m.mapping c.mapping := fun v t h => le v t (by simp [Mapping.merge, h])
+      have lb : Mapping.Le b.mapping c.mapping := fun v t h => le v t (by
+        cases e : m.mapping v with
+        | none => simp [Mapping.merge, e, h]
+        | some s => simp [Mapping.merge, e, ha v s t e h])
+      let n : Mapping := fun v => if b.mapping v ≠ none ∨ v ∈ ts.flatMap (·.vars) then c.mapping v else none
+      have ln : Mapping.Le n c.mapping := fun v t h => by
+        simp only [n] at h; split at h
+        · exact h
+        · cases h
+      refine ⟨n, ⟨fun v t h => ?_, fun v hv => ?_, fun t ht => ?_⟩, fun v s t hs ht => ?_, ?_⟩
+      · simp only [n, h, ne_eq, reduceCtorEq, not_false_eq_true, true_or, ↓reduceIte]; exact lb v t h
+      · simp only [n] at hv; split at hv
+        · assumption
+        · exact absurd rfl hv
+      · obtain ⟨x, hx, k⟩ := all t ht
+        refine ⟨x, hx, MatchesTriple_congr (fun v hv => ?_) k⟩
+        simp only [n]; rw [ite_eq_left (.inr (List.mem_flatMap.2 ⟨t, ht, hv⟩))]
+      · exact Option.some.inj ((lm v s hs).symm.trans (ln v t ht))
+      · funext v
+        cases e : m.mapping v with
+        | some s => simp [Mapping.merge, e, lm v s e]
+        | none =>
+          simp only [Mapping.merge, e, Option.none_or, n]
+          split
+          · rfl
+          · rename_i h
+            cases hc' : c.mapping v with
+            | none => rfl
+            | some t =>
+              have := dom v (by simp [hc'])
+              simp only [Mapping.merge, e, Option.none_or] at this
+              exact absurd this h
+    · cases hc
+  · rintro ⟨n, ⟨le, dom, all⟩, k, rfl⟩
+    have ha : m.agree b = true := (agree_iff m b).2 fun v s t hs ht => k v s t hs (le v t ht)
+    have ln : Mapping.Le n (Mapping.merge m.mapping n) := fun v t h => by
+      cases e : m.mapping v with
+      | none => simp [Mapping.merge, e, h]
+      | some s => simp [Mapping.merge, e, k v s t e h]
+    rw [ite_eq_left ha]
+    refine (bgp_iff g ts (m ++ b) _).2 ⟨?_, fun v hv => ?_, fun t ht => ?_⟩
+    · rw [mapping_append]
+      intro v t h
+      cases e : m.mapping v with
+      | some s => simpa [Mapping.merge, e] using h
+      | none => simp only [Mapping.merge, e, Option.none_or] at h ⊢; exact le v t h
+    · rw [mapping_append]
+      cases e : m.mapping v with
+      | some s => exact .inl (by simp [Mapping.merge, e])
+      | none =>
+        simp only [Mapping.merge, e, Option.none_or] at hv ⊢
+        exact dom v hv
+    · obtain ⟨x, hx, h⟩ := all t ht
+      exact ⟨x, hx, TriplePattern.matches_mono ln h⟩
+
 theorem eval_iff (g : Graph) (env : Env) (p : Pattern) : ∀ (b : Bindings) (μ : Mapping),
     (∃ c ∈ p.eval (index g) env b, c.mapping = μ) ↔ p.Solution g env b.mapping μ := by
   induction p with
   | bgp ts => exact fun b μ => bgp_iff g ts b μ
   | join p q ihp ihq =>
     intro b μ
-    simp only [Pattern.eval, Pattern.Solution, List.mem_flatMap, List.mem_map, List.mem_filter, agree_iff]
+    by_cases hq : ∃ ts, q = .bgp ts
+    · obtain ⟨ts, rfl⟩ := hq
+      simp only [Pattern.eval, List.mem_flatMap]
+      constructor
+      · rintro ⟨c, ⟨m, hm, hc⟩, e⟩
+        obtain ⟨n, hn, k, e⟩ := (join_bgp_iff g env ts m b μ).1 ⟨c, hc, e⟩
+        exact ⟨m.mapping, n, (ihp b _).1 ⟨m, hm, rfl⟩, hn, k, e⟩
+      · rintro ⟨m', n, hm', hn, k, e⟩
+        obtain ⟨m, hm, rfl⟩ := (ihp b _).2 hm'
+        obtain ⟨c, hc, e⟩ := (join_bgp_iff g env ts m b μ).2 ⟨n, hn, k, e⟩
+        exact ⟨c, ⟨m, hm, hc⟩, e⟩
+    rw [Pattern.eval.eq_3 (index g) env b p q fun ts h => hq ⟨ts, h⟩]
+    simp only [Pattern.Solution, List.mem_flatMap, List.mem_map, List.mem_filter, agree_iff]
     constructor
     · rintro ⟨_, ⟨m, hm, n, ⟨hn, k⟩, rfl⟩, rfl⟩
       exact ⟨m.mapping, n.mapping, (ihp b _).1 ⟨m, hm, rfl⟩, (ihq b _).1 ⟨n, hn, rfl⟩, k, mapping_append m n⟩

@@ -42,17 +42,20 @@
       "spdxId": "https://example.org/judgment#SPDXRef-app",
       "creationInfo": "_:creationinfo",
       "name": "app",
-      "suppliedBy": "https://example.org/nobody"
-    },
-    {
-      "type": "Relationship",
-      "spdxId": "https://example.org/judgment#SPDXRef-r1",
-      "creationInfo": "_:creationinfo",
-      "from": "https://example.org/judgment#SPDXRef-app",
-      "relationshipType": "dependsOn",
-      "to": [
-        "https://example.org/nobody",
-        "https://example.org/nobody"
+      "software_primaryPurpose": "application",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "0",
+          "comment": "one"
+        },
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "0",
+          "comment": "two"
+        }
       ]
     }
   ]

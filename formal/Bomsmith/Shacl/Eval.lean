@@ -9,10 +9,13 @@ structure Ready where
   world : World
   index : Index
   document : Index
+  /-- The type triples alone: an element can be the subject of thousands of derived edges. -/
+  types : Std.HashMap Term (List Triple)
   subClasses : Std.HashSet (String × String)
 
 def World.ready (w : World) : Ready :=
-  { world := w, index := Sparql.index w.data, document := Sparql.index w.document, subClasses := .ofList w.subClasses }
+  { world := w, index := Sparql.index w.data, document := Sparql.index w.document
+    types := groupBy (·.subject) (w.data.filter (·.predicate = rdfType)), subClasses := .ofList w.subClasses }
 
 def objects (ix : Index) (s : Term) (p : String) : List Term :=
   (ix.bySubject.getD s []).filterMap fun t => if t.predicate = p then some t.object else none
@@ -25,7 +28,7 @@ def valueNodes (r : Ready) (path : List String) (focus : Term) : List Term :=
   eraseDupsFast ∅ (reach r.index path [focus])
 
 def Ready.instance? (r : Ready) (v : Term) (c : String) : Bool :=
-  (objects r.index v rdfType).any fun
+  (r.types.getD v []).any fun x => match x.object with
     | .iri t => t == c || r.subClasses.contains (t, c)
     | _ => false
 
@@ -37,7 +40,7 @@ def ValueTest.holds (r : Ready) (focus v : Term) : ValueTest → Bool
   | .pattern p => matchesText r.world.env p v
   | .minInclusive b => atMost b v
   | .maxInclusive b => atMost v b
-  | .ask _ ps q => !(q.eval r.index r.world.env (bindings ps [("this", focus), ("value", v)])).isEmpty
+  | .ask _ _ ps q => !(q.eval r.index r.world.env (bindings ps [("this", focus), ("value", v)])).isEmpty
 
 def Quantity.fails (values : List Term) : Quantity → Bool
   | .minCount n => values.length < n
@@ -53,7 +56,7 @@ def checkEach (w : Ready) (info : Info) (path : List String) (values : List Term
   | c :: cs, focus => c.check w info path values focus ++ checkEach w info path values cs focus
 
 def Constraint.check (w : Ready) (info : Info) (path : List String) (values : List Term) : Constraint → Term → List Result
-  | .value t, focus => (values.filter (!t.holds w focus ·)).map fun v => info.result t.component focus path (some v)
+  | .value t, focus => (values.filter (!t.holds w focus ·)).map fun v => t.result info focus path v
   | .quantity q, focus => if q.fails values then [info.result q.component focus path none] else []
   | .lessThanOrEquals p, focus =>
     (values.filter fun v => (objects w.index focus p).any fun o => !atMost v o).map fun v =>

@@ -70,7 +70,6 @@ def nodeRef (ctx : Context) (s : String) : Term :=
     | none => .iri s
 
 mutual
-/-- Each string of the input. Any one that starts with `_:` can be a blank node label. -/
 def strings : Value → List String
   | .str s => [s]
   | .arr xs => stringsOfItems xs
@@ -86,6 +85,7 @@ def stringsOfFields : List (String × Value) → List String
   | (k, v) :: kvs => k :: (strings v ++ stringsOfFields kvs)
 end
 
+/-- A text that starts with `_:` can be a blank node label. -/
 def inputLabels (doc : Value) : Std.HashSet String :=
   .ofList ((strings doc).filterMap fun s => if s.startsWith "_:" then some (s.drop 2).toString else none)
 
@@ -94,9 +94,6 @@ when `fuel` is more than the size of `taken`. -/
 def freeLabel (taken : Std.HashSet String) : Nat → Nat → Nat
   | 0, k => k
   | fuel + 1, k => if taken.contains s!"g{k}" then freeLabel taken fuel (k + 1) else k
-
-/-- `Lean.Json.parse` refuses a positive exponent above the same limit. -/
-def maxDecimalPlaces : Nat := 100000
 
 /-- The exact value in the lexical form of `xsd:decimal`, which has no exponent
 (https://www.w3.org/TR/xmlschema11-2/ section 3.3.3.1). `Lean.JsonNumber.toString` writes an
@@ -128,7 +125,6 @@ def isType (k : String) : Bool := k == "type" || k == "@type"
 
 def termOf (ctx : Context) (k : String) : TermDef := (ctx.get? k).getD { iri := k, coercion := .none }
 
-/-- The term of a value that is not a node object. -/
 def scalar (ctx : Context) : Coercion → Value → Option Term
   | .vocab base, .str s =>
     match ctx.get? s, base with
@@ -150,8 +146,6 @@ section Read
 
 variable (ctx : Context) (taken : Std.HashSet String)
 
-/-- A node object with no `@id` gets `g0`, `g1`, and so on, without the labels of the input, so
-that the reader never merges two nodes (`docs/p1/e4-contract.md` section 16). -/
 def subject (kvs : List (String × Value)) (st : State) : Term × State :=
   match idOf kvs with
   | some s => (nodeRef ctx s, st)

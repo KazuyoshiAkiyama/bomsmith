@@ -2,46 +2,25 @@
   "packs": [
     {
       "id": "spdx-3.0.1",
-      "violations": 2,
+      "violations": 0,
       "warnings": 0,
-      "results": [
-        {
-          "shape": "https://spdx.org/rdf/3.0.1/terms/Core/Artifact",
-          "severity": "violation",
-          "component": "class",
-          "focus": "https://example.org/judgment#SPDXRef-app",
-          "path": [
-            "https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy"
-          ],
-          "value": "https://example.org/nobody",
-          "message": ""
-        },
-        {
-          "shape": "https://spdx.org/rdf/3.0.1/terms/Core/Relationship",
-          "severity": "violation",
-          "component": "class",
-          "focus": "https://example.org/judgment#SPDXRef-r1",
-          "path": [
-            "https://spdx.org/rdf/3.0.1/terms/Core/to"
-          ],
-          "value": "https://example.org/nobody",
-          "message": ""
-        }
-      ]
+      "results": []
     },
     {
       "id": "core",
-      "violations": 1,
-      "warnings": 0,
+      "violations": 0,
+      "warnings": 1,
       "results": [
         {
-          "shape": "urn:bomsmith:pack:core:ReferencedElementDefined",
-          "severity": "violation",
-          "component": "or",
-          "focus": "https://example.org/nobody",
-          "path": [],
-          "value": "https://example.org/nobody",
-          "message": "the referenced element is not defined in the inputs and not declared in an ExternalMap"
+          "shape": "urn:bomsmith:pack:core:HashValueLength",
+          "severity": "warning",
+          "component": "sparql",
+          "focus": "https://example.org/judgment#SPDXRef-app",
+          "path": [
+            "https://spdx.org/rdf/3.0.1/terms/Core/verifiedUsing"
+          ],
+          "value": "0",
+          "message": "the sha256 value '0' is not 64 hexadecimal digits"
         }
       ]
     }

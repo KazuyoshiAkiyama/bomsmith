@@ -50,6 +50,9 @@ def Bindings.agree (a b : Bindings) : Bool := a.all fun (v, _) =>
 
 def Pattern.eval (ix : Index) (env : Env) : Pattern → Bindings → List Bindings
   | .bgp ts, bound => ix.bgp ts bound
+  -- The bindings of `a` select the triples of `b`, so the time does not grow with the graph.
+  | .join a (.bgp ts), bound =>
+    (a.eval ix env bound).flatMap fun m => if m.agree bound then ix.bgp ts (m ++ bound) else []
   | .join a b, bound =>
     let right := b.eval ix env bound
     (a.eval ix env bound).flatMap fun m => (right.filter (m.agree ·)).map (m ++ ·)

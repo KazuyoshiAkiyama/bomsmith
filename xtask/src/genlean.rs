@@ -100,6 +100,18 @@ impl Graph {
         self.objects(s, p).first()
     }
 
+    pub(crate) fn subjects(&self) -> impl Iterator<Item = &Node> {
+        self.edges.keys()
+    }
+
+    pub(crate) fn is_object(&self, n: &Node) -> bool {
+        self.edges
+            .values()
+            .flat_map(BTreeMap::values)
+            .flatten()
+            .any(|o| o == n)
+    }
+
     pub(crate) fn predicates(&self, s: &Node) -> impl Iterator<Item = &String> {
         self.edges.get(s).into_iter().flat_map(|m| m.keys())
     }

@@ -1,0 +1,28 @@
+{
+  "packs": [
+    {
+      "id": "spdx-3.0.1",
+      "violations": 1,
+      "warnings": 0,
+      "results": [
+        {
+          "shape": "https://spdx.org/rdf/3.0.1/terms/Core/Artifact",
+          "severity": "violation",
+          "component": "class",
+          "focus": "https://example.org/judgment#SPDXRef-lib",
+          "path": [
+            "https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy"
+          ],
+          "value": "https://example.org/judgment#SPDXRef-app",
+          "message": ""
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "violations": 0,
+      "warnings": 0,
+      "results": []
+    }
+  ]
+}

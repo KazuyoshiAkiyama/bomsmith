@@ -77,6 +77,17 @@ example (input back : List Written) (explain) (w : Written) :
 
 #assert_standard_axioms Bomsmith.Spdx3.JsonLd.readValue_correct
 
+open Bomsmith.LossList in
+/-- The kind of a value that no rule declares, when the reverse conversion writes the texts `returned`. -/
+def kindOf (value : Lean.Json) (returned : List String) : String :=
+  ((Reasons.of []).explain spdx3Format (.ofList returned) ⟨"e", ["f"], false⟩ (some value) none).1
+
+#guard kindOf (.str "a") [] == "not-returned"
+#guard kindOf (.str "a") ["a"] == "other-form"
+#guard kindOf (.arr #[.str "a", .str "b"]) ["a"] == "other-form"
+#guard kindOf (.str "") [""] == "not-returned"
+#guard kindOf (.bool true) [] == "other-form"
+
 #guard ({} : Bomsmith.Json.Limits).elements == 8388608
 #guard (Bomsmith.Json.parseSbom "{\"@graph\": [1, 2]}" { elements := 2 }).isOk
 #guard !(Bomsmith.Json.parseSbom "{\"@graph\": [1, 2, 3]}" { elements := 2 }).isOk

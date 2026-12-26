@@ -49,11 +49,18 @@ def lexicalForms : List (String × String) := [
   ("boolean", "^(true|false|1|0)$"),
   ("dateTimeStamp", "^-?([1-9][0-9]{3,}|0[0-9]{3})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T(([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?|24:00:00(\\.0+)?)(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))$")]
 
+def isCalendarDay (time : String) : Bool :=
+  match ((time.splitOn "T").headD "").splitOn "-" |>.reverse.map String.toNat? with
+  | some day :: some month :: some year :: _ =>
+    let leap := year % 4 = 0 ∧ (year % 100 ≠ 0 ∨ year % 400 = 0)
+    day ≤ if month = 2 then (if leap then 29 else 28) else if month ∈ [4, 6, 9, 11] then 30 else 31
+  | _ => false
+
 def hasDatatype (env : Env) (d : String) : Term → Bool
   | .literal s d' _ => d' == d &&
-    match lexicalForms.find? (xsd ·.1 == d) with
+    (match lexicalForms.find? (xsd ·.1 == d) with
     | some (_, form) => env.matchesPattern form s == some true
-    | none => true
+    | none => true) && (d != xsd "dateTimeStamp" || isCalendarDay s)
   | _ => false
 
 def matchesText (env : Env) (pattern : String) : Term → Bool
@@ -75,7 +82,7 @@ def ValueTest.component : ValueTest → String
   | .pattern _ => "pattern"
   | .minInclusive _ => "minInclusive"
   | .maxInclusive _ => "maxInclusive"
-  | .ask c _ _ => c
+  | .ask c _ _ _ => c
 
 def lookup (l : List (String × Term)) : Mapping := fun v => l.lookup v
 
@@ -87,7 +94,7 @@ def ValueTest.Holds (w : World) (focus v : Term) : ValueTest → Prop
   | .pattern p => matchesText w.env p v = true
   | .minInclusive b => atMost b v = true
   | .maxInclusive b => atMost v b = true
-  | .ask _ ps q => ∃ μ, q.Solution w.data w.env (lookup (bindings ps [("this", focus), ("value", v)])) μ
+  | .ask _ _ ps q => ∃ μ, q.Solution w.data w.env (lookup (bindings ps [("this", focus), ("value", v)])) μ
 
 def ListsValueNodesOnce (w : World) (path : List String) (focus : Term) (l : List Term) : Prop :=
   l.Nodup ∧ ∀ v, v ∈ l ↔ Reaches w.data path focus v
@@ -111,6 +118,12 @@ def fill (template : String) (μ : Mapping) : String :=
       ((μ (String.ofList (name.toList.drop 1))).map Term.text).getD "" ++ "}".intercalate after
     | _ => "{" ++ part)
 
+def ValueTest.result (t : ValueTest) (i : Info) (focus : Term) (path : List String) (v : Term) : Result :=
+  { i.result t.component focus path (some v) with
+    message := match t with
+      | .ask _ message ps _ => fill ((i.message.or message).getD "") (lookup (bindings ps [("this", focus), ("value", v)]))
+      | _ => i.message.getD "" }
+
 def Select.result (s : Select) (i : Info) (focus : Term) (path : List String) (μ : Mapping) : Result :=
   { i.result s.component focus path ((μ "value").or (if path.isEmpty then some focus else none)) with
     path := match μ "path" with
@@ -128,7 +141,7 @@ def reportsAny (w : World) (info : Info) (path : List String) : List Constraint 
 
 def Constraint.Reports (w : World) (info : Info) (path : List String) : Constraint → Term → Result → Prop
   | .value t, focus, r => ∃ v, Reaches w.data path focus v ∧ ¬ t.Holds w focus v ∧
-      r = info.result t.component focus path (some v)
+      r = t.result info focus path v
   | .quantity q, focus, r => q.Fails w path focus ∧ r = info.result q.component focus path none
   | .lessThanOrEquals p, focus, r => ∃ v, Reaches w.data path focus v ∧ (∃ o, ⟨focus, p, o⟩ ∈ w.data ∧ atMost v o = false) ∧
       r = info.result "lessThanOrEquals" focus path (some v)

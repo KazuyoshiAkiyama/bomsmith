@@ -6,7 +6,18 @@
 
 The document has one `@graph`, and its context is `spec-sources/spdx-context.jsonld`. `spdxId` or `@id` names a node object, and `type` or `@type` gives its classes. The value of a property is one member or a list of members. A member is a node object, a text, a number, or a boolean. The context says whether a text is an IRI, a name of a vocabulary, or a literal with a datatype.
 
-The reader does not cover compact IRIs, `@language`, and a context inside the document. `unread` finds what the reader passes over, and the loss list names it.
+The reader differs from JSON-LD 1.1 in the following cases (J47 of B43 in `docs/open-questions.md`).
+
+| Input | The reader | JSON-LD 1.1 |
+| --- | --- | --- |
+| A key that is not in the context and is no IRI | A triple with the key as its predicate | No triple |
+| A name of the vocabulary under `spdxId`, such as `Agent` | The IRI of that name | An IRI relative to the base |
+| Any other relative IRI under `spdxId` | The text as it is | An IRI relative to the base |
+| `null`, or a list in a list, as the value of a property | Refuses the document | Drops the `null`, or flattens the list |
+| A value of `type` that is no text | Nothing, so `oracle check` does not find the class of the element | Drops a `null`, and refuses other values |
+| `@value`, `@set`, and the other keywords inside a node object, a context inside the document, and a compact IRI | Ordinary properties and texts | Their own meaning |
+
+`docs/conversion-rules.md` says which loss names them.
 
 ## The definition
 
@@ -22,4 +33,8 @@ A place is the path to a node object from `@graph` down. Each step has the index
 
 ## What has no proof
 
-Only tests cover three parts. The parser of Lean reads the JSON text, and `ofLeanWith` converts its result. `loadContext` reads the context. The reader also refuses a document with a value that has no term, such as `null`, and `scripts/test_spdx3_reader.py` tests the refusal.
+The theorem uses the functions `idOf`, `isId`, `isType`, `nodeRef`, `termOf`, and `scalar` of the reader as definitions. They say how one key or one value becomes a term, so a mistake in them is not visible to the proof. Only tests and the comparison with rdflib cover them.
+
+The theorem says nothing about which documents the reader accepts. The reader refuses a document with no `@graph`, a `@graph` that is not a list of objects, and a value that has no term, such as `null`. `scripts/test_spdx3_reader.py` tests the last case.
+
+Only tests cover the parser of Lean, `ofLeanWith`, which converts its result, and `loadContext`, which reads the context.

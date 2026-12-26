@@ -1,0 +1,28 @@
+{
+  "packs": [
+    {
+      "id": "spdx-3.0.1",
+      "violations": 1,
+      "warnings": 0,
+      "results": [
+        {
+          "shape": "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/AnyLicenseInfo",
+          "severity": "violation",
+          "component": "not",
+          "focus": "https://example.org/judgment#SPDXRef-l1",
+          "path": [
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+          ],
+          "value": "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/AnyLicenseInfo",
+          "message": "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/AnyLicenseInfo is an abstract class and should not be instantiated directly. Instantiate a subclass instead."
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "violations": 0,
+      "warnings": 0,
+      "results": []
+    }
+  ]
+}

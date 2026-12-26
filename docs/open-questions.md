@@ -579,7 +579,7 @@ The next table lists the work that the complete model still needs on the day of 
 | 1. Element-level correspondence | Nothing in E4. Its two open theorems are withdrawn. | J35 of B43 |
 | 1. Element-level correspondence | E8, the differential test against 0.1, whose binary is not on the development machine | `docs/worklog.md`, "What to do next" |
 | 2. Semantics of SHACL | Nothing. `report_iff` is the proof. | `docs/p1/shacl-contract.md` |
-| 3. Verified JSON-LD reader | Nothing. `readValue_correct` is the proof. | `docs/p1/jsonld-contract.md` |
+| 3. Verified JSON-LD reader | Nothing. `readValue_correct` proves which triples come from which node object. The contract lists the definitions that it relies on. | `docs/p1/jsonld-contract.md` |
 | 4. Speed of `decode` | Nothing. The measurements call for no change. | J43 of B43 |
 | Loss list and restoration | Nothing. `docs/loss-list.md` is the specification, and `apply_entries` is the proof. | J2 to J7 and J23 to J35 of B43 |
 
@@ -883,7 +883,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J42. The comparison of two times
 
 - Problem. XML Schema allows a time with any offset. A comparison of all forms needs a calendar.
-- Adopted. The comparison is defined for two times in the form of SPDX 3, such as `2026-01-01T00:00:00Z`. Any other pair is not comparable, and `sh:lessThanOrEquals` reports it.
+- Adopted. The comparison is defined for two times in the form of SPDX 3, such as `2026-01-01T00:00:00Z`, with an hour below 24. Any other pair is not comparable, and `sh:lessThanOrEquals` reports it.
 - Reason. SPDX 3.0.1 allows only this form, and the rule pack `spdx-3.0.1` reports every other form.
 - Other options. Compare every form of XML Schema. A document with an offset in a time gets one result for that time, not two.
 
@@ -893,3 +893,31 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. `decode` stays as it is. On an AGL image with 83 MB and 935,783 triples it takes 0.53 s, and on two SBOMs of 2 MB it takes 3 ms and 6 ms. Each number is one run on 2026-12-26.
 - Reason. Reading the AGL image and converting it to SPDX 2.3 takes 34 s, so `decode` is less than 2% of it. The rules of the conversion take 27 s.
 - Other options. Make `decode` faster. The conversion could save at most 0.53 s. Make the rules of the conversion faster now. It saves the most time, and the Rust implementation replaces this code.
+
+### J44. A class of the model that is no `sh:NodeShape`
+
+- Problem. In the SPDX 3.0.1 model, 15 classes have SHACL constraints and no type `sh:NodeShape`. By the text of SHACL section 2.1.3.3, these constraints select no element. Three of them say that a class is abstract, for example `AnyLicenseInfo`.
+- Adopted. The constraints of each class of the model apply to the instances of the class.
+- Reason. The model marks other abstract classes in the same way with the type, so the missing type looks like a mistake of the model. The prose of SPDX 3.0.1 says that the three classes are abstract.
+- Other options. Follow the text of SHACL. The result then equals that of pyshacl.
+
+### J45. A relationship with many values in both `from` and `to`
+
+- Problem. The derived edges of B16 are all pairs of `from` and `to`. The reader accepts a list in `from`, which SPDX 3 does not allow, and 16,000 values on each side used all the memory.
+- Adopted. `oracle check` refuses a document whose relationships have more than 8,388,608 pairs, with exit code 2. This is the limit for the number of elements (B36).
+- Reason. A valid relationship has one `from`, so a valid document stays far below the limit.
+- Other options. Make no edges for a relationship with several values in `from`. The other rules still run on such a document. Refuse each list in `from`. The message names the mistake directly.
+
+### J46. An `ExternalMap` for an element that the document describes
+
+- Problem. B18 drops a result of `sh:class` when an `ExternalMap` declares the value. The document can also describe that value, and with a wrong class.
+- Adopted. The result is dropped only when the document gives the value no type.
+- Reason. B18 is about elements whose type the input does not have.
+- Other options. Drop the result for each declared value. The rule follows the text of B18 word for word.
+
+### J47. Where the reader differs from JSON-LD 1.1
+
+- Problem. The reader covers the form that SPDX 3.0.1 describes. For other JSON-LD, such as a `null` value or a key that is not in the context, it gives another result than a JSON-LD processor.
+- Adopted. The reader stays as it is, and `docs/p1/jsonld-contract.md` lists the differences.
+- Reason. The serialization that SPDX 3.0.1 describes does not use these forms. A key that is not in the context becomes a loss, and JSON-LD would drop it in silence.
+- Other options. Drop a `null` as JSON-LD does. A file from a careless tool is then read. Implement all of JSON-LD 1.1. Every JSON-LD document is read.

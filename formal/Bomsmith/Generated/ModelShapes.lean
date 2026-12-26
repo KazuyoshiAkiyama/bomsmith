@@ -526,6 +526,11 @@ def model3 : Rule :=
      .value (.nodeKind .blankNodeOrIri)])]) }
 
 def model4 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/Agent"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/Agent", .violation, none⟩ []
+    [.value (.nodeKind .iri)]) }
+
+def model5 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/Annotation"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/Annotation", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -550,7 +555,7 @@ def model4 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .iri)])]) }
 
-def model5 : Rule :=
+def model6 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/Artifact"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/Artifact", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -587,7 +592,12 @@ def model5 : Rule :=
      .value (.nodeKind .literal),
      .value (.pattern "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$")])]) }
 
-def model6 : Rule :=
+def model7 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/Bom"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/Bom", .violation, none⟩ []
+    [.value (.nodeKind .iri)]) }
+
+def model8 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/Bundle"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/Bundle", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -596,7 +606,7 @@ def model6 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model7 : Rule :=
+def model9 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/CreationInfo"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/CreationInfo", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -624,7 +634,7 @@ def model7 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model8 : Rule :=
+def model10 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/DictionaryEntry"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/DictionaryEntry", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -638,7 +648,7 @@ def model8 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model9 : Rule :=
+def model11 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/Element"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/Element", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -735,7 +745,7 @@ def model9 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .blankNodeOrIri)])]) }
 
-def model10 : Rule :=
+def model12 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/ElementCollection"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/ElementCollection", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -753,7 +763,7 @@ def model10 : Rule :=
     [.not (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/ElementCollection", .violation, none⟩ []
     [.quantity (.hasValue (.iri "https://spdx.org/rdf/3.0.1/terms/Core/ElementCollection"))])])]) }
 
-def model11 : Rule :=
+def model13 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifier"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifier", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -780,7 +790,7 @@ def model11 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model12 : Rule :=
+def model14 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/ExternalMap"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/ExternalMap", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -801,7 +811,7 @@ def model12 : Rule :=
     [.value (.cls "https://spdx.org/rdf/3.0.1/terms/Core/IntegrityMethod"),
      .value (.nodeKind .blankNodeOrIri)])]) }
 
-def model13 : Rule :=
+def model15 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/ExternalRef"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/ExternalRef", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -823,7 +833,7 @@ def model13 : Rule :=
      .value (.nodeKind .literal),
      .value (.pattern "^[^\\/]+\\/[^\\/]+$")])]) }
 
-def model14 : Rule :=
+def model16 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/Hash"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/Hash", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -839,7 +849,12 @@ def model14 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model15 : Rule :=
+def model17 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/IndividualElement"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/IndividualElement", .violation, none⟩ []
+    [.value (.nodeKind .iri)]) }
+
+def model18 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/IntegrityMethod"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/IntegrityMethod", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -851,7 +866,7 @@ def model15 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model16 : Rule :=
+def model19 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/LifecycleScopedRelationship"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/LifecycleScopedRelationship", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -861,7 +876,7 @@ def model16 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .iri)])]) }
 
-def model17 : Rule :=
+def model20 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/NamespaceMap"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/NamespaceMap", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -876,7 +891,12 @@ def model17 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model18 : Rule :=
+def model21 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/Organization"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/Organization", .violation, none⟩ []
+    [.value (.nodeKind .iri)]) }
+
+def model22 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/PackageVerificationCode"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/PackageVerificationCode", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -895,7 +915,12 @@ def model18 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .iri)])]) }
 
-def model19 : Rule :=
+def model23 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/Person"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/Person", .violation, none⟩ []
+    [.value (.nodeKind .iri)]) }
+
+def model24 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/PositiveIntegerRange"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/PositiveIntegerRange", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -910,7 +935,7 @@ def model19 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model20 : Rule :=
+def model25 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/Relationship"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/Relationship", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -945,7 +970,12 @@ def model20 : Rule :=
      .value (.nodeKind .literal),
      .value (.pattern "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$")])]) }
 
-def model21 : Rule :=
+def model26 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/SoftwareAgent"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/SoftwareAgent", .violation, none⟩ []
+    [.value (.nodeKind .iri)]) }
+
+def model27 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/SpdxDocument"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/SpdxDocument", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -960,7 +990,12 @@ def model21 : Rule :=
     [.value (.cls "https://spdx.org/rdf/3.0.1/terms/Core/ExternalMap"),
      .value (.nodeKind .blankNodeOrIri)])]) }
 
-def model22 : Rule :=
+def model28 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Core/Tool"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Core/Tool", .violation, none⟩ []
+    [.value (.nodeKind .iri)]) }
+
+def model29 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1017,7 +1052,7 @@ def model22 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model23 : Rule :=
+def model30 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/ConjunctiveLicenseSet"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/ConjunctiveLicenseSet", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1026,7 +1061,17 @@ def model23 : Rule :=
      .quantity (.minCount 2),
      .value (.nodeKind .iri)])]) }
 
-def model24 : Rule :=
+def model31 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/CustomLicense"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/CustomLicense", .violation, none⟩ []
+    [.value (.nodeKind .iri)]) }
+
+def model32 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/CustomLicenseAddition"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/CustomLicenseAddition", .violation, none⟩ []
+    [.value (.nodeKind .iri)]) }
+
+def model33 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/DisjunctiveLicenseSet"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/DisjunctiveLicenseSet", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1035,7 +1080,20 @@ def model24 : Rule :=
      .quantity (.minCount 2),
      .value (.nodeKind .iri)])]) }
 
-def model25 : Rule :=
+def model34 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/ExtendableLicense"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/ExtendableLicense", .violation, none⟩ []
+    [.value (.nodeKind .iri),
+     .property (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/ExtendableLicense", .violation, (some "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/ExtendableLicense is an abstract class and should not be instantiated directly. Instantiate a subclass instead.")⟩ ["http://www.w3.org/1999/02/22-rdf-syntax-ns#type"]
+    [.not (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/ExtendableLicense", .violation, none⟩ []
+    [.quantity (.hasValue (.iri "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/ExtendableLicense"))])])]) }
+
+def model35 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/IndividualLicensingInfo"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/IndividualLicensingInfo", .violation, none⟩ []
+    [.value (.nodeKind .iri)]) }
+
+def model36 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/License"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/License", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1079,7 +1137,7 @@ def model25 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model26 : Rule :=
+def model37 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/LicenseAddition"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/LicenseAddition", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1111,7 +1169,7 @@ def model26 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model27 : Rule :=
+def model38 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/ListedLicense"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/ListedLicense", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1124,7 +1182,7 @@ def model27 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model28 : Rule :=
+def model39 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/ListedLicenseException"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/ListedLicenseException", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1137,7 +1195,7 @@ def model28 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model29 : Rule :=
+def model40 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/OrLaterOperator"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/OrLaterOperator", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1147,7 +1205,7 @@ def model29 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .iri)])]) }
 
-def model30 : Rule :=
+def model41 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/WithAdditionOperator"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/WithAdditionOperator", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1162,7 +1220,7 @@ def model30 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .iri)])]) }
 
-def model31 : Rule :=
+def model42 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Extension/CdxPropertiesExtension"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Extension/CdxPropertiesExtension", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -1171,7 +1229,7 @@ def model31 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .blankNodeOrIri)])]) }
 
-def model32 : Rule :=
+def model43 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Extension/CdxPropertyEntry"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Extension/CdxPropertyEntry", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -1185,7 +1243,15 @@ def model32 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model33 : Rule :=
+def model44 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Extension/Extension"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Extension/Extension", .violation, none⟩ []
+    [.value (.nodeKind .blankNodeOrIri),
+     .property (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Extension/Extension", .violation, (some "https://spdx.org/rdf/3.0.1/terms/Extension/Extension is an abstract class and should not be instantiated directly. Instantiate a subclass instead.")⟩ ["http://www.w3.org/1999/02/22-rdf-syntax-ns#type"]
+    [.not (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Extension/Extension", .violation, none⟩ []
+    [.quantity (.hasValue (.iri "https://spdx.org/rdf/3.0.1/terms/Extension/Extension"))])])]) }
+
+def model45 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/CvssV2VulnAssessmentRelationship"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/CvssV2VulnAssessmentRelationship", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1200,7 +1266,7 @@ def model33 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model34 : Rule :=
+def model46 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/CvssV3VulnAssessmentRelationship"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/CvssV3VulnAssessmentRelationship", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1221,7 +1287,7 @@ def model34 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model35 : Rule :=
+def model47 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/CvssV4VulnAssessmentRelationship"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/CvssV4VulnAssessmentRelationship", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1242,7 +1308,7 @@ def model35 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model36 : Rule :=
+def model48 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/EpssVulnAssessmentRelationship"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/EpssVulnAssessmentRelationship", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1257,7 +1323,7 @@ def model36 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model37 : Rule :=
+def model49 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/ExploitCatalogVulnAssessmentRelationship"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/ExploitCatalogVulnAssessmentRelationship", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1278,7 +1344,7 @@ def model37 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .iri)])]) }
 
-def model38 : Rule :=
+def model50 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/SsvcVulnAssessmentRelationship"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/SsvcVulnAssessmentRelationship", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1289,7 +1355,7 @@ def model38 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .iri)])]) }
 
-def model39 : Rule :=
+def model51 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/VexAffectedVulnAssessmentRelationship"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/VexAffectedVulnAssessmentRelationship", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1304,7 +1370,12 @@ def model39 : Rule :=
      .value (.nodeKind .literal),
      .value (.pattern "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$")])]) }
 
-def model40 : Rule :=
+def model52 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/VexFixedVulnAssessmentRelationship"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/VexFixedVulnAssessmentRelationship", .violation, none⟩ []
+    [.value (.nodeKind .iri)]) }
+
+def model53 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/VexNotAffectedVulnAssessmentRelationship"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/VexNotAffectedVulnAssessmentRelationship", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1323,7 +1394,12 @@ def model40 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model41 : Rule :=
+def model54 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/VexUnderInvestigationVulnAssessmentRelationship"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/VexUnderInvestigationVulnAssessmentRelationship", .violation, none⟩ []
+    [.value (.nodeKind .iri)]) }
+
+def model55 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/VexVulnAssessmentRelationship"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/VexVulnAssessmentRelationship", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1339,7 +1415,7 @@ def model41 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model42 : Rule :=
+def model56 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/VulnAssessmentRelationship"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/VulnAssessmentRelationship", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1370,7 +1446,7 @@ def model42 : Rule :=
      .value (.nodeKind .literal),
      .value (.pattern "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$")])]) }
 
-def model43 : Rule :=
+def model57 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Security/Vulnerability"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Security/Vulnerability", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1390,7 +1466,15 @@ def model43 : Rule :=
      .value (.nodeKind .literal),
      .value (.pattern "^\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$")])]) }
 
-def model44 : Rule :=
+def model58 : Rule :=
+  { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/AnyLicenseInfo"]
+    shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/AnyLicenseInfo", .violation, none⟩ []
+    [.value (.nodeKind .iri),
+     .property (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/AnyLicenseInfo", .violation, (some "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/AnyLicenseInfo is an abstract class and should not be instantiated directly. Instantiate a subclass instead.")⟩ ["http://www.w3.org/1999/02/22-rdf-syntax-ns#type"]
+    [.not (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/AnyLicenseInfo", .violation, none⟩ []
+    [.quantity (.hasValue (.iri "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/AnyLicenseInfo"))])])]) }
+
+def model59 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/LicenseExpression"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/LicenseExpression", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1408,7 +1492,7 @@ def model44 : Rule :=
      .value (.nodeKind .literal),
      .value (.pattern "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$")])]) }
 
-def model45 : Rule :=
+def model60 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/SimpleLicensingText"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/SimpleLicensingText", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1418,7 +1502,7 @@ def model45 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model46 : Rule :=
+def model61 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Software/ContentIdentifier"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Software/ContentIdentifier", .violation, none⟩ []
     [.value (.nodeKind .blankNodeOrIri),
@@ -1434,7 +1518,7 @@ def model46 : Rule :=
      .quantity (.minCount 1),
      .value (.nodeKind .iri)])]) }
 
-def model47 : Rule :=
+def model62 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Software/File"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Software/File", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1449,7 +1533,7 @@ def model47 : Rule :=
      .value (.nodeKind .literal),
      .value (.pattern "^[^\\/]+\\/[^\\/]+$")])]) }
 
-def model48 : Rule :=
+def model63 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Software/Package"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Software/Package", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1474,7 +1558,7 @@ def model48 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model49 : Rule :=
+def model64 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Software/Sbom"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Software/Sbom", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1483,7 +1567,7 @@ def model49 : Rule :=
      .value (.isIn [(.iri "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/design"), (.iri "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/source"), (.iri "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/build"), (.iri "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/deployed"), (.iri "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/runtime"), (.iri "https://spdx.org/rdf/3.0.1/terms/Software/SbomType/analyzed")]),
      .value (.nodeKind .iri)])]) }
 
-def model50 : Rule :=
+def model65 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Software/Snippet"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Software/Snippet", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1501,7 +1585,7 @@ def model50 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .blankNodeOrIri)])]) }
 
-def model51 : Rule :=
+def model66 : Rule :=
   { targets := [.cls "https://spdx.org/rdf/3.0.1/terms/Software/SoftwareArtifact"]
     shape := (.mk ⟨"https://spdx.org/rdf/3.0.1/terms/Software/SoftwareArtifact", .violation, none⟩ []
     [.value (.nodeKind .iri),
@@ -1528,6 +1612,6 @@ def model51 : Rule :=
      .quantity (.maxCount 1),
      .value (.nodeKind .literal)])]) }
 
-def model : List Rule := [model0, model1, model2, model3, model4, model5, model6, model7, model8, model9, model10, model11, model12, model13, model14, model15, model16, model17, model18, model19, model20, model21, model22, model23, model24, model25, model26, model27, model28, model29, model30, model31, model32, model33, model34, model35, model36, model37, model38, model39, model40, model41, model42, model43, model44, model45, model46, model47, model48, model49, model50, model51]
+def model : List Rule := [model0, model1, model2, model3, model4, model5, model6, model7, model8, model9, model10, model11, model12, model13, model14, model15, model16, model17, model18, model19, model20, model21, model22, model23, model24, model25, model26, model27, model28, model29, model30, model31, model32, model33, model34, model35, model36, model37, model38, model39, model40, model41, model42, model43, model44, model45, model46, model47, model48, model49, model50, model51, model52, model53, model54, model55, model56, model57, model58, model59, model60, model61, model62, model63, model64, model65, model66]
 
 end Bomsmith.Generated

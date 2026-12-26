@@ -401,8 +401,9 @@ impl Shapes<'_> {
             .ok_or("a component without sh:validator")?;
         let text = self.text(v, "ask")?.ok_or("a validator without sh:ask")?;
         Ok(format!(
-            ".value (.ask {} {parameters} {})",
+            ".value (.ask {} {} {parameters} {})",
             lean_str(name),
+            self.message(v)?,
             query(&text)?
         ))
     }
@@ -443,8 +444,12 @@ impl Shapes<'_> {
                         .ok_or_else(|| format!("{rule}: sh:{key} is no number"))
                 };
                 constraints.push(match key {
-                    "path" | "message" | "severity" | "targetClass" | "targetSubjectsOf"
-                    | "targetObjectsOf" | "qualifiedMinCount" => continue,
+                    "path" | "message" | "severity" | "qualifiedMinCount" => continue,
+                    "targetClass" | "targetSubjectsOf" | "targetObjectsOf"
+                        if s.iri() == Some(rule) =>
+                    {
+                        continue;
+                    }
                     "class" => format!(".value (.cls {})", iri()?),
                     "datatype" => format!(".value (.datatype {})", iri()?),
                     "nodeKind" => format!(
@@ -504,13 +509,37 @@ impl Shapes<'_> {
     }
 
     fn rules(&mut self, name: &str, out: &mut String) -> Result<(), String> {
-        let class = Node::Iri(format!("{OWL}Class"));
+        let class_name = format!("{OWL}Class");
+        let class = Node::Iri(class_name.clone());
         let mut names = Vec::new();
         let mut shapes: Vec<Node> = self.g.subjects_of_type(&format!("{SH}NodeShape"));
+        // J44: some classes of the model have constraints and no type `sh:NodeShape`.
+        shapes.extend(
+            self.g
+                .subjects_of_type(&class_name)
+                .into_iter()
+                .filter(|c| self.g.predicates(c).any(|p| p.starts_with(SH))),
+        );
         shapes.sort();
+        shapes.dedup();
+        let has_target = |s: &Node| {
+            self.g
+                .predicates(s)
+                .any(|p| p.strip_prefix(SH).is_some_and(|k| k.starts_with("target")))
+        };
+        if let Some(s) = self
+            .g
+            .subjects()
+            .find(|s| has_target(s) && !shapes.contains(s))
+        {
+            return Err(format!("{s:?} has a target and is no named sh:NodeShape"));
+        }
         for s in &shapes {
             let Some(iri) = s.iri().map(str::to_owned) else {
-                continue;
+                if self.g.is_object(s) && !has_target(s) {
+                    continue;
+                }
+                return Err(format!("{s:?} is a rule with no name"));
             };
             let mut targets = Vec::new();
             if self.g.objects(s, &format!("{RDF}type")).contains(&class) {
@@ -527,7 +556,10 @@ impl Shapes<'_> {
                 }
             }
             if targets.is_empty() {
-                continue;
+                if self.g.is_object(s) && !has_target(s) {
+                    continue;
+                }
+                return Err(format!("{iri} selects no element"));
             }
             let id = format!("{name}{}", names.len());
             let shape = self.shape(&iri, s)?;

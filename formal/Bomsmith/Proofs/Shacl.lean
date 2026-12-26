@@ -62,14 +62,15 @@ theorem lists_length {w : World} {path : List String} {focus : Term} {l : List T
   rw [h.2, mem_valueNodes]
 
 theorem instance_iff (w : World) (v : Term) (c : String) : w.ready.instance? v c = true ↔ w.Instance v c := by
-  simp only [Ready.instance?, World.ready, List.any_eq_true, mem_objects, World.Instance]
+  simp only [Ready.instance?, World.ready, List.any_eq_true, mem_groupBy, List.mem_filter, decide_eq_true_eq, World.Instance]
   constructor
-  · rintro ⟨x, h, k⟩
+  · rintro ⟨⟨s, p, o⟩, ⟨⟨h, rfl⟩, rfl⟩, k⟩
     split at k
-    · rename_i t
+    · rename_i t e
+      simp only at e; subst e
       exact ⟨t, h, by simpa using k⟩
     · cases k
-  · rintro ⟨t, h, k⟩; exact ⟨.iri t, h, by simpa using k⟩
+  · rintro ⟨t, h, k⟩; exact ⟨_, ⟨⟨h, rfl⟩, rfl⟩, by simpa using k⟩
 
 theorem isEmpty_iff {α : Type} {P : α → Prop} {l : List α} (h : ∀ r, r ∈ l ↔ P r) : l.isEmpty = true ↔ ¬ ∃ r, P r := by
   cases l with
@@ -80,7 +81,7 @@ theorem test_iff (w : World) (focus v : Term) (t : ValueTest) : t.holds w.ready 
   cases t with
   | cls c => exact instance_iff w v c
   | isIn ts => simp [ValueTest.holds, ValueTest.Holds]
-  | ask c ps q =>
+  | ask c m ps q =>
     simp only [ValueTest.holds, ValueTest.Holds, World.ready]
     have key := eval_iff w.data w.env q (bindings ps [("this", focus), ("value", v)])
     have : Bindings.mapping (bindings ps [("this", focus), ("value", v)]) = lookup (bindings ps [("this", focus), ("value", v)]) := rfl

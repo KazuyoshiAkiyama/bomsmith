@@ -70,7 +70,9 @@ def truth (t : Term) : Option Bool :=
   | some b, _, _ => some b
   | _, some s, _ => some (!s.isEmpty)
   | _, _, some n => some (n != 0)
-  | _, _, _ => none
+  | _, _, _ => match t with
+    | .literal _ d none => if d = xsd "boolean" ∨ d = xsd "decimal" ∨ d ∈ integerTypes then some false else none
+    | _ => none
 
 def orElse : Option Bool → Option Bool → Option Bool
   | some true, _ => some true
@@ -82,6 +84,13 @@ def negate (b : Option Bool) : Option Bool := b.map (!·)
 
 def andAlso (a b : Option Bool) : Option Bool := negate (orElse (negate a) (negate b))
 
+def utcTime? : Term → Option String
+  | .literal s d none =>
+    let form := "0000-00-00T00:00:00Z".toList
+    let hasForm := s.length = 20 ∧ (s.toList.zip form).all fun (c, k) => if k = '0' then c.isDigit else c == k
+    if (d = xsd "dateTime" ∨ d = xsd "dateTimeStamp") ∧ hasForm ∧ (s.splitOn "T24").length = 1 then some s else none
+  | _ => none
+
 def equal (a b : Term) : Option Bool :=
   match number? a, number? b with
   | some x, some y => some (x == y)
@@ -89,16 +98,12 @@ def equal (a b : Term) : Option Bool :=
     if a = b then some true
     else match a, b with
       | .literal .., .literal .. =>
-        match string? a, string? b, bool? a, bool? b with
-        | some _, some _, _, _ => some false
-        | _, _, some x, some y => some (x == y)
-        | _, _, _, _ => none
+        match string? a, string? b, bool? a, bool? b, utcTime? a, utcTime? b with
+        | some _, some _, _, _, _, _ => some false
+        | _, _, some x, some y, _, _ => some (x == y)
+        | _, _, _, _, some x, some y => some (x == y)
+        | _, _, _, _, _, _ => none
       | _, _ => some false
-
-def utcTime? : Term → Option String
-  | .literal s d none =>
-    if (d = xsd "dateTime" ∨ d = xsd "dateTimeStamp") ∧ s.length = 20 ∧ s.endsWith "Z" then some s else none
-  | _ => none
 
 def order (a b : Term) : Option Ordering :=
   match number? a, number? b, string? a, string? b, utcTime? a, utcTime? b with
@@ -123,7 +128,7 @@ def call1 (env : Env) (f : Fn1) (a : Term) : Option Term :=
   | .host name, t => env.host1 name t
 
 def strAfter (s mark : String) : String :=
-  match s.splitOn mark with
+  if mark.isEmpty then s else match s.splitOn mark with
   | _ :: rest@(_ :: _) => mark.intercalate rest
   | _ => ""
 

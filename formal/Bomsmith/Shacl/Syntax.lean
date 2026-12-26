@@ -25,7 +25,7 @@ inductive ValueTest where
   | pattern (text : String)
   | minInclusive (bound : Term)
   | maxInclusive (bound : Term)
-  | ask (component : String) (parameters : List (String × Term)) (query : Pattern)
+  | ask (component : String) (message : Option String) (parameters : List (String × Term)) (query : Pattern)
   deriving Repr, Inhabited
 
 inductive Quantity where

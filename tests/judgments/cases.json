@@ -1182,6 +1182,16 @@
    "checks": []
   },
   {
+   "id": "J47",
+   "group": "Input limits",
+   "input": "j47.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "look": "`summary` is `null`. The command refuses the input, and JSON-LD would drop the value.",
+   "checks": []
+  },
+  {
    "id": "D40",
    "group": "Input limits",
    "judgment": {
@@ -1274,18 +1284,26 @@
    "checks": []
   },
   {
+   "id": "J45",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "The document would need millions of pairs.",
+   "checks": []
+  },
+  {
    "id": "J36",
    "group": "Rule packs",
    "input": "j36.spdx3.json",
    "steps": [
     "check"
    ],
-   "look": "`to` holds the undeclared IRI twice. The rule pack `spdx-3.0.1` reports it once for `to`.",
+   "look": "Two hashes have the same wrong value. The query of the rule has two solutions that give the same result, and the report has it once.",
    "checks": [
     [
      "output",
      "has",
-     "\"violations\":2"
+     "\"warnings\":1"
     ]
    ]
   },
@@ -1380,12 +1398,44 @@
    "steps": [
     "check"
    ],
-   "look": "The form of `builtTime` is a violation, because SPDX 3 requires the form with `Z`.",
+   "look": "The form of `builtTime` is a violation, because SPDX 3 requires the form with `Z`. Of the rule packs, only `cisa-vex` compares two times, and this check does not run it.",
    "checks": [
     [
      "output",
      "has",
      "\"component\":\"pattern\""
+    ]
+   ]
+  },
+  {
+   "id": "J44",
+   "group": "Rule packs",
+   "input": "j44.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "look": "`AnyLicenseInfo` is abstract, so the check reports the element.",
+   "checks": [
+    [
+     "output",
+     "has",
+     "AnyLicenseInfo"
+    ]
+   ]
+  },
+  {
+   "id": "J46",
+   "group": "Rule packs",
+   "input": "j46.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "look": "`suppliedBy` names a package, and the document describes that package. The `ExternalMap` does not drop the violation.",
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"component\":\"class\""
     ]
    ]
   }

@@ -1,0 +1,53 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "@id": "_:creationinfo",
+      "type": "CreationInfo",
+      "specVersion": "3.0.1",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/judgment#SPDXRef-author"
+      ]
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/judgment#SPDXRef-author",
+      "creationInfo": "_:creationinfo",
+      "name": "Example"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/judgment#SPDXRef-DOCUMENT",
+      "creationInfo": "_:creationinfo",
+      "name": "judgment",
+      "rootElement": [
+        "https://example.org/judgment#sbom"
+      ],
+      "profileConformance": [
+        "core",
+        "software"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/judgment#sbom",
+      "creationInfo": "_:creationinfo",
+      "rootElement": [
+        "https://example.org/judgment#SPDXRef-app"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/judgment#SPDXRef-app",
+      "creationInfo": "_:creationinfo",
+      "name": "app",
+      "software_primaryPurpose": "application"
+    },
+    {
+      "type": "simplelicensing_AnyLicenseInfo",
+      "spdxId": "https://example.org/judgment#SPDXRef-l1",
+      "creationInfo": "_:creationinfo"
+    }
+  ]
+}

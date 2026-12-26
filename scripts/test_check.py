@@ -3,6 +3,7 @@ import json
 import pathlib
 import subprocess
 import tempfile
+import time
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -89,6 +90,50 @@ class Model(unittest.TestCase):
     def test_an_individual_of_the_model_has_a_class_and_is_not_checked(self):
         self.assertEqual(results(document(relationship(CORE + "NoneElement")), "spdx-3.0.1"), [])
 
+    def test_a_declaration_does_not_drop_a_wrong_class_in_the_document(self):
+        doc = document({"type": "SpdxDocument", "spdxId": NS + "d", "rootElement": [NS + "p"],
+                        "import": [{"type": "ExternalMap", "externalSpdxId": NS + "p"}]}, suppliedBy=NS + "p")
+        self.assertIn(("class", "p", "suppliedBy", "p"), results(doc, "spdx-3.0.1"))
+
+    def test_an_abstract_class_is_no_type_of_an_element(self):
+        for name in ("Artifact", "simplelicensing_AnyLicenseInfo", "expandedlicensing_ExtendableLicense"):
+            with self.subTest(name):
+                found = results(document({"type": name, "spdxId": NS + "z"}), "spdx-3.0.1")
+                self.assertTrue([r for r in found if r[1:3] == ("z", "22-rdf-syntax-ns#type")], found)
+
+    def test_a_day_that_no_calendar_has(self):
+        for day, count in (("2026-02-29", 1), ("2028-02-29", 0), ("2100-02-29", 1), ("2026-04-31", 1), ("2026-12-31", 0)):
+            with self.subTest(day):
+                self.assertEqual(len(results(document(builtTime=day + "T00:00:00Z"), "spdx-3.0.1")), count)
+
+    def test_thousands_of_external_references_take_little_time(self):
+        there = [f"https://e.org/x#{i}" for i in range(16000)]
+        doc = document(relationship(*there), {"type": "SpdxDocument", "spdxId": NS + "d", "rootElement": [NS + "p"],
+                                              "import": [{"type": "ExternalMap", "externalSpdxId": i} for i in there]})
+        start = time.monotonic()
+        self.assertEqual(results(doc, "core"), [])
+        self.assertLess(time.monotonic() - start, 20)
+
+    def test_an_hour_of_24_is_not_compared(self):
+        def times(first, last):
+            return results(document({"type": "security_VexNotAffectedVulnAssessmentRelationship", "spdxId": NS + "v", "from": NS + "p",
+                                     "relationshipType": "doesNotAffect", "to": [NS + "p"], "security_publishedTime": first,
+                                     "security_modifiedTime": last}), "cisa-vex")
+        found = lambda *t: [r for r in times(*t) if r[0] == "lessThanOrEquals"]
+        self.assertEqual(found("2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"), [])
+        self.assertEqual(len(found("2026-01-02T00:00:00Z", "2026-01-01T00:00:00Z")), 1)
+        self.assertEqual(len(found("2026-01-01T00:00:00Z", "2026-01-01T24:00:00Z")), 1)
+
+    def test_thousands_of_relationships_of_one_element_take_little_time(self):
+        doc = document(*(relationship(NS + "p", name=f"r{i}") for i in range(32000)))
+        start = time.monotonic()
+        self.assertEqual(results(doc, "spdx-3.0.1"), [])
+        self.assertLess(time.monotonic() - start, 6)
+
+    def test_too_many_pairs_of_a_relationship_are_an_input_error(self):
+        ends = [f"{NS}n{i}" for i in range(3000)]
+        self.assertEqual(oracle(document(relationship(*ends, **{"from": ends}))), (2, None))
+
     def test_the_form_of_a_time(self):
         self.assertEqual(results(document(builtTime="2026-01-01T00:00:00+09:00"), "spdx-3.0.1"),
                          [("pattern", "p", "builtTime", "2026-01-01T00:00:00+09:00")])
@@ -106,6 +151,10 @@ class HostFunctions(unittest.TestCase):
                             ("licenseref-a", False), ("NOASSERTION", False), ("MIT +", False)):
             with self.subTest(text):
                 self.assertEqual(self.accepted(expression(text)), valid)
+
+    def test_a_component_gives_its_message(self):
+        _, found = oracle(document(software_packageUrl="x"), "--pack", "core")
+        self.assertEqual([r["message"] for r in found[0]["results"]], ["'x' is not a valid Package URL"])
 
     def test_package_urls(self):
         for text, valid in (("pkg:npm/a@1.0", True), ("pkg:npm/%40s/a", True), ("pkg:npm/@s/a@1", True), ("pkg://npm/a", True),

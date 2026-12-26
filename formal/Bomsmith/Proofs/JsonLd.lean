@@ -7,18 +7,15 @@ namespace Bomsmith.Spdx3.JsonLd
 
 open Bomsmith.Rdf
 
-/-- Field `field` of an object, member `member` of its value. -/
 structure Step where
   field : Nat
   member : Nat
   deriving DecidableEq, Repr
 
-/-- The place of a node object: its index in `@graph`, and the steps down from there. -/
 abbrev Place := List Step
 
 abbrev Fields := List (String × Value)
 
-/-- The member object of the property `k` of `kvs` at `s`. -/
 def childAt (kvs : Fields) (s : Step) : Option Value := do
   let (k, v) ← kvs[s.field]?
   if isId k || isType k then none else (members v)[s.member]?
@@ -33,7 +30,6 @@ def subjectAt (ctx : Context) (label : Place → String) (p : Place) (o : Fields
   | some s => nodeRef ctx s
   | none => .bnode (label p)
 
-/-- The term of the member `x` of a property, where `x` is at the place `p`. -/
 def termAt (ctx : Context) (label : Place → String) (c : Coercion) (p : Place) : Value → Option Term
   | .obj o => some (subjectAt ctx label p o)
   | x => scalar ctx c x
@@ -241,29 +237,27 @@ def free (k : Nat) : Nat := freeLabel taken (taken.size + 1) k
 
 def labelOf (k : Nat) : String := s!"g{k}"
 
-/-- The counter of the reader after the nodes `ns`. -/
-def after : Nat → List (Place × Fields) → Nat
+def nextBlankAfter : Nat → List (Place × Fields) → Nat
   | k, [] => k
-  | k, (_, o) :: ns => if (idOf o).isNone then after (free taken k + 1) ns else after k ns
+  | k, (_, o) :: ns => if (idOf o).isNone then nextBlankAfter (free taken k + 1) ns else nextBlankAfter k ns
 
-/-- `label` names the nodes `ns` as the reader does from the counter `k` on. -/
 def Agrees (label : Place → String) : Nat → List (Place × Fields) → Prop
   | _, [] => True
   | k, (p, o) :: ns =>
     if (idOf o).isNone then label p = labelOf (free taken k) ∧ Agrees label (free taken k + 1) ns else Agrees label k ns
 
-theorem after_append (a b : List (Place × Fields)) : ∀ k, after taken k (a ++ b) = after taken (after taken k a) b := by
+theorem nextBlankAfter_append (a b : List (Place × Fields)) : ∀ k, nextBlankAfter taken k (a ++ b) = nextBlankAfter taken (nextBlankAfter taken k a) b := by
   induction a with
   | nil => intro k; rfl
-  | cons e a ih => intro k; simp only [List.cons_append, after]; split <;> exact ih _
+  | cons e a ih => intro k; simp only [List.cons_append, nextBlankAfter]; split <;> exact ih _
 
 theorem agrees_append (label : Place → String) (a b : List (Place × Fields)) : ∀ k,
-    Agrees taken label k (a ++ b) ↔ Agrees taken label k a ∧ Agrees taken label (after taken k a) b := by
+    Agrees taken label k (a ++ b) ↔ Agrees taken label k a ∧ Agrees taken label (nextBlankAfter taken k a) b := by
   induction a with
-  | nil => intro k; simp [Agrees, after]
+  | nil => intro k; simp [Agrees, nextBlankAfter]
   | cons e a ih =>
     intro k
-    simp only [List.cons_append, Agrees, after]
+    simp only [List.cons_append, Agrees, nextBlankAfter]
     split
     · rw [ih, and_assoc]
     · exact ih _
@@ -377,7 +371,6 @@ section Read
 
 variable (ctx : Context) (taken : Std.HashSet String) (label : Place → String)
 
-/-- What the fields `kvs`, which start at the field `i` of the node object at `p`, state about `s`. -/
 def FieldsState (s : Term) (p : Place) (i : Nat) (kvs : Fields) (t : Triple) : Prop :=
   (∃ k v x, (k, v) ∈ kvs ∧ isType k = true ∧ .str x ∈ members v ∧ t = ⟨s, rdfType, nodeRef ctx x⟩) ∨
   ∃ (f : Step) (k : String) (v x : Value) (o : Term), kvs[f.field]? = some (k, v) ∧ childAt kvs f = some x ∧
@@ -393,7 +386,6 @@ theorem states_iff (p : Place) (o : Fields) (t : Triple) :
     · exact .type h hk hs
     · exact .property h hc (by simpa using ht)
 
-/-- The triples of the nodes `ns`. -/
 def NodesState (ns : List (Place × Fields)) (t : Triple) : Prop := ∃ e ∈ ns, States ctx label e.1 e.2 t
 
 theorem nodesState_append (a b : List (Place × Fields)) (t : Triple) :
@@ -406,13 +398,12 @@ theorem State.mem_add (st : State) (ts : List Triple) (t : Triple) : t ∈ (st.a
 
 structure Correct (st st' : State) (ns : List (Place × Fields)) (own : Triple → Prop) : Prop where
   triples : ∀ t, t ∈ st'.triples ↔ t ∈ st.triples ∨ own t ∨ NodesState ctx label ns t
-  nextBlank : st'.nextBlank = after taken st.nextBlank ns
+  nextBlank : st'.nextBlank = nextBlankAfter taken st.nextBlank ns
 
 theorem bind_ok_iff {α β : Type} {x : Except String α} {f : α → Except String β} {b : β} :
     x >>= f = .ok b ↔ ∃ a, x = .ok a ∧ f a = .ok b := by
   cases x <;> simp [Bind.bind, Except.bind]
 
-/-- What the members `xs`, which start at the member `j`, state about `s`. -/
 def ItemsState (s : Term) (d : TermDef) (p : Place) (i j : Nat) (xs : List Value) (t : Triple) : Prop :=
   ∃ m x o, xs[m]? = some x ∧ termAt ctx label d.coercion (p ++ [⟨i, j + m⟩]) x = some o ∧ t = ⟨s, d.iri, o⟩
 
@@ -459,7 +450,7 @@ theorem items_correct {s : Term} {d : TermDef} (p : Place) (i : Nat) : ∀ (xs :
   | [], _, j, st, st', h, _ => by
     simp only [readItems, Except.ok.injEq] at h
     subst h
-    exact ⟨fun t => by simp [ItemsState, NodesState, nodesOfItems], by simp [nodesOfItems, after]⟩
+    exact ⟨fun t => by simp [ItemsState, NodesState, nodesOfItems], by simp [nodesOfItems, nextBlankAfter]⟩
   | x :: xs, one, j, st, st', h, ha => by
     rw [readItems] at h
     obtain ⟨st1, h1, h2⟩ := bind_ok_iff.1 h
@@ -467,7 +458,7 @@ theorem items_correct {s : Term} {d : TermDef} (p : Place) (i : Nat) : ∀ (xs :
     have c1 := one x (.head _) _ h1 ha.1
     have c2 := items_correct p i xs (fun y hy => one y (.tail _ hy)) (j + 1) h2 (by rw [c1.nextBlank]; exact ha.2)
     rw [nodesOfItems]
-    refine ⟨fun t => ?_, by rw [c2.nextBlank, c1.nextBlank, after_append]⟩
+    refine ⟨fun t => ?_, by rw [c2.nextBlank, c1.nextBlank, nextBlankAfter_append]⟩
     rw [c2.triples, c1.triples, nodesState_append]
     have split : ItemsState ctx label s d p i j (x :: xs) t ↔
         (∃ o, termAt ctx label d.coercion (p ++ [⟨i, j⟩]) x = some o ∧ t = ⟨s, d.iri, o⟩) ∨ ItemsState ctx label s d p i (j + 1) xs t := by
@@ -549,7 +540,7 @@ theorem fields_correct {s : Term} (p : Place) : ∀ (kvs : Fields)
   | [], _, i, st, st', h, _ => by
     simp only [readFields, Except.ok.injEq] at h
     subst h
-    exact ⟨fun t => by simp [FieldsState, NodesState, nodesOfFields], by simp [nodesOfFields, after]⟩
+    exact ⟨fun t => by simp [FieldsState, NodesState, nodesOfFields], by simp [nodesOfFields, nextBlankAfter]⟩
   | (k, v) :: kvs, node, i, st, st', h, ha => by
     rw [readFields.eq_def] at h
     obtain ⟨st1, h1, h2⟩ := bind_ok_iff.1 h
@@ -582,7 +573,7 @@ theorem fields_correct {s : Term} (p : Place) : ∀ (kvs : Fields)
         have c := rest (by rw [c1.nextBlank]; exact ha.2)
         rw [nodesOfFields_cons]
         simp only [hid, ht, Bool.or_self, Bool.false_eq_true, ↓reduceIte]
-        refine ⟨fun t => ?_, by rw [c.nextBlank, c1.nextBlank, after_append]⟩
+        refine ⟨fun t => ?_, by rw [c.nextBlank, c1.nextBlank, nextBlankAfter_append]⟩
         rw [c.triples, c1.triples, split, nodesState_append]
         simp only [hid, ht, Bool.or_self, Bool.false_eq_true, false_and, true_and, false_or]
         exact ⟨by rintro ((h | h | h) | h | h) <;> simp [h], by rintro (h | (h | h) | h | h) <;> simp [h]⟩
@@ -604,14 +595,14 @@ theorem node_correct (n : Nat) : ∀ kvs, sizeOf kvs ≤ n → ReadsNodes ctx ta
     obtain ⟨rfl, rfl⟩ := h2
     rw [nodes] at ha ⊢
     have hs : (subject ctx taken kvs st).1 = subjectAt ctx label p kvs ∧ (subject ctx taken kvs st).2.triples = st.triples ∧
-        (subject ctx taken kvs st).2.nextBlank = after taken st.nextBlank [(p, kvs)] ∧
+        (subject ctx taken kvs st).2.nextBlank = nextBlankAfter taken st.nextBlank [(p, kvs)] ∧
         Agrees taken label (subject ctx taken kvs st).2.nextBlank (nodesOfFields p 0 kvs) := by
       simp only [Agrees] at ha
       cases e : idOf kvs with
-      | some i => simp only [e, Option.isNone_some, Bool.false_eq_true, ↓reduceIte] at ha; simp [subject, subjectAt, e, after, ha]
+      | some i => simp only [e, Option.isNone_some, Bool.false_eq_true, ↓reduceIte] at ha; simp [subject, subjectAt, e, nextBlankAfter, ha]
       | none =>
         simp only [e, Option.isNone_none, ↓reduceIte] at ha
-        refine ⟨?_, by simp [subject, e], by simp [subject, e, after, free], by simpa [subject, e, free] using ha.2⟩
+        refine ⟨?_, by simp [subject, e], by simp [subject, e, nextBlankAfter, free], by simpa [subject, e, free] using ha.2⟩
         simp only [subject, subjectAt, e, ha.1]; rfl
     have c := fields_correct ctx taken label p kvs (fun k v hv o ho => ih o (by
       have h1 := List.sizeOf_lt_of_mem hv
@@ -621,7 +612,7 @@ theorem node_correct (n : Nat) : ∀ kvs, sizeOf kvs ≤ n → ReadsNodes ctx ta
     refine ⟨hs.1, fun t => ?_, ?_⟩
     · rw [c.triples, hs.2.1, hs.1, ← states_iff]
       simp [NodesState]
-    · rw [c.nextBlank, hs.2.2.1, ← after_append]; rfl
+    · rw [c.nextBlank, hs.2.2.1, ← nextBlankAfter_append]; rfl
 
 theorem graph_correct : ∀ (xs : List Value) (j : Nat) {st st' : State}, readGraph ctx taken xs st = .ok st' →
     Agrees taken label st.nextBlank (nodesOfItems [] 0 j xs) →
@@ -629,7 +620,7 @@ theorem graph_correct : ∀ (xs : List Value) (j : Nat) {st st' : State}, readGr
   | [], j, st, st', h, _ => by
     simp only [readGraph, Except.ok.injEq] at h
     subst h
-    exact ⟨fun t => by simp [NodesState, nodesOfItems], by simp [nodesOfItems, after]⟩
+    exact ⟨fun t => by simp [NodesState, nodesOfItems], by simp [nodesOfItems, nextBlankAfter]⟩
   | x :: xs, j, st, st', h, ha => by
     cases x with
     | obj kvs =>
@@ -639,7 +630,7 @@ theorem graph_correct : ∀ (xs : List Value) (j : Nat) {st st' : State}, readGr
       obtain ⟨_, c1⟩ := node_correct ctx taken label _ kvs (Nat.le_refl _) _ h1 ha.1
       have c2 := graph_correct xs (j + 1) h2 (by rw [c1.nextBlank]; exact ha.2)
       rw [nodesOfItems, nodesOfItem.eq_def]
-      refine ⟨fun t => ?_, by rw [c2.nextBlank, c1.nextBlank, after_append]⟩
+      refine ⟨fun t => ?_, by rw [c2.nextBlank, c1.nextBlank, nextBlankAfter_append]⟩
       rw [c2.triples, c1.triples, nodesState_append]
       simp [or_assoc]
     | _ => simp [readGraph] at h

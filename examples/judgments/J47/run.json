@@ -1,0 +1,14 @@
+{
+ "input": "input.spdx3.json",
+ "steps": [
+  {
+   "direction": "spdx3",
+   "from": "input.spdx3.json",
+   "output": null,
+   "losses": null,
+   "report": null,
+   "exit": 2,
+   "message": "input.spdx3.json: unsupported value for https://spdx.org/rdf/3.0.1/terms/Core/summary"
+  }
+ ]
+}
