@@ -363,10 +363,10 @@ A loss list holds values of the input with more structure around them. Its limit
 For an input that is at a limit of section 13, `bomsmith convert` can end with exit code 0 and write a loss list from which `bomsmith restore` gives no usable document. These cases are known, and no SBOM is known to have them:
 
 - A decimal number of 64 characters. The canonical text of such a number can be longer, and `bomsmith restore` then refuses the loss list.
-- An SPDX 3 input whose elements have more properties, types, or property names than an input may have, once each element is one object. `givesInputBack` is `false`, and `bomsmith restore` refuses the loss list or the restored document.
+- An SPDX 3 input whose elements have more properties, types, or property names than an input may have, once each element is one object. The identifier that a loss list gives to an object with none counts as a property. `givesInputBack` is `false`, and `bomsmith restore` refuses the loss list or the restored document.
 - An object of SPDX 3 with 256 properties and no identifier that occurs in two elements. `givesInputBack` is `true`, but the restored document writes the object once, with an `@id`. `bomsmith convert` then refuses the document for its 257 properties.
 
-`bomsmith restore` does not apply the limits of section 13 to the values of a loss list that someone changed. It can then write a document that `bomsmith convert` refuses.
+When someone changes a value of a loss list, `bomsmith restore` can write an SPDX 2.3 document that is over a limit of section 13. `bomsmith convert` then refuses that document.
 
 ## Versions
 
