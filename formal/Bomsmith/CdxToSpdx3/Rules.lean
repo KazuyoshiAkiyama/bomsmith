@@ -236,15 +236,31 @@ def syftCpes (fields : O) : List String :=
   (((fields.get? "properties").bind (readAs (asList Property.read))).getD []).filterMap fun p =>
     if p.name == syftCpe then p.value else none
 
-def propertiesRule (iri : String) (v : V) : Written :=
+def containedBy : String := "bomsmith:cdx-contained-by"
+
+/-- The IRI of the component that the mark names. -/
+def Ctx.container? (c : Ctx) (x : Component) (p : Cdx.Json.Property) : Option String := do
+  guard (x.isTopLevel && p.name == containedBy && p.value.isSome &&
+    p.value == strOf (objOf (c.metadata.get? "component")) "bom-ref")
+  c.iriOfPointer.get? "/metadata/component"
+
+def propertyTriples (c : Ctx) (iri : String) (container? : Option String) (p : Cdx.Json.Property) : List Triple :=
+  match container? with
+  | some root => relationship c root V.RelationshipType.contains [iri]
+  | none =>
+    entry iri p.name p.value ++
+    match p.name == syftCpe, p.value.bind fun s => (cpeType? s).map (s, ·) with
+    | true, some (s, t) => identifier iri t s
+    | _, _ => []
+
+def propertiesRule (c : Ctx) (iri : String) (v : V)
+    (container? : Cdx.Json.Property → Option String := fun _ => none) : Written :=
   match readAs (asList Property.read) v with
   | none => notMapped
   | some ps =>
-    if ps.isEmpty || !onlyKeys ["name", "value"] v || ps.any (fun p => "bomsmith:".isPrefixOf p.name) then notMapped
-    else { triples := ps.flatMap fun p => entry iri p.name p.value ++
-      (match p.name == syftCpe, p.value.bind fun s => (cpeType? s).map (s, ·) with
-       | true, some (s, t) => identifier iri t s
-       | _, _ => []) }
+    if ps.isEmpty || !onlyKeys ["name", "value"] v ||
+        ps.any (fun p => "bomsmith:".isPrefixOf p.name && (container? p).isNone) then notMapped
+    else { triples := ps.flatMap fun p => propertyTriples c iri (container? p) p }
 
 def strRule (v : V) (f : String → Written) : Written :=
   match v with
@@ -327,7 +343,7 @@ def componentRule (c : Ctx) (x : Component) (key : String) (v : V) : Written :=
   | "omniborId" => contentIdentifiersRule x.iri .gitoid v
   | "swhid" => contentIdentifiersRule x.iri .swhid v
   | "externalReferences" => externalReferencesRule x.iri (!x.isFile) v
-  | "properties" => propertiesRule x.iri v
+  | "properties" => propertiesRule c x.iri v (c.container? x)
   | "components" =>
     if x.children.isEmpty then notMapped
     else { triples := relationship c x.iri V.RelationshipType.contains x.children ++
@@ -629,7 +645,7 @@ def documentRule (c : Ctx) (key : String) (v : V) : Written :=
   | "vulnerabilities" => vulnerabilitiesRule c
   | "annotations" => annotationsRule c v
   | "externalReferences" => externalReferencesRule c.docIri false v
-  | "properties" => propertiesRule c.docIri v
+  | "properties" => propertiesRule c c.docIri v
   | _ => notMapped
 
 def Item.iri (c : Ctx) (i : Item) : String :=

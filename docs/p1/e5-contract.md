@@ -34,7 +34,7 @@ The design that was not chosen is the one of `formal/Bomsmith/Spdx3To2`, where e
 | 2 | `dependencies`, `compositions`, `services`, and `annotations` | Done |
 | 3 | `vulnerabilities` | Done |
 | 4a | SPDX 3 to CycloneDX, with its losses: the document, `metadata`, and the components | Done |
-| 4b | The same direction: the relationships and the licenses | Not started |
+| 4b | The same direction: the relationships and the licenses | Done |
 | 4c | The same direction: the services, the vulnerabilities, and the annotations | Not started |
 | 5 | The loss list, the restoration, and the comparison with the route through SPDX 2.3 | Not started |
 
@@ -70,7 +70,7 @@ Stage 3 adds these statements.
 | `affects_written` | When the `ref` of a member of `affects` names an element or a BOM-Link, the output has a relationship between the vulnerability and that target. With a known `analysis.state`, the relationship has the VEX class and the type of that state, from the vulnerability. Otherwise it is a `hasAssociatedVulnerability` from the target. The premises are that the vulnerability reads, and that the member states a relationship. A member states none when the `state` is `exploitable` or not known, its `versions` is not empty, and each of them has the `status` `unaffected` or `unknown`. |
 | `affects_silent` | When the `state` is `exploitable` or not known, and every member of `affects` has a `versions` that is not empty and whose `status` values are all `unaffected` or `unknown`, `affects` gives no triple. |
 
-Stage 4a adds these statements for the conversion from SPDX 3 to CycloneDX, in `formal/Bomsmith/Proofs/Spdx3ToCdx.lean`. The maintainer has not reviewed them yet.
+Stage 4a adds these statements for the conversion from SPDX 3 to CycloneDX, in `formal/Bomsmith/Proofs/Spdx3ToCdx.lean`. J16 of B43 in `docs/open-questions.md` adopts them.
 
 | Theorem | Statement |
 | --- | --- |
@@ -99,7 +99,7 @@ These points have no proof.
 | K3 | The rules that fill in a value, name an element, or choose between forms | Each test compares the output with values written by hand. |
 | K4 | No value is lost | A program in Python rebuilds the CycloneDX document from the output alone. For 300 random documents, the result equals the input, except for the order of a list that the mapping does not keep, and for equal items in such a list. Two equal components stay two. |
 | K5 | Input that is refused | The exit code is 2, and nothing is written. |
-| K6 | CycloneDX to SPDX 3 to CycloneDX | 300 random documents, without the parts of the later stages, come back with no loss. |
+| K6 | CycloneDX to SPDX 3 to CycloneDX | 300 random documents, without the parts of the later stages, come back with no loss. A document in which two objects have one `bom-ref` comes back too, but the losses can name the IRIs that the two exchange. |
 | K7 | The rules and the losses of the conversion to CycloneDX | Each test compares the output and the losses with values written by hand. |
 
 On 2026-12-26, two checks also ran outside the repository. The 66 official samples of `docs/p1/stage1.md` section 7 all came back by K4. `xtask validate-spdx3` found 0 violations in the outputs of these samples and of 300 random documents.
@@ -149,3 +149,11 @@ These choices are about the conversion to CycloneDX.
 - The comparison is one of text. An extension value with other white space than bomsmith writes is a declared loss, although the output holds the value.
 - The mark `bomsmith:cdx-roots` says that CycloneDX has no `metadata.component`. It wins over `rootElement`. When a tool changed `rootElement` and left the mark, the output names no root, and the report does not say so.
 - Two components with equal content and no `bom-ref` give two equal members of `components`, which the CycloneDX schema refuses. Stage 4b nests the components, so this then needs two equal siblings.
+- A `contains` relationship nests the child in its parent. A component stays at the top level when two components contain it, when it contains itself through others, or when it would be more than 24 levels deep. Its `contains` is then a loss.
+- Each component with the mark `bomsmith:cdx-contained-by` gives one `contains` relationship from the root. The mark counts only on a component of the top level, and only when its value is the `bom-ref` of `metadata.component`.
+- The `dependsOn` relationships from one element become one entry of `dependencies`. The entry of `compositions` is written only when all of them have the same `completeness` and the output holds every end.
+- An end of a relationship is written when it is a component or a BOM-Link. An element that the document only names by an IRI is a loss.
+- One declared license, or the first concluded license when no license is declared, decides between the list and the expression. The licenses are taken in the order of their IRIs.
+- A single identifier that does not start with `LicenseRef-` is written as `license.id`. The code does not check that the SPDX License List has it.
+- `NoAssertionLicense` and `NoneLicense` are not written, and both are losses.
+- An SPDX 3 document has an IRI for each relationship and each license, and CycloneDX has no place for it. The loss `spdx3-to-cdx/node-iri` names it, except when bomsmith made both the old name and the new one.

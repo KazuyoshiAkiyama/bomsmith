@@ -40,20 +40,58 @@ def blankNames (g : Graph) (creation? : Option Term) : Std.HashMap Term Term :=
       m.insert t.object (.bnode ("extension of " ++ t.subject.key))
     else m
 
-def renamedIris (c : Ctx) (back : CdxToSpdx3.Ctx) : Std.HashMap Term Term :=
+def placedAt (c : Ctx) : Nat → String → Placed → List (String × Placed)
+  | 0, pointer, p => [(pointer, p)]
+  | n + 1, pointer, p => (pointer, p) :: (c.children.getD p.node.subject []).zipIdx.flatMap fun (q, k) =>
+      placedAt c n s!"{pointer}/components/{k}" q
+
+structure BackIndex where
+  licenses : Std.HashMap Term Term
+  relationshipByFromTypeTo : Std.HashMap (Term × Term × Option Term) Term
+
+def BackIndex.of (g : Graph) : BackIndex :=
+  let valuesOf (p : String) : Std.HashMap Term (List Term) :=
+    g.foldl (init := ∅) fun m t => if t.predicate == p then m.insert t.subject (t.object :: m.getD t.subject []) else m
+  let types := valuesOf P.relationshipType
+  let ends := valuesOf P.to
+  g.foldl (init := ⟨∅, ∅⟩) fun x t =>
+    if t.predicate == P.licenseExpression then { x with licenses := x.licenses.insertIfNew t.object t.subject }
+    else if t.predicate == P.from then
+      (types.getD t.subject []).foldl (init := x) fun x type =>
+        (none :: (ends.getD t.subject []).map some).foldl (init := x) fun x to =>
+          { x with relationshipByFromTypeTo := x.relationshipByFromTypeTo.insertIfNew (t.object, type, to) t.subject }
+    else x
+
+def licenseIris (c : Ctx) (back : CdxToSpdx3.Ctx) (x : BackIndex) : List (Term × Term) :=
+  c.input.nodes.filterMap fun n =>
+    if isA n [C.customLicense] then some (n.subject, .iri (back.local (customId n)))
+    else if isA n Spdx3To2.N.licenseClasses then do
+      let l ← c.licenseOf? n.subject
+      return (n.subject, ← x.licenses.get? (.literal l.expression Xsd.string none))
+    else none
+
+def renamedIris (c : Ctx) (back : CdxToSpdx3.Ctx) (graph : Graph) : Std.HashMap Term Term :=
+  let x := BackIndex.of graph
   let i := c.input
   let own (n? : Option Node) (iri : String) : List (Term × Term) := n?.toList.map fun n => (n.subject, .iri iri)
   let place (pointer : String) (p : Placed) : List (Term × Term) :=
-    (back.iriOfPointer.get? pointer).toList.map fun iri => (p.node.subject, .iri iri)
+    (placedAt c nestedLevels pointer p).filterMap fun (pointer, p) =>
+      (back.iriOfPointer.get? pointer).map fun iri => (p.node.subject, .iri iri)
   let actors := i.nodes.filterMap fun n =>
     if n.subject.iri?.isNone then none
     else [C.person, C.organization, C.tool, C.softwareAgent].find? (n.types == [·]) |>.bind fun cls =>
       (agentOf i n).map fun a =>
         (n.subject, Term.iri (CdxToSpdx3.agent back cls a.name (if cls == C.person then a.email else none)).1)
-  Std.HashMap.ofList <|
+  let elements : Std.HashMap Term Term := .ofList <|
     own i.doc? back.docIri ++ own i.sbom? back.sbomIri ++
     c.root?.toList.flatMap (place "/metadata/component") ++
-    c.components.zipIdx.flatMap (fun (p, k) => place s!"/components/{k}" p) ++ actors
+    c.components.zipIdx.flatMap (fun (p, k) => place s!"/components/{k}" p) ++ actors ++
+    licenseIris c back x
+  c.rels.foldl (init := elements) fun m r =>
+    match (r.to.map (some ∘ rename elements) ++ [none]).findSome? fun to =>
+        x.relationshipByFromTypeTo.get? (rename elements r.frm, r.type, to) with
+    | some iri => m.insert r.node.subject iri
+    | none => m
 
 def writtenBase (inputBase : String) (fields : O) : String :=
   match strOf fields "serialNumber" with
@@ -83,7 +121,7 @@ def Returned.holds (r : Returned) (t : Triple) : Bool :=
 def returned (g : Graph) (c : Ctx) (fields : O) : Returned :=
   let back := reverse c fields
   let graph := CdxToSpdx3.toSpdx3 back
-  let iris := renamedIris c back
+  let iris := renamedIris c back graph
   let blanks := blankNames (g.map (renameTriple iris)) (c.creation?.map (·.subject))
   let backNames := blankNames graph (some CdxToSpdx3.creationInfo)
   let triples := graph.map (renameTriple backNames)

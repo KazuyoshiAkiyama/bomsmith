@@ -767,6 +767,16 @@ class ConvertCdx(unittest.TestCase):
         root = o.nodes[o.sbom["rootElement"][0]]
         self.assertIn(("bomsmith:cdx-nested-in-metadata", "true"), o.entries(root))
 
+    def test_a_component_that_the_root_contains(self):
+        def mark(value):
+            return [{"name": "bomsmith:cdx-contained-by", "value": value}]
+        for ref, marked, contained in (("r", "r", True), ("r", "x", False)):
+            o = self.convert(bom(metadata={"component": {"type": "application", "name": "r", "bom-ref": ref}},
+                                 components=[{"type": "library", "name": "a", "bom-ref": "a", "properties": mark(marked)}]))
+            root, a = ([n for n in o.of_type("software_Package") if n["name"] == name][0] for name in "ra")
+            self.assertEqual([n["name"] for n in o.targets(root, "contains")], ["a"] if contained else [])
+            self.assertEqual("properties" in o.kept(a), not contained)
+
     def test_a_license_name_does_not_meet_the_name_of_another_license(self):
         o = self.convert(bom(components=[{"type": "file", "name": "f", "licenses": [{"license": {"name": "Own", "text": {"content": "T"}}}]}]))
         custom, = o.of_type("expandedlicensing_CustomLicense")

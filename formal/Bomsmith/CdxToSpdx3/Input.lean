@@ -94,6 +94,7 @@ structure Component where
   isFile : Bool
   children : List String
   underMetadata : Bool
+  isTopLevel : Bool
   namedByRef : Bool
 
 structure Service where
@@ -162,7 +163,8 @@ def Ctx.within (nsBase : String) (fields : O) : Ctx :=
   { fields, nsBase, iriOfPointer,
     components := components.map fun (r, name, namedByRef) =>
       { iri := nsBase ++ name, fields := r.fields, isFile := strOf r.fields "type" == some "file",
-        children := r.children.filterMap iriOfPointer.get?, underMetadata := r.underMetadata, namedByRef },
+        children := r.children.filterMap iriOfPointer.get?, underMetadata := r.underMetadata,
+        isTopLevel := !r.underMetadata && (r.pointer.splitOn "/").length == 3, namedByRef },
     services := services.1.reverse.map fun (r, name, _) =>
       { iri := nsBase ++ name, fields := r.fields, isNested := (r.pointer.splitOn "/").length > 3 },
     vulnerabilities := vulnerabilities.map fun (r, name, _) => { iri := nsBase ++ name, fields := r.fields },

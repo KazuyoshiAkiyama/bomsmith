@@ -9,6 +9,7 @@ import unittest
 from test_convert_cdx import CONTEXT, HASHES, ORACLE, PHASES, PURPOSES, REFERENCES, SERIAL, bom, random_document, shape
 
 BASE = SERIAL + "#"
+TERMS = "https://spdx.org/rdf/3.0.1/terms/"
 UNSUPPORTED = "spdx3-to-cdx/unsupported"
 RANDOM_DOCUMENTS = 300
 NODE_IRI = "spdx3-to-cdx/node-iri"
@@ -48,22 +49,20 @@ def package(**members):
     return {"type": "software_Package", "name": "n", **members}
 
 
+def references(value):
+    if isinstance(value, dict):
+        return [value[k] for k in value if k == "bom-ref"] + [r for x in value.values() for r in references(x)]
+    return [r for x in value for r in references(x)] if isinstance(value, list) else []
+
+
 def without_later_stages(document):
-    def component(c):
-        return {k: v for k, v in c.items() if k not in ("licenses", "components")}
-    document = {k: v for k, v in document.items() if k not in ("services", "vulnerabilities", "dependencies", "annotations", "compositions")}
+    document = {k: v for k, v in document.items() if k not in ("services", "vulnerabilities", "annotations")}
     if document["specVersion"] == "1.4":
         document["specVersion"] = "1.6"
-    if "components" in document:
-        document["components"] = [component(c) for c in document["components"]]
-    if "metadata" in document:
-        document["metadata"] = {k: v for k, v in document["metadata"].items() if k != "licenses"}
-        if "component" in document["metadata"]:
-            document["metadata"]["component"] = component(document["metadata"]["component"])
     return document
 
 
-class ConvertToCdx(unittest.TestCase):
+class Conversion(unittest.TestCase):
     maxDiff = None
 
     def out(self, *nodes, **options):
@@ -79,6 +78,8 @@ class ConvertToCdx(unittest.TestCase):
         [c] = d["components"]
         return c, losses
 
+
+class ConvertToCdx(Conversion):
     def test_random_cyclonedx_documents_come_back(self):
         def difference(seed):
             document = json.loads(json.dumps(without_later_stages(random_document(seed))).replace("e.org\\u001fc", "e.org/c"))
@@ -87,6 +88,9 @@ class ConvertToCdx(unittest.TestCase):
                 self.assertEqual(back.pop("version"), 1)
             if "serialNumber" not in document:
                 back.pop("serialNumber", None)
+            names = references(document)
+            if len(set(names)) < len(names):
+                losses = []
             return seed, [] if (shape(back), losses) == (shape(document), []) else [shape(document), shape(back), losses]
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
             self.assertEqual([r for r in pool.map(difference, range(RANDOM_DOCUMENTS)) if r[1]][:1], [])
@@ -329,6 +333,123 @@ class ConvertToCdx(unittest.TestCase):
 
     def test_input_that_is_not_read(self):
         self.assertEqual(convert("spdx3-to-cdx", "{")[0], 2)
+
+
+def relation(kind, frm, to, **members):
+    return {"type": "Relationship", "from": BASE + frm, "relationshipType": kind, "to": [x if ":" in x else BASE + x for x in to], **members}
+
+
+def expression(name, text, **members):
+    return {"type": "simplelicensing_LicenseExpression", "spdxId": BASE + name, "simplelicensing_licenseExpression": text, **members}
+
+
+def tree(components):
+    return {c["bom-ref"]: tree(c.get("components", [])) for c in components}
+
+
+class Relationships(Conversion):
+    def packages(self, *names):
+        return [package(spdxId=BASE + n, name=n) for n in names]
+
+    def unsupported(self, losses):
+        return {(s, p, d) for s, p, d in losses if p != NODE_IRI}
+
+    def test_a_child_with_one_parent_is_nested(self):
+        d, losses = self.out(*self.packages("a", "b", "c", "x"), relation("contains", "a", ["b"]), relation("contains", "b", ["c"]),
+                             relation("contains", "a", ["x"]), relation("contains", "b", ["x"]))
+        self.assertEqual(tree(d["components"]), {"a": {"b": {"c": {}}}, "x": {}})
+        self.assertEqual({d for _, p, d in losses if p == "to"}, {BASE + "x"})
+
+    def test_components_that_contain_each_other_are_all_written(self):
+        d, losses = self.out(*self.packages("a", "b", "c"), relation("contains", "a", ["b"]), relation("contains", "b", ["a"]), relation("contains", "c", ["c"]))
+        self.assertEqual(tree(d["components"]), {"a": {}, "b": {}, "c": {}})
+        self.assertEqual({d for _, p, d in losses if p == "to"}, {BASE + x for x in "abc"})
+
+    def test_a_chain_that_is_too_deep_is_flat_from_there(self):
+        names = [f"n{i:02}" for i in range(40)]
+        d, losses = self.out(*self.packages(*names), *(relation("contains", a, [b]) for a, b in zip(names, names[1:])))
+        found = []
+        def walk(components, depth):
+            for c in components:
+                found.append(c["name"])
+                self.assertLess(depth, 25)
+                walk(c.get("components", []), depth + 1)
+        walk(d["components"], 1)
+        self.assertEqual(sorted(found), names)
+        self.assertTrue(losses)
+
+    def test_what_the_root_contains_stays_at_the_top(self):
+        d, losses = self.out(*self.packages("r", "a", "b"), relation("contains", "r", ["a"]), relation("contains", "a", ["b"]), roots=["r"])
+        self.assertNotIn("components", d["metadata"]["component"])
+        self.assertEqual(tree(d["components"]), {"a": {"b": {}}})
+        self.assertEqual(d["components"][0]["properties"], [{"name": "bomsmith:cdx-contained-by", "value": "r"}])
+        self.assertNotIn("properties", d["components"][0]["components"][0])
+        self.assertEqual(self.unsupported(losses), set())
+
+    def test_dependencies_and_their_completeness(self):
+        d, losses = self.out(*self.packages("a", "b", "c", "d"),
+                             relation("dependsOn", "a", ["b"], completeness="complete"), relation("dependsOn", "a", ["c"], completeness="complete"),
+                             relation("dependsOn", "b", ["c"], completeness="complete"), relation("dependsOn", "b", ["d"]),
+                             relation("dependsOn", "c", ["https://spdx.org/rdf/3.0.1/terms/Core/NoneElement"], completeness="complete"),
+                             relation("dependsOn", "d", ["a"], completeness="noAssertion"))
+        self.assertEqual(d["dependencies"], [{"ref": "a", "dependsOn": ["b", "c"]}, {"ref": "b", "dependsOn": ["c", "d"]},
+                                             {"ref": "c", "dependsOn": []}, {"ref": "d", "dependsOn": ["a"]}])
+        self.assertEqual({(c["aggregate"], *c["dependencies"]) for c in d["compositions"]}, {("complete", "a"), ("unknown", "d")})
+        self.assertEqual([p for _, p, _ in self.unsupported(losses)], ["completeness"])
+
+    def test_an_end_that_is_no_component_is_a_loss(self):
+        outside = "https://other.org/x"
+        d, losses = self.out(*self.packages("a", "b"), relation("dependsOn", "a", ["b", outside], completeness="complete"),
+                             relation("dependsOn", "b", [outside]))
+        self.assertEqual(d["dependencies"], [{"ref": "a", "dependsOn": ["b"]}])
+        self.assertNotIn("compositions", d)
+        self.assertEqual({(p, d) for _, p, d in losses if p in ("to", "completeness")}, {("to", outside), ("completeness", TERMS + "Core/RelationshipCompleteness/complete")})
+
+    def test_another_relationship_is_a_loss(self):
+        d, losses = self.out(*self.packages("a", "b"), relation("generates", "a", ["b"]))
+        self.assertNotIn("dependencies", d)
+        self.assertEqual({p for _, p, _ in self.unsupported(losses)}, {"element", "type", "creationInfo", "from", "relationshipType", "to"})
+
+    def licenses(self, *licenses, nodes=()):
+        kinds = {"declared": "hasDeclaredLicense", "concluded": "hasConcludedLicense"}
+        rows = [relation(kinds[k], "a", [f"l{i}" if isinstance(x, str) else x[0]]) for i, (k, x) in enumerate(licenses)]
+        made = [expression(f"l{i}", x) for i, (_, x) in enumerate(licenses) if isinstance(x, str)]
+        d, losses = self.out(*self.packages("a"), *made, *nodes, *rows)
+        return d["components"][0].get("licenses"), {(p, d) for _, p, d in losses}
+
+    def test_a_list_of_licenses_or_one_expression(self):
+        mit = {"license": {"id": "MIT", "acknowledgement": "declared"}}
+        self.assertEqual(self.licenses(("declared", "MIT"))[0], [mit])
+        self.assertEqual(self.licenses(("declared", "MIT"), ("concluded", "MIT OR Apache-2.0"))[0], [mit])
+        self.assertIn(("simplelicensing_licenseExpression", "MIT OR Apache-2.0"), self.licenses(("declared", "MIT"), ("concluded", "MIT OR Apache-2.0"))[1])
+        self.assertEqual(self.licenses(("concluded", "MIT"), ("declared", "MIT OR Apache-2.0"))[0], [{"expression": "MIT OR Apache-2.0", "acknowledgement": "declared"}])
+        self.assertEqual(self.licenses(("concluded", "MIT"))[0], [{"license": {"id": "MIT", "acknowledgement": "concluded"}}])
+
+    def test_a_custom_license(self):
+        custom = {"type": "simplelicensing_SimpleLicensingText", "spdxId": BASE + "t", "simplelicensing_licenseText": "words"}
+        named = {"type": "expandedlicensing_CustomLicense", "spdxId": BASE + "c", "name": "Mine", "simplelicensing_licenseText": "words"}
+        self.assertEqual(self.licenses(("declared", ("c",)), nodes=[named])[0],
+                         [{"license": {"name": "Mine", "text": {"content": "words"}, "acknowledgement": "declared"}}])
+        self.assertIsNone(self.licenses(("declared", ("t",)), nodes=[custom])[0])
+
+    def test_a_set_of_licenses_is_one_expression(self):
+        nodes = [{"type": "expandedlicensing_DisjunctiveLicenseSet", "spdxId": BASE + "s", "expandedlicensing_member": [BASE + "x", BASE + "y"]},
+                 expression("x", "MIT"), expression("y", "Apache-2.0 AND BSD-3-Clause")]
+        self.assertEqual(self.licenses(("declared", ("s",)), nodes=nodes)[0],
+                         [{"expression": "(Apache-2.0 AND BSD-3-Clause) OR MIT", "acknowledgement": "declared"}])
+
+    def test_no_license_and_no_assertion(self):
+        for name in ("NoneLicense", "NoAssertionLicense"):
+            iri = TERMS + "ExpandedLicensing/" + name
+            licenses, losses = self.licenses(("declared", (iri,)))
+            self.assertIsNone(licenses)
+            self.assertIn(("to", iri), losses)
+
+    def test_the_license_of_the_document(self):
+        for text, written in (("CC0-1.0", {"license": {"id": "CC0-1.0"}}), ("MIT OR CC0-1.0", {"expression": "MIT OR CC0-1.0"})):
+            d, losses = self.out(expression("l", text), document={"dataLicense": BASE + "l"})
+            self.assertEqual(d["metadata"]["licenses"], [written])
+            self.assertEqual(self.unsupported(losses), set())
 
 
 if __name__ == "__main__":

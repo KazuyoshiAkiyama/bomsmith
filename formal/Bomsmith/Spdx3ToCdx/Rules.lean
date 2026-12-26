@@ -146,11 +146,54 @@ def nameWithoutGroup (n : Node) (kept : O) (name : String) : String :=
     if purlUsesGroup purl && !g.isEmpty && (g ++ "/").isPrefixOf name then (name.drop (g.length + 1)).toString else name
   | _, _ => name
 
+def customLicenses (i : Input) (n : Node) : List Node :=
+  (i.nodesAt n P.customIdToUri).filterMap fun e =>
+    (e.lit? P.value).bind fun iri => (i.node? (.iri iri)).filter (isA · [C.customLicense])
+
+structure WrittenLicense where
+  expression : String
+  custom? : Option Node := none
+
+def Ctx.licenseOf? (c : Ctx) (t : Term) : Option WrittenLicense := do
+  let n ← c.input.node? t
+  if isA n [C.customLicense] then return { expression := customId n, custom? := some n }
+  let (expression, _) ← Spdx3To2.licenseExpressionOf c.licenseEnv 64 [] true t
+  match customLicenses c.input n with
+  | [x] => if CdxToSpdx3.isOneId expression then return { expression := customId x, custom? := some x } else return { expression }
+  | _ => return { expression }
+
+def WrittenLicense.isListEntry (l : WrittenLicense) : Bool :=
+  l.custom?.isSome || (CdxToSpdx3.isOneId l.expression && !"LicenseRef-".isPrefixOf l.expression)
+
+def WrittenLicense.toCdx (l : WrittenLicense) (acknowledgement : Option String) : V :=
+  let ack := strField "acknowledgement" acknowledgement
+  match l.custom? with
+  | some n =>
+    let text := (n.lit? P.licenseText).filter (!·.isEmpty)
+    .obj [("license", .obj (("name", .str ((n.lit? P.name).getD l.expression)) ::
+      text.toList.map (fun s => ("text", .obj [("content", .str s)])) ++ ack))]
+  | none =>
+    if l.isListEntry then .obj [("license", .obj (("id", .str l.expression) :: ack))]
+    else .obj (("expression", .str l.expression) :: ack)
+
+def Ctx.licenses (c : Ctx) (n : Node) : List V :=
+  let of (type : V.RelationshipType) (acknowledgement : String) : List (WrittenLicense × String) :=
+    ((c.relsFrom.getD n.subject []).filter (·.is type)).flatMap fun r =>
+      (r.to.filterMap (c.licenseOf?)).map (·, acknowledgement)
+  let all := of .hasDeclaredLicense "declared" ++ of .hasConcludedLicense "concluded"
+  let written := match all with
+    | [] => []
+    | first :: _ =>
+      if c.specVersion == "1.7" then all
+      else if first.1.isListEntry then all.filter (·.1.isListEntry) else [first]
+  (written.map fun (l, a) => l.toCdx (some a)).eraseDups
+
 def readsAsComponent (fields : O) : Bool := (Component.read (.obj fields)).toOption.isSome
 
 def isDependencyMark (key : String) : Bool := "dependency.".isPrefixOf key
 
-def componentFields (i : Input) (p : Placed) : O :=
+def componentFields (c : Ctx) (p : Placed) (children : List V) : O :=
+  let i := c.input
   let n := p.node
   let kept := (keptValues i n).filter fun (k, _) => !isDependencyMark k
   let (cpe, properties) := cpeFields i n
@@ -165,11 +208,64 @@ def componentFields (i : Input) (p : Placed) : O :=
     arrField "authors" ((agents i n P.originatedBy C.person).map contact) ++
     strField "version" (n.lit? P.packageVersion) ++ strField "description" (n.lit? P.description) ++
     arrField "hashes" ((i.nodesAt n P.verifiedUsing).filterMap hashOf) ++
-    strField "copyright" (n.lit? P.copyrightText) ++ strField "cpe" cpe ++
+    arrField "licenses" (c.licenses n) ++ strField "copyright" (n.lit? P.copyrightText) ++ strField "cpe" cpe ++
     strField "purl" (n.lit? P.packageUrl) ++
     arrField "omniborId" (contentIdentifiers i n .gitoid) ++ arrField "swhid" (contentIdentifiers i n .swhid) ++
     arrField "externalReferences" (externalReferences i n) ++
-    arrField "properties" (properties.map fun (k, v) => property k v)
+    arrField "components" children ++
+    arrField "properties" ((properties ++ (if c.topLevelInRoot.contains n.subject then
+      (c.root?.bind (·.bomRef)).toList.map fun r => (CdxToSpdx3.containedBy, some r) else [])).map fun (k, v) => property k v)
+
+def componentTree (c : Ctx) : Nat → Placed → O
+  | 0, p => componentFields c p []
+  | n + 1, p => componentFields c p ((c.children.getD p.node.subject []).map fun q => .obj (componentTree c n q))
+
+def Ctx.tree (c : Ctx) (p : Placed) : V := .obj (componentTree c nestedLevels p)
+
+structure DependencyGroup where
+  ref : String
+  dependsOn : List String
+  sharedCompleteness? : Option V.RelationshipCompleteness
+
+def dependencyGroup? (c : Ctx) (frm : Term) (rels : List Rel) : Option DependencyGroup := do
+  let ref ← c.ref? frm
+  let ends := (rels.flatMap (·.to)).filter (· != .iri I.noneElement)
+  let written := ends.filterMap c.ref?
+  guard (!written.isEmpty || ends.isEmpty)
+  let stated := (rels.map fun r => r.node.values P.completeness).eraseDups
+  let sharedCompleteness? := match stated with
+    | [[t]] => if written.length == ends.length && !ends.isEmpty then
+        V.RelationshipCompleteness.all.find? fun a => t == .iri a.iri else none
+    | _ => none
+  return { ref, dependsOn := (Spdx3To2.sortedStrings written).eraseDups, sharedCompleteness? }
+
+def dependencyGroups (c : Ctx) : List (Term × DependencyGroup) :=
+  sortOn (·.2.ref) <| c.relsFrom.toList.filterMap fun (t, rels) =>
+    match rels.filter (·.is .dependsOn) with
+    | [] => none
+    | rels => (dependencyGroup? c t rels).map (t, ·)
+
+def dependency (c : Ctx) (t : Term) (g : DependencyGroup) : V :=
+  let kept := ((c.input.node? t).map (keptValues c.input)).getD []
+  let provides := (kept.get? "dependency.provides").toList.map ("provides", ·)
+  let dependsOn := if g.dependsOn.isEmpty && (kept.get? "dependency.dependsOn").isSome then []
+    else [("dependsOn", .arr (g.dependsOn.map .str))]
+  .obj (("ref", .str g.ref) :: dependsOn ++ provides)
+
+def generalAggregate : V.RelationshipCompleteness → Aggregate
+  | .complete => .complete
+  | .incomplete => .incomplete
+  | .noAssertion => .unknown
+
+def compositions (groups : List DependencyGroup) : List V :=
+  V.RelationshipCompleteness.all.filterMap fun a =>
+    match groups.filter (·.sharedCompleteness? == some a) with
+    | [] => none
+    | gs => some (.obj [("aggregate", .str (ctorName (generalAggregate a))),
+        ("dependencies", .arr (gs.map fun g => .str g.ref))])
+
+def Ctx.dataLicenses (c : Ctx) : List V :=
+  (((c.input.doc?.map (·.sorted P.dataLicense)).getD []).filterMap c.licenseOf?).take 1 |>.map (·.toCdx none)
 
 def Ctx.creation? (c : Ctx) : Option Node :=
   (c.input.doc? <|> c.input.sbom?).bind fun d => (c.input.nodesAt d P.creationInfo).head?
@@ -200,23 +296,25 @@ def metadataFields (c : Ctx) (kept : O) : O :=
       let tools := agents i n P.createdUsing C.tool
       if tools.isEmpty then [] else [("tools", .obj [("components", .arr (tools.map tool))])]) ++
     from? (fun n => arrField "authors" ((agents i n P.createdBy C.person).map contact)) ++
-    c.root?.toList.map (fun p => ("component", .obj (componentFields i p))) ++
-    from? (fun n => organizationField "manufacturer" (agents i n P.createdBy C.organization))
+    c.root?.toList.map (fun p => ("component", c.tree p)) ++
+    from? (fun n => organizationField "manufacturer" (agents i n P.createdBy C.organization)) ++
+    arrField "licenses" c.dataLicenses
 
 def readsAsDocument (fields : O) : Bool := (Doc.read (.obj fields)).toOption.isSome
-
-def specVersion (kept : O) : String := if strOf kept "specVersion" == some "1.7" then "1.7" else "1.6"
 
 def documentFields (c : Ctx) : O :=
   let i := c.input
   let doc := i.doc?.getD { subject := .iri "", props := [] }
   let kept := keptValues i doc
   let metadata := metadataFields c kept
+  let groups := dependencyGroups c
   withKept readsAsDocument (kept := kept.filter fun (k, _) => !(metadataPrefix.isPrefixOf k) && k != "specVersion") <|
-    [("bomFormat", .str "CycloneDX"), ("specVersion", .str (specVersion kept)),
+    [("bomFormat", .str "CycloneDX"), ("specVersion", .str c.specVersion),
      ("serialNumber", .str (serialNumber c)), ("version", .num 1)] ++
     (if metadata.isEmpty then [] else [("metadata", .obj metadata)]) ++
-    arrField "components" (c.components.map fun p => .obj (componentFields i p)) ++
+    arrField "components" (c.components.map c.tree) ++
+    arrField "dependencies" (groups.map fun (t, g) => dependency c t g) ++
+    arrField "compositions" (compositions (groups.map (·.2))) ++
     arrField "externalReferences" (externalReferences i doc) ++
     arrField "properties" ((ownProperties i doc).map fun (k, v) => property k v)
 

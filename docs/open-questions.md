@@ -660,3 +660,59 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. The comment says the same in other words.
 - Reason. `CLAUDE.md` does not allow a copy of the text of a standard.
 - Other options. Declare the license of the model for the file. The text stays. Change nothing. It needs no work.
+
+### J11. AI models and datasets in CycloneDX
+
+- Problem. The table of the mapping gives no CycloneDX type for `ai_AIPackage` and `dataset_DatasetPackage` without a purpose.
+- Adopted. The purpose decides the type, as for any package. With no purpose the type is `application`. The class and the properties of the AI and Dataset profiles are losses.
+- Reason. The CycloneDX 1.6 schema names `application` for a component without a more specific type, and the maintainer chose this rule for packages in general.
+- Other options. `machine-learning-model` and `data` from the class. A reader of the CycloneDX file sees what the package is. Refuse such a document. No file loses these properties.
+
+### J12. A component with no name
+
+- Problem. CycloneDX requires `name`, and an SPDX 3 element can have none.
+- Adopted. The IRI of the element is the name.
+- Reason. The IRI is in the input, so the conversion makes nothing up.
+- Other options. An empty name. A reader sees that the name is missing. Leave the component out. No name is filled in.
+
+### J13. A license identifier that is not in the SPDX License List
+
+- Problem. The CycloneDX 1.6 schema allows only identifiers of the list in `license.id`, and bomsmith does not hold the list.
+- Adopted. Any single identifier that does not start with `LicenseRef-` becomes `license.id`.
+- Reason. An SPDX license expression allows no other identifier, so only an input that is already wrong gives such an output.
+- Other options. Keep a copy of the list. The output always follows the schema. Write every license as an `expression`. No list is needed.
+
+### J14. A relationship to an element that the document does not hold
+
+- Problem. SPDX 3 can name an element by its IRI without holding it. CycloneDX has a reference only for a `bom-ref` and a BOM-Link.
+- Adopted. The relationship to such an element is a loss, except when the IRI is a BOM-Link.
+- Reason. A `dependsOn` value that names nothing does not follow the CycloneDX specification.
+- Other options. Write a component with only the IRI. The dependency stays visible. Write the IRI as the reference. The output is smaller.
+
+### J15. The version in the name of a tool
+
+- Problem. SPDX 3 holds a tool as one name, such as `syft-1.0`, and CycloneDX has `name` and `version`.
+- Adopted. The part after the last hyphen is the version when it starts with a digit, or with `v` and a digit.
+- Reason. The conversion from CycloneDX joins the two with a hyphen, and the reverse conversion checks the result. A name that does not come back is a declared loss.
+- Other options. Write the whole text as the name. No name is ever split at the wrong place.
+
+### J16. The theorem statements about the losses
+
+- Problem. `losses_complete` and `losses_sound` are new theorems for the conversion to CycloneDX.
+- Adopted. Both statements hold as `docs/p1/e5-contract.md` gives them.
+- Reason. The first says that no loss is silent, and the second says that no declared loss is false.
+- Other options. Accept them with the theorem about the restoration. There is one review. Leave both open. It needs no work.
+
+### J17. Two components that contain one component
+
+- Problem. CycloneDX can nest a component in one place only.
+- Adopted. Such a component stays at the top level, and each `contains` is a loss.
+- Reason. The mapping nests a child only when it has one parent, and a choice between two parents would say something that the input does not say.
+- Other options. Nest it in the first parent. One `contains` stays. Write the component twice. Both places stay visible.
+
+### J18. Several licenses that CycloneDX 1.6 cannot hold together
+
+- Problem. `licenses` is either a list of single licenses or one expression.
+- Adopted. The declared license decides. When it is a single license, all single licenses are written, and each expression is a loss. When it is an expression, only this expression is written.
+- Reason. The mapping has this rule, and the declared license is the statement of the author of the package.
+- Other options. Join all licenses with `AND`. Every identifier stays visible. Always write a list. More than one license stays in most files.
