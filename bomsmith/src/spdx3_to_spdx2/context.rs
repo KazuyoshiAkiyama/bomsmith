@@ -112,7 +112,7 @@ pub(crate) struct License<'g> {
 
 pub(crate) enum ReadLicense<'g> {
     Written(License<'g>),
-    TooLong,
+    Refused { from_level: usize },
 }
 
 pub(crate) type ReadLicenses<'g> = HashMap<&'g Term, ReadLicense<'g>>;
@@ -170,21 +170,28 @@ impl<'g> LicenseReader<'_, 'g> {
                 let is_in_reach = self.path.len() + known.levels <= LICENSE_LEVELS;
                 return is_in_reach.then(|| known.clone());
             }
-            Some(ReadLicense::TooLong) => return None,
-            None => {}
+            Some(ReadLicense::Refused { from_level }) if self.path.len() >= *from_level => {
+                return None;
+            }
+            _ => {}
         }
         let node = *self.nodes.get(license)?;
+        let level = self.path.len();
         self.path.push(&node.subject);
-        let read = self.read_node(node);
+        let read = match self.read_node(node) {
+            None => ReadLicense::Refused { from_level: level },
+            Some(read) if read.expression.len() > STRING_BYTES => {
+                ReadLicense::Refused { from_level: 0 }
+            }
+            Some(read) => ReadLicense::Written(read),
+        };
         self.path.pop();
-        let read = read?;
-        if read.expression.len() > STRING_BYTES {
-            self.known.insert(&node.subject, ReadLicense::TooLong);
-            return None;
-        }
-        self.known
-            .insert(&node.subject, ReadLicense::Written(read.clone()));
-        Some(read)
+        let written = match &read {
+            ReadLicense::Written(license) => Some(license.clone()),
+            ReadLicense::Refused { .. } => None,
+        };
+        self.known.insert(&node.subject, read);
+        written
     }
 
     fn read_node(&mut self, node: &'g Node) -> Option<License<'g>> {

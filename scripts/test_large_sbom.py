@@ -110,6 +110,20 @@ class LargeSbom(unittest.TestCase):
                       "expandedlicensing_member": [f"https://e.org/l#s{i - 1}"]} for i in range(1, sets + 1)]
             self.assertEqual(self.written_expressions_with_input_given_back([leaf, *chain]), expected, sets)
 
+    def test_a_license_that_a_set_above_64_levels_holds_too(self):
+        leaf = {"type": "simplelicensing_LicenseExpression", "spdxId": "s0", "simplelicensing_licenseExpression": "A OR B"}
+        names = ["s0", *(f"s{i}" for i in range(1, 63)), "top", "outer"]
+        chain = [{"type": "expandedlicensing_ConjunctiveLicenseSet", "spdxId": name, "expandedlicensing_member": [f"https://e.org/l#{member}"]}
+                 for member, name in zip(names, names[1:])]
+        self.assertEqual(self.written_expressions_with_input_given_back([leaf, *chain]), {"SPDX 2.3": "A OR B", "CycloneDX": ["A OR B"]})
+
+    def test_license_sets_that_share_a_member_that_the_document_does_not_have(self):
+        members = [{"type": "simplelicensing_LicenseExpression", "spdxId": f"m{i}", "simplelicensing_licenseExpression": f"L{i}"} for i in range(250)]
+        conjunctive = lambda name, *of: {"type": "expandedlicensing_ConjunctiveLicenseSet", "spdxId": name, "expandedlicensing_member": [f"https://e.org/l#{m}" for m in of]}
+        sets = [conjunctive("top" if i == 0 else f"s{i}", *(m["spdxId"] for m in members), f"s{i + 1}") for i in range(60)]
+        others = [conjunctive(f"other{i}", "top") for i in range(30_000)]
+        self.assertEqual(self.written_expressions_with_input_given_back([*members, *sets, *others]), NO_EXPRESSION)
+
     def test_a_long_chain_of_blank_nodes(self):
         WORK.mkdir(parents=True, exist_ok=True)
         info = {"@id": "_:c", "type": "CreationInfo", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z",

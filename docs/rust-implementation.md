@@ -113,8 +113,7 @@ The table shows one run each on an SPDX 2.3 document of 48 MB, the result of `do
 - A long chain of blank nodes in SPDX 3 below an element that SPDX 2.3 keeps. The report names each node of the chain by the whole path to it. 4,000 nodes give a report of 153 MB in 0.6 s, with 0.3 GB of memory.
 - Annotations of SPDX 3 that share one creation information with many creators. The report has one entry for each annotation and each creator that SPDX 2.3 does not keep. 2,000 of both give a report of 756 MB in 9 s, with 1.5 GB of memory.
 - A long chain of blank nodes in SPDX 3 that several blank nodes with the same content each name in full. The time grows with the square of its length. 8,000 nodes that two others name need 9 s.
-- License sets of SPDX 3 with long expressions. The conversions keep the expression of each license. `convert spdx3-to-cdx` needs 2.4 GB for 1,200 sets that share two expressions of 1 MiB. The input has 2.4 MB.
-- License sets of SPDX 3 that share a member that cannot be written, such as one that the document does not have. Each set looks for that member again. 10,000 sets above 60 levels of 250 members need 27 s or more.
+- License sets of SPDX 3 with long expressions. The conversions keep the expression of each license. `convert spdx3-to-cdx` needs 2.4 GB for 1,200 sets that share two expressions of 1 MiB. The input has 2.4 MB. They also read the whole expression again for each license that uses it. 4,000 `OrLaterOperator` elements on one expression of 4 MiB need 14 s. The input has 4.9 MB.
 - Packages of SPDX 3 that share one license set. 1,000 packages with a set of 1,000 members need 2.6 s, because each package of SPDX 2.3 states the whole expression. The input has 0.4 MB, and the output has 32 MB.
 - An element of SPDX 3 with thousands of properties that several objects of `@graph` give in descending order. A file of 12 MB with 400 elements of 4,090 properties each needs 4.4 s, and 2.0 s in ascending order.
 
