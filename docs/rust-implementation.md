@@ -6,7 +6,7 @@ The Rust implementation of bomsmith does what the Lean model on the branch `lean
 
 The Lean files do not change. The `oracle` binary of the model gives the expected result, and the Rust binary has to give the same one.
 
-- The Rust binary `bomsmith` takes the same commands and arguments as `oracle`. The environment variable `ORACLE` names the binary that a test suite in `scripts/` runs, so each suite checks both.
+- The Rust binary `bomsmith` takes the commands of the table below with the arguments of `oracle`. `jsonld-roundtrip` and `spdx2-convert` take one file for each call. The environment variable `ORACLE` names the binary that a test suite in `scripts/` runs, so each suite checks both.
 - A comparison runs both binaries on the test inputs and on generated documents. The outputs, the reports, and the loss lists have to be equal, and both have to accept or refuse the input. Error messages can differ. A refused input gives the exit code 2 for each command, although `oracle` gives 1 in a few cases, such as a file that is not UTF-8.
 - When all commands pass, the outputs of the model become files under `tests/`. They cover the samples and a set of generated documents, with the seed and the commit of `lean-model`. Then `main` loses the Lean files, and the tests need no Lean.
 
@@ -21,9 +21,9 @@ The data has one form for each stage, and each form has one owner.
 | `Json` | A JSON value. Numbers are exact, and the keys of an object are in the order of their code points. | `json` |
 | `Graph` | The nodes of an SPDX 3 document. Each node has its set of properties, each with an IRI and a `Term`. | `graph` |
 | `Term` | An IRI, a blank node, or a literal with its datatype | `graph` |
-| `spdx2::Document` | An SPDX 2.3 document, from JSON or from tag-value | `spdx2` |
+| `spdx2::document::Document` | An SPDX 2.3 document, from JSON or from tag-value | `spdx2` |
 | `cdx::Document` | A CycloneDX 1.6 document | `cdx` |
-| `Emit` | The triples and the losses that one rule gives | `convert` |
+| `Conversion` | The graph, the losses with their places, and the places that gave each other node | `spdx2_to_spdx3` |
 | `LossList` | The content of a loss list file | `loss_list` |
 
 `spdx3_rs::Document` occurs only in the module `spdx3`, which turns it into a `Graph`. The module `json` reads each SPDX 3 input first. It applies the limits, finds the lone surrogates and the parts that the reader does not use, and keeps the input for the loss list. `spdx3-rs` accepts some input that the model refuses, such as `1e64` or 101 items under `@type`, and it does not tell where a lone surrogate was. An SPDX 3 input is therefore parsed twice.
@@ -39,7 +39,8 @@ A module uses only modules in the rows above it.
 | `spdx3` | Reads SPDX 3 with `spdx3-rs`, applies the context, and writes JSON-LD |
 | `spdx2`, `cdx` | Read and write the other formats |
 | `mapping` | The tables of `docs/mapping/` |
-| `convert` | The rules of the four directions. A rule is a row of a table with its field, its losses, and a function. |
+| `vocabulary` | The IRIs of SPDX 3, by the short names of the context |
+| `spdx2_to_spdx3` | The conversion from SPDX 2.3, the places that the reader leaves out, and the report. The other directions get a module each. |
 | `loss_list` | Compares two documents, writes the loss list, and restores |
 | `check` | The rule packs |
 | `main` | The commands |
@@ -50,14 +51,14 @@ A module uses only modules in the rows above it.
 | --- | --- | --- | --- |
 | R0 | Every suite takes `ORACLE`. The program that compares two binaries. A seeded generator of SPDX 2.3 documents. | The model equals itself, and a changed binary does not. | done |
 | R1 | `json`, `graph`, `spdx3`. `read-jsonld`, and `jsonld-roundtrip --write` for each file. | `tests/spdx3-reader/cases.json` without the reported places, and the comparison of the written graphs | done |
-| R2 | `gen-rust` for the tables of the model. `spdx2-json`, `spdx2-tv`, `spdx2-convert`, `convert json`, `convert tv`, `rules`, `tables`. | `check_convert.sh` without the loss lists, and the comparison | open |
+| R2 | `spdx2-convert`, `convert json`, `convert tv`, `rules`, `tables` | The comparison, and random documents with odd values and random tag-value texts | done |
 | R3 | `convert spdx3`, `rules-to-spdx2`, and the validity check of the SPDX 2.3 output | `test_convert_to_spdx2.py` without the loss lists, the comparison, and shuffled inputs | open |
 | R4 | `cdx-json`, `cdx-tables`, `convert cdx`, `convert spdx3-to-cdx` | `test_cdx_json.py`, `test_cdx_tables.py`, `test_convert_cdx.py`, `test_convert_to_cdx.py`, and the comparison | open |
-| R5 | `--loss-list`, `--fail-on-loss`, `restore`, `loss-list-schema` | `test_loss_list.py`, `test_loss_list_spec.py`, `test_limits.py`, `test_spdx3_reader.py`, and the comparison | open |
+| R5 | `--loss-list`, `--fail-on-loss`, `--verify`, `--nt`, `restore`, `loss-list-schema` | `check_convert.sh`, `test_loss_list.py`, `test_loss_list_spec.py`, `test_limits.py`, `test_spdx3_reader.py`, and the comparison | open |
 | R6 | `gen-rust` for the rule packs, the patterns, and the license identifiers. `check`. | `test_check.py`, the comparison, and a script that compares with pyshacl | open |
 | R7 | The expected results become files. CI, the pages, `CLAUDE.md`, `REUSE.toml`, and all scripts use `bomsmith`. `main` loses the Lean files. | All suites on a checkout with no Lean | open |
 
-The Rust binary does not get `decode`, `project`, `compare-docs`, `roundtrip`, `to-spdx2-orders`, and the `-fuzz` commands. They test the model itself. Each check that uses them is either replaced or removed.
+The Rust binary does not get `decode`, `project`, `compare-docs`, `roundtrip`, `to-spdx2-orders`, `spdx2-json`, `spdx2-tv`, and the `-fuzz` commands. They test the model itself. Each check that uses them is either replaced or removed.
 
 | Check with a command of the model | In Rust |
 | --- | --- |
@@ -65,6 +66,7 @@ The Rust binary does not get `decode`, `project`, `compare-docs`, `roundtrip`, `
 | `to-spdx2-orders` | The same generator with shuffled nodes |
 | `restore-fuzz` | The same generator with `test_loss_list_spec.py` |
 | `roundtrip`, `compare-docs` | `--loss-list`, which compares the input and the reconverted document (J35) |
+| `spdx2-json`, `spdx2-tv` | `spdx2-convert` in the four combinations of the two forms |
 | `project`, `decode`, `xtask diff-test` | Removed with the model of P0 |
 | `check_approved_statements.py`, `gen_json_lemmas.py` | Removed, because they check and write Lean |
 
@@ -76,9 +78,9 @@ Rust has no proofs. Each theorem of the model instead gives a property that a te
 | --- | --- | --- | --- |
 | `readValue_correct` | The triples are exactly those that the node objects of the document state. | Equal written graphs, with datatypes and blank nodes, for the reader cases and generated graphs. A unit test for the labels of blank nodes. | R1 |
 | `decimalText_exact`, `loneSurrogateParts_eq_nil` | A number keeps its value. A lone surrogate is always reported. | `test_spdx3_reader.py` | R1, R5 |
-| `Class.mem_all`, `Class.ofIri?_iri`, `Terms.P.all_known`, `registry_keys_nodup` | The tables have each class, each property, and each field once. | Tests over the whole tables | R2 |
+| `Class.mem_all`, `Class.ofIri?_iri`, `Terms.P.all_known`, `registry_keys_nodup` | The tables have each class, each property, and each field once. | Equal output of `tables` and `rules`. The compiler refuses a `match` that leaves out a field of an SPDX 2.3 record. | R2 |
 | `Spdx2.Json.Doc.read_write`, `readLines_writeLines`, `lexLines_renderLines` | An SPDX 2.3 document that is written and read again is the same. | Round trip of the samples and of generated documents | R2 |
-| `toSpdx3_sound`, `toSpdx3_complete` | Each triple comes from a rule, and each field gives a triple, a declared loss, or no information. | Equal output and report. A field with no row in the table of rules stops the program. | R2 |
+| `toSpdx3_sound`, `toSpdx3_complete` | Each triple comes from a rule, and each field gives a triple, a declared loss, or no information. | Equal output and report. Each function of an element names every field of its record, so a new field with no rule does not compile. | R2 |
 | `actorIri_unique`, `actorTables_id`, `actor_iri` | Two different actors have two IRIs. | Equal output on inputs with collisions | R2 |
 | `licenseInfo_exact` | A license list comes back exactly from the output. | Round trip of generated license lists | R2 |
 | `contributorText_splitContributor`, `splitContributor_*`, `contributorMisread_iff`, `emailOf_isEmail` | A contributor text comes back, or the loss is declared. | Unit tests on texts with parentheses and addresses, and equal reports | R2, R3 |
@@ -96,3 +98,14 @@ Rust has no proofs. Each theorem of the model instead gives a property that a te
 | The theorems with a name that ends in `Fast` | Two versions of one function agree. | None. The Rust code has one version. | |
 
 A test covers the inputs that it runs, and a proof covers all inputs. The loss list makes up for a part of this difference. The Rust code computes `givesInputBack` for each input, from the loss list and the reconverted document. When a conversion rule drops a value, the loss list therefore still shows it. A value that the reader of the input drops is missing on both sides, and the loss list does not show it. The checks of R1 are the evidence for the reader.
+
+## Speed and memory
+
+The table shows one run each on an SPDX 2.3 document of 91 MB with 100,000 packages, 100,000 files, and 200,000 relationships. Both grow in proportion to the size of the input.
+
+| Command | Time | Memory |
+| --- | --- | --- |
+| `convert json` | 23 s | 4.6 GB |
+| `jsonld-roundtrip --write` on the result, 303 MB | 9 s | 3.0 GB |
+
+The memory is mostly in the objects of `Json` and `Graph`, because a `BTreeMap` with one entry takes the space of eleven. When R7 is done, this is the first point to improve.

@@ -4,20 +4,14 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use spdx3_rs::{Document, Object as Node, Value};
 
-use crate::graph::{Graph, Iri, Properties, Term};
+use crate::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, XSD, xsd};
 use crate::json::{self, Json, Number, Object};
 
 pub const CONTEXT_URL: &str = "https://spdx.org/rdf/3.0.1/spdx-context.jsonld";
 pub const KEY_ORDER: [&str; 4] = ["@context", "type", "spdxId", "@id"];
 /// The document and `@graph` are the levels above a node.
 const LEVEL_OF_A_NODE: usize = 3;
-const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 const SEE_ALSO: &str = "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/seeAlso";
-const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
-
-fn xsd(name: &str) -> Iri {
-    format!("{XSD}{name}").into()
-}
 
 #[derive(Debug, Clone, PartialEq)]
 enum Coercion {
@@ -313,7 +307,7 @@ fn nested_nodes(graph: &Graph) -> HashSet<&Term> {
             .nodes
             .get(node)
             .into_iter()
-            .flat_map(|properties| properties.values().flatten())
+            .flat_map(|properties| properties.values().flat_map(Objects::iter))
         {
             if is_held_once(object) && nested.insert(object) {
                 open.push(object);
@@ -347,7 +341,7 @@ impl Writer<'_> {
             }
             let name = self.context.name_of(predicate);
             let coercion = self.context.property(name).coercion;
-            let is_list = self.lists.0.contains(&**predicate) || objects.len() > 1;
+            let is_list = self.lists.0.contains(&**predicate) || !objects.is_one();
             let level = if is_list {
                 within_depth(object_level + 1)?
             } else {
@@ -479,7 +473,7 @@ mod tests {
             text: "2".into(),
             datatype: xsd("integer"),
         };
-        assert!(graph.nodes[&labels[0]]["x"].contains(&two));
+        assert_eq!(graph.nodes[&labels[0]]["x"], Objects::One(two));
         Ok(())
     }
 

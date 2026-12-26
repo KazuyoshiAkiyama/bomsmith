@@ -20,7 +20,7 @@ const FIRST_TAGS_OF_ELEMENTS: [&str; 6] = [
 const RANGE_TAGS: [&str; 2] = ["SnippetByteRange", "SnippetLineRange"];
 const RANGE_DIGITS: usize = 64;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Line {
     pub tag: String,
     pub value: String,
@@ -57,6 +57,17 @@ pub fn lines_of(text: &str) -> Vec<&str> {
         .collect()
 }
 
+/// The text of the value that starts on line `number`, with the tag, up to the line that ends it.
+pub(crate) fn text_from_line(lines: &[&str], number: usize) -> String {
+    let lines = &lines[number - 1..];
+    let is_open = opened_text(lines[0]).is_some_and(|text| !text.contains(TEXT_CLOSE));
+    let more = lines[1..]
+        .iter()
+        .position(|line| line.contains(TEXT_CLOSE))
+        .map_or(lines.len(), |at| at + 2);
+    lines[..if is_open { more } else { 1 }].join("\n")
+}
+
 /// A line that has a tag, and the number of the line that it starts on.
 pub type NumberedLine = (usize, Line);
 
@@ -68,9 +79,20 @@ pub(crate) fn opened_text(line: &str) -> Option<&str> {
         .strip_prefix(TEXT_OPEN)
 }
 
-pub fn tagged_lines(lines: &[&str]) -> (Vec<NumberedLine>, Vec<Warning>) {
-    let mut out = Vec::new();
-    let mut warnings = Vec::new();
+#[derive(Debug, Default)]
+pub struct TaggedLines {
+    pub lines: Vec<NumberedLine>,
+    pub warnings: Vec<Warning>,
+    /// The numbers of the lines that have text after `</text>`, which the reader leaves out.
+    pub with_text_after_value: Vec<usize>,
+}
+
+pub fn tagged_lines(lines: &[&str]) -> TaggedLines {
+    let mut out = TaggedLines::default();
+    let has_more = |line: &str| {
+        line.split_once(TEXT_CLOSE)
+            .is_some_and(|(_, rest)| !trim(rest).is_empty())
+    };
     let mut open: Option<NumberedLine> = None;
     for (i, line) in lines.iter().enumerate() {
         if let Some((_, started)) = &mut open {
@@ -80,7 +102,9 @@ pub fn tagged_lines(lines: &[&str]) -> (Vec<NumberedLine>, Vec<Warning>) {
                     .map_or(line, |(before, _)| before),
             );
             if line.contains(TEXT_CLOSE) {
-                out.extend(open.take());
+                out.lines.extend(open.take());
+                out.with_text_after_value
+                    .extend(has_more(line).then_some(i + 1));
             }
             continue;
         }
@@ -89,48 +113,40 @@ pub fn tagged_lines(lines: &[&str]) -> (Vec<NumberedLine>, Vec<Warning>) {
             continue;
         }
         let Some((tag, value)) = line.split_once(':') else {
-            warnings.push(Warning {
+            out.warnings.push(Warning {
                 line: Some(i + 1),
                 message: format!("line is not `Tag: value`: {trimmed}"),
             });
             continue;
         };
         let tag = trim(tag).to_owned();
-        match opened_text(line) {
-            Some(text) => match text.split_once(TEXT_CLOSE) {
-                Some((value, _)) => out.push((
-                    i + 1,
-                    Line {
-                        tag,
-                        value: value.to_owned(),
-                    },
-                )),
-                None => {
-                    open = Some((
-                        i + 1,
-                        Line {
-                            tag,
-                            value: text.to_owned(),
-                        },
-                    ))
-                }
-            },
-            None => out.push((
-                i + 1,
+        let number = i + 1;
+        let numbered = |value: &str| {
+            (
+                number,
                 Line {
                     tag,
-                    value: trim(value).to_owned(),
+                    value: value.to_owned(),
                 },
-            )),
+            )
+        };
+        match opened_text(line).map(|text| (text, text.split_once(TEXT_CLOSE))) {
+            None => out.lines.push(numbered(trim(value))),
+            Some((text, None)) => open = Some(numbered(text)),
+            Some((_, Some((value, _)))) => {
+                out.lines.push(numbered(value));
+                out.with_text_after_value
+                    .extend(has_more(line).then_some(number));
+            }
         }
     }
     if let Some((line, Line { tag, .. })) = open {
-        warnings.push(Warning {
+        out.warnings.push(Warning {
             line: Some(line),
             message: format!("`{tag}`: <text> is not closed"),
         });
     }
-    (out, warnings)
+    out
 }
 
 pub(crate) fn checksum_text(checksum: &Checksum) -> String {
@@ -836,7 +852,11 @@ impl Reader {
 
 /// Reads a document. A part that the format does not have becomes a warning.
 pub fn read(text: &str) -> Result<(Document, Vec<Warning>), String> {
-    let (lines, mut warnings) = tagged_lines(&lines_of(text));
+    let TaggedLines {
+        lines,
+        mut warnings,
+        ..
+    } = tagged_lines(&lines_of(text));
     let mut reader = Reader {
         document: Document::default(),
         current: Current::Header,

@@ -53,6 +53,10 @@ pub struct Number {
 }
 
 impl Number {
+    pub fn from_count(count: usize) -> Number {
+        Number::from_json(&count.to_string())
+    }
+
     pub(crate) fn from_json(text: &str) -> Number {
         let (negative, text) = text
             .strip_prefix('-')
@@ -124,7 +128,34 @@ impl Number {
     }
 }
 
+impl From<&str> for Json {
+    fn from(text: &str) -> Json {
+        Json::Text(text.to_owned())
+    }
+}
+
 impl Json {
+    pub fn object<const N: usize>(entries: [(&str, Json); N]) -> Json {
+        Json::Object(entries.map(|(key, value)| (key.to_owned(), value)).into())
+    }
+
+    /// The value with `change` applied to each text and key.
+    fn with_text(&self, change: &impl Fn(&str) -> String) -> Json {
+        match self {
+            Json::Text(text) => Json::Text(change(text)),
+            Json::Array(items) => {
+                Json::Array(items.iter().map(|item| item.with_text(change)).collect())
+            }
+            Json::Object(object) => Json::Object(
+                object
+                    .iter()
+                    .map(|(key, value)| (change(key), value.with_text(change)))
+                    .collect(),
+            ),
+            other => other.clone(),
+        }
+    }
+
     pub fn as_text(&self) -> Option<&str> {
         match self {
             Json::Text(text) => Some(text),
@@ -268,19 +299,83 @@ pub fn parse_sbom(bytes: &[u8]) -> Result<Json, String> {
 /// Each lone surrogate becomes U+FFFD.
 pub fn parse(bytes: &[u8]) -> Result<Json, String> {
     let text = std::str::from_utf8(bytes).map_err(|e| e.to_string())?;
-    let mut parser = Parser { text, at: 0 };
+    parse_marked(text, None).map(|(json, _)| json)
+}
+
+/// `mark` takes the place of the `\\` of each lone surrogate. The result says whether there is one.
+fn parse_marked(text: &str, mark: Option<char>) -> Result<(Json, bool), String> {
+    let mut parser = Parser {
+        text,
+        at: 0,
+        mark,
+        has_lone_surrogate: false,
+    };
     let value = parser.value(0)?;
     parser.space();
     if parser.at < text.len() {
         Err(parser.error("the text goes on after the value"))
     } else {
-        Ok(value)
+        Ok((value, parser.has_lone_surrogate))
+    }
+}
+
+/// The JSON pointer and the value of each part of `json` that has a lone surrogate in `text`, with the escape as text.
+pub fn lone_surrogates(text: &str, json: &Json) -> Vec<(String, Json)> {
+    if !text.contains("\\u") {
+        return Vec::new();
+    }
+    let lower = text.to_ascii_lowercase();
+    let is_unused =
+        |c: &char| !text.contains(*c) && !lower.contains(&format!("\\u{:x}", u32::from(*c)));
+    let mark = ('\u{e000}'..'\u{f900}').find(is_unused);
+    match parse_marked(text, mark) {
+        Ok((_, false)) => Vec::new(),
+        Ok((marked, true)) if let Some(mark) = mark => {
+            let mut parts = Vec::new();
+            marked_parts(json, &marked, "", &mut parts);
+            let with_escape = |(path, value): (String, &Json)| {
+                (
+                    path.replace(mark, "\\"),
+                    value.with_text(&|text| text.replace(mark, "\\")),
+                )
+            };
+            parts.into_iter().map(with_escape).collect()
+        }
+        _ => vec![(String::new(), Json::Null)],
+    }
+}
+
+fn marked_parts<'a>(
+    json: &Json,
+    marked: &'a Json,
+    path: &str,
+    parts: &mut Vec<(String, &'a Json)>,
+) {
+    match (json, marked) {
+        (Json::Text(a), Json::Text(b)) if a != b => parts.push((path.to_owned(), marked)),
+        (Json::Array(a), Json::Array(b)) => {
+            for (i, (a, b)) in a.iter().zip(b).enumerate() {
+                marked_parts(a, b, &format!("{path}/{i}"), parts);
+            }
+        }
+        (Json::Object(a), Json::Object(b)) => {
+            for (key, b) in b {
+                let path = format!("{path}/{}", pointer_key(key));
+                match a.get(key) {
+                    Some(a) => marked_parts(a, b, &path, parts),
+                    None => parts.push((path, b)),
+                }
+            }
+        }
+        _ => {}
     }
 }
 
 struct Parser<'a> {
     text: &'a str,
     at: usize,
+    mark: Option<char>,
+    has_lone_surrogate: bool,
 }
 
 impl Parser<'_> {
@@ -439,17 +534,31 @@ impl Parser<'_> {
                 }
                 Some(b'\\') => {
                     self.at += 1;
-                    out.push(self.escape()?);
+                    let start = self.at;
+                    match self.escape()? {
+                        Some(c) => out.push(c),
+                        None => {
+                            self.has_lone_surrogate = true;
+                            match self.mark {
+                                Some(mark) => {
+                                    out.push(mark);
+                                    out.push_str(&self.text[start..self.at]);
+                                }
+                                None => out.push(char::REPLACEMENT_CHARACTER),
+                            }
+                        }
+                    }
                 }
                 _ => return Err(self.error("a control character in a text")),
             }
         }
     }
 
-    fn escape(&mut self) -> Result<char, String> {
+    /// `None` is a lone surrogate.
+    fn escape(&mut self) -> Result<Option<char>, String> {
         let escape = self.peek();
         self.at += 1;
-        Ok(match escape {
+        Ok(Some(match escape {
             Some(c @ (b'"' | b'\\' | b'/')) => char::from(c),
             Some(b'b') => '\u{8}',
             Some(b'f') => '\u{c}',
@@ -469,14 +578,15 @@ impl Parser<'_> {
                 match second {
                     Some(low @ 0xDC00..=0xDFFF) if (0xD800..0xDC00).contains(&first) => {
                         self.at += 6;
-                        char::from_u32(0x10000 + ((first - 0xD800) << 10) + (low - 0xDC00))
-                            .unwrap_or(char::REPLACEMENT_CHARACTER)
+                        return Ok(char::from_u32(
+                            0x10000 + ((first - 0xD800) << 10) + (low - 0xDC00),
+                        ));
                     }
-                    _ => char::from_u32(first).unwrap_or(char::REPLACEMENT_CHARACTER),
+                    _ => return Ok(char::from_u32(first)),
                 }
             }
             _ => return Err(self.error("an escape that JSON does not have")),
-        })
+        }))
     }
 
     fn hex(&self, at: usize) -> Option<u32> {
@@ -576,8 +686,13 @@ fn pointer(path: &[String]) -> String {
         return "the document".to_owned();
     }
     path.iter()
-        .map(|key| format!("/{}", key.replace('~', "~0").replace('/', "~1")))
+        .map(|key| format!("/{}", pointer_key(key)))
         .collect()
+}
+
+/// A key as a JSON pointer has it.
+pub fn pointer_key(key: &str) -> String {
+    key.replace('~', "~0").replace('/', "~1")
 }
 
 #[cfg(test)]
@@ -657,6 +772,30 @@ mod tests {
         ] {
             assert_eq!(parse(text.as_bytes()), Ok(Json::Text(wanted.to_owned())));
         }
+    }
+
+    #[test]
+    fn a_lone_surrogate_is_reported_with_its_escape() -> Result<(), String> {
+        for (text, wanted) in [
+            (
+                r#"{"a/b":["x","y\uD800"]}"#,
+                vec![("/a~1b/1", r#""y\\uD800""#)],
+            ),
+            (r#"{"\ude00":1}"#, vec![(r"/\ude00", "1")]),
+            (r#"["\ud83d\ude00","\\ud800"]"#, vec![]),
+        ] {
+            let found = lone_surrogates(text, &parse(text.as_bytes())?);
+            let found: Vec<_> = found
+                .iter()
+                .map(|(path, value)| (path.as_str(), value.to_string()))
+                .collect();
+            let wanted: Vec<_> = wanted
+                .into_iter()
+                .map(|(path, value)| (path, value.to_owned()))
+                .collect();
+            assert_eq!(found, wanted, "{text}");
+        }
+        Ok(())
     }
 
     #[test]

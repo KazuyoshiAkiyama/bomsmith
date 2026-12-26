@@ -301,6 +301,7 @@ records! {
         annotations: Vec<Annotation> = "annotations",
     }
 
+    #[derive(Eq, Hash)]
     Relationship {
         element: String = "spdxElementId",
         related: String = "relatedSpdxElement",

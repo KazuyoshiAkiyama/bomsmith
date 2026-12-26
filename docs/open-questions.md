@@ -997,7 +997,14 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 
 ### J58. A document that would have more than 64 levels
 
-- Problem. The written form puts a blank node inside the one node that holds it. A long chain of blank nodes then gives a document that bomsmith does not read. A chain of 100,000 nodes needs about 20 GB of memory in the model.
+- Problem. The written form puts a blank node inside the one node that holds it. A long chain of blank nodes then gives a document that bomsmith does not read. When the Rust program wrote a chain of 100,000 nodes, it used up the memory of the computer.
 - Adopted. The Rust program refuses to write a document of more than 64 levels, with exit code 2. The model still writes it.
 - Reason. The limit for input is 64 levels, and no SBOM has such a chain.
 - Other options. Write the nodes side by side from some level on. Each chain can then be written. Follow the model. No difference to the model needs a record.
+
+### J59. An integer of more than 64 characters in SPDX 3
+
+- Problem. An SPDX 3 file can state an integer as text, and this text can be longer than a JSON number that bomsmith reads. The model writes the integer as a JSON number, and then does not read its own output.
+- Adopted. The Rust program writes such an integer as text. The value and its datatype stay the same.
+- Reason. bomsmith has to read what it writes, and no SBOM has an integer of this length.
+- Other options. Refuse the input. An integer of this length is then never written. Follow the model. No difference to the model needs a record.
