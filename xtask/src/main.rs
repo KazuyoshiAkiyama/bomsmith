@@ -1,5 +1,6 @@
 mod difftest;
 mod genlean;
+mod genrust;
 mod genshapes;
 mod sparqlfeat;
 mod validate;
@@ -20,10 +21,12 @@ fn main() -> ExitCode {
     }
     let result = match args.first().map(String::as_str) {
         Some("gen-lean") => genlean::run().and_then(|()| genshapes::run()),
+        Some("gen-rust") => genrust::run(),
         Some("diff-test") => difftest::run_all(),
         Some("sparql-features") => sparqlfeat::run(),
         _ => Err(
-            "usage: cargo xtask gen-lean | diff-test | sparql-features | validate-spdx3".to_owned(),
+            "usage: cargo xtask gen-lean | gen-rust | diff-test | sparql-features | validate-spdx3"
+                .to_owned(),
         ),
     };
     match result {

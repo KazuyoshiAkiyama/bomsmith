@@ -49,14 +49,12 @@ pub fn convert(graph: &Graph, classes: &HashSet<Iri>) -> Result<Conversion, Stri
         .or_else(|_| convert_with(graph, &nodes, classes, false))
 }
 
-/// The document that the conversion writes, also when CycloneDX requires a key that it lacks.
 pub(crate) fn document_of(graph: &Graph, classes: &HashSet<Iri>) -> Json {
     let nodes = in_order(graph);
     let plan = Plan::new(Source::new(graph, &nodes, classes, true));
     Json::Object(plan.document(&plan.vulnerability_entries()))
 }
 
-/// The IRI of each element of `graph` after the reverse conversion of `output`.
 pub(crate) fn names_after_reverse(
     graph: &Graph,
     classes: &HashSet<Iri>,
@@ -71,7 +69,6 @@ pub(crate) fn names_after_reverse(
 
 type Parts = Vec<(String, Json)>;
 
-/// The parts that the reader does not use, and the parts with a lone surrogate.
 pub(crate) fn unread_input(
     context: &Context,
     graph: &Graph,
@@ -85,7 +82,6 @@ pub(crate) fn unread_input(
 }
 
 impl Conversion {
-    /// `report` is the report of this conversion.
     pub fn has_losses(&self, report: &Json) -> bool {
         let losses = report.get("losses").and_then(Json::as_array);
         losses.is_some_and(|losses| !losses.is_empty())

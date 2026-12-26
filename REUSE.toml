@@ -44,7 +44,7 @@ SPDX-License-Identifier = "Apache-2.0"
 SPDX-FileComment = "Holds only the identifiers of https://github.com/spdx/license-list-data/tree/v3.29.0/json. That repository names no copyright holder and no license."
 
 [[annotations]]
-path = "formal/Bomsmith/Generated/**"
+path = ["bomsmith/src/check/generated.rs", "formal/Bomsmith/Generated/**"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Kazuyoshi Akiyama", "2024 SPDX Project"]
 SPDX-License-Identifier = "Apache-2.0 AND Community-Spec-1.0"

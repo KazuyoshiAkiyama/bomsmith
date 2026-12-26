@@ -1,5 +1,6 @@
 //! The triples of an SPDX 3 document, grouped by node.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -20,6 +21,15 @@ pub enum Term {
     Literal { text: Arc<str>, datatype: Iri },
 }
 
+/// The IRI, the label with `_:`, or the text.
+pub(crate) fn key(term: &Term) -> Cow<'_, str> {
+    match term {
+        Term::Iri(iri) => Cow::Borrowed(iri),
+        Term::Blank(label) => Cow::Owned(format!("_:{label}")),
+        Term::Literal { text, .. } => Cow::Borrowed(text),
+    }
+}
+
 /// Most properties have one, and a map takes memory for eleven.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Objects {
@@ -37,6 +47,13 @@ impl Objects {
                 let place = many.len();
                 many.entry(object).or_insert(place);
             }
+        }
+    }
+
+    pub fn contains(&self, object: &Term) -> bool {
+        match self {
+            Objects::One(one) => one == object,
+            Objects::Many(many) => many.contains_key(object),
         }
     }
 

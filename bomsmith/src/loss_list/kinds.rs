@@ -89,14 +89,11 @@ impl Direction {
     }
 }
 
-/// A loss that a rule of the conversion declares.
 pub(super) struct Reason {
     pub element: String,
-    /// The last key of the place. It is empty for the whole element.
     pub field: String,
     pub kind: &'static str,
     pub detail: String,
-    /// The lost values, when the rule says which ones they are.
     pub values: Vec<String>,
 }
 
@@ -190,7 +187,6 @@ impl<'r> Reasons<'r> {
             })
     }
 
-    /// `returned` has each text of the reconverted document.
     pub fn explain(
         &self,
         format: &Format,
@@ -222,7 +218,6 @@ impl<'r> Reasons<'r> {
     }
 }
 
-/// The element at a JSON pointer, and the keys from the element to the place.
 fn element_at(format: &Format, input: &Json, pointer: &str) -> (String, Vec<String>) {
     let elements = format.elements(input);
     let (mut element, mut keys) = (DOCUMENT.to_owned(), Vec::new());
@@ -288,7 +283,6 @@ pub(super) fn reasons_to_spdx3(input: &Json, losses: &[&spdx2_to_spdx3::Loss]) -
     reasons
 }
 
-/// A lost value of an SPDX 3 graph: all values of the property, or the whole node when there is no property.
 pub(super) struct LostTriple {
     pub node: Term,
     pub property: Option<Iri>,
@@ -296,7 +290,6 @@ pub(super) struct LostTriple {
     pub detail: String,
 }
 
-/// The reasons for the lost values, and for each blank node that a lost value holds.
 pub(super) fn reasons_of_graph(input: &Graph, lost: Vec<LostTriple>) -> Vec<Reason> {
     let properties = properties_of(input, None);
     let labels = content_labels(&properties);

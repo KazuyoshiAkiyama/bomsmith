@@ -76,7 +76,6 @@ impl Direction {
         }
     }
 
-    /// Converts the output of a conversion in this direction back.
     fn reconvert(self, model: &Model, output: &[u8]) -> Result<Content, String> {
         Ok(match self {
             Direction::Spdx2ToSpdx3 => {
@@ -103,7 +102,6 @@ impl Direction {
     }
 }
 
-/// A document in the form in which the loss list compares it.
 enum Content {
     Json(Json),
     Graph(Graph),
@@ -119,7 +117,6 @@ impl Content {
     }
 }
 
-/// What a loss list says about one conversion.
 pub struct Conversion<'a> {
     direction: Direction,
     serialization: &'static str,
@@ -149,7 +146,6 @@ fn is_input(file: &File, document: &Json) -> bool {
     file.content_sha256.as_ref() == Some(&canonical::digest(document))
 }
 
-/// Whether the text of a loss list gives the input back from `back`.
 fn gives_input_back(text: &str, direction: Direction, back: &Json) -> bool {
     let restored = || -> Result<bool, String> {
         let json = json::parse_loss_list(text.as_bytes())?;
@@ -221,7 +217,6 @@ pub struct Restoration {
     pub not_applied: usize,
 }
 
-/// An error names the file that it is about.
 pub enum Failure {
     Output(String),
     LossList(String),

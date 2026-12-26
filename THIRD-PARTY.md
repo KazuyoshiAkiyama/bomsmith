@@ -13,7 +13,8 @@ copyright holder and the license of each file, by path.
 | Tables of `docs/diffs-from-previous-editions.md`, in `docs/mapping/spdx2-spdx3.md`, `docs/conversion-rules.md`, `bomsmith/src/mapping.rs`, `formal/Bomsmith/Mapping/Enums.lean`, `formal/Bomsmith/Mapping/Relationship.lean`, and `tests/convert/tables.baseline.tsv` | SPDX "Using SPDX", https://github.com/spdx/using, commit `10e4b14` | Community Specification License 1.0 |
 | Values of examples in the OpenVEX specification, in `example.openvex.json`, `app.openvex.json`, and `app.csaf.json` under `tests/regression/files/` | OpenVEX, `OPENVEX-SPEC.md` in https://github.com/openvex/spec, commit `93139bd` | CC0-1.0 (`LICENSES/CC0-1.0.txt`) |
 
-The files in `formal/Bomsmith/Generated/` are generated from the SPDX 3.0.1
+The files in `formal/Bomsmith/Generated/` and
+`bomsmith/src/check/generated.rs` are generated from the SPDX 3.0.1
 model by `xtask`, and are under Apache-2.0 and the Community Specification
 License 1.0. The rule packs in `spec-sources/packs/` are
 original work and are Apache-2.0 like the rest of the repository.

@@ -1044,3 +1044,9 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Reason. The list is sorted, so each program finds the same pair. The model already uses the last pair when it restores a document.
 - Other options. Use the first pair. A reader finds it sooner. Leave out both pairs. The rule is shorter.
 
+### J65. The rule packs in the Rust program
+
+- Problem. The rules are SHACL and SPARQL in Turtle files. The Rust program needs them in a form that it can run.
+- Adopted. `cargo run -p xtask -- gen-rust` writes the rules as Rust data in `bomsmith/src/check/generated.rs`. The crate `regex` runs the regular expressions.
+- Reason. The compiler checks the types of the rules, and the program reads no rule file when it starts. The generator reads the patterns with the parser of `regex`, so both give a pattern the same meaning.
+- Other options. Write the rules as JSON. The generated file is smaller. Read the Turtle files when the program starts. A user can add a rule without a new build.

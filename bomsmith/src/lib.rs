@@ -1,7 +1,8 @@
-//! Reads and writes SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, and converts each of the other two to SPDX 3.0.1 and back.
+//! Reads and writes SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, converts each of the other two to SPDX 3.0.1 and back, and checks SPDX 3.0.1 against rule packs.
 
 pub mod cdx;
 pub mod cdx_to_spdx3;
+pub mod check;
 pub mod graph;
 pub mod json;
 pub mod loss_list;

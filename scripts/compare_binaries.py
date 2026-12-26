@@ -24,6 +24,7 @@ from typing import NamedTuple
 
 from binary import ROOT
 from damage import damaged_spdx2, damaged_spdx3
+from random_checked import random_checked
 from random_spdx2 import random_document
 from test_convert_cdx import random_document as random_cyclonedx
 from test_loss_list_spec import random_graph
@@ -31,9 +32,10 @@ from test_loss_list_spec import random_graph
 TIMEOUT_SECONDS = 10
 WORKERS = max(1, (os.cpu_count() or 2) // 3)
 DAMAGED = 5
+CHECKED = 10
 REFUSED = 2
 HAS_LOSSES = 3
-COPY = re.compile(r'"_:c[0-9.]+"')  # The number of a copied blank node depends on the order of the triples.
+COPY = re.compile(r'"_:c[0-9.]+"')
 CONTEXT = "spec-sources/spdx-context.jsonld"
 SAMPLES = ("tests/**/*.json", "tests/**/*.spdx", "examples/**/*.json", "examples/**/*.spdx")
 COMMANDS_WITHOUT_INPUT = {"R2": ("tables", "rules"), "R3": ("rules-to-spdx2",), "R4": ("cdx-tables",), "R5": ("loss-list-schema",)}
@@ -45,6 +47,7 @@ class Command(NamedTuple):
     arguments: tuple
 
 
+PACKS = ("spdx-3.0.1", "core", "ntia", "cisa", "cisa-vex", "bsi-tr-03183-2")
 COMMANDS = [
     Command("R1", "spdx3", ("jsonld-roundtrip", CONTEXT, "IN", "--write")), Command("R1", "spdx3", ("read-jsonld", CONTEXT, "IN", "--nt")),
     *(Command("R2", f, ("spdx2-convert", f, to, "IN")) for f in ("json", "tv") for to in ("json", "tv")),
@@ -55,7 +58,7 @@ COMMANDS = [
     *(Command("R5", f, ("convert", d, CONTEXT, "IN", "OUT", "REPORT", "--loss-list", "LOSSES", "--fail-on-loss", *options))
       for f, d, options in (("json", "json", ("--nt", "NT", "--verify")), ("tv", "tv", ("--nt", "NT", "--verify")), ("cdx", "cdx", ("--nt", "NT", "--verify")),
                             ("spdx3", "spdx3", ("--verify",)), ("spdx3", "spdx3-to-cdx", ()))),
-    Command("R6", "spdx3", ("check", CONTEXT, "IN", "REPORT")),
+    Command("R6", "spdx3", ("check", CONTEXT, "IN", "REPORT", *(x for pack in PACKS for x in ("--pack", pack)))),
 ]
 
 
@@ -103,6 +106,7 @@ def generated(model, first, count):
     def of_seed(seed):
         sources = {"json": random_document(seed), "cdx": random_cyclonedx(seed), "spdx3": random_graph(seed)}
         cases = [Case(f"{kind} {seed}", kind, json.dumps(d, ensure_ascii=False).encode()) for kind, d in sources.items()]
+        cases += [Case(f"checked {seed}.{i}", "spdx3", json.dumps(random_checked(seed * CHECKED + i)).encode()) for i in range(CHECKED)]
         with tempfile.TemporaryDirectory() as folder:
             rng = random.Random(seed)
             cases += [Case(f"damaged json {seed}.{i}", "json", json.dumps(damaged_spdx2(sources["json"], rng)).encode()) for i in range(DAMAGED)]
@@ -170,7 +174,7 @@ def run(binary, arguments, text, folder):
         losses.pop("toolVersion")
         if text.count(b'"SpdxDocument"') > 1:
             losses["input"].pop("documentId")
-        if arguments[1] == "spdx3":  # One of several losses of a property explains a value. REPORT has the details of all of them.
+        if arguments[1] == "spdx3":
             for entry in losses["losses"]:
                 entry["detail"] = entry["detail"].partition(" Detail: ")[0]
         losses = json.loads(COPY.sub('"_:c"', json.dumps(losses)))
@@ -186,6 +190,11 @@ def run(binary, arguments, text, folder):
             if restored.returncode == 0:
                 files[name] = json.dumps(json.loads(places["RESTORED"].read_bytes()), sort_keys=True).encode()
                 files[name + " (report)"] = in_any_order(json.loads(places["RESTORE-REPORT"].read_bytes()), "notApplied")
+    if arguments[0] == "check" and "REPORT" in files:
+        report = json.loads(files["REPORT"])
+        for pack in report["packs"]:
+            pack["results"].sort(key=lambda one: json.dumps(one, sort_keys=True))
+        files["REPORT"] = json.dumps(report, sort_keys=True).encode()
     if arguments[0] == "jsonld-roundtrip":
         return written_document(done)
     code = done.returncode if arguments[0] == "check" else outcome(done.returncode)

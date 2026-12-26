@@ -28,7 +28,6 @@ fn unread(kind: Kind, location: String, original: Json) -> Unread {
     }
 }
 
-/// The IRI of the first `SpdxDocument`.
 fn document_id(graph: &Graph) -> String {
     let class = Term::Iri(iri("SpdxDocument"));
     let is_document = |node: &&Term| {
@@ -39,7 +38,6 @@ fn document_id(graph: &Graph) -> String {
     document.map_or(String::new(), |node| key(node).into_owned())
 }
 
-/// `is_tag_value` is the serialization of `bytes`.
 pub fn from_spdx2<'a>(
     input: &spdx2_to_spdx3::unread::Input,
     is_tag_value: bool,

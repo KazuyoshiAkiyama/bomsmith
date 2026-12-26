@@ -38,7 +38,6 @@ fn with_names(graph: &Graph, names: &Names) -> Graph {
     out
 }
 
-/// The properties of each node after the renaming. Two values that get one name stay two values.
 pub(super) type PropertiesOf<'g> = HashMap<&'g Term, Vec<(&'g Iri, &'g Term)>>;
 
 pub(super) fn properties_of<'g>(graph: &'g Graph, names: Option<&'g Names>) -> PropertiesOf<'g> {
@@ -133,7 +132,6 @@ fn named_nodes(graph: &Graph) -> Vec<&Term> {
     nodes
 }
 
-/// Pairs each node of `input` with one of `back`. `known` has the pairs that the rules of the conversion made.
 fn match_nodes(known: &Names, input: &Graph, back: &Graph) -> Names {
     let (of_input, of_back) = (named_nodes(input), named_nodes(back));
     let in_back: HashSet<&Term> = of_back.iter().copied().collect();
@@ -186,7 +184,6 @@ fn match_nodes(known: &Names, input: &Graph, back: &Graph) -> Names {
     names
 }
 
-/// The creation information of each element, by the label of its content.
 fn creation_infos(graph: &Graph) -> Vec<(&Term, &Term)> {
     let creation_info = iri("creationInfo");
     triples(graph)
@@ -217,7 +214,6 @@ fn match_creation_infos(input: &Graph, back: &Graph) -> Names {
     names
 }
 
-/// The identifiers in the input and in the reconverted document of each node whose identifier changes.
 pub(super) type Renamed = BTreeSet<(String, String)>;
 
 fn term(id: &str) -> Term {
@@ -227,7 +223,6 @@ fn term(id: &str) -> Term {
     }
 }
 
-/// The identifier of the input for each one of the reconverted document. The last of two pairs with one converted identifier applies.
 pub(super) fn originals(renamed: &Renamed) -> Names {
     let pairs = renamed.iter();
     pairs
@@ -251,7 +246,6 @@ pub(super) fn renamed_nodes(known: &Names, input: &Graph, back: &Graph) -> Renam
     renamed
 }
 
-/// Whether the labels tell all blank nodes apart: there is no ring and no chain longer than the levels of an SBOM.
 pub(super) fn are_labels_exact(graph: &Graph) -> bool {
     let mut open: HashMap<&Term, Vec<&Term>> = HashMap::new();
     for (subject, _, object) in triples(graph).filter(|(subject, ..)| is_blank(subject)) {
@@ -358,7 +352,6 @@ fn with_copies(graph: &Graph) -> Graph {
     copier.out
 }
 
-/// `names` holds the identifier of the input for each node that has another one.
 pub(super) fn written_form(model: &Model, names: &Names, graph: &Graph) -> Result<Json, String> {
     let graph = with_content_labels(&with_names(graph, names));
     model.write(&with_copies(&with_names(&graph, names)))

@@ -34,7 +34,6 @@ pub struct Conversion {
     pub losses: Vec<Loss>,
     pub synthesized: Vec<Synthesized>,
     pub document_node: Term,
-    /// The identifier in the output for each element that it has.
     pub ids: HashMap<Term, String>,
 }
 

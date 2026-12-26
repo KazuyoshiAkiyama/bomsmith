@@ -33,13 +33,11 @@ pub(super) const CYCLONEDX: Format = Format {
     is_empty_array_absent: false,
 };
 
-/// The name of the document itself.
 pub(super) const DOCUMENT: &str = "";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) struct Place {
     pub element: Rc<str>,
-    /// A JSON pointer from the element.
     pub path: Rc<str>,
     pub is_member: bool,
 }
@@ -62,7 +60,6 @@ impl Place {
         }
     }
 
-    /// The `field` of an entry.
     pub fn field(&self) -> String {
         if self.is_member {
             return format!("{}/-", self.path);
@@ -159,7 +156,6 @@ impl Format {
         keys.filter_map(|key| json.get(key)?.as_text()).next()
     }
 
-    /// The identifiers that name one object each.
     pub fn elements<'a>(&self, json: &'a Json) -> HashSet<&'a str> {
         let mut count = HashMap::new();
         collect_identifiers(self, json, &mut count);
@@ -285,7 +281,6 @@ impl<'a> Builder<'a> {
     }
 }
 
-/// The document that `facts` came from.
 pub(super) fn document(facts: Vec<Written>) -> Result<Json, String> {
     let mut of_element: HashMap<Rc<str>, Vec<Written>> = HashMap::new();
     for written in facts {

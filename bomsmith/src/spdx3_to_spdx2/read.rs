@@ -36,7 +36,6 @@ pub struct Loss {
     pub node: Term,
     pub detail: String,
     pub property: Option<Iri>,
-    /// The blank node, when no element holds it and `node` is the document in its place.
     pub unplaced: Option<Term>,
 }
 

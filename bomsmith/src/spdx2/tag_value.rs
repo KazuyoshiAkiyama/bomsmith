@@ -464,7 +464,6 @@ fn first_package_by_file(d: &Document) -> HashMap<&str, usize> {
     first
 }
 
-/// The files of no package, and the files that stand after each package.
 fn files_by_place(d: &Document) -> (Vec<&File>, Vec<Vec<&File>>) {
     let first_package_by_file = first_package_by_file(d);
     let mut in_no_package = Vec::new();

@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 spdx3-rs = { git = "https://github.com/KazuyoshiAkiyama/spdx3-rs", rev = "91b7f18" }
+regex = "1"
 sha2 = "0.10"
 
 [lints]

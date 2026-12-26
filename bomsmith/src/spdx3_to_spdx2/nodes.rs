@@ -1,17 +1,9 @@
-use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap};
 
+pub(crate) use crate::graph::key;
 use crate::graph::{Graph, Iri, RDF_TYPE, Term};
 use crate::vocabulary::iri;
-
-pub(crate) fn key(term: &Term) -> Cow<'_, str> {
-    match term {
-        Term::Iri(iri) => Cow::Borrowed(iri),
-        Term::Blank(label) => Cow::Owned(format!("_:{label}")),
-        Term::Literal { text, .. } => Cow::Borrowed(text),
-    }
-}
 
 pub(crate) fn by_key(a: &Term, b: &Term) -> Ordering {
     key(a).cmp(&key(b)).then_with(|| a.cmp(b))

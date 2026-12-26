@@ -35,7 +35,6 @@ fn term(term: &Term) -> String {
     }
 }
 
-/// The triples of `graph` in the order of their lines.
 pub fn write(graph: &Graph) -> String {
     let mut lines = Vec::new();
     for (subject, properties) in &graph.nodes {

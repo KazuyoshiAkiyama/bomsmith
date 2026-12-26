@@ -117,10 +117,8 @@ pub(crate) fn unread_parts<'a>(
     unread.parts
 }
 
-/// A part of the input that is lost before the conversion.
 pub struct UnreadPart {
     pub kind: LossKind,
-    /// A JSON pointer.
     pub pointer: String,
     pub value: Json,
 }

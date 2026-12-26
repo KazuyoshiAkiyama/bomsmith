@@ -1,13 +1,13 @@
 # The Rust implementation
 
-The Rust implementation of bomsmith does what the Lean model on the branch `lean-model` does. This document gives its structure, the order of the work, and the evidence that connects each theorem of the model to the Rust code. B41 of [open-questions.md](open-questions.md) is the decision to write it, and J54 to J57 are the judgments behind this document.
+The Rust implementation of bomsmith does what the Lean model on the branch `lean-model` does. This document gives its structure, the order of the work, and the evidence that connects each theorem of the model to the Rust code. B41 of [open-questions.md](open-questions.md) is the decision to write it, and J54 to J57 and J65 are the judgments behind this document.
 
 ## How the model stays the reference
 
 The Lean files do not change. The `oracle` binary of the model gives the expected result, and the Rust binary has to give the same one.
 
 - The Rust binary `bomsmith` takes the commands of the table below with the arguments of `oracle`. `jsonld-roundtrip` and `spdx2-convert` take one file for each call. The environment variable `ORACLE` names the binary that a test suite in `scripts/` runs, so each suite checks both.
-- A comparison runs both binaries on the test inputs and on generated documents. `scripts/damage.py` changes some of the generated documents at random, so that they also hold values that no program writes on purpose. The outputs, the reports, and the loss lists have to be equal, and both have to accept or refuse the input. Error messages can differ. The commands `convert` and `restore` give the exit code 2 for a refused input, although `oracle` gives 1 in a few cases, such as a file that is not UTF-8. `cdx-json` gives 1 in both programs. J60, J61, and J64 of `docs/open-questions.md` are the known differences, and the script counts them apart.
+- A comparison runs both binaries on the test inputs and on generated documents. `scripts/damage.py` changes some of the generated documents at random, so that they also hold values that no program writes on purpose. The outputs, the reports, and the loss lists have to be equal, and both have to accept or refuse the input. Error messages and the order of the results of `check` can differ. The commands `convert` and `restore` give the exit code 2 for a refused input, although `oracle` gives 1 in a few cases, such as a file that is not UTF-8. `cdx-json` gives 1 in both programs. J60, J61, and J64 of `docs/open-questions.md` are the known differences, and the script counts them apart.
 - When all commands pass, the outputs of the model become files under `tests/`. They cover the samples and a set of generated documents, with the seed and the commit of `lean-model`. Then `main` loses the Lean files, and the tests need no Lean.
 
 When the two binaries differ, the Rust code is wrong, unless the specification says otherwise. In that case, a new entry in [open-questions.md](open-questions.md) records the difference, and the model keeps its behavior.
@@ -47,7 +47,7 @@ A module uses only modules in the rows above it.
 | `spdx3_to_cdx` | The conversion to CycloneDX, and the report. It uses `cdx_to_spdx3` to convert the output back, and the node index of `spdx3_to_spdx2`. |
 | `n_triples` | Writes a graph as N-Triples |
 | `loss_list` | Compares two documents, writes the loss list, and restores |
-| `check` | The rule packs |
+| `check` | The rule packs. `cargo run -p xtask -- gen-rust` writes `check/generated.rs` from `spec-sources`. |
 | `main` | The commands |
 
 ## Units of work
@@ -60,7 +60,7 @@ A module uses only modules in the rows above it.
 | R3 | `convert spdx3`, `rules-to-spdx2`, and the validity check of the SPDX 2.3 output | `test_convert_to_spdx2.py` without the loss lists, and the comparison with shuffled and damaged inputs | done |
 | R4 | `cdx-json`, `cdx-tables`, `convert cdx`, `convert spdx3-to-cdx` | `test_cdx_json.py`, `test_cdx_tables.py`, `test_convert_cdx.py`, `test_convert_to_cdx.py`, and the comparison | done |
 | R5 | `--loss-list`, `--fail-on-loss`, `--verify`, `--nt`, `restore`, `loss-list-schema` | `check_convert.sh`, `test_loss_list.py`, `test_loss_list_spec.py`, `test_limits.py`, `test_spdx3_reader.py`, and the comparison | done |
-| R6 | `gen-rust` for the rule packs, the patterns, and the license identifiers. `check`. | `test_check.py`, the comparison, and a script that compares with pyshacl | open |
+| R6 | `gen-rust` for the rule packs, and `check` | `test_check.py`, the comparison, and `compare_pyshacl.py` | done |
 | R7 | The expected results become files. CI, the pages, `CLAUDE.md`, `REUSE.toml`, and all scripts use `bomsmith`. `main` loses the Lean files. | All suites on a checkout with no Lean | open |
 
 The Rust binary does not get `decode`, `project`, `compare-docs`, `roundtrip`, `to-spdx2-orders`, `spdx2-json`, `spdx2-tv`, and the `-fuzz` commands. They test the model itself. Each check that uses them is either replaced or removed.
@@ -97,7 +97,7 @@ Rust has no proofs. Each theorem of the model instead gives a property that a te
 | `affects_silent` | When each listed version is `unaffected` or `unknown`, the output has no relationship that says "affected". | The inputs of `test_convert_cdx.py`, and equal output on generated documents | R4 |
 | `losses_complete`, `losses_sound` | The report names the values that the CycloneDX output lacks. It leaves out the members of `element` and `rootElement` that follow from the structure. | Equal report | R4 |
 | `apply_entries`, `lost_iff_listed` | The loss list with the output gives the input back, and it lists exactly the lost values. | `test_loss_list_spec.py`, a second implementation of `docs/loss-list.md` | R5 |
-| `report_iff`, `check_iff`, `mem_relationEdges`, `eval_iff`, `accepts_iff`, `valid_iff`, `problem_iff` | `check` reports exactly the violations that SHACL defines. | Equal reports, and the comparison with pyshacl | R6 |
+| `report_iff`, `check_iff`, `mem_relationEdges`, `eval_iff`, `accepts_iff`, `valid_iff`, `problem_iff` | `check` reports exactly the violations that SHACL defines. | Equal results on the documents of `random_checked.py`. They have nodes of each class, with values that fit the rules and values that do not. `compare_pyshacl.py` compares the same documents with pyshacl. It has its own code for the functions of the packs, such as the check of a license expression. | R6 |
 | The theorems of the mapping tables | A value comes back, or the table marks it as a loss. | Equal output of `tables` and `cdx-tables` | R2, R4 |
 | `canon_equiv`, `decode_encode`, `ref_resolves`, `project_*` | They are about the model of P0. | None. The Rust code has no such part. | |
 | The theorems with a name that ends in `Fast` | Two versions of one function agree. | None. The Rust code has one version. | |

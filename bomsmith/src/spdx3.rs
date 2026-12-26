@@ -270,10 +270,8 @@ fn classes(model: &Json) -> HashSet<Iri> {
 
 const MODEL: &[u8] = include_bytes!("../../formal/Bomsmith/Generated/model.json");
 
-/// What the program knows about SPDX 3.0.1.
 pub struct Model {
     pub context: Context,
-    /// The IRI of each class.
     pub classes: HashSet<Iri>,
     lists: Lists,
 }

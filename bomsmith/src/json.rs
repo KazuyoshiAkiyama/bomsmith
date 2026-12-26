@@ -10,7 +10,7 @@ const NAME_BYTES: usize = 1 << 10;
 pub(crate) const NUMBER_CHARS: usize = 64;
 const PROPERTIES: usize = 256;
 const TYPES: usize = 100;
-const ELEMENTS: usize = 8 << 20;
+pub(crate) const ELEMENTS: usize = 8 << 20;
 
 struct Limits {
     depth: usize,
@@ -24,7 +24,6 @@ const OF_SBOM: Limits = Limits {
     names: 4096,
 };
 
-/// A loss list holds values of an SBOM with more structure around them.
 const OF_LOSS_LIST: Limits = Limits {
     depth: LOSS_LIST_DEPTH,
     string_bytes: 2 * OF_SBOM.string_bytes,

@@ -59,7 +59,6 @@ pub(super) struct File<'a> {
     pub direction: Direction,
     pub serialization: String,
     pub input: Origin,
-    /// `None` when the restored document can differ from the input.
     pub content_sha256: Option<String>,
     pub output: Origin,
     pub gives_input_back: bool,

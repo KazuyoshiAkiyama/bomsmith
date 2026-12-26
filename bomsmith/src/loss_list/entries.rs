@@ -111,7 +111,6 @@ pub(super) struct Losses<'a> {
     pub entries: Vec<Entry<'a>>,
 }
 
-/// `explain` gives the kind and the detail for a place with its original and its converted value.
 pub(super) fn losses<'a>(
     format: &Format,
     input: &'a Json,
@@ -161,7 +160,6 @@ pub(super) fn losses<'a>(
     }
 }
 
-/// Says for each entry whether it applies to an output that a person changed.
 fn fitting(
     format: &Format,
     elements: &HashSet<&str>,
@@ -233,7 +231,6 @@ pub(super) struct Restored<'l, 'a> {
     pub not_applied: Vec<&'l Entry<'a>>,
 }
 
-/// `back` is the reconverted document in the normal form of `format`.
 pub(super) fn restore<'l, 'a>(
     format: &Format,
     losses: &'l Losses<'a>,

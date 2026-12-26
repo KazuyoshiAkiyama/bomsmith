@@ -3,6 +3,7 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
+use bomsmith::check::{self, PACKS, Severity};
 use bomsmith::graph::{Graph, Term};
 use bomsmith::json::{self, Json};
 use bomsmith::loss_list::{self, Direction, Failure, with_content_labels};
@@ -21,6 +22,7 @@ const USAGE: &str = "usage:
   bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
   bomsmith convert spdx3-to-cdx CONTEXT INPUT OUTPUT REPORT [--loss-list FILE] [--fail-on-loss]
   bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
+  bomsmith check CONTEXT INPUT REPORT [--pack ID]...
   bomsmith loss-list-schema
   bomsmith tables
   bomsmith cdx-json FILE...
@@ -101,6 +103,9 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
         }
         ["restore", context, output, losses, restored, report] => {
             restore(context, output, losses, restored, report)
+        }
+        ["check", context, input, report, ref options @ ..] => {
+            return check_packs(context, input, report, options);
         }
         ["loss-list-schema"] => print(LOSS_LIST_SCHEMA),
         ["cdx-json", ref files @ ..] => return read_and_write_cyclonedx(files),
@@ -383,6 +388,51 @@ fn restore(
         "givesInputBack={}\tapplied={}\tnotApplied={}\n",
         restoration.gives_input_back, restoration.applied, restoration.not_applied
     ))
+}
+
+fn check_packs(
+    context: &str,
+    input: &str,
+    report: &str,
+    options: &[&str],
+) -> Result<ExitCode, String> {
+    let mut packs = Vec::new();
+    for option in options.chunks(2) {
+        let pack = match option {
+            ["--pack", id] => PACKS.iter().find(|pack| pack.id == *id),
+            _ => None,
+        };
+        let ids = || {
+            PACKS
+                .iter()
+                .map(|pack| pack.id)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        packs.push(pack.ok_or_else(|| format!("{USAGE}\npacks: {}", ids()))?);
+    }
+    if packs.is_empty() {
+        packs = check::default_packs();
+    }
+    let graph = read_graph(&read_model(context)?, input)?;
+    let results = check::check(&graph, &packs).map_err(|e| format!("{input}: {e}"))?;
+    write_file(report, &check::report(&results))?;
+    for result in &results {
+        let (violations, warnings) = (
+            result.count(Severity::Violation),
+            result.count(Severity::Warning),
+        );
+        print(&format!(
+            "{}\tviolations={violations}\twarnings={warnings}\n",
+            result.id
+        ))?;
+    }
+    let has_violation = results.iter().any(|r| r.count(Severity::Violation) > 0);
+    Ok(if has_violation {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    })
 }
 
 fn read_and_write_cyclonedx(files: &[&str]) -> Result<ExitCode, String> {
