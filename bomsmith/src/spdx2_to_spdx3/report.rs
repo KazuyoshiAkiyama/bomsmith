@@ -1,5 +1,3 @@
-//! The report of a conversion: its losses, and where each node came from that is no element of the input.
-
 use super::{Conversion, Loss, Place, key_of};
 use crate::json::{Json, Number};
 

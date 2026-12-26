@@ -1007,4 +1007,11 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Problem. An SPDX 3 file can state an integer as text, and this text can be longer than a JSON number that bomsmith reads. The model writes the integer as a JSON number, and then does not read its own output.
 - Adopted. The Rust program writes such an integer as text. The value and its datatype stay the same.
 - Reason. bomsmith has to read what it writes, and no SBOM has an integer of this length.
-- Other options. Refuse the input. An integer of this length is then never written. Follow the model. No difference to the model needs a record.
+- Other options. Refuse the input. The output then never has such an integer. Follow the model. No difference to the model needs a record.
+
+### J60. A document that describes itself through an external name
+
+- Problem. `externalDocumentRefs` can hold the namespace of the document itself, and `documentDescribes` can then name the document as `DocumentRef-x:SPDXRef-DOCUMENT`. The model takes this as a root other than the document, drops it later, and so writes an Sbom with no root.
+- Adopted. The Rust program knows by the IRI that the root is the document itself. Every package then becomes a root.
+- Reason. Section 2 of `docs/conversion-rules.md` says that the document is never a root, and that every package is a root when no other is left.
+- Other options. Follow the model. No difference to the model needs a record. Report the reference as a loss. The author of the document sees the mistake.

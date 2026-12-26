@@ -1,8 +1,5 @@
-//! An SPDX 2.3 document. Each value is as the input has it, and each type has the names of the JSON form.
-
 use crate::json::{Json, Number, Object};
 
-/// A value with one JSON form.
 pub trait Value: Sized {
     fn from_json(json: &Json) -> Result<Self, String>;
     fn to_json(&self) -> Json;
@@ -34,12 +31,10 @@ impl Value for bool {
     }
 }
 
-/// A number that is not negative and has no decimal places.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Natural(Number);
 
 impl Natural {
-    /// `_` can stand between two digits.
     pub fn from_text(text: &str) -> Option<Natural> {
         let is_number = text
             .split('_')
@@ -80,12 +75,10 @@ impl<T: Value> Value for Vec<T> {
     }
 }
 
-/// An object whose fields have a fixed order.
 pub trait Record {
     fn fields(&self) -> Vec<(&'static str, Json)>;
 }
 
-/// The type of a field says when JSON leaves it out: an `Option` that is `None`, or a `Vec` that is empty.
 trait Field: Sized {
     fn read(object: &Object, key: &str) -> Result<Self, String>;
     fn written(&self) -> Option<Json>;
@@ -330,9 +323,8 @@ records! {
 }
 
 impl Document {
-    /// SPDX 2.3 has only integers, so a number with a decimal point is refused in each part of the document.
     pub fn from_sbom(json: &Json) -> Result<Document, String> {
-        if json.has_number(&|number| !number.is_written_as_integer()) {
+        if json.has_number(&|number| !number.has_no_decimal_places()) {
             return Err("a number is not an integer".to_owned());
         }
         Document::from_json(json)

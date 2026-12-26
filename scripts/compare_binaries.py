@@ -117,8 +117,13 @@ def written_document(done):
     """What `jsonld-roundtrip` writes. The model prints its own check after the document, with an exit code for it."""
     end = done.stdout.rfind(b"\n}\n") + 3
     if end <= 2:
-        return Result(REFUSED, b"", {})
+        return Result(outcome(done.returncode) or REFUSED, b"", {})
     return Result(0 if done.stdout[end:] else done.returncode, done.stdout[:end], {})
+
+
+def outcome(code):
+    """The model refuses an input with 1 or 2. Any other code that is not 0 is a crash, which has to stay a difference."""
+    return REFUSED if code in (1, 2) else code
 
 
 def run(binary, arguments, text, folder):
@@ -136,7 +141,7 @@ def run(binary, arguments, text, folder):
         printed = json.dumps(json.loads(printed), sort_keys=True).encode()
     if arguments[0] == "jsonld-roundtrip":
         return written_document(done)
-    code = done.returncode if arguments[0] == "check" or done.returncode == 0 else REFUSED
+    code = done.returncode if arguments[0] == "check" else outcome(done.returncode)
     return Result(code, printed if code != REFUSED else b"", files)
 
 

@@ -52,7 +52,6 @@ impl Owner {
     }
 }
 
-/// Where the input has a value.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Place {
     /// The document has no `id`.
@@ -88,7 +87,6 @@ pub struct Conversion {
     pub synthesized: HashMap<Term, SynthesizedNode>,
 }
 
-/// An element of the document, as the input and the output name it.
 struct Site<'a> {
     owner: Owner,
     id: &'a str,
@@ -144,7 +142,6 @@ fn semantic_version(version: &str) -> String {
     format!("{version}{end}")
 }
 
-/// The version as the conversion to SPDX 2.3 writes it.
 fn version_that_comes_back(version: &str) -> String {
     let version = semantic_version(version);
     match version.split('.').collect::<Vec<_>>()[..] {
@@ -411,7 +408,6 @@ impl<'a> Converter<'a> {
         }
     }
 
-    /// Writes each value of a field as a literal.
     fn copy<'v>(
         &mut self,
         site: &Site,
@@ -525,7 +521,6 @@ impl<'a> Converter<'a> {
         self.spelling(&self.ids.reference_that_comes_back(member), member);
     }
 
-    /// The IRI that a reference points at, with the triples that an element of another document needs.
     fn target(&mut self, reference: &str) -> Option<String> {
         let target = self.ids.resolve(reference);
         self.external_map(&target);
@@ -835,7 +830,6 @@ impl<'a> Converter<'a> {
         }
     }
 
-    /// Keeps the entry of the input, which SPDX 3 cannot give back.
     fn retreat(&mut self, element: &Term, name: &str, original: &Json) {
         let (id, original) = (key_of(element), original.to_string());
         let extension = blank("extension", &[&id]);
@@ -1131,7 +1125,6 @@ impl<'a> Converter<'a> {
         }
     }
 
-    /// The annotation has the creation information of the document, which no annotation of the input has.
     fn license_info_from_files(&mut self, site: &Site, licenses: &[String]) {
         if licenses.is_empty() {
             return;
@@ -1517,7 +1510,6 @@ impl<'a> Converter<'a> {
         }
     }
 
-    /// The file that a range names, when it is not the file of the snippet.
     fn other_file<'r>(&self, range: &'r Range, file: Option<&String>) -> Option<&'r String> {
         let is_other = |name: &&String| {
             !name.is_empty()

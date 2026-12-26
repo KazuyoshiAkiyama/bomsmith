@@ -1,5 +1,3 @@
-//! The kinds of loss of the conversion from SPDX 2.3 to SPDX 3.
-
 macro_rules! loss_kinds {
     ($($kind:ident $name:literal $meaning:literal)*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]

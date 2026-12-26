@@ -4,7 +4,6 @@
 pub struct RelationshipRow {
     pub spdx2: &'static str,
     pub spdx3: &'static str,
-    /// Whether the related element of SPDX 2.3 is the `from` of SPDX 3.
     pub is_swapped: bool,
     pub scope: Option<&'static str>,
 }
@@ -242,19 +241,16 @@ pub fn relationship_from_spdx3<'a>(
         .iter()
         .filter(|row| !row.is_swapped)
         .chain(rows.iter().filter(|row| row.is_swapped));
-    let with_ids = in_order.map(|row| {
+    let mut with_ids = in_order.map(|row| {
         if row.is_swapped {
             (*row, to, from)
         } else {
             (*row, from, to)
         }
     });
-    with_ids
-        .into_iter()
-        .find(|(_, element, _)| !is_keyword(element))
+    with_ids.find(|(_, element, _)| !is_keyword(element))
 }
 
-/// The rows of all tables, as TSV.
 pub fn tables() -> String {
     let relationships = RELATIONSHIPS.iter().map(|r| {
         format!(

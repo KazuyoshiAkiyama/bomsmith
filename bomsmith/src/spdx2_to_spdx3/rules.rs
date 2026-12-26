@@ -264,7 +264,6 @@ const FIELDS: &[FieldRule] = &[
     ),
 ];
 
-/// The fields that have no information for SPDX 3: the owner, the key, when, and why.
 const FIELDS_WITHOUT_INFORMATION: &[[&str; 4]] = &[
     [
         "document",
@@ -322,7 +321,6 @@ const FIELDS_WITHOUT_INFORMATION: &[[&str; 4]] = &[
     ],
 ];
 
-/// The rules and the kinds of loss, as TSV.
 pub fn rules() -> String {
     let fields = FIELDS.iter().map(
         |FieldRule {

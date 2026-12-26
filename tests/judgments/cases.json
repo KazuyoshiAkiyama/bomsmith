@@ -1377,6 +1377,14 @@
    "checks": []
   },
   {
+   "id": "J60",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "The model makes the examples, and it writes no root.",
+   "checks": []
+  },
+  {
    "id": "J57",
    "group": "Judgments with no effect on a conversion",
    "input": null,

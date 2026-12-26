@@ -63,6 +63,7 @@ SPDX-FileComment = "Holds values of examples in https://github.com/openvex/spec/
 
 [[annotations]]
 path = [
+  "bomsmith/src/mapping.rs",
   "docs/conversion-rules.md",
   "docs/mapping/spdx2-spdx3.md",
   "formal/Bomsmith/Mapping/Enums.lean",

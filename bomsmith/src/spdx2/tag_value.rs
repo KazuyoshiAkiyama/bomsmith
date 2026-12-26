@@ -1,5 +1,3 @@
-//! Reads and writes the tag-value form of SPDX 2.3.
-
 use std::collections::{HashMap, HashSet};
 
 use crate::spdx2::document::{
@@ -26,7 +24,6 @@ pub struct Line {
     pub value: String,
 }
 
-/// A part of the text that the reader leaves out. A part with no line is of the whole text.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Warning {
     pub line: Option<usize>,
@@ -49,7 +46,6 @@ fn joined_words<'a>(words: impl Iterator<Item = &'a str>) -> String {
     words.collect::<Vec<_>>().join(" ")
 }
 
-/// The lines of a file, without a byte order mark.
 pub fn lines_of(text: &str) -> Vec<&str> {
     text.strip_prefix('\u{feff}')
         .unwrap_or(text)
@@ -57,21 +53,20 @@ pub fn lines_of(text: &str) -> Vec<&str> {
         .collect()
 }
 
-/// The text of the value that starts on line `number`, with the tag, up to the line that ends it.
 pub(crate) fn text_from_line(lines: &[&str], number: usize) -> String {
     let lines = &lines[number - 1..];
-    let is_open = opened_text(lines[0]).is_some_and(|text| !text.contains(TEXT_CLOSE));
-    let more = lines[1..]
+    if opened_text(lines[0]).is_none_or(|text| text.contains(TEXT_CLOSE)) {
+        return lines[0].to_owned();
+    }
+    let last = lines[1..]
         .iter()
         .position(|line| line.contains(TEXT_CLOSE))
         .map_or(lines.len(), |at| at + 2);
-    lines[..if is_open { more } else { 1 }].join("\n")
+    lines[..last].join("\n")
 }
 
-/// A line that has a tag, and the number of the line that it starts on.
 pub type NumberedLine = (usize, Line);
 
-/// Whether `line` starts a value in `<text>`, and what follows the mark.
 pub(crate) fn opened_text(line: &str) -> Option<&str> {
     line.split_once(':')?
         .1
@@ -83,7 +78,6 @@ pub(crate) fn opened_text(line: &str) -> Option<&str> {
 pub struct TaggedLines {
     pub lines: Vec<NumberedLine>,
     pub warnings: Vec<Warning>,
-    /// The numbers of the lines that have text after `</text>`, which the reader leaves out.
     pub with_text_after_value: Vec<usize>,
 }
 
@@ -424,7 +418,6 @@ fn plain_relationship(element: &str, kind: &str, related: &str) -> Relationship 
     }
 }
 
-/// The members of `documentDescribes` that no relationship states.
 fn describes_relationships(d: &Document) -> Vec<Relationship> {
     let stated: HashSet<&str> = d
         .relationships
@@ -447,8 +440,7 @@ fn has_files_relationships(d: &Document) -> impl Iterator<Item = Relationship> {
     })
 }
 
-/// For each file identifier, the place of the first package that contains the file.
-fn first_packages(d: &Document) -> HashMap<&str, usize> {
+fn first_package_by_file(d: &Document) -> HashMap<&str, usize> {
     let mut files: HashMap<&str, Vec<&str>> = HashMap::new();
     for r in &d.relationships {
         match r.kind.as_str() {
@@ -474,11 +466,11 @@ fn first_packages(d: &Document) -> HashMap<&str, usize> {
 
 /// The lines of a document. A file stands after the first package that contains it (SPDX 2.3, clause 5.2.3).
 pub fn lines_of_document(d: &Document) -> Vec<Line> {
-    let first_packages = first_packages(d);
+    let first_package_by_file = first_package_by_file(d);
     let mut in_no_package = Vec::new();
     let mut in_package = vec![Vec::new(); d.packages.len()];
     for f in &d.files {
-        first_packages
+        first_package_by_file
             .get(f.id.as_str())
             .map_or(&mut in_no_package, |i| &mut in_package[*i])
             .push(f);
@@ -547,7 +539,6 @@ struct Reader {
     annotations: Vec<(String, Annotation)>,
 }
 
-/// Why a line is not read.
 type Refusal = String;
 
 fn unexpected(tag: &str) -> Result<(), Refusal> {
@@ -796,7 +787,6 @@ impl Reader {
         Ok(())
     }
 
-    /// An annotation belongs to the element that its `SPDXREF` names, and to the document when it has none.
     fn finish(mut self, warnings: &mut Vec<Warning>) -> Document {
         self.end_current();
         let mut document = self.document;
@@ -850,7 +840,6 @@ impl Reader {
     }
 }
 
-/// Reads a document. A part that the format does not have becomes a warning.
 pub fn read(text: &str) -> Result<(Document, Vec<Warning>), String> {
     let TaggedLines {
         lines,

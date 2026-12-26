@@ -1,5 +1,3 @@
-//! What a name in an SPDX 2.3 document points at, and the IRIs that the conversion makes.
-
 use std::collections::{HashMap, HashSet};
 
 use crate::mapping::{self, RELATIONSHIPS, RelationshipRow};
@@ -70,7 +68,6 @@ fn is_email(text: &str) -> bool {
     text.contains('@') && !text.contains([' ', '\t', '<', '>', ',', '(', ')'])
 }
 
-/// The name and the email of `name (email)`. A text with something else in its last parentheses is all name.
 fn split_email(text: &str) -> (&str, Option<&str>) {
     let in_parentheses = text
         .strip_suffix(')')
@@ -240,7 +237,6 @@ impl Reference<'_> {
     }
 }
 
-/// The SPDX 3 relationship that an SPDX 2.3 relationship becomes.
 #[derive(Debug)]
 pub(crate) struct RelationshipNode<'a> {
     pub row: &'static RelationshipRow,
@@ -266,9 +262,9 @@ pub(crate) struct Identifiers<'a> {
     external_documents: HashMap<&'a str, &'a ExternalDocumentRef>,
     shared_bases: HashSet<String>,
     /// For each namespace, the name that the conversion to SPDX 2.3 gives it.
-    names_that_come_back: HashMap<&'a str, &'a str>,
+    name_by_namespace: HashMap<&'a str, &'a str>,
     names_with_namespace: HashSet<&'a str>,
-    /// The names and emails that share the kind and the digits of an identifier, in order.
+    longest_name: usize,
     actors: HashMap<(ActorKind, String), Vec<(String, String)>>,
     reviews: HashSet<Vec<String>>,
 }
@@ -299,7 +295,7 @@ impl<'a> Identifiers<'a> {
         let mut external_documents = HashMap::new();
         let mut bases = HashSet::from([base.clone()]);
         let mut shared_bases = HashSet::new();
-        let mut names_that_come_back: HashMap<&str, &str> = HashMap::new();
+        let mut name_by_namespace: HashMap<&str, &str> = HashMap::new();
         for reference in &document.external_document_refs {
             external_documents
                 .entry(reference.id.as_str())
@@ -310,9 +306,7 @@ impl<'a> Identifiers<'a> {
             }
             let namespace = without_end_hash(&reference.document);
             if !namespace.is_empty() {
-                let name = names_that_come_back
-                    .entry(namespace)
-                    .or_insert(&reference.id);
+                let name = name_by_namespace.entry(namespace).or_insert(&reference.id);
                 *name = reference.id.as_str().min(name);
             }
         }
@@ -325,6 +319,11 @@ impl<'a> Identifiers<'a> {
         for reference in unnamed {
             names_with_namespace.remove(reference.id.as_str());
         }
+        let longest_name = names_with_namespace
+            .iter()
+            .map(|name| name.len())
+            .max()
+            .unwrap_or(0);
         let mut ids = Identifiers {
             document: format!("{base}{}", document.id),
             sbom: format!("{base}sbom"),
@@ -339,8 +338,9 @@ impl<'a> Identifiers<'a> {
                 .collect(),
             external_documents,
             shared_bases,
-            names_that_come_back,
+            name_by_namespace,
             names_with_namespace,
+            longest_name,
             actors,
             reviews: HashSet::new(),
         };
@@ -410,7 +410,6 @@ impl<'a> Identifiers<'a> {
         }
     }
 
-    /// The identifier in this document, when an external reference is to the namespace of the document.
     pub(crate) fn own_element<'r>(&self, reference: &'r str) -> Option<&'r str> {
         let Reference::External(_, entry) = self.resolve(reference) else {
             return None;
@@ -419,7 +418,6 @@ impl<'a> Identifiers<'a> {
         (namespace_base(&entry.document) == self.base && self.input_ids.contains(id)).then_some(id)
     }
 
-    /// The reference as the conversion to SPDX 2.3 writes it.
     pub(crate) fn reference_that_comes_back(&self, reference: &str) -> String {
         let Reference::External(_, entry) = self.resolve(reference) else {
             return reference.to_owned();
@@ -431,17 +429,17 @@ impl<'a> Identifiers<'a> {
             return own.to_owned();
         }
         let name = self
-            .names_that_come_back
+            .name_by_namespace
             .get(without_end_hash(&entry.document))
             .copied()
             .unwrap_or(&entry.id);
         format!("{name}:{id}")
     }
 
-    /// Whether the operand of a license expression starts with a name that SPDX 2.3 can give to a namespace.
     pub(crate) fn has_name_with_namespace(&self, operand: &str) -> bool {
         operand
             .match_indices(':')
+            .take_while(|(at, _)| *at <= self.longest_name)
             .any(|(at, _)| self.names_with_namespace.contains(&operand[..at]))
     }
 
@@ -510,7 +508,7 @@ impl<'a> Identifiers<'a> {
                 == Some((node.row, r.element.as_str(), r.related.as_str()))
     }
 
-    /// The relationships of SPDX 3 that keep the original entries (G49 of `docs/ambiguities.md`).
+    /// The relationships of SPDX 3 that keep the retreated entries (G49 of `docs/ambiguities.md`).
     pub(crate) fn retreated_relationships(
         &self,
         nodes: &[(RelationshipNode, &Relationship)],

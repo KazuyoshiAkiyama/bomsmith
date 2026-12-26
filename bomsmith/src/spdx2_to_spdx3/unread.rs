@@ -1,5 +1,3 @@
-//! Reads an SPDX 2.3 file, with a loss for each part that the document does not hold.
-
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -137,7 +135,11 @@ pub fn read_tag_value(bytes: &[u8]) -> Result<Input, String> {
         detail: trimmed_text(&lines, number),
     }));
     for loss in &losses {
-        json::check_limits(&Json::Text(loss.detail.clone()))?;
+        if let Place::InputLine(number) = *loss.place {
+            let value = tag_value::text_from_line(&lines, number);
+            json::check_limits(&Json::Text(value))
+                .map_err(|e| e.replace("the document", &format!("line {number}")))?;
+        }
     }
     losses.extend(repeated_identifiers(&document));
     Ok(Input {
@@ -172,7 +174,6 @@ fn of_warning(lines: &[&str], warning: &Warning) -> Loss {
     }
 }
 
-/// The lines with no warning that the document does not give back, and then the lines that it gives back only in part.
 fn unread_lines(document: &Document, lines: &[&str], warned: &HashSet<usize>) -> Vec<usize> {
     let mut written: HashMap<Line, usize> = HashMap::new();
     for line in tag_value::lines_of_document(document) {
@@ -201,7 +202,6 @@ fn unread_lines(document: &Document, lines: &[&str], warned: &HashSet<usize>) ->
     unread.into_iter().chain(read_in_part).collect()
 }
 
-/// The line as the writer writes it, so that a difference in form is no difference.
 fn as_written(document: &Document, Line { tag, value }: &Line) -> Line {
     let text = match tag.as_str() {
         "PackageChecksum" | "FileChecksum" => {

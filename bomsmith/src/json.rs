@@ -77,13 +77,12 @@ impl Number {
         }
     }
 
-    /// `1.0` is an integer, but not in this form.
-    pub(crate) fn is_written_as_integer(&self) -> bool {
+    pub(crate) fn has_no_decimal_places(&self) -> bool {
         self.scale == 0
     }
 
     pub(crate) fn is_natural(&self) -> bool {
-        self.is_written_as_integer() && !self.negative
+        self.has_no_decimal_places() && !self.negative
     }
 
     pub fn is_integer(&self) -> bool {
@@ -139,7 +138,6 @@ impl Json {
         Json::Object(entries.map(|(key, value)| (key.to_owned(), value)).into())
     }
 
-    /// The value with `change` applied to each text and key.
     fn with_text(&self, change: &impl Fn(&str) -> String) -> Json {
         match self {
             Json::Text(text) => Json::Text(change(text)),
@@ -690,7 +688,6 @@ fn pointer(path: &[String]) -> String {
         .collect()
 }
 
-/// A key as a JSON pointer has it.
 pub fn pointer_key(key: &str) -> String {
     key.replace('~', "~0").replace('/', "~1")
 }

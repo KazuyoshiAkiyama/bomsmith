@@ -78,9 +78,9 @@ Rust has no proofs. Each theorem of the model instead gives a property that a te
 | --- | --- | --- | --- |
 | `readValue_correct` | The triples are exactly those that the node objects of the document state. | Equal written graphs, with datatypes and blank nodes, for the reader cases and generated graphs. A unit test for the labels of blank nodes. | R1 |
 | `decimalText_exact`, `loneSurrogateParts_eq_nil` | A number keeps its value. A lone surrogate is always reported. | `test_spdx3_reader.py` | R1, R5 |
-| `Class.mem_all`, `Class.ofIri?_iri`, `Terms.P.all_known`, `registry_keys_nodup` | The tables have each class, each property, and each field once. | Equal output of `tables` and `rules`. The compiler refuses a `match` that leaves out a field of an SPDX 2.3 record. | R2 |
+| `Class.mem_all`, `Class.ofIri?_iri`, `Terms.P.all_known`, `registry_keys_nodup` | The tables have each class, each property, and each field once. | Equal output of `tables` and `rules`. The compiler refuses a pattern that leaves out a field of `Document`, `CreationInfo`, `ExtractedLicensingInfo`, `Package`, `File`, or `Snippet`. | R2 |
 | `Spdx2.Json.Doc.read_write`, `readLines_writeLines`, `lexLines_renderLines` | An SPDX 2.3 document that is written and read again is the same. | Round trip of the samples and of generated documents | R2 |
-| `toSpdx3_sound`, `toSpdx3_complete` | Each triple comes from a rule, and each field gives a triple, a declared loss, or no information. | Equal output and report. Each function of an element names every field of its record, so a new field with no rule does not compile. | R2 |
+| `toSpdx3_sound`, `toSpdx3_complete` | Each triple comes from a rule, and each field gives a triple, a declared loss, or no information. | Equal output and report. A new field of one of the records in the row of `Class.mem_all` does not compile without a rule. The smaller records, such as `Checksum` and `Relationship`, have only the comparison. | R2 |
 | `actorIri_unique`, `actorTables_id`, `actor_iri` | Two different actors have two IRIs. | Equal output on inputs with collisions | R2 |
 | `licenseInfo_exact` | A license list comes back exactly from the output. | Round trip of generated license lists | R2 |
 | `contributorText_splitContributor`, `splitContributor_*`, `contributorMisread_iff`, `emailOf_isEmail` | A contributor text comes back, or the loss is declared. | Unit tests on texts with parentheses and addresses, and equal reports | R2, R3 |
@@ -101,11 +101,15 @@ A test covers the inputs that it runs, and a proof covers all inputs. The loss l
 
 ## Speed and memory
 
-The table shows one run each on an SPDX 2.3 document of 91 MB with 100,000 packages, 100,000 files, and 200,000 relationships. Both grow in proportion to the size of the input.
+The table shows one run each on an SPDX 2.3 document of 91 MB with 100,000 packages, 100,000 files, and 200,000 relationships. For documents like this one, the time and the memory grow in proportion to the size of the input. The list below gives inputs that need more. No tool is known to write them.
+
+- Many packages with one `SPDXID`, and many tag-value annotations for that identifier. Each package gets each annotation, as in the model. One thousand of both need 7 s and 2.3 GB.
+- Many files whose identifiers are the ones that bomsmith makes for one actor. 16,000 files need 32 s.
+- A JSON text with a lone surrogate and thousands of characters of the private use areas. 16 MB need 10 s.
 
 | Command | Time | Memory |
 | --- | --- | --- |
 | `convert json` | 23 s | 4.6 GB |
 | `jsonld-roundtrip --write` on the result, 303 MB | 9 s | 3.0 GB |
 
-The memory is mostly in the objects of `Json` and `Graph`, because a `BTreeMap` with one entry takes the space of eleven. When R7 is done, this is the first point to improve.
+Most of the memory is in the objects of `Json` and `Graph`, because a `BTreeMap` with one entry takes the space of eleven entries. After R7, improve `Json` and `Graph` first.

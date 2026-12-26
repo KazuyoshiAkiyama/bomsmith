@@ -20,7 +20,7 @@ pub enum Term {
     Literal { text: Arc<str>, datatype: Iri },
 }
 
-/// The objects of one property. Most properties have one, and a set takes memory for eleven.
+/// Most properties have one, and a set takes memory for eleven.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Objects {
     One(Term),
