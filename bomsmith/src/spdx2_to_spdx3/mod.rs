@@ -7,6 +7,7 @@ pub mod rules;
 pub mod unread;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::ops;
 use std::rc::Rc;
 
 use crate::graph::{Graph, Iri, RDF_TYPE, Term, xsd};
@@ -93,6 +94,11 @@ struct Site<'a> {
     node: Term,
 }
 
+struct ConvertedAnnotations<'a> {
+    annotations: &'a [Annotation],
+    losses: ops::Range<usize>,
+}
+
 struct Converter<'a> {
     document: &'a Document,
     ids: Identifiers<'a>,
@@ -100,6 +106,7 @@ struct Converter<'a> {
     place: Rc<Place>,
     out: Conversion,
     origins: HashSet<(Term, Rc<Place>)>,
+    converted_annotations: HashMap<(Owner, &'a str), ConvertedAnnotations<'a>>,
     described_by_relationships: HashSet<String>,
     described_by_members: HashSet<String>,
 }
@@ -238,6 +245,7 @@ pub fn convert(document: &Document) -> Conversion {
             synthesized: HashMap::new(),
         },
         origins: HashSet::new(),
+        converted_annotations: HashMap::new(),
         described_by_relationships,
         described_by_members,
     };
@@ -894,8 +902,25 @@ impl<'a> Converter<'a> {
         annotation
     }
 
-    fn annotations(&mut self, site: &Site, annotations: &[Annotation]) {
+    fn repeat_losses_of_same_annotations(
+        &mut self,
+        site: &Site<'a>,
+        annotations: &[Annotation],
+    ) -> bool {
+        let converted = self.converted_annotations.get(&(site.owner, site.id));
+        let Some(same) = converted.filter(|converted| converted.annotations == annotations) else {
+            return false;
+        };
+        self.out.losses.extend_from_within(same.losses.clone());
+        true
+    }
+
+    fn annotations(&mut self, site: &Site<'a>, annotations: &'a [Annotation]) {
         self.at(site, "annotations");
+        if annotations.is_empty() || self.repeat_losses_of_same_annotations(site, annotations) {
+            return;
+        }
+        let start = self.out.losses.len();
         for a in annotations {
             let kind = if a.kind == "REVIEW" {
                 "review"
@@ -919,6 +944,12 @@ impl<'a> Converter<'a> {
                 self.actor_spelling(&a.annotator);
             }
         }
+        self.converted_annotations
+            .entry((site.owner, site.id))
+            .or_insert(ConvertedAnnotations {
+                annotations,
+                losses: start..self.out.losses.len(),
+            });
     }
 
     fn review(&mut self, review: &Review) {
@@ -963,7 +994,7 @@ impl<'a> Converter<'a> {
         );
     }
 
-    fn package(&mut self, package: &Package) {
+    fn package(&mut self, package: &'a Package) {
         let Package {
             id,
             name,
@@ -1268,7 +1299,7 @@ impl<'a> Converter<'a> {
         }
     }
 
-    fn file(&mut self, file: &File) {
+    fn file(&mut self, file: &'a File) {
         let File {
             id,
             name,
@@ -1389,7 +1420,7 @@ impl<'a> Converter<'a> {
             .for_each(|(_, kind, _)| self.lose(LossKind::FileContentType, kind));
     }
 
-    fn snippet(&mut self, snippet: &Snippet) {
+    fn snippet(&mut self, snippet: &'a Snippet) {
         let Snippet {
             id,
             from_file,
@@ -1693,6 +1724,47 @@ mod tests {
                 assert!(names.any(|n| key_of(n) == *name), "{name} {id}");
             }
         }
+        Ok(())
+    }
+
+    #[test]
+    fn elements_with_one_identifier_keep_the_annotations_and_the_losses_of_each()
+    -> Result<(), String> {
+        let annotation = |comment: &str| {
+            format!(
+                r#"{{"annotationDate":"2024-01-01T00:00:00Z","annotationType":"ODD","annotator":"nobody","comment":"{comment}"}}"#
+            )
+        };
+        let package = |comment: &str| {
+            let annotation = annotation(comment);
+            format!(
+                r#"{{"SPDXID":"SPDXRef-p","name":"p","fileName":"f","annotations":[{annotation}]}}"#
+            )
+        };
+        for (comments, statements) in [(["a", "a"], 1), (["a", "b"], 2)] {
+            let packages = comments.map(package).join(",");
+            let more = format!(r#","packages":[{packages}]"#);
+            let conversion = converted(&document("3.20", "CC0-1.0", &more))?;
+            let lost = |kind| conversion.losses.iter().filter(|l| l.kind == kind).count();
+            assert_eq!(
+                (lost(LossKind::Actor), lost(LossKind::UnknownValue)),
+                (2, 2)
+            );
+            let nodes = conversion.graph.nodes.values();
+            let stated = nodes.filter(|properties| properties.contains_key(&iri("statement")));
+            assert_eq!(stated.count(), statements, "{comments:?}");
+        }
+        let element = package("a");
+        let more = format!(r#","packages":[{element}],"files":[{element}]"#);
+        let losses = converted(&document("3.20", "CC0-1.0", &more))?.losses;
+        let of_actor = losses.iter().filter(|loss| loss.kind == LossKind::Actor);
+        let owners: Vec<_> = of_actor
+            .map(|loss| match *loss.place {
+                Place::Field { owner, .. } => Some(owner),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(owners, [Some(Owner::Package), Some(Owner::File)]);
         Ok(())
     }
 }

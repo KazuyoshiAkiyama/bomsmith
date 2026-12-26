@@ -109,7 +109,7 @@ A test covers the inputs that it runs, and a proof covers all inputs. The loss l
 
 The table shows one run each on an SPDX 2.3 document of 48 MB, the result of `document(100000)` of `scripts/test_large_sbom.py`. It has 100,000 packages, 100,000 files, and 100,000 relationships. For documents like this one, the time and the memory grow in proportion to the size of the input. The list below gives inputs that need more. No tool is known to write them.
 
-- Many packages with one `SPDXID`, and many tag-value annotations for that identifier. Each package gets each annotation, as in the model. One thousand of both need 7 s and 2.3 GB.
+- Many packages with one `SPDXID`, and many tag-value annotations for that identifier. Each package gets each annotation, as in the model. One thousand of both make one million annotations, which need 2.1 s and 1.0 GB, or 9.0 s and 2.9 GB with `--loss-list`. The report has 125 MB, because it holds the whole text of each repeated package.
 - License sets of SPDX 3 that share members over many levels. The time doubles with each level, as in the model. 18 levels need 1.2 s, and 24 levels do not finish in 25 s.
 - A long chain of blank nodes in SPDX 3. The time grows with the square of its length, as in the model. 1,000 nodes need 0.5 s.
 - Annotations of SPDX 3 that share one creation information with many creators. The report has one entry for each annotation and each creator that SPDX 2.3 does not keep. 2,000 of both give a report of 756 MB in 9 s, with 1.5 GB of memory.
