@@ -554,3 +554,30 @@ The review of the decisions of B1 found these cases on 2026-12-26. The conversio
 | `incomplete`, `noAssertion`, and the VEX classes for `not_affected` and `resolved` | to CycloneDX | More than one CycloneDX value maps to each. |
 | An empty `dependsOn`, which becomes `complete` | to CycloneDX | The rule for `completeness` would add an entry of `compositions` that the input did not have. |
 | "The first" of several organizations, web pages, root elements, or CPEs | to CycloneDX | The values of an SPDX 3 property have no order. |
+
+## B41. From the Lean model to a Rust implementation
+
+Decision. The maintainer decided on 2026-12-26 how the Lean model and the Rust implementation follow each other.
+
+1. The work in Lean goes on until the model is complete. The model is complete when all of P1 is done. P1 has four parts, in this order: the element-level correspondence, the semantics of SHACL, the verified JSON-LD reader, and the speed of `decode`. The end of E5 alone does not complete the model.
+2. The complete model is then implemented in Rust. The implementation uses `spdx3-rs`.
+3. At that point the Lean model is archived. A pinned branch keeps it, and it is no longer developed.
+4. In the end, `main` holds no Lean.
+5. The Lean model and the Rust implementation are never developed at the same time, because the cost of maintaining both is too high.
+6. After the model is complete, the work is mainly on utilities and on speed, in Rust.
+
+This changes the part of B38 in which the conversion stays in Lean and the Rust core serves only for comparison in tests. That part holds until the model is complete.
+
+The next table lists the work that P1 still has on the day of the decision.
+
+| Part of P1 | Open work | Source |
+| --- | --- | --- |
+| 1. Element-level correspondence | E5, SPDX 3 to CycloneDX | `docs/p1/e5-contract.md` section 2, stage 4 |
+| 1. Element-level correspondence | E5, the loss list, the restoration with its proof, and the comparison with the route through SPDX 2.3 | same section, stage 5 |
+| 1. Element-level correspondence | E4, the proofs of `roundtrip_2_3_2` and `norm23_losses`, and the definitions `norm23` and `KnownValues` | `formal/Drafts/Stage1.lean` |
+| 1. Element-level correspondence | E8, the differential test against 0.1, whose binary is not on the development machine | `docs/worklog.md`, "What to do next" |
+| 2. Semantics of SHACL | The semantics of the fragment, the evaluation, and the proof that they agree | `docs/p1/sparql-inventory.md` |
+| 3. Verified JSON-LD reader | The proof of the reader, which only tests cover today | `docs/worklog.md`, the row of the P1 start |
+| 4. Speed of `decode` | Measurements on SBOMs of a real size after `decodeFast`, and the changes that they call for | `formal/Bomsmith/Rdf/Nodes.lean` |
+
+The four parts do not name OpenVEX, CSAF, `merge`, `diff`, `query`, or `normalize` of `docs/spec.md`. Those functions have no Lean model.

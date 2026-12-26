@@ -2,7 +2,7 @@
 
 - Scope: work item E5 of `docs/p1/stage1.md`. The first direction reads CycloneDX JSON with the reader of E2, and writes SPDX 3.0.1 JSON-LD and a report.
 - Mapping source: `docs/mapping/spdx3-cdx16.md`, which the maintainer approved on 2026-12-26.
-- Theorem statements: section 3. The maintainer approved the statements of stages 1 and 2 on 2026-12-26, and `vulnerabilities_cover` and `vulnerabilities_kept` of stage 3 on the same day. The maintainer has not reviewed `affects_written` yet, because it has a new premise.
+- Theorem statements: section 3. The maintainer approved the statements of stages 1 and 2 on 2026-12-26, and `vulnerabilities_cover` and `vulnerabilities_kept` of stage 3 on the same day. The maintainer has not reviewed `affects_written` and `affects_silent` yet. The first has a new premise, and the second is new.
 
 ## 1. Shape of the conversion
 
@@ -53,7 +53,8 @@ Stage 3 adds these statements.
 | --- | --- |
 | `vulnerabilities_cover` | The list of vulnerabilities in the conversion holds every object in the `vulnerabilities` of the input. |
 | `vulnerabilities_kept` | Every vulnerability in that list is a `security_Vulnerability` of the output, and its extension holds its JSON. |
-| `affects_written` | When the `ref` of a member of `affects` names an element or a BOM-Link, the output has a relationship between the vulnerability and that target. With a known `analysis.state`, the relationship has the VEX class and the type of that state, from the vulnerability. Otherwise it is a `hasAssociatedVulnerability` from the target. The premises are that the vulnerability reads, and that the member states a relationship. A member states none when the `state` is `exploitable` or not known, and each of its `versions` has the `status` `unaffected` or `unknown`. |
+| `affects_written` | When the `ref` of a member of `affects` names an element or a BOM-Link, the output has a relationship between the vulnerability and that target. With a known `analysis.state`, the relationship has the VEX class and the type of that state, from the vulnerability. Otherwise it is a `hasAssociatedVulnerability` from the target. The premises are that the vulnerability reads, and that the member states a relationship. A member states none when the `state` is `exploitable` or not known, its `versions` is not empty, and each of them has the `status` `unaffected` or `unknown`. |
+| `affects_silent` | When the `state` is `exploitable` or not known, and every member of `affects` has a `versions` that is not empty and whose `status` values are all `unaffected` or `unknown`, `affects` gives no triple. |
 
 These points have no proof.
 

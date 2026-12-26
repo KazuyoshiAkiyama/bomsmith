@@ -306,6 +306,21 @@ theorem vulnerabilities_kept (c : Ctx) (v : V) (h : ("vulnerabilities", v) ∈ c
   ⟨vulnerability_mem h hx (by simp [vulnerabilityTriples, element]),
    fun t ht => vulnerability_mem h hx (by simp [vulnerabilityTriples, ht])⟩
 
+theorem affects_silent (c : Ctx) (iri : String) (v : Vulnerability)
+    (hv : vexStatus? v = none ∨ vexStatus? v = some .affected)
+    (h : ∀ a ∈ v.affects.getD [], listOf a.versions ≠ [] ∧ ∀ x ∈ listOf a.versions,
+      strOf (objOf (some x)) "status" = some "unaffected" ∨ strOf (objOf (some x)) "status" = some "unknown") :
+    affectsTriples c iri v = [] := by
+  have silent : (v.affects.getD []).filter (statesRelationship v) = [] := by
+    refine List.filter_eq_nil_iff.2 fun a ha => ?_
+    obtain ⟨hne, hall⟩ := h a ha
+    have hn : noVersionIsAffected a = true := by
+      simp only [noVersionIsAffected, Bool.and_eq_true, List.all_eq_true]
+      refine ⟨by simpa using hne, fun x hx => ?_⟩
+      rcases hall x hx with e | e <;> simp [e]
+    rcases hv with e | e <;> simp [statesRelationship, e, hn]
+  rcases hv with e | e <;> simp [affectsTriples, silent, e]
+
 theorem affects_written (c : Ctx) (v : V) (h : ("vulnerabilities", v) ∈ c.fields) (x : VulnerabilityElement)
     (hx : x ∈ c.vulnerabilities) (y : Vulnerability) (hr : (Vulnerability.readObj x.fields).toOption = some y)
     (a : Affected) (ha : a ∈ y.affects.getD []) (hs : statesRelationship y a = true) (to : Target) (hto : c.target? a.ref = some to) :

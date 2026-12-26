@@ -571,11 +571,15 @@ class ConvertCdx(unittest.TestCase):
 
     def test_the_versions_of_an_affected_component(self):
         silent = [["unaffected"], ["unknown"], ["unaffected", "unknown"]]
-        stated = [[], ["affected"], [None], ["unaffected", None], ["unknown", "affected"], ["odd"]]
+        ranges = [[{"range": "vers:npm/1", "status": "unaffected"}], [{"range": "vers:npm/1", "status": "affected"}]]
+        for versions, ends in zip(ranges, (0, 1)):
+            _, relationships = self.assessment({"state": "exploitable"}, affects=[{"ref": "a", "versions": versions}])
+            self.assertEqual(len(relationships), ends)
+        stated = [[], ["affected"], [None], ["unaffected", None], ["unknown", "affected"], ["odd"], ["unaffected", "unknown", "affected"]]
         for analysis in (None, {"state": "odd"}, *({"state": s} for s in STATES)):
             for statuses in silent + stated:
                 with self.subTest(analysis=analysis, statuses=statuses):
-                    versions = [{"version": str(i), **({"status": s} if s else {})} for i, s in enumerate(statuses)]
+                    versions = [{"range" if i % 2 else "version": "vers:npm/1", **({"status": s} if s else {})} for i, s in enumerate(statuses)]
                     affects = [{"ref": "a", "versions": versions}, {"ref": "b"}]
                     o, relationships = self.assessment(analysis, affects=affects)
                     ends = {t.removeprefix(o.base) for r in relationships for t in [r["from"], *r["to"]]} - {"v"}

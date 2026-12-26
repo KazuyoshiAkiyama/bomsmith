@@ -515,8 +515,7 @@ def vexStatement (r : Term) (status : VexStatus) (a : Analysis) : List Triple :=
 /-- CycloneDX 1.6 gives `affected` to a version with no `status`. -/
 def noVersionIsAffected (a : Affected) : Bool :=
   let versions := listOf a.versions
-  !versions.isEmpty && versions.all fun x =>
-    ["unaffected", "unknown"].map some |>.contains (strOf (objOf (some x)) "status")
+  !versions.isEmpty && versions.all fun x => (strOf (objOf (some x)) "status").any ["unaffected", "unknown"].contains
 
 def statesRelationship (v : Vulnerability) (a : Affected) : Bool :=
   match vexStatus? v with

@@ -137,7 +137,7 @@ bcore:EpssRange a sh:NodeShape ;
 
 bcore:RangeOrder a sh:NodeShape ;
   rdfs:label "Ranges do not end before they begin" ;
-  rdfs:comment "A range whose beginIntegerRange is greater than its endIntegerRange covers nothing (SPDX 3.0.1 PositiveIntegerRange; SPDX 2.3 9.3, 9.4)." ;
+  rdfs:comment "A range may not begin after it ends (SPDX 3.0.1 PositiveIntegerRange; SPDX 2.3 9.3, 9.4)." ;
   sh:targetClass core:PositiveIntegerRange ;
   sh:property [ sh:path core:beginIntegerRange ; sh:lessThanOrEquals core:endIntegerRange ;
     sh:message "the range begins after it ends"@en ] .
