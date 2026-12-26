@@ -4,7 +4,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 ## Premises
 
-- The work items of P0 have entries in the table below. Of the work items of P1 (`docs/p1/stage1.md`), E0 to E4 have code. The maintainer has not reviewed E3 and E4 yet. Of E2, the maintainer approved the statement of `Cdx.Json.Doc.read_write`. E5, the conversion between SPDX 3 and CycloneDX, has an approved mapping (B1), and its first direction converts the document, `metadata`, and the components. `docs/p1/e5-contract.md` lists the stages.
+- The work items of P0 have entries in the table below. Of the work items of P1 (`docs/p1/stage1.md`), E0 to E4 have code. The maintainer has not reviewed E3 and E4 yet. Of E2, the maintainer approved the statement of `Cdx.Json.Doc.read_write`. E5, the conversion between SPDX 3 and CycloneDX, has an approved mapping (B1), and its first direction converts everything but `vulnerabilities`. `docs/p1/e5-contract.md` lists the stages. The maintainer approved the theorem statements of stage 1.
 - Commits go to `main` in meaningful units, after `git status`, the difference from `origin/main`, and the checks are confirmed again. A forced push is never allowed (maintainer, 2026-12-25).
 - B35 of `docs/open-questions.md` decides how to choose a conversion rule. B39 decides which input bomsmith refuses.
 
@@ -18,7 +18,8 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
-| 2026-12-26 | `oracle convert cdx` converts the document, `metadata`, and the components of CycloneDX to SPDX 3 and `toSpdx3_complete` proves that each key either has a rule that claims to hold its value, or is kept as JSON. It is stage 1 of `docs/p1/e5-contract.md`. The other keys are kept as JSON in an extension until stages 2 and 3. |
+| 2026-12-26 | Stage 2 of `docs/p1/e5-contract.md`: `oracle convert cdx` converts `dependencies`, `services`, and `annotations` of CycloneDX, and takes the `completeness` of a dependency from `compositions`. A list that SPDX 3 does not hold exactly is also kept as JSON. The maintainer approved the five theorem statements of stage 1 on the same day. |
+| 2026-12-26 | `oracle convert cdx` converts the document, `metadata`, and the components of CycloneDX to SPDX 3, and `toSpdx3_complete` proves that each key either has a rule that claims to hold its value, or is kept as JSON. It is stage 1 of `docs/p1/e5-contract.md`. The other keys are kept as JSON in an extension until stages 2 and 3. |
 | 2026-12-26 | The maintainer decided the cases of B40 of `docs/open-questions.md`. The mapping between CycloneDX and SPDX 3 holds the rules. |
 | 2026-12-26 | The maintainer approved the mapping between CycloneDX and SPDX 3 with five decisions (B1 and B2 of `docs/open-questions.md`). The mapping, the tables of `Mapping/Cdx.lean`, and their theorems follow the decisions. |
 | 2026-12-26 | The Security profile in the generated model, which the vulnerability tables of E5 need. `gen-lean` adds 13 classes, 4 vocabularies, and 20 properties, and the rest of the model stays the same. No output of a conversion changes. `oracle decode` now counts a Security element as classified. `scripts/test_model_json.py` compares the names in `model.json` with the terms of `spec-sources/spdx-context.jsonld`, and the members of each vocabulary with the values that the shapes allow. `gen-lean` now also refuses a property shape that has several values of one key. |

@@ -2,8 +2,9 @@ import Bomsmith.CdxToSpdx3.Input
 import Bomsmith.Mapping.Cdx
 
 /-!
-The rules of `docs/mapping/spdx3-cdx16.md` sections 1 to 3, one for each key of the document, of
-`metadata`, and of a component.
+The rules of `docs/mapping/spdx3-cdx16.md` sections 1 to 4, except for `vulnerabilities`. A key of the
+document, of `metadata`, or of a component with no rule is kept as JSON,
+unless `heldElsewhere` says that the output holds it.
 -/
 
 namespace Bomsmith.CdxToSpdx3
@@ -32,8 +33,8 @@ def keep (iri name : String) (v : V) : List Triple :=
 
 def creationInfo : Term := .bnode "creationinfo"
 
-def element (c : Ctx) (iri cls : String) : List Triple :=
-  [isA (.iri iri) cls, linkN (.iri iri) P.creationInfo creationInfo, link (.iri c.docIri) P.element iri]
+def element (c : Ctx) (iri cls : String) (info : Term := creationInfo) : List Triple :=
+  [isA (.iri iri) cls, linkN (.iri iri) P.creationInfo info, link (.iri c.docIri) P.element iri]
 
 def readAs {α : Type} (read : V → R α) (v : V) : Option α := (read v).toOption
 
@@ -141,10 +142,11 @@ def licenseTarget (c : Ctx) (ts : List LicenseText) : String × List Triple :=
 
 end Licenses
 
-def relationship (c : Ctx) (frm : String) (type : V.RelationshipType) (to : List String) : List Triple :=
+def relationship (c : Ctx) (frm : String) (type : V.RelationshipType) (to : List String)
+    (completeness : Option V.RelationshipCompleteness := none) : List Triple :=
   let r := c.generated ("relationship" :: frm :: type.iri :: to)
   element c r C.relationship ++ [link (.iri r) P.«from» frm, link (.iri r) P.relationshipType type.iri] ++
-  to.map (link (.iri r) P.to)
+  to.map (link (.iri r) P.to) ++ completeness.toList.map (link (.iri r) P.completeness ·.iri)
 
 def licenseObjects (v : V) : V := .arr ((listOf (some v)).filterMap fun x => (objOf (some x)).get? "license")
 
@@ -360,6 +362,168 @@ def metadataRule (c : Ctx) (key : String) (v : V) : Written :=
   | "licenses" => dataLicenseRule c v
   | _ => notMapped
 
+def aggregateTable : List (String × Aggregate) := Aggregate.all.map fun a => (ctorName a, a)
+
+def firstCompleteness (c : Ctx) : Std.HashMap String V.RelationshipCompleteness :=
+  (((c.fields.get? "compositions").bind (readAs (asList Composition.read))).getD []).foldl (init := ∅) fun m x =>
+    match aggregateTable.lookup x.aggregate with
+    | some a => (x.dependencies.getD []).foldl (init := m) fun m ref => m.insertIfNew ref a.toSpdx3
+    | none => m
+
+section References
+
+def iriText : List Char → List Char
+  | '%' :: a :: b :: cs =>
+    if isHex (String.ofList [a, b]) then '%' :: a :: b :: iriText cs else "%25".toList ++ iriText (a :: b :: cs)
+  | ch :: cs =>
+    (if ch.isAlphanum || "-._~!$&'()*+,;=:@/?".toList.contains ch then [ch]
+     else (percentEncode ch.toString).toList) ++ iriText cs
+  | [] => []
+
+def bomLink? (s : String) : Option String :=
+  match s.splitOn "#" with
+  | bom :: ref :: rest =>
+    match bom.splitOn "/" with
+    | [serial, version] =>
+      let name := "#".intercalate (ref :: rest)
+      let iri := bom ++ "#" ++ String.ofList (iriText name.toList)
+      if !s.contains '\n' && "urn:cdx:".isPrefixOf serial && isUuidUrn ("urn:uuid:" ++ (serial.drop 8).toString) &&
+          !serial.any Char.isUpper && !version.isEmpty && version.all Char.isDigit && !"0".isPrefixOf version &&
+          !name.isEmpty && iri.utf8ByteSize ≤ ({} : Limits).idBytes then some iri
+      else none
+    | _ => none
+  | _ => none
+
+structure Target where
+  iri : String
+  isElement : Bool
+  holdsRef : Bool
+  triples : List Triple := []
+
+def externalMap (c : Ctx) (iri : String) : List Triple :=
+  let m : Term := .bnode ("extmap-" ++ digest [iri])
+  [linkN (.iri c.docIri) P.«import» m, isA m C.externalMap, lit m P.externalSpdxId iri Xsd.anyURI]
+
+/-- A reference to anything else has no element in the output, and SPDX 3 allows no relationship to it. -/
+def Ctx.target? (c : Ctx) (ref : String) : Option Target :=
+  match c.elementOfRef.get? ref with
+  | some e => some { iri := e.iri, isElement := true, holdsRef := e.holdsRef }
+  | none => (bomLink? ref).map fun iri => { iri, isElement := false, holdsRef := iri == ref, triples := externalMap c iri }
+
+def Ctx.holdsRef (c : Ctx) (ref : String) : Bool := (c.target? ref).any (·.holdsRef)
+
+end References
+
+def repeated (xs : List String) : Std.HashSet String :=
+  (xs.foldl (init := ((∅, ∅) : Std.HashSet String × Std.HashSet String)) fun (seen, twice) x =>
+    if seen.contains x then (seen, twice.insert x) else (seen.insert x, twice)).2
+
+def dependsOnTriples (c : Ctx) (frm : String) (refs : List String) (isOnlyEntry : Bool)
+    (stated : Option V.RelationshipCompleteness) : List Triple :=
+  let targets := refs.filterMap c.target?
+  let rel (to : List String) (completeness : Option V.RelationshipCompleteness) : List Triple :=
+    relationship c frm V.RelationshipType.dependsOn to completeness
+  targets.flatMap (·.triples) ++
+  if refs.isEmpty then (if isOnlyEntry then rel [I.noneElement] (stated <|> some .complete) else [])
+  else if targets.isEmpty then []
+  else rel (targets.map (·.iri)) (if isOnlyEntry && targets.length == refs.length then stated else none)
+
+def dependencyTriples (c : Ctx) (completeness : Std.HashMap String V.RelationshipCompleteness)
+    (twice : Std.HashSet String) (d : Dependency) : List Triple :=
+  match c.target? d.ref with
+  | none => []
+  | some r =>
+    r.triples ++ dependsOnTriples c r.iri (d.dependsOn.getD []) (!twice.contains r.iri) (completeness.get? d.ref) ++
+    if r.isElement then
+      (if d.dependsOn.isNone then keep r.iri "dependency.dependsOn" .null else []) ++
+      (d.provides.toList.flatMap fun refs => keep r.iri "dependency.provides" (.arr (refs.map .str)))
+    else []
+
+def dependencyIsHeld (c : Ctx) (d : Dependency) : Bool :=
+  (c.target? d.ref).any (fun r => r.holdsRef && (r.isElement || (d.dependsOn.isSome && d.provides.isNone))) &&
+  (d.dependsOn.getD []).all c.holdsRef
+
+def dependenciesRule (c : Ctx) (v : V) : Written :=
+  match readAs (asList Dependency.read) v with
+  | none => notMapped
+  | some ds =>
+    let completeness := firstCompleteness c
+    let twice := repeated (ds.filterMap fun d => (c.target? d.ref).map (·.iri))
+    { triples := ds.flatMap (dependencyTriples c completeness twice),
+      holdsValue := onlyKeys ["ref", "dependsOn", "provides"] v && twice.isEmpty &&
+        ds.all (dependencyIsHeld c) }
+
+def serviceTriples (c : Ctx) (x : Service) : List Triple :=
+  let node : Term := .iri x.iri
+  element c x.iri C.package ++
+  [link (.iri c.sbomIri) P.element x.iri, lit node P.comment "This package is a CycloneDX service."] ++
+  optLit node P.name (strOf x.fields "name") ++ optLit node P.packageVersion (strOf x.fields "version") ++
+  optLit node P.description (strOf x.fields "description") ++
+  ((x.fields.get? "provider").bind (organization? c)).toList.flatMap (linkAgent node P.suppliedBy) ++
+  if x.isNested then entry x.iri "bomsmith:cdx:nestedService" (some "true") else keep x.iri "service" (.obj x.fields)
+
+def rootsWithoutComponent (c : Ctx) (iris : List String) : List Triple :=
+  if (c.metadata.get? "component").isSome then []
+  else iris.map (link (.iri c.sbomIri) P.rootElement) ++ entry c.docIri "bomsmith:cdx-roots" (some "true")
+
+def servicesRule (c : Ctx) : Written :=
+  match c.services with
+  | [] => notMapped
+  | xs => { triples := xs.flatMap (serviceTriples c) ++
+              rootsWithoutComponent c ((xs.filter (!·.isNested)).map (·.iri)) }
+
+structure AnnotationParts where
+  agent : String × List Triple
+  keptAnnotator : Option V
+  created : Option String
+  subjects : List String
+  text : String
+
+def annotatorAgent (c : Ctx) (a : Annotator) (v : V) : Option (String × List Triple) × Bool :=
+  let fields := objOf (some v)
+  match a.organization, a.individual, a.component, a.service with
+  | some o, none, none, none =>
+    (o.name.map (agent c C.organization ·), (fields.get? "organization").any (onlyKeys ["name"]))
+  | none, some p, none, none =>
+    (p.name.map (agent c C.person · p.email), (fields.get? "individual").any (onlyKeys ["name", "email"]))
+  | none, none, some x, none => (some (agent c C.softwareAgent x.data.name), false)
+  | none, none, none, some x => (some (agent c C.softwareAgent x.data.name), false)
+  | _, _, _, _ => (none, false)
+
+def annotationParts (c : Ctx) (a : Annotation) (v : V) : AnnotationParts :=
+  let annotator := ((objOf (some v)).get? "annotator").getD .null
+  let (named, holdsAnnotator) := annotatorAgent c a.annotator annotator
+  { agent := named.getD (agent c C.softwareAgent "bomsmith-0.0.1"),
+    keptAnnotator := if named.isSome && holdsAnnotator && onlyKeys ["organization", "individual"] annotator then none
+                     else some annotator,
+    created := toUtc a.timestamp, subjects := a.subjects, text := a.text }
+
+def AnnotationParts.key (p : AnnotationParts) : List String :=
+  [p.agent.1, p.created.getD "", p.text] ++ (p.keptAnnotator.map fun v => (toJson v).compress).toList
+
+def annotationTriples (c : Ctx) (p : AnnotationParts) : List Triple :=
+  let created := p.created.getD Spdx3To2.epoch
+  let info : Term := .bnode ("creationinfo-" ++ digest [created, p.agent.1])
+  (p.subjects.filterMap c.target?).flatMap fun s =>
+    let iri := c.generated ("annotation" :: s.iri :: p.key)
+    s.triples ++ element c iri C.annotation info ++
+    [isA info C.creationInfo, lit info P.specVersion "3.0.1", lit info P.created created Xsd.dateTimeStamp] ++
+    linkAgent info P.createdBy p.agent ++
+    [link (.iri iri) P.subject s.iri, lit (.iri iri) P.statement p.text,
+     link (.iri iri) P.annotationType V.AnnotationType.other.iri] ++
+    p.keptAnnotator.toList.flatMap (keep iri "annotator")
+
+def annotationsRule (c : Ctx) (v : V) : Written :=
+  match readAs (asList Annotation.read) v with
+  | none => notMapped
+  | some xs =>
+    let ps := (xs.zip (listOf (some v))).map fun (a, raw) => annotationParts c a raw
+    { triples := ps.flatMap (annotationTriples c),
+      holdsValue := onlyKeys ["subjects", "annotator", "timestamp", "text"] v &&
+        (repeated (ps.map fun p => digest p.key)).isEmpty &&
+        (xs.zip ps).all fun (a, p) =>
+          p.created == some a.timestamp && !a.subjects.isEmpty && a.subjects.all c.holdsRef }
+
 def topLevelIris (c : Ctx) : List String :=
   (List.range (topComponents c.fields).length).filterMap fun i => c.iriOfPointer.get? s!"/components/{i}"
 
@@ -368,9 +532,10 @@ def documentRule (c : Ctx) (key : String) (v : V) : Written :=
   | "components" =>
     match topLevelIris c with
     | [] => notMapped
-    | iris => { triples := iris.map (link (.iri c.sbomIri) P.element) ++
-        (if (c.metadata.get? "component").isSome then []
-         else iris.map (link (.iri c.sbomIri) P.rootElement) ++ entry c.docIri "bomsmith:cdx-roots" (some "true")) }
+    | iris => { triples := iris.map (link (.iri c.sbomIri) P.element) ++ rootsWithoutComponent c iris }
+  | "dependencies" => dependenciesRule c v
+  | "services" => servicesRule c
+  | "annotations" => annotationsRule c v
   | "externalReferences" => externalReferencesRule c.docIri false v
   | "properties" => propertiesRule c.docIri v
   | _ => notMapped

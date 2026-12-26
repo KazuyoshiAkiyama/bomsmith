@@ -56,6 +56,10 @@ class Output:
         self.info = self.nodes[self.document["creationInfo"]]
         self.base = self.document["spdxId"].removesuffix("SPDXRef-DOCUMENT")
 
+    def creation(self, node):
+        info = node["creationInfo"]
+        return info if isinstance(info, dict) else self.nodes[info]
+
     def of_type(self, *types):
         return [n for n in self.nodes.values() if n["type"] in types]
 
@@ -133,7 +137,7 @@ def component(o, node):
     for i in node.get("software_contentIdentifier", []):
         key = "omniborId" if i["software_contentIdentifierType"] == "gitoid" else "swhid"
         c.setdefault(key, []).append(i["software_contentIdentifierValue"])
-    kept = o.kept(node)
+    kept = {k: v for k, v in o.kept(node).items() if not k.startswith("dependency.")}
     if "externalReferences" not in kept:
         c["externalReferences"] = references(node)
     if "licenses" not in kept:
@@ -145,6 +149,39 @@ def component(o, node):
     return c
 
 
+SERVICE = "This package is a CycloneDX service."
+NONE_ELEMENT = "NoneElement"
+ANNOTATORS = {"Organization": "organization", "Person": "individual"}
+
+
+def reference(o, iri):
+    return iri if iri.startswith("urn:cdx:") else urllib.parse.unquote(iri.removeprefix(o.base))
+
+
+def dependencies(o):
+    for r in o.of_type("Relationship"):
+        if r["relationshipType"] == "dependsOn":
+            d = {"ref": reference(o, r["from"]), "dependsOn": [reference(o, t) for t in r["to"] if t != NONE_ELEMENT]}
+            for key, value in o.kept(o.nodes.get(r["from"], {})).items():
+                if key.startswith("dependency."):
+                    d[key.removeprefix("dependency.")] = value
+            yield {k: v for k, v in d.items() if v is not None}
+
+
+def annotations(o):
+    subjects = {}
+    for a in o.of_type("Annotation"):
+        info = o.creation(a)
+        agent = o.nodes[info["createdBy"][0]]
+        kept = o.kept(a)
+        annotator = kept["annotator"] if "annotator" in kept else {ANNOTATORS[agent["type"]]: contacts([agent])[0]}
+        key = json.dumps([annotator, info["created"], a["statement"]])
+        subjects.setdefault(key, []).append(reference(o, a["subject"]))
+    for key, refs in subjects.items():
+        annotator, timestamp, text = json.loads(key)
+        yield {"subjects": refs, "annotator": annotator, "timestamp": timestamp, "text": text}
+
+
 def original(output):
     o = Output(output)
     kept = o.kept(o.document)
@@ -153,16 +190,20 @@ def original(output):
                 "authors": contacts(a for a in (o.nodes[i] for i in o.info["createdBy"]) if a["type"] == "Person")}
     if "dataLicense" in o.document and "metadata.licenses" not in kept:
         metadata["licenses"] = [license_of(o, o.document["dataLicense"], {})]
-    roots = [component(o, o.nodes[i]) for i in o.sbom.get("rootElement", [])]
-    top = [component(o, o.nodes[i]) for i in o.sbom.get("element", [])]
+    roots = [i for i in o.sbom.get("rootElement", []) if o.nodes[i].get("comment") != SERVICE]
+    roots = [component(o, o.nodes[i]) for i in roots]
+    services = [n for n in o.of_type("software_Package") if n.get("comment") == SERVICE]
+    top = [component(o, o.nodes[i]) for i in o.sbom.get("element", []) if o.nodes[i] not in services]
     if ("bomsmith:cdx-roots", "true") not in o.entries(o.document) and roots:
         metadata["component"] = roots[0]
     d = {"bomFormat": "CycloneDX", "components": top, "properties": properties(o, o.document)}
     assert o.document["rootElement"] == [o.sbom["spdxId"]]
     if o.base.startswith("urn:uuid:"):
         d["serialNumber"] = o.base[:-1]
-    if "externalReferences" not in kept:
-        d["externalReferences"] = references(o.document)
+    d["services"] = [o.kept(n)["service"] for n in services if ("bomsmith:cdx:nestedService", "true") not in o.entries(n)]
+    for key, read in (("externalReferences", lambda o: references(o.document)), ("dependencies", dependencies), ("annotations", annotations)):
+        if key not in kept:
+            d[key] = list(read(o))
     d, metadata = without_empty(d), without_empty(metadata)
     for k, v in kept.items():
         section, _, key = k.rpartition(".")
@@ -174,7 +215,9 @@ def original(output):
     return {**d, "metadata": metadata} if metadata else d
 
 
-UNORDERED = {"components", "hashes", "properties", "authors", "lifecycles", "externalReferences", "omniborId", "swhid"}
+UNORDERED = {"components", "hashes", "properties", "authors", "lifecycles", "externalReferences", "omniborId", "swhid",
+             "services", "dependencies", "dependsOn", "annotations", "subjects"}
+MULTISET = {"components", "services"}
 
 
 def shape(v, key=None):
@@ -184,7 +227,7 @@ def shape(v, key=None):
         xs = [shape(x) for x in v]
         if key in UNORDERED:
             texts = [json.dumps(x, sort_keys=True) for x in xs]
-            return sorted(texts if key == "components" else set(texts))
+            return sorted(texts if key in MULTISET else set(texts))
         return xs
     return v
 
@@ -242,6 +285,47 @@ def random_property(r):
             **pick(r, {}, {"value": ""}, {"value": "v"}, {"value": "cpe:2.3:a:b:d:1:*:*:*:*:*:*:*"})}
 
 
+REFS = ["a", "b", "a b", "a%20b", "pkg:npm/a@1", "\u00e9#/?", "s", "t", "nowhere", "bomsmith-1", "",
+        "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x", "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x y",
+        "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x%20y", "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1"]
+
+
+def refs_of(d):
+    named = [c["bom-ref"] for key in ("components", "services") for c in d.get(key, []) if "bom-ref" in c]
+    return named * 4 + ["urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x"]
+
+
+def random_dependency(r, refs):
+    ref = lambda: pick(r, *refs) if r.random() < .97 else pick(r, *REFS)
+    optional = {"dependsOn": (.8, lambda: [ref() for _ in range(r.randrange(4))]),
+                "provides": (.15, lambda: pick(r, [], ["b"])), "odd": (.02, lambda: 1)}
+    return {"ref": ref(), **{k: make() for k, (p, make) in optional.items() if r.random() < p}}
+
+
+def random_dependencies(r, refs):
+    entries = [random_dependency(r, refs) for _ in range(r.randrange(4))]
+    return entries if r.random() < .1 else list({d["ref"]: d for d in entries}.values())
+
+
+def random_service(r, depth=0):
+    s = {"name": pick(r, "s", "")}
+    optional = {"bom-ref": lambda: pick(r, "s", "t", "a", "bomsmith-1"), "version": lambda: "1", "description": lambda: "d",
+                "provider": lambda: pick(r, {"name": "S"}, {}, {"name": "S", "url": ["https://e.org"]}),
+                "endpoints": lambda: ["https://e.org"], "authenticated": lambda: False, "properties": lambda: [random_property(r)],
+                "services": lambda: [random_service(r, depth + 1) for _ in range(r.randrange(3) if depth < 3 else 0)]}
+    return {**s, **{k: make() for k, make in optional.items() if r.random() < .4}}
+
+
+def random_annotation(r, refs):
+    ref = lambda: pick(r, *refs) if r.random() < .97 else pick(r, *REFS)
+    a = {"subjects": [ref() for _ in range(r.choice([0, 1, 1, 2, 3]) if r.random() < .3 else 1)],
+         "annotator": pick(r, {"organization": {"name": "O"}}, {"organization": {}}, {"individual": {"name": "P", "email": "p@e.org"}},
+                           {"individual": {"name": "P", "phone": "1"}}, {"component": {"type": "application", "name": "c", "version": "1"}},
+                           {"service": {"name": "s"}}, {"organization": {"name": "O"}, "individual": {"name": "P"}}, {}),
+         "timestamp": pick(r, *["2024-01-01T00:00:00Z"] * 8, "2024-01-01T00:00:00+09:00", "yesterday"), "text": pick(r, "x", "y", "")}
+    return {**a, **pick(r, *[{}] * 9, {"bom-ref": "n"})}
+
+
 def random_document(seed):
     r = random.Random(seed)
     metadata = {}
@@ -268,7 +352,11 @@ def random_document(seed):
         d["components"] = [random_component(r) for _ in range(r.randrange(5))]
         d["components"] += [dict(c) for c in d["components"] if r.random() < .1]
     for key, make in {"externalReferences": lambda: [random_reference(r)], "properties": lambda: [random_property(r)],
-                      "dependencies": lambda: [{"ref": "a", "dependsOn": ["b"]}], "services": lambda: [{"name": "s"}],
+                      "services": lambda: [random_service(r) for _ in range(r.randrange(3))],
+                      "dependencies": lambda: random_dependencies(r, refs_of(d)),
+                      "compositions": lambda: [{"aggregate": pick(r, "complete", "incomplete", "unknown", "odd"),
+                                                "dependencies": [pick(r, *refs_of(d))]} for _ in range(r.randrange(3))],
+                      "annotations": lambda: [random_annotation(r, refs_of(d)) for _ in range(r.randrange(4))],
                       "version": lambda: 3, "$schema": lambda: "http://cyclonedx.org/schema/bom-1.6.schema.json"}.items():
         if r.random() < .3:
             d[key] = make()
@@ -390,6 +478,138 @@ class ConvertCdx(unittest.TestCase):
                 o, n = self.one(**fields)
                 self.assertTrue(expected(o, n), n)
 
+    def relationships(self, o):
+        return [(r["from"].removeprefix(o.base), [t.removeprefix(o.base) for t in r["to"]], r.get("completeness"))
+                for r in o.of_type("Relationship") if r["relationshipType"] == "dependsOn"]
+
+    def test_dependencies(self):
+        parts = [{"type": "library", "name": n, "bom-ref": n} for n in "abc"]
+        link = "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x"
+        for dependency, expected, kept, external in (
+                ({"ref": "a", "dependsOn": ["b", "c"]}, [("a", ["b", "c"], None)], {}, []),
+                ({"ref": "a", "dependsOn": []}, [("a", [NONE_ELEMENT], "complete")], {}, []),
+                ({"ref": "a"}, [("a", [NONE_ELEMENT], "complete")], {"dependency.dependsOn": None}, []),
+                ({"ref": "a", "dependsOn": ["b"], "provides": ["c"]}, [("a", ["b"], None)], {"dependency.provides": ["c"]}, []),
+                ({"ref": "a", "dependsOn": [link]}, [("a", [link], None)], {}, [link])):
+            with self.subTest(dependency):
+                o = self.convert(bom(components=parts, dependencies=[dependency]))
+                self.assertEqual(self.relationships(o), expected)
+                a = o.nodes[o.base + "a"]
+                self.assertEqual({k: v for k, v in o.kept(a).items() if k.startswith("dependency")}, kept)
+                self.assertEqual([m["externalSpdxId"] for m in o.document.get("import", [])], external)
+                self.assertNotIn("dependencies", o.kept(o.document))
+
+    def test_what_the_graph_does_not_hold_exactly_is_kept(self):
+        parts = [{"type": "library", "name": n, "bom-ref": n} for n in "ab"]
+        annotation = {"subjects": ["a"], "annotator": {"organization": {"name": "O"}}, "timestamp": "2024-01-01T00:00:00Z", "text": "x"}
+        for key, value in (("dependencies", [{"ref": "a"}, {"ref": "a", "dependsOn": ["b"]}]),
+                           ("dependencies", [{"ref": "a", "dependsOn": ["b"], "odd": 1}]),
+                           ("dependencies", [{"ref": "a", "dependsOn": ["b"]}, {"ref": "a", "dependsOn": ["a"], "provides": ["b"]}]),
+                           ("annotations", [{**annotation, "signature": {}}]),
+                           ("annotations", [annotation, {**annotation, "subjects": ["b"]}]),
+                           ("annotations", [{**annotation, "subjects": []}]), ("annotations", [{**annotation, "bom-ref": "n"}])):
+            with self.subTest(value):
+                o = self.convert(bom(components=parts, **{key: value}))
+                self.assertEqual(o.kept(o.document)[key], value)
+        annotator = {"organization": {"name": "O"}, "odd": 1}
+        o = self.convert(bom(components=parts, annotations=[{**annotation, "annotator": annotator}]))
+        self.assertEqual(o.kept(o.of_type("Annotation")[0]), {"annotator": annotator})
+
+    def test_a_repeated_ref_gives_no_statement_about_all_dependencies(self):
+        parts = [{"type": "library", "name": n, "bom-ref": n} for n in "abc"]
+        for entries, expected in (([[], ["b"]], [["b"]]), ([None, ["b"]], [["b"]]), ([["b"], ["c"]], [["b"], ["c"]]), ([[], []], [])):
+            dependencies = [{"ref": "a", **({} if refs is None else {"dependsOn": refs})} for refs in entries]
+            o = self.convert(bom(components=parts, dependencies=dependencies, compositions=[{"aggregate": "complete", "dependencies": ["a"]}]))
+            self.assertEqual(sorted(self.relationships(o)), [("a", to, None) for to in expected])
+
+        link = "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#a"
+        for refs, stated in (([], []), (["b"], [{"aggregate": "complete", "dependencies": [link + " b"]}, {"aggregate": "incomplete", "dependencies": [link + "%20b"]}])):
+            dependencies = [{"ref": link + " b", "dependsOn": refs}, {"ref": link + "%20b", "dependsOn": ["b"]}]
+            o = self.convert(bom(components=parts, dependencies=dependencies, compositions=stated))
+            self.assertEqual(self.relationships(o), [(link + "%20b", ["b"], None)])
+
+    def test_an_annotation_on_a_bom_link_declares_it(self):
+        link = "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x"
+        o = self.convert(bom(annotations=[{"subjects": [link], "annotator": {"organization": {"name": "O"}},
+                                           "timestamp": "2024-01-01T00:00:00Z", "text": "x"}]))
+        self.assertEqual(([a["subject"] for a in o.of_type("Annotation")], [m["externalSpdxId"] for m in o.document["import"]]), ([link], [link]))
+
+    def test_the_first_element_with_a_name_is_the_one_that_a_reference_means(self):
+        o = self.convert(bom(components=[{"type": "library", "name": n, "bom-ref": "x"} for n in "ab"], services=[{"name": "s", "bom-ref": "x"}],
+                             dependencies=[{"ref": "x", "dependsOn": []}]))
+        frm, = (r["from"] for r in o.of_type("Relationship"))
+        self.assertEqual((o.nodes[frm]["name"], len(o.of_type("software_Package"))), ("a", 3))
+
+    def test_the_form_of_a_bom_link(self):
+        serial = "3e671687-395b-41f5-a30f-a58921a69b79"
+        parts = [{"type": "library", "name": "a", "bom-ref": "a"}]
+        for link, iri in ((f"urn:cdx:{serial}/12#x", f"urn:cdx:{serial}/12#x"), (f"urn:cdx:{serial}/1#a%20b#c", f"urn:cdx:{serial}/1#a%20b%23c"),
+                          (f"urn:cdx:{serial}/1#a b%", f"urn:cdx:{serial}/1#a%20b%25"), (f"urn:cdx:{serial.upper()}/1#x", None),
+                          (f"urn:cdx:{serial}/0#x", None), (f"urn:cdx:{serial}/1_0#x", None), (f"urn:cdx:{serial}/1", None), (f"urn:cdx:{serial}/1#", None),
+                          ("urn:cdx:x/1#y", None), (f"urn:cdx:{serial}/#x", None), (f"urn:cdx:{serial}/1#x\ny", None), (f"urn:cdx:{serial}/1#a%zz", f"urn:cdx:{serial}/1#a%25zz"), (f"urn:cdx:{serial}/1#" + "x" * 32768, None)):
+            with self.subTest(link):
+                dependencies = [{"ref": "a", "dependsOn": [link]}]
+                o = self.convert(bom(components=parts, dependencies=dependencies))
+                self.assertEqual(self.relationships(o), [("a", [iri], None)] if iri else [])
+                self.assertEqual(o.kept(o.document).get("dependencies"), None if link == iri else dependencies)
+
+    def test_a_dependency_on_nothing_that_is_an_element_gives_no_relationship(self):
+        parts = [{"type": "library", "name": n, "bom-ref": n} for n in "ab"]
+        complete = [{"aggregate": "complete", "dependencies": ["a"]}]
+        for refs, expected in ((["nowhere"], []), (["b", "nowhere"], [("a", ["b"], None)])):
+            dependencies = [{"ref": "a", "dependsOn": refs}]
+            o = self.convert(bom(components=parts, dependencies=dependencies, compositions=complete))
+            self.assertEqual(self.relationships(o), expected)
+            self.assertEqual(o.kept(o.document)["dependencies"], dependencies)
+
+    def test_the_completeness_of_compositions(self):
+        parts = [{"type": "library", "name": n, "bom-ref": n} for n in "ab"]
+        for aggregate, expected in (("complete", "complete"), ("incomplete", "incomplete"), ("unknown", "noAssertion"),
+                                    ("incomplete_third_party_only", "incomplete"), ("not_specified", "noAssertion")):
+            for refs, to in ((["b"], "b"), ([], NONE_ELEMENT)):
+                compositions = [{"aggregate": aggregate, "dependencies": ["a"]}, {"aggregate": "complete", "dependencies": ["a"]}]
+                o = self.convert(bom(components=parts, dependencies=[{"ref": "a", "dependsOn": refs}], compositions=compositions))
+                self.assertEqual(self.relationships(o), [("a", [to], expected)])
+                self.assertEqual(o.kept(o.document)["compositions"], compositions)
+
+    def test_a_service_is_a_package(self):
+        service = {"name": "s", "bom-ref": "s", "version": "1", "description": "d", "provider": {"name": "P"}, "endpoints": ["https://e.org"],
+                   "services": [{"name": "t", "bom-ref": "t"}]}
+        o = self.convert(bom(services=[service], components=[{"type": "file", "name": "f", "bom-ref": "f"}],
+                             dependencies=[{"ref": "s", "dependsOn": ["t"]}]))
+        s, t = o.nodes[o.base + "s"], o.nodes[o.base + "t"]
+        self.assertEqual((s["type"], s["name"], s["software_packageVersion"], s["description"], o.nodes[s["suppliedBy"]]["name"], s["comment"]),
+                         ("software_Package", "s", "1", "d", "P", SERVICE))
+        self.assertEqual((o.kept(s), o.kept(t)), ({"service": service}, {"nestedService": True}))
+        self.assertEqual(self.relationships(o), [("s", ["t"], None)])
+        self.assertEqual(o.sbom["rootElement"], [o.base + "f", o.base + "s"])
+        self.assertIn(o.base + "t", o.sbom["element"])
+        alone = self.convert(bom(services=[service]))
+        self.assertIn(("bomsmith:cdx-roots", "true"), alone.entries(alone.document))
+        o = self.convert(bom(services=[service], metadata={"component": {"type": "file", "name": "f", "bom-ref": "f"}}))
+        self.assertEqual(o.sbom["rootElement"], [o.base + "f"])
+
+    def test_annotations(self):
+        parts = [{"type": "library", "name": n, "bom-ref": n} for n in "ab"]
+        for annotator, kind, name, kept in (
+                ({"organization": {"name": "O"}}, "Organization", "O", False),
+                ({"individual": {"name": "P", "email": "p@e.org"}}, "Person", "P", False),
+                ({"individual": {"name": "P", "phone": "1"}}, "Person", "P", True),
+                ({"component": {"type": "application", "name": "c", "version": "1"}}, "SoftwareAgent", "c", True),
+                ({"service": {"name": "s"}}, "SoftwareAgent", "s", True), ({}, "SoftwareAgent", "bomsmith-0.0.1", True)):
+            with self.subTest(annotator):
+                o = self.convert(bom(components=parts, annotations=[
+                    {"subjects": ["a", "b"], "annotator": annotator, "timestamp": "2024-01-01T00:00:00Z", "text": "x"}]))
+                found = o.of_type("Annotation")
+                self.assertEqual(sorted(a["subject"] for a in found), [o.base + "a", o.base + "b"])
+                for a in found:
+                    info = o.creation(a)
+                    agent, = (o.nodes[i] for i in info["createdBy"])
+                    self.assertEqual((a["statement"], a["annotationType"], info["created"], agent["type"], agent["name"]),
+                                     ("x", "other", "2024-01-01T00:00:00Z", kind, name))
+                    self.assertEqual(o.kept(a), {"annotator": annotator} if kept else {})
+                self.assertNotIn("annotations", o.kept(o.document))
+
     def test_a_component_below_the_one_of_metadata_is_marked(self):
         o = self.convert(bom(metadata={"component": {"type": "application", "name": "a", "components": [{"type": "file", "name": "f"}]}}))
         root = o.nodes[o.sbom["rootElement"][0]]
@@ -435,7 +655,8 @@ class ConvertCdx(unittest.TestCase):
                          (0, [("cdx-to-spdx3/lone-surrogate", "/components/0/name")]))
 
     def test_other_input_is_refused(self):
-        for change in ({"bomFormat": "SPDX"}, {"specVersion": "2.0"}, {"components": [{"type": "file"}]}, {"components": {}}, {"metadata.x": 1}):
+        for change in ({"bomFormat": "SPDX"}, {"specVersion": "2.0"}, {"components": [{"type": "file"}]}, {"components": {}}, {"metadata.x": 1},
+                       *({"components": [{"type": "file", "name": "f", key: 1}]} for key in ("dependency.provides", "service", "nestedService"))):
             code, message, _ = run(json.dumps({**bom(), **change}))
             self.assertEqual(code, 2, message)
 

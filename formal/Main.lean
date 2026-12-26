@@ -490,8 +490,13 @@ def loadCdx (text : String) : Except String (Bomsmith.Cdx.Json.O × String × Li
   unless d.bomFormat == "CycloneDX" do throw s!"bomFormat is {repr d.bomFormat}, not CycloneDX"
   unless cdxVersions.contains d.specVersion do throw s!"CycloneDX {d.specVersion} is not supported"
   let fields ← asObj raw
-  for (k, _) in fields do
-    if "metadata.".isPrefixOf k then throw s!"the key {k} is not a key of CycloneDX, and it is the name that the output gives to a key of metadata"
+  let refuse (o : Bomsmith.Cdx.Json.O) (isGenerated : String → Bool) : Except String Unit := do
+    for (k, _) in o do
+      if isGenerated k then
+        throw s!"the key {k} is not a key of CycloneDX at this place, and the output gives this name to another value"
+  refuse fields ("metadata.".isPrefixOf ·)
+  for x in Bomsmith.CdxToSpdx3.rawComponents fields do
+    refuse x.fields fun k => "dependency.".isPrefixOf k || k == "service" || k == "nestedService"
   return (fields, d.specVersion, loneSurrogateParts text json)
 
 def convertCdx (ctxPath inPath outPath reportPath : String) (opts : Options) : IO UInt32 := do

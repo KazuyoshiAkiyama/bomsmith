@@ -2,13 +2,13 @@
 
 - Scope: work item E5 of `docs/p1/stage1.md`. The first direction reads CycloneDX JSON with the reader of E2, and writes SPDX 3.0.1 JSON-LD and a report.
 - Mapping source: `docs/mapping/spdx3-cdx16.md`, which the maintainer approved on 2026-12-26.
-- Theorem statements: section 3. The maintainer has not reviewed them yet.
+- Theorem statements: section 3. The maintainer approved the statements of stage 1 on 2026-12-26. The maintainer has not reviewed those of stage 2 yet.
 
 ## 1. Shape of the conversion
 
 The conversion works on the JSON objects of the input. The typed reader first refuses a document that is not CycloneDX. A key that the model does not hold, such as `isExternal` of 1.7, then goes through the same rules as any other key.
 
-`formal/Bomsmith/CdxToSpdx3/Input.lean` lists the objects that become elements and gives each its IRI. An item is one key of the document, of `metadata`, or of a component. `Rules.lean` has one rule for each key. A rule returns triples and says whether they are exact. When they are not exact, or when no rule exists, the conversion also writes the JSON value to the extension of the element.
+`formal/Bomsmith/CdxToSpdx3/Input.lean` lists the objects that become elements and gives each its IRI. An item is one key of the document, of `metadata`, or of a component. `Rules.lean` has one rule for each key. The rule for `services` makes each service an element, and the services are not items. A rule returns triples and says whether they are exact. When they are not exact, or when no rule exists, the conversion also writes the JSON value to the extension of the element.
 
 The only loss in this direction is a Unicode escape that is no character (`cdx-to-spdx3/lone-surrogate`). The order of a list and the repetition of equal items are differences of form and not losses (B36 of `docs/open-questions.md`).
 
@@ -19,7 +19,7 @@ The design that was not chosen has the shape of the conversion from SPDX 2.3: ru
 | Stage | Content | State |
 | --- | --- | --- |
 | 1 | The document, `metadata`, and the components. Each other top-level key is kept as JSON in the extension of the `SpdxDocument`. | Done |
-| 2 | `dependencies`, `compositions`, `services`, and `annotations` | Not started |
+| 2 | `dependencies`, `compositions`, `services`, and `annotations` | Done |
 | 3 | `vulnerabilities` | Not started |
 | 4 | SPDX 3 to CycloneDX, with its losses | Not started |
 | 5 | The loss list, the restoration, and the comparison with the route through SPDX 2.3 | Not started |
@@ -37,6 +37,15 @@ A stage changes the output for the keys that it adds.
 | `items_cover` | Every key of the document, of `metadata`, and of each component in the list of the conversion is an item. |
 | `components_cover` | That list holds every component of the input: the one of `metadata`, the top-level ones, and all below them. The premise is that each of them reads as a tree of components. |
 | `heldElsewhere_cases` | The first case of `toSpdx3_complete` covers four keys: `bomFormat` with the value `CycloneDX`, a `serialNumber` that is `urn:uuid:` and a UUID and is the namespace, an object with at least one key under `metadata`, and a `bom-ref` that is in the IRI of its component. |
+
+Stage 2 adds these statements.
+
+| Theorem | Statement |
+| --- | --- |
+| `services_cover` | The list of services in the conversion holds every service of the input: the top-level ones, and all below them. The premise is that each top-level service reads as a tree of services. |
+| `services_kept` | Every service in that list is a `software_Package` of the output. The extension of each top-level one holds its JSON. |
+| `dependencies_written` | When `ref` and a member of its `dependsOn` both name an element or a BOM-Link, the output has a `dependsOn` relationship from the first to the second. |
+| `annotations_written` | When a subject of an annotation names an element or a BOM-Link, the output has an `Annotation` with that subject and that text. |
 
 These points have no proof.
 
@@ -65,9 +74,19 @@ On 2026-12-26, two checks also ran outside the repository. The 66 official sampl
 - A license name with a character that a `LicenseRef-` does not allow, a name that starts with `bomsmith-`, or a license with a text gets the name `LicenseRef-bomsmith-<hash>`. The `CustomLicense` holds the name and the text.
 - A list of `properties` in which a name starts with `bomsmith:` is kept as JSON. Otherwise the conversion to CycloneDX would take such a property for its own.
 - A `serialNumber` that is not `urn:uuid:` and a UUID gives no namespace. The extension keeps it.
-- bomsmith reads a string of at most 4,194,304 bytes (section 13 of `docs/conversion-rules.md`), and a value that the extension keeps is one JSON string. A document with a larger `dependencies`, `vulnerabilities`, or `evidence` therefore gives an output that bomsmith does not read back. Stages 2 and 3 split the first two into elements.
+- bomsmith reads a string of at most 4,194,304 bytes (section 13 of `docs/conversion-rules.md`), and a value that the extension keeps is one JSON string. A document with a larger `dependencies`, `vulnerabilities`, or `evidence` therefore gives an output that bomsmith does not read back. Stage 3 will split `vulnerabilities` into elements. Stage 2 splits `dependencies`, except when the extension keeps the whole list.
 - The IRI of a component has at most 32,768 bytes. A longer `bom-ref` is treated like a reserved name.
 - SPDX 3 does not keep the order of external identifiers. A `syft:cpe23` property marks each CPE that is not the `cpe` of the component. When `cpe` has the value of such a property, the extension keeps `cpe` too.
 - A manufacturer counts as an author, so a tool is in `createdBy` only when neither has a name.
 - A `timestamp` is treated as missing when it is not an RFC 3339 time, or when its year in UTC is outside 1 to 9999. The extension keeps it. The second 60 is accepted at any minute and becomes 59. A time with an offset, a fraction of a second, or a leap second becomes whole seconds in UTC, and the extension keeps the original.
 - A top-level key that starts with `metadata.` is refused, because the output gives such names to the keys of `metadata`.
+- A reference names an element when a component or a service has that `bom-ref`. A reference with the form of `bomLinkElementType` in the CycloneDX 1.6 schema, and an IRI of at most 32,768 bytes, is a BOM-Link. Its IRI is the URN, and a character that an IRI does not allow is percent-encoded.
+- The conversion writes no relationship to any other reference, because SPDX 3 requires an element at both ends. The extension of the `SpdxDocument` then keeps the whole `dependencies` or `annotations`. A relationship that lost a target in this way has no `completeness`.
+- `compositions` always stays in the extension, because several values of `aggregate` have one `completeness`. When several entries list one `bom-ref`, the first one with a known `aggregate` gives the `completeness`.
+- An empty `dependsOn` has the `completeness` of `compositions`, and `complete` when `compositions` does not list the `ref`.
+- When two entries of `dependencies` have one `ref`, or two spellings of one BOM-Link, the extension keeps the whole `dependencies`. Each entry is then a part of the dependencies, so its relationship has no `completeness`, and an empty entry gives no relationship.
+- A BOM-Link to the converted BOM itself is an external element like any other BOM-Link, as the mapping says. Nothing connects it to the element of this output.
+- The `comment` of a service is `This package is a CycloneDX service.` The JSON of a top-level service holds the services below it, so a nested service has the mark `bomsmith:cdx:nestedService` in place of its JSON. The value of the mark is `true`. No relationship says that one service holds another.
+- SPDX 3 allows one `subject` for each `Annotation`, so an annotation becomes one `Annotation` for each subject. Each one holds the text, so the size of the output grows with the number of subjects times the size of the text. When two annotations have the same annotator, time, and text, the extension keeps the whole `annotations`. It does the same for an annotation with a `bom-ref` or a `signature`, with no subject, or with a time that is not whole seconds in UTC.
+- An annotator that is a component or a service becomes a `SoftwareAgent` with its name. An annotator with no name, or with more than one of the four kinds, becomes the `SoftwareAgent` `bomsmith-0.0.1`. The extension of the `Annotation` keeps the annotator in both cases.
+- The keys `service` and `nestedService` of a component, and each key that starts with `dependency.`, are refused, because the output gives these names to other values.

@@ -3,7 +3,9 @@ import Bomsmith.Proofs.JsonTree
 
 namespace Bomsmith.CdxToSpdx3
 
-open Bomsmith.Json Bomsmith.Cdx.Json Bomsmith.Rdf
+open Bomsmith.Json Bomsmith.Cdx.Json Bomsmith.Rdf Bomsmith.Model
+open Bomsmith.Spdx2To3 (isA lit link)
+open Bomsmith.Spdx2To3.Terms
 
 theorem toSpdx3_sound (c : Ctx) :
     ∀ t ∈ toSpdx3 c, t ∈ structural c ∨ ∃ i ∈ items c, t ∈ rule c i := by
@@ -45,14 +47,15 @@ theorem items_cover (c : Ctx) :
   · simp only [items, itemsOf, List.mem_append, List.mem_flatMap, List.mem_map]
     exact Or.inr ⟨x, hx, kv, h, rfl⟩
 
-/-- `q` is the component `o`, or a component below it. -/
-inductive Within (o : O) : O → Prop where
-  | self : Within o o
-  | child {p q : O} : Within o p → .obj q ∈ listOf (p.get? "components") → Within o q
+inductive WithinBy (key : String) (o : O) : O → Prop where
+  | self : WithinBy key o o
+  | child {p q : O} : WithinBy key o p → .obj q ∈ listOf (p.get? key) → WithinBy key o q
 
-theorem mem_readList {vs : List V} {ts : List (Tree O)}
-    (h : Tree.readList "components" (.ok : O → R O) vs = .ok ts) {v : V} (hv : v ∈ vs) :
-    ∃ t ∈ ts, readTree v = .ok t := by
+abbrev Within : O → O → Prop := WithinBy "components"
+
+theorem mem_readList {key : String} {vs : List V} {ts : List (Tree O)}
+    (h : Tree.readList key (.ok : O → R O) vs = .ok ts) {v : V} (hv : v ∈ vs) :
+    ∃ t ∈ ts, readTreeOf key v = .ok t := by
   induction vs generalizing ts with
   | nil => cases hv
   | cons w ws ih =>
@@ -70,10 +73,10 @@ theorem mem_readList {vs : List V} {ts : List (Tree O)}
           obtain ⟨u, hu, hr⟩ := ih hus hm
           exact ⟨u, List.mem_cons_of_mem _ hu, hr⟩
 
-theorem readTree_obj {o : O} {t : Tree O} (h : readTree (.obj o) = .ok t) :
-    t.data = o ∧ ∀ q, JV.obj q ∈ listOf (o.get? "components") → ∃ u ∈ t.children, readTree (.obj q) = .ok u := by
-  simp only [readTree, Tree.read, Tree.readChildren_eq, bind, Except.bind, pure, Except.pure] at h
-  cases hg : o.get? "components" with
+theorem readTree_obj {key : String} {o : O} {t : Tree O} (h : readTreeOf key (.obj o) = .ok t) :
+    t.data = o ∧ ∀ q, JV.obj q ∈ listOf (o.get? key) → ∃ u ∈ t.children, readTreeOf key (.obj q) = .ok u := by
+  simp only [readTreeOf, Tree.read, Tree.readChildren_eq, bind, Except.bind, pure, Except.pure] at h
+  cases hg : o.get? key with
   | none =>
     simp [hg, optOf] at h
     subst h
@@ -81,7 +84,7 @@ theorem readTree_obj {o : O} {t : Tree O} (h : readTree (.obj o) = .ok t) :
   | some v =>
     cases v with
     | arr vs =>
-      cases hl : Tree.readList "components" (.ok : O → R O) vs with
+      cases hl : Tree.readList key (.ok : O → R O) vs with
       | error e => simp [hg, optOf, Tree.readArray, hl, Except.map, Except.mapError] at h
       | ok ts =>
         simp [hg, optOf, Tree.readArray, hl, Except.map, Except.mapError] at h
@@ -90,8 +93,8 @@ theorem readTree_obj {o : O} {t : Tree O} (h : readTree (.obj o) = .ok t) :
         exact mem_readList hl (by simpa [listOf] using hq)
     | _ => simp [hg, optOf, Tree.readArray, Except.map, Except.mapError] at h
 
-theorem flattenList_of_mem {ts : List (Tree O)} {t : Tree O} (h : t ∈ ts) (path : String) (m : Bool) (i : Nat) :
-    ∃ p, ∀ r ∈ flatten p m t, r ∈ flattenList path m i ts := by
+theorem flattenList_of_mem {ts : List (Tree O)} {t : Tree O} (h : t ∈ ts) (key path : String) (m : Bool) (i : Nat) :
+    ∃ p, ∀ r ∈ flatten key p m t, r ∈ flattenList key path m i ts := by
   induction ts generalizing i with
   | nil => cases h
   | cons u us ih =>
@@ -102,32 +105,32 @@ theorem flattenList_of_mem {ts : List (Tree O)} {t : Tree O} (h : t ∈ ts) (pat
       obtain ⟨p, hp⟩ := ih hm (i + 1)
       exact ⟨p, fun r hr => Or.inr (hp r hr)⟩
 
-theorem flatten_of_child {t u : Tree O} (h : u ∈ t.children) (p : String) (m : Bool) :
-    ∃ p', ∀ r ∈ flatten p' m u, r ∈ flatten p m t := by
+theorem flatten_of_child {t u : Tree O} (h : u ∈ t.children) (key p : String) (m : Bool) :
+    ∃ p', ∀ r ∈ flatten key p' m u, r ∈ flatten key p m t := by
   cases t with
   | node o cs =>
     cases cs with
     | none => simp [Tree.children] at h
     | some ts =>
-      obtain ⟨p', hp⟩ := flattenList_of_mem (by simpa [Tree.children] using h) (p ++ "/components/") m 0
+      obtain ⟨p', hp⟩ := flattenList_of_mem (by simpa [Tree.children] using h) key s!"{p}/{key}/" m 0
       exact ⟨p', fun r hr => by simp only [flatten, flattenChildren]; exact List.mem_cons_of_mem _ (hp r hr)⟩
 
-theorem data_mem_flatten (t : Tree O) (p : String) (m : Bool) : ∃ r ∈ flatten p m t, r.fields = t.data := by
+theorem data_mem_flatten (t : Tree O) (key p : String) (m : Bool) : ∃ r ∈ flatten key p m t, r.fields = t.data := by
   cases t with
   | node o cs => exact ⟨_, by simp only [flatten]; exact List.mem_cons_self, rfl⟩
 
-theorem within_flatten {o q : O} (hw : Within o q) {t : Tree O} (ht : readTree (.obj o) = .ok t) (p : String) (m : Bool) :
-    ∃ u p', readTree (.obj q) = .ok u ∧ ∀ r ∈ flatten p' m u, r ∈ flatten p m t := by
+theorem within_flatten {key : String} {o q : O} (hw : WithinBy key o q) {t : Tree O} (ht : readTreeOf key (.obj o) = .ok t) (p : String) (m : Bool) :
+    ∃ u p', readTreeOf key (.obj q) = .ok u ∧ ∀ r ∈ flatten key p' m u, r ∈ flatten key p m t := by
   induction hw with
   | self => exact ⟨t, p, ht, fun r hr => hr⟩
   | child _ hq ih =>
     obtain ⟨u, p', hu, hsub⟩ := ih
     obtain ⟨w, hw, hr⟩ := (readTree_obj hu).2 _ hq
-    obtain ⟨p'', hp⟩ := flatten_of_child hw p' m
+    obtain ⟨p'', hp⟩ := flatten_of_child hw key p' m
     exact ⟨w, p'', hr, fun r h => hsub r (hp r h)⟩
 
-theorem nameComponents_raw (ns : String) (raw : List RawComponent) :
-    (nameComponents ns raw).map (·.1) = raw := by
+theorem nameAll_raw (ns : String) (seen : Std.HashSet String) (raw : List RawComponent) :
+    (nameAll ns seen raw).1.reverse.map (·.1) = raw := by
   have step : ∀ (raw : List RawComponent) acc,
       ((raw.foldl (nameStep ns) acc).1.reverse).map (·.1) = acc.1.reverse.map (·.1) ++ raw := by
     intro raw
@@ -143,9 +146,8 @@ theorem nameComponents_raw (ns : String) (raw : List RawComponent) :
           split <;> simp
         · simp
       simp [List.map_reverse, this]
-  simpa [nameComponents] using step raw ([], ∅)
+  simpa [nameAll] using step raw ([], seen)
 
-/-- The components that the input holds: the one of `metadata`, the top-level ones, and all below them. -/
 def InputComponent (fields q : O) : Prop :=
   ∃ o, Within o q ∧ ((objOf (fields.get? "metadata")).get? "component" = some (.obj o) ∨
     JV.obj o ∈ listOf (fields.get? "components"))
@@ -156,9 +158,9 @@ theorem components_cover (fields : O) (inputName : String)
   intro q ⟨o, hw, ho⟩
   obtain ⟨t, ht⟩ := readable o ⟨o, .self, ho⟩
   have hraw : ∃ r ∈ rawComponents fields, r.fields = q := by
-    have finish : ∀ p m, ∃ r ∈ flatten p m t, r.fields = q := fun p m => by
+    have finish : ∀ p m, ∃ r ∈ flatten "components" p m t, r.fields = q := fun p m => by
       obtain ⟨u, p', hu, hsub⟩ := within_flatten hw ht p m
-      obtain ⟨r, hr, hd⟩ := data_mem_flatten u p' m
+      obtain ⟨r, hr, hd⟩ := data_mem_flatten u "components" p' m
       exact ⟨r, hsub r hr, hd.trans (readTree_obj hu).1⟩
     rcases ho with h | h
     · obtain ⟨r, hr, hq⟩ := finish "/metadata/component" true
@@ -166,13 +168,13 @@ theorem components_cover (fields : O) (inputName : String)
       simp only [rawComponents, h, ht, Except.toOption, Option.map, Option.getD, List.mem_append]
       exact Or.inl hr
     · have hm : t ∈ topComponents fields := by
-        simp only [topComponents, List.mem_filterMap]
-        exact ⟨_, h, by simp [ht, Except.toOption]⟩
-      obtain ⟨p, hp⟩ := flattenList_of_mem hm "/components/" false 0
+        simp only [topComponents, topTrees, List.mem_filterMap]
+        exact ⟨_, h, by simp [show readTreeOf "components" (.obj o) = .ok t from ht, Except.toOption]⟩
+      obtain ⟨p, hp⟩ := flattenList_of_mem hm "components" "/components/" false 0
       obtain ⟨r, hr, hq⟩ := finish p false
       exact ⟨r, by simp only [rawComponents, List.mem_append]; exact Or.inr (hp r hr), hq⟩
   obtain ⟨r, hr, hq⟩ := hraw
-  rw [← nameComponents_raw (namespaceOf fields inputName) (rawComponents fields), List.mem_map] at hr
+  rw [← nameAll_raw (namespaceOf fields inputName) ∅ (rawComponents fields), List.mem_map] at hr
   obtain ⟨⟨r', name, named⟩, hn, rfl⟩ := hr
   simp only [Ctx.of, List.mem_map]
   exact ⟨_, ⟨_, hn, rfl⟩, hq⟩
@@ -186,5 +188,95 @@ theorem heldElsewhere_cases (c : Ctx) (i : Item) (h : heldElsewhere c i = true) 
   obtain ⟨owner, key, value⟩ := i
   unfold heldElsewhere at h
   split at h <;> simp_all
+
+def InputService (fields q : O) : Prop :=
+  ∃ o, WithinBy "services" o q ∧ JV.obj o ∈ listOf (fields.get? "services")
+
+theorem services_cover (fields : O) (inputName : String)
+    (readable : ∀ o, InputService fields o → ∃ t, readTreeOf "services" (.obj o) = .ok t) :
+    ∀ q, InputService fields q → ∃ x ∈ (Ctx.of fields inputName).services, x.fields = q := by
+  intro q ⟨o, hw, ho⟩
+  obtain ⟨t, ht⟩ := readable o ⟨o, .self, ho⟩
+  have hm : t ∈ topTrees "services" fields := by
+    simp only [topTrees, List.mem_filterMap]
+    exact ⟨_, ho, by simp [ht, Except.toOption]⟩
+  obtain ⟨p, hp⟩ := flattenList_of_mem hm "services" "/services/" false 0
+  obtain ⟨u, p', hu, hsub⟩ := within_flatten hw ht p false
+  obtain ⟨r, hr, hd⟩ := data_mem_flatten u "services" p' false
+  have hraw : r ∈ rawServices fields := hp r (hsub r hr)
+  rw [← nameAll_raw (namespaceOf fields inputName)
+    (nameAll (namespaceOf fields inputName) ∅ (rawComponents fields)).2 (rawServices fields), List.mem_map] at hraw
+  obtain ⟨⟨r', name, named⟩, hn, rfl⟩ := hraw
+  simp only [Ctx.of, List.mem_map]
+  exact ⟨_, ⟨_, hn, rfl⟩, hd.trans (readTree_obj hu).1⟩
+
+theorem written_mem {c : Ctx} {key : String} {v : V} (h : (key, v) ∈ c.fields)
+    (hk : heldElsewhere c ⟨.document, key, v⟩ = false) {t : Triple} (ht : t ∈ (documentRule c key v).triples) :
+    t ∈ toSpdx3 c := by
+  simp only [toSpdx3, List.mem_append, List.mem_flatMap]
+  refine Or.inr ⟨⟨.document, key, v⟩, (items_cover c).1 (key, v) h, ?_⟩
+  replace ht : t ∈ (written c ⟨.document, key, v⟩).triples := ht
+  unfold rule
+  generalize written c ⟨.document, key, v⟩ = w at ht ⊢
+  simp only [hk, Bool.false_eq_true, ite_false]
+  split
+  · exact ht
+  · exact List.mem_append_left _ ht
+
+theorem services_kept (c : Ctx) (v : V) (h : ("services", v) ∈ c.fields) :
+    ∀ x ∈ c.services, isA (.iri x.iri) C.package ∈ toSpdx3 c ∧
+      (x.isNested = false → ∀ t ∈ keep x.iri "service" (.obj x.fields), t ∈ toSpdx3 c) := by
+  intro x hx
+  have sub : ∀ t ∈ serviceTriples c x, t ∈ toSpdx3 c := fun t ht =>
+    written_mem h rfl (by
+      show t ∈ (servicesRule c).triples
+      unfold servicesRule
+      split
+      · simp_all
+      · simp only [List.mem_append, List.mem_flatMap]
+        exact Or.inl ⟨x, hx, ht⟩)
+  refine ⟨sub _ (by simp [serviceTriples, element]), fun hn t ht => sub t ?_⟩
+  simp [serviceTriples, hn, ht]
+
+theorem dependencies_written (c : Ctx) (v : V) (h : ("dependencies", v) ∈ c.fields) (ds : List Dependency)
+    (hr : readAs (asList Dependency.read) v = some ds) (d : Dependency) (hd : d ∈ ds)
+    (frm : Target) (hf : c.target? d.ref = some frm) (ref : String) (href : ref ∈ d.dependsOn.getD [])
+    (to : Target) (ht : c.target? ref = some to) :
+    ∃ r, link (.iri r) P.«from» frm.iri ∈ toSpdx3 c ∧ link (.iri r) P.to to.iri ∈ toSpdx3 c ∧
+      link (.iri r) P.relationshipType V.RelationshipType.dependsOn.iri ∈ toSpdx3 c := by
+  have hto : to ∈ (d.dependsOn.getD []).filterMap c.target? := List.mem_filterMap.2 ⟨ref, href, ht⟩
+  have h1 : (d.dependsOn.getD []).isEmpty = false := by
+    cases hx : d.dependsOn.getD [] <;> simp_all
+  have h2 : ((d.dependsOn.getD []).filterMap c.target?).isEmpty = false := by
+    cases hx : (d.dependsOn.getD []).filterMap c.target? <;> simp_all
+  have sub : ∀ t ∈ dependsOnTriples c frm.iri (d.dependsOn.getD [])
+      (!(repeated (ds.filterMap fun d => (c.target? d.ref).map (·.iri))).contains frm.iri) ((firstCompleteness c).get? d.ref), t ∈ toSpdx3 c :=
+    fun t hm => written_mem h rfl (by
+      simp only [documentRule, dependenciesRule, hr, List.mem_flatMap]
+      refine ⟨d, hd, ?_⟩
+      simp only [dependencyTriples, hf, List.mem_append]
+      exact Or.inl (Or.inr hm))
+  refine ⟨c.generated ("relationship" :: frm.iri :: V.RelationshipType.dependsOn.iri ::
+    ((d.dependsOn.getD []).filterMap c.target?).map (·.iri)), sub _ ?_, sub _ ?_, sub _ ?_⟩ <;>
+    simp only [dependsOnTriples, h1, h2, relationship, Bool.false_eq_true, ite_false, List.mem_append]
+  · simp
+  · exact Or.inr (Or.inl (Or.inr (List.mem_map.2 ⟨_, List.mem_map.2 ⟨to, hto, rfl⟩, rfl⟩)))
+  · simp
+
+theorem annotations_written (c : Ctx) (v : V) (h : ("annotations", v) ∈ c.fields) (xs : List Annotation)
+    (hr : readAs (asList Annotation.read) v = some xs) (a : Annotation) (raw : V)
+    (ha : (a, raw) ∈ xs.zip (listOf (some v))) (ref : String) (href : ref ∈ a.subjects)
+    (s : Target) (hs : c.target? ref = some s) :
+    ∃ i, isA (.iri i) C.annotation ∈ toSpdx3 c ∧ link (.iri i) P.subject s.iri ∈ toSpdx3 c ∧
+      lit (.iri i) P.statement a.text ∈ toSpdx3 c := by
+  have sub : ∀ t ∈ annotationTriples c (annotationParts c a raw), t ∈ toSpdx3 c := fun t hm =>
+    written_mem h rfl (by
+      simp only [documentRule, annotationsRule, hr, List.mem_flatMap, List.mem_map]
+      exact ⟨_, ⟨(a, raw), ha, rfl⟩, hm⟩)
+  have hmem : s ∈ (annotationParts c a raw).subjects.filterMap c.target? :=
+    List.mem_filterMap.2 ⟨ref, href, hs⟩
+  refine ⟨c.generated ("annotation" :: s.iri :: (annotationParts c a raw).key), sub _ ?_, sub _ ?_, sub _ ?_⟩ <;>
+    simp only [annotationTriples, List.mem_flatMap] <;>
+    refine ⟨s, hmem, ?_⟩ <;> simp [element, annotationParts]
 
 end Bomsmith.CdxToSpdx3

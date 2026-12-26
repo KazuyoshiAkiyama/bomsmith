@@ -6,8 +6,8 @@ import Bomsmith.Spdx2To3.Build
 import Bomsmith.Spdx3To2.MakeValid
 
 /-!
-The input of the conversion from CycloneDX to SPDX 3: the JSON objects that become elements, each with
-its IRI. The rules read the JSON value and not `Cdx.Json.Doc`, because a key that the model does not
+The input of the conversion from CycloneDX to SPDX 3: the components and the services, each with its
+IRI. The rules read the JSON value and not `Cdx.Json.Doc`, because a key that the model does not
 hold must reach the output too.
 -/
 
@@ -15,7 +15,6 @@ namespace Bomsmith.CdxToSpdx3
 
 open Bomsmith.Json Bomsmith.Cdx.Json Bomsmith.Convert
 
-/-- `hash16` joins its parts with a character that a JSON string can hold. The lengths keep two lists apart. -/
 def digest (parts : List String) : String := hash16 (parts.map fun s => s!"{s.utf8ByteSize}:{s}")
 
 structure RawComponent where
@@ -25,20 +24,22 @@ structure RawComponent where
   underMetadata : Bool
 
 mutual
-def flatten (pointer : String) (underMetadata : Bool) : Tree O → List RawComponent
+def flatten (key pointer : String) (underMetadata : Bool) : Tree O → List RawComponent
   | .node o cs =>
     { pointer, fields := o, underMetadata,
-      children := (List.range (cs.getD []).length).map fun i => s!"{pointer}/components/{i}" } ::
-      flattenChildren pointer underMetadata cs
-def flattenChildren (pointer : String) (underMetadata : Bool) : Option (List (Tree O)) → List RawComponent
+      children := (List.range (cs.getD []).length).map fun i => s!"{pointer}/{key}/{i}" } ::
+      flattenChildren key pointer underMetadata cs
+def flattenChildren (key pointer : String) (underMetadata : Bool) : Option (List (Tree O)) → List RawComponent
   | none => []
-  | some ts => flattenList (pointer ++ "/components/") underMetadata 0 ts
-def flattenList (path : String) (underMetadata : Bool) (i : Nat) : List (Tree O) → List RawComponent
+  | some ts => flattenList key s!"{pointer}/{key}/" underMetadata 0 ts
+def flattenList (key path : String) (underMetadata : Bool) (i : Nat) : List (Tree O) → List RawComponent
   | [] => []
-  | t :: ts => flatten (path ++ toString i) underMetadata t ++ flattenList path underMetadata (i + 1) ts
+  | t :: ts => flatten key (path ++ toString i) underMetadata t ++ flattenList key path underMetadata (i + 1) ts
 end
 
-def readTree : V → R (Tree O) := Tree.read "components" .ok
+def readTreeOf (key : String) : V → R (Tree O) := Tree.read key .ok
+
+def readTree : V → R (Tree O) := readTreeOf "components"
 
 def objOf (v : Option V) : O :=
   match v with
@@ -55,14 +56,18 @@ def listOf (v : Option V) : List V :=
   | some (.arr xs) => xs
   | _ => []
 
-def topComponents (o : O) : List (Tree O) :=
-  (listOf (o.get? "components")).filterMap fun v => (readTree v).toOption
+def topTrees (key : String) (o : O) : List (Tree O) :=
+  (listOf (o.get? key)).filterMap fun v => (readTreeOf key v).toOption
+
+def topComponents : O → List (Tree O) := topTrees "components"
 
 def rawComponents (o : O) : List RawComponent :=
   (match (objOf (o.get? "metadata")).get? "component" with
-   | some v => ((readTree v).toOption.map (flatten "/metadata/component" true)).getD []
+   | some v => ((readTree v).toOption.map (flatten "components" "/metadata/component" true)).getD []
    | none => []) ++
-  flattenList "/components/" false 0 (topComponents o)
+  flattenList "components" "/components/" false 0 (topComponents o)
+
+def rawServices (o : O) : List RawComponent := flattenList "services" "/services/" false 0 (topTrees "services" o)
 
 def hexDigit (n : Nat) : Char := "0123456789ABCDEF".toList.getD n '0'
 
@@ -83,10 +88,21 @@ structure Component where
   underMetadata : Bool
   namedByRef : Bool
 
+structure Service where
+  iri : String
+  fields : O
+  isNested : Bool
+
+structure ElementRef where
+  iri : String
+  holdsRef : Bool
+
 structure Ctx where
   fields : O
   nsBase : String
   components : List Component
+  services : List Service
+  elementOfRef : Std.HashMap String ElementRef
   iriOfPointer : Std.HashMap String String
 
 def Ctx.metadata (c : Ctx) : O := objOf (c.fields.get? "metadata")
@@ -120,18 +136,26 @@ def nameStep (nsBase : String) (acc : Named) (r : RawComponent) : Named :=
     else ((r, name, true) :: acc.1, acc.2.insert ref)
   | none => (byPosition :: acc.1, acc.2)
 
-def nameComponents (nsBase : String) (raw : List RawComponent) : List (RawComponent × String × Bool) :=
-  (raw.foldl (nameStep nsBase) ([], ∅)).1.reverse
+def nameAll (nsBase : String) (seen : Std.HashSet String) (raw : List RawComponent) : Named :=
+  raw.foldl (nameStep nsBase) ([], seen)
 
 def Ctx.of (fields : O) (inputName : String) : Ctx :=
   let nsBase := namespaceOf fields inputName
-  let named := nameComponents nsBase (rawComponents fields)
+  let named := nameAll nsBase ∅ (rawComponents fields)
+  let namedServices := (nameAll nsBase named.2 (rawServices fields)).1.reverse
+  let components := named.1.reverse
   let iriOfPointer : Std.HashMap String String :=
-    named.foldl (init := ∅) fun m (r, name, _) => m.insert r.pointer (nsBase ++ name)
+    components.foldl (init := ∅) fun m (r, name, _) => m.insert r.pointer (nsBase ++ name)
   { fields, nsBase, iriOfPointer,
-    components := named.map fun (r, name, namedByRef) =>
+    components := components.map fun (r, name, namedByRef) =>
       { iri := nsBase ++ name, fields := r.fields, isFile := strOf r.fields "type" == some "file",
-        children := r.children.filterMap iriOfPointer.get?, underMetadata := r.underMetadata, namedByRef } }
+        children := r.children.filterMap iriOfPointer.get?, underMetadata := r.underMetadata, namedByRef },
+    services := namedServices.map fun (r, name, _) =>
+      { iri := nsBase ++ name, fields := r.fields, isNested := (r.pointer.splitOn "/").length > 3 },
+    elementOfRef := (components ++ namedServices).foldl (init := ∅) fun m (r, name, namedByRef) =>
+      match strOf r.fields "bom-ref" with
+      | some ref => m.insertIfNew ref { iri := nsBase ++ name, holdsRef := namedByRef }
+      | none => m }
 
 inductive Owner where
   | document
