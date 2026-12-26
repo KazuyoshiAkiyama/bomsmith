@@ -431,13 +431,9 @@ impl<'g> Converter<'_, 'g> {
             let map = context
                 .node(value)
                 .filter(|node| node.is_a(&["ExternalMap"]));
-            if let Some(map) = map.filter(|map| !namespace_of_map(map).is_some_and(is_document)) {
+            if map.is_some_and(|map| !namespace_of_map(map).is_some_and(is_document)) {
                 self.visit(value);
                 self.lose_value(&reading.site, "import", value);
-                let site = reading.site.under("import", value);
-                for id in map.values("externalSpdxId").iter().skip(1) {
-                    self.lose_value(&site, "externalSpdxId", id);
-                }
                 continue;
             }
             let Some(mut map) = self.child(&reading.site, "import", "ExternalMap", value) else {
@@ -523,11 +519,8 @@ impl<'g> Converter<'_, 'g> {
         let (members, reason) = if roots.is_empty() {
             let contained: HashSet<&str> = relationships
                 .iter()
-                .filter_map(|r| match r.kind.as_str() {
-                    "CONTAINS" => Some(r.related.as_str()),
-                    "CONTAINED_BY" => Some(r.element.as_str()),
-                    _ => None,
-                })
+                .filter(|r| r.kind == "CONTAINS")
+                .map(|r| r.related.as_str())
                 .collect();
             let written = context
                 .written

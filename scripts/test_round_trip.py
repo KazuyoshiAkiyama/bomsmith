@@ -160,6 +160,8 @@ class Contributor(unittest.TestCase):
         texts = ["Bob  (b@e.example)", "Ann   ()", "Eve (e@e.example)"]
         _, result, _, _ = real_reports(doc(files=[{**FILES[0], "fileContributors": texts}], documentDescribes=[F]), "contributor-spaces")
         self.assertCountEqual(json.loads(pathlib.Path(result).read_text())["files"][0]["fileContributors"], texts)
+        graph = json.loads((WORK / "contributor-spaces.spdx3.json").read_text())["@graph"]
+        self.assertLessEqual({"Bob ", "Ann   ()", "Eve"}, {n.get("name") for n in graph})
 
 
 class DescribesWithNoRoot(unittest.TestCase):
