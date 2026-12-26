@@ -3,7 +3,7 @@ import json
 import subprocess
 import unittest
 
-from binary import ORACLE, ROOT
+from binary import BOMSMITH, ROOT
 
 CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
 WORK = ROOT / "target/limits-tests"
@@ -36,7 +36,7 @@ class Limits(unittest.TestCase):
         source.write_text(text, encoding="utf-8")
         for p in (out, report):
             p.unlink(missing_ok=True)
-        p = subprocess.run([str(ORACLE), "convert", direction, CONTEXT, str(source), str(out), str(report)],
+        p = subprocess.run([str(BOMSMITH), "convert", direction, CONTEXT, str(source), str(out), str(report)],
                            capture_output=True, text=True, timeout=30)
         self.assertEqual((out.exists(), report.exists()), (p.returncode == 0,) * 2, p.stderr)
         return p.returncode, p.stderr
@@ -177,14 +177,29 @@ class Limits(unittest.TestCase):
             with self.subTest(direction):
                 self.assertEqual(self.convert(direction, make({"zz": "x"}))[0], 0)
                 source, out, losses, restored, report = (WORK / f"{direction}.{x}" for x in ("in", "out", "losses", "restored", "r2"))
-                subprocess.run([str(ORACLE), "convert", direction, CONTEXT, str(source), str(out), str(WORK / "r"),
+                subprocess.run([str(BOMSMITH), "convert", direction, CONTEXT, str(source), str(out), str(WORK / "r"),
                                 "--loss-list", str(losses)], capture_output=True, check=True)
-                command = [str(ORACLE), "restore", CONTEXT, str(out), str(losses), str(restored), str(report)]
+                command = [str(BOMSMITH), "restore", CONTEXT, str(out), str(losses), str(restored), str(report)]
                 self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
                 restored.unlink()
                 out.write_text(out.read_text().replace('"name":', '"zz": ' + json.dumps(nested(64)) + ', "name":', 1))
                 p = subprocess.run(command, capture_output=True, text=True)
                 self.assertEqual((p.returncode, "64 levels" in p.stderr, restored.exists()), (2, True, False), p.stderr)
+
+    def test_a_loss_list_has_twice_the_text_and_the_names(self):
+        source, out, losses, restored, report = (WORK / f"twice.{x}" for x in ("in", "out", "losses", "restored", "r2"))
+        WORK.mkdir(parents=True, exist_ok=True)
+        source.write_text(spdx2({"homepage": "www.example.org"}))
+        names = lambda count: [{f"n{i}-{j}": 1 for j in range(250)} for i in range(count // 250)]
+        subprocess.run([str(BOMSMITH), "convert", "json", CONTEXT, str(source), str(out), str(WORK / "r"), "--loss-list", str(losses)],
+                       capture_output=True, check=True)
+        written = json.loads(losses.read_text())
+        entry = next(e for e in written["losses"] if e.get("original") == "www.example.org")
+        for original, code in (("x" * (5 << 20), 0), ("x" * (9 << 20), 2), (names(8000), 0), (names(8500), 2)):
+            entry["original"] = original
+            losses.write_text(json.dumps(written))
+            p = subprocess.run([str(BOMSMITH), "restore", CONTEXT, str(out), str(losses), str(restored), str(report)], capture_output=True, text=True)
+            self.assertEqual(p.returncode, code, p.stderr[:300])
 
 
 if __name__ == "__main__":

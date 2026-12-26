@@ -1,5 +1,7 @@
 # Contract for the JSON-LD reader
 
+The Lean files, the commands of `oracle`, and the scripts for them that this document names are on the branch `lean-model`. `main` has the Rust implementation ([rust-implementation.md](../rust-implementation.md)).
+
 `readValue` in `formal/Bomsmith/Spdx3/JsonLd.lean` turns an SPDX 3.0.1 JSON-LD document into triples. This document says which part of JSON-LD the reader covers, and what the proof in `formal/Bomsmith/Proofs/JsonLd.lean` states. The sources are the SPDX 3.0.1 serialization (https://spdx.github.io/spdx-spec/v3.0.1/serializations/) and JSON-LD 1.1 (https://www.w3.org/TR/2020/REC-json-ld11-20200716/).
 
 ## What the reader covers

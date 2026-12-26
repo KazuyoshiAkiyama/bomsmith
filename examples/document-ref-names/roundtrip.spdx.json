@@ -1,23 +1,42 @@
-{"spdxVersion": "SPDX-2.3",
- "relationships":
- [{"spdxElementId": "SPDXRef-DOCUMENT",
-   "relationshipType": "DESCRIBES",
-   "relatedSpdxElement": "SPDXRef-p"}],
- "packages":
- [{"name": "p",
-   "licenseDeclared": "MIT AND DocumentRef-recipe-x:LicenseRef-Y",
-   "filesAnalyzed": false,
-   "downloadLocation": "NOASSERTION",
-   "SPDXID": "SPDXRef-p"}],
- "name": "d",
- "externalDocumentRefs":
- [{"spdxDocument": "https://example.org/recipe-x",
-   "externalDocumentId": "DocumentRef-recipe-x",
-   "checksum":
-   {"checksumValue": "153eefaa86ad6574dd7da2d3bf56cbb0959335ec",
-    "algorithm": "SHA1"}}],
- "documentNamespace": "https://example.org/d",
- "documentDescribes": ["SPDXRef-p"],
- "dataLicense": "CC0-1.0",
- "creationInfo": {"creators": ["Tool: t"], "created": "2026-10-18T00:00:00Z"},
- "SPDXID": "SPDXRef-DOCUMENT"}
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "creationInfo": {
+    "created": "2026-10-18T00:00:00Z",
+    "creators": [
+      "Tool: t"
+    ]
+  },
+  "dataLicense": "CC0-1.0",
+  "documentDescribes": [
+    "SPDXRef-p"
+  ],
+  "documentNamespace": "https://example.org/d",
+  "externalDocumentRefs": [
+    {
+      "checksum": {
+        "algorithm": "SHA1",
+        "checksumValue": "153eefaa86ad6574dd7da2d3bf56cbb0959335ec"
+      },
+      "externalDocumentId": "DocumentRef-recipe-x",
+      "spdxDocument": "https://example.org/recipe-x"
+    }
+  ],
+  "name": "d",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-p",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseDeclared": "MIT AND DocumentRef-recipe-x:LicenseRef-Y",
+      "name": "p"
+    }
+  ],
+  "relationships": [
+    {
+      "relatedSpdxElement": "SPDXRef-p",
+      "relationshipType": "DESCRIBES",
+      "spdxElementId": "SPDXRef-DOCUMENT"
+    }
+  ],
+  "spdxVersion": "SPDX-2.3"
+}

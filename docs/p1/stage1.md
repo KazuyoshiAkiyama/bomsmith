@@ -1,5 +1,7 @@
 # P1 stage 1: element-level mapping
 
+The Lean files, the commands of `oracle`, and the scripts for them that this document names are on the branch `lean-model`. `main` has the Rust implementation ([rust-implementation.md](../rust-implementation.md)).
+
 - The plan and the draft theorem statements are in the Claude Doc "bomsmith redesign draft, Lean formal model", in "P1 stage 1: element-level correspondence (plan)" and "P1 stage 1: draft theorem statements (awaiting review)".
 - Work items. E0, the mapping tables as Lean data. E1, the SPDX 2.3 element model and JSON. E2, the CycloneDX 1.6 model. E3, 2.3 to 3. E4, making 3 to 2.3 element-level. E5, SPDX 3 and CycloneDX in both directions. E6, review of the theorem statements. E7, proofs. E8, an element-level differential test. E9, the ambiguity ledger.
 

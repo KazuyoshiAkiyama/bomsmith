@@ -11,7 +11,7 @@
    "message": "valid2=true\ttvOk=true\tlosses=5\tsynthesized=5",
    "restore": {
     "exit": 0,
-    "message": "givesInputBack=true\tapplied=12\tnotApplied=0\nrestored2.spdx.json: warning: not the bytes that losses1.json names, so the result can differ from the input"
+    "message": "givesInputBack=true\tapplied=12\tnotApplied=0"
    },
    "restored": "restored1.spdx3.json",
    "restoreReport": "restore-report1.json"

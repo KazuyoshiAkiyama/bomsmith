@@ -3,7 +3,7 @@ import json
 import subprocess
 import unittest
 
-from binary import ORACLE, ROOT
+from binary import BOMSMITH, ROOT
 
 CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
 WORK = ROOT / "target/large-sbom-tests"
@@ -25,20 +25,20 @@ def document(size=SIZE):
 
 
 class LargeSbom(unittest.TestCase):
-    def oracle(self, *args):
-        p = subprocess.run([str(ORACLE), *map(str, args)], capture_output=True, text=True, timeout=SECONDS)
+    def bomsmith(self, *args):
+        p = subprocess.run([str(BOMSMITH), *map(str, args)], capture_output=True, text=True, timeout=SECONDS)
         self.assertEqual(p.returncode, 0, p.stderr[:500])
 
     def test_each_direction_ends_in_time(self):
         WORK.mkdir(parents=True, exist_ok=True)
         f = {n: WORK / n for n in ("in.json", "3.json", "3.losses", "2.json", "2.spdx", "2.losses", "back.json", "back3.json", "tv3.json", "report")}
         f["in.json"].write_text(json.dumps(document()))
-        self.oracle("convert", "json", CONTEXT, f["in.json"], f["3.json"], f["report"], "--loss-list", f["3.losses"])
-        self.oracle("convert", "spdx3", CONTEXT, f["3.json"], f["2.json"], f["report"], "--tv", f["2.spdx"], "--verify",
+        self.bomsmith("convert", "json", CONTEXT, f["in.json"], f["3.json"], f["report"], "--loss-list", f["3.losses"])
+        self.bomsmith("convert", "spdx3", CONTEXT, f["3.json"], f["2.json"], f["report"], "--tv", f["2.spdx"], "--verify",
                     "--loss-list", f["2.losses"])
-        self.oracle("convert", "tv", CONTEXT, f["2.spdx"], f["tv3.json"], f["report"])
-        self.oracle("restore", CONTEXT, f["3.json"], f["3.losses"], f["back.json"], f["report"])
-        self.oracle("restore", CONTEXT, f["2.json"], f["2.losses"], f["back3.json"], f["report"])
+        self.bomsmith("convert", "tv", CONTEXT, f["2.spdx"], f["tv3.json"], f["report"])
+        self.bomsmith("restore", CONTEXT, f["3.json"], f["3.losses"], f["back.json"], f["report"])
+        self.bomsmith("restore", CONTEXT, f["2.json"], f["2.losses"], f["back3.json"], f["report"])
         for name in ("2.json", "back.json"):
             d = json.loads(f[name].read_text())
             self.assertEqual((len(d["packages"]), len(d["files"])), (SIZE, SIZE))
@@ -48,8 +48,8 @@ class LargeSbom(unittest.TestCase):
         WORK.mkdir(parents=True, exist_ok=True)
         source = WORK / "shared.json"
         source.write_text(json.dumps({**document(12_000), "files": [], "relationships": []}))
-        self.oracle("convert", "json", CONTEXT, source, WORK / "shared.3.json", WORK / "shared.report")
-        self.oracle("convert", "spdx3", CONTEXT, WORK / "shared.3.json", WORK / "shared.2.json", WORK / "shared.report")
+        self.bomsmith("convert", "json", CONTEXT, source, WORK / "shared.3.json", WORK / "shared.report")
+        self.bomsmith("convert", "spdx3", CONTEXT, WORK / "shared.3.json", WORK / "shared.2.json", WORK / "shared.report")
 
     def test_external_documents(self):
         WORK.mkdir(parents=True, exist_ok=True)
@@ -68,10 +68,10 @@ class LargeSbom(unittest.TestCase):
                 WORK / f"{name}{suffix}" for suffix in (".json", ".3.json", ".2.json", ".losses", ".restored.json"))
             original = {**document(1), "files": [], "externalDocumentRefs": refs, "relationships": relationships}
             source.write_text(json.dumps(original))
-            self.oracle("convert", "json", CONTEXT, source, spdx3, WORK / "report")
+            self.bomsmith("convert", "json", CONTEXT, source, spdx3, WORK / "report")
             self.assertEqual(spdx3.read_text().count('"bomsmith:spdx2:relationship"'), retreated)
-            self.oracle("convert", "spdx3", CONTEXT, spdx3, back, WORK / "report", "--loss-list", losses)
-            self.oracle("restore", CONTEXT, back, losses, restored, WORK / "report")
+            self.bomsmith("convert", "spdx3", CONTEXT, spdx3, back, WORK / "report", "--loss-list", losses)
+            self.bomsmith("restore", CONTEXT, back, losses, restored, WORK / "report")
             self.assertTrue(json.loads((WORK / "report").read_text())["givesInputBack"])
             result = json.loads(back.read_text())
             for key, by in ("externalDocumentRefs", "externalDocumentId"), ("relationships", "relatedSpdxElement"):

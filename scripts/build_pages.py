@@ -38,7 +38,7 @@ title: bomsmith
 
 # bomsmith
 
-bomsmith models SBOM formats in Lean 4 and converts between SPDX 2.3, SPDX 3.0.1, and CycloneDX. Each conversion can write a loss list, and `oracle restore` uses it to give the input back.
+bomsmith converts between SPDX 2.3, SPDX 3.0.1, and CycloneDX. It follows a model in Lean 4 with proofs, which the branch [`lean-model`](https://github.com/KazuyoshiAkiyama/bomsmith/tree/lean-model) keeps. Each conversion can write a loss list, and `bomsmith restore` uses it to give the input back.
 
 - [Judgments](judgments/index.html) shows each decision about the conversions with an example, the reason, and the other options.
 - [Conversion rules](conversion-rules.html) says what the conversion writes for every input field, what it drops, and what is proved.
@@ -331,7 +331,7 @@ def restore_section(folder: Path, step) -> str:
     if not done:
         return ""
     if "restored" not in step:
-        return f'`oracle restore` exits with {done["exit"]}:\n\n```\n{done["message"]}\n```\n'
+        return f'`bomsmith restore` exits with {done["exit"]}:\n\n```\n{done["message"]}\n```\n'
     report = json.loads((folder / step["restoreReport"]).read_text(encoding="utf-8"))
     said = ("The restored document has the content of the input." if report["givesInputBack"]
             else "The restored document does not have the content of the input.")

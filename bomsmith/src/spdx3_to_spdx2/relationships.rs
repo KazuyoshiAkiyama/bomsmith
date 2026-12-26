@@ -660,16 +660,11 @@ impl<'g> Converter<'_, 'g> {
         let mark = self.state.mark();
         let mut reading = self.read_node(node);
         let subject = self.only(&mut reading, "subject");
-        let kind = self.only(&mut reading, "annotationType").and_then(|value| {
-            let kind = match member("AnnotationType", &key(value)) {
-                Some("review") => Some("REVIEW"),
-                Some("other") => Some("OTHER"),
-                _ => None,
-            };
-            if kind.is_none() {
-                self.lose_value(&reading.site, "annotationType", value);
-            }
-            kind
+        let kind = self.only(&mut reading, "annotationType");
+        let kind = kind.and_then(|value| match member("AnnotationType", &key(value)) {
+            Some("review") => Some("REVIEW"),
+            Some("other") => Some("OTHER"),
+            _ => None,
         });
         let statement = self.text(&mut reading, "statement");
         let creation_values = reading.values("creationInfo");

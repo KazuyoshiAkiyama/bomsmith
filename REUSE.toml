@@ -11,7 +11,6 @@ path = [
   ".github/**",
   "docs/**",
   "examples/**",
-  "formal/**",
   "schema/**",
   "scripts/**",
   "spec-sources/packs/**",
@@ -44,7 +43,7 @@ SPDX-License-Identifier = "Apache-2.0"
 SPDX-FileComment = "Holds only the identifiers of https://github.com/spdx/license-list-data/tree/v3.29.0/json. That repository names no copyright holder and no license."
 
 [[annotations]]
-path = ["bomsmith/src/check/generated.rs", "formal/Bomsmith/Generated/**"]
+path = ["bomsmith/src/check/generated.rs", "schema/spdx3-model.json"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Kazuyoshi Akiyama", "2024 SPDX Project"]
 SPDX-License-Identifier = "Apache-2.0 AND Community-Spec-1.0"
@@ -66,8 +65,6 @@ path = [
   "bomsmith/src/mapping.rs",
   "docs/conversion-rules.md",
   "docs/mapping/spdx2-spdx3.md",
-  "formal/Bomsmith/Mapping/Enums.lean",
-  "formal/Bomsmith/Mapping/Relationship.lean",
   "tests/convert/tables.baseline.tsv",
 ]
 precedence = "override"

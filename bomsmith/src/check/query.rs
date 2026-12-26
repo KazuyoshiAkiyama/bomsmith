@@ -53,7 +53,7 @@ impl Queries<'_, '_> {
         found
     }
 
-    fn has_solution(&self, pattern: &'static Pattern, bound: &Bindings) -> bool {
+    pub fn has_solution(&self, pattern: &'static Pattern, bound: &Bindings) -> bool {
         self.visit(pattern, bound, &mut |_| ControlFlow::Break(()))
             .is_break()
     }

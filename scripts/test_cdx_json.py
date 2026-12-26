@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import unittest
 
-from binary import ORACLE, ROOT
+from binary import BOMSMITH, ROOT
 
 EVERY_FIELD = ROOT / "tests" / "cdx" / "every-field.cdx.json"
 
@@ -17,7 +17,7 @@ def check(text):
     with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
         f.write(text if isinstance(text, str) else json.dumps(text))
         f.flush()
-        p = subprocess.run([ORACLE, "cdx-json", f.name], capture_output=True, text=True, check=False,
+        p = subprocess.run([BOMSMITH, "cdx-json", f.name], capture_output=True, text=True, check=False,
                            timeout=20)
     return p.returncode, p.stdout.rstrip("\n").split("\t")[1:]
 

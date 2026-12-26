@@ -1,0 +1,42 @@
+{
+  "version": 5,
+  "tool": "bomsmith",
+  "toolVersion": "0.1.0",
+  "from": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "to": {
+    "version": "1.6",
+    "format": "CycloneDX",
+    "serialization": "JSON"
+  },
+  "input": {
+    "documentId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+    "sha256": "c4d52be38c10c63a9449e4e058cbf16cba159d185193d75083a658d5bef75b82",
+    "contentSha256": "ac2ba6738ba7e825c99ad753e2b64238e88b1a5f670ea5f8319bcbffd66dd0dc"
+  },
+  "output": {
+    "documentId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+    "sha256": "98ebfd7f855b44d11e303f8b374e6caf99341944096540cc8b0211ead0baa8d2"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 0,
+    "byKind": {}
+  },
+  "renamed": [
+    {
+      "original": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-e15ce2810c1a6e1a",
+      "converted": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-e15ce3810c1a6fcd"
+    },
+    {
+      "original": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-e15ce3810c1a6fcd",
+      "converted": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-e15ce2810c1a6e1a"
+    }
+  ],
+  "convertedOnly": [],
+  "losses": [],
+  "unread": []
+}

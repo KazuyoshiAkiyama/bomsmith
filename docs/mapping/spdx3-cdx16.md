@@ -28,7 +28,7 @@
 | Document `externalReferences` | `externalRef` of `SpdxDocument`. |
 | `services[]` | A `software_Package` (`name`, `software_packageVersion`, `description`, and `provider` as `suppliedBy`). `comment` says that it is a service, and the original JSON is kept in the extension property `bomsmith:cdx:service`. A nested `services` entry is also an element, marked by the extension property `bomsmith:cdx:nestedService`. This treatment differs from other tools. The reason is ADR 0004. |
 | A missing `metadata.timestamp` or `serialNumber`, and an empty array such as `components` | Recorded in an extension property as `null` or `[]`, and not filled in when writing back. SPDX 3.0.1 requires `created`, so it is `1970-01-01T00:00:00Z` when the timestamp is missing. |
-| No author, no manufacturer, and no tool | `createdBy` is a `SoftwareAgent` with the name `bomsmith-0.0.1`, because SPDX 3.0.1 requires one. The extension property `bomsmith:cdx:metadata.authors` is `null`, so writing back does not write an author. |
+| No author, no manufacturer, and no tool | `createdBy` is a `SoftwareAgent` with the name `bomsmith`, because SPDX 3.0.1 requires one. The extension property `bomsmith:cdx:metadata.authors` is `null`, so writing back does not write an author. |
 
 ## 3. Component
 

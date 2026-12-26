@@ -40,7 +40,6 @@ SKIP_EXT = {
     ".zip",
     ".gz",
     ".bin",
-    ".olean",
 }
 
 

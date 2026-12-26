@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODEL = json.loads((ROOT / "formal" / "Bomsmith" / "Generated" / "model.json").read_text())
+MODEL = json.loads((ROOT / "schema" / "spdx3-model.json").read_text())
 CONTEXT = json.loads((ROOT / "spec-sources" / "spdx-context.jsonld").read_text())["@context"]
 TERMS = "https://spdx.org/rdf/3.0.1/terms/"
 INDIVIDUALS = {TERMS + "Core/" + name for name in ("NoAssertionElement", "NoneElement", "SpdxOrganization")}

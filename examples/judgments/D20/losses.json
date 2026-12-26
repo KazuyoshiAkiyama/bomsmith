@@ -1,7 +1,7 @@
 {
   "version": 5,
   "tool": "bomsmith",
-  "toolVersion": "0.0.1",
+  "toolVersion": "0.1.0",
   "from": {
     "version": "1.6",
     "format": "CycloneDX",
@@ -19,7 +19,7 @@
   },
   "output": {
     "documentId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
-    "sha256": "2835fa809b87016b6dd51dad48cb39ca20112aa155308fe3009b8d7fde336f22"
+    "sha256": "140158a259358e8a4f228442ccc0fd8fc9b0bf21f4e7f8b14008e77d166adba1"
   },
   "givesInputBack": true,
   "summary": {

@@ -1,7 +1,7 @@
 {
   "version": 5,
   "tool": "bomsmith",
-  "toolVersion": "0.0.1",
+  "toolVersion": "0.1.0",
   "from": {
     "version": "3.0.1",
     "format": "SPDX",
@@ -19,7 +19,7 @@
   },
   "output": {
     "documentId": "urn:uuid:6b35b17d-9800-827f-8e68-3727c62efe61",
-    "sha256": "18689dc6d111f242532791c1aa126d5b51fc14572435c06471210e9d56f807a0"
+    "sha256": "0f74bb3cd07eecb47358c89a47bb0237f1b3871fc409cf2690de78a4a459f024"
   },
   "givesInputBack": true,
   "summary": {

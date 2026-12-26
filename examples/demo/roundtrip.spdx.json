@@ -1,70 +1,117 @@
-{"spdxVersion": "SPDX-2.3",
- "relationships":
- [{"spdxElementId": "SPDXRef-DOCUMENT",
-   "relationshipType": "DESCRIBES",
-   "relatedSpdxElement": "SPDXRef-app"},
-  {"spdxElementId": "SPDXRef-app",
-   "relationshipType": "BUILD_DEPENDENCY_OF",
-   "relatedSpdxElement": "SPDXRef-lib"},
-  {"spdxElementId": "SPDXRef-f1",
-   "relationshipType": "DEPENDS_ON",
-   "relatedSpdxElement": "NONE"},
-  {"spdxElementId": "SPDXRef-lib",
-   "relationshipType": "CONTAINS",
-   "relatedSpdxElement": "SPDXRef-f1"},
-  {"spdxElementId": "SPDXRef-lib",
-   "relationshipType": "DEPENDENCY_OF",
-   "relatedSpdxElement": "SPDXRef-app"}],
- "packages":
- [{"versionInfo": "1.2.3",
-   "supplier": "Organization: Acme",
-   "primaryPackagePurpose": "APPLICATION",
-   "name": "app",
-   "licenseDeclared": "MIT OR Apache-2.0",
-   "licenseConcluded": "MIT",
-   "filesAnalyzed": false,
-   "externalRefs":
-   [{"referenceType": "purl",
-     "referenceLocator": "pkg:generic/app@1.2.3",
-     "referenceCategory": "PACKAGE-MANAGER"},
-    {"referenceType": "cpe23Type",
-     "referenceLocator": "cpe:2.3:a:acme:app:1.2.3:*:*:*:*:*:*:*",
-     "referenceCategory": "SECURITY"}],
-   "downloadLocation": "NOASSERTION",
-   "copyrightText": "Copyright Acme",
-   "checksums":
-   [{"checksumValue":
-     "abababababababababababababababababababababababababababababababab",
-     "algorithm": "SHA256"}],
-   "SPDXID": "SPDXRef-app"},
-  {"versionInfo": "0.1",
-   "packageFileName": "lib.tgz",
-   "name": "lib",
-   "licenseConcluded": "LicenseRef-acme",
-   "downloadLocation": "https://example.org/lib.tgz",
-   "checksums":
-   [{"checksumValue": "1212121212121212121212121212121212121212",
-     "algorithm": "SHA1"}],
-   "SPDXID": "SPDXRef-lib"}],
- "name": "demo",
- "hasExtractedLicensingInfos":
- [{"name": "Acme",
-   "licenseId": "LicenseRef-acme",
-   "extractedText": "Acme license text"}],
- "files":
- [{"licenseInfoInFiles": ["MIT"],
-   "licenseConcluded": "MIT",
-   "fileTypes": ["SOURCE"],
-   "fileName": "./main.c",
-   "copyrightText": "NOASSERTION",
-   "checksums":
-   [{"checksumValue": "ffffffffffffffffffffffffffffffffffffffff",
-     "algorithm": "SHA1"}],
-   "SPDXID": "SPDXRef-f1"}],
- "documentNamespace": "https://example.org/spdx/demo-1",
- "documentDescribes": ["SPDXRef-app"],
- "dataLicense": "CC0-1.0",
- "creationInfo":
- {"creators": ["Person: Jane Doe (jane@example.org)", "Tool: builder-1.0"],
-  "created": "2026-10-18T00:00:00Z"},
- "SPDXID": "SPDXRef-DOCUMENT"}
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "creationInfo": {
+    "created": "2026-10-18T00:00:00Z",
+    "creators": [
+      "Person: Jane Doe (jane@example.org)",
+      "Tool: builder-1.0"
+    ]
+  },
+  "dataLicense": "CC0-1.0",
+  "documentDescribes": [
+    "SPDXRef-app"
+  ],
+  "documentNamespace": "https://example.org/spdx/demo-1",
+  "files": [
+    {
+      "SPDXID": "SPDXRef-f1",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "ffffffffffffffffffffffffffffffffffffffff"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./main.c",
+      "fileTypes": [
+        "SOURCE"
+      ],
+      "licenseConcluded": "MIT",
+      "licenseInfoInFiles": [
+        "MIT"
+      ]
+    }
+  ],
+  "hasExtractedLicensingInfos": [
+    {
+      "extractedText": "Acme license text",
+      "licenseId": "LicenseRef-acme",
+      "name": "Acme"
+    }
+  ],
+  "name": "demo",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-app",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "abababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "copyrightText": "Copyright Acme",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:generic/app@1.2.3",
+          "referenceType": "purl"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:acme:app:1.2.3:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "name": "app",
+      "primaryPackagePurpose": "APPLICATION",
+      "supplier": "Organization: Acme",
+      "versionInfo": "1.2.3"
+    },
+    {
+      "SPDXID": "SPDXRef-lib",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "1212121212121212121212121212121212121212"
+        }
+      ],
+      "downloadLocation": "https://example.org/lib.tgz",
+      "licenseConcluded": "LicenseRef-acme",
+      "name": "lib",
+      "packageFileName": "lib.tgz",
+      "versionInfo": "0.1"
+    }
+  ],
+  "relationships": [
+    {
+      "relatedSpdxElement": "SPDXRef-app",
+      "relationshipType": "DESCRIBES",
+      "spdxElementId": "SPDXRef-DOCUMENT"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-lib",
+      "relationshipType": "BUILD_DEPENDENCY_OF",
+      "spdxElementId": "SPDXRef-app"
+    },
+    {
+      "relatedSpdxElement": "NONE",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-f1"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-f1",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-lib"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-app",
+      "relationshipType": "DEPENDENCY_OF",
+      "spdxElementId": "SPDXRef-lib"
+    }
+  ],
+  "spdxVersion": "SPDX-2.3"
+}

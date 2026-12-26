@@ -24,7 +24,7 @@ pub(crate) const CONTAINED_BY: &str = "bomsmith:cdx-contained-by";
 pub(crate) const NESTED_IN_METADATA: &str = "bomsmith:cdx-nested-in-metadata";
 pub(crate) const ROOTS: &str = "bomsmith:cdx-roots";
 const EPOCH: &str = "1970-01-01T00:00:00Z";
-const BOMSMITH: &str = "bomsmith-0.0.1";
+const BOMSMITH: &str = "bomsmith";
 
 pub(crate) fn creation_info() -> Term {
     Term::Blank("creationinfo".into())

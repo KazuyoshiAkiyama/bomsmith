@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the result of `oracle convert spdx3` with the expected files of tests/convert.
+"""Compare the result of `bomsmith convert spdx3` with the expected files of tests/convert.
 
   check_to_spdx2.py losses REPORT.json EXPECTED.tsv
   check_to_spdx2.py synthesized REPORT.json EXPECTED.tsv
@@ -8,6 +8,7 @@
   check_to_spdx2.py relabel INPUT.spdx3.json OUTPUT.spdx3.json
   check_to_spdx2.py checksums OUTPUT.spdx.json
   check_to_spdx2.py patterns RULES.tsv EXPECTED.tsv...
+  check_to_spdx2.py declared INPUT.json LOSSES RESTORED.json ROUNDTRIP_REPORT.json
 
 losses: the set of (pattern, node id, detail) rows of the report equals the rows of the TSV file.
 synthesized: the set of synthesized (location, value) pairs of the report equals the lines of the file.
@@ -40,9 +41,14 @@ checksums (R14): the SPDX 2.3 output of the fixture holds a file with checksums 
 that the reversed arrays of relabel give the conversion two checksums in another order. The mode
 fails when no file holds two.
 
-patterns (R11): each loss pattern of the `pattern` rows of `oracle rules-to-spdx2`, other than the validity step
+patterns (R11): each loss pattern of the `pattern` rows of `bomsmith rules-to-spdx2`, other than the validity step
 pattern invalid-output, is the first column of a row of one of the tables of expected losses. The mode
 fails when a pattern is in none of them, and when RULES.tsv lists no pattern.
+
+declared (R7): each value that the round trip loses has a rule that declares it, so LOSSES has no entry of the
+kinds `other-value` and `not-returned`. RESTORED equals INPUT except for the differences
+that docs/loss-list.md allows: a repeated member of an array, and a key with an empty array. The conversion to SPDX 2.3 of an example other
+than `lossy` declares no loss.
 
 Each mode prints every difference and exits 1 when there is one. Exit 2: a file cannot be read.
 """
@@ -380,6 +386,26 @@ def relabel(input_path, output_path):
         f.write("\n")
 
 
+def as_restored(value):
+    if isinstance(value, dict):
+        return {key: as_restored(member) for key, member in value.items() if member != []}
+    if isinstance(value, list):
+        return list({json.dumps(m, sort_keys=True): m for m in map(as_restored, value)}.values())
+    return value
+
+
+def check_declared(input_path, losses_path, restored_path, report_path):
+    problems = [e for e in load_json(losses_path)["losses"] if e["kind"] in ("other-value", "not-returned")]
+    differences = []
+    collect_differences(as_restored(load_json(input_path)), as_restored(load_json(restored_path)), "", differences)
+    problems += differences
+    if Path(report_path).parent.name != "lossy":
+        problems += load_json(report_path)["losses"]
+    for problem in problems:
+        print(json.dumps(problem))
+    return len(problems)
+
+
 def main(argv):
     if len(argv) == 4 and argv[1] == "relabel":
         try:
@@ -398,6 +424,12 @@ def main(argv):
         try:
             return 1 if check_patterns(argv[2], argv[3:]) else 0
         except OSError as e:
+            print(f"check_to_spdx2.py: {e}", file=sys.stderr)
+            return 2
+    if len(argv) == 6 and argv[1] == "declared":
+        try:
+            return 1 if check_declared(*argv[2:]) else 0
+        except (OSError, ValueError, KeyError) as e:
             print(f"check_to_spdx2.py: {e}", file=sys.stderr)
             return 2
     if len(argv) == 5 and argv[1] == "markers":

@@ -1,0 +1,14 @@
+{
+ "input": "input.spdx3.json",
+ "steps": [
+  {
+   "direction": "spdx3",
+   "from": "input.spdx3.json",
+   "output": "output.spdx.json",
+   "losses": null,
+   "report": "report.json",
+   "exit": 2,
+   "message": "input.spdx3.json: the written document has more than 64 levels"
+  }
+ ]
+}

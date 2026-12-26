@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Reject banned source tokens.
 
-Lean files may not contain native_decide, decide +native, or an axiom
-declaration. Rust files outside xtask may not contain unwrap, expect,
+Rust files outside xtask may not contain unwrap, expect,
 panic!, or unsafe. No file may use a name of the column "Not" of the terms in
 docs/conversion-rules.md. Pass paths to scan those files instead of git ls-files.
 """
@@ -14,11 +13,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-LEAN_BANS = (
-    ("native_decide", re.compile(r"native_decide")),
-    ("decide +native", re.compile(r"decide \+native")),
-    ("axiom declaration", re.compile(r"(?m)^\s*(?:@\[[^\]]*\]\s*)?(?:(?:public|private|protected|meta|noncomputable|unsafe|partial|nonrec)\s+)*axiom\s")),
-)
 RUST_BANS = (
     ("unwrap", re.compile(r"\.unwrap\(")),
     ("expect", re.compile(r"\.expect\(")),
@@ -26,7 +20,7 @@ RUST_BANS = (
     ("unsafe", re.compile(r"\bunsafe\b")),
 )
 TERMS = Path(__file__).resolve().parent.parent / "docs/conversion-rules.md"
-TERM_SUFFIXES = {".lean", ".md", ".py", ".rs", ".sh"}
+TERM_SUFFIXES = {".md", ".py", ".rs", ".sh"}
 TERM_EXEMPT = ("docs/worklog.md", "docs/inherited/", "docs/p0/", "spec-sources/", "tests/regression/", "LICENSES/")
 
 
@@ -52,7 +46,7 @@ def term_hits(path: Path, names: list[tuple[str, re.Pattern[str]]]) -> list[str]
     name = path.resolve().relative_to(root).as_posix() if path.resolve().is_relative_to(root) else ""
     if path.suffix not in TERM_SUFFIXES or name.startswith(TERM_EXEMPT) or not path.is_file():
         return []
-    text = re.sub(r"(?m)^\s*(?:--|///?|#)\s", "", path.read_text(encoding="utf-8"))
+    text = re.sub(r"(?m)^\s*(?:///?|#)\s", "", path.read_text(encoding="utf-8"))
     if name == "docs/mapping/spdx2-spdx3.md":
         text = re.sub("`stand.in`", "", text)
     if path.resolve() == TERMS:
@@ -61,9 +55,7 @@ def term_hits(path: Path, names: list[tuple[str, re.Pattern[str]]]) -> list[str]
 
 
 def hits_for(path: Path) -> list[str]:
-    if path.suffix == ".lean":
-        rules = LEAN_BANS
-    elif path.suffix == ".rs" and not path.as_posix().startswith("xtask/"):
+    if path.suffix == ".rs" and not path.as_posix().startswith("xtask/"):
         rules = RUST_BANS
     else:
         return []

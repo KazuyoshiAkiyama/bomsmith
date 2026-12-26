@@ -336,7 +336,7 @@
    "judgment": {
     "title": "No author and no time",
     "problem": "SPDX 3 requires `created` and `createdBy`, and CycloneDX requires neither.",
-    "adopted": "The author is `bomsmith-0.0.1`, the time is 1970-01-01T00:00:00Z, and an extension property records each.",
+    "adopted": "The author is `bomsmith`, the time is 1970-01-01T00:00:00Z, and an extension property records each.",
     "reason": "The output is valid SPDX 3, and the same input always gives the same output.",
     "others": [
      "Leave them out. Nothing is made up, but the file is not valid SPDX 3.",
@@ -348,7 +348,7 @@
    "steps": [
     "cdx"
    ],
-   "look": "`CreationInfo` has the time 1970-01-01 and `bomsmith-0.0.1`. The extension of the document records both.",
+   "look": "`CreationInfo` has the time 1970-01-01 and `bomsmith`. The extension of the document records both.",
    "checks": [
     [
      "output",
@@ -358,7 +358,7 @@
     [
      "output",
      "has",
-     "bomsmith-0.0.1"
+     "bomsmith"
     ]
    ]
   },
@@ -956,7 +956,7 @@
    "steps": [
     "json"
    ],
-   "look": "The loss list was changed to hold a value with 200 levels. `oracle restore` refuses it.",
+   "look": "The loss list was changed to hold a value with 200 levels. `bomsmith restore` refuses it.",
    "change": {
     "after": 0,
     "part": "losses",
@@ -1297,6 +1297,170 @@
    ]
   },
   {
+   "id": "J59",
+   "group": "The loss list and the restoration",
+   "input": "j59.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "look": "The input states the end of the range as a text of 70 digits. The restored document has the same text, and not a number that bomsmith would refuse.",
+   "checks": [
+    [
+     "restored",
+     "has",
+     "\"endIntegerRange\":\"7777777777777777777777777777777777777777777777777777777777777777777777\""
+    ]
+   ]
+  },
+  {
+   "id": "J62",
+   "group": "CycloneDX to SPDX 3",
+   "input": "j62.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "look": "The range has an end of 70 digits. The snippet of the output has no such range, and the loss list has it.",
+   "checks": [
+    [
+     "losses",
+     "has",
+     "7777777777777777777777777777777777777777777777777777777777777777777777"
+    ]
+   ]
+  },
+  {
+   "id": "J60",
+   "group": "CycloneDX to SPDX 3",
+   "input": "j60.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "look": "`DocumentRef-self` is the document itself. Both packages are in `rootElement`.",
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"rootElement\":[\"https://example.org/judgment#SPDXRef-app\",\"https://example.org/judgment#SPDXRef-lib\"]"
+    ]
+   ]
+  },
+  {
+   "id": "J61",
+   "group": "SPDX 3 to CycloneDX",
+   "input": "j61.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "look": "`@graph` has the package `lib` twice. The output has it once, as a `library`, and no loss is about it.",
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"type\":\"library\""
+    ],
+    [
+     "losses",
+     "lacks",
+     "software_primaryPurpose"
+    ]
+   ]
+  },
+  {
+   "id": "J63",
+   "group": "Input limits",
+   "input": "j63.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "look": "Each of 70 nodes names the next one. The nodes stand side by side in the input, and nested they would have more than 64 levels. The command refuses `--loss-list`.",
+   "checks": []
+  },
+  {
+   "id": "J64",
+   "group": "The loss list and the restoration",
+   "input": "j64.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "look": "Two organizations have the same name and become one. `renamed` has two pairs with one `converted`, and the last pair applies.",
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"renamed\":[{"
+    ],
+    [
+     "restoreReport",
+     "has",
+     "\"givesInputBack\":true"
+    ]
+   ]
+  },
+  {
+   "id": "J66",
+   "group": "The loss list and the restoration",
+   "input": "j66.cdx.json",
+   "steps": [
+    "cdx",
+    "spdx3-to-cdx"
+   ],
+   "look": "The components have no `bom-ref`, and `brotli` comes back before `zlib`. Each of the two IRIs of `renamed` is the new name of the other one. No entry says that a value is lost.",
+   "checks": []
+  },
+  {
+   "id": "J67",
+   "group": "The loss list and the restoration",
+   "input": "j67.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "look": "The key is the full IRI of `suppliedBy`, and its value is a text. The restored document has a link there, so `givesInputBack` is `false`.",
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"givesInputBack\":false"
+    ]
+   ]
+  },
+  {
+   "id": "J68",
+   "group": "The loss list and the restoration",
+   "input": "j68.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "look": "The homepage has no URI scheme and is lost, although the other package has this text as its name.",
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"kind\":\"not-returned\""
+    ]
+   ]
+  },
+  {
+   "id": "J71",
+   "group": "CycloneDX to SPDX 3",
+   "input": "j71.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "look": "The report names both of the other classes, the IRI and the blank node.",
+   "checks": [
+    [
+     "report",
+     "has",
+     "type https://example.org/Kind"
+    ],
+    [
+     "report",
+     "has",
+     "type sha256:aa"
+    ]
+   ]
+  },
+  {
    "id": "J1",
    "group": "Input limits",
    "input": "j1.spdx.json",
@@ -1365,55 +1529,7 @@
    "group": "Judgments with no effect on a conversion",
    "input": null,
    "steps": [],
-   "look": "The model makes the examples, and it does not have this limit.",
-   "checks": []
-  },
-  {
-   "id": "J59",
-   "group": "Judgments with no effect on a conversion",
-   "input": null,
-   "steps": [],
-   "look": "The model makes the examples, and it writes the number.",
-   "checks": []
-  },
-  {
-   "id": "J60",
-   "group": "Judgments with no effect on a conversion",
-   "input": null,
-   "steps": [],
-   "look": "The model makes the examples, and it writes no root.",
-   "checks": []
-  },
-  {
-   "id": "J61",
-   "group": "Judgments with no effect on a conversion",
-   "input": null,
-   "steps": [],
-   "look": "The model makes the examples, and it counts the triple twice.",
-   "checks": []
-  },
-  {
-   "id": "J62",
-   "group": "Judgments with no effect on a conversion",
-   "input": null,
-   "steps": [],
-   "look": "The model makes the examples, and it writes the number.",
-   "checks": []
-  },
-  {
-   "id": "J63",
-   "group": "Judgments with no effect on a conversion",
-   "input": null,
-   "steps": [],
-   "look": "The model makes the examples, and it does not have this limit.",
-   "checks": []
-  },
-  {
-   "id": "J64",
-   "group": "Judgments with no effect on a conversion",
-   "input": null,
-   "steps": [],
-   "look": "The model makes the examples, and it picks one of the two pairs in no fixed way.",
+   "look": "No conversion to SPDX 3 makes such a chain from an input that bomsmith reads. J63 shows the same limit.",
    "checks": []
   },
   {
@@ -1422,30 +1538,6 @@
    "input": null,
    "steps": [],
    "look": "It is about the structure of the program.",
-   "checks": []
-  },
-  {
-   "id": "J66",
-   "group": "Judgments with no effect on a conversion",
-   "input": null,
-   "steps": [],
-   "look": "The model makes the examples, and it applies the pairs twice.",
-   "checks": []
-  },
-  {
-   "id": "J67",
-   "group": "Judgments with no effect on a conversion",
-   "input": null,
-   "steps": [],
-   "look": "The model makes the examples, and it keeps the promise.",
-   "checks": []
-  },
-  {
-   "id": "J68",
-   "group": "Judgments with no effect on a conversion",
-   "input": null,
-   "steps": [],
-   "look": "The model makes the examples, and it has the old rule.",
    "checks": []
   },
   {
@@ -1542,6 +1634,22 @@
    "input": null,
    "steps": [],
    "look": "It is about a test.",
+   "checks": []
+  },
+  {
+   "id": "J69",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "It is about the rules of the project.",
+   "checks": []
+  },
+  {
+   "id": "J70",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "It is about the tests of the program.",
    "checks": []
   },
   {

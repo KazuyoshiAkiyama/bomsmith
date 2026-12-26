@@ -11,7 +11,7 @@ use crate::spdx2::document::{Document, ExtractedLicensingInfo, File, Package, Sn
 use crate::spdx2_to_spdx3::{Owner, Place, operands};
 
 const EPOCH: &str = "1970-01-01T00:00:00Z";
-const CREATOR: &str = "Tool: bomsmith-0.0.1";
+const CREATOR: &str = "Tool: bomsmith";
 const NAME: &str = "document";
 const NAMESPACE: &str = "https://spdx.org/spdxdocs/bomsmith-document";
 
@@ -203,5 +203,48 @@ fn fill(document: &mut Document, validity: &mut Validity) {
         let place = || field(Owner::License, &l.id, "extractedText");
         l.extracted_text
             .get_or_insert_with(|| validity.filled(place(), NO_ASSERTION));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::spdx2::document::Relationship;
+
+    #[test]
+    fn a_part_that_is_not_valid_becomes_a_loss() {
+        let package = |id: &str, license: Option<&str>| Package {
+            id: id.to_owned(),
+            license_concluded: license.map(str::to_owned),
+            ..Package::default()
+        };
+        let relationship = |element: &str, related: &str| Relationship {
+            element: element.to_owned(),
+            kind: "DEPENDS_ON".to_owned(),
+            related: related.to_owned(),
+            ..Relationship::default()
+        };
+        let mut document = Document {
+            packages: vec![
+                package("SPDXRef-a", None),
+                package("SPDXRef-a", None),
+                package("SPDXRef-b", Some("DocumentRef-x:LicenseRef-y")),
+            ],
+            describes: vec!["SPDXRef-a".to_owned(), "SPDXRef-gone".to_owned()],
+            relationships: vec![
+                relationship("SPDXRef-a", "SPDXRef-DOCUMENT"),
+                relationship("SPDXRef-a", "SPDXRef-gone"),
+                relationship("SPDXRef-gone", "SPDXRef-a"),
+            ],
+            ..Document::default()
+        };
+        let mut state = State::default();
+        make_valid(&mut document, &Term::Iri("urn:d".into()), &mut state);
+        assert_eq!(document.packages.len(), 1);
+        assert_eq!(document.describes, ["SPDXRef-a"]);
+        assert_eq!(document.relationships.len(), 1);
+        assert_eq!(document.relationships[0].related, "SPDXRef-DOCUMENT");
+        assert_eq!(state.losses.len(), 5);
+        assert!((state.losses.iter()).all(|loss| matches!(loss.kind, LossKind::InvalidOutput)));
     }
 }

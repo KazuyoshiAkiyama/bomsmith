@@ -17,7 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from binary import ORACLE, ROOT
+from binary import BOMSMITH, ROOT
 
 CASES = ROOT / "tests" / "judgments"
 CONTEXT = ROOT / "spec-sources" / "spdx-context.jsonld"
@@ -53,7 +53,7 @@ def apply_and_describe(document, edit):
 
 
 def run(folder, *args):
-    p = subprocess.run([str(ORACLE), *map(str, args)], cwd=folder, capture_output=True, text=True, timeout=60)
+    p = subprocess.run([str(BOMSMITH), *map(str, args)], cwd=folder, capture_output=True, text=True, timeout=60)
     return {"exit": p.returncode, "message": (p.stdout + p.stderr).strip()}
 
 

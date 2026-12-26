@@ -1,5 +1,7 @@
 # P1 E3: verification contract for the SPDX 2.3 to SPDX 3.0.1 conversion
 
+The Lean files, the commands of `oracle`, and the scripts for them that this document names are on the branch `lean-model`. `main` has the Rust implementation ([rust-implementation.md](../rust-implementation.md)).
+
 - Status: written on 2026-12-11, before any conversion code. The baseline is commit `aa2fb3b`.
 - Scope: work item E3 of `docs/p1/stage1.md`. The conversion reads SPDX 2.3 JSON or tag-value with the E1 readers, and writes SPDX 3.0.1 JSON-LD and a report.
 - Mapping source: `docs/mapping/spdx2-spdx3.md` sections 1 to 7.

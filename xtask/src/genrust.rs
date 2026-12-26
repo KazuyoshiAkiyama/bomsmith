@@ -9,7 +9,7 @@ use spargebra::algebra::{Expression, Function, GraphPattern, PropertyPathExpress
 use spargebra::term::{Literal, NamedNodePattern, TermPattern};
 use spargebra::{Query, SparqlParser};
 
-use crate::genlean::{Graph, MODEL, Node, OWL, RDF, RDFS, SH, node_kind};
+use crate::model::{Graph, MODEL, Node, OWL, RDF, RDFS, SH, node_kind};
 
 const PACKS: &str = "spec-sources/packs";
 const OUT: &str = "bomsmith/src/check/generated.rs";

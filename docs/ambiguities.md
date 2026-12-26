@@ -1,5 +1,7 @@
 # Ambiguity ledger
 
+The Lean files, the commands of `oracle`, and the scripts for them that an entry names are on the branch `lean-model`. `main` has the Rust implementation ([rust-implementation.md](rust-implementation.md)).
+
 Record each place a Lean proof failed as an ambiguity in SPDX 3, or in a related standard. Prefer the interpretation that Lean can prove. Before you add an entry, confirm that the failed proof is not a mistake in our definition or in the theorem statement.
 
 | ID | Specification section and version | Why the proof failed | Possible interpretations | Chosen interpretation | Difference from other tools | Upstream report |

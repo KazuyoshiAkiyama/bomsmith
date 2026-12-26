@@ -268,7 +268,7 @@ fn classes(model: &Json) -> HashSet<Iri> {
         .collect()
 }
 
-const MODEL: &[u8] = include_bytes!("../../formal/Bomsmith/Generated/model.json");
+const MODEL: &[u8] = include_bytes!("../../schema/spdx3-model.json");
 
 pub struct Model {
     pub context: Context,

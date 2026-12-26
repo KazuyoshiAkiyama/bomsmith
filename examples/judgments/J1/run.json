@@ -8,7 +8,7 @@
    "losses": null,
    "report": null,
    "exit": 2,
-   "message": "input.spdx.json: offset 472: more than 64 characters in a number without its exponent"
+   "message": "input.spdx.json: offset 477: more than 64 characters in a number without its exponent"
   }
  ]
 }

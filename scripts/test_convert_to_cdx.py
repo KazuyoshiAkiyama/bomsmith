@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-from test_convert_cdx import CONTEXT, HASHES, ORACLE, PHASES, PURPOSES, REFERENCES, SERIAL, bom, random_document, shape
+from test_convert_cdx import CONTEXT, HASHES, BOMSMITH, PHASES, PURPOSES, REFERENCES, SERIAL, bom, random_document, shape
 
 BASE = SERIAL + "#"
 TERMS = "https://spdx.org/rdf/3.0.1/terms/"
@@ -19,7 +19,7 @@ def convert(kind, text):
     with tempfile.TemporaryDirectory() as d:
         source, out, report = (pathlib.Path(d) / n for n in ("bom.json", "out.json", "report.json"))
         source.write_text(text, encoding="utf-8")
-        p = subprocess.run([str(ORACLE), "convert", kind, CONTEXT, str(source), str(out), str(report)],
+        p = subprocess.run([str(BOMSMITH), "convert", kind, CONTEXT, str(source), str(out), str(report)],
                            capture_output=True, text=True, timeout=60)
         if p.returncode != 0:
             assert not out.exists() and not report.exists()
@@ -730,9 +730,10 @@ class Merged(Conversion):
         self.assertEqual(max(map(depth, d["components"])), 24)
 
     def test_a_bom_link_in_another_spelling(self):
-        link = "urn:cdx:3E671687-395B-41F5-A30F-A58921A69B79/1#x"
-        relationship = {"type": "Relationship", "relationshipType": "dependsOn", "from": BASE + "n0", "to": [link]}
-        self.assertNotIn(link, json.dumps(self.out(package(), relationship)[0].get("dependencies", [])))
+        for link in ("urn:cdx:3E671687-395B-41F5-A30F-A58921A69B79/1#x", "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#a|b"):
+            relationship = {"type": "Relationship", "relationshipType": "dependsOn", "from": BASE + "n0", "to": [link]}
+            with self.subTest(link):
+                self.assertNotIn("urn:cdx:", json.dumps(self.out(package(), relationship)[0].get("dependencies", [])))
 
     def test_the_owner_of_a_row(self):
         def ring(n):

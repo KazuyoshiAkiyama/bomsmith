@@ -4,7 +4,7 @@ This page states what bomsmith writes when it converts an SPDX 2.3 document to S
 
 - The input is SPDX 2.3 JSON or tag-value. SPDX 2.2 documents are read the same way.
 - The output is one SPDX 3.0.1 JSON-LD document and one report in JSON.
-- The implementation is `formal/Bomsmith/Spdx2To3/`, in Lean 4. The commands `oracle rules` and `oracle tables` print the tables of this page from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
+- The implementation is `bomsmith/src/spdx2_to_spdx3/`. The theorems that this page names are about the Lean model on the branch `lean-model`, and each path under `formal/` is a path on that branch. [rust-implementation.md](rust-implementation.md) says how the implementation is checked against the model. The commands `bomsmith rules` and `bomsmith tables` print the tables of this page from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
 - The rules follow `docs/mapping/spdx2-spdx3.md`. That mapping still needs review. 21 rules on this page fill gaps in it, and rows G1 to G21 of `docs/ambiguities.md` list them. Those rules can change after review.
 
 ## What is proved and what is checked
@@ -524,7 +524,7 @@ The conversion returns losses and does not act on them. It applies no policy, su
 
 ### The loss list file
 
-`--loss-list FILE` writes a file with each lost value, and `oracle restore` gives the input back from the output and that file. [loss-list.md](loss-list.md) specifies the file, the restoration, and `--fail-on-loss`.
+`--loss-list FILE` writes a file with each lost value, and `bomsmith restore` gives the input back from the output and that file. [loss-list.md](loss-list.md) specifies the file, the restoration, and `--fail-on-loss`.
 
 ### Synthesized nodes
 
@@ -567,7 +567,7 @@ This section states what bomsmith writes when it converts an SPDX 3.0.1 JSON-LD 
 
 - The input is one SPDX 3.0.1 JSON-LD document. It can hold nodes of any profile.
 - The output is one SPDX 2.3 JSON document and one report in JSON. On request, the command also writes the document as tag-value.
-- The implementation is `formal/Bomsmith/Spdx3To2/`, in Lean 4. The command `oracle rules-to-spdx2` prints the tables of this section from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
+- The implementation is `bomsmith/src/spdx3_to_spdx2/`. The command `bomsmith rules-to-spdx2` prints the tables of this section from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
 - The rules follow sections 6 to 8 and 10 of `docs/mapping/spdx2-spdx3.md`. Where the mapping gives no rule, this section states a chosen interpretation. The 27 rows G22 to G48 of `docs/ambiguities.md` record these interpretations, and each can change after review.
 - Code point order compares IRIs and the lexical forms of literals character by character, by code point. Before the conversion reads the graph, it gives each blank node a label made from the properties and values of the node and from the nodes and properties that point at it. In code point order, a blank node counts by that label, so no output depends on the labels of the input (row G41 of `docs/ambiguities.md`).
 - A clause number names a clause of the SPDX 2.3 specification (https://github.com/spdx/spdx-spec, tag `v2.3`). A class or a property is a term of the SPDX 3.0.1 model (`spec-sources/spdx-model.ttl`, https://spdx.org/rdf/3.0.1/terms/), written as the SPDX 3.0.1 JSON-LD context names it.
@@ -586,14 +586,14 @@ The conversion is the function `toSpdx2` from an RDF graph to a document and a l
 - `toSpdx2_valid`: the document satisfies `Valid2` of `formal/Bomsmith/Spdx3To2/Types.lean`. The document and each element have the fields that SPDX 2.3 requires. Every reference in the document names an element of the document or of a listed external document. Every `LicenseRef-` and `DocumentRef-` that a license expression uses is defined. No identifier repeats.
 - `toSpdx2_respects_equiv`: two graphs that hold the same triples give the same document, up to the order of array members. The order of the triples does not matter.
 
-No theorem says that the report is complete, and no theorem covers a round trip. `scripts/check_to_spdx2.sh` runs checks R5 to R15 of `docs/p1/e4-contract.md` instead. R12 checks on a fixture that each literal of the input is in the output, or in a loss at its node that names its property. R14 checks that the bytes of the document, the report, and the tag-value text do not depend on the order of the triples or on the labels of blank nodes. R7 and R8 check round trips from SPDX 2.3.
+No theorem says that the report is complete, and no theorem covers a round trip. `scripts/check_to_spdx2.sh` runs the checks R5 to R12, R14, and R15 of `docs/p1/e4-contract.md` instead. R12 checks on a fixture that each literal of the input is in the output, or in a loss at its node that names its property. R14 checks that the bytes of the document, the report, and the tag-value text do not depend on the order of the triples or on the labels of blank nodes. R7 and R8 check round trips from SPDX 2.3.
 
 The proof of `toSpdx2_valid` rests on a last step, the validity step `makeValid` of `formal/Bomsmith/Spdx3To2/MakeValid.lean`. The validity step fills each required field that is absent or empty, and it removes each part that would break `Valid2`. The conversion compares the document before and after the validity step. It lists each filled field in `synthesized`, with the reason `SPDX 2.3 requires this field, and the node has no value for it.` It declares each value that the validity step removed or replaced as the loss `invalid-output` at the document node. The detail is the location of the field as JSON text, `: `, and the change. The validity step fills these values.
 
 | Field | Value the validity step writes |
 | --- | --- |
 | `creationInfo/created` | `1970-01-01T00:00:00Z` |
-| `creationInfo/creators` | `Tool: bomsmith-0.0.1` |
+| `creationInfo/creators` | `Tool: bomsmith` |
 | `name` of the document | `document` |
 | `documentNamespace` | `https://spdx.org/spdxdocs/bomsmith-document` |
 | `name` of a package, `fileName` of a file | `NOASSERTION` |
@@ -601,18 +601,18 @@ The proof of `toSpdx2_valid` rests on a last step, the validity step `makeValid`
 | `extractedText` of an extracted license | `NOASSERTION` |
 | `hasExtractedLicensingInfos` | One entry with the `extractedText` `NOASSERTION` for each `LicenseRef-` that a license expression uses and no custom license defines |
 
-The rules of this section leave the validity step nothing to remove. Check R13 converts 20,000 random graphs and fails when the report of one holds `invalid-output`. No known input gives `invalid-output`. Section 14 of `docs/p1/e4-contract.md` lists the inputs that reached the validity step although R13 passed.
+The rules of this section leave the validity step nothing to remove. No known input gives `invalid-output`. For the model, check R13 converted 20,000 random graphs to look for one, and section 14 of `docs/p1/e4-contract.md` lists the inputs that it missed.
 
 ### The command
 
-`oracle convert spdx3` runs the conversion.
+`bomsmith convert spdx3` runs the conversion.
 
 ```sh
-oracle convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
+bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
 ```
 
 - `CONTEXT` is the SPDX 3.0.1 JSON-LD context file, such as `spec-sources/spdx-context.jsonld`. The reader uses this file and does not fetch the `@context` that the input names.
-- The reader of `formal/Bomsmith/Spdx3/JsonLd.lean` names each node object with no `@id` `_:g0`, `_:g1`, and so on. It skips each label that the input holds, which is any string of the input that starts with `_:`. So two node objects never become one node because of a label of the input.
+- The reader, `bomsmith/src/spdx3.rs`, names each node object with no `@id` `_:g0`, `_:g1`, and so on. It skips each label that the input holds, which is any string of the input that starts with `_:`. So two node objects never become one node because of a label of the input.
 - The command writes the document to `OUTPUT.spdx.json` and the report to `REPORT.json`. It creates a directory of either path that does not exist.
 - With `--tv FILE`, the command also writes the document as tag-value to `FILE`. When tag-value cannot hold the document, the command writes no file at `FILE` and removes a file that is already there. It then prints `FILE: the document cannot be written as tag-value` on standard error. A license expression that holds a line break and `</text>` is one such case.
 - With `--verify`, the command reads the written JSON text back and compares it with the document. When tag-value can hold the document, the command also reads the tag-value text back. The command prints each difference on standard error.
@@ -643,7 +643,7 @@ The fields of the document have these values.
 - Without a name, `name` is the `name` of the first root of the document in code point order, and without that, the last path segment of `documentNamespace`. The report lists either value in `synthesized`. A root name or a segment that is `""` or `NOASSERTION` gives no value. When neither gives a value, the validity step writes `document`.
 - `comment` is the `comment` of the document node.
 - `creationInfo/created` is the `created` of the `CreationInfo` of the document node. Of two `CreationInfo` nodes, the conversion reads the first in code point order. The other is `unsupported-property` at the document node, as any other `creationInfo` of an element is. Without such a `created`, it is the first `created` in code point order among all `CreationInfo` nodes of the input, and the report lists it in `synthesized`. When no `CreationInfo` has a `created`, the validity step writes `1970-01-01T00:00:00Z`.
-- `creationInfo/creators` holds the string of each actor in `createdBy` and `createdUsing`, by the rules of the subsection on actors. An actor that has no string is `unsupported-property` at the document node, with the detail `createdBy <IRI>` or `createdUsing <IRI>`. When no creator has a string, the validity step writes `Tool: bomsmith-0.0.1`.
+- `creationInfo/creators` holds the string of each actor in `createdBy` and `createdUsing`, by the rules of the subsection on actors. An actor that has no string is `unsupported-property` at the document node, with the detail `createdBy <IRI>` or `createdUsing <IRI>`. When no creator has a string, the validity step writes `Tool: bomsmith`.
 - `creationInfo/comment` is the `comment` of the `CreationInfo`. A `specVersion` other than `3.0.1` is `unsupported-property`.
 - `creationInfo/licenseListVersion` comes from the `simplelicensing_licenseListVersion` of the license expressions that a written field uses. A value `a.b.0` is written `a.b`. When the expressions hold different values, the first value in code point order is written. Each expression whose value differs from the written one in more than a final `.0` is `unsupported-property` at that expression (row G22 of `docs/ambiguities.md`).
 - `documentDescribes` holds the roots of the document. A root is a member of the `rootElement` of the document node. A root that is a `software_Sbom`, a `Bom`, a `Bundle`, or an `ElementCollection` stands for the members of its own `rootElement`. A member is a root that is written or that is an external element. The document itself, `NoneElement`, and `NoAssertionElement` are never members. The report lists in `synthesized` each member that no `describes` relationship from the document names.
@@ -1369,7 +1369,7 @@ The detail of `unsupported-property` is the term of the property, a space, and t
 
 An algorithm or a type is its local name, such as `sha1` or `cpe23`. The detail of the other patterns is the one that the subsections above name.
 
-A synthesized entry is located at a field of the output, in the form of the locations of section 8. It holds the `value` that the conversion wrote and the `reason`. A value that is a list is written as JSON text, as in `["Tool: bomsmith-0.0.1"]`.
+A synthesized entry is located at a field of the output, in the form of the locations of section 8. It holds the `value` that the conversion wrote and the `reason`. A value that is a list is written as JSON text, as in `["Tool: bomsmith"]`.
 
 Both lists are sorted by the compact JSON text of their entries, and no entry occurs twice. The conversion returns the report and does not act on it.
 
@@ -1414,7 +1414,7 @@ Rewrites 1 to 3 can give one relationship for two fields of the input, such as a
 ### Limits
 
 - The conversion copies a malformed value as it is: a license expression with a line break, a hash value that is not hexadecimal, or a `created` that is not a date. `Valid2` and the SPDX 2.3 JSON Schema accept the output. Section 10 states the same limit for the conversion to SPDX 3.
-- The JSON-LD reader of `formal/Bomsmith/Spdx3/JsonLd.lean` reads a value object, `{"@value": …}` with or without `@language`, as a blank node. The conversion then sees no literal. The property is `unsupported-property`, and the blank node is `unsupported-element` (row G36 of `docs/ambiguities.md`).
+- The JSON-LD reader reads a value object, `{"@value": …}` with or without `@language`, as a blank node. The conversion then sees no literal. The property is `unsupported-property`, and the blank node is `unsupported-element` (row G36 of `docs/ambiguities.md`).
 - The JSON-LD reader reads the members of `@graph`. Everything else is `unread-input` at the document, with the JSON Pointer and the value as detail: a key beside `@graph`, a `@context` other than `https://spdx.org/rdf/3.0.1/spdx-context.jsonld`, a term that `@context` defines in the file, a second identifier of a node, a node that has only an identifier that nothing else names, and a member of `type` that is not a string. A key whose value is an empty array is not reported.
 - A string or a key with a lone surrogate is `lone-surrogate` at the document, as in section 7.
 - Some inputs differ only in form, and they give one output and one report. The conversion declares nothing for them, because the maintainer decided that such inputs say the same thing (B36 of `docs/open-questions.md`). The conversion does not tell apart:
@@ -1441,7 +1441,7 @@ Rewrites 1 to 3 can give one relationship for two fields of the input, such as a
 
 This section defines the words that bomsmith uses in a sense of its own. It is for a reader of these documents, of the code, and of the files that bomsmith writes. A word that SPDX, RDF, SHACL, or Lean defines keeps that meaning and is not listed here.
 
-The column "Not" lists names that the project used before for the same thing. `scripts/check_sources.py` reads that column and fails when one of them comes back. The check reads Lean, Python, Rust, shell, and Markdown files. It skips records of the past and files copied from elsewhere (`TERM_EXEMPT` in the script). A replaced name that is also ordinary English, such as "guard" or "original entry", is not in the column.
+The column "Not" lists names that the project used before for the same thing. `scripts/check_sources.py` reads that column and fails when one of them comes back. The check reads Python, Rust, shell, and Markdown files. It skips records of the past and files copied from elsewhere (`TERM_EXEMPT` in the script). A replaced name that is also ordinary English, such as "guard" or "original entry", is not in the column.
 
 ### Conversion
 
@@ -1450,7 +1450,7 @@ The column "Not" lists names that the project used before for the same thing. `s
 | conversion to SPDX 3 | The conversion from SPDX 2.3 to SPDX 3.0.1 (sections 1 to 10). | |
 | conversion to SPDX 2.3 | The conversion from SPDX 3.0.1 to SPDX 2.3 (section 11), whether or not the input was SPDX 2.3 before. | conversion back; way back; return trip; rules-back; back-fuzz; back-orders; losses-back; back-loss |
 | round trip | A conversion to SPDX 3 and then a conversion to SPDX 2.3, unless the text names another order. | |
-| reverse conversion | The conversion of an output to the format of its input. `oracle convert --loss-list` and `oracle restore` run it. | |
+| reverse conversion | The conversion of an output to the format of its input. `bomsmith convert --loss-list` and `bomsmith restore` run it. | |
 | reconverted document | The result of the reverse conversion, without the loss list. | |
 | conversion rule | What the conversion does with one field or one property. | |
 | external document | Another document that this document refers to: by `externalDocumentRefs` in SPDX 2.3, by `import` or `namespaceMap` in SPDX 3. | |
@@ -1477,9 +1477,9 @@ The column "Not" lists names that the project used before for the same thing. `s
 | loss | Information of the input that the output does not hold, or holds in a form that does not return in a round trip. | |
 | declared loss | A loss that the report lists. An undeclared loss is a defect. | |
 | loss kind, loss pattern | The category of a loss. The loss list file gives the kind, such as `spelling`. The report gives the pattern, which is the kind with the direction in front, such as `spdx2-to-spdx3/spelling`. | |
-| report | The file `REPORT.json` of `oracle convert`, with `losses` and `synthesized` (section 8). | loss report |
-| loss list, loss list file | The file of `--loss-list` ([loss-list.md](loss-list.md)). It holds the original values, so that `oracle restore` can use it. | loss file; loss files; loss-schema |
-| restore | To rebuild the input from the output and the loss list file with `oracle restore`. A value that returns without the loss list file is not restored: the round trip preserves it. | |
+| report | The file `REPORT.json` of `bomsmith convert`, with `losses` and `synthesized` (section 8). | loss report |
+| loss list, loss list file | The file of `--loss-list` ([loss-list.md](loss-list.md)). It holds the original values, so that `bomsmith restore` can use it. | loss file; loss files; loss-schema |
+| restore | To rebuild the input from the output and the loss list file with `bomsmith restore`. A value that returns without the loss list file is not restored: the round trip preserves it. | |
 | synthesized | Said of a value or a node of the output that has no value or identifier of its own in the input. The loss list lists such a value with the kind and the action `synthesized`. | defaulted |
 | spelling | One of several written forms of the same value, for example in another letter case. | |
 | no information | Said of a field that the rest of the output implies. It gives no output and no loss (section 9). | |
@@ -1488,10 +1488,11 @@ The column "Not" lists names that the project used before for the same thing. `s
 
 | Term | Meaning | Not |
 | --- | --- | --- |
-| `oracle` | The executable of the Lean project. It holds the conversions and the developer commands. | |
+| `bomsmith` | The program. It holds the conversions, the restoration, and `check`. | |
+| model, `oracle` | The Lean model on the branch `lean-model`, and its executable. | |
 | `Valid2` | The invariants I1 to I5 and I7, which each SPDX 2.3 output satisfies (`toSpdx2_valid`). It is not a check of the SPDX 2.3 JSON schema. | |
 | `tvOk`, `tvNorm` | The condition under which a tag-value round trip of `d` returns exactly `tvNorm d`, and that document (`docs/p1/stage1.md` section 5). | |
-| approved statement | A Lean statement whose text the maintainer accepted. `scripts/check_approved_statements.py` compares it with that text. | |
+| approved statement | A Lean statement of the model whose text the maintainer accepted. | |
 | contract | The list of checks that a conversion must pass: `docs/p1/e3-contract.md` and `docs/p1/e4-contract.md`. | |
 | seeded defect | A defect put in on purpose, to see that a check fails. | planted failure; planted defect |
 | marker | A unique value in a test input that must reach the output or the report. | |
@@ -1534,7 +1535,7 @@ The loss list has other members since 2026-12-26. The section Versions of [loss-
 
 ## 13. Input limits
 
-`oracle convert` and `oracle restore` refuse an SBOM that is over one of these limits, with exit code 2 and no output. The message names the limit and the place. The place is a JSON Pointer, the offset of a byte, the number of a line, or the whole document. An input of exactly the limit is accepted. The maintainer chose the limits as a generous estimate of what an SBOM can hold (B39 of `docs/open-questions.md`).
+`bomsmith convert` and `bomsmith restore` refuse an SBOM that is over one of these limits, with exit code 2 and no output. The message names the limit and the place. The place is a JSON Pointer, the offset of a byte, the number of a line, or the whole document. An input of exactly the limit is accepted. The maintainer chose the limits as a generous estimate of what an SBOM can hold (B39 of `docs/open-questions.md`).
 
 | What | Limit |
 | --- | --- |
@@ -1550,7 +1551,7 @@ The loss list has other members since 2026-12-26. The section Versions of [loss-
 | The different property names of a document | 4,096 |
 | The members of `@graph`, or of `packages`, `files`, and `snippets` together, or of the top-level `components`, `services`, and `vulnerabilities` together | 8,388,608 |
 
-The length of any other list and the size of the file have no limit. For a tag-value input, the other limits apply to the document as SPDX 2.3 JSON holds it, so an offset is one in that JSON text. A comment line, which starts with `#`, and white space that the reader drops have no limit. [loss-list.md](loss-list.md) gives the limits of the loss list that `oracle restore` reads. The files that the commands write are not checked. `oracle restore` writes the types and the properties of one element in one object, so an input that spreads them over several lists or objects can give a file over a limit.
+The length of any other list and the size of the file have no limit. For a tag-value input, the other limits apply to the document as SPDX 2.3 JSON holds it, so an offset is one in that JSON text. A comment line, which starts with `#`, and white space that the reader drops have no limit. [loss-list.md](loss-list.md) gives the limits of the loss list that `bomsmith restore` reads. The files that the commands write are not checked. `bomsmith restore` writes the types and the properties of one element in one object, so an input that spreads them over several lists or objects can give a file over a limit.
 
 The context file of SPDX 3.0.1 defines more than 256 terms. An input whose `@context` is an object with all of them is therefore refused. SPDX 3.0.1 does not allow such an input, because `@context` refers to the context file by its URL (<https://spdx.github.io/spdx-spec/v3.0.1/serializations/>, "JSON-LD context file").
 

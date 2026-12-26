@@ -1,13 +1,25 @@
-{"spdxVersion": "SPDX-2.3",
- "packages":
- [{"name": "p",
-   "licenseConcluded": "MIT",
-   "filesAnalyzed": false,
-   "downloadLocation": "NOASSERTION",
-   "SPDXID": "SPDXRef-p"}],
- "name": "d",
- "documentNamespace": "https://example.org/d",
- "documentDescribes": ["SPDXRef-p"],
- "dataLicense": "CC0-1.0",
- "creationInfo": {"creators": ["Tool: t"], "created": "2026-10-18T00:00:00Z"},
- "SPDXID": "SPDXRef-DOCUMENT"}
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "creationInfo": {
+    "created": "2026-10-18T00:00:00Z",
+    "creators": [
+      "Tool: t"
+    ]
+  },
+  "dataLicense": "CC0-1.0",
+  "documentDescribes": [
+    "SPDXRef-p"
+  ],
+  "documentNamespace": "https://example.org/d",
+  "name": "d",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-p",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "name": "p"
+    }
+  ],
+  "spdxVersion": "SPDX-2.3"
+}

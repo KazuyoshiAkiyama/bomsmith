@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This repository is the new bomsmith implementation. It reads SPDX 3, converts between formats, and checks SHACL conformance in Lean 4, together with a proof of correctness. The design and the P0 work items are in the design document "bomsmith redesign draft, Lean formal model".
+This repository is the new bomsmith implementation. It reads SPDX 3, converts between formats, and checks SHACL conformance in Rust. The Lean 4 model with the proofs is archived on the branch `lean-model` and gets no more commits. `docs/rust-implementation.md` connects its theorems to the Rust code. The design and the P0 work items are in the design document "bomsmith redesign draft, Lean formal model".
 
 Read these before you start:
 
@@ -13,11 +13,9 @@ Read these before you start:
 ## Rules that always hold
 
 - Do not rewrite the specification (`docs/spec.md`) on your own. Record a gap or a contradiction in `docs/open-questions.md`.
-- Ship a feature together with a proof of its correctness. Do not stop at a differential test.
-- Do not call a Lean theorem that still contains `sorry` finished.
-- A finished theorem may depend only on `propext`, `Classical.choice`, and `Quot.sound`. `lake test` checks the theorems named in `formal/Test.lean`.
-- Do not change a theorem statement, the mapping, or an axiom without the maintainer's approval. Do not weaken a statement so that a proof goes through.
-- When Lean cannot prove a claim, record it as an SPDX 3 ambiguity in `docs/ambiguities.md`, and prefer the interpretation that Lean can prove. Before the record, confirm that the failure is not a mistake in our definition or in the theorem statement.
+- Ship a feature together with tests that fail when its behavior breaks, and keep each property in the table "Theorems and their evidence in Rust" of `docs/rust-implementation.md` (J69 of `docs/open-questions.md`).
+- Do not change the mapping without the maintainer's approval. Do not record new expected results to hide a difference that you cannot explain.
+- Record a place where SPDX 3 has two readings in `docs/ambiguities.md`.
 - Cite the SPDX, CycloneDX, and SHACL specifications from the source, and keep the URL and the version. Do not copy the text of a standard into this repository.
 
 ## Commands
@@ -25,8 +23,9 @@ Read these before you start:
 ```sh
 python3 scripts/check_english.py
 python3 scripts/check_sources.py
-cd formal && lake build --wfail && lake test && lake env leanchecker --fresh Bomsmith
-cargo run -p xtask -- gen-lean      # Regenerate the generated file. CI fails when the diff is not empty.
+scripts/check.sh                    # Every check of CI except the license check and the comparison with pyshacl.
+cargo run -p xtask -- gen-rust      # Regenerate the generated files. CI fails when the diff is not empty.
+python3 scripts/expected_results.py --write      # Record the results after a change of the output.
 ```
 
 ## Language

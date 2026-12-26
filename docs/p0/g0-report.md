@@ -1,5 +1,7 @@
 # P0 G0 report (W8)
 
+The Lean files, the commands of `oracle`, and the scripts for them that this document names are on the branch `lean-model`. `main` has the Rust implementation ([rust-implementation.md](../rust-implementation.md)).
+
 - Date: 2026-12-03.
 - Scope: P0 work items W0 to W9 (the "P0 spike work items" in the Claude Doc "bomsmith redesign draft, Lean formal model").
 - Status: the G0 verdict is in (2026-12-03). The verification method for the implementation is A. The theorem statements are approved. The stand-in Sbom follows Lean. How to treat SHACL-SPARQL, and the order in which P1 widens the scope, are still open.

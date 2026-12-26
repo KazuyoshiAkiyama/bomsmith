@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare `check` with pyshacl: compare_pyshacl.py [--documents N] [--seed N]
 
-ORACLE names the binary. Needs `pip install pyshacl==0.40.2`.
+BOMSMITH names the binary. Needs `pip install pyshacl==0.40.2`.
 Exit 0: equal results in each run that pyshacl finishes.
 """
 
@@ -23,7 +23,7 @@ from rdflib.collection import Collection
 from rdflib.namespace import SH, XSD
 from rdflib.plugins.sparql.operators import register_custom_function
 
-from binary import ORACLE, ROOT
+from binary import BOMSMITH, ROOT
 from random_checked import CONTEXT, CORE, random_checked
 
 rdflib.NORMALIZE_LITERALS = False
@@ -229,7 +229,7 @@ def main():
             text = with_equal_reading(random_checked(seed))
             source.write_text(json.dumps(text), encoding="utf-8")
             arguments = [a for pack in PACKS for a in ("--pack", pack)]
-            done = subprocess.run([ORACLE, "check", SOURCES / "spdx-context.jsonld", source, report, *arguments], capture_output=True, text=True)
+            done = subprocess.run([BOMSMITH, "check", SOURCES / "spdx-context.jsonld", source, report, *arguments], capture_output=True, text=True)
             if done.returncode not in (0, 1):
                 raise SystemExit(f"seed {seed}: {done.stderr}")
             document = Graph().parse(data=json.dumps({**text, "@context": CONTEXT}), format="json-ld")

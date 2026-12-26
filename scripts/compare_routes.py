@@ -7,7 +7,7 @@ import pathlib
 import subprocess
 import tempfile
 
-from binary import ORACLE, ROOT
+from binary import BOMSMITH, ROOT
 
 CONTEXT = ROOT / "spec-sources/spdx-context.jsonld"
 DIRECT = ("spdx3-to-cdx",)
@@ -18,7 +18,7 @@ def losses(source, steps, work):
     kinds = collections.Counter()
     for i, step in enumerate(steps):
         output, listed = work / f"{len(steps)}-{i}", work / f"{len(steps)}-{i}.losses"
-        p = subprocess.run([ORACLE, "convert", step, CONTEXT, source, output, work / "report", "--loss-list", listed], capture_output=True)
+        p = subprocess.run([BOMSMITH, "convert", step, CONTEXT, source, output, work / "report", "--loss-list", listed], capture_output=True)
         if p.returncode:
             return None
         kinds.update(json.loads(listed.read_text(encoding="utf-8"))["summary"]["byKind"])

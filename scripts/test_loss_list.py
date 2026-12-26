@@ -5,14 +5,12 @@ import json
 import pathlib
 import re
 import subprocess
-import sys
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from test_convert_cdx import random_document  # noqa: E402
-from test_roundtrip_compare import NS, ORACLE, ROOT, doc, pkg, rel  # noqa: E402
+from test_convert_cdx import random_document
+from test_round_trip import NS, BOMSMITH, ROOT, doc, pkg, rel
 
 WORK = ROOT / "target" / "loss-list-tests"
 CONTEXT = str(ROOT / "spec-sources" / "spdx-context.jsonld")
@@ -90,7 +88,7 @@ class Run:
         self.source = pathlib.Path(source)
         for part in ("losses", "restored", "restore-report"):
             self.path(part).unlink(missing_ok=True)
-        p = subprocess.run([str(ORACLE), "convert", direction, CONTEXT, str(source), str(self.path("out")), str(self.path("report")),
+        p = subprocess.run([str(BOMSMITH), "convert", direction, CONTEXT, str(source), str(self.path("out")), str(self.path("report")),
                             "--loss-list", str(self.path("losses")), *options], capture_output=True, text=True, timeout=60)
         self.code, self.stderr = p.returncode, p.stderr
         if self.code == 2:
@@ -103,7 +101,7 @@ class Run:
                 self.path(part).write_text(json.dumps(data))
 
     def restore(self):
-        p = subprocess.run([str(ORACLE), "restore", CONTEXT, *[str(self.path(x)) for x in ("out", "losses", "restored", "restore-report")]],
+        p = subprocess.run([str(BOMSMITH), "restore", CONTEXT, *[str(self.path(x)) for x in ("out", "losses", "restored", "restore-report")]],
                            capture_output=True, text=True, timeout=60)
         self.restore_code, self.restore_stderr = p.returncode, p.stderr
         if p.returncode == 0:
@@ -223,7 +221,7 @@ class GivesInputBack(unittest.TestCase):
                     self.assertEqual(meaning(r.restored, empty), meaning(json.loads(r.source.read_text()), empty))
 
     def triples(self, path):
-        lines = subprocess.run([str(ORACLE), "read-jsonld", CONTEXT, str(path), "--nt"], capture_output=True, text=True, check=True).stdout
+        lines = subprocess.run([str(BOMSMITH), "read-jsonld", CONTEXT, str(path), "--nt"], capture_output=True, text=True, check=True).stdout
         return sorted(set(re.sub(r"_:\S+", "_:", lines).splitlines()))
 
     def test_the_triples_of_an_spdx3_document_come_back(self):
@@ -242,7 +240,7 @@ class Entries(unittest.TestCase):
 
     def test_the_header_binds_the_input_and_the_output(self):
         sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
-        versions = [re.search(r'^version = "(.*)"', (ROOT / f).read_text(), re.M).group(1) for f in ("formal/lakefile.toml", "bomsmith/Cargo.toml")]
+        version = re.search(r'^version = "(.*)"', (ROOT / "bomsmith/Cargo.toml").read_text(), re.M).group(1)
         spdx2, spdx3 = ({"format": "SPDX", "version": v, "serialization": s} for v, s in (("2.3", "JSON"), ("3.0.1", "JSON-LD")))
         cdx = {"format": "CycloneDX", "version": "1.6", "serialization": "JSON"}
         for direction, source, formats, ids in [
@@ -252,7 +250,7 @@ class Entries(unittest.TestCase):
                 ("cdx", CDX, (cdx, spdx3), None), ("spdx3-to-cdx", LOSSY3, (spdx3, cdx), None)]:
             with self.subTest(direction):
                 r = Run("header-" + direction, direction, source)
-                self.assertEqual((r.list["version"], r.list["tool"], r.list["toolVersion"] in versions), (5, "bomsmith", True))
+                self.assertEqual((r.list["version"], r.list["tool"], r.list["toolVersion"]), (5, "bomsmith", version))
                 self.assertEqual((r.list["from"], r.list["to"]), formats)
                 self.assertEqual((r.list["input"]["sha256"], r.list["output"]["sha256"]), (sha(r.source), sha(r.path("out"))))
                 if ids:
@@ -414,16 +412,17 @@ class Entries(unittest.TestCase):
 
     def test_a_long_chain_of_blank_nodes(self):
         for direction in ("spdx3", "spdx3-to-cdx"):
-            for length, promised in ((60, True), (64, True), (70, False)):
+            for length, is_refused in ((61, False), (62, True)):
                 with self.subTest(direction=direction, length=length):
                     chain = [{"@id": f"_:n{i}", "type": "F", "a": {"@id": f"_:n{i + 1}"} if i < length - 1 else 1} for i in range(length)]
                     first = {"type": "security_Vulnerability", "spdxId": "urn:v", "creationInfo": "_:ci", "one": {"@id": "_:n0"}}
                     r = Run("chain", direction, one_package_document(first, *chain))
-                    if length > 60 and r.code == 2:  # J63 of docs/open-questions.md: the model writes the chain.
+                    if is_refused:
+                        self.assertEqual(r.code, 2)
                         self.assertIn("more than 64 levels", r.stderr)
                         continue
                     r.restore()
-                    self.assertEqual((r.code, r.restore_code, r.list["givesInputBack"], r.report["givesInputBack"]), (0, 0, promised, promised))
+                    self.assertEqual((r.code, r.restore_code, r.list["givesInputBack"], r.report["givesInputBack"]), (0, 0, True, True))
 
     def test_a_lost_element_with_shared_parts_ends(self):
         value = lambda i: {"@id": f"_:n{i + 1}"} if i < 39 else 1
@@ -493,7 +492,7 @@ class Entries(unittest.TestCase):
         for source, option, code, line in (
                 (LOSSY2, [], 0, r"^bomsmith: spdx2-to-spdx3: the report lists losses\. Use --loss-list"), (quiet, [], 0, "^$"),
                 (LOSSY2, ["--fail-on-loss"], 3, r"^bomsmith: spdx2-to-spdx3: \d+ losses \(.*actor 2.*\)$"), (quiet, ["--fail-on-loss"], 0, "^$")):
-            p = subprocess.run([str(ORACLE), "convert", "json", CONTEXT, str(source), str(WORK / "quiet.out"), str(WORK / "quiet.report"), *option],
+            p = subprocess.run([str(BOMSMITH), "convert", "json", CONTEXT, str(source), str(WORK / "quiet.out"), str(WORK / "quiet.report"), *option],
                                capture_output=True, text=True)
             self.assertEqual(p.returncode, code)
             self.assertRegex(p.stderr.strip(), line)
@@ -503,7 +502,7 @@ class Entries(unittest.TestCase):
             with self.subTest(direction):
                 named = Run("named-" + direction, direction, source)
                 piped = WORK / f"piped-{direction}"
-                subprocess.run([str(ORACLE), "convert", direction, CONTEXT, "/dev/stdin", f"{piped}.out", f"{piped}.report", "--loss-list", f"{piped}.losses"],
+                subprocess.run([str(BOMSMITH), "convert", direction, CONTEXT, "/dev/stdin", f"{piped}.out", f"{piped}.report", "--loss-list", f"{piped}.losses"],
                                input=source.read_bytes(), capture_output=True, check=True)
                 if direction != "cdx":
                     self.assertEqual(pathlib.Path(f"{piped}.losses").read_bytes(), named.path("losses").read_bytes())
@@ -513,7 +512,7 @@ class Entries(unittest.TestCase):
         self.assertEqual(text, json.dumps(json.loads(text), indent=2, ensure_ascii=False) + "\n")
 
     def test_the_schema_is_the_printed_one_and_refuses_other_files(self):
-        printed = subprocess.run([str(ORACLE), "loss-list-schema"], capture_output=True, text=True, check=True).stdout
+        printed = subprocess.run([str(BOMSMITH), "loss-list-schema"], capture_output=True, text=True, check=True).stdout
         self.assertEqual(printed, SCHEMA.read_text())
         schema, good = json.loads(printed), Run("schema", "json", LOSSY2).list
         dropped = next(i for i, e in enumerate(good["losses"]) if e["action"] == "dropped")
@@ -537,7 +536,7 @@ class Unread(unittest.TestCase):
 
     def test_the_document_of_a_tag_value_file_comes_back_as_json(self):
         r = Run("tv", "tv", LOSSY2.with_suffix("")).restore()
-        read = subprocess.run([str(ORACLE), "spdx2-convert", "tv", "json", str(r.source)], capture_output=True, text=True, check=True).stdout
+        read = subprocess.run([str(BOMSMITH), "spdx2-convert", "tv", "json", str(r.source)], capture_output=True, text=True, check=True).stdout
         self.assertEqual(meaning(r.restored, True), meaning(json.loads(read), True))
 
     def test_an_escape_with_no_partner(self):

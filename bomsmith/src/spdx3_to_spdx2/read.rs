@@ -265,19 +265,18 @@ impl<'c, 'g> Converter<'c, 'g> {
     }
 
     fn finish_with(&mut self, reading: &Reading<'g>, said: Option<Iri>) {
-        for class in reading
-            .node
-            .classes()
-            .filter(|class| Some(*class) != said.as_ref())
-        {
-            self.lose_at(
-                &reading.site,
-                &RDF_TYPE.into(),
-                format!("type {}", short(class)),
-            );
-        }
         for (property, value) in reading.node.objects() {
-            if &**property != RDF_TYPE && !reading.read.contains(property) {
+            if &**property == RDF_TYPE {
+                let class = match value {
+                    Term::Iri(class) if Some(class) == said.as_ref() => continue,
+                    Term::Iri(class) => short(class).to_string(),
+                    other => match self.context.describe(other) {
+                        text if text.is_empty() => "(a blank node with no content)".to_owned(),
+                        text => text,
+                    },
+                };
+                self.lose_at(&reading.site, property, format!("type {class}"));
+            } else if !reading.read.contains(property) {
                 self.lose_property(&reading.site, property, value);
             }
         }

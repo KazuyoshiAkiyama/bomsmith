@@ -1,5 +1,7 @@
 # Open items and provisional answers
 
+The Lean files, the commands of `oracle`, and the scripts for them that an entry names are on the branch `lean-model`. `main` has the Rust implementation ([rust-implementation.md](rust-implementation.md)).
+
 Each item has a provisional answer. Implementation may follow the provisional answer. Code that depends on a provisional answer carries a `// PROVISIONAL(Bn)` comment and stays local, so it can be replaced later.
 
 Status legend.
@@ -538,7 +540,7 @@ No theorem covers the check of the limits, because of point 2. `formal/Test.lean
 
 Status: decided on 2026-12-26. The maintainer chose the recommended answer for each case, and `docs/mapping/spdx3-cdx16.md` holds the rules.
 
-- A missing author is `bomsmith-0.0.1`, and a missing time is `1970-01-01T00:00:00Z`. An extension property records each.
+- A missing author is `bomsmith`, and a missing time is `1970-01-01T00:00:00Z`. An extension property records each.
 - The lifecycle `runtime`, `securityPolicy`, and a reference type with no row follow protobom. A type that becomes `other` is a loss.
 - When several CycloneDX values map to one SPDX 3 value, the conversion writes the most general one.
 - The conversion fills in `security_actionStatement` and `annotationType`, and adds no `compositions` entry for an empty `dependsOn`. The first value is the first in code point order, except for a CPE.
@@ -1071,3 +1073,24 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. For the value of a key, the text must occur in a value that only the reconverted document has. For a member of an array, the old rule stays.
 - Reason. A value that both documents have was there before, so it is not the lost value in another form. For a member of an array, the stricter rule would count a relationship that the input states twice, once in each direction.
 - Other options. Use the stricter rule for members too. The rule is shorter. Keep the old rule. No count changes.
+
+### J69. The rule for a new feature without proofs
+
+- Problem. `CLAUDE.md` asked for a Lean proof with each feature. `main` has no Lean now, and B41 rules out work on both.
+- Adopted. Each feature has tests that fail when its behavior breaks. `docs/rust-implementation.md` keeps the property that each theorem of the model states, with its test. `givesInputBack` of the loss list also checks each conversion while it runs.
+- Reason. The properties stay the measure for the code, although no proof covers a new one.
+- Other options. Prove new rules in the archived model first. The proof covers all inputs. Verify the Rust code with a tool. The proof is about the code that runs.
+
+### J70. The recorded results
+
+- Problem. The model gave the expected result for each input. Without it, the tests need another source.
+- Adopted. `tests/expected-results.tsv` has one line for each input, with an exit code and a hash for each command. The inputs are the tracked samples and documents from seeded generators.
+- Reason. The file covers about 16,000 runs and takes less than 1 MB. A difference names the command and the input, and two builds of the program then show the change in full.
+- Other options. Store each output as a file. A reviewer sees the change in the diff. Keep a binary of the model for the tests. New inputs then get an expected result as well.
+
+### J71. The name of bomsmith in the output, and a class that is no IRI
+
+- Problem. The model wrote the name `bomsmith-0.0.1` as the author when the input names none. The report of the conversion to SPDX 2.3 also left out a class of a written element when that class was a blank node or a text. The loss list had it.
+- Adopted. The name is `bomsmith`, with no version. The report names every class that is not written.
+- Reason. `bomsmith restore` runs the reverse conversion again. With a version in the name, a new version of bomsmith would restore an older loss list to a document that is not the input. Section 11 of `docs/conversion-rules.md` already asks for a loss for every other class.
+- Other options. Write the version of the program. The output says which version wrote it. Keep `bomsmith-0.0.1`. No output changes.

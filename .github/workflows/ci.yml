@@ -1,51 +1,19 @@
 name: ci
 on: [push, pull_request]
 jobs:
-  formal:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: leanprover/lean-action@v1
-        with:
-          lake-package-directory: formal
-          build-args: "--wfail"
-          test: true
-      # The default (non-fresh) mode of leanchecker 4.36.0 crashes here
-      # (exit 139); --fresh replays every declaration, Lean core included.
-      - run: lake env leanchecker --fresh Bomsmith
-        working-directory: formal
-      # The tag-value statement under review, tested on random documents.
-      - run: lake exe oracle spdx2-tv-fuzz 20000 1
-        working-directory: formal
-  convert:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # check_approved_statements.py reads the approved text from an earlier commit.
-          fetch-depth: 0
-      - uses: leanprover/lean-action@v1
-        with:
-          lake-package-directory: formal
-          build-args: "--wfail"
-      - uses: dtolnay/rust-toolchain@stable
-      - run: python3 scripts/check_approved_statements.py
-      - run: scripts/check_to_spdx2.sh
-  generated:
+  check:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
-      - run: cargo run -p xtask -- gen-lean
-      - run: git diff --exit-code formal/Bomsmith/Generated
-      - run: python3 -I scripts/gen_json_lemmas.py
-      - run: git diff --exit-code formal/Bomsmith/Proofs/Spdx2Json.lean formal/Bomsmith/Proofs/CdxJson.lean
-  sparql-inventory:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install rdflib==7.6.0
+      - run: scripts/check.sh
+  pyshacl:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -53,15 +21,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install rdflib==7.6.0
-      - run: cargo run -q -p xtask -- sparql-features > sparql-features.json
-      - run: python3 -I scripts/sparql_inventory.py --compare sparql-features.json
-  text:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 scripts/check_english.py
-      - run: python3 scripts/check_sources.py
+      - run: pip install pyshacl==0.40.2
+      - run: cargo build --release -p bomsmith
+      - run: python3 scripts/compare_pyshacl.py --documents 10
   licenses:
     runs-on: ubuntu-24.04
     steps:

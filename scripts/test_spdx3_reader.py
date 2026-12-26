@@ -6,7 +6,7 @@ import random
 import subprocess
 import unittest
 
-from binary import ORACLE, ROOT
+from binary import BOMSMITH, ROOT
 
 CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
 WORK = ROOT / "target/spdx3-reader-tests"
@@ -17,7 +17,7 @@ CASES = json.loads((ROOT / "tests/spdx3-reader/cases.json").read_text(encoding="
 def convert(path):
     losses = path.with_suffix(".losses")
     losses.unlink(missing_ok=True)
-    p = subprocess.run([str(ORACLE), "convert", "spdx3", CONTEXT, str(path), str(path.with_suffix(".out")),
+    p = subprocess.run([str(BOMSMITH), "convert", "spdx3", CONTEXT, str(path), str(path.with_suffix(".out")),
                         str(path.with_suffix(".report")), "--loss-list", str(losses)], capture_output=True)
     if p.returncode:
         return p.returncode, []
@@ -25,7 +25,7 @@ def convert(path):
 
 
 def values(path):
-    out = subprocess.run([str(ORACLE), "read-jsonld", CONTEXT, str(path), "--nt"], capture_output=True, check=True).stdout
+    out = subprocess.run([str(BOMSMITH), "read-jsonld", CONTEXT, str(path), "--nt"], capture_output=True, check=True).stdout
     rows = [line.split("\t") for line in out.decode("utf-8").splitlines()]
     return {p.removeprefix(CORE): o for s, p, o in rows if s == "https://e.org/p" and not p.endswith("#type")}
 

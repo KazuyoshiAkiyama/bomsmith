@@ -6,7 +6,7 @@ import tempfile
 import time
 import unittest
 
-from binary import ORACLE, ROOT
+from binary import BOMSMITH, ROOT
 
 CONTEXT = ROOT / "spec-sources/spdx-context.jsonld"
 NS = "https://e.org/t#"
@@ -29,38 +29,38 @@ def expression(text):
     return document({"type": "simplelicensing_LicenseExpression", "spdxId": NS + "l", "simplelicensing_licenseExpression": text})
 
 
-def oracle(doc, *options):
+def bomsmith(doc, *options):
     with tempfile.TemporaryDirectory() as d:
         source, report = pathlib.Path(d, "in.json"), pathlib.Path(d, "report.json")
         source.write_text(doc if isinstance(doc, str) else json.dumps(doc), encoding="utf-8")
-        p = subprocess.run([ORACLE, "check", CONTEXT, source, report, *options], capture_output=True, text=True, timeout=60)
+        p = subprocess.run([BOMSMITH, "check", CONTEXT, source, report, *options], capture_output=True, text=True, timeout=60)
         packs = json.loads(report.read_text(encoding="utf-8"))["packs"] if report.exists() else None
         return p.returncode, packs
 
 
 def results(doc, *packs):
-    _, found = oracle(doc, *(x for p in packs for x in ("--pack", p)))
+    _, found = bomsmith(doc, *(x for p in packs for x in ("--pack", p)))
     return [(r["component"].rsplit(":", 1)[-1], r["focus"].removeprefix(NS), "/".join(p.rsplit("/", 1)[-1] for p in r["path"]),
              r.get("value", "").removeprefix(NS)) for p in found for r in p["results"]]
 
 
 class Command(unittest.TestCase):
     def test_a_valid_document_exits_with_0_after_two_packs(self):
-        code, packs = oracle(document())
+        code, packs = bomsmith(document())
         self.assertEqual((code, [p["id"] for p in packs]), (0, ["spdx-3.0.1", "core"]))
 
     def test_a_violation_exits_with_1(self):
-        self.assertEqual(oracle(document(name=5, software_packageUrl="x"))[0], 1)
+        self.assertEqual(bomsmith(document(name=5, software_packageUrl="x"))[0], 1)
 
     def test_a_warning_alone_exits_with_0(self):
         person = {"type": "Person", "spdxId": NS + "b", "name": "B",
                   "externalIdentifier": [{"type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": "no address"}]}
-        code, packs = oracle(document(person), "--pack", "core")
+        code, packs = bomsmith(document(person), "--pack", "core")
         self.assertEqual((code, packs[0]["violations"], packs[0]["warnings"]), (0, 0, 1))
 
     def test_a_wrong_argument_or_input_exits_with_2_and_writes_nothing(self):
-        self.assertEqual(oracle(document(), "--pack", "other"), (2, None))
-        self.assertEqual(oracle("{"), (2, None))
+        self.assertEqual(bomsmith(document(), "--pack", "other"), (2, None))
+        self.assertEqual(bomsmith("{"), (2, None))
 
 
 class Model(unittest.TestCase):
@@ -102,7 +102,7 @@ class Model(unittest.TestCase):
                 self.assertTrue([r for r in found if r[1:3] == ("z", "22-rdf-syntax-ns#type")], found)
 
     def test_a_day_that_no_calendar_has(self):
-        for day, count in (("2026-02-29", 1), ("2028-02-29", 0), ("2100-02-29", 1), ("2026-04-31", 1), ("2026-12-31", 0)):
+        for day, count in (("2026-02-29", 1), ("2028-02-29", 0), ("2100-02-29", 1), ("2026-04-31", 1), ("2026-11-31", 1), ("2026-12-31", 0)):
             with self.subTest(day):
                 self.assertEqual(len(results(document(builtTime=day + "T00:00:00Z"), "spdx-3.0.1")), count)
 
@@ -132,7 +132,7 @@ class Model(unittest.TestCase):
 
     def test_too_many_pairs_of_a_relationship_are_an_input_error(self):
         ends = [f"{NS}n{i}" for i in range(3000)]
-        self.assertEqual(oracle(document(relationship(*ends, **{"from": ends}))), (2, None))
+        self.assertEqual(bomsmith(document(relationship(*ends, **{"from": ends}))), (2, None))
 
     def test_the_form_of_a_time(self):
         self.assertEqual(results(document(builtTime="2026-01-01T00:00:00+09:00"), "spdx-3.0.1"),
@@ -153,7 +153,7 @@ class HostFunctions(unittest.TestCase):
                 self.assertEqual(self.accepted(expression(text)), valid)
 
     def test_a_component_gives_its_message(self):
-        _, found = oracle(document(software_packageUrl="x"), "--pack", "core")
+        _, found = bomsmith(document(software_packageUrl="x"), "--pack", "core")
         self.assertEqual([r["message"] for r in found[0]["results"]], ["'x' is not a valid Package URL"])
 
     def test_package_urls(self):
@@ -192,14 +192,14 @@ class Packs(unittest.TestCase):
     def test_bsi_requires_a_hash_from_its_list(self):
         def with_hash(algorithm):
             message = "hash"
-            _, packs = oracle(document(verifiedUsing=[{"type": "Hash", "algorithm": algorithm, "hashValue": "0" * 128}]), "--pack", "bsi-tr-03183-2")
+            _, packs = bomsmith(document(verifiedUsing=[{"type": "Hash", "algorithm": algorithm, "hashValue": "0" * 128}]), "--pack", "bsi-tr-03183-2")
             return [r for r in packs[0]["results"] if message in r["message"].lower() and r["focus"] == NS + "p"]
         self.assertTrue(with_hash("md5"))
         self.assertFalse(with_hash("sha512"))
 
     def test_bsi_finds_the_file_name_through_a_relationship(self):
         def without_file_name(*nodes):
-            _, packs = oracle(document(*nodes), "--pack", "bsi-tr-03183-2")
+            _, packs = bomsmith(document(*nodes), "--pack", "bsi-tr-03183-2")
             return [r.get("value") for r in packs[0]["results"] if "file name" in r["message"].lower() or "filename" in r["message"].lower()]
         self.assertEqual(without_file_name(), [NS + "p"])
         file = {"type": "software_File", "spdxId": NS + "f", "name": "p.so"}

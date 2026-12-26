@@ -73,7 +73,7 @@ def random_checked(seed):
             fields[CORE + "creationInfo"] = {"@id": "_:c"}
         if CORE + "Relationship" in (name, *SUPER_CLASSES.get(name, ())) and rng.random() < 0.8:
             suffix = name.rsplit("/", 1)[-1]
-            kinds = [t[1] for t in SHAPES[CORE + "Relationship"].get(CORE + "relationshipType", ()) if t[0] == "In"]
+            kinds = [t[1] for t in sorted(SHAPES[CORE + "Relationship"].get(CORE + "relationshipType", ())) if t[0] == "In"]
             likely = [k for k in kinds if k.rsplit("/", 1)[-1] in {"VexAffected": ["affects"], "VexFixed": ["fixedIn"], "VexNotAffected": ["doesNotAffect"],
                       "VexUnderInvestigation": ["underInvestigationFor"]}.get(suffix.removesuffix("VulnAssessmentRelationship"), ["hasAssessmentFor", "hasDeclaredLicense", "hasConcludedLicense", "contains", "dependsOn"])]
             fields[CORE + "relationshipType"] = {"@id": rng.choice(likely or kinds or ["urn:x"])}

@@ -130,7 +130,6 @@ impl Number {
         format!("{}{whole}{point}{fraction}", self.sign())
     }
 
-    /// As `JsonNumber.toString` of Lean 4.36 writes it: more than 9 zeros after the point become an exponent.
     fn written(&self) -> String {
         let zeros = self.scale.saturating_sub(self.digits.len().max(1) + 9);
         if zeros == 0 {
@@ -245,12 +244,11 @@ impl Json {
                 out.push(']');
             }
             Json::Object(object) if !object.is_empty() => {
-                let of_first = first.iter().filter_map(|name| object.get_key_value(*name));
-                let others = object
-                    .iter()
-                    .filter(|(key, _)| !first.contains(&key.as_str()));
+                let place = |key: &str| first.iter().position(|name| *name == key);
+                let mut entries: Vec<_> = object.iter().collect();
+                entries.sort_by_key(|(key, _)| place(key).unwrap_or(first.len()));
                 out.push('{');
-                for (i, (key, value)) in of_first.chain(others).enumerate() {
+                for (i, (key, value)) in entries.into_iter().enumerate() {
                     out.push_str(if i == 0 { "" } else { "," });
                     line(out, level + 1);
                     push_quoted(key, out);
@@ -781,6 +779,13 @@ mod tests {
         ] {
             assert_eq!(Json::Number(number(text)).to_string(), written);
         }
+    }
+
+    #[test]
+    fn an_object_is_written_with_the_given_keys_first_and_each_key_once() {
+        let object = Json::object(["a", "b", "c"].map(|key| (key, Json::Null)));
+        let text = object.pretty(&["c", "x", "b", "c"]);
+        assert_eq!(text, "{\n  \"c\": null,\n  \"b\": null,\n  \"a\": null\n}");
     }
 
     #[test]

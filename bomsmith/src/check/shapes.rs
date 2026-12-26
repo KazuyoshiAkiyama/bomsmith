@@ -281,7 +281,7 @@ impl<'i, 'g> Checker<'i, 'g> {
             ValueTest::AtMost(bound) => is_at_most(value, &bound.term()),
             ValueTest::Ask(ask) => {
                 let bindings = of_ask(ask, focus, value);
-                !self.queries.solutions(&ask.query, &bindings).is_empty()
+                self.queries.has_solution(&ask.query, &bindings)
             }
         }
     }

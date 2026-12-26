@@ -6,8 +6,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-[ -n "${ORACLE:-}" ] || (cd formal && lake build oracle >/dev/null)
-oracle=${ORACLE:-$PWD/formal/.lake/build/bin/oracle}
+[ -n "${BOMSMITH:-}" ] || cargo build -q --release ${CARGO_FLAGS:+"$CARGO_FLAGS"} -p bomsmith
+bomsmith=${BOMSMITH:-$PWD/target/release/bomsmith}
 context=spec-sources/spdx-context.jsonld
 out=examples
 
@@ -23,9 +23,9 @@ mkdir -p "$out"
 while IFS='	' read -r name input; do
 	mkdir -p "$out/$name"
 	cp "$input" "$out/$name/input.spdx.json"
-	"$oracle" convert json "$context" "$input" \
+	"$bomsmith" convert json "$context" "$input" \
 		"$out/$name/output.spdx3.json" "$out/$name/report.json" --verify >/dev/null
-	"$oracle" convert spdx3 "$context" "$out/$name/output.spdx3.json" \
+	"$bomsmith" convert spdx3 "$context" "$out/$name/output.spdx3.json" \
 		"$out/$name/roundtrip.spdx.json" "$out/$name/roundtrip.report.json" --verify >/dev/null
 done <"$out/.index"
 

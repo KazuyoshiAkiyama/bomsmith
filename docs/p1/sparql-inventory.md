@@ -1,5 +1,7 @@
 # Inventory of SPARQL use (preparation for P1 stage 2, I1 and I3)
 
+The Lean files, the commands of `oracle`, and the scripts for them that this document names are on the branch `lean-model`. `main` has the Rust implementation ([rust-implementation.md](../rust-implementation.md)).
+
 - Date: 2026-12-03.
 - Scope: the Turtle under `spec-sources/packs/` (the packs copied from 0.1) and `spec-sources/spdx-model.ttl` (SPDX 3.0.1).
 - How it was built. `python3 -I scripts/sparql_inventory.py --markdown` (rdflib 7.6.0). The same features were counted with spargebra 0.4.8 (`cargo run -p xtask -- sparql-features`) and compared with `--compare`. All 33 queries agree (0 disagreements). As a check of the comparison, changing one count on one side is reported as a disagreement.

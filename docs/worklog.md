@@ -10,14 +10,13 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 ## Environment notes
 
-- Install Lean with elan (`~/.elan/bin`). The version is `formal/lean-toolchain` (v4.36.0). Batteries is v4.36.0, pinned in `lake-manifest.json`.
 - This environment has no reliable network. Run cargo with `--offline` (`CARGO_FLAGS=--offline scripts/check_convert.sh`, and the same for `scripts/check_to_spdx2.sh` and `scripts/check.sh`). `pip install` fails, so the `rdflib` step of `scripts/check.sh` is skipped here.
-- `leanchecker` crashes in the default mode in this environment (exit code 139). `--fresh` passes, in about 4 minutes, because it rechecks Lean's own declarations.
 
 ## Progress
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-26 | The Rust implementation (B41, `docs/rust-implementation.md`). `bomsmith/` reads and writes SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, converts in four directions, writes and restores loss lists, and runs the rule packs. Each unit from R0 to R6 was compared with the model on samples and generated documents, and reviews of the units found defects that the comparison did not show. With R7, `main` has no Lean, CI runs `scripts/check.sh`, and `tests/expected-results.tsv` holds the results. J54 to J71 of B43 record the judgments, and the judgments pages show those that change a conversion. |
 | 2026-12-26 | The specification of the loss list now has the rules that a second program needs. Version 5 defines the canonical text, the labels of blank nodes, and the JSON form of the comparison (J48 to J53 of B43). `scripts/test_loss_list_spec.py` restores documents by the rules of the text, with the same digests as `oracle`. Writing it and its review showed defects, which are fixed. Two blank nodes that differed only in the type of a value became one, and the content of a blank node under `type` was lost, while the file promised the input back. In a changed output, an entry could replace a change of the person below its place, and a change of one member of an array made the other members disappear. J51 to J53 record three more judgments. |
 | 2026-12-26 | P1 part 3, the verified JSON-LD reader. The reader is now total, and `readValue_correct` proves that its triples are exactly those that the node objects of the document state. The functions that turn one key or value into a term are definitions, and only tests cover them. `docs/p1/jsonld-contract.md` is the contract. The output is the same as before on the 552 JSON files under `tests` and `examples`, of which 146 convert, and the triples are the same on 60,280 generated documents. Three error messages have a new text. J43 of B43 records the measurements of `decode`, which call for no change. Of P1, only E8 was open. The maintainer then left it out (B41). |
 | 2026-12-26 | P1 part 2, the semantics of SHACL. J44 to J46 of B43 record the decisions after its review. `oracle check` applies the SPDX 3 model and the five rule packs to a document. `docs/p1/shacl-contract.md` is the contract, and `report_iff` proves that the check gives exactly the defined results. J36 to J42 of B43 record the judgments. The check agreed with pyshacl 0.40.2 on 3,131 runs of one pack on one damaged document, with 11,895 violations. Each remaining difference had a cause in the comparison or in pyshacl. A document with 4,000 packages takes at most 0.53 s for each pack. Next: the proof of the JSON-LD reader. |
@@ -124,6 +123,8 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 ## What to do next
 
+The files under `formal/`, the scripts that read them, and `oracle` in items 1 and 2 are on the branch `lean-model`.
+
 1. User review of E3. The items are the definitions `structural`, `rule`, and `NoInformation` (`formal/Bomsmith/Spdx2To3/Convert.lean`), rows G1 to G21 of `docs/ambiguities.md`, and the 7 new loss patterns. After approval, move the three definitions from `PENDING_REVIEW` to `DEFINITIONS` in `scripts/check_approved_statements.py` with the approving commit as their baseline. The review also decides these points.
    - The deletion of `rule_losses_known` and `relationship_losses_known` from `formal/Test.lean`.
    - The seeded defect of C7 that changed after the contract was committed (`2e11899`).
@@ -140,5 +141,4 @@ A new session reads this file first and resumes from "What to do next". The desi
    - The comparison of R7 and R8 calls `structural`, `rule`, and `noInformation` (the function behind `NoInformation`) of E3, and those definitions are not approved. A change of them in the review of E3 changes the comparison and the generator of R8. The conversion `toSpdx2` does not call them.
    - Open points in the code from the comment reviews: the fuel of `blankColors.go` and of `freshId` rests on an argument that is tested and not proved, and `namespaceGenerated` copies a private condition of `Spdx2.context`.
    - Whether `artifactOfs` enters the model (carried over from E3).
-3. The Rust implementation, with `spdx3-rs` (B41). The model is complete, and the branch `lean-model` keeps it. Do not change the Lean files on `main`. E8, the comparison with 0.1, is left out.
-4. Preparation for stage 2. Define the semantics of the fragment (I2), and how blank-node replacement is treated (I3).
+3. The Rust implementation. First reduce the memory of `Json` and `Graph` (`docs/rust-implementation.md`, "Speed and memory"). Then the slow inputs of the same section, and the split into crates before the first publication (J55).

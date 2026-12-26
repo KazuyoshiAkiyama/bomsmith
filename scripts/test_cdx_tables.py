@@ -3,13 +3,13 @@ import re
 import subprocess
 import unittest
 
-from binary import ORACLE, ROOT
+from binary import BOMSMITH, ROOT
 
 MAPPING = (ROOT / "docs" / "mapping" / "spdx3-cdx16.md").read_text()
 
 
-def oracle_tables():
-    out = subprocess.run([ORACLE, "cdx-tables"], capture_output=True, text=True, check=True, timeout=20).stdout
+def printed_tables():
+    out = subprocess.run([BOMSMITH, "cdx-tables"], capture_output=True, text=True, check=True, timeout=20).stdout
     tables = {}
     for line in out.splitlines():
         table, cdx, spdx = line.split("\t")
@@ -41,7 +41,7 @@ def without_duplicates(rows):
 
 class CdxTables(unittest.TestCase):
     def setUp(self):
-        self.tables = oracle_tables()
+        self.tables = printed_tables()
 
     def test_components(self):
         same = between("`software_primaryPurpose` keeps ", " as they are.")

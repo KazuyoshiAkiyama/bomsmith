@@ -1,18 +1,18 @@
 # Contract for the check of rule packs
 
-`oracle check` applies SHACL rule packs to an SPDX 3 document. This document says which rules the Lean model covers, what a result is, and which theorems hold. The judgments behind it are J36 to J42 and J44 to J46 of B43 in `docs/open-questions.md`.
+`bomsmith check` applies SHACL rule packs to an SPDX 3 document. This document says which rules the program covers, what a result is, and which theorems hold for the Lean model. The paths under `formal/` are on the branch `lean-model`. The judgments behind it are J36 to J42 and J44 to J46 of B43 in `docs/open-questions.md`.
 
 ## The command
 
 ```sh
-oracle check CONTEXT IN.spdx3.json REPORT.json [--pack ID]...
+bomsmith check CONTEXT IN.spdx3.json REPORT.json [--pack ID]...
 ```
 
 With no `--pack`, the command runs `spdx-3.0.1` and `core`. The other packs are `ntia`, `cisa`, `cisa-vex`, and `bsi-tr-03183-2`. The report has the results of each pack. The exit code is 0 with no violation, 1 with a violation, and 2 when the command cannot read the input or its arguments.
 
 ## The rules
 
-`cargo run -p xtask -- gen-lean` reads `spec-sources/spdx-model.ttl` and `spec-sources/packs`, and writes the shapes as Lean data under `formal/Bomsmith/Generated`. The generator stops with an error at a part of SHACL or SPARQL that the model does not have. It also stops at a shape that has a target of another kind, and at a shape that no target and no other shape names. A class of the SPDX model with constraints is a rule even when it is no `sh:NodeShape` (J44). The types in `formal/Bomsmith/Shacl/Syntax.lean` and `formal/Bomsmith/Sparql/Syntax.lean` are the list of what the model has.
+`cargo run -p xtask -- gen-rust` reads `spec-sources/spdx-model.ttl` and `spec-sources/packs`, and writes the shapes as Rust data to `bomsmith/src/check/generated.rs`. The generator stops with an error at a part of SHACL or SPARQL that the program does not have. It also stops at a shape that has a target of another kind, and at a shape that no target and no other shape names. A class of the SPDX model with constraints is a rule even when it is no `sh:NodeShape` (J44). The types in `formal/Bomsmith/Shacl/Syntax.lean` and `formal/Bomsmith/Sparql/Syntax.lean` are the list of what the model has.
 
 A regular expression becomes a value of `Regex`, and each one must match the whole text.
 
@@ -55,4 +55,4 @@ The command refuses a document whose relationships have more than 8,388,608 pair
 
 ## A known limit
 
-The time for one rule can grow with the square of the values that one element has. The rule for `profileConformance` lite compares each two licenses of a package. A package with 4,000 concluded licenses takes 17 s with `oracle` and 0.1 s with `bomsmith`, which stops at the first pair. Such a document is invalid.
+The time for one rule can grow with the square of the values that one element has. The rule for `profileConformance` lite compares each two licenses of a package. A package with 4,000 concluded licenses takes 0.1 s, because `bomsmith` stops at the first pair. Such a document is invalid.

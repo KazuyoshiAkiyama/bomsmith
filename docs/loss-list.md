@@ -1,6 +1,6 @@
 # Loss list and restoration
 
-A loss list is a JSON file that `oracle convert` writes next to its output. It holds each value of the input that the output cannot give back, with the place of the value. `oracle restore` reads the output and the loss list, and gives the input back.
+A loss list is a JSON file that `bomsmith convert` writes next to its output. It holds each value of the input that the output cannot give back, with the place of the value. `bomsmith restore` reads the output and the loss list, and gives the input back.
 
 SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6 have different data models, so some values have no place in the other format. The conversion does not force a value into a place with another meaning. It declares the value as a loss, and the loss list keeps it.
 
@@ -9,17 +9,17 @@ This document specifies version 5 of the file for each program that writes or re
 ## Commands
 
 ```sh
-oracle convert (json|tv|spdx3|cdx|spdx3-to-cdx) CONTEXT INPUT OUTPUT REPORT.json --loss-list LOSSES.json [--fail-on-loss]
-oracle restore CONTEXT OUTPUT LOSSES.json RESTORED.json REPORT.json
+bomsmith convert (json|tv|spdx3|cdx|spdx3-to-cdx) CONTEXT INPUT OUTPUT REPORT.json --loss-list LOSSES.json [--fail-on-loss]
+bomsmith restore CONTEXT OUTPUT LOSSES.json RESTORED.json REPORT.json
 ```
 
 `CONTEXT` is the SPDX 3.0.1 JSON-LD context file, such as `spec-sources/spdx-context.jsonld`.
 
-- Without `--loss-list`, `oracle convert` writes no such file. When a rule declares a loss, one line on standard error says so. The conversion does not make the comparison of this document, because that takes longer than the conversion itself.
+- Without `--loss-list`, `bomsmith convert` writes no such file. When a rule declares a loss, one line on standard error says so. The conversion does not make the comparison of this document, because that takes longer than the conversion itself.
 - With `--fail-on-loss` and without `--loss-list`, the line gives the number of losses, such as `bomsmith: spdx2-to-spdx3: 3 losses (no-assertion 1, spelling 2)`.
-- With `--fail-on-loss`, `oracle convert` exits with 3 when `summary.total` is not 0 and no other condition of a non-zero exit code holds. Without it, a loss does not change the exit code.
-- `oracle restore` finds the direction in the loss list.
-- `oracle restore` exits with 2 and writes nothing when a file does not read, when a file is over a limit, or when the version of the loss list is not 5. Otherwise it exits with 0.
+- With `--fail-on-loss`, `bomsmith convert` exits with 3 when `summary.total` is not 0 and no other condition of a non-zero exit code holds. Without it, a loss does not change the exit code.
+- `bomsmith restore` finds the direction in the loss list.
+- `bomsmith restore` exits with 2 and writes nothing when a file does not read, when a file is over a limit, or when the version of the loss list is not 5. Otherwise it exits with 0.
 - Both commands exit with 2 when they cannot write a file. Files that they wrote before stay.
 
 ## The guarantee
@@ -38,7 +38,7 @@ oracle restore CONTEXT OUTPUT LOSSES.json RESTORED.json REPORT.json
 
 For tag-value input, the restored document is the SPDX 2.3 JSON of the same document.
 
-A proof covers the entries. The theorem `apply_entries` in `formal/Bomsmith/LossList/Entry.lean` says that the entries, applied to the reconverted document, give exactly the facts of the input. The section Facts defines a fact.
+A proof about the Lean model covers the entries. The theorem `apply_entries` in `formal/Bomsmith/LossList/Entry.lean` on the branch `lean-model` says that the entries, applied to the reconverted document, give exactly the facts of the input. The section Facts defines a fact.
 
 A comparison in each conversion covers the rest. The proof does not cover the step from the facts to the JSON text and back. Before the conversion writes the loss list, it therefore reads its own loss list, restores the document from it, and compares the result with the input. `givesInputBack` is the result of this comparison. For an SPDX 3 input, the conversion also reads the written form of the input again and compares the two graphs without the datatypes.
 
@@ -49,9 +49,9 @@ A comparison in each conversion covers the rest. The proof does not cover the st
 - The reader refuses the written form of an SPDX 3 input. An example is an element whose properties are over a limit when one object holds all of them (J67).
 - An SPDX 3 input has a text at a place where the written form has a link. An example is a text under the full IRI of `suppliedBy` (J67).
 
-`input.contentSha256` lets `oracle restore` make the comparison again. The command computes the digest of the restored document, so its own `givesInputBack` holds also when someone changed the loss list.
+`input.contentSha256` lets `bomsmith restore` make the comparison again. The command computes the digest of the restored document, so its own `givesInputBack` holds also when someone changed the loss list.
 
-When someone changed the output, `oracle restore` guarantees nothing. The section Restoration says what it does then.
+When someone changed the output, `bomsmith restore` guarantees nothing. The section Restoration says what it does then.
 
 ## Directions
 
@@ -64,7 +64,7 @@ When someone changed the output, `oracle restore` guarantees nothing. The sectio
 
 The reverse conversion is the conversion in the other direction. The reconverted document is its result. The conversion and the restoration both compute it from the text of the output, so they see the same document.
 
-A conversion through a third format has one loss list for each step. The `output.sha256` of a step is the `input.sha256` of the next one. To restore the first input, run `oracle restore` for the last step first, and use its result as the output of the step before. A step after the first restoration does not get the bytes that its loss list names, so `oracle restore` prints a warning and treats the document as a changed one.
+A conversion through a third format has one loss list for each step. The `output.sha256` of a step is the `input.sha256` of the next one. To restore the first input, run `bomsmith restore` for the last step first, and use its result as the output of the step before. A step after the first restoration gets a document with the content that its loss list names, but the bytes can differ. When they do, `bomsmith restore` prints a warning and treats the document as a changed one.
 
 ## The file
 
@@ -74,7 +74,7 @@ The example is the loss list of an SPDX 2.3 document whose package has the suppl
 {
   "version": 5,
   "tool": "bomsmith",
-  "toolVersion": "0.0.1",
+  "toolVersion": "0.1.0",
   "from": {
     "version": "2.3",
     "format": "SPDX",
@@ -130,12 +130,12 @@ The example is the loss list of an SPDX 2.3 document whose package has the suppl
 }
 ```
 
-The file is JSON in UTF-8, with an indent of two spaces and a final line break. It holds no time, so the same input gives the same bytes. `schema/loss-list.schema.json` is its JSON Schema, and `oracle loss-list-schema` prints it.
+The file is JSON in UTF-8, with an indent of two spaces and a final line break. It holds no time, so the same input gives the same bytes. `schema/loss-list.schema.json` is its JSON Schema, and `bomsmith loss-list-schema` prints it.
 
 | Member | Content |
 | --- | --- |
 | `version` | `5`. A change of the meaning of a kind or of a member raises it. A new kind does not. |
-| `tool`, `toolVersion` | `bomsmith` and the `version` of `formal/lakefile.toml`. |
+| `tool`, `toolVersion` | `bomsmith` and the `version` of `bomsmith/Cargo.toml`. |
 | `from`, `to` | The `format`, its `version`, and the `serialization`: `JSON`, `JSON-LD`, or `tag-value`. |
 | `input`, `output` | `sha256` is the SHA-256 (FIPS 180-4) of the bytes of the file. `documentId` is the `documentNamespace` of an SPDX 2.3 document, the IRI of the `SpdxDocument` of an SPDX 3 document, or the `serialNumber` of a CycloneDX document. It is empty when the document has none. |
 | `input.contentSha256` | The digest of the content of the input. See the section Canonical text. It is absent when `givesInputBack` cannot be `true`. |
@@ -299,7 +299,7 @@ An element of the input that no element of the reconverted document matches is l
 
 The restoration takes these steps:
 
-1. Convert the output back. This step reads what the conversion reads, and it also accepts a CycloneDX output that `oracle convert` refuses because a required key is missing. Give the nodes the identifiers of `renamed`.
+1. Convert the output back. This step reads what the conversion reads, and it also accepts a CycloneDX output that `bomsmith convert` refuses because a required key is missing. Give the nodes the identifiers of `renamed`.
 2. Take the document apart into its facts. An object with an identifier of `convertedOnly` is not an element.
 3. Remove the fact of each `converted` or `convertedElement`.
 4. Add the fact of each `original` or `originalElement`.
@@ -352,17 +352,17 @@ The entries come from the comparison, and the rules only explain them. A rule th
 
 ## Another program
 
-A program that restores a document needs the reverse conversion of `docs/conversion-rules.md` and the sections Canonical text, Facts, Entries, SPDX 3 documents, and Restoration of this document. `scripts/test_loss_list_spec.py` is such a program in Python, apart from the reverse conversion, for which it calls `oracle`. It uses no other code of bomsmith, and it compares its results with those of `oracle restore`.
+A program that restores a document needs the reverse conversion of `docs/conversion-rules.md` and the sections Canonical text, Facts, Entries, SPDX 3 documents, and Restoration of this document. `scripts/test_loss_list_spec.py` is such a program in Python, apart from the reverse conversion, for which it calls `bomsmith`. It uses no other code of bomsmith, and it compares its results with those of `bomsmith restore`.
 
 ## Limits
 
 A loss list holds values of the input with more structure around them. Its limits are therefore the ones of section 13 of the conversion rules with 192 levels, strings of 8 MiB, and 8,192 different property names.
 
-`oracle restore` refuses a loss list that puts one element in two places.
+`bomsmith restore` refuses a loss list that puts one element in two places.
 
 ## Versions
 
-Version 5 replaces version 4, and `oracle restore` reads version 5 only. The changes are these:
+Version 5 replaces version 4, and `bomsmith restore` reads version 5 only. The changes are these:
 
 - The label of a blank node is a part of a SHA-256 digest, and the type of a value counts. In version 4, two blank nodes that differed only in `"1"` and `1` became one node.
 - `input.contentSha256` is over the canonical text of this document. Version 4 did not define the text.
@@ -374,4 +374,4 @@ Version 4 replaced version 3 with these changes:
 - `givesInputBack`, `input.contentSha256`, `renamed`, `convertedOnly`, and `unread` are new.
 - `restorable` and `count` are gone, and so is the action `merged`.
 - The file also covers the two directions of CycloneDX.
-- `--loss-list` also works for `oracle convert cdx` and `oracle convert spdx3-to-cdx`.
+- `--loss-list` also works for `bomsmith convert cdx` and `bomsmith convert spdx3-to-cdx`.

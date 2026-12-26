@@ -1,5 +1,7 @@
 # P1 E5: verification contract for the conversion between CycloneDX and SPDX 3.0.1
 
+The Lean files, the commands of `oracle`, and the scripts for them that this document names are on the branch `lean-model`. `main` has the Rust implementation ([rust-implementation.md](../rust-implementation.md)).
+
 - Scope: work item E5 of `docs/p1/stage1.md`. The first direction reads CycloneDX JSON with the reader of E2, and writes SPDX 3.0.1 JSON-LD and a report.
 - Mapping source: `docs/mapping/spdx3-cdx16.md`, which the maintainer approved on 2026-12-26.
 - Theorem statements: section 3. The maintainer approved the statements of stages 1 and 2 on 2026-12-26, and `vulnerabilities_cover` and `vulnerabilities_kept` of stage 3 on the same day. J8 of B43 in `docs/open-questions.md` adopts `affects_written` and `affects_silent`.
@@ -125,7 +127,7 @@ On 2026-12-26, two checks also ran outside the repository. The 66 official sampl
 - A BOM-Link to the converted BOM itself is an external element like any other BOM-Link, as the mapping says. Nothing connects it to the element of this output.
 - The `comment` of a service is `This package is a CycloneDX service.` The JSON of a top-level service holds the services below it, so a nested service has the mark `bomsmith:cdx:nestedService` in place of its JSON. The value of the mark is `true`. No relationship says that one service holds another.
 - SPDX 3 allows one `subject` for each `Annotation`, so an annotation becomes one `Annotation` for each subject. Each one holds the text, so the size of the output grows with the number of subjects times the size of the text. When two annotations have the same annotator, time, and text, the extension keeps the whole `annotations`. It does the same for an annotation with a `bom-ref` or a `signature`, with no subject, or with a time that is not whole seconds in UTC.
-- An annotator that is a component or a service becomes a `SoftwareAgent` with its name. An annotator with no name, or with more than one of the four kinds, becomes the `SoftwareAgent` `bomsmith-0.0.1`. The extension of the `Annotation` keeps the annotator in both cases.
+- An annotator that is a component or a service becomes a `SoftwareAgent` with its name. An annotator with no name, or with more than one of the four kinds, becomes the `SoftwareAgent` `bomsmith`. The extension of the `Annotation` keeps the annotator in both cases.
 - The keys `service` and `nestedService` of a component, and each key that starts with `dependency.`, are refused, because the output gives these names to other values.
 - The IRI of a vulnerability without a usable `bom-ref` holds a hash of its JSON, so two equal entries become one element.
 - An `id` is a CVE when it is `CVE-`, four digits, a hyphen, and at least four digits. An empty `id` gives no external identifier.

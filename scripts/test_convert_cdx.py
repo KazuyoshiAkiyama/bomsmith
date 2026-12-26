@@ -12,7 +12,7 @@ import tempfile
 import unittest
 import urllib.parse
 
-from binary import ORACLE, ROOT
+from binary import BOMSMITH, ROOT
 
 CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
 SERIAL = "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79"
@@ -40,7 +40,7 @@ def run(text, name="bom.json"):
     with tempfile.TemporaryDirectory() as d:
         source, out, report = (pathlib.Path(d) / n for n in (name, "out.json", "report.json"))
         source.write_text(text, encoding="utf-8")
-        p = subprocess.run([str(ORACLE), "convert", "cdx", CONTEXT, str(source), str(out), str(report), "--verify"],
+        p = subprocess.run([str(BOMSMITH), "convert", "cdx", CONTEXT, str(source), str(out), str(report), "--verify"],
                            capture_output=True, text=True, timeout=60)
         if p.returncode != 0:
             assert not out.exists() and not report.exists()
@@ -425,7 +425,7 @@ class ConvertCdx(unittest.TestCase):
     def test_a_missing_author_and_time_are_filled_in_and_recorded(self):
         o = self.convert(bom())
         agents = [(o.nodes[i]["type"], o.nodes[i]["name"]) for i in o.info["createdBy"]]
-        self.assertEqual((o.info["created"], agents), ("1970-01-01T00:00:00Z", [("SoftwareAgent", "bomsmith-0.0.1")]))
+        self.assertEqual((o.info["created"], agents), ("1970-01-01T00:00:00Z", [("SoftwareAgent", "bomsmith")]))
         self.assertLessEqual({"metadata.timestamp": None, "metadata.authors": None}.items(), o.kept(o.document).items())
 
     def test_a_tool_is_the_author_only_when_nobody_is_named(self):
@@ -748,7 +748,7 @@ class ConvertCdx(unittest.TestCase):
                 ({"individual": {"name": "P", "email": "p@e.org"}}, "Person", "P", False),
                 ({"individual": {"name": "P", "phone": "1"}}, "Person", "P", True),
                 ({"component": {"type": "application", "name": "c", "version": "1"}}, "SoftwareAgent", "c", True),
-                ({"service": {"name": "s"}}, "SoftwareAgent", "s", True), ({}, "SoftwareAgent", "bomsmith-0.0.1", True)):
+                ({"service": {"name": "s"}}, "SoftwareAgent", "s", True), ({}, "SoftwareAgent", "bomsmith", True)):
             with self.subTest(annotator):
                 o = self.convert(bom(components=parts, annotations=[
                     {"subjects": ["a", "b"], "annotator": annotator, "timestamp": "2024-01-01T00:00:00Z", "text": "x"}]))

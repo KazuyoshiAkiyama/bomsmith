@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of `oracle convert spdx3`, the conversion from SPDX 3.0.1 to SPDX 2.3 (`docs/p1/e4-contract.md`).
+"""Tests of `bomsmith convert spdx3`, the conversion from SPDX 3.0.1 to SPDX 2.3 (`docs/p1/e4-contract.md`).
 
 Each test writes a small SPDX 3 JSON-LD input under `target/convert-to-spdx2-tests/`,
 runs the command as a user does, and asserts the written document, the report,
@@ -13,7 +13,8 @@ import shutil
 import subprocess
 import unittest
 
-from binary import ORACLE, ROOT
+from binary import BOMSMITH, ROOT
+from identifiers import hash16
 
 CONTEXT = ROOT / "spec-sources" / "spdx-context.jsonld"
 WORK = ROOT / "target" / "convert-to-spdx2-tests"
@@ -70,7 +71,7 @@ def convert(name, value, tv=True):
     src = d / "in.spdx3.json"
     src.write_text(json.dumps(value, indent=1))
     out, report, tvp = d / "out.spdx.json", d / "report.json", d / "out.tv"
-    cmd = [str(ORACLE), "convert", "spdx3", str(CONTEXT), str(src), str(out), str(report)]
+    cmd = [str(BOMSMITH), "convert", "spdx3", str(CONTEXT), str(src), str(out), str(report)]
     if tv:
         cmd += ["--tv", str(tvp)]
     return Output(subprocess.run(cmd, capture_output=True, text=True), out, report, tvp)
@@ -81,14 +82,6 @@ def relabel(value, names):
     for old, new in names.items():
         text = text.replace(f'"{old}"', f'"{new}"')
     return json.loads(text)
-
-
-def hash16(*fields):
-    """The identifier hash of `formal/Bomsmith/Convert/Hash.lean`: FNV-1a, 64 bits."""
-    h = 0xcbf29ce484222325
-    for byte in b"\x1f".join(f.encode() for f in fields):
-        h = ((h ^ byte) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
-    return f"{h:016x}"
 
 
 def reorder(value):
@@ -124,7 +117,7 @@ class NodeIris(Case):
     def test_iris_that_the_conversion_to_spdx_3_generates_come_back(self):
         first = convert("node-iris-given", self.minimal())
         again = WORK / "node-iris-given" / "again.spdx3.json"
-        subprocess.run([str(ORACLE), "convert", "json", str(CONTEXT), str(first.out_path), str(again),
+        subprocess.run([str(BOMSMITH), "convert", "json", str(CONTEXT), str(first.out_path), str(again),
                         str(again) + ".report"], check=True, capture_output=True)
         self.assertEqual(convert("node-iris-generated", json.loads(again.read_text())).losses(), [])
 
@@ -615,7 +608,7 @@ class LostParts(Case):
             WORK.mkdir(parents=True, exist_ok=True)
             paths = [WORK / f"deep.{x}" for x in ("in", "out", "report", "losses")]
             paths[0].write_text(json.dumps(self.input(package={"zz": nested(depth)})))
-            subprocess.run([str(ORACLE), "convert", "spdx3", str(CONTEXT), *map(str, paths[:3]), "--loss-list", str(paths[3])],
+            subprocess.run([str(BOMSMITH), "convert", "spdx3", str(CONTEXT), *map(str, paths[:3]), "--loss-list", str(paths[3])],
                            capture_output=True, check=True, timeout=20)
             return paths[3].read_text()
         lost = [e for e in json.loads(loss_list_text(61))["losses"] if e["location"]["field"].startswith("/zz")]
@@ -677,6 +670,7 @@ class EqualForms(Case):
                                             "endIntegerRange": 9}))
         self.assertTrue(convert("equal-range-written", snippet("7")).doc()["snippets"])
         self.check("range", snippet("7"), snippet("007"), snippet("8"))
+        self.check("range-many-zeros", snippet("7"), snippet("0" * 70 + "7"), snippet("8"))
 
     def test_a_tool_that_created_and_a_tool_that_was_used(self):
         def by(**fields):
@@ -1882,6 +1876,76 @@ class UnwrittenSnippetRange(Case):
                 self.assertEqual(len(o.doc()["snippets"]), 1)
                 self.assertEqual(sorted(l for l in o.losses_other_than_iris() if l[0] == "unsupported-property"),
                                  sorted(("unsupported-property", self.S, d) for d in details))
+
+
+class ClassThatIsNoIri(Case):
+    def test_it_is_a_loss(self):
+        package = element("software_Package", NS + "SPDXRef-p1", name="p1")
+        package["type"] = ["software_Package", "_:kind", "https://example.org/T"]
+        o = convert("class-is-blank", graph(*[package if n.get("spdxId") == NS + "SPDXRef-p1" else n for n in base_nodes()],
+                                            {"@id": "_:kind", "comment": "c"}, document(NS, NS + "SPDXRef-p1")))
+        self.assertEqual(o.code, 0, o.stderr)
+        types = [detail for _, _, detail in o.losses() if detail.startswith("type ")]
+        self.assertEqual(sorted(types), ["type c", "type https://example.org/T"])
+
+    def test_a_blank_node_with_no_content(self):
+        package = {**element("software_Package", NS + "SPDXRef-p1", name="p1"), "type": ["software_Package", "_:none"]}
+        o = convert("class-is-empty", graph(creation("_:ci"), package, document(NS, NS + "SPDXRef-p1")))
+        self.assertIn(("unsupported-property", NS + "SPDXRef-p1", "type (a blank node with no content)"), o.losses())
+
+
+class LicenseOperands(Case):
+    def concluded(self, name, *nodes):
+        r = element("Relationship", NS + "SPDXRef-r1", relationshipType="hasConcludedLicense", to=["_:l0"], **{"from": NS + "SPDXRef-p1"})
+        licenses = [{"@id": f"_:l{i}", "type": f"expandedlicensing_{kind}", **{f"expandedlicensing_{k}": v for k, v in fields.items()}}
+                    for i, (kind, fields) in enumerate(nodes)]
+        listed = [element("expandedlicensing_ListedLicense", self.LISTED + n, name=n) for n in ("Apache-1.0", "MIT", "Zlib")]
+        o = convert(name, graph(*base_nodes(), r, *licenses, *listed, document(NS, NS + "SPDXRef-p1")))
+        self.assertEqual(o.code, 0, o.stderr)
+        return o.doc()["packages"][0].get("licenseConcluded")
+
+    LISTED = "https://spdx.org/licenses/"
+
+    def test_or_later_needs_one_license(self):
+        operator = ("OrLaterOperator", {"subjectLicense": "_:l1"})
+        either = lambda *names: ("DisjunctiveLicenseSet", {"member": [self.LISTED + n for n in names]})
+        self.assertEqual(self.concluded("later-of-one", operator, either("Apache-1.0")), "Apache-1.0+")
+        self.assertIsNone(self.concluded("later-of-two", operator, either("Apache-1.0", "MIT")))
+
+    def test_a_set_of_one_set_has_no_parentheses(self):
+        inner = ("DisjunctiveLicenseSet", {"member": [self.LISTED + "Apache-1.0", self.LISTED + "MIT"]})
+        self.assertEqual(self.concluded("set-of-one", ("ConjunctiveLicenseSet", {"member": ["_:l1"]}), inner), "Apache-1.0 OR MIT")
+        self.assertEqual(self.concluded("set-of-two", ("ConjunctiveLicenseSet", {"member": ["_:l1", self.LISTED + "Zlib"]}), inner),
+                         "(Apache-1.0 OR MIT) AND Zlib")
+
+
+class SecondValue(Case):
+    P = NS + "SPDXRef-p1"
+
+    def converted(self, name, *nodes, **package):
+        o = convert(name, graph(creation("_:ci"), element("software_Package", self.P, **{"name": "p1", **package}), *nodes))
+        self.assertEqual(o.code, 0, o.stderr)
+        return o.losses_other_than_iris()
+
+    def test_verification_code(self):
+        codes = [{"type": "PackageVerificationCode", "algorithm": "sha1", "hashValue": h * 40} for h in "ab"]
+        one, two = (self.converted(f"codes-{n}", document(NS, self.P), verifiedUsing=codes[:n]) for n in (1, 2))
+        self.assertEqual(len(two), len(one) + 1)
+        self.assertIn("b" * 40, str(sorted(set(two) - set(one))))
+
+    def test_name_of_an_external_map_that_is_not_written(self):
+        maps = [{"type": "ExternalMap", "externalSpdxId": ids} for ids in ("first", ["first", "second"])]
+        one, two = (self.converted(f"map-{n}", {**document(NS, self.P), "import": [m]}) for n, m in enumerate(maps))
+        self.assertNotIn("externalSpdxId", str(one))
+        self.assertIn("import/externalSpdxId second", str(two))
+
+    def test_license_relationship_with_no_target(self):
+        r = element("Relationship", NS + "SPDXRef-r1", relationshipType="hasConcludedLicense", **{"from": self.P})
+        self.assertIn(("unsupported-element", r["spdxId"], "no to"), self.converted("license-no-to", document(NS, self.P), r))
+
+    def test_annotation_of_another_type(self):
+        a = element("Annotation", NS + "SPDXRef-a1", annotationType="https://example.org/Kind", subject=self.P, statement="s")
+        self.assertIn(("unsupported-element", a["spdxId"], "no annotationType"), self.converted("annotation-type", document(NS, self.P), a))
 
 
 if __name__ == "__main__":

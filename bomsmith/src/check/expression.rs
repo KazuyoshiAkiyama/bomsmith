@@ -244,3 +244,99 @@ pub(super) fn holds(sets: Sets, bindings: &Bindings, expression: &Expression) ->
         .and_then(truth)
         == Some(true)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn term(text: &str, datatype: &str) -> Term {
+        Term::Literal {
+            text: text.into(),
+            datatype: xsd(datatype),
+        }
+    }
+
+    #[test]
+    fn numbers_compare_by_value() {
+        let cases = [
+            ("1", "01.0", Ordering::Equal),
+            ("0", "-0.0", Ordering::Equal),
+            ("9", "10", Ordering::Less),
+            ("1.5", "1.25", Ordering::Greater),
+            ("-2", "-1", Ordering::Less),
+            ("-1", "0", Ordering::Less),
+            ("0.1", "-7", Ordering::Greater),
+        ];
+        for (a, b, expected) in cases {
+            let (x, y) = (term(a, "decimal"), term(b, "decimal"));
+            assert_eq!(order(&x, &y), Some(expected), "{a} {b}");
+            assert_eq!(equal(&x, &y), Some(expected.is_eq()), "{a} {b}");
+        }
+        assert_eq!(order(&term("1.5", "integer"), &term("1", "integer")), None);
+        assert_eq!(order(&term("1", "integer"), &term("1", "string")), None);
+    }
+
+    #[test]
+    fn times_compare_only_in_utc_with_whole_seconds() {
+        let time = |text| term(text, "dateTimeStamp");
+        let (a, b) = (time("2026-01-01T00:00:00Z"), time("2026-01-02T00:00:00Z"));
+        assert_eq!(order(&a, &b), Some(Ordering::Less));
+        assert_eq!(equal(&a, &b), Some(false));
+        for text in [
+            "2026-01-01T24:00:00Z",
+            "2026-01-01T00:00:00Zx",
+            "2026-01-01T00:00:00+0",
+        ] {
+            assert_eq!(order(&a, &time(text)), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn other_terms_are_equal_or_unknown() {
+        let iri = Term::Iri("urn:a".into());
+        assert_eq!(equal(&iri, &term("urn:a", "string")), Some(false));
+        assert_eq!(
+            equal(&term("a", "string"), &term("b", "string")),
+            Some(false)
+        );
+        assert_eq!(
+            equal(&term("1", "boolean"), &term("true", "boolean")),
+            Some(true)
+        );
+        assert_eq!(equal(&term("a", "string"), &term("a", "anyURI")), None);
+    }
+
+    #[test]
+    fn a_value_counts_as_true_or_false_or_neither() {
+        let cases = [
+            ("", "string", Some(false)),
+            ("a", "string", Some(true)),
+            ("0.0", "decimal", Some(false)),
+            ("-1", "integer", Some(true)),
+            ("1", "boolean", Some(true)),
+            ("x", "boolean", Some(false)),
+            ("x", "integer", Some(false)),
+            ("x", "anyURI", None),
+        ];
+        for (text, datatype, expected) in cases {
+            assert_eq!(truth(&term(text, datatype)), expected, "{text} {datatype}");
+        }
+        assert_eq!(truth(&Term::Iri("urn:a".into())), None);
+    }
+
+    #[test]
+    fn an_error_counts_only_when_the_other_side_does_not_decide() {
+        assert_eq!(or(Some(true), None), Some(true));
+        assert_eq!(or(None, Some(true)), Some(true));
+        assert_eq!(or(None, Some(false)), None);
+        assert_eq!(or(Some(false), Some(false)), Some(false));
+    }
+
+    #[test]
+    fn the_text_after_the_first_match() {
+        let sets: Sets = &[];
+        let after = |a, b| binary(sets, &Binary::StrAfter, &string(a), &string(b));
+        assert_eq!(after("a:b:c", ":"), Some(string("b:c")));
+        assert_eq!(after("abc", ":"), Some(string("")));
+    }
+}

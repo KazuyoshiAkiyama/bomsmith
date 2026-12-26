@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use oxttl::NTriplesParser;
 use regex::Regex;
 
-use crate::genlean::{self, Graph, MODEL, Node, NodeKind, OWL, RDF, RDFS, SH, Shape, TERMS};
+use crate::model::{self, Graph, MODEL, Node, NodeKind, OWL, RDF, RDFS, SH, Shape, TERMS};
 
 const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
 
@@ -93,7 +93,7 @@ impl Model {
             let mut is_abstract = false;
             let mut shapes = Vec::new();
             for ps in g.objects(&c, &sh_property) {
-                match genlean::read_shape(&g, iri, ps)? {
+                match model::read_shape(&g, iri, ps)? {
                     Some(s) => {
                         if let Some(pat) = &s.pattern {
                             let re = Regex::new(pat).map_err(|e| {
@@ -122,7 +122,7 @@ impl Model {
             let node_kind = g
                 .one(&c, &format!("{SH}nodeKind"))
                 .and_then(Node::iri)
-                .map(genlean::node_kind)
+                .map(model::node_kind)
                 .transpose()?;
             classes.insert(
                 iri.to_owned(),

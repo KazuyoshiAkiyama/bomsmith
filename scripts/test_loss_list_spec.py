@@ -6,15 +6,13 @@ import pathlib
 import random
 import re
 import subprocess
-import sys
 import unittest
 from collections import Counter, defaultdict, namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from test_loss_list import CASES, CONTEXT, ORACLE, ROOT, Run, one_package_document  # noqa: E402
-from test_roundtrip_compare import NS, doc, pkg  # noqa: E402
+from test_loss_list import CASES, CONTEXT, BOMSMITH, ROOT, Run, one_package_document
+from test_round_trip import NS, doc, pkg
 
 SPEC = (ROOT / "docs" / "loss-list.md").read_text(encoding="utf-8")
 TERMS = json.loads(pathlib.Path(CONTEXT).read_text(encoding="utf-8"))["@context"]
@@ -347,8 +345,8 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"), parse_float=Decimal)
 
 
-def oracle(*args):
-    return subprocess.run([str(ORACLE), *map(str, args)], capture_output=True, text=True, timeout=60, check=True).stdout
+def bomsmith(*args):
+    return subprocess.run([str(BOMSMITH), *map(str, args)], capture_output=True, text=True, timeout=60, check=True).stdout
 
 
 def content(run, direction):
@@ -360,7 +358,7 @@ def content(run, direction):
 
 def restored_by_this_file(run, direction, output_is_changed=False):
     losses, back = read(run.path("losses")), run.path("back")
-    oracle("convert", BACK[direction], CONTEXT, run.path("out"), back, run.path("back-report"))
+    bomsmith("convert", BACK[direction], CONTEXT, run.path("out"), back, run.path("back-report"))
     document = spdx3_form(triples_of(read(back)), losses["renamed"]) if direction.startswith("spdx3") else read(back)
     return losses, *restored(losses, document, output_is_changed)
 
