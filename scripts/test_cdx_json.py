@@ -52,7 +52,7 @@ class CdxJson(unittest.TestCase):
 
     def test_a_number_keeps_its_value(self):
         for number in ["0.1", "9.8", "10.0", "0.0", "-0.50", "1e-7", "100", "12345678901234567890.5",
-                       "0e-1000000000000"]:
+                       "0e-60"]:
             with self.subTest(number):
                 text = json.dumps(bom(vulnerabilities=[{"ratings": [{"score": "N"}]}]))
                 self.assert_kept(text.replace('"N"', number))

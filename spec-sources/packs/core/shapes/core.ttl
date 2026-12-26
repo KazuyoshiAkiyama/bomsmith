@@ -144,7 +144,7 @@ bcore:RangeOrder a sh:NodeShape ;
 
 bcore:CollectionWithoutDocuments a sh:NodeShape ;
   rdfs:label "Collections do not contain SpdxDocuments" ;
-  rdfs:comment "The element and rootElement of an ElementCollection must not be of type SpdxDocument (SPDX 3.0.1 ElementCollection). The focus is the document (there are few), not the collection." ;
+  rdfs:comment "No collection holds or starts from an SpdxDocument (SPDX 3.0.1 ElementCollection). The shape starts at the document, because a file has few of them." ;
   sh:targetClass core:SpdxDocument ;
   sh:sparql [
     sh:message "an SpdxDocument cannot be an element or root element of a collection ({?value})"@en ;

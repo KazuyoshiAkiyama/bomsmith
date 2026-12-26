@@ -1,7 +1,7 @@
 {
  "description": [
   "Inputs for a reader of SPDX 3 JSON-LD, with what a reader must do. bomsmith shares them with other readers. scripts/test_spdx3_reader.py runs them on bomsmith.",
-  "expect refuse: the bytes are not a JSON text in UTF-8 (RFC 8259), so the reader gives an error.",
+  "expect refuse: the bytes are not a JSON text in UTF-8 (RFC 8259), or the input is past a limit of section 13 of docs/conversion-rules.md, so the reader gives an error.",
   "expect refuse-or-report: a reader can lose a part, for example when its strings hold only Unicode text. The reader gives an error, reports the part, or keeps the part exactly. The member reported holds the JSON Pointers that bomsmith reports. Without that member, bomsmith gives an error.",
   "expect read: the reader accepts the input and reports nothing. The member values holds the literals of the element https://e.org/p by the key of the property. A number is its exact value in decimal digits, without an exponent and without zeros at the end of the fraction. A key that no context defines keeps its own name. A case without values checks only that the reader accepts the input.",
   "expect choice: a reader may accept or refuse the input. bomsmith refuses it."
@@ -172,11 +172,8 @@
   },
   {
    "name": "num-1e400",
-   "expect": "read",
-   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":1e400}]}",
-   "values": {
-    "x": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
-   }
+   "expect": "refuse",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":1e400}]}"
   },
   {
    "name": "num-small",
@@ -196,11 +193,8 @@
   },
   {
    "name": "num-tiny-exp",
-   "expect": "read",
-   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":1e-400}]}",
-   "values": {
-    "x": "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
-   }
+   "expect": "refuse",
+   "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"x\":1e-400}]}"
   },
   {
    "name": "num-negative-small",
@@ -215,7 +209,7 @@
    "expect": "read",
    "input": "{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"\\ud83d\\ude00\"}]}",
    "values": {
-    "name": "\ud83d\ude00"
+    "name": "😀"
    }
   },
   {
@@ -272,7 +266,7 @@
   {
    "name": "bom",
    "expect": "choice",
-   "input": "\ufeff{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}]}"
+   "input": "﻿{\"@context\":\"https://spdx.org/rdf/3.0.1/spdx-context.jsonld\",\"@graph\":[{\"type\":\"software_Package\",\"spdxId\":\"https://e.org/p\",\"name\":\"a\"}]}"
   },
   {
    "name": "null-value",

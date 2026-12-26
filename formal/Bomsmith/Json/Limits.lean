@@ -19,12 +19,29 @@ structure Limits where
 private def exceeds {α : Type} (what : String) (limit : Nat) (place : String) : Except String α :=
   .error s!"{place}: more than {limit} {what}"
 
+/-- The characters of a number that is written with no exponent. -/
+def expandedLength (number : String) : Nat :=
+  if number.startsWith "-" then 1 + ofPositive (number.drop 1).toString else ofPositive number
+where ofPositive (number : String) : Nat :=
+  let (mantissa, exponent) := match number.toLower.splitOn "e" with
+    | [m, e] => (m, e)
+    | _ => (number, "")
+  let (whole, fraction) := match mantissa.splitOn "." with
+    | [w, f] => (w.length, f.length)
+    | _ => (mantissa.length, 0)
+  let places := ((exponent.dropWhile fun c => c == '+' || c == '-').toNat?).getD 0
+  let (whole, fraction) :=
+    if exponent.startsWith "-" then (max 1 (whole - places), fraction + places)
+    else (whole + places, fraction - places)
+  whole + (if fraction == 0 then 0 else fraction + 1)
+
 /-- The limits that a check must hold before the parser runs: the parser takes time that grows with
 the square of the digits, and its stack grows with the depth. -/
 def Limits.checkText (l : Limits) (text : String) : Except String Unit := do
   let bytes := text.toUTF8
   let mut depth := 0
   let mut number := 0
+  let mut hasExponent := false
   let mut inString := false
   let mut escaped := false
   for h : i in [0:bytes.size] do
@@ -35,9 +52,13 @@ def Limits.checkText (l : Limits) (text : String) : Except String Unit := do
       else if c == '"' then inString := false
     else if c.isDigit || c == '-' || (number > 0 && (c == '+' || c == '.' || c == 'e' || c == 'E')) then
       number := number + 1
+      hasExponent := hasExponent || c == 'e' || c == 'E'
       if number > l.numberChars then exceeds "characters in a number" l.numberChars s!"offset {i}"
     else
+      if hasExponent && expandedLength (String.Pos.Raw.extract text ⟨i - number⟩ ⟨i⟩) > l.numberChars then
+        exceeds "characters in a number without its exponent" l.numberChars s!"offset {i - number}"
       number := 0
+      hasExponent := false
       if c == '"' then inString := true
       else if c == '{' || c == '[' then
         depth := depth + 1

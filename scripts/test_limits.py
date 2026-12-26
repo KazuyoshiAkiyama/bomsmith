@@ -81,10 +81,21 @@ class Limits(unittest.TestCase):
                 yield from self.names(v)
 
     def test_an_exponent_counts_in_a_number(self):
-        for exponent in ("e-5", "E-5", "e+5"):
+        for exponent in ("e+5", "E+5", "e05"):
             with self.subTest(exponent):
                 number = lambda n: spdx3({"zz": "N"}).replace('"N"', "1." + "2" * (59 + n) + exponent)
                 self.assertLimit("spdx3", number(0), number(1), "64 characters in a number")
+
+    def test_the_exponent_of_a_number_is_expanded(self):
+        for text in ("1e{}", "1E+{}"):
+            for direction, make in (("spdx3", spdx3), ("json", spdx2)):
+                number = lambda n: make({"zz": "N"}).replace('"N"', text.format(63 + n))
+                self.assertLimit(direction, number(0), number(1), "64 characters in a number without its exponent")
+        bom = lambda n: json.dumps({"bomFormat": "CycloneDX", "specVersion": "1.6", "zz": "N"}).replace('"N"', f"1.5e{63 + n}")
+        self.assertLimit("cdx", bom(0), bom(1), "64 characters in a number without its exponent")
+        for text, places in (("1e-{}", 62), ("-1e-{}", 61), ("1.5e-{}", 61), ("120e-{}", 62)):
+            number = lambda n: spdx3({"zz": "N"}).replace('"N"', text.format(places + n))
+            self.assertLimit("spdx3", number(0), number(1), "64 characters in a number without its exponent")
 
     def test_types(self):
         for name in ("type", "@type"):

@@ -57,6 +57,7 @@ SPDX-FileComment = "Holds values of examples in https://github.com/openvex/spec/
 path = [
   "docs/conversion-rules.md",
   "docs/mapping/spdx2-spdx3.md",
+  "formal/Bomsmith/Mapping/Enums.lean",
   "formal/Bomsmith/Mapping/Relationship.lean",
   "tests/convert/tables.baseline.tsv",
 ]

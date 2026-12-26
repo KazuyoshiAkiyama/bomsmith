@@ -13,7 +13,7 @@ LICENSES/Community-Spec-1.0.txt. These files remain under that
 license; they are not covered by this repository's Apache License 2.0.
 
 The files in formal/Bomsmith/Generated/ are generated from the SPDX 3.0.1
-model above. Four other files hold tables of "Using SPDX"
+model above. Five other files hold tables of "Using SPDX"
 (https://github.com/spdx/using), and REUSE.toml names them. All of these files
 are under the Apache License 2.0 and the Community Specification License 1.0.
 

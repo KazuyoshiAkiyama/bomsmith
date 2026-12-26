@@ -525,7 +525,7 @@ Decision. The maintainer decided two points on 2026-12-25.
 
 Decision. The maintainer decided on 2026-12-26 which input bomsmith refuses.
 
-1. The conversion refuses an SPDX 3 input in which the value of a property is a number with more than 100,000 decimal places. `Lean.Json.parse` refuses a positive exponent above the same number.
+1. The limit of 64 characters holds for a number as the input writes it, and also for the number without its exponent. This rule replaced a limit of 100,000 decimal places on 2026-12-26 (J1 of B43).
 2. bomsmith refuses input beyond a generous estimate of what an SBOM can hold. Proofs cover the properties that matter inside that range. Work on speed or proofs for input outside the range has no value.
 3. Section 13 of `docs/conversion-rules.md` holds the limits. The Rust SPDX 3 core gets the same ones. The maintainer wrote "about 8 million" elements, and both sides read it as 8,388,608.
 4. The list under `type` or `@type` of an object has at most 100 items. The limit counts the two names separately. The maintainer approved it on 2026-12-26 for bomsmith and for the Rust SPDX 3 core.
@@ -579,19 +579,84 @@ The next table lists the work that the complete model still needs on the day of 
 | 2. Semantics of SHACL | The semantics of the fragment, the evaluation, and the proof that they agree | `docs/p1/sparql-inventory.md` |
 | 3. Verified JSON-LD reader | The proof of the reader, which only tests cover today | `docs/worklog.md`, the row of the P1 start |
 | 4. Speed of `decode` | Measurements on SBOMs of a real size after `decodeFast`, and the changes that they call for | `formal/Bomsmith/Rdf/Nodes.lean` |
-| Loss list and restoration | The specification, and the proof of what the restoration guarantees | B42 |
+| Loss list and restoration | The specification, and the proof of what the restoration guarantees | J2 to J7 of B43 |
 
 The four parts of P1 do not name OpenVEX, CSAF, `merge`, `diff`, `query`, or `normalize` of `docs/spec.md`. Those functions have no Lean model.
 
 ## B42. The specification of the loss list and of the restoration
 
-Problem. The maintainer decided on 2026-12-26 that the loss list and the restoration are a main feature of bomsmith, and that the model is complete only when their specification is settled. Section 8 of `docs/conversion-rules.md` describes version 3 of the file and `oracle restore`. It leaves these points open.
+Decision. The maintainer decided on 2026-12-26 that the loss list and the restoration are a main feature of bomsmith, and that the model is complete only when their specification is settled. J2 to J7 of B43 settle the points that version 3 of the file left open.
 
-1. What an entry holds. `original` is the whole field of the input. When one field has many lost values, each entry repeats all of them, and only the text of `detail` says which value the entry is about. An SPDX 3 document of 89 kB with 1,000 values of `externalIdentifier` that SPDX 2.3 does not hold gives a loss list of 157 MB. The proposal is that an entry holds the lost value and its place, and nothing else. A list in SPDX 2.3 JSON or in CycloneDX has an order, so the place is the number of the member. A property with several values in SPDX 3 has no order, so the value itself is the place. The restoration then adds the value to the field, and does not replace the field. This change raises `version` to 4.
-2. CycloneDX. `from` and `to` accept SPDX only, and the kinds of `spdx3-to-cdx` are not in the schema. The proposal is one file format for every direction.
-3. A route through another format. The file has no member for a route. The proposal is one file for each step. `input.sha256` and `output.sha256` already connect the files of two steps, so the format does not change. The restoration then goes through the steps in reverse.
-4. What the restoration guarantees. The specification says that no result is guaranteed to equal the input. The proposal is a theorem with premises. When the output was not changed, and every entry is `restorable`, the restored document equals the input under the comparison of section 11. In every other case, nothing is guaranteed, as B35 says.
-5. The place of the specification. It is one part of a long document about the conversion rules. The proposal is a document of its own that a second implementation can follow, because the Rust implementation needs it.
-6. Limits. `oracle restore` reads a loss list file with no limit of section 13. The proposal is that the limits on levels, strings, numbers, and property names hold for the file too.
+## B43. Judgments that follow the recommendation
 
-The maintainer has not decided these points.
+Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the model does not stop at a judgment. bomsmith adopts the recommended option, and this section records the problem, the adopted option, its reason, and the other options with their advantage. The maintainer reviews the results in converted examples and orders changes from them.
+
+### J1. The limit for a number with an exponent
+
+- Problem. `1e100000` has 8 characters and passes the limit of 64 characters, but the conversion writes it as 100,001 digits.
+- Adopted. A number has at most 64 characters also without its exponent. `1e63` is read, and `1e64` is refused.
+- Reason. No SBOM holds such a number, and B39 refuses what no SBOM holds.
+- Other options. Keep the limit of 100,000 decimal places. It accepts every number that a person could write. Write the exponent in the output. It needs no limit.
+
+### J2. What an entry of the loss list holds
+
+- Problem. Each entry repeats the whole field. An SPDX 3 document of 89 kB with 1,000 values of `externalIdentifier` that SPDX 2.3 does not hold gives a loss list of 157 MB. Only the text of `detail` says which value an entry is about.
+- Adopted. An entry holds the lost value and its place. The place in a list of SPDX 2.3 JSON or of CycloneDX is the number of the member. The values of an SPDX 3 property have no order, so the value itself is the place. The restoration adds the value to the field. `version` becomes 4.
+- Reason. The size of the file grows with the size of the losses, and a program can read which value was lost.
+- Other options. Write each field once and refer to it. The restoration stays as it is. Keep version 3. It needs no work.
+
+### J3. CycloneDX in the loss list
+
+- Problem. `from` and `to` accept SPDX only.
+- Adopted. Every direction uses one file format.
+- Reason. The place, the first value, and the converted value have the same structure in every direction.
+- Other options. A second format for CycloneDX. Each format could fit its data model. No loss list for CycloneDX. It needs no work.
+
+### J4. A route through another format
+
+- Problem. The file has no member for a route.
+- Adopted. Each step has its own file, and `input.sha256` and `output.sha256` connect two steps. The restoration goes through the steps in reverse.
+- Reason. The members exist, so the format does not change.
+- Other options. One file for all steps. A person passes on one file. Wait until a route is in use. It puts the work off.
+
+### J5. What the restoration guarantees
+
+- Problem. The specification says only that no result is guaranteed to equal the input.
+- Adopted. A theorem with premises. When the output was not changed, and every entry is `restorable`, the restored document equals the input under the comparison of section 11 of `docs/conversion-rules.md`. In every other case, nothing is guaranteed.
+- Reason. A user can rely on the promise, and it agrees with B35. Nobody has tried the proof as of 2026-12-26.
+- Other options. No guarantee, and random tests only. It needs no proof. Keep the text. It needs no work.
+
+### J6. The place of the specification
+
+- Problem. The specification is a part of section 8 of a long document.
+- Adopted. A document of its own.
+- Reason. The Rust implementation follows this document.
+- Other options. Keep section 8 and put it in order. There is no new document. Keep the text. It needs no work.
+
+### J7. Limits for a loss list file
+
+- Problem. `oracle restore` reads a loss list file with no limit.
+- Adopted. The limits of section 13 of `docs/conversion-rules.md` on levels, strings, numbers, and property names hold for the file.
+- Reason. B39 refuses input beyond a generous estimate, and the file is input.
+- Other options. Limits of their own. They could fit large loss lists. No limit. Every file that exists stays readable.
+
+### J8. The theorem statements about `affects`
+
+- Problem. The rule for versions that are not affected gave `affects_written` a new premise, and `affects_silent` is a new theorem.
+- Adopted. Both statements hold as `docs/p1/e5-contract.md` gives them.
+- Reason. The two theorems cover both sides of the rule. A conversion that looks at only some of the versions fails the proof.
+- Other options. Accept `affects_written` only. There is less to review. Leave both open. It needs no work.
+
+### J9. The license of `formal/Bomsmith/Mapping/Enums.lean`
+
+- Problem. The file holds the table of file types of "Using SPDX" as data, but its declaration was Apache-2.0 only.
+- Adopted. `Apache-2.0 AND Community-Spec-1.0`, as for the other files with such a table.
+- Reason. The other files with such a table have this declaration.
+- Other options. Keep Apache-2.0 and record that a table of facts needs no license. A user has fewer conditions to meet. Change nothing. It needs no work.
+
+### J10. The comment of `bcore:CollectionWithoutDocuments`
+
+- Problem. The comment was close to the wording of the SPDX 3.0.1 model, and `core.ttl` is declared as original work.
+- Adopted. The comment says the same in other words.
+- Reason. `CLAUDE.md` does not allow a copy of the text of a standard.
+- Other options. Declare the license of the model for the file. The text stays. Change nothing. It needs no work.
