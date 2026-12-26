@@ -60,7 +60,17 @@ open Bomsmith.Spdx3To2 in
 #assert_standard_axioms contributorMisread_iff emailOf_isEmail
 
 open Bomsmith.LossList in
-#assert_standard_axioms apply_patch mem_added apply_entries
+#assert_standard_axioms apply_patch mem_added apply_entries lost_iff_listed
+
+open Bomsmith.LossList in
+example (input back : List Written) (explain) (f : Fact) :
+    holds ((patchOf (entries (patch input back) back explain)).apply back) f ↔ holds input f :=
+  apply_entries input back explain f
+
+open Bomsmith.LossList in
+example (input back : List Written) (explain) (w : Written) :
+    (∃ e ∈ entries (patch input back) back explain, e.original = some w) ↔ w ∈ input ∧ ¬ holds back w.fact :=
+  lost_iff_listed input back explain w
 
 #guard ({} : Bomsmith.Json.Limits).elements == 8388608
 #guard (Bomsmith.Json.parseSbom "{\"@graph\": [1, 2]}" { elements := 2 }).isOk

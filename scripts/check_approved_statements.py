@@ -23,21 +23,17 @@ CONTEXT_TOKENS = 4
 
 DEFINITIONS = (
     "Loc", "Loss23", "Out3", "Out2", "Item", "objItems", "items", "Emit", "toSpdx3",
-    "Equiv", "Sub", "Mem", "SubKV", "MemKV", "DocEquiv", "Kept", "elementIds",
+    "Equiv", "Sub", "Mem", "SubKV", "MemKV", "DocEquiv", "elementIds",
     "ExternalRefTo", "Resolves", "I1", "I2", "I3", "I4", "I5", "I7",
-    "licenseExpressions", "operands", "Valid2", "WellFormed2",
+    "licenseExpressions", "operands", "Valid2",
 )
 STATEMENTS = (
-    "toSpdx3_sound", "toSpdx3_complete", "roundtrip_2_3_2", "norm23_losses",
-    "toSpdx2_valid", "toSpdx2_respects_equiv",
+    "toSpdx3_sound", "toSpdx3_complete", "toSpdx2_valid", "toSpdx2_respects_equiv",
 )
 
-# Recorded decision (2026-12-05): a definition that was empty at approval goes
-# to review again when it is filled. Move a name from STILL_SORRY to
-# PENDING_REVIEW when you fill it, and to DEFINITIONS, with a new baseline,
-# when the user approves it.
+PENDING_REVIEW to
+# DEFINITIONS, with a new baseline, when the user approves it.
 PENDING_REVIEW = ("structural", "rule", "ruleWith", "NoInformation", "toSpdx2")
-STILL_SORRY = ("norm23", "KnownValues")
 
 DOC_COMMENT = re.compile(r"/-[-!].*?-/", re.DOTALL)
 DECL = re.compile(
@@ -167,22 +163,17 @@ def main() -> int:
             print(f"{name}: {what} differs ({hits[0].path})")
             print(diff(want, got))
             failures += 1
-    for short in PENDING_REVIEW + STILL_SORRY:
+    for short in PENDING_REVIEW:
         name = f"{NAMESPACE}.{short}"
         hits = current.get(name, [])
         if len(hits) != 1:
             print(f"{name}: written {len(hits)} times under formal/")
             failures += 1
             continue
-        empty = normalize(hits[0].text).endswith(":= sorry")
-        if empty and short in PENDING_REVIEW:
+        if normalize(hits[0].text).endswith(":= sorry"):
             print(f"{name}: listed as filled, but it is `sorry`")
             failures += 1
-        if not empty and short in STILL_SORRY:
-            print(f"{name}: filled; move it to PENDING_REVIEW, it is not approved")
-            failures += 1
     print(f"filled, awaiting the user's review: {', '.join(PENDING_REVIEW)}")
-    print(f"still empty: {', '.join(STILL_SORRY)}")
     print(f"declarations {len(checks)} differing {failures}")
     return 1 if failures else 0
 

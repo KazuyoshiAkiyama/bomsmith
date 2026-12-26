@@ -17,9 +17,6 @@ jobs:
       # The tag-value statement under review, tested on random documents.
       - run: lake exe oracle spdx2-tv-fuzz 20000 1
         working-directory: formal
-      # The statements under review still type-check.
-      - run: lake env lean Drafts/Stage1.lean
-        working-directory: formal
   convert:
     runs-on: ubuntu-24.04
     steps:

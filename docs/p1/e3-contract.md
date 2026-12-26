@@ -3,7 +3,7 @@
 - Status: written on 2026-12-11, before any conversion code. The baseline is commit `aa2fb3b`.
 - Scope: work item E3 of `docs/p1/stage1.md`. The conversion reads SPDX 2.3 JSON or tag-value with the E1 readers, and writes SPDX 3.0.1 JSON-LD and a report.
 - Mapping source: `docs/mapping/spdx2-spdx3.md` sections 1 to 7.
-- Approved statements: T1 `toSpdx3_sound` and T2 `toSpdx3_complete` in `formal/Drafts/Stage1.lean` (approved 2026-12-05).
+- Approved statements: T1 `toSpdx3_sound` and T2 `toSpdx3_complete` in `formal/Drafts/Stage1.approved.txt` (approved 2026-12-05).
 
 ## 1. Done predicate
 
@@ -20,7 +20,7 @@ A check that did not run is not a pass. A check whose input count differs from t
 | C1 | The model and the proofs build. | `cd formal && lake build --wfail` | Exit 0. No `sorry` and no warning. |
 | C2 | T1 and T2 depend only on the standard axioms. | `cd formal && lake test` | Exit 0. `formal/Test.lean` names `toSpdx3_sound` and `toSpdx3_complete`. |
 | C3 | The kernel accepts every declaration again. | `cd formal && lake env leanchecker --fresh Bomsmith` | Exit 0. |
-| C4 | The approved definitions and statements did not change. | `python3 scripts/check_approved_statements.py` | The text of `Loc`, `Loss23`, `Out3`, `Item`, `objItems`, `items`, `Emit`, `toSpdx3`, `toSpdx3_sound`, and `toSpdx3_complete` equals the text at `aa2fb3b`. The statements of T3, T4, and T6, and the definitions they use, also equal that text. `lake env lean Drafts/Stage1.lean` exits 0. |
+| C4 | The approved definitions and statements did not change. | `python3 scripts/check_approved_statements.py` | The text of `Loc`, `Loss23`, `Out3`, `Item`, `objItems`, `items`, `Emit`, `toSpdx3`, `toSpdx3_sound`, and `toSpdx3_complete` equals the text at `aa2fb3b`. The statements of T4 and T6, and the definitions they use, also equal that text. |
 | C5 | The existing oracle commands still work. | `oracle tables`, `oracle spdx2-json`, `oracle spdx2-tv json`, `oracle spdx2-tv-fuzz 20000 1` | `tables` prints the same 98 rows as the baseline. The other three exit 0 on the 7 sample inputs. |
 | C6 | Every sample converts. | `oracle convert` on each input | 14 conversions exit 0: the 7 SPDX 2.3 JSON samples below, and the same 7 documents as tag-value written by the E1 writer. |
 | C7 | The output is valid SPDX 3.0.1. | `cargo run -p xtask -- validate-spdx3` on each output | 0 violations of the SHACL property shapes in `spec-sources/spdx-model.ttl`. One waiver exists (section 4). The check prints the count of waived results. |
@@ -81,7 +81,7 @@ Where the mapping gives no rule for a field or a value, the conversion declares 
 
 ## 6. What this contract does not cover
 
-- T3, T4, and T6 need `toSpdx2`, which is work item E4. `norm23`, `KnownValues`, and `toSpdx2` stay without a body in `formal/Drafts/Stage1.lean`.
+- T3, T4, and T6 need `toSpdx2`, which is work item E4. E4 filled `toSpdx2`, and J35 of B43 in `docs/open-questions.md` withdrew T3 together with `norm23` and `KnownValues`.
 - The element-level differential test against bomsmith 0.1 is work item E8. The 0.1 binary is not on this machine.
 - The SPDX 3.0.1 JSON Schema is not in `spec-sources/`, so no check uses it.
 - `structural`, `rule`, and `NoInformation` get a body in E3. The decision of 2026-12-05 sends those bodies back to review. Passing this contract does not approve them.

@@ -109,6 +109,11 @@ theorem apply_entries (input back : List Written) (explain) (f : Fact) :
   have := patchOf_removed (patch input back) back explain w.fact (List.mem_map_of_mem hw)
   simp only [Std.HashSet.contains_ofList, List.contains_eq_mem, Bool.not_eq_true', decide_eq_false_iff_not, this]
 
+theorem lost_iff_listed (input back : List Written) (explain) (w : Written) :
+    (∃ e ∈ entries (patch input back) back explain, e.original = some w) ↔ w ∈ input ∧ ¬ holds back w.fact := by
+  rw [← mem_added, ← patchOf_added (patch input back) back explain]
+  simp [patchOf, List.mem_filterMap]
+
 def valueJson (key : String) (w : Written) : String × Json :=
   match w.fact.value with
   | .link id => (key ++ "Element", id)

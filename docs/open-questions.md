@@ -327,7 +327,7 @@ Decision of 2026-12-22. The maintainer chose (c), with a `CdxPropertiesExtension
 
 Decision of 2026-12-22 on row 9 of the contract table. The maintainer chose two nodes for two external references that differ only in the comment. The label of the node holds the comment, so the round trip gives both references back. The comparison of checks R7 and R8 and section 4 of `docs/p1/e4-contract.md` dropped the row on 2026-12-25, by the policy of B35.
 
-State before the decision. The checks R7 and R8 of `docs/p1/e4-contract.md` compare after the rewrite of (b), and say so. The theorems `roundtrip_2_3_2` and `norm23_losses`, and the definitions `norm23` and `KnownValues`, stay unproved and unfilled in `formal/Drafts/Stage1.lean`. Waiting for the maintainer's decision.
+State before the decision. The checks R7 and R8 of `docs/p1/e4-contract.md` compare after the rewrite of (b), and say so. The theorems `roundtrip_2_3_2` and `norm23_losses`, and the definitions `norm23` and `KnownValues`, were unproved and unfilled. J35 of B43 withdrew them on 2026-12-26. Waiting for the maintainer's decision.
 
 ## B29. Round trips that `docs/p1/e4-contract.md` does not cover
 
@@ -576,12 +576,12 @@ The next table lists the work that the complete model still needs on the day of 
 | --- | --- | --- |
 | 1. Element-level correspondence | E5, SPDX 3 to CycloneDX | `docs/p1/e5-contract.md` section 2, stage 4 |
 | 1. Element-level correspondence | E5, the loss list, the restoration with its proof, and the comparison with the route through SPDX 2.3 | same section, stage 5 |
-| 1. Element-level correspondence | E4, the proofs of `roundtrip_2_3_2` and `norm23_losses`, and the definitions `norm23` and `KnownValues` | `formal/Drafts/Stage1.lean` |
+| 1. Element-level correspondence | Nothing in E4. Its two open theorems are withdrawn. | J35 of B43 |
 | 1. Element-level correspondence | E8, the differential test against 0.1, whose binary is not on the development machine | `docs/worklog.md`, "What to do next" |
 | 2. Semantics of SHACL | The semantics of the fragment, the evaluation, and the proof that they agree | `docs/p1/sparql-inventory.md` |
 | 3. Verified JSON-LD reader | The proof of the reader, which only tests cover today | `docs/worklog.md`, the row of the P1 start |
 | 4. Speed of `decode` | Measurements on SBOMs of a real size after `decodeFast`, and the changes that they call for | `formal/Bomsmith/Rdf/Nodes.lean` |
-| Loss list and restoration | Nothing. `docs/loss-list.md` is the specification, and `apply_entries` is the proof. | J2 to J7 and J23 to J34 of B43 |
+| Loss list and restoration | Nothing. `docs/loss-list.md` is the specification, and `apply_entries` is the proof. | J2 to J7 and J23 to J35 of B43 |
 
 The four parts of P1 do not name OpenVEX, CSAF, `merge`, `diff`, `query`, or `normalize` of `docs/spec.md`. Those functions have no Lean model.
 
@@ -778,7 +778,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J27. A value that only changes its form
 
 - Problem. The comparison also finds a value that no rule calls a loss. The reverse conversion writes it in another place or spelling, as section 11 of the conversion rules lists.
-- Adopted. The loss list holds the value with the kind `other-form`, and `total`, the message, and `--fail-on-loss` do not count it. A field that comes back with another value is `other-value`, and it counts.
+- Adopted. The loss list holds the value with the kind `other-form`, and `total`, the message, and `--fail-on-loss` do not count it. A field that comes back with another value is `other-value`, and it counts. A value of which nothing comes back is `not-returned`, and it counts too.
 - Reason. The restoration needs the value, but B36 decided that such a difference is not a loss. Another value is no difference in form.
 - Other options. Count it. A loss that a rule forgets to declare then also stops a script that uses `--fail-on-loss`. Leave it out of the file. The file is smaller, and the input does not come back.
 
@@ -830,3 +830,10 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. The conversion works, and `givesInputBack` is `false`.
 - Reason. No SBOM has such nodes, and B39 spends no work on them. The answer is still honest.
 - Other options. A canonical labeling, as RDF Dataset Canonicalization defines it. The guarantee covers every graph. Refuse the input. The rule is the same as for the other limits.
+
+### J35. The two theorems about the round trip from SPDX 2.3
+
+- Problem. `roundtrip_2_3_2` and `norm23_losses` were approved on 2026-12-05 and never proved. As they stand, no proof exists. A package with the `homepage` `www.example.org` is a valid document, and the reverse conversion declares a loss for it, which `roundtrip_2_3_2` excludes. B28 found the same for `norm23_losses`.
+- Adopted. Both statements are withdrawn, with `norm23`, `Kept`, `KnownValues`, and `WellFormed2`. The loss list takes over their purpose, which is that a value that does not come back is written down. `lost_iff_listed` and `apply_entries` prove this for the comparison of any two lists of facts, and every direction uses that comparison.
+- Reason. The comparison finds a loss also when a rule forgets to declare it. Three things have no proof, and tests check them. The first is that the facts hold the whole input (`docs/loss-list.md`, "Restoration"). The second is that the report of the conversion, without a loss list, names each change. The third is the exact SPDX 2.3 document that a round trip gives. Checks R7 and R8 of `docs/p1/e4-contract.md` report an undeclared difference on the examples and on 2,000 random documents.
+- Other options. Change the two statements and prove them for the documents where they hold. The exact result of a round trip is then proved for SPDX 2.3. Keep the statements open. Nothing is withdrawn.

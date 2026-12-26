@@ -23,23 +23,23 @@
   },
   "givesInputBack": true,
   "summary": {
-    "total": 0,
+    "total": 1,
     "byKind": {
-      "other-form": 1
+      "not-returned": 1
     }
   },
   "renamed": [],
   "convertedOnly": [],
   "losses": [
     {
-      "kind": "other-form",
+      "kind": "not-returned",
       "action": "dropped",
       "location": {
         "element": "SPDXRef-app",
         "field": "/homepage"
       },
       "original": "",
-      "detail": "The reverse conversion writes this value in another place or in another form."
+      "detail": "The reverse conversion writes no text of this value."
     },
     {
       "kind": "synthesized",

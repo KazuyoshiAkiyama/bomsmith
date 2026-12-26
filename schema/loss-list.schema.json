@@ -137,6 +137,7 @@
               "repeated-identifier",
               "other-form",
               "other-value",
+              "not-returned",
               "synthesized",
               "unsupported-element",
               "unsupported-property",
@@ -569,6 +570,18 @@
             "if": {
               "properties": {
                 "kind": {
+                  "const": "not-returned"
+                }
+              }
+            },
+            "then": {
+              "description": "The reverse conversion writes no text of this value."
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
                   "const": "synthesized"
                 }
               }
@@ -799,6 +812,7 @@
               "repeated-identifier",
               "other-form",
               "other-value",
+              "not-returned",
               "synthesized",
               "unsupported-element",
               "unsupported-property",

@@ -18,7 +18,7 @@
    "steps": [
     "json"
    ],
-   "look": "The output has `software_homePage` with an empty text. The reverse conversion leaves it out, so the loss list has it as `other-form`.",
+   "look": "The output has `software_homePage` with an empty text. The reverse conversion leaves it out, so the loss list has it as `not-returned`.",
    "checks": [
     [
      "output",
@@ -1247,6 +1247,14 @@
    "input": null,
    "steps": [],
    "look": "It is about removed code.",
+   "checks": []
+  },
+  {
+   "id": "J35",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "It is about theorem statements.",
    "checks": []
   }
  ]

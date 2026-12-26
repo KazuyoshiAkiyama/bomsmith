@@ -23,9 +23,9 @@
   },
   "givesInputBack": true,
   "summary": {
-    "total": 3,
+    "total": 4,
     "byKind": {
-      "other-form": 1,
+      "not-returned": 1,
       "unsupported-property": 3
     }
   },
@@ -75,7 +75,7 @@
       "detail": "SPDX 2.3 has no field for this property or for this value, or the field holds one value and the node has more, so the value is not written. Detail: software_contentIdentifier _:c."
     },
     {
-      "kind": "other-form",
+      "kind": "not-returned",
       "action": "dropped",
       "location": {
         "element": "",
@@ -87,7 +87,7 @@
         "software_contentIdentifierValue": "gitoid:blob:sha1:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "type": "software_ContentIdentifier"
       },
-      "detail": "The reverse conversion writes this value in another place or in another form."
+      "detail": "The reverse conversion writes no text of this value."
     },
     {
       "kind": "synthesized",

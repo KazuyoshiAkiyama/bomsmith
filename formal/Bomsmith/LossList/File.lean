@@ -109,6 +109,9 @@ def otherForm : Kind :=
 def otherValue : Kind :=
   { name := "other-value", meaning := "The output does not hold this value, and the reverse conversion writes another one." }
 
+def notReturned : Kind :=
+  { name := "not-returned", meaning := "The reverse conversion writes no text of this value." }
+
 def heldByOutput : List Place := [⟨root, ["dataLicense"], false⟩, ⟨root, ["specVersion"], false⟩]
 
 def contentDigest (j : Json) : String := Convert.Sha256.digest (contentText j).toUTF8
@@ -208,7 +211,7 @@ partial def strings : Json → List String
   | .obj kvs => kvs.toList.flatMap fun (_, v) => strings v
   | _ => []
 
-def Reasons.explain (reasons : Reasons) (format : Format) (place : Place) (original converted : Option Json) : String × String :=
+def Reasons.explain (reasons : Reasons) (format : Format) (returned : Std.HashSet String) (place : Place) (original converted : Option Json) : String × String :=
   match original with
   | none => (synthesized.name, synthesized.meaning)
   | some json =>
@@ -220,7 +223,12 @@ def Reasons.explain (reasons : Reasons) (format : Format) (place : Place) (origi
     let candidates := (format.identifier? json).toList.flatMap ofElement ++
       (fields.flatMap fun (e, k) => (strings json).map fun (s : String) => ReasonKey.mk e k s) ++ (fields.map fun (e, k) => ReasonKey.mk e k none) ++ named ++
       [⟨place.element, "", none⟩] ++ place.path.reverse.map fun (k : String) => ReasonKey.mk none k none
-    let unexplained := if converted.isSome && !heldByOutput.contains place then otherValue else otherForm
+    let texts := strings json
+    let unexplained :=
+      if heldByOutput.contains place then otherForm
+      else if converted.isSome then otherValue
+      else if !texts.isEmpty && texts.all (fun s => s.isEmpty || !returned.contains s) then notReturned
+      else otherForm
     (candidates.findSome? reasons.byPlace.get?).getD (unexplained.name, unexplained.meaning)
 
 structure Conversion where
@@ -246,7 +254,9 @@ def Conversion.file (c : Conversion) (ctx : Spdx3.JsonLd.Context) : Except Strin
     | _, _ => []
   let input := c.input.document ctx []
   let format := c.direction.source.format
-  let losses := LossList.losses format input (back.document ctx renamed) ((Reasons.of c.reasons.get).explain format)
+  let backDocument := back.document ctx renamed
+  let returned := Std.HashSet.ofList (strings backDocument)
+  let losses := LossList.losses format input backDocument ((Reasons.of c.reasons.get).explain format returned)
   let exact := c.unread.isEmpty && match c.input with
     | .graph g => labelsAreExact g
     | .json _ => true

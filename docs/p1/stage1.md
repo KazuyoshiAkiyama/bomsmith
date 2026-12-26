@@ -83,7 +83,7 @@
 
 ## 6. The type of the 2.3 to 3 conversion, and the draft theorem statements (approved 2026-12-05)
 
-`formal/Drafts/Stage1.lean` (outside the build. Check the type with `lake env lean Drafts/Stage1.lean`).
+The approved text is `formal/Drafts/Stage1.approved.txt`. T1, T2, T4, and T6 are proved under `formal/Bomsmith/`, and T3 was withdrawn (J35 of B43 in `docs/open-questions.md`).
 
 ### The types that were fixed
 
@@ -97,17 +97,17 @@
 | --- | --- | --- | --- |
 | T1 | `toSpdx3_sound` | Every triple in the output is a structural triple, or the result of applying a rule to some field. | Follows from the shape of `toSpdx3` (proved in the draft). The use is that a triple can be traced back to a field. |
 | T2 | `toSpdx3_complete` | The result of a rule is in the output. No field is dropped silently. It emits a triple, or it declares a loss, or it hits a "field that carries no information" (`NoInformation`, enumerated one by one with a reason). | The content is the last part. |
-| T3 | `roundtrip_2_3_2` | If `WellFormed2 d`, the result of 2.3 to 3 to 2.3 equals `norm23 d` (array order and duplicates ignored), and the conversion to SPDX 2.3 declares no loss. | Changed from the original proposal (below). |
-| T3 | `norm23_losses` | A field that `norm23` does not preserve has a loss declared at that location (or it is a field that carries no information). | Together with T3, "what does not come back is declared". |
+| T3 (withdrawn, J35 of B43) | `roundtrip_2_3_2` | If `WellFormed2 d`, the result of 2.3 to 3 to 2.3 equals `norm23 d` (array order and duplicates ignored), and the conversion to SPDX 2.3 declares no loss. | Changed from the original proposal (below). |
+| T3 (withdrawn, J35 of B43) | `norm23_losses` | A field that `norm23` does not preserve has a loss declared at that location (or it is a field that carries no information). | Together with T3, "what does not come back is declared". |
 | T4 | `toSpdx2_valid` | For any SPDX 3 input, the SPDX 2.3 document that was written satisfies I1 to I5 and I7. | The I4 checksum is Q4. |
 | T6 | `toSpdx2_respects_equiv` | The result does not depend on triple order. | The suffix used when a generated identifier collides must also be a rule that does not depend on order. |
 
 - Why T3 changed. The original statement was "equal to the original document with the declared losses removed". A loss is not only "a field disappears". `downloadLocation: NONE` comes back as `NOASSERTION`, `PATCH_APPLIED` becomes `PATCH_FOR`, and `filesAnalyzed` is recomputed in the conversion to SPDX 2.3 (mapping table section 8). A function `norm23`, written only on the SPDX 2.3 side, now says what the document becomes on a round trip. The statement splits into "the result equals `norm23 d`" and "`norm23`'s changes have a loss". The same shape as tag-value `tvNorm`. It is not a weakening. The other side of the equality is now explicit.
-- Definitions that still have no body (`structural`, `rule`, `NoInformation`, `norm23`, `KnownValues`, and `toSpdx2`) go back to review when E3 and E4 fill them in.
+- Definitions that still have no body (`structural`, `rule`, `NoInformation`, and `toSpdx2`) go back to review when E3 and E4 fill them in.
 
 ### Points that needed a decision (decided 2026-12-05: Q1 to Q5 all follow the recommendation)
 
-The statements of T1 to T4 and T6 were approved the same day. Definitions that still have no body (`structural`, `rule`, `NoInformation`, `norm23`, `KnownValues`, and `toSpdx2`) go back to review when E3 and E4 fill them in.
+The statements of T1 to T4 and T6 were approved the same day. Definitions that still have no body (`structural`, `rule`, `NoInformation`, and `toSpdx2`) go back to review when E3 and E4 fill them in.
 
 | # | Point | Options | Recommendation, which is the decision |
 | --- | --- | --- | --- |

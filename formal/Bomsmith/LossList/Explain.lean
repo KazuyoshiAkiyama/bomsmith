@@ -24,7 +24,7 @@ def Direction.kinds (d : Direction) : List Kind :=
     | .spdx2ToSpdx3 => spdx2Kinds
     | .spdx3ToSpdx2 => spdx3Kinds
     | .cdxToSpdx3 => cdxKinds.filter (·.name == "lone-surrogate")
-    | .spdx3ToCdx => cdxKinds) ++ [otherForm, otherValue, synthesized]
+    | .spdx3ToCdx => cdxKinds) ++ [otherForm, otherValue, notReturned, synthesized]
 
 def elementAndKeysAt (f : Format) (elements : Std.HashSet String) (input : Json) (pointer : String) : String × List String :=
   let rec go : List String → Json → String → List String → String × List String

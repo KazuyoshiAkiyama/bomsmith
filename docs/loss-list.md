@@ -241,8 +241,9 @@ The other kinds occur in every direction.
 - `synthesized` is a value that the input does not have. The conversion adds it because the format requires it, or the reverse conversion adds it.
 - `other-form` is a value that no rule declares as a loss, and that the reverse conversion writes in another place or in another form. An example is a package that the `SpdxDocument` names as its root. After the reverse conversion, a `software_Sbom` between them names it. The value is in the file so that the restoration can put it back. `total` and `--fail-on-loss` do not count it.
 - `other-value` is a value that no rule declares as a loss, and for which the reverse conversion writes another value. An example is `software_primaryPurpose` of a file with an additional purpose, because `fileTypes` of SPDX 2.3 does not say which one is primary. This kind counts as a loss. `dataLicense` of SPDX 2.3 and `specVersion` of CycloneDX are `other-form` in this case, because the output holds them.
+- `not-returned` is a value that no rule declares as a loss, and of which the reverse conversion writes no text. An example is a `homepage` with no URI scheme, such as `www.example.org`. The SPDX 3 output holds it, and the conversion to SPDX 2.3 does not write it. This kind counts as a loss.
 
-The entries come from the comparison, and the rules only explain them. A rule that forgets to declare a loss therefore gives an entry of one of these two kinds, and never a missing entry.
+The entries come from the comparison, and the rules only explain them. A rule that forgets to declare a loss therefore gives an entry of one of these kinds, and never a missing entry.
 
 ## Limits
 

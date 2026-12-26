@@ -3,7 +3,7 @@
 - Status: written on 2026-12-11, before any conversion code. The baseline is commit `22c1fb1`. Amended once on the same day, still before any conversion code: three equivalences and the rule for a changed relationship in section 4, and the third waiver in section 5. Amended again on 2026-12-12, after the review of the design and before any conversion rule existed. At that commit the tree held only the canonical order of a graph and the validity step of T4. Section 8 lists what the review showed and what changed. Amended a third time after the first run of R7 and R8 on the conversion rules (section 9). Amended a fourth time after the review of the implementation (section 10). Amended a fifth time after the seeded defects of section 3 were run on the conversion (section 11). Amended a sixth time after the prose of the rules was checked against runs (section 12). Amended a seventh time after the review of the tests and of the comments (section 13). Amended six more times: after the validity step was probed (section 14), after the generator wrote more spellings (section 15), after the final review (section 16), after the review of the fixes (section 17), after an audit of this contract (section 18), and after the last check of the prose of the rules against runs (section 19).
 - Scope: work item E4 of `docs/p1/stage1.md`. The conversion reads SPDX 3.0.1 JSON-LD with the reader of `formal/Bomsmith/Spdx3/JsonLd.lean`. It writes SPDX 2.3 JSON with the E1 writer, tag-value with the E1 tag-value writer, and a report.
 - Mapping source: `docs/mapping/spdx2-spdx3.md` sections 8 and 10, and `docs/conversion-rules.md` for the rules that E4 inverts.
-- Approved statements: T4 `toSpdx2_valid` and T6 `toSpdx2_respects_equiv` in `formal/Drafts/Stage1.lean` (approved 2026-12-05), with the approved definitions `Out2`, `DocEquiv`, and `Valid2`.
+- Approved statements: T4 `toSpdx2_valid` and T6 `toSpdx2_respects_equiv` in `formal/Drafts/Stage1.approved.txt` (approved 2026-12-05), with the approved definitions `Out2`, `DocEquiv`, and `Valid2`.
 
 ## 1. Done predicate
 
@@ -20,7 +20,7 @@ A check that did not run is not a pass. A check whose input count differs from t
 | R1 | The model and the proofs build. | `cd formal && lake build --wfail` | Exit 0. No `sorry` and no warning. |
 | R2 | T4 and T6 depend only on the standard axioms. | `cd formal && lake test` | Exit 0. `formal/Test.lean` names `toSpdx2_valid` and `toSpdx2_respects_equiv`. |
 | R3 | The kernel accepts every declaration again. | `cd formal && lake env leanchecker --fresh Bomsmith` | Exit 0. |
-| R4 | The approved definitions and statements did not change. | `python3 scripts/check_approved_statements.py` | The text of every approved declaration equals the text at `aa2fb3b`. `toSpdx2` is listed as filled and awaiting review. `lake env lean Drafts/Stage1.lean` exits 0. |
+| R4 | The approved definitions and statements did not change. | `python3 scripts/check_approved_statements.py` | The text of every approved declaration equals the text at `aa2fb3b`. `toSpdx2` is listed as filled and awaiting review. |
 | R5 | The E3 contract still holds. | `scripts/check_convert.sh` | Exit 0. Checks C5 to C13 of `docs/p1/e3-contract.md` pass. |
 | R6 | Every input converts. | `oracle convert spdx3` on each input | 15 conversions exit 0: the 9 files `examples/*/output.spdx3.json`, the fixture `tests/convert/rich.spdx3.json`, and the 5 regression inputs below. |
 | R7 | A round trip changes only what a report declares. | `oracle roundtrip` on each input | For each of the 9 inputs `examples/*/input.spdx.json`, the check converts the document to SPDX 3 and back, and compares the result with the input by the rule of section 4. No difference is undeclared. For the 8 inputs other than `lossy`, the conversion to SPDX 2.3 declares no loss. |
@@ -101,7 +101,7 @@ Until 2026-12-25 the table had a tenth row, the ninth in its order: an external 
 
 A rewrite moves no declaration to another value. When `B` lists a member of `documentDescribes` as synthesized, the entry covers the member and the relationship with no comment. It does not cover a relationship with a comment.
 
-The approved statement `norm23_losses` has no such rewrite. It requires a loss at each of these fields. That difference is a point for the maintainer's review, and this contract does not settle it.
+The statement `norm23_losses` had no such rewrite. J35 of B43 in `docs/open-questions.md` withdrew it.
 
 ## 5. The waivers in R9
 
@@ -130,8 +130,7 @@ Where the mapping gives no rule for a case, the conversion declares a loss and `
 
 ## 7. What this contract does not cover
 
-- T3, the statements `roundtrip_2_3_2` and `norm23_losses`, stays in `formal/Drafts/Stage1.lean` without a proof. R7 and R8 test the round trip. They do not prove it.
-- `norm23` and `KnownValues` get no body under this contract.
+- T3, the statements `roundtrip_2_3_2` and `norm23_losses`, was withdrawn on 2026-12-26 (J35 of B43 in `docs/open-questions.md`). R7 and R8 test that a round trip has no undeclared difference, up to the rewrites of section 4. They do not prove it.
 - The element-level differential test against bomsmith 0.1 is work item E8. The 0.1 binary is not on this machine.
 - The annotate, drop, and fail policies of the mapping are a later layer. The conversion returns losses and does not act on them.
 - The definition `toSpdx2` gets a body in E4. The decision of 2026-12-05 sends that body back to review. Passing this contract does not approve it.
