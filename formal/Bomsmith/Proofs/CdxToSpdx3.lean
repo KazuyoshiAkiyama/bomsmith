@@ -258,7 +258,7 @@ theorem dependencies_written (c : Ctx) (v : V) (h : ("dependencies", v) ∈ c.fi
       exact Or.inl (Or.inr hm))
   refine ⟨c.generated ("relationship" :: frm.iri :: V.RelationshipType.dependsOn.iri ::
     ((d.dependsOn.getD []).filterMap c.target?).map (·.iri)), sub _ ?_, sub _ ?_, sub _ ?_⟩ <;>
-    simp only [dependsOnTriples, h1, h2, relationship, Bool.false_eq_true, ite_false, List.mem_append]
+    simp only [dependsOnTriples, h1, h2, relationship, relationshipIri, Bool.false_eq_true, ite_false, List.mem_append]
   · simp
   · exact Or.inr (Or.inl (Or.inr (List.mem_map.2 ⟨_, List.mem_map.2 ⟨to, hto, rfl⟩, rfl⟩)))
   · simp
@@ -278,5 +278,62 @@ theorem annotations_written (c : Ctx) (v : V) (h : ("annotations", v) ∈ c.fiel
   refine ⟨c.generated ("annotation" :: s.iri :: (annotationParts c a raw).key), sub _ ?_, sub _ ?_, sub _ ?_⟩ <;>
     simp only [annotationTriples, List.mem_flatMap] <;>
     refine ⟨s, hmem, ?_⟩ <;> simp [element, annotationParts]
+
+theorem vulnerabilities_cover (fields : O) (inputName : String) :
+    ∀ q, JV.obj q ∈ listOf (fields.get? "vulnerabilities") →
+      ∃ x ∈ (Ctx.of fields inputName).vulnerabilities, x.fields = q := by
+  intro q hq
+  obtain ⟨i, hi⟩ := List.getElem?_of_mem hq
+  have hraw : rawVulnerability (.obj q) i ∈ rawVulnerabilities fields := by
+    simp only [rawVulnerabilities, List.mem_map]
+    exact ⟨(.obj q, i), List.mem_zipIdx_iff_getElem?.2 hi, rfl⟩
+  rw [← nameAll_raw (namespaceOf fields inputName) (nameAll (namespaceOf fields inputName)
+    (nameAll (namespaceOf fields inputName) ∅ (rawComponents fields)).2 (rawServices fields)).2
+    (rawVulnerabilities fields), List.mem_map] at hraw
+  obtain ⟨⟨r', name, named⟩, hn, hr⟩ := hraw
+  simp only [Ctx.of, List.mem_map]
+  exact ⟨_, ⟨_, hn, rfl⟩, congrArg RawComponent.fields hr⟩
+
+theorem vulnerability_mem {c : Ctx} {v : V} (h : ("vulnerabilities", v) ∈ c.fields) {x : VulnerabilityElement}
+    (hx : x ∈ c.vulnerabilities) {t : Triple} (ht : t ∈ vulnerabilityTriples c x) : t ∈ toSpdx3 c :=
+  written_mem h rfl (by
+    simp only [documentRule, vulnerabilitiesRule, List.mem_append, List.mem_flatMap]
+    exact Or.inl ⟨x, hx, ht⟩)
+
+theorem vulnerabilities_kept (c : Ctx) (v : V) (h : ("vulnerabilities", v) ∈ c.fields) :
+    ∀ x ∈ c.vulnerabilities, isA (.iri x.iri) Class.security_Vulnerability.iri ∈ toSpdx3 c ∧
+      ∀ t ∈ keep x.iri "vulnerability" (.obj x.fields), t ∈ toSpdx3 c := fun x hx =>
+  ⟨vulnerability_mem h hx (by simp [vulnerabilityTriples, element]),
+   fun t ht => vulnerability_mem h hx (by simp [vulnerabilityTriples, ht])⟩
+
+theorem affects_written (c : Ctx) (v : V) (h : ("vulnerabilities", v) ∈ c.fields) (x : VulnerabilityElement)
+    (hx : x ∈ c.vulnerabilities) (y : Vulnerability) (hr : (Vulnerability.readObj x.fields).toOption = some y)
+    (a : Affected) (ha : a ∈ y.affects.getD []) (to : Target) (hto : c.target? a.ref = some to) :
+    match vexStatus? y with
+    | some status => ∃ r, isA (.iri r) status.toClass.iri ∈ toSpdx3 c ∧ link (.iri r) P.«from» x.iri ∈ toSpdx3 c ∧
+        link (.iri r) P.relationshipType status.toRelationshipType.iri ∈ toSpdx3 c ∧
+        link (.iri r) P.to to.iri ∈ toSpdx3 c
+    | none => ∃ r, isA (.iri r) C.relationship ∈ toSpdx3 c ∧ link (.iri r) P.«from» to.iri ∈ toSpdx3 c ∧
+        link (.iri r) P.relationshipType V.RelationshipType.hasAssociatedVulnerability.iri ∈ toSpdx3 c ∧
+        link (.iri r) P.to x.iri ∈ toSpdx3 c := by
+  have ht : to ∈ (y.affects.getD []).filterMap (c.target? ·.ref) := List.mem_filterMap.2 ⟨a, ha, hto⟩
+  have sub : ∀ t ∈ affectsTriples c x.iri y, t ∈ toSpdx3 c := fun t hm =>
+    vulnerability_mem h hx (by simp only [vulnerabilityTriples, hr, List.mem_append]; exact Or.inr (Or.inr hm))
+  unfold affectsTriples at sub
+  cases hs : vexStatus? y with
+  | none =>
+    simp only [hs, List.mem_append, List.mem_flatMap] at sub
+    refine ⟨relationshipIri c to.iri V.RelationshipType.hasAssociatedVulnerability [x.iri], ?_, ?_, ?_, ?_⟩ <;>
+      exact sub _ (Or.inr ⟨to, ht, by simp [relationship, element]⟩)
+  | some status =>
+    have hne : ((y.affects.getD []).filterMap (c.target? ·.ref)).isEmpty = false := by
+      cases hx : (y.affects.getD []).filterMap (c.target? ·.ref) <;> simp_all
+    simp only [hs, hne, List.mem_append, Bool.false_eq_true, ite_false] at sub
+    refine ⟨relationshipIri c x.iri status.toRelationshipType (((y.affects.getD []).filterMap (c.target? ·.ref)).map (·.iri)), ?_, ?_, ?_, ?_⟩ <;>
+      refine sub _ (Or.inr (Or.inl ?_)) <;> simp only [relationship, element, List.mem_append]
+    · simp
+    · simp
+    · simp
+    · exact Or.inl (Or.inr (List.mem_map.2 ⟨_, List.mem_map.2 ⟨to, ht, rfl⟩, rfl⟩))
 
 end Bomsmith.CdxToSpdx3

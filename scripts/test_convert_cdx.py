@@ -190,10 +190,11 @@ def original(output):
                 "authors": contacts(a for a in (o.nodes[i] for i in o.info["createdBy"]) if a["type"] == "Person")}
     if "dataLicense" in o.document and "metadata.licenses" not in kept:
         metadata["licenses"] = [license_of(o, o.document["dataLicense"], {})]
-    roots = [i for i in o.sbom.get("rootElement", []) if o.nodes[i].get("comment") != SERVICE]
+    vulnerabilities = o.of_type("security_Vulnerability")
+    roots = [i for i in o.sbom.get("rootElement", []) if o.nodes[i].get("comment") != SERVICE and o.nodes[i] not in vulnerabilities]
     roots = [component(o, o.nodes[i]) for i in roots]
     services = [n for n in o.of_type("software_Package") if n.get("comment") == SERVICE]
-    top = [component(o, o.nodes[i]) for i in o.sbom.get("element", []) if o.nodes[i] not in services]
+    top = [component(o, o.nodes[i]) for i in o.sbom.get("element", []) if o.nodes[i] not in services + vulnerabilities]
     if ("bomsmith:cdx-roots", "true") not in o.entries(o.document) and roots:
         metadata["component"] = roots[0]
     d = {"bomFormat": "CycloneDX", "components": top, "properties": properties(o, o.document)}
@@ -201,6 +202,7 @@ def original(output):
     if o.base.startswith("urn:uuid:"):
         d["serialNumber"] = o.base[:-1]
     d["services"] = [o.kept(n)["service"] for n in services if ("bomsmith:cdx:nestedService", "true") not in o.entries(n)]
+    d["vulnerabilities"] = [o.kept(n)["vulnerability"] for n in vulnerabilities]
     for key, read in (("externalReferences", lambda o: references(o.document)), ("dependencies", dependencies), ("annotations", annotations)):
         if key not in kept:
             d[key] = list(read(o))
@@ -216,7 +218,7 @@ def original(output):
 
 
 UNORDERED = {"components", "hashes", "properties", "authors", "lifecycles", "externalReferences", "omniborId", "swhid",
-             "services", "dependencies", "dependsOn", "annotations", "subjects"}
+             "services", "dependencies", "dependsOn", "annotations", "subjects", "vulnerabilities"}
 MULTISET = {"components", "services"}
 
 
@@ -229,7 +231,7 @@ def shape(v, key=None):
             texts = [json.dumps(x, sort_keys=True) for x in xs]
             return sorted(texts if key in MULTISET else set(texts))
         return xs
-    return v
+    return int(v) if isinstance(v, float) and v.is_integer() else v
 
 
 def pick(r, *values):
@@ -290,8 +292,27 @@ REFS = ["a", "b", "a b", "a%20b", "pkg:npm/a@1", "\u00e9#/?", "s", "t", "nowhere
         "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x%20y", "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1"]
 
 
+STATES = {"exploitable": ("Affected", "affects"), "not_affected": ("NotAffected", "doesNotAffect"),
+          "false_positive": ("NotAffected", "doesNotAffect"), "resolved": ("Fixed", "fixedIn"),
+          "resolved_with_pedigree": ("Fixed", "fixedIn"), "in_triage": ("UnderInvestigation", "underInvestigationFor")}
+
+
+def random_vulnerability(r, refs):
+    ref = lambda: pick(r, *refs) if r.random() < .8 else pick(r, *REFS)
+    analysis = {"state": lambda: pick(r, *STATES, "odd"), "justification": lambda: pick(r, "code_not_present", "requires_configuration", "odd"),
+                "response": lambda: pick(r, [], ["update", "rollback"]), "detail": lambda: pick(r, "x", "")}
+    optional = {"bom-ref": lambda: pick(r, "a", "v", "v w", "bomsmith-1"), "id": lambda: pick(r, "CVE-2024-12345", "GHSA-1", ""),
+                "source": lambda: pick(r, {}, {"name": "NVD", "url": "https://e.org/v"}), "description": lambda: "d",
+                "published": lambda: pick(r, "2024-01-01T00:00:00Z", "2024-01-01T00:00:00.5+09:00", "yesterday"),
+                "updated": lambda: "2024-02-01T00:00:00Z", "ratings": lambda: [{"score": pick(r, 0.0, 1.5)}],
+                "analysis": lambda: {k: make() for k, make in analysis.items() if r.random() < .6},
+                "affects": lambda: [{"ref": ref(), **pick(r, {}, {"versions": [{"version": "1", "status": "unaffected"}]})}
+                                    for _ in range(r.randrange(4))]}
+    return {k: make() for k, make in optional.items() if r.random() < .6}
+
+
 def refs_of(d):
-    named = [c["bom-ref"] for key in ("components", "services") for c in d.get(key, []) if "bom-ref" in c]
+    named = [c["bom-ref"] for key in ("components", "services", "vulnerabilities") for c in d.get(key, []) if "bom-ref" in c]
     return named * 4 + ["urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x"]
 
 
@@ -353,6 +374,7 @@ def random_document(seed):
         d["components"] += [dict(c) for c in d["components"] if r.random() < .1]
     for key, make in {"externalReferences": lambda: [random_reference(r)], "properties": lambda: [random_property(r)],
                       "services": lambda: [random_service(r) for _ in range(r.randrange(3))],
+                      "vulnerabilities": lambda: [random_vulnerability(r, refs_of(d)) for _ in range(r.randrange(4))],
                       "dependencies": lambda: random_dependencies(r, refs_of(d)),
                       "compositions": lambda: [{"aggregate": pick(r, "complete", "incomplete", "unknown", "odd"),
                                                 "dependencies": [pick(r, *refs_of(d))]} for _ in range(r.randrange(3))],
@@ -527,6 +549,108 @@ class ConvertCdx(unittest.TestCase):
             dependencies = [{"ref": link + " b", "dependsOn": refs}, {"ref": link + "%20b", "dependsOn": ["b"]}]
             o = self.convert(bom(components=parts, dependencies=dependencies, compositions=stated))
             self.assertEqual(self.relationships(o), [(link + "%20b", ["b"], None)])
+
+    def assessment(self, analysis, affects=("a",), **members):
+        parts = [{"type": "library", "name": n, "bom-ref": n} for n in "ab"]
+        vulnerability = {"bom-ref": "v", "id": "CVE-2024-12345", "affects": [{"ref": a} for a in affects], **members}
+        if analysis is not None:
+            vulnerability["analysis"] = analysis
+        o = self.convert(bom(components=parts, vulnerabilities=[vulnerability]))
+        return o, [n for n in o.nodes.values() if "relationshipType" in n]
+
+    def test_the_states_of_an_analysis(self):
+        for state, (name, kind) in STATES.items():
+            with self.subTest(state):
+                o, [r] = self.assessment({"state": state}, "ab")
+                self.assertEqual((r["type"], r["relationshipType"]), (f"security_Vex{name}VulnAssessmentRelationship", kind))
+                self.assertEqual((r["from"], sorted(r["to"])), (o.base + "v", [o.base + "a", o.base + "b"]))
+        for analysis in (None, {}, {"detail": "x"}):
+            o, relationships = self.assessment(analysis, "ab")
+            self.assertEqual(sorted((r["type"], r["from"], r["relationshipType"], r["to"]) for r in relationships),
+                             [("Relationship", o.base + n, "hasAssociatedVulnerability", [o.base + "v"]) for n in "ab"])
+
+    def test_the_statement_of_an_assessment(self):
+        action, impact, reason = "security_actionStatement", "security_impactStatement", "security_justificationType"
+        state = "CycloneDX analysis state: "
+        for analysis, expected in (
+                ({"state": "exploitable", "detail": "d", "response": ["update"]}, {action: "d"}),
+                ({"state": "exploitable", "detail": "", "response": ["update", "rollback"]}, {action: "CycloneDX response: update, rollback"}),
+                ({"state": "exploitable", "response": []}, {action: state + "exploitable"}),
+                ({"state": "not_affected", "detail": "d", "justification": "code_not_present"}, {impact: "d", reason: "vulnerableCodeNotPresent"}),
+                ({"state": "not_affected", "justification": "code_not_reachable"}, {reason: "vulnerableCodeNotInExecutePath"}),
+                ({"state": "not_affected", "justification": "requires_dependency"}, {impact: "CycloneDX justification: requires_dependency"}),
+                ({"state": "not_affected", "detail": "d", "justification": "requires_dependency"},
+                 {impact: "d\nCycloneDX justification: requires_dependency"}),
+                ({"state": "not_affected", "detail": ""}, {impact: state + "not_affected"}),
+                ({"state": "false_positive"}, {impact: state + "false_positive"}),
+                ({"state": "resolved", "detail": "d", "justification": "code_not_present"}, {}),
+                ({"state": "in_triage", "detail": "d"}, {})):
+            with self.subTest(analysis):
+                _, [r] = self.assessment(analysis)
+                self.assertEqual({k: v for k, v in r.items() if k.startswith("security_")}, expected)
+
+    def test_a_vulnerability(self):
+        o, _ = self.assessment(None, source={"name": "NVD", "url": "https://e.org/v"}, description="d",
+                               published="2024-01-01T00:00:00+09:00", updated="2024-02-01T00:00:00.5Z")
+        v = o.nodes[o.base + "v"]
+        self.assertEqual((v["type"], v["name"], v["description"]), ("security_Vulnerability", "CVE-2024-12345", "d"))
+        self.assertEqual((v["security_publishedTime"], v["security_modifiedTime"]), ("2023-12-31T15:00:00Z", "2024-02-01T00:00:00Z"))
+        self.assertEqual(v["externalIdentifier"], [{"type": "ExternalIdentifier", "externalIdentifierType": "cve",
+                                                    "identifier": "CVE-2024-12345", "identifierLocator": ["https://e.org/v"]}])
+        self.assertIn(v["spdxId"], o.sbom["element"])
+        self.assertNotIn(v["spdxId"], o.sbom.get("rootElement", []))
+        o, _ = self.assessment(None, id="CVE-2024-0001", source={"name": "NVD", "url": ""})
+        self.assertEqual(o.nodes[o.base + "v"]["externalIdentifier"],
+                         [{"type": "ExternalIdentifier", "externalIdentifierType": "cve", "identifier": "CVE-2024-0001"}])
+        o, _ = self.assessment(None, id="")
+        self.assertEqual(o.nodes[o.base + "v"]["name"], "")
+        self.assertNotIn("externalIdentifier", o.nodes[o.base + "v"])
+        for name in ("GHSA-1", "CVE-abcd-12345", "CVE-24-12345", "CVE-2024-123", "CVE-2024-1234x", "cve-2024-12345"):
+            o, _ = self.assessment(None, id=name)
+            self.assertEqual(o.nodes[o.base + "v"]["externalIdentifier"][0]["externalIdentifierType"], "securityOther")
+
+    def test_vulnerabilities_with_one_id_are_two_elements(self):
+        twice = [{"id": "CVE-2024-12345", "analysis": {"state": s}, "affects": [{"ref": "a"}]} for s in ("resolved", "in_triage")]
+        for name in ({}, {"bom-ref": "v"}):
+            o = self.convert(bom(components=[{"type": "library", "name": "a", "bom-ref": "a"}], vulnerabilities=[{**x, **name} for x in twice]))
+            self.assertEqual(len(o.of_type("security_Vulnerability")), 2)
+            self.assertEqual(sorted(n["relationshipType"] for n in o.nodes.values() if "relationshipType" in n), ["fixedIn", "underInvestigationFor"])
+
+    def test_two_equal_vulnerabilities_are_one_element(self):
+        o = self.convert(bom(vulnerabilities=[{"id": "CVE-2024-12345"}] * 2))
+        self.assertEqual(len(o.of_type("security_Vulnerability")), 1)
+
+    def test_references_to_a_vulnerability(self):
+        parts = [{"type": "library", "name": "a", "bom-ref": "a"}]
+        note = {"subjects": ["v"], "annotator": {"organization": {"name": "O"}}, "timestamp": "2024-01-01T00:00:00Z", "text": "x"}
+        d = bom(components=parts, vulnerabilities=[{"bom-ref": "v"}], annotations=[note], dependencies=[{"ref": "a", "dependsOn": ["v"]}])
+        o = self.convert(d)
+        self.assertEqual([a["subject"] for a in o.of_type("Annotation")], [o.base + "v"])
+        self.assertEqual(self.relationships(o), [("a", ["v"], None)])
+        d["vulnerabilities"][0]["bom-ref"] = "a"
+        d["annotations"][0]["subjects"] = ["a"]
+        o = self.convert(d)
+        [a] = o.of_type("Annotation")
+        self.assertEqual(o.nodes[a["subject"]]["type"], "software_Package")
+
+    def test_the_roots_of_a_vex_document(self):
+        link = "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#a"
+        d = bom(vulnerabilities=[{"bom-ref": "v", "analysis": {"state": "in_triage"}, "affects": [{"ref": link}, {"ref": "nowhere"}]}])
+        o = self.convert(d)
+        self.assertEqual(o.sbom["rootElement"], [o.base + "v"])
+        self.assertEqual([m["externalSpdxId"] for m in o.document["import"]], [link])
+        [r] = o.of_type("security_VexUnderInvestigationVulnAssessmentRelationship")
+        self.assertEqual(r["to"], [link])
+        del d["vulnerabilities"][0]["analysis"]
+        o = self.convert(d)
+        self.assertEqual([m["externalSpdxId"] for m in o.document["import"]], [link])
+        [r] = o.of_type("Relationship")
+        self.assertEqual((r["from"], r["to"]), (link, [o.base + "v"]))
+        for others in ({"services": [{"name": "s"}]}, {"metadata": {"component": {"type": "library", "name": "a"}}}):
+            o = self.convert(bom(vulnerabilities=[{"bom-ref": "v"}], **others))
+            self.assertEqual([o.nodes[i]["type"] for i in o.sbom["rootElement"]], ["software_Package"])
+        o = self.convert(bom(vulnerabilities=[]))
+        self.assertEqual(o.kept(o.document)["vulnerabilities"], [])
 
     def test_an_annotation_on_a_bom_link_declares_it(self):
         link = "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x"

@@ -80,6 +80,19 @@ class CdxTables(unittest.TestCase):
         self.assertEqual(table, {name: rows["incomplete_*" if name.startswith("incomplete_") else name]
                                  for name in table})
 
+    def test_states(self):
+        rows = re.findall(r"((?:\w+)(?: and \w+)?) becomes? `(?:security_)?…?(\w+?)(?:VulnAssessmentRelationship)?…?` \((?:[^`)]*`)(\w+)`",
+                          between("| `affects[]` and `analysis.state` | ", "No `analysis` becomes"))
+        found = {name: f"{cls}VulnAssessmentRelationship {kind}" for names, cls, kind in rows for name in names.split(" and ")}
+        self.assertEqual(self.tables["state"], found)
+
+    def test_justifications(self):
+        rows = {}
+        for names, target in re.findall(r"^\| (`.*) \| (.*) \|$", between("VEX reasons (", "`componentNotPresent` is not mapped"), re.M):
+            for name in re.findall(r"`(\w+)`", names):
+                rows[name] = target.strip("`") if target.startswith("`") else "-"
+        self.assertEqual(self.tables["justification"], rows)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -159,6 +159,10 @@ def cdxTablesCmd : IO UInt32 := do
     IO.println s!"phase\t{ctorName a}\t{(a.toSpdx3.map (localName ·.iri)).getD "-"}"
   for a in Aggregate.all do
     IO.println s!"aggregate\t{ctorName a}\t{localName a.toSpdx3.iri}"
+  for a in AnalysisState.all do
+    IO.println s!"state\t{ctorName a}\t{localName a.toSpdx3.toClass.iri} {localName a.toSpdx3.toRelationshipType.iri}"
+  for a in Justification.all do
+    IO.println s!"justification\t{ctorName a}\t{(a.toSpdx3.map (localName ·.iri)).getD "-"}"
   return 0
 
 open Bomsmith.Json Bomsmith.Spdx2.Json in

@@ -6,8 +6,8 @@ import Bomsmith.Spdx2To3.Build
 import Bomsmith.Spdx3To2.MakeValid
 
 /-!
-The input of the conversion from CycloneDX to SPDX 3: the components and the services, each with its
-IRI. The rules read the JSON value and not `Cdx.Json.Doc`, because a key that the model does not
+The input of the conversion from CycloneDX to SPDX 3: the components, the services, and the
+vulnerabilities, each with its IRI. The rules read the JSON value and not `Cdx.Json.Doc`, because a key that the model does not
 hold must reach the output too.
 -/
 
@@ -19,6 +19,7 @@ def digest (parts : List String) : String := hash16 (parts.map fun s => s!"{s.ut
 
 structure RawComponent where
   pointer : String
+  hashedInName : String := pointer
   fields : O
   children : List String
   underMetadata : Bool
@@ -69,6 +70,13 @@ def rawComponents (o : O) : List RawComponent :=
 
 def rawServices (o : O) : List RawComponent := flattenList "services" "/services/" false 0 (topTrees "services" o)
 
+def rawVulnerability (v : V) (i : Nat) : RawComponent :=
+  { pointer := s!"/vulnerabilities/{i}", hashedInName := (toJson v).compress, fields := objOf (some v),
+    children := [], underMetadata := false }
+
+def rawVulnerabilities (o : O) : List RawComponent :=
+  (listOf (o.get? "vulnerabilities")).zipIdx.map fun (v, i) => rawVulnerability v i
+
 def hexDigit (n : Nat) : Char := "0123456789ABCDEF".toList.getD n '0'
 
 /-- RFC 3986 §2.1. Only an unreserved character stays, so two names give two texts. -/
@@ -93,6 +101,10 @@ structure Service where
   fields : O
   isNested : Bool
 
+structure VulnerabilityElement where
+  iri : String
+  fields : O
+
 structure ElementRef where
   iri : String
   holdsRef : Bool
@@ -102,6 +114,7 @@ structure Ctx where
   nsBase : String
   components : List Component
   services : List Service
+  vulnerabilities : List VulnerabilityElement
   elementOfRef : Std.HashMap String ElementRef
   iriOfPointer : Std.HashMap String String
 
@@ -126,15 +139,15 @@ def namespaceOf (fields : O) (inputName : String) : String :=
 abbrev Named := List (RawComponent × String × Bool) × Std.HashSet String
 
 def nameStep (nsBase : String) (acc : Named) (r : RawComponent) : Named :=
-  let byPosition := (r, "bomsmith-" ++ digest [r.pointer], false)
+  let unnamed := (r, "bomsmith-" ++ digest [r.hashedInName], false)
   match strOf r.fields "bom-ref" with
   | some ref =>
     let name := percentEncode ref
     if reservedPrefixes.any (·.isPrefixOf ref) || acc.2.contains ref ||
         (nsBase ++ name).utf8ByteSize > ({} : Limits).idBytes then
-      (byPosition :: acc.1, acc.2)
+      (unnamed :: acc.1, acc.2)
     else ((r, name, true) :: acc.1, acc.2.insert ref)
-  | none => (byPosition :: acc.1, acc.2)
+  | none => (unnamed :: acc.1, acc.2)
 
 def nameAll (nsBase : String) (seen : Std.HashSet String) (raw : List RawComponent) : Named :=
   raw.foldl (nameStep nsBase) ([], seen)
@@ -142,7 +155,8 @@ def nameAll (nsBase : String) (seen : Std.HashSet String) (raw : List RawCompone
 def Ctx.of (fields : O) (inputName : String) : Ctx :=
   let nsBase := namespaceOf fields inputName
   let named := nameAll nsBase ∅ (rawComponents fields)
-  let namedServices := (nameAll nsBase named.2 (rawServices fields)).1.reverse
+  let services := nameAll nsBase named.2 (rawServices fields)
+  let vulnerabilities := (nameAll nsBase services.2 (rawVulnerabilities fields)).1.reverse
   let components := named.1.reverse
   let iriOfPointer : Std.HashMap String String :=
     components.foldl (init := ∅) fun m (r, name, _) => m.insert r.pointer (nsBase ++ name)
@@ -150,9 +164,10 @@ def Ctx.of (fields : O) (inputName : String) : Ctx :=
     components := components.map fun (r, name, namedByRef) =>
       { iri := nsBase ++ name, fields := r.fields, isFile := strOf r.fields "type" == some "file",
         children := r.children.filterMap iriOfPointer.get?, underMetadata := r.underMetadata, namedByRef },
-    services := namedServices.map fun (r, name, _) =>
+    services := services.1.reverse.map fun (r, name, _) =>
       { iri := nsBase ++ name, fields := r.fields, isNested := (r.pointer.splitOn "/").length > 3 },
-    elementOfRef := (components ++ namedServices).foldl (init := ∅) fun m (r, name, namedByRef) =>
+    vulnerabilities := vulnerabilities.map fun (r, name, _) => { iri := nsBase ++ name, fields := r.fields },
+    elementOfRef := (components ++ services.1.reverse ++ vulnerabilities).foldl (init := ∅) fun m (r, name, namedByRef) =>
       match strOf r.fields "bom-ref" with
       | some ref => m.insertIfNew ref { iri := nsBase ++ name, holdsRef := namedByRef }
       | none => m }

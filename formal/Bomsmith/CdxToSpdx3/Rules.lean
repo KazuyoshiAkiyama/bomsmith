@@ -2,7 +2,7 @@ import Bomsmith.CdxToSpdx3.Input
 import Bomsmith.Mapping.Cdx
 
 /-!
-The rules of `docs/mapping/spdx3-cdx16.md` sections 1 to 4, except for `vulnerabilities`. A key of the
+The rules of `docs/mapping/spdx3-cdx16.md` sections 1 to 4. A key of the
 document, of `metadata`, or of a component with no rule is kept as JSON,
 unless `heldElsewhere` says that the output holds it.
 -/
@@ -142,10 +142,13 @@ def licenseTarget (c : Ctx) (ts : List LicenseText) : String × List Triple :=
 
 end Licenses
 
+def relationshipIri (c : Ctx) (frm : String) (type : V.RelationshipType) (to : List String) : String :=
+  c.generated ("relationship" :: frm :: type.iri :: to)
+
 def relationship (c : Ctx) (frm : String) (type : V.RelationshipType) (to : List String)
-    (completeness : Option V.RelationshipCompleteness := none) : List Triple :=
-  let r := c.generated ("relationship" :: frm :: type.iri :: to)
-  element c r C.relationship ++ [link (.iri r) P.«from» frm, link (.iri r) P.relationshipType type.iri] ++
+    (completeness : Option V.RelationshipCompleteness := none) (cls : String := C.relationship) : List Triple :=
+  let r := relationshipIri c frm type to
+  element c r cls ++ [link (.iri r) P.«from» frm, link (.iri r) P.relationshipType type.iri] ++
   to.map (link (.iri r) P.to) ++ completeness.toList.map (link (.iri r) P.completeness ·.iri)
 
 def licenseObjects (v : V) : V := .arr ((listOf (some v)).filterMap fun x => (objOf (some x)).get? "license")
@@ -215,10 +218,12 @@ def cpeType? (s : String) : Option V.ExternalIdentifierType :=
   else if "cpe:/".isPrefixOf s then some .cpe22
   else none
 
-def identifier (iri : String) (type : V.ExternalIdentifierType) (value : String) : List Triple :=
+def identifier (iri : String) (type : V.ExternalIdentifierType) (value : String)
+    (locator : Option String := none) : List Triple :=
   let x : Term := .bnode ("extid-" ++ digest [iri, type.iri, value])
   [linkN (.iri iri) P.externalIdentifier x, isA x C.externalIdentifier,
-   link x P.externalIdentifierType type.iri, lit x P.identifier value]
+   link x P.externalIdentifierType type.iri, lit x P.identifier value] ++
+  locator.toList.map fun u => lit x (core "identifierLocator") u Xsd.anyURI
 
 def syftCpe : String := "syft:cpe23"
 
@@ -472,6 +477,77 @@ def servicesRule (c : Ctx) : Written :=
   | xs => { triples := xs.flatMap (serviceTriples c) ++
               rootsWithoutComponent c ((xs.filter (!·.isNested)).map (·.iri)) }
 
+section Vulnerabilities
+
+def security (name : String) : String := terms ++ "Security/" ++ name
+
+def isCve (id : String) : Bool :=
+  match id.splitOn "-" with
+  | ["CVE", year, n] => year.length == 4 && n.length ≥ 4 && year.all Char.isDigit && n.all Char.isDigit
+  | _ => false
+
+def nonEmpty (s : Option String) : Option String := s.filter (!·.isEmpty)
+
+def stateTable : List (String × AnalysisState) := AnalysisState.all.map fun a => (ctorName a, a)
+def justificationTable : List (String × Justification) := Justification.all.map fun a => (ctorName a, a)
+
+def vexStatus? (v : Vulnerability) : Option VexStatus :=
+  ((v.analysis.bind (·.state)).bind fun s => stateTable.lookup s).map (·.toSpdx3)
+
+def vexStatement (r : Term) (status : VexStatus) (a : Analysis) : List Triple :=
+  let state := "CycloneDX analysis state: " ++ a.state.getD ""
+  match status with
+  | .affected =>
+    let response := match a.response.getD [] with
+      | [] => none
+      | xs => some ("CycloneDX response: " ++ ", ".intercalate xs)
+    [lit r (security "actionStatement") ((nonEmpty a.detail <|> response).getD state)]
+  | .notAffected =>
+    let mapped := (a.justification.bind fun j => justificationTable.lookup j).bind (·.toSpdx3)
+    let unmapped := if mapped.isSome then none else a.justification.map ("CycloneDX justification: " ++ ·)
+    let texts := (nonEmpty a.detail).toList ++ unmapped.toList
+    (mapped.toList.map (link r (security "justificationType") ·.iri)) ++
+    match texts with
+    | [] => if mapped.isSome then [] else [lit r (security "impactStatement") state]
+    | _ => [lit r (security "impactStatement") ("\n".intercalate texts)]
+  | .fixed | .underInvestigation => []
+
+def affectsTriples (c : Ctx) (iri : String) (v : Vulnerability) : List Triple :=
+  let targets := (v.affects.getD []).filterMap (c.target? ·.ref)
+  targets.flatMap (·.triples) ++
+  match vexStatus? v with
+  | none => targets.flatMap fun t => relationship c t.iri V.RelationshipType.hasAssociatedVulnerability [iri]
+  | some status =>
+    if targets.isEmpty then []
+    else
+      let to := targets.map (·.iri)
+      relationship c iri status.toRelationshipType to (cls := status.toClass.iri) ++
+      vexStatement (.iri (relationshipIri c iri status.toRelationshipType to)) status (v.analysis.getD {})
+
+def vulnerabilityTriples (c : Ctx) (x : VulnerabilityElement) : List Triple :=
+  let node : Term := .iri x.iri
+  element c x.iri Class.security_Vulnerability.iri ++ [link (.iri c.sbomIri) P.element x.iri] ++
+  keep x.iri "vulnerability" (.obj x.fields) ++
+  match (Vulnerability.readObj x.fields).toOption with
+  | none => []
+  | some v =>
+    let time (p : String) (t : Option String) : List Triple :=
+      ((t.bind toUtc).map fun s => lit node (security p) s Xsd.dateTimeStamp).toList
+    let identifiers := match nonEmpty v.id with
+      | none => []
+      | some id =>
+        let type : V.ExternalIdentifierType := if isCve id then .cve else .securityOther
+        identifier x.iri type id (nonEmpty (v.source.bind (·.url)))
+    optLit node P.name v.id ++ optLit node P.description v.description ++ identifiers ++
+    time "publishedTime" v.published ++ time "modifiedTime" v.updated ++ affectsTriples c x.iri v
+
+def vulnerabilitiesRule (c : Ctx) : Written :=
+  let isRoot := c.components.isEmpty && c.services.isEmpty
+  { triples := c.vulnerabilities.flatMap (vulnerabilityTriples c) ++
+      if isRoot then c.vulnerabilities.map fun x => link (.iri c.sbomIri) P.rootElement x.iri else [] }
+
+end Vulnerabilities
+
 structure AnnotationParts where
   agent : String × List Triple
   keptAnnotator : Option V
@@ -535,6 +611,7 @@ def documentRule (c : Ctx) (key : String) (v : V) : Written :=
     | iris => { triples := iris.map (link (.iri c.sbomIri) P.element) ++ rootsWithoutComponent c iris }
   | "dependencies" => dependenciesRule c v
   | "services" => servicesRule c
+  | "vulnerabilities" => vulnerabilitiesRule c
   | "annotations" => annotationsRule c v
   | "externalReferences" => externalReferencesRule c.docIri false v
   | "properties" => propertiesRule c.docIri v

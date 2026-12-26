@@ -199,4 +199,62 @@ def Aggregate.toSpdx3 : Aggregate → V.RelationshipCompleteness
 
 theorem Aggregate.mem_all (a : Aggregate) : a ∈ Aggregate.all := by cases a <;> decide
 
+inductive VexStatus where
+  | affected | notAffected | fixed | underInvestigation
+  deriving DecidableEq, Repr, Inhabited
+
+def VexStatus.toClass : VexStatus → Class
+  | .affected => .«security_VexAffectedVulnAssessmentRelationship»
+  | .notAffected => .«security_VexNotAffectedVulnAssessmentRelationship»
+  | .fixed => .«security_VexFixedVulnAssessmentRelationship»
+  | .underInvestigation => .«security_VexUnderInvestigationVulnAssessmentRelationship»
+
+def VexStatus.toRelationshipType : VexStatus → V.RelationshipType
+  | .affected => .«affects»
+  | .notAffected => .«doesNotAffect»
+  | .fixed => .«fixedIn»
+  | .underInvestigation => .«underInvestigationFor»
+
+inductive AnalysisState where
+  | «resolved» | «resolved_with_pedigree» | «exploitable» | «in_triage» | «false_positive» | «not_affected»
+  deriving DecidableEq, Repr, Inhabited
+
+def AnalysisState.all : List AnalysisState :=
+  [.«resolved», .«resolved_with_pedigree», .«exploitable», .«in_triage», .«false_positive», .«not_affected»]
+
+def AnalysisState.toSpdx3 : AnalysisState → VexStatus
+  | .«exploitable» => .affected
+  | .«not_affected» | .«false_positive» => .notAffected
+  | .«resolved» | .«resolved_with_pedigree» => .fixed
+  | .«in_triage» => .underInvestigation
+
+theorem AnalysisState.mem_all (a : AnalysisState) : a ∈ AnalysisState.all := by cases a <;> decide
+
+inductive Justification where
+  | «code_not_present» | «code_not_reachable» | «requires_configuration» | «requires_dependency»
+  | «requires_environment» | «protected_by_compiler» | «protected_at_runtime» | «protected_at_perimeter»
+  | «protected_by_mitigating_control»
+  deriving DecidableEq, Repr, Inhabited
+
+def Justification.all : List Justification :=
+  [.«code_not_present», .«code_not_reachable», .«requires_configuration», .«requires_dependency»,
+   .«requires_environment», .«protected_by_compiler», .«protected_at_runtime», .«protected_at_perimeter»,
+   .«protected_by_mitigating_control»]
+
+def Justification.toSpdx3 : Justification → Option V.security_VexJustificationType
+  | .«code_not_present» => some .«vulnerableCodeNotPresent»
+  | .«code_not_reachable» => some .«vulnerableCodeNotInExecutePath»
+  | .«protected_by_mitigating_control» => some .«inlineMitigationsAlreadyExist»
+  | .«requires_configuration» | .«requires_dependency» | .«requires_environment»
+  | .«protected_by_compiler» | .«protected_at_runtime» | .«protected_at_perimeter» => none
+
+theorem Justification.mem_all (a : Justification) : a ∈ Justification.all := by cases a <;> decide
+
+def Justification.ofSpdx3 (t : V.security_VexJustificationType) : Option Justification :=
+  Justification.all.find? (·.toSpdx3 == some t)
+
+theorem Justification.ofSpdx3_toSpdx3 (a : Justification) (t : V.security_VexJustificationType)
+    (h : a.toSpdx3 = some t) : Justification.ofSpdx3 t = some a := by
+  cases a <;> cases t <;> first | (simp [toSpdx3] at h; done) | decide
+
 end Bomsmith.Mapping.Cdx

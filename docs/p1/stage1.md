@@ -138,6 +138,8 @@ The statements of T1 to T4 and T6 were approved the same day. Definitions that s
 | External reference types | 43 | `RefType.sources_toSpdx3` (the SPDX 3 type alone gives the original type, except for `other`) |
 | Lifecycle phases | 7 | `Phase.ofSpdx3_toSpdx3` (every phase except `discovery` and `decommission` returns to the original), `Phase.ofSpdx3_eq_none` (`runtime` is the only SPDX 3 type of an SBOM with no phase) |
 | Values of `aggregate` | 10 | None. Seven values become `incomplete`, and two become `noAssertion`. |
+| Values of `analysis.state` | 6 | None. Two values become the class for "not affected", and two become the class for "fixed". |
+| Values of `analysis.justification` | 9 | `Justification.ofSpdx3_toSpdx3` (each of the three values with an SPDX 3 value returns to the original) |
 
 - Checks. `scripts/test_cdx_tables.py` compares `oracle cdx-tables` with the text of the mapping. A script outside the repository compared the values and their order with the schema of section 7 on 2026-12-26, and found no difference.
-- Not in the tables. The mapping also maps the states and the justifications of a vulnerability. The generated model holds the classes and the vocabularies for both. The table has no reverse function for the component types. The conversion to CycloneDX needs the extension of the element too, as section 5 of the mapping says.
+- Not in the tables. The table has no reverse function for the component types. The conversion to CycloneDX needs the extension of the element too, as section 5 of the mapping says.

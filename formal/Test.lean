@@ -19,7 +19,8 @@ open Bomsmith.Mapping in
 
 open Bomsmith.Mapping.Cdx in
 #assert_standard_axioms ComponentType.toSpdx3_inj HashAlg.ofSpdx3_toSpdx3 HashAlg.ofSpdx3_eq_none
-  RefType.sources_toSpdx3 Phase.ofSpdx3_eq_none Phase.ofSpdx3_toSpdx3 Aggregate.mem_all
+  RefType.sources_toSpdx3 Phase.ofSpdx3_eq_none Phase.ofSpdx3_toSpdx3 Aggregate.mem_all AnalysisState.mem_all
+  Justification.mem_all Justification.ofSpdx3_toSpdx3
 
 open Bomsmith.Spdx2.Json in
 #assert_standard_axioms Doc.read_write
@@ -73,6 +74,6 @@ open Bomsmith.Spdx3To2 in
 open Bomsmith.Restore in
 #assert_standard_axioms applyAll_entries applyAll_applied get?_setField get?_setField_other getAt_setAt mem_assemble
 
-#assert_standard_axioms Bomsmith.CdxToSpdx3.toSpdx3_sound Bomsmith.CdxToSpdx3.toSpdx3_complete Bomsmith.CdxToSpdx3.items_cover Bomsmith.CdxToSpdx3.components_cover Bomsmith.CdxToSpdx3.heldElsewhere_cases Bomsmith.CdxToSpdx3.services_cover Bomsmith.CdxToSpdx3.services_kept Bomsmith.CdxToSpdx3.dependencies_written Bomsmith.CdxToSpdx3.annotations_written
+#assert_standard_axioms Bomsmith.CdxToSpdx3.toSpdx3_sound Bomsmith.CdxToSpdx3.toSpdx3_complete Bomsmith.CdxToSpdx3.items_cover Bomsmith.CdxToSpdx3.components_cover Bomsmith.CdxToSpdx3.heldElsewhere_cases Bomsmith.CdxToSpdx3.services_cover Bomsmith.CdxToSpdx3.services_kept Bomsmith.CdxToSpdx3.dependencies_written Bomsmith.CdxToSpdx3.annotations_written Bomsmith.CdxToSpdx3.vulnerabilities_cover Bomsmith.CdxToSpdx3.vulnerabilities_kept Bomsmith.CdxToSpdx3.affects_written
 
 def main : IO UInt32 := pure 0
