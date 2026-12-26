@@ -54,15 +54,13 @@ SPDX-License-Identifier = "Apache-2.0 AND CC0-1.0"
 SPDX-FileComment = "Holds values of examples in https://github.com/openvex/spec/blob/93139bd2c65390b504e47f82f11c50451289f93a/OPENVEX-SPEC.md, which names no copyright holder."
 
 [[annotations]]
-path = "docs/mapping/spdx2-spdx3.md"
+path = [
+  "docs/conversion-rules.md",
+  "docs/mapping/spdx2-spdx3.md",
+  "formal/Bomsmith/Mapping/Relationship.lean",
+  "tests/convert/tables.baseline.tsv",
+]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama"
 SPDX-License-Identifier = "Apache-2.0 AND Community-Spec-1.0"
 SPDX-FileComment = "Holds tables of docs/diffs-from-previous-editions.md in https://github.com/spdx/using, commit 10e4b14, which names no copyright holder."
-
-[[annotations]]
-path = "spec-sources/packs/core/shapes/core.ttl"
-precedence = "override"
-SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama"
-SPDX-License-Identifier = "Apache-2.0 AND Community-Spec-1.0"
-SPDX-FileComment = "Three comments hold sentences of https://github.com/spdx/spdx-3-model, tag 3.0.1, which names no copyright holder."

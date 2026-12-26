@@ -2,7 +2,7 @@
 
 OpenVEX holds only VEX statements. It is not an SBOM. bomsmith reads OpenVEX into elements of the SPDX 3 Security profile (a vulnerability and VEX relationships). It writes the VEX relationships of an SPDX 3 graph, including a graph read from SPDX 2.3 or from CycloneDX, out as OpenVEX (ADR 0007).
 
-Sources. OpenVEX Specification v0.2.0 (`OPENVEX-SPEC.md` in https://github.com/openvex/spec, commit `93139bd`, 2026-10-30) and the JSON Schema in the same repository (`openvex_json_schema.json`, shipped in this tree). The SPDX 3.0.1 Security profile (https://spdx.github.io/spdx-spec/v3.0.1/model/Security/). The minimum requirements for VEX are CISA's Minimum Requirements for VEX (2023-04).
+Sources. OpenVEX Specification v0.2.0 (`OPENVEX-SPEC.md` in https://github.com/openvex/spec, commit `93139bd`, 2026-10-30) and the JSON Schema in the same repository (`openvex_json_schema.json`). The SPDX 3.0.1 Security profile (https://spdx.github.io/spdx-spec/v3.0.1/model/Security/). The minimum requirements for VEX are CISA's Minimum Requirements for VEX (2023-04).
 
 ## 1. Document
 

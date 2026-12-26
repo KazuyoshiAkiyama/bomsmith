@@ -81,7 +81,7 @@ bcore:DeclaredInExternalMap a sh:NodeShape ;
 
 bcore:VexFromVulnerability a sh:NodeShape ;
   rdfs:label "VEX relationships start at a vulnerability" ;
-  rdfs:comment "The from: end of a VEX relationship must be a /Security/Vulnerability classed element (SPDX 3.0.1 VexVulnAssessmentRelationship)." ;
+  rdfs:comment "SPDX 3.0.1 allows only a Vulnerability at the from: end of a VEX relationship (class VexVulnAssessmentRelationship)." ;
   sh:targetClass security:VexAffectedVulnAssessmentRelationship, security:VexNotAffectedVulnAssessmentRelationship,
     security:VexFixedVulnAssessmentRelationship, security:VexUnderInvestigationVulnAssessmentRelationship ;
   sh:property [ sh:path core:from ;
@@ -137,7 +137,7 @@ bcore:EpssRange a sh:NodeShape ;
 
 bcore:RangeOrder a sh:NodeShape ;
   rdfs:label "Ranges do not end before they begin" ;
-  rdfs:comment "beginIntegerRange must be less than or equal to endIntegerRange (SPDX 3.0.1 PositiveIntegerRange; SPDX 2.3 9.3, 9.4)." ;
+  rdfs:comment "A range whose beginIntegerRange is greater than its endIntegerRange covers nothing (SPDX 3.0.1 PositiveIntegerRange; SPDX 2.3 9.3, 9.4)." ;
   sh:targetClass core:PositiveIntegerRange ;
   sh:property [ sh:path core:beginIntegerRange ; sh:lessThanOrEquals core:endIntegerRange ;
     sh:message "the range begins after it ends"@en ] .
@@ -157,7 +157,7 @@ bcore:CollectionWithoutDocuments a sh:NodeShape ;
 
 bcore:CollectionHasRoot a sh:NodeShape ;
   rdfs:label "Collections with elements have a root" ;
-  rdfs:comment "If the ElementCollection has at least 1 element, it must also have at least 1 rootElement (SPDX 3.0.1 ElementCollection)." ;
+  rdfs:comment "Only a collection with no element may leave out its rootElement (SPDX 3.0.1 ElementCollection)." ;
   sh:targetSubjectsOf core:element ;
   sh:property [ sh:path core:rootElement ; sh:minCount 1 ;
     sh:message "a collection with elements must have a root element"@en ] .

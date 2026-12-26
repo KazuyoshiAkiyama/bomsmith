@@ -10,14 +10,13 @@ copyright holder and the license of each file, by path.
 | --- | --- | --- |
 | `spec-sources/spdx-model.ttl` (SPDX 3.0.1 model) | SPDX Project, https://spdx.org/rdf/3.0.1/ | Community Specification License 1.0 (`LICENSES/Community-Spec-1.0.txt`) |
 | `spec-sources/spdx-context.jsonld` (SPDX 3.0.1 JSON-LD context) | SPDX Project, https://spdx.org/rdf/3.0.1/ | Community Specification License 1.0 (`LICENSES/Community-Spec-1.0.txt`) |
-| Tables of `docs/diffs-from-previous-editions.md`, in `docs/mapping/spdx2-spdx3.md` | SPDX "Using SPDX", https://github.com/spdx/using, commit `10e4b14` | Community Specification License 1.0 |
-| Three sentences of the SPDX 3.0.1 model documents, in `spec-sources/packs/core/shapes/core.ttl` | SPDX Project, https://github.com/spdx/spdx-3-model, tag `3.0.1` | Community Specification License 1.0 |
+| Tables of `docs/diffs-from-previous-editions.md`, in `docs/mapping/spdx2-spdx3.md`, `docs/conversion-rules.md`, `formal/Bomsmith/Mapping/Relationship.lean`, and `tests/convert/tables.baseline.tsv` | SPDX "Using SPDX", https://github.com/spdx/using, commit `10e4b14` | Community Specification License 1.0 |
 | Values of examples in the OpenVEX specification, in `example.openvex.json`, `app.openvex.json`, and `app.csaf.json` under `tests/regression/files/` | OpenVEX, `OPENVEX-SPEC.md` in https://github.com/openvex/spec, commit `93139bd` | CC0-1.0 (`LICENSES/CC0-1.0.txt`) |
 
 The files in `formal/Bomsmith/Generated/` are generated from the SPDX 3.0.1
 model by `xtask`, and are under Apache-2.0 and the Community Specification
-License 1.0. The rest of the rule packs in `spec-sources/packs/` is
-original work and is Apache-2.0 like the rest of the repository.
+License 1.0. The rule packs in `spec-sources/packs/` are
+original work and are Apache-2.0 like the rest of the repository.
 
 ## Build-time dependencies (not redistributed)
 

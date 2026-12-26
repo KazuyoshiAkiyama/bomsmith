@@ -13,11 +13,9 @@ LICENSES/Community-Spec-1.0.txt. These files remain under that
 license; they are not covered by this repository's Apache License 2.0.
 
 The files in formal/Bomsmith/Generated/ are generated from the SPDX 3.0.1
-model above. docs/mapping/spdx2-spdx3.md holds tables of "Using SPDX"
-(https://github.com/spdx/using), and spec-sources/packs/core/shapes/core.ttl
-holds three sentences of the SPDX 3.0.1 model documents
-(https://github.com/spdx/spdx-3-model). These files are under the Apache
-License 2.0 and the Community Specification License 1.0.
+model above. Four other files hold tables of "Using SPDX"
+(https://github.com/spdx/using), and REUSE.toml names them. All of these files
+are under the Apache License 2.0 and the Community Specification License 1.0.
 
 Three test inputs hold values of examples in the OpenVEX specification
 (https://github.com/openvex/spec), which is under CC0-1.0. REUSE.toml names
