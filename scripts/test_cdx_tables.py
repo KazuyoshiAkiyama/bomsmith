@@ -68,8 +68,8 @@ class CdxTables(unittest.TestCase):
         self.assertEqual(table, {name: rows.get(name, "other") for name in table})
 
     def test_phases(self):
-        rows = prose_rows(between("`software_sbomType`. ", ", decommission to an extension. |"))
-        self.assertEqual(self.tables["phase"], rows | {"decommission": "-"})
+        rows = prose_rows(between("`software_sbomType`. ", ", discovery and decommission to an extension."))
+        self.assertEqual(self.tables["phase"], rows | {"discovery": "-", "decommission": "-"})
 
     def test_aggregates(self):
         rows = prose_rows(between("of that element's `dependsOn` relationship. ", ". |"))

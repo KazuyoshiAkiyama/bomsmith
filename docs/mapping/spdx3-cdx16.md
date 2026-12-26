@@ -1,7 +1,7 @@
 # Mapping between SPDX 3.0.1 and CycloneDX 1.6
 
-- Status: needs review (open-questions B1 and B2). It is implemented as a draft, before a person has checked it.
-- Sources. The CycloneDX 1.6 JSON Schema (`schema/bom-1.6.schema.json`, https://github.com/CycloneDX/specification commit `ad83dae`, Apache-2.0) and the official SPDX 3.0.1 model. There is no official mapping table between the two, so every row is a bomsmith judgment.
+- Status: approved by the maintainer on 2026-12-26 (open-questions B1 and B2).
+- Sources. The CycloneDX 1.6 JSON Schema (`schema/bom-1.6.schema.json`, https://github.com/CycloneDX/specification commit `ad83dae`, Apache-2.0) and the official SPDX 3.0.1 model. There is no official mapping table between the two, so every row is a bomsmith judgment. The lifecycles and some external-reference types follow protobom (https://github.com/protobom/protobom commit `38ec1bf`).
 - Read accepts 1.6 and 1.7. A document of 1.5 or earlier is read as 1.6, with a warning. Write emits 1.6. A document whose source was CycloneDX 1.7 is written back as 1.7, because a field that exists only in 1.7 does not pass the 1.6 schema.
 - Check. Of the official CycloneDX samples (https://github.com/CycloneDX/bom-examples commit `7d9172d`, CC0-1.0, fetched by `cargo xtask fetch-testdata`), the 52 documents of versions 1.4 to 1.7 round-trip CycloneDX to SPDX 3 to CycloneDX and agree field by field. The only differences are normalization of the time to UTC and `specVersion` (`crates/bomsmith-fmt-cdx/tests/cdx.rs`). The CycloneDX output of 56 SPDX 2 and SPDX 3 documents from spdx-examples all pass the CycloneDX 1.6 JSON Schema and bomsmith's validation, and a second conversion produces the same bytes.
 
@@ -21,7 +21,7 @@
 | `metadata.authors[]` | A `Person` (`name`, and `email` as an `externalIdentifier`) in `createdBy`. |
 | `metadata.manufacturer.name` (1.6, the organization that built the BOM) | An `Organization` in `createdBy`. The original JSON is also kept in an extension property. In the reverse direction, the first `Organization` in `createdBy` becomes `metadata.manufacturer`, and every later one is a loss. SPDX 2 `Creator: Organization:` was being dropped on the way to CycloneDX. |
 | `metadata.tools.components[]` (and the 1.4 form `tools[]`) | A `Tool` in `createdUsing` (the name is `name-version`). If there is no author, a `SoftwareAgent` of the same name goes in `createdBy`. In the reverse direction, split `name-version` into `name` and `version` when the part after the last `-` is digits, or `v` plus digits. That is the SPDX 2 section 6.8 spelling. |
-| `metadata.lifecycles[].phase` | `software_sbomType`. design to design, pre-build to source, build to build, post-build to deployed, operations to runtime, discovery to analyzed, decommission to an extension. |
+| `metadata.lifecycles[].phase` | `software_sbomType`. design to design, pre-build to source, build to build, post-build to analyzed, operations to deployed, discovery and decommission to an extension. |
 | `metadata.component` | A package (section 3). It is the Sbom `rootElement`. When it is absent, the top-level components and services become the Sbom `rootElement`, and that fact is kept as an extension mark on `SpdxDocument` (`bomsmith:cdx-roots`), so writing back does not create `metadata.component`. A BOM with neither components nor services has an empty Sbom. |
 | `metadata.licenses` | `SpdxDocument.dataLicense`. When there is more than one entry, or an entry that is neither `license.id` nor `expression`, the original JSON is also kept in the extension property `bomsmith:cdx:metadata.licenses`. |
 | `version`, `specVersion`, `metadata.supplier`, `manufacturer` (in addition to the row above), `manufacture`, `compositions` (the part not used in section 4), `formulation`, `declarations`, `definitions`, `signature`, and the document `properties` | Extension properties of `SpdxDocument`. |
@@ -47,13 +47,13 @@
 | `purl` | `software_packageUrl` (on a `file`, the extension property `bomsmith:cdx:purl`) |
 | `cpe` | `externalIdentifier` (cpe23 when it starts with `cpe:2.3:`, cpe22 when it starts with `cpe:/`). In the reverse direction, when there are several CPEs, the first in document order becomes `cpe`. Yocto puts the CPE that matches NVD first, and a scanner reads only `cpe`. Choosing by dictionary order turned curl into `curl:curl`, and Grype's findings fell from 40 to 0. A second or later CPE 2.3 becomes the property `syft:cpe23` (the form Syft writes, and that Syft and Grype read as a CPE. On read, `syft:cpe23` is also a CPE). A second or later CPE 2.2 is a loss. |
 | `omniborId[]` and `swhid[]` | `software_contentIdentifier` (gitoid and swhid) |
-| `externalReferences[]` | `externalRef` from the table below. The first `website` also goes in `software_homePage`, and the first `distribution` also goes in `software_downloadLocation` (packages only). When there is a field other than `url`, `type`, and `comment` (for example `hashes`, or 1.7 `properties`), or when the type maps to the same SPDX 3 type as another type (for example `exploitability-statement`), the original JSON is also kept in the extension property `bomsmith:cdx:externalReferences`. |
+| `externalReferences[]` | `externalRef` from the table below. The first `website` also goes in `software_homePage`, and the first `distribution` also goes in `software_downloadLocation` (packages only). When there is a field other than `url`, `type`, and `comment` (for example `hashes`, or 1.7 `properties`), or when the type maps to the same SPDX 3 type as another type (for example `attestation`), the original JSON is also kept in the extension property `bomsmith:cdx:externalReferences`. |
 | `mime-type` | `contentType`. SPDX 3 has this only on a file, so anything other than `file` uses the extension property `bomsmith:cdx:mime-type`. |
 | Nested `components[]` | A `contains` relationship from the parent |
 | `properties[]` | An extension property, under the original name |
 | `group`, `scope`, `publisher`, `swid`, `pedigree`, `evidence`, `releaseNotes`, `modelCard`, `data`, `cryptoProperties`, `tags`, `modified`, `author`, and `signature` | Extension property `bomsmith:cdx:<name>` |
 
-External-reference types. vcs to vcs, issue-tracker to issueTracker, website to altWebPage, advisories to securityAdvisory, mailing-list to mailingList, social to socialMedia, chat to chat, documentation to documentation, support to support, source-distribution to sourceArtifact, distribution to altDownloadLocation, license to license, build-meta to buildMeta, build-system to buildSystem, release-notes to releaseNotes, security-contact to securityPolicy, attestation to secureSoftwareAttestation, threat-model to securityThreatModel, adversary-model to securityAdversaryModel, risk-assessment to riskAssessment, vulnerability-assertion and exploitability-statement to vulnerabilityExploitabilityAssessment, pentest-report to securityPenTestReport, static-analysis-report to staticAnalysisReport, dynamic-analysis-report to dynamicAnalysisReport, runtime-analysis-report to runtimeAnalysisReport, component-analysis-report to componentAnalysisReport, certification-report to certificationReport, quality-metrics to qualityAssessmentReport, rfc-9116 to securityPolicy, and anything else to other (the original type is kept at the start of `comment` as `cdx:<type>`).
+External-reference types. vcs to vcs, issue-tracker to issueTracker, website to altWebPage, advisories to securityAdvisory, mailing-list to mailingList, social to socialMedia, chat to chat, documentation to documentation, support to support, source-distribution to sourceArtifact, distribution to altDownloadLocation, license to license, build-meta to buildMeta, build-system to buildSystem, release-notes to releaseNotes, threat-model to securityThreatModel, adversary-model to securityAdversaryModel, risk-assessment to riskAssessment, vulnerability-assertion to vulnerabilityDisclosureReport, exploitability-statement to vulnerabilityExploitabilityAssessment, pentest-report to securityPenTestReport, static-analysis-report to staticAnalysisReport, dynamic-analysis-report to dynamicAnalysisReport, runtime-analysis-report to runtimeAnalysisReport, component-analysis-report to componentAnalysisReport, certification-report to certificationReport, rfc-9116 to securityPolicy, and anything else to other (the original type is kept at the start of `comment` as `cdx:<type>`).
 
 ## 4. Dependencies, composition, vulnerabilities, and annotations
 
@@ -89,6 +89,7 @@ Follow the correspondence above in reverse. Also apply the following.
 - `metadata.component` is the first `rootElement` of the `SpdxDocument`, or of the `Sbom` when there is no document. When the document root is an Sbom, that Sbom's `rootElement` is also a candidate (Yocto's SPDX 3).
 - A vulnerability `id` is `name`, otherwise the identifier of an `externalIdentifier` (cve first). `analysis.detail` is the first of `security_impactStatement`, `security_actionStatement`, and `security_statusNotes` on the VEX relationship.
 - Packages and files become components. When a `contains` child has only one parent, nest it. Otherwise lay the components out flat. A child of `metadata.component` (the root) is not nested. It is placed in the top-level `components`, and the property `bomsmith:cdx-contained-by` (the value is the root `bom-ref`) keeps the `contains`. Reading it back restores `contains`. Scanners do not read under `metadata.component`. OSV-Scanner found none of the packages syft had placed under a directory root (`docs/notes/scanners.md`). A BOM read from CycloneDX that already had components under `metadata.component` (cdxgen's Go workspace) keeps that mark (`bomsmith:cdx-nested-in-metadata`) and is nested as before.
+- The `type` of a component is the one that the table of section 3 maps to the class and the `software_primaryPurpose`. It is `cryptographic-asset` only when the extension says so. Otherwise it is `application`, which the schema names for a component that has no more specific type. A purpose that `application` does not keep, such as `archive` or `other`, is a loss.
 - An `email` of a creator or similar is written only when it has the shape of an email address (a local part, `@`, and a domain, with no whitespace, `<>`, or `,`). Any other value, such as one read from syft's `name (A <a@x>, B <b@y>)`, is appended to the name in parentheses, because it does not match the schema's `idn-email`.
 - A `bom-ref` is the remainder of the IRI when the IRI is under the namespace, with percent-encoding reversed. Otherwise it is the IRI itself.
 - A `dependsOn` relationship returns to `dependencies`, and `completeness` returns to `compositions`. A relationship to `NoneElement` is an empty `dependsOn`.
@@ -108,12 +109,14 @@ Follow the correspondence above in reverse. Also apply the following.
 - A `bom-ref` created on read (`bomsmith-` plus 16 hex digits) is not written when nothing else refers to it.
 - Order is deterministic. Components, dependencies, and vulnerabilities are ordered by `bom-ref` (or by IRI). The original array order is not kept.
 
-## 6. Points not yet fixed (for the review to decide)
+## 6. Points that the review decided
 
-1. How to join several `license.id` values. Today the join is `AND`.
-2. ~~Creating both an `SpdxDocument` and an `Sbom`~~. Decided by the maintainer. The document root is an Sbom (B21).
-3. The extension namespace `bomsmith:cdx:`, and holding the value as a JSON string.
-4. How to fill in a VEX `actionStatement` when there is none.
-5. ~~Representing a service as a `software_Package`~~. Decided by the maintainer (ADR 0004).
-6. Writing a document whose source was 1.7 back as 1.7 (the spec says "1.6 or later").
-7. Preferring write-back from an extension property over the hub value. After the hub is edited, a write to CycloneDX lets the old extension value win.
+The maintainer approved the text above on 2026-12-26, and with it the points below, except point 4.
+
+1. Several `license.id` values are joined with `AND`.
+2. The document root is an Sbom (B21).
+3. An extension entry for a field with no place in SPDX 3 has the prefix `bomsmith:cdx:`, and its value is a JSON string.
+4. How to fill in a VEX `actionStatement` when there is neither `detail` nor `response` is still open.
+5. A service is a `software_Package` (ADR 0004).
+6. A document whose source was 1.7 is written back as 1.7.
+7. A value in an extension entry is written back in preference to the value of the hub. When somebody edits the hub, the old value of the extension wins.

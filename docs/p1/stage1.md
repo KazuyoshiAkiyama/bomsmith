@@ -135,9 +135,9 @@ The statements of T1 to T4 and T6 were approved the same day. Definitions that s
 | --- | --- | --- |
 | Component types | 13 | `ComponentType.toSpdx3_inj` (no two types become the same class and purpose) |
 | Hash algorithms | 12 | `HashAlg.ofSpdx3_toSpdx3` (every algorithm returns to the original), `HashAlg.ofSpdx3_eq_none` (the ten SPDX 3 algorithms that CycloneDX 1.6 does not have) |
-| External reference types | 43 | `RefType.sources_toSpdx3` (the SPDX 3 type alone gives the original type, except for `other`, `securityPolicy`, and `vulnerabilityExploitabilityAssessment`) |
-| Lifecycle phases | 7 | `Phase.ofSpdx3_toSpdx3` (every phase except `decommission` returns to the original), `Phase.toSpdx3_ofSpdx3` (every SPDX 3 type of an SBOM returns to the original) |
+| External reference types | 43 | `RefType.sources_toSpdx3` (the SPDX 3 type alone gives the original type, except for `other`) |
+| Lifecycle phases | 7 | `Phase.ofSpdx3_toSpdx3` (every phase except `discovery` and `decommission` returns to the original), `Phase.ofSpdx3_eq_none` (`runtime` is the only SPDX 3 type of an SBOM with no phase) |
 | Values of `aggregate` | 10 | None. Seven values become `incomplete`, and two become `noAssertion`. |
 
 - Checks. `scripts/test_cdx_tables.py` compares `oracle cdx-tables` with the text of the mapping. A script outside the repository compared the values and their order with the schema of section 7 on 2026-12-26, and found no difference.
-- Not in the tables. The mapping also maps the states and the justifications of a vulnerability. The generated model holds the classes and the vocabularies for both. The table has no reverse function for the component types. A package with the purpose `other` is a `cryptographic-asset` only when the extension says so, and the mapping does not give a component type for a purpose such as `archive`. B1 of `docs/open-questions.md` lists that point with the other open ones.
+- Not in the tables. The mapping also maps the states and the justifications of a vulnerability. The generated model holds the classes and the vocabularies for both. The table has no reverse function for the component types. The conversion to CycloneDX needs the extension of the element too, as section 5 of the mapping says.

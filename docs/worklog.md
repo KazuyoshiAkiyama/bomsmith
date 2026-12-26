@@ -4,7 +4,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 ## Premises
 
-- The work items of P0 have entries in the table below. Of the work items of P1 (`docs/p1/stage1.md`), E0 to E4 have code. The maintainer has not reviewed E3 and E4 yet. Of E2, the maintainer approved the statement of `Cdx.Json.Doc.read_write`. E5, the conversion between SPDX 3 and CycloneDX, has its enumeration tables. The conversion waits for the open rows of B1.
+- The work items of P0 have entries in the table below. Of the work items of P1 (`docs/p1/stage1.md`), E0 to E4 have code. The maintainer has not reviewed E3 and E4 yet. Of E2, the maintainer approved the statement of `Cdx.Json.Doc.read_write`. E5, the conversion between SPDX 3 and CycloneDX, has its enumeration tables, and the maintainer approved its mapping (B1) on 2026-12-26.
 - Commits go to `main` in meaningful units, after `git status`, the difference from `origin/main`, and the checks are confirmed again. A forced push is never allowed (maintainer, 2026-12-25).
 - B35 of `docs/open-questions.md` decides how to choose a conversion rule. B39 decides which input bomsmith refuses.
 
@@ -18,6 +18,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-26 | The maintainer approved the mapping between CycloneDX and SPDX 3 with five decisions (B1 and B2 of `docs/open-questions.md`). The mapping, the tables of `Mapping/Cdx.lean`, and their theorems follow the decisions. |
 | 2026-12-26 | The Security profile in the generated model, which the vulnerability tables of E5 need. `gen-lean` adds 13 classes, 4 vocabularies, and 20 properties, and the rest of the model stays the same. No output of a conversion changes. `oracle decode` now counts a Security element as classified. `scripts/test_model_json.py` compares the names in `model.json` with the terms of `spec-sources/spdx-context.jsonld`, and the members of each vocabulary with the values that the shapes allow. `gen-lean` now also refuses a property shape that has several values of one key. |
 | 2026-12-26 | P1 E5: the enumeration tables between CycloneDX 1.6 and SPDX 3 (`Mapping/Cdx.lean`, `oracle cdx-tables`, `scripts/test_cdx_tables.py`). No conversion uses them yet. Eight rows differ from protobom, and B1 of `docs/open-questions.md` lists them for the maintainer. Section 8 of `docs/p1/stage1.md` has the design. |
 | 2026-12-26 | A limit of 100 items for each list of types (point 4 of B39 in `docs/open-questions.md`, and section 13 of `docs/conversion-rules.md`). `parseSbom` refuses a list of more than 100 items under `type` or `@type`. The Rust SPDX 3 core gets the same limit. |

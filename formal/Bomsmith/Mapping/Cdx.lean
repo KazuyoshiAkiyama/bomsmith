@@ -124,12 +124,10 @@ def RefType.toSpdx3 : RefType → V.ExternalRefType
   | .«build-meta» => .«buildMeta»
   | .«build-system» => .«buildSystem»
   | .«release-notes» => .«releaseNotes»
-  | .«security-contact» => .«securityPolicy»
-  | .«attestation» => .«secureSoftwareAttestation»
   | .«threat-model» => .«securityThreatModel»
   | .«adversary-model» => .«securityAdversaryModel»
   | .«risk-assessment» => .«riskAssessment»
-  | .«vulnerability-assertion» => .«vulnerabilityExploitabilityAssessment»
+  | .«vulnerability-assertion» => .«vulnerabilityDisclosureReport»
   | .«exploitability-statement» => .«vulnerabilityExploitabilityAssessment»
   | .«pentest-report» => .«securityPenTestReport»
   | .«static-analysis-report» => .«staticAnalysisReport»
@@ -137,19 +135,17 @@ def RefType.toSpdx3 : RefType → V.ExternalRefType
   | .«runtime-analysis-report» => .«runtimeAnalysisReport»
   | .«component-analysis-report» => .«componentAnalysisReport»
   | .«certification-report» => .«certificationReport»
-  | .«quality-metrics» => .«qualityAssessmentReport»
   | .«rfc-9116» => .«securityPolicy»
-  | .«bom» | .«distribution-intake» | .«model-card» | .«log» | .«configuration» | .«evidence»
-  | .«formulation» | .«maturity-report» | .«codified-infrastructure» | .«poam»
-  | .«electronic-signature» | .«digital-signature» | .«other» => .«other»
+  | .«bom» | .«distribution-intake» | .«security-contact» | .«model-card» | .«log» | .«configuration»
+  | .«evidence» | .«formulation» | .«attestation» | .«maturity-report» | .«codified-infrastructure»
+  | .«quality-metrics» | .«poam» | .«electronic-signature» | .«digital-signature» | .«other» => .«other»
 
 theorem RefType.mem_all (a : RefType) : a ∈ RefType.all := by cases a <;> decide
 
 def RefType.sources (t : V.ExternalRefType) : List RefType := RefType.all.filter (·.toSpdx3 == t)
 
 theorem RefType.sources_toSpdx3 (a : RefType) :
-    RefType.sources a.toSpdx3 = [a] ↔
-      a.toSpdx3 ∉ [.«other», .«securityPolicy», .«vulnerabilityExploitabilityAssessment»] := by
+    RefType.sources a.toSpdx3 = [a] ↔ a.toSpdx3 ≠ .«other» := by
   cases a <;> decide
 
 inductive Phase where
@@ -164,21 +160,19 @@ def Phase.toSpdx3 : Phase → Option V.software_SbomType
   | .«design» => some .«design»
   | .«pre-build» => some .«source»
   | .«build» => some .«build»
-  | .«post-build» => some .«deployed»
-  | .«operations» => some .«runtime»
-  | .«discovery» => some .«analyzed»
-  | .«decommission» => none
+  | .«post-build» => some .«analyzed»
+  | .«operations» => some .«deployed»
+  | .«discovery» | .«decommission» => none
 
 def Phase.ofSpdx3 (t : V.software_SbomType) : Option Phase := Phase.all.find? (·.toSpdx3 == some t)
 
 theorem Phase.mem_all (a : Phase) : a ∈ Phase.all := by cases a <;> decide
 
-theorem Phase.toSpdx3_ofSpdx3 (t : V.software_SbomType) :
-    (Phase.ofSpdx3 t).bind Phase.toSpdx3 = some t := by
+theorem Phase.ofSpdx3_eq_none (t : V.software_SbomType) : Phase.ofSpdx3 t = none ↔ t = .«runtime» := by
   cases t <;> decide
 
 theorem Phase.ofSpdx3_toSpdx3 (a : Phase) :
-    a.toSpdx3.bind Phase.ofSpdx3 = some a ↔ a ≠ .«decommission» := by
+    a.toSpdx3.bind Phase.ofSpdx3 = some a ↔ a ≠ .«discovery» ∧ a ≠ .«decommission» := by
   cases a <;> decide
 
 inductive Aggregate where

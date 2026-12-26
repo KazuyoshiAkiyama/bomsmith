@@ -19,7 +19,7 @@ open Bomsmith.Mapping in
 
 open Bomsmith.Mapping.Cdx in
 #assert_standard_axioms ComponentType.toSpdx3_inj HashAlg.ofSpdx3_toSpdx3 HashAlg.ofSpdx3_eq_none
-  RefType.sources_toSpdx3 Phase.toSpdx3_ofSpdx3 Phase.ofSpdx3_toSpdx3 Aggregate.mem_all
+  RefType.sources_toSpdx3 Phase.ofSpdx3_eq_none Phase.ofSpdx3_toSpdx3 Aggregate.mem_all
 
 open Bomsmith.Spdx2.Json in
 #assert_standard_axioms Doc.read_write

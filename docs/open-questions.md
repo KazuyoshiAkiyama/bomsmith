@@ -13,8 +13,8 @@ Status legend.
 
 | ID | Item | Status |
 | --- | --- | --- |
-| B1 | Mapping table between SPDX 3.0.1 and CycloneDX 1.6, and the catalog of loss patterns | Needs review |
-| B2 | Where CycloneDX-only concepts are parked (an extension area) | Provisional |
+| B1 | Mapping table between SPDX 3.0.1 and CycloneDX 1.6, and the catalog of loss patterns | Decided (2026-12-26) |
+| B2 | Where CycloneDX-only concepts are parked (an extension area) | Decided (2026-12-26) |
 | B3 | Formats of the policy file, the project configuration, and the bomsmith JSON report | Provisional |
 | B4 | CLI subcommands and the argument scheme | Provisional |
 | B5 | Where the graph is stored | Decided (ADR 0002: an in-memory store of dictionary-coded terms plus a sorted quad array, and spareval) |
@@ -51,13 +51,21 @@ Status legend.
 
 Provisional answer. In the first task of M5, Claude reads the sources of both specifications and writes the mapping table in `docs/mapping/spdx3-cdx16.md`. An item with no mapping is entered in the catalog as a loss pattern, as it stands. Until a person approves the table, the conversion implements only the parts of the mapping that are already fixed.
 
-Comparison on 2026-12-26. The enumeration tables of the mapping are in `formal/Bomsmith/Mapping/Cdx.lean`. They were compared with two tools, except the values of `aggregate`, which protobom does not read and cdx2spdx only copies into a comment.
+Decision of 2026-12-26. The maintainer chose the recommended answer for each point that the comparison below left open.
+
+1. The phases follow protobom. `post-build` is `analyzed`, `operations` is `deployed`, and `discovery` has no SPDX 3 type.
+2. The reference type `vulnerability-assertion` is `vulnerabilityDisclosureReport`.
+3. The reference types `attestation`, `quality-metrics`, and `security-contact` are `other`, and the original type is kept.
+4. A package with no fitting component type is an `application`, and the purpose that this drops is a loss.
+5. The rest of the mapping is approved with these changes, including the `bomsmith:cdx:*` entries of B2.
+
+Comparison on 2026-12-26, before the decision. The enumeration tables of the mapping are in `formal/Bomsmith/Mapping/Cdx.lean`. They were compared with two tools, except the values of `aggregate`, which protobom does not read and cdx2spdx only copies into a comment.
 
 protobom (https://github.com/protobom/protobom commit `38ec1bf`) reads CycloneDX and writes SPDX 3. cdx2spdx (https://github.com/spdx/cdx2spdx commit `7901b4e`) writes SPDX 2, and it does not read lifecycles. The hash algorithms agree in all three. The component types that a tool maps agree too. protobom maps 12 of the 13, and cdx2spdx maps 8.
 
-The rows below differ from protobom and wait for the maintainer's decision.
+The rows below differed from protobom.
 
-| CycloneDX | Mapping | protobom | Official definitions |
+| CycloneDX | Mapping at that time | protobom | Official definitions |
 | --- | --- | --- | --- |
 | component `cryptographic-asset` | `other`, and an extension | not written | No SPDX 3 purpose is about it. |
 | phase `post-build` | `deployed` | `analyzed` | `post-build` and `analyzed` are both about artifacts after the build. The components of `post-build` can also be installed on a system, as those of `deployed` are. |
@@ -68,7 +76,7 @@ The rows below differ from protobom and wait for the maintainer's decision.
 | reference `quality-metrics` | `qualityAssessmentReport` | `other` | CycloneDX means a report or a system with metrics. SPDX 3 has both `qualityAssessmentReport` and `metrics`. |
 | reference `security-contact` | `securityPolicy` | `other` | CycloneDX means a way to contact somebody, for example a link to a disclosure procedure. SPDX 3 means instructions for reporting a vulnerability. |
 
-The mapping also does not say which component type a package becomes when it has no purpose, the purpose `other` with no extension, or a purpose such as `archive`. The schema of CycloneDX 1.6 says to use `application` when no more specific type is available or can be determined. protobom uses `data` for `other` and `file` for `archive`.
+The mapping also did not say which component type a package becomes when it has no purpose, the purpose `other` with no extension, or a purpose such as `archive`. The schema of CycloneDX 1.6 says to use `application` when no more specific type is available or can be determined. protobom uses `data` for `other` and `file` for `archive`.
 
 The mapping lists `partial` as a value of `aggregate`. The schema of 1.6 does not have it, so the table leaves it out.
 
@@ -77,6 +85,8 @@ The mapping lists `partial` as a value of `aggregate`. The schema of 1.6 does no
 Provisional answer. Use the SPDX 3.0.1 Extension profile (the `extension` property and extension classes). Park CycloneDX `properties` on the class that corresponds to the Extension profile. Park services, formulation, compositions, and similar concepts on extension classes in a private namespace. In M1, check the 3.0.1 source and fix this in an ADR.
 
 Note. The official model does contain `Extension/CdxPropertiesExtension` (`cdxPropName` and `cdxPropValue`). That has been confirmed.
+
+The maintainer approved the implementation below on 2026-12-26, with the mapping of B1.
 
 Implementation in M6. No private extension class was created. Every value became an entry of `CdxPropertiesExtension`. CycloneDX `properties` keep their original names. Everything else uses `bomsmith:cdx:<field>`, and the value is a JSON string. A service is the only exception. It can be the target of a relationship, so it is an element (`software_Package`). See `docs/mapping/spdx3-cdx16.md` section 2. BSI TR-03183-2 `bsi:component:*` properties can travel the same way, and a SHACL rule can then check them.
 
