@@ -133,6 +133,116 @@ class Same(unittest.TestCase):
         self.assertEqual(r.summary, f"undeclared={len(places)}")
 
 
+class MemberThatComesBackWithAnotherName(Same):
+    """Section 23 of the contract."""
+
+    refs = [{"externalDocumentId": f"DocumentRef-{name}", "spdxDocument": f"https://example.org/{ns}",
+             "checksum": {"algorithm": "SHA1", "checksumValue": "a" * 40}}
+            for name, ns in (("a", "x"), ("b", "x"), ("c", "y"))]
+    member = "DocumentRef-b:SPDXRef-q"
+
+    def cases(self):
+        yield (self.doc(documentDescribes=[self.member]), doc_field("documentDescribes"),
+               ("SPDXRef-DOCUMENT", "DESCRIBES"))
+        yield (self.doc(packages=[pkg(hasFiles=[self.member]), pkg("SPDXRef-p2")]),
+               field("package", "SPDXRef-p1", "hasFiles"), ("SPDXRef-p1", "CONTAINS"))
+
+    def doc(self, **fields):
+        return doc(**{"externalDocumentRefs": self.refs, "packages": [pkg(), pkg("SPDXRef-p2")], **fields})
+
+    def loss(self, location, detail, kind="spelling"):
+        return report_a({**loss_a(location, "spdx2-to-spdx3/" + kind), "detail": detail})
+
+    def test_a_declared_member_covers_the_relationship_to_the_same_element(self):
+        for d, location, ends in self.cases():
+            with self.subTest(ends):
+                e = self.doc(relationships=[rel(*ends, "DocumentRef-a:SPDXRef-q")])
+                self.assertEqualDocs(d, e, a=self.loss(location, self.member))
+
+    def test_any_other_relationship_is_undeclared(self):
+        for d, location, (owner, kind) in self.cases():
+            declared = self.loss(location, self.member)
+            other_owner = "SPDXRef-p2"
+            for name, r in [
+                ("another element", rel(owner, kind, "DocumentRef-a:SPDXRef-r")),
+                ("the same name in another document", rel(owner, kind, "DocumentRef-c:SPDXRef-q")),
+                ("an unknown document", rel(owner, kind, "DocumentRef-z:SPDXRef-q")),
+                ("another type", rel(owner, "DEPENDS_ON", "DocumentRef-a:SPDXRef-q")),
+                ("another owner", rel(other_owner, kind, "DocumentRef-a:SPDXRef-q")),
+                ("swapped ends", rel("DocumentRef-a:SPDXRef-q", kind, owner)),
+                ("a comment", rel(owner, kind, "DocumentRef-a:SPDXRef-q", comment="new")),
+            ]:
+                with self.subTest(name, kind=kind):
+                    places = [{"kind": "relationship", **{k: v for k, v in r.items() if k != "comment"}}]
+                    self.assertDiffers(d, self.doc(relationships=[r]), places, side="result-only", a=declared)
+
+    def test_a_loss_of_another_member_or_kind_covers_nothing(self):
+        for d, location, ends in self.cases():
+            for a in (self.loss(location, "DocumentRef-b:SPDXRef-r"),
+                      self.loss(location, self.member, "relationship-source")):
+                with self.subTest(ends, a=a):
+                    r = rel(*ends, "DocumentRef-a:SPDXRef-q")
+                    self.assertDiffers(d, self.doc(relationships=[r]), [{"kind": "relationship", **r}],
+                                       side="result-only", a=a)
+
+    def test_each_document_resolves_its_own_names(self):
+        refs = [{**self.refs[0], "spdxDocument": self.refs[2]["spdxDocument"]}, *self.refs[1:]]
+        for d, location, ends in self.cases():
+            with self.subTest(ends):
+                r = rel(*ends, "DocumentRef-a:SPDXRef-q")
+                result = compare(d, self.doc(externalDocumentRefs=refs, relationships=[r]),
+                                 a=self.loss(location, self.member))
+                self.assertIn({"kind": "relationship", **r}, result.places("result-only"))
+
+    def test_one_member_covers_no_two_relationships(self):
+        refs = [*self.refs, {**self.refs[0], "externalDocumentId": "DocumentRef-d"}]
+        for d, location, ends in self.cases():
+            with self.subTest(ends):
+                rels = [rel(*ends, f"DocumentRef-{name}:SPDXRef-q") for name in "ad"]
+                self.assertDiffers({**d, "externalDocumentRefs": refs},
+                                   self.doc(externalDocumentRefs=refs, relationships=rels),
+                                   [{"kind": "relationship", **r} for r in rels], a=self.loss(location, self.member))
+
+    def test_a_member_that_comes_back_covers_no_second_relationship(self):
+        for d, location, ends in self.cases():
+            for noted in ({}, {"comment": "c"}):
+                with self.subTest(ends, noted=noted):
+                    kept, r = rel(*ends, self.member, **noted), rel(*ends, "DocumentRef-a:SPDXRef-q")
+                    self.assertDiffers({**d, "relationships": [kept]}, self.doc(relationships=[kept, r]),
+                                       [{"kind": "relationship", **r}], a=self.loss(location, self.member))
+
+    def test_another_name_of_the_owner_counts_as_the_owner(self):
+        refs = [{**self.refs[0], "externalDocumentId": "DocumentRef-s", "spdxDocument": doc()["documentNamespace"]}]
+        for member_field, location, (owner, kind) in (
+                ("documentDescribes", doc_field("documentDescribes"), ("SPDXRef-DOCUMENT", "DESCRIBES")),
+                ("hasFiles", field("package", "SPDXRef-p1", "hasFiles"), ("SPDXRef-p1", "CONTAINS"))):
+            with self.subTest(member_field):
+                member = "DocumentRef-s:SPDXRef-p2"
+                own = {"documentDescribes": [member]} if member_field == "documentDescribes" else {
+                    "packages": [pkg(hasFiles=[member]), pkg("SPDXRef-p2")]}
+                kept, extra = rel("DocumentRef-s:" + owner, kind, member), rel(owner, kind, "SPDXRef-p2")
+                self.assertDiffers(self.doc(externalDocumentRefs=refs, relationships=[kept], **own),
+                                   self.doc(externalDocumentRefs=refs, relationships=[kept, extra]),
+                                   [{"kind": "relationship", **extra}], a=self.loss(location, member))
+
+    def test_a_lost_relationship_that_is_no_member_covers_nothing(self):
+        for _, location, ends in self.cases():
+            with self.subTest(ends):
+                lost, r = rel(*ends, self.member), rel(*ends, "DocumentRef-a:SPDXRef-q")
+                self.assertDiffers(self.doc(relationships=[lost]), self.doc(relationships=[r]),
+                                   [{"kind": "relationship", **lost}, {"kind": "relationship", **r}],
+                                   a=self.loss(location, self.member))
+
+    def test_the_round_trip_of_the_conversions_is_declared(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        path = WORK / "renamed-member.spdx.json"
+        for d, _, ends in self.cases():
+            with self.subTest(ends):
+                path.write_text(json.dumps(d))
+                run = subprocess.run([str(ORACLE), "roundtrip", str(path)], capture_output=True, text=True, cwd=ROOT)
+                self.assertEqual((run.returncode, run.stdout.split("\t")[0]), (0, "undeclared=0"), run.stdout)
+
+
 class Basics(Same):
     def test_equal_documents(self):
         d = doc(packages=[pkg(versionInfo="1")], relationships=[rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1")])

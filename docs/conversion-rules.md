@@ -133,7 +133,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `builtDate` | builtTime |  |
 | `validUntilDate` | validUntilTime |  |
 | `annotations` | Annotation | `spelling`, `unknown-value`, `actor` |
-| `hasFiles` | contains relationship | `unresolved-reference`, `relationship-source` |
+| `hasFiles` | contains relationship | `unresolved-reference`, `relationship-source`, `spelling` |
 <!-- /generated -->
 
 ### File
@@ -417,6 +417,7 @@ The output does not say whether a `describes` or a `contains` relationship came 
 - An entry that gives a `describes` relationship from the document to an element with no member in `documentDescribes` has the loss at `documentDescribes`, with that element as the detail. The conversion to SPDX 2.3 adds the member. An entry whose other end is the document, `NONE`, or `NOASSERTION` has no such loss, because the conversion to SPDX 2.3 adds no member for it.
 - A member of `documentDescribes` that the conversion to SPDX 2.3 writes with another name is `spelling` at `documentDescribes`, with the member as the detail. When two `DocumentRef-` names stand for one namespace, that conversion writes the first name in code point order. When the namespace is the one of the document itself, a member that names an element of the document comes back as the `SPDXID` of the element.
 - Each member of `hasFiles` has the loss at `hasFiles`, with the member as the detail. The conversion to SPDX 2.3 never writes `hasFiles`.
+- A member of `hasFiles` whose relationship comes back with another name is also `spelling` at `hasFiles`, with the member as the detail. The names follow the rule for `documentDescribes`. The loss is there even when an entry of `relationships` keeps the name of the member.
 
 An annotation becomes an `Annotation` element. `comment` is `statement`. `annotationType` `REVIEW` is `review`, `OTHER` is `other`, and any other value is `other` with the loss `unknown-value`. Each annotation has its own `CreationInfo`, whose `created` is `annotationDate` and whose creator is `annotator`, by the rules of section 4. Annotations with the same date and annotator share one `CreationInfo`. An entry of `revieweds` becomes an annotation of type `review` on the document. The annotation keeps the entry in a `CdxPropertiesExtension`, under the name `bomsmith:spdx2:reviewed`, in the form of the subsection "Retreated entries". When an annotation of the document gives the same node, because it has the type `REVIEW` and the same date, annotator, and comment, the node keeps that annotation too, under the name `bomsmith:spdx2:annotation`. Section 11 states when the conversion to SPDX 2.3 returns the entries.
 

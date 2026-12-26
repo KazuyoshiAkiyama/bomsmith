@@ -464,6 +464,31 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
           d.relationships.any fun z => sameEnds z r && z.comment == s.comment && holdsAt a (.relationship z)
         | _ => false
     | _ => false
+  /- Section 23: "For a relationship of `e` that has no comment and no equal in `d`, it is
+  enough that `d` holds a member of `documentDescribes` or of `hasFiles`, that `A` holds the loss
+  `spelling` of that member, and that the relationship is the only one of `e` that has the owner
+  of the field at its first end, the type of the member, and the same element as the member at
+  its second end." -/
+  let namedElement (c : Spdx2To3.Ctx) (r : Relationship) : Option (String × String × String) :=
+    (endIri c r.relatedSpdxElement).map (r.spdxElementId, r.relationshipType, ·)
+  let respelled := a.filter (·.pattern == Spdx2To3.LossKind.spelling.pattern)
+  let respelledMembers : Std.HashSet (String × String × String) :=
+    if respelled.isEmpty then {} else
+    .ofList <| (relSources d).filterMap fun m =>
+      if m.madeFromMembers.any fun (l, x) => respelled.any fun loss => loss.detail == x && loss.loc == l
+      then namedElement c m.rel else none
+  let resultContext := Spdx2To3.Ctx.ofDoc e
+  let resolvedEnds (r : Relationship) : Option (String × String × String) := do
+    pure (← endIri resultContext r.spdxElementId, r.relationshipType,
+      ← endIri resultContext r.relatedSpdxElement)
+  let resultCounts : Std.HashMap (String × String × String) Nat :=
+    if respelledMembers.isEmpty then {} else
+    (fe.filterMap fun x => match x.loc with
+      | .relationship r => resolvedEnds r
+      | _ => none).foldl (fun m k => m.alter k fun n => some (n.getD 0 + 1)) {}
+  let namesRespelledMember (r : Relationship) :=
+    r.comment.isNone && (namedElement resultContext r).any respelledMembers.contains &&
+      (resolvedEnds r).any (resultCounts[·]? == some 1)
   /- "Each field of `d` must have an equal field in `e`. Otherwise `A` must hold a
   loss at the location of the field, or the field must be in the list of fields
   that carry no information", "or `B` must declare that it replaced the value". The
@@ -480,7 +505,7 @@ def compare (mode : Mode) (d e : Doc) (a : List Loss23) (b : Spdx3To2.Result) : 
     !fd.any x.same && !inFirstReport x (fd.find? (·.loc == x.loc)) &&
     !synthesizedIn x (fd.find? (·.loc == x.loc)) &&
     !(match x.loc with
-      | .relationship r => holdsAtEnds a r
+      | .relationship r => holdsAtEnds a r || namesRespelledMember r
       | _ => false)
   let inResult := namedIris e
   let lossesToSpdx2 := b.losses.filter fun l =>

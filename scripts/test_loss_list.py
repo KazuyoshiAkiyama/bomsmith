@@ -254,6 +254,21 @@ class LossReport(unittest.TestCase):
                                       if x["kind"] == "spelling" and x["location"]["field"] == "documentDescribes"],
                                      [[member]] if written else [])
 
+    def test_a_member_of_has_files_that_comes_back_with_another_name_is_a_loss(self):
+        def losses(member):
+            value = lossless()
+            value["externalDocumentRefs"] = [
+                {"externalDocumentId": f"DocumentRef-{n}", "spdxDocument": "https://example.org/other",
+                 "checksum": {"algorithm": "SHA1", "checksumValue": "0" * 40}} for n in "ab"]
+            value["packages"] = [pkg("SPDXRef-p1", downloadLocation="https://example.org/p", hasFiles=[member])]
+            r = Run("other-file-name", ["--loss-list", "FILE"], value)
+            back = json.loads(Run("other-file-name-back", [], json.loads(r.output.read_text()), "spdx3").output.read_text())
+            self.assertIn("DocumentRef-a:SPDXRef-f", [x["relatedSpdxElement"] for x in back["relationships"]])
+            return [(x["kind"], x["original"]) for x in self.at(r.json()["losses"], "SPDXRef-p1", "hasFiles")]
+        renamed = "DocumentRef-b:SPDXRef-f"
+        self.assertEqual(losses(renamed), [("relationship-source", [renamed]), ("spelling", [renamed])])
+        self.assertEqual(losses("DocumentRef-a:SPDXRef-f"), [("relationship-source", ["DocumentRef-a:SPDXRef-f"])])
+
     def test_a_range_that_names_the_own_file_through_an_external_document_is_a_loss(self):
         def losses(file):
             value = lossless()

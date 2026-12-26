@@ -238,11 +238,12 @@ def packageFields : List FieldRule :=
    litRule "validUntilDate" P.validUntilTime Xsd.dateTimeStamp,
    annotationsRule,
    { key := "hasFiles", target := "contains relationship",
-     losses := [LossKind.unresolvedReference, LossKind.relationshipSource],
+     losses := [LossKind.unresolvedReference, LossKind.relationshipSource, LossKind.spelling],
      apply := onStrs fun c s xs => Emit.cat <| xs.map fun member =>
        withRef s.loc c member fun t =>
          { triples := relationship c s.iri V.RelationshipType.contains none t,
-           losses := [LossKind.relationshipSource.at s.loc member] } }]
+           losses := [LossKind.relationshipSource.at s.loc member] } ++
+         spelling s.loc (c.memberThatComesBack member) member }]
 
 def fileFields : List FieldRule :=
   [noInfo "SPDXID",
