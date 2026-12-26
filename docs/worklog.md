@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-26 | `bomsmith restore` no longer limits the length of a string or an identifier in a loss list (J75). It refused loss lists that a conversion had written for a `LicenseRef-` identifier of 33,000 bytes, or for three licenses of 3 MiB on one package. It also refused to restore an SPDX 3 document with an empty `@graph`, and now restores it. `docs/loss-list.md` lists the known inputs at a limit that `bomsmith restore` still refuses. |
 | 2026-12-26 | To give a blank node of SPDX 3 its label, `convert spdx3` compared all blank nodes in each round. It now compares only the neighbors of the nodes that the round before told apart. A chain of 2,000 nodes below a package needs 0.2 s, not 1.6 s. No output and no report changes. |
 | 2026-12-26 | The conversions from SPDX 3 no longer write a license expression of more than 4 MiB, which bomsmith could not read (J74). They report the licenses as losses, and they remember each expression that they made. License sets of 60 levels that share members need less than 0.1 s. Before, 24 levels needed more than 25 s. |
 | 2026-12-26 | When elements of SPDX 2.3 share one `SPDXID` and have the same annotations, the conversion to SPDX 3 makes the annotations once and repeats their losses. 1,000 packages with one `SPDXID` and 1,000 annotations need 2.1 s, not 6.3 s, without `--loss-list`. No output and no report changes. |

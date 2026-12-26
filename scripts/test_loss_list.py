@@ -410,6 +410,14 @@ class Entries(unittest.TestCase):
         r = Run("empty-text", "json", source)
         self.assertEqual({e["location"]["field"]: e["kind"] for e in r.list["losses"] if "original" in e}, {"/homepage": "not-returned"})
 
+    def test_an_empty_graph(self):
+        source = {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": []}
+        for direction in ("spdx3", "spdx3-to-cdx"):
+            with self.subTest(direction):
+                r = Run("empty-graph", direction, source).restore()
+                self.assertEqual((r.code, r.restore_code, r.restore_stderr), (0, 0, ""))
+                self.assertEqual((r.report["givesInputBack"], r.restored), (True, source))
+
     def test_a_long_chain_of_blank_nodes(self):
         for direction in ("spdx3", "spdx3-to-cdx"):
             for length, is_refused in ((61, False), (62, True)):

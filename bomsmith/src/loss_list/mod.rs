@@ -234,6 +234,16 @@ pub enum Failure {
 
 const REPORT_KEY_ORDER: [&str; 4] = ["outputMatches", "givesInputBack", "applied", "notApplied"];
 
+fn with_graph_even_when_empty(document: Json) -> Json {
+    match document {
+        Json::Object(mut object) if object.get("@graph").is_none() => {
+            object.insert("@graph".to_owned(), Json::Array(Vec::new()));
+            Json::Object(object)
+        }
+        document => document,
+    }
+}
+
 pub fn restore(model: &Model, output: &[u8], loss_list: &[u8]) -> Result<Restoration, Failure> {
     let json = json::parse_loss_list(loss_list).map_err(Failure::LossList)?;
     let file = File::from_json(&json).map_err(Failure::LossList)?;
@@ -259,6 +269,7 @@ pub fn restore(model: &Model, output: &[u8], loss_list: &[u8]) -> Result<Restora
     let not_applied = not_applied.len();
     let document = match file.direction {
         Direction::Spdx3ToSpdx2 | Direction::Spdx3ToCycloneDx => {
+            let document = with_graph_even_when_empty(document);
             let graph = spdx3::read(&model.context, document.to_string().as_bytes());
             let graph = graph.map_err(Failure::LossList)?;
             let written = model.write(&with_content_labels(&graph));

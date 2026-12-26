@@ -643,7 +643,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J7. Limits for a loss list file
 
 - Problem. `oracle restore` reads a loss list file with no limit.
-- Adopted. The limits of section 13 of `docs/conversion-rules.md` hold for the file, with 192 levels, strings of 8 MiB, and 8,192 property names, because an entry holds a value of the input with more structure around it.
+- Adopted. The limits of section 13 of `docs/conversion-rules.md` hold for the file, with 192 levels, strings of 8 MiB, and 8,192 property names, because an entry holds a value of the input with more structure around it. J75 later drops the limit for strings and for identifiers.
 - Reason. B39 refuses input beyond a generous estimate, and the file is input.
 - Other options. Limits of their own. They could fit large loss lists. No limit. Every file that exists stays readable.
 
@@ -1115,3 +1115,10 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. The conversions from SPDX 3 do not write an expression of more than 4,194,304 bytes. The report and the loss list name the lost licenses, and `bomsmith restore` gives them back. The conversions also remember each expression that they made, so they do not make it again for each set that holds it. 60 levels now need less than 0.1 s.
 - Reason. The conversions already do the same with license sets of more than 64 levels. The other parts of the SBOM are still converted.
 - Other options. Refuse the input, as J58 does for a document of more than 64 levels. The user sees at once that no SBOM should have such a license. Write each expression in full. The converted document names every license, but bomsmith does not read that document.
+
+### J75. Long strings and identifiers in a loss list
+
+- Problem. `bomsmith restore` refused some loss lists that a conversion had written. A `LicenseRef-` identifier of 33,000 bytes in SPDX 3 gives an IRI of more than 32,768 bytes, and three licenses of 3 MiB each give a string of 9 MB on the way to CycloneDX. `givesInputBack` was `false`, but the file was of no use.
+- Adopted. A loss list has no limit for the length of a string or of an identifier. The limits for its levels and its property names stay, and so do all limits for an SBOM. `docs/loss-list.md` lists the known inputs at a limit that still have no usable loss list.
+- Reason. A conversion writes a loss list only for an input within the limits. It joins several of the strings of that input, so no fixed limit holds for each result.
+- Other options. Refuse `--loss-list` for such an input, as J63 does. No unusable file is written. Keep the limits and document them. A loss list from another program is then under stricter limits.

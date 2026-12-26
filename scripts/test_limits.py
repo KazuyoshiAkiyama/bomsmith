@@ -191,8 +191,28 @@ class Limits(unittest.TestCase):
                 p = subprocess.run(command, capture_output=True, text=True)
                 self.assertEqual((p.returncode, "64 levels" in p.stderr, restored.exists()), (2, True, False), p.stderr)
 
-    def test_a_loss_list_has_twice_the_text_and_the_names(self):
-        source, out, losses, restored, report = (WORK / f"twice.{x}" for x in ("in", "out", "losses", "restored", "r2"))
+    def test_the_loss_list_of_an_input_with_long_licenses_restores_it(self):
+        info = {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": ["https://e.org/x#a"]}
+        element = lambda kind, name, /, **more: {"type": kind, "spdxId": f"https://e.org/x#{name}", "creationInfo": "_:c", **more}
+        for direction, expressions in (("spdx3", ["LicenseRef-" + "a" * 40_000]), ("spdx3-to-cdx", [letter * (3 << 20) for letter in "bcd"])):
+            with self.subTest(direction):
+                licenses = [element("simplelicensing_LicenseExpression", f"l{i}", simplelicensing_licenseExpression=expression)
+                            for i, expression in enumerate(expressions)]
+                source, out, losses, restored, report = (WORK / f"long.{x}" for x in ("in", "out", "losses", "restored", "r2"))
+                WORK.mkdir(parents=True, exist_ok=True)
+                source.write_text(json.dumps({"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+                    info, element("Person", "a", name="A"), element("software_Package", "p", name="p"), *licenses,
+                    element("SpdxDocument", "d", name="d", rootElement=["https://e.org/x#p"]),
+                    element("Relationship", "r", relationshipType="hasDeclaredLicense",
+                            **{"from": "https://e.org/x#p", "to": [x["spdxId"] for x in licenses]})]}))
+                for command in (["convert", direction, CONTEXT, source, out, WORK / "r", "--loss-list", losses],
+                                ["restore", CONTEXT, out, losses, restored, report]):
+                    p = subprocess.run([str(BOMSMITH), *map(str, command)], capture_output=True, text=True)
+                    self.assertEqual(p.returncode, 0, p.stderr[:300])
+                self.assertIn("givesInputBack=true", p.stdout)
+
+    def test_the_names_and_the_long_strings_of_a_loss_list(self):
+        source, out, losses, restored, report = (WORK / f"names.{x}" for x in ("in", "out", "losses", "restored", "r2"))
         WORK.mkdir(parents=True, exist_ok=True)
         source.write_text(spdx2({"homepage": "www.example.org"}))
         names = lambda count: [{f"n{i}-{j}": 1 for j in range(250)} for i in range(count // 250)]
@@ -200,7 +220,7 @@ class Limits(unittest.TestCase):
                        capture_output=True, check=True)
         written = json.loads(losses.read_text())
         entry = next(e for e in written["losses"] if e.get("original") == "www.example.org")
-        for original, code in (("x" * (5 << 20), 0), ("x" * (9 << 20), 2), (names(8000), 0), (names(8500), 2)):
+        for original, code in (("x" * (9 << 20), 0), (names(8000), 0), (names(8500), 2)):
             entry["original"] = original
             losses.write_text(json.dumps(written))
             p = subprocess.run([str(BOMSMITH), "restore", CONTEXT, str(out), str(losses), str(restored), str(report)], capture_output=True, text=True)

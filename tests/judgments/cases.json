@@ -1525,6 +1525,14 @@
    "checks": []
   },
   {
+   "id": "J75",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "An example would need an identifier of more than 32,768 bytes. `scripts/test_limits.py` has one.",
+   "checks": []
+  },
+  {
    "id": "J55",
    "group": "Judgments with no effect on a conversion",
    "input": null,

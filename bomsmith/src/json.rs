@@ -19,18 +19,21 @@ pub(crate) const ELEMENTS: usize = 8 << 20;
 struct Limits {
     depth: usize,
     string_bytes: usize,
+    id_bytes: usize,
     names: usize,
 }
 
 const OF_SBOM: Limits = Limits {
     depth: DEPTH,
     string_bytes: STRING_BYTES,
+    id_bytes: ID_BYTES,
     names: 4096,
 };
 
 const OF_LOSS_LIST: Limits = Limits {
     depth: LOSS_LIST_DEPTH,
-    string_bytes: 2 * STRING_BYTES,
+    string_bytes: usize::MAX,
+    id_bytes: usize::MAX,
     names: 2 * OF_SBOM.names,
 };
 
@@ -729,8 +732,8 @@ fn check_value<'a>(
         Json::Text(text) if text.len() > limits.string_bytes => {
             return exceeds(limits.string_bytes, "bytes in a string", path);
         }
-        Json::Text(text) if text.len() > ID_BYTES && is_under(&ID_NAMES, path) => {
-            return exceeds(ID_BYTES, "bytes in an identifier", path);
+        Json::Text(text) if text.len() > limits.id_bytes && is_under(&ID_NAMES, path) => {
+            return exceeds(limits.id_bytes, "bytes in an identifier", path);
         }
         Json::Array(items) => {
             if items.len() > TYPES && is_under(&TYPE_NAMES, path) {
