@@ -512,8 +512,19 @@ def vexStatement (r : Term) (status : VexStatus) (a : Analysis) : List Triple :=
     | _ => [lit r (security "impactStatement") ("\n".intercalate texts)]
   | .fixed | .underInvestigation => []
 
+/-- CycloneDX 1.6 gives `affected` to a version with no `status`. -/
+def noVersionIsAffected (a : Affected) : Bool :=
+  let versions := listOf a.versions
+  !versions.isEmpty && versions.all fun x =>
+    ["unaffected", "unknown"].map some |>.contains (strOf (objOf (some x)) "status")
+
+def statesRelationship (v : Vulnerability) (a : Affected) : Bool :=
+  match vexStatus? v with
+  | none | some .affected => !noVersionIsAffected a
+  | _ => true
+
 def affectsTriples (c : Ctx) (iri : String) (v : Vulnerability) : List Triple :=
-  let targets := (v.affects.getD []).filterMap (c.target? ·.ref)
+  let targets := ((v.affects.getD []).filter (statesRelationship v)).filterMap (c.target? ·.ref)
   targets.flatMap (·.triples) ++
   match vexStatus? v with
   | none => targets.flatMap fun t => relationship c t.iri V.RelationshipType.hasAssociatedVulnerability [iri]

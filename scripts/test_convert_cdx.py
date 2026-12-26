@@ -552,7 +552,7 @@ class ConvertCdx(unittest.TestCase):
 
     def assessment(self, analysis, affects=("a",), **members):
         parts = [{"type": "library", "name": n, "bom-ref": n} for n in "ab"]
-        vulnerability = {"bom-ref": "v", "id": "CVE-2024-12345", "affects": [{"ref": a} for a in affects], **members}
+        vulnerability = {"bom-ref": "v", "id": "CVE-2024-12345", "affects": [a if isinstance(a, dict) else {"ref": a} for a in affects], **members}
         if analysis is not None:
             vulnerability["analysis"] = analysis
         o = self.convert(bom(components=parts, vulnerabilities=[vulnerability]))
@@ -568,6 +568,25 @@ class ConvertCdx(unittest.TestCase):
             o, relationships = self.assessment(analysis, "ab")
             self.assertEqual(sorted((r["type"], r["from"], r["relationshipType"], r["to"]) for r in relationships),
                              [("Relationship", o.base + n, "hasAssociatedVulnerability", [o.base + "v"]) for n in "ab"])
+
+    def test_the_versions_of_an_affected_component(self):
+        silent = [["unaffected"], ["unknown"], ["unaffected", "unknown"]]
+        stated = [[], ["affected"], [None], ["unaffected", None], ["unknown", "affected"], ["odd"]]
+        for analysis in (None, {"state": "odd"}, *({"state": s} for s in STATES)):
+            for statuses in silent + stated:
+                with self.subTest(analysis=analysis, statuses=statuses):
+                    versions = [{"version": str(i), **({"status": s} if s else {})} for i, s in enumerate(statuses)]
+                    affects = [{"ref": "a", "versions": versions}, {"ref": "b"}]
+                    o, relationships = self.assessment(analysis, affects=affects)
+                    ends = {t.removeprefix(o.base) for r in relationships for t in [r["from"], *r["to"]]} - {"v"}
+                    says_affected = analysis is None or analysis["state"] in ("odd", "exploitable")
+                    self.assertEqual(ends, {"b"} if says_affected and statuses in silent else {"a", "b"})
+                    [v] = o.of_type("security_Vulnerability")
+                    self.assertEqual(o.kept(v)["vulnerability"]["affects"], affects)
+        link = "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#a"
+        o, relationships = self.assessment({"state": "exploitable"},
+                                           affects=[{"ref": link, "versions": [{"version": "1", "status": "unaffected"}]}])
+        self.assertEqual((relationships, o.document.get("import")), ([], None))
 
     def test_the_statement_of_an_assessment(self):
         action, impact, reason = "security_actionStatement", "security_impactStatement", "security_justificationType"

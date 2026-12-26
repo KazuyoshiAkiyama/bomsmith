@@ -2,7 +2,7 @@
 
 - Scope: work item E5 of `docs/p1/stage1.md`. The first direction reads CycloneDX JSON with the reader of E2, and writes SPDX 3.0.1 JSON-LD and a report.
 - Mapping source: `docs/mapping/spdx3-cdx16.md`, which the maintainer approved on 2026-12-26.
-- Theorem statements: section 3. The maintainer approved the statements of stages 1 and 2 on 2026-12-26. The maintainer has not reviewed those of stage 3 yet.
+- Theorem statements: section 3. The maintainer approved the statements of stages 1 and 2 on 2026-12-26, and `vulnerabilities_cover` and `vulnerabilities_kept` of stage 3 on the same day. The maintainer has not reviewed `affects_written` yet, because it has a new premise.
 
 ## 1. Shape of the conversion
 
@@ -53,7 +53,7 @@ Stage 3 adds these statements.
 | --- | --- |
 | `vulnerabilities_cover` | The list of vulnerabilities in the conversion holds every object in the `vulnerabilities` of the input. |
 | `vulnerabilities_kept` | Every vulnerability in that list is a `security_Vulnerability` of the output, and its extension holds its JSON. |
-| `affects_written` | When the `ref` of a member of `affects` names an element or a BOM-Link, the output has a relationship between the vulnerability and that target. With a known `analysis.state`, the relationship has the VEX class and the type of that state, from the vulnerability. Otherwise it is a `hasAssociatedVulnerability` from the target. The premise is that the vulnerability reads. |
+| `affects_written` | When the `ref` of a member of `affects` names an element or a BOM-Link, the output has a relationship between the vulnerability and that target. With a known `analysis.state`, the relationship has the VEX class and the type of that state, from the vulnerability. Otherwise it is a `hasAssociatedVulnerability` from the target. The premises are that the vulnerability reads, and that the member states a relationship. A member states none when the `state` is `exploitable` or not known, and each of its `versions` has the `status` `unaffected` or `unknown`. |
 
 These points have no proof.
 
@@ -103,5 +103,5 @@ On 2026-12-26, two checks also ran outside the repository. The 66 official sampl
 - An `id` is a CVE when it is `CVE-`, four digits, a hyphen, and at least four digits. An empty `id` gives no external identifier.
 - When `detail` is present and `justification` has no mapping, `security_impactStatement` holds both, on two lines. An empty `detail` counts as absent.
 - An `analysis` without a known `state` counts as no `analysis`.
-- The `versions` of a member of `affects` have no effect on the relationship. The JSON of the vulnerability keeps them.
+- A version with no `status` counts as `affected`, which is the default of the CycloneDX 1.6 schema. An empty `versions` has no effect. When some of the versions are affected, the relationship names the whole component, and only the JSON of the vulnerability says which versions.
 - A vulnerability is an `element` of the `software_Sbom`. It is a `rootElement` only when the BOM has no component and no service.

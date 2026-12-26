@@ -308,7 +308,7 @@ theorem vulnerabilities_kept (c : Ctx) (v : V) (h : ("vulnerabilities", v) ∈ c
 
 theorem affects_written (c : Ctx) (v : V) (h : ("vulnerabilities", v) ∈ c.fields) (x : VulnerabilityElement)
     (hx : x ∈ c.vulnerabilities) (y : Vulnerability) (hr : (Vulnerability.readObj x.fields).toOption = some y)
-    (a : Affected) (ha : a ∈ y.affects.getD []) (to : Target) (hto : c.target? a.ref = some to) :
+    (a : Affected) (ha : a ∈ y.affects.getD []) (hs : statesRelationship y a = true) (to : Target) (hto : c.target? a.ref = some to) :
     match vexStatus? y with
     | some status => ∃ r, isA (.iri r) status.toClass.iri ∈ toSpdx3 c ∧ link (.iri r) P.«from» x.iri ∈ toSpdx3 c ∧
         link (.iri r) P.relationshipType status.toRelationshipType.iri ∈ toSpdx3 c ∧
@@ -316,20 +316,23 @@ theorem affects_written (c : Ctx) (v : V) (h : ("vulnerabilities", v) ∈ c.fiel
     | none => ∃ r, isA (.iri r) C.relationship ∈ toSpdx3 c ∧ link (.iri r) P.«from» to.iri ∈ toSpdx3 c ∧
         link (.iri r) P.relationshipType V.RelationshipType.hasAssociatedVulnerability.iri ∈ toSpdx3 c ∧
         link (.iri r) P.to x.iri ∈ toSpdx3 c := by
-  have ht : to ∈ (y.affects.getD []).filterMap (c.target? ·.ref) := List.mem_filterMap.2 ⟨a, ha, hto⟩
+  have ht : to ∈ ((y.affects.getD []).filter (statesRelationship y)).filterMap (c.target? ·.ref) :=
+    List.mem_filterMap.2 ⟨a, List.mem_filter.2 ⟨ha, hs⟩, hto⟩
   have sub : ∀ t ∈ affectsTriples c x.iri y, t ∈ toSpdx3 c := fun t hm =>
     vulnerability_mem h hx (by simp only [vulnerabilityTriples, hr, List.mem_append]; exact Or.inr (Or.inr hm))
   unfold affectsTriples at sub
-  cases hs : vexStatus? y with
+  cases hv : vexStatus? y with
   | none =>
-    simp only [hs, List.mem_append, List.mem_flatMap] at sub
+    simp only [hv, List.mem_append, List.mem_flatMap] at sub
     refine ⟨relationshipIri c to.iri V.RelationshipType.hasAssociatedVulnerability [x.iri], ?_, ?_, ?_, ?_⟩ <;>
       exact sub _ (Or.inr ⟨to, ht, by simp [relationship, element]⟩)
   | some status =>
-    have hne : ((y.affects.getD []).filterMap (c.target? ·.ref)).isEmpty = false := by
-      cases hx : (y.affects.getD []).filterMap (c.target? ·.ref) <;> simp_all
-    simp only [hs, hne, List.mem_append, Bool.false_eq_true, ite_false] at sub
-    refine ⟨relationshipIri c x.iri status.toRelationshipType (((y.affects.getD []).filterMap (c.target? ·.ref)).map (·.iri)), ?_, ?_, ?_, ?_⟩ <;>
+    have hne : (((y.affects.getD []).filter (statesRelationship y)).filterMap (c.target? ·.ref)).isEmpty = false := by
+      cases hx : ((y.affects.getD []).filter (statesRelationship y)).filterMap (c.target? ·.ref) with
+      | nil => rw [hx] at ht; cases ht
+      | cons => rfl
+    simp only [hv, hne, List.mem_append, Bool.false_eq_true, ite_false] at sub
+    refine ⟨relationshipIri c x.iri status.toRelationshipType ((((y.affects.getD []).filter (statesRelationship y)).filterMap (c.target? ·.ref)).map (·.iri)), ?_, ?_, ?_, ?_⟩ <;>
       refine sub _ (Or.inr (Or.inl ?_)) <;> simp only [relationship, element, List.mem_append]
     · simp
     · simp
