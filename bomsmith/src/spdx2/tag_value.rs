@@ -464,8 +464,8 @@ fn first_package_by_file(d: &Document) -> HashMap<&str, usize> {
     first
 }
 
-/// The lines of a document. A file stands after the first package that contains it (SPDX 2.3, clause 5.2.3).
-pub fn lines_of_document(d: &Document) -> Vec<Line> {
+/// The files of no package, and the files that stand after each package.
+fn files_by_place(d: &Document) -> (Vec<&File>, Vec<Vec<&File>>) {
     let first_package_by_file = first_package_by_file(d);
     let mut in_no_package = Vec::new();
     let mut in_package = vec![Vec::new(); d.packages.len()];
@@ -475,6 +475,12 @@ pub fn lines_of_document(d: &Document) -> Vec<Line> {
             .map_or(&mut in_no_package, |i| &mut in_package[*i])
             .push(f);
     }
+    (in_no_package, in_package)
+}
+
+/// The lines of a document. A file stands after the first package that contains it (SPDX 2.3, clause 5.2.3).
+pub fn lines_of_document(d: &Document) -> Vec<Line> {
+    let (in_no_package, in_package) = files_by_place(d);
     let mut lines = Lines::default();
     lines.header(d);
     lines.annotations(&d.id, &d.annotations);
@@ -504,6 +510,29 @@ fn is_plain(value: &str) -> bool {
 
 fn is_word(text: &str) -> bool {
     !text.is_empty() && !text.contains(is_space)
+}
+
+/// What `read` gives for the text of `write`: relationships take the place of `documentDescribes` and `hasFiles`.
+pub fn normal_form(d: &Document) -> Document {
+    let (in_no_package, in_package) = files_by_place(d);
+    let contained = d.packages.iter().zip(&in_package).flat_map(|(p, files)| {
+        files
+            .iter()
+            .map(|f| plain_relationship(&p.id, "CONTAINS", &f.id))
+    });
+    let mut normal = d.clone();
+    normal.relationships = describes_relationships(d);
+    normal.relationships.extend_from_slice(&d.relationships);
+    normal.relationships.extend(has_files_relationships(d));
+    normal.relationships.extend(contained);
+    let files = in_no_package.into_iter();
+    normal.files = files
+        .chain(in_package.iter().flatten().copied())
+        .cloned()
+        .collect();
+    normal.describes.clear();
+    normal.packages.iter_mut().for_each(|p| p.has_files.clear());
+    normal
 }
 
 /// Whether `read` gives back the document that `write` writes.

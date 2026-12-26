@@ -37,7 +37,7 @@ impl Validity<'_> {
             node: self.document_node.clone(),
             detail: format!("{}: {detail}", place.to_json()),
             property: None,
-            is_moved_to_document: false,
+            unplaced: None,
         });
     }
 

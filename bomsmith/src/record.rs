@@ -1,5 +1,3 @@
-//! Reads and writes JSON objects as records with a fixed list of keys.
-
 use crate::json::{Json, Object, pointer_key};
 
 pub trait Value: Sized {
@@ -137,7 +135,6 @@ macro_rules! records {
 
 pub(crate) use records;
 
-/// A part of `input` that `read` lacks, with its JSON pointer and its key. An empty array is not one.
 pub(crate) fn unread_keys<'a>(
     input: &'a Json,
     read: &Json,

@@ -1023,10 +1023,24 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Reason. An SPDX 3 document is an RDF graph, and a graph is a set of triples.
 - Other options. Follow the model. No difference to the model needs a record. Report each repetition. The author of the document sees the mistake.
 
-### J62. A snippet range with a number of more than 64 characters
+### J62. A snippet range with a number of more than 64 digits
 
 - Problem. An SPDX 3 file can state the end of a range as a text of more than 64 digits. The model writes it as a JSON number, and bomsmith then refuses its own output.
-- Adopted. The Rust program reports the range as a loss.
+- Adopted. The Rust program reports the range as a loss. Zeros at the start of the number do not count.
 - Reason. bomsmith has to read what it writes, and no file has a line or a byte of this number.
 - Other options. Refuse the input. The author of the document sees the mistake at once. Follow the model. No difference to the model needs a record.
+
+### J63. The loss list of a document with more than 64 levels
+
+- Problem. The loss list holds the written form of an SPDX 3 input. A chain of blank nodes can stand side by side in the input and still give a written form of more than 64 levels. The model writes the loss list, and its restored document is one that bomsmith does not read.
+- Adopted. The Rust program refuses `--loss-list` for such an input, with exit code 2. The conversion without `--loss-list` works.
+- Reason. It is the rule of J58. A loss list that promises a document nobody can read is of no use.
+- Other options. Write the restored document side by side from some level on. Each chain then comes back. Say `givesInputBack: false`. The list still names the losses.
+
+### J64. Two nodes that become one node
+
+- Problem. Two elements with the same content can become one element of the output. `renamed` then has two pairs with one `converted`, and `docs/loss-list.md` did not say which one applies. The model takes one of them for the comparison and another one for the entries. The loss list then names values that are not lost.
+- Adopted. The last pair of the list applies everywhere.
+- Reason. The list is sorted, so each program finds the same pair. The model already uses the last pair when it restores a document.
+- Other options. Use the first pair. A reader finds it sooner. Leave out both pairs. The rule is shorter.
 

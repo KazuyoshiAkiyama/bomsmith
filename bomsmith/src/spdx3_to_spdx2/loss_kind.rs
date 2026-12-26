@@ -24,7 +24,7 @@ impl LossKind {
         LossKind::InvalidOutput,
     ];
 
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             LossKind::UnsupportedElement => "unsupported-element",
             LossKind::UnsupportedProperty => "unsupported-property",
@@ -38,7 +38,7 @@ impl LossKind {
         }
     }
 
-    pub fn meaning(self) -> &'static str {
+    pub const fn meaning(self) -> &'static str {
         match self {
             LossKind::UnsupportedElement => {
                 "SPDX 2.3 cannot hold this element, or a relationship has such an element at one end, so it is not written."

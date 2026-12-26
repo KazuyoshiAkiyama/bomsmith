@@ -46,7 +46,6 @@ fn read_as<T: Value>(json: &Json) -> Option<T> {
     T::from_json(json).ok()
 }
 
-/// Says whether each object, or each object of a list, has no key but `keys`.
 fn only_keys(json: &Json, keys: &[&str]) -> bool {
     let is_held = |object: &Object| object.keys().all(|key| keys.contains(&key.as_str()));
     match json {
@@ -65,7 +64,6 @@ fn organization_name(json: &Json) -> Option<String> {
     read_as::<Organization>(json)?.name
 }
 
-/// The IRI of an agent, which its class, name, and email address give.
 pub(crate) fn agent_iri(input: &Input, class: &str, name: &str, email: Option<&str>) -> String {
     let class = iri(class);
     let parts: Vec<&str> = ["agent", &*class, name].into_iter().chain(email).collect();
@@ -291,7 +289,6 @@ impl<'a> Converter<'a> {
         self.entry(element, &format!("{KEPT}{name}"), Some(&value.to_string()));
     }
 
-    /// `rule` says whether the triples that it adds hold the value.
     fn keep_unless(
         &mut self,
         element: &str,
@@ -662,7 +659,6 @@ impl<'a> Converter<'a> {
         are_held
     }
 
-    /// The component of `metadata`, when a property of a top-level component says that it contains the component.
     fn container(&self, component: Option<&Component>, property: &Property) -> Option<String> {
         let value = property.value.as_deref()?;
         let root = self
@@ -707,7 +703,6 @@ fn value_is_unnamed(organization: &Json) -> bool {
     organization_name(organization).is_none()
 }
 
-/// The texts that `texts` has more than once.
 fn repeated(texts: impl IntoIterator<Item = String>) -> HashSet<String> {
     let mut seen = HashSet::new();
     texts

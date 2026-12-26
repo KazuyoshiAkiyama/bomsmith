@@ -9,9 +9,12 @@ Exit 0: both accept the same inputs with equal results. Exit 1: they differ, or 
 import base64
 import argparse
 import contextlib
+import hashlib
 import json
+import os
 import pathlib
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -26,8 +29,11 @@ from test_convert_cdx import random_document as random_cyclonedx
 from test_loss_list_spec import random_graph
 
 TIMEOUT_SECONDS = 10
+WORKERS = max(1, (os.cpu_count() or 2) // 3)
 DAMAGED = 5
 REFUSED = 2
+HAS_LOSSES = 3
+COPY = re.compile(r'"_:c[0-9.]+"')  # The number of a copied blank node depends on the order of the triples.
 CONTEXT = "spec-sources/spdx-context.jsonld"
 SAMPLES = ("tests/**/*.json", "tests/**/*.spdx", "examples/**/*.json", "examples/**/*.spdx")
 COMMANDS_WITHOUT_INPUT = {"R2": ("tables", "rules"), "R3": ("rules-to-spdx2",), "R4": ("cdx-tables",), "R5": ("loss-list-schema",)}
@@ -46,8 +52,9 @@ COMMANDS = [
     Command("R3", "spdx3", ("convert", "spdx3", CONTEXT, "IN", "OUT", "REPORT", "--tv", "TV")),
     Command("R4", "cdx", ("cdx-json", "IN")), Command("R4", "cdx", ("convert", "cdx", CONTEXT, "IN", "OUT", "REPORT")),
     Command("R4", "spdx3", ("convert", "spdx3-to-cdx", CONTEXT, "IN", "OUT", "REPORT")),
-    *(Command("R5", f, ("convert", d, CONTEXT, "IN", "OUT", "REPORT", "--loss-list", "LOSSES"))
-      for f, d in (("json", "json"), ("tv", "tv"), ("spdx3", "spdx3"), ("cdx", "cdx"), ("spdx3", "spdx3-to-cdx"))),
+    *(Command("R5", f, ("convert", d, CONTEXT, "IN", "OUT", "REPORT", "--loss-list", "LOSSES", "--fail-on-loss", *options))
+      for f, d, options in (("json", "json", ("--nt", "NT", "--verify")), ("tv", "tv", ("--nt", "NT", "--verify")), ("cdx", "cdx", ("--nt", "NT", "--verify")),
+                            ("spdx3", "spdx3", ("--verify",)), ("spdx3", "spdx3-to-cdx", ()))),
     Command("R6", "spdx3", ("check", CONTEXT, "IN", "REPORT")),
 ]
 
@@ -109,7 +116,7 @@ def generated(model, first, count):
             if tag_value.code == 0:
                 cases.append(Case(f"tv {seed}", "tv", tag_value.printed))
         return cases
-    with ThreadPoolExecutor() as pool:
+    with ThreadPoolExecutor(WORKERS) as pool:
         return [case for cases in pool.map(of_seed, range(first, first + count)) for case in cases]
 
 
@@ -132,13 +139,20 @@ def outcome(code):
     return REFUSED if code in (1, 2) else code
 
 
+def in_any_order(document, *lists):
+    for name in lists:
+        document[name].sort(key=lambda one: json.dumps(one, sort_keys=True))
+    return json.dumps(document, sort_keys=True).encode()
+
+
 def run(binary, arguments, text, folder):
     folder.mkdir(parents=True, exist_ok=True)
-    places = {name: folder / name for name in ("IN", "OUT", "REPORT", "TV", "LOSSES")}
+    places = {name: folder / name for name in ("IN", "OUT", "REPORT", "TV", "NT", "LOSSES", "RESTORED", "RESTORE-REPORT")}
     for place in places.values():
         place.unlink(missing_ok=True)
     places["IN"].write_bytes(text)
-    done = subprocess.run([binary, *(places.get(a, a) for a in arguments)], cwd=ROOT, capture_output=True, timeout=TIMEOUT_SECONDS)
+    call = lambda *arguments: subprocess.run([binary, *(places.get(a, a) for a in arguments)], cwd=ROOT, capture_output=True, timeout=TIMEOUT_SECONDS)
+    done = call(*arguments)
     files = {name: place.read_bytes() for name, place in places.items() if name != "IN" and place.exists()}
     printed = done.stdout.replace(str(places["IN"]).encode(), b"IN")
     if arguments[0] == "read-jsonld":
@@ -148,24 +162,60 @@ def run(binary, arguments, text, folder):
     as_json = {"spdx3": ("OUT",), "cdx": ("REPORT",), "spdx3-to-cdx": ("OUT", "REPORT")}
     for name in as_json.get(arguments[1], ()) if arguments[0] == "convert" else ():
         if name in files:
-            files[name] = json.dumps(json.loads(files[name]), sort_keys=True).encode()
+            files[name] = json.dumps(json.loads(files[name], parse_float=str), sort_keys=True).encode()
+    if "LOSSES" in files:
+        losses = json.loads(files["LOSSES"])
+        for side, place in (("input", "IN"), ("output", "OUT")):
+            assert losses[side].pop("sha256") == hashlib.sha256(places[place].read_bytes()).hexdigest()
+        losses.pop("toolVersion")
+        if text.count(b'"SpdxDocument"') > 1:
+            losses["input"].pop("documentId")
+        if arguments[1] == "spdx3":  # One of several losses of a property explains a value. REPORT has the details of all of them.
+            for entry in losses["losses"]:
+                entry["detail"] = entry["detail"].partition(" Detail: ")[0]
+        losses = json.loads(COPY.sub('"_:c"', json.dumps(losses)))
+        files["LOSSES"] = in_any_order(losses, "losses", "unread")
+        same = json.dumps(json.loads(places["OUT"].read_bytes()), sort_keys=True)
+        for name, change in (("restored", None), ("restored from a changed output", random.Random(same))):
+            if change:
+                changed = damaged_spdx3 if arguments[1] in ("json", "tv", "cdx") else damaged_spdx2
+                text = json.dumps(changed(json.loads(same), change))
+                places["OUT"].write_bytes(without_repeats(text) if changed is damaged_spdx3 else text.encode())
+            restored = call("restore", CONTEXT, "OUT", "LOSSES", "RESTORED", "RESTORE-REPORT")
+            files[name] = str(outcome(restored.returncode)).encode()
+            if restored.returncode == 0:
+                files[name] = json.dumps(json.loads(places["RESTORED"].read_bytes()), sort_keys=True).encode()
+                files[name + " (report)"] = in_any_order(json.loads(places["RESTORE-REPORT"].read_bytes()), "notApplied")
     if arguments[0] == "jsonld-roundtrip":
         return written_document(done)
     code = done.returncode if arguments[0] == "check" else outcome(done.returncode)
     return Result(code, printed if code != REFUSED else b"", files)
 
 
-def is_known(expected, actual):
+def without_roots(text):
     """J60 of docs/open-questions.md: the model writes an Sbom with no root for a document that describes itself through an external name."""
-    if "OUT" not in expected.files or "OUT" not in actual.files or {**expected.files, "OUT": b""} != {**actual.files, "OUT": b""}:
-        return False
-    old, new = (json.loads(result.files["OUT"]) for result in (expected, actual))
-    if "@graph" not in old or any(n.get("rootElement") for n in old["@graph"] if n.get("type") == "software_Sbom"):
-        return False
-    for node in new["@graph"]:
-        if node.get("type") == "software_Sbom":
+    document = json.loads(text)
+    for node in document.get("@graph", []) if isinstance(document, dict) else ():
+        if isinstance(node, dict) and node.get("type") == "software_Sbom":
             node.pop("rootElement", None)
-    return old == new
+    return document
+
+
+def has_roots(text):
+    return json.loads(text) != without_roots(text)
+
+
+def is_known(expected, actual):
+    different = {name for name in {*expected.files, *actual.files} if expected.files.get(name) != actual.files.get(name)}
+    if expected.code != actual.code or expected.printed != actual.printed or not different or any(name not in result.files for name in different for result in (expected, actual)):
+        return False
+    if different <= {"OUT", "restored from a changed output"}:
+        return all(not has_roots(expected.files[name]) and without_roots(expected.files[name]) == without_roots(actual.files[name]) for name in different)
+    # J64 of docs/open-questions.md: two nodes became one node.
+    model, rust = (json.loads(result.files.get("LOSSES", b"{}")) for result in (expected, actual))
+    converted = [pair["converted"] for pair in model.get("renamed", [])]
+    follows = {"LOSSES", "restored (report)", "restored from a changed output", "restored from a changed output (report)"}
+    return different <= follows and len(converted) > len(set(converted)) and model["givesInputBack"] == rust["givesInputBack"]
 
 
 def differences_without_input(model, binary, units):
@@ -179,7 +229,6 @@ def differences_without_input(model, binary, units):
 
 
 def without_repeats(text):
-    """The document with each triple once."""
     document = json.loads(text)
     seen, moved = {}, []
 
@@ -238,10 +287,11 @@ def main():
                 actual = run(binary, command.arguments, case.text, pathlib.Path(folder) / "b")
             except subprocess.TimeoutExpired:
                 return expected.code, f"{where}: the binary does not finish"
-            if expected != actual and command.arguments[1] == "spdx3-to-cdx" and expected.code == 0:
+            if expected != actual and command.arguments[1] == "spdx3-to-cdx" and expected.code in (0, HAS_LOSSES):
                 # J61 of docs/open-questions.md: the model counts a triple that the input states twice as two.
                 with contextlib.suppress(KeyError, TypeError, AttributeError, ValueError, subprocess.TimeoutExpired):
-                    if run(model, command.arguments, without_repeats(case.text), pathlib.Path(folder) / "c") == actual:
+                    reduced = run(model, command.arguments, without_repeats(case.text), pathlib.Path(folder) / "c")
+                    if reduced == actual or is_known(reduced, actual):
                         return "known", None
         if expected != actual and is_known(expected, actual):
             return "known", None
@@ -251,12 +301,12 @@ def main():
         if expected.printed != actual.printed:
             parts.append("printed text")
         return expected.code, f"{where}: {', '.join(sorted(parts))}" if parts else None
-    with ThreadPoolExecutor() as pool:
+    with ThreadPoolExecutor(WORKERS) as pool:
         results = list(pool.map(compare, work))
     differences += [text for _, text in results if text]
     count = Counter(code for code, _ in results)
     print("\n".join(differences[:20]))
-    print(f"runs={len(work)}\taccepted={count[0] + count[1]}\tunfinished={count[None]}\tknown={count['known']}\tdifferences={len(differences)}")
+    print(f"runs={len(work)}\taccepted={count[0] + count[1] + count[HAS_LOSSES]}\tunfinished={count[None]}\tknown={count['known']}\tdifferences={len(differences)}")
     return 1 if differences or count[None] == len(work) else 0
 
 

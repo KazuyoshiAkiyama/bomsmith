@@ -99,7 +99,6 @@ impl<'a> Unread<'a> {
     }
 }
 
-/// The JSON pointer and the value of each part of an SPDX 3 document that the graph lacks.
 pub(crate) fn unread_parts<'a>(
     context: &'a Context,
     graph: &'a Graph,
@@ -118,28 +117,41 @@ pub(crate) fn unread_parts<'a>(
     unread.parts
 }
 
+/// A part of the input that is lost before the conversion.
+pub struct UnreadPart {
+    pub kind: LossKind,
+    /// A JSON pointer.
+    pub pointer: String,
+    pub value: Json,
+}
+
 pub fn lose_unread(
     conversion: &mut Conversion,
     context: &Context,
     graph: &Graph,
     bytes: &[u8],
-) -> Result<(), String> {
+) -> Result<Vec<UnreadPart>, String> {
     let json = json::parse_sbom(bytes)?;
-    let mut lose = |kind, path: &str, value: &Json| {
-        conversion.losses.push(Loss {
+    let part = |kind| {
+        move |(pointer, value)| UnreadPart {
             kind,
-            node: conversion.document_node.clone(),
-            detail: format!("{path} {value}"),
-            property: None,
-            is_moved_to_document: false,
-        });
+            pointer,
+            value,
+        }
     };
-    unread_parts(context, graph, &json)
-        .iter()
-        .for_each(|(path, value)| lose(LossKind::UnreadInput, path, value));
+    let unread = unread_parts(context, graph, &json).into_iter();
+    let unread = unread.map(|(pointer, value)| (pointer, value.clone()));
     let surrogates = json::lone_surrogates(&String::from_utf8_lossy(bytes), &json);
-    surrogates
-        .iter()
-        .for_each(|(path, value)| lose(LossKind::LoneSurrogate, path, value));
-    Ok(())
+    let parts: Vec<UnreadPart> = unread
+        .map(part(LossKind::UnreadInput))
+        .chain(surrogates.into_iter().map(part(LossKind::LoneSurrogate)))
+        .collect();
+    conversion.losses.extend(parts.iter().map(|part| Loss {
+        kind: part.kind,
+        node: conversion.document_node.clone(),
+        detail: format!("{} {}", part.pointer, part.value),
+        property: None,
+        unplaced: None,
+    }));
+    Ok(parts)
 }

@@ -77,7 +77,6 @@ impl AnnotationParts<'_> {
     }
 }
 
-/// The class, name, and email address of an annotator, and whether the agent holds each key of it.
 fn annotator_agent<'a>(
     annotator: &'a Annotator,
     json: &Json,
@@ -216,12 +215,12 @@ impl Converter<'_> {
             input.target(&dependency.reference).is_some_and(|target| {
                 let has_only_targets =
                     dependency.depends_on.is_some() && dependency.provides.is_none();
-                target.holds_ref && (target.is_element || has_only_targets)
+                target.iri_gives_ref && (target.is_element || has_only_targets)
             }) && dependency
                 .depends_on
                 .iter()
                 .flatten()
-                .all(|reference| input.holds_ref(reference))
+                .all(|reference| input.iri_gives_ref(reference))
         };
         repeated.is_empty()
             && only_keys(value, &["ref", "dependsOn", "provides"])
@@ -440,7 +439,7 @@ impl Converter<'_> {
                 && subjects
                     .0
                     .iter()
-                    .all(|subject| self.input.holds_ref(subject))
+                    .all(|subject| self.input.iri_gives_ref(subject))
         };
         only_keys(value, &["subjects", "annotator", "timestamp", "text"])
             && repeated(parts.iter().map(|parts| digest(&parts.key()))).is_empty()

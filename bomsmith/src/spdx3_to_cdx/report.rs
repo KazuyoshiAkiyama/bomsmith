@@ -16,23 +16,21 @@ fn loss(pattern: &str, subject: &str, detail: &str) -> Json {
     ])
 }
 
-/// Shows a blank node in the value that holds it, because its label says nothing to a reader.
 struct Shown<'a> {
     graph: &'a Graph,
-    /// The one node that names each blank node.
-    holder: HashMap<&'a Term, &'a Term>,
-    is_shared_creation: &'a HashSet<Term>,
+    only_holder_of: HashMap<&'a Term, &'a Term>,
+    shared_creation_nodes: &'a HashSet<Term>,
 }
 
 impl<'a> Shown<'a> {
-    fn new(graph: &'a Graph, is_shared_creation: &'a HashSet<Term>) -> Shown<'a> {
+    fn new(graph: &'a Graph, shared_creation_nodes: &'a HashSet<Term>) -> Shown<'a> {
         let mut holders: HashMap<&Term, Option<&Term>> = HashMap::new();
         for (subject, properties) in &graph.nodes {
             for object in properties.values().flat_map(|objects| objects.iter()) {
                 if is_blank(object) {
-                    let holder = holders.entry(object);
-                    holder
-                        .and_modify(|holder| *holder = None)
+                    let only_holder_of = holders.entry(object);
+                    only_holder_of
+                        .and_modify(|only_holder_of| *only_holder_of = None)
                         .or_insert(Some(subject));
                 }
             }
@@ -40,18 +38,18 @@ impl<'a> Shown<'a> {
         let holders = holders.into_iter();
         Shown {
             graph,
-            holder: holders
-                .filter_map(|(blank, holder)| Some((blank, holder?)))
+            only_holder_of: holders
+                .filter_map(|(blank, only_holder_of)| Some((blank, only_holder_of?)))
                 .collect(),
-            is_shared_creation,
+            shared_creation_nodes,
         }
     }
 
     fn is_nested(&self, term: &Term) -> bool {
         is_blank(term)
             && self.graph.nodes.contains_key(term)
-            && self.holder.contains_key(term)
-            && !self.is_shared_creation.contains(term)
+            && self.only_holder_of.contains_key(term)
+            && !self.shared_creation_nodes.contains(term)
     }
 
     fn content(&self, term: &Term) -> impl Iterator<Item = (&'a Iri, &'a Term)> {
@@ -63,7 +61,7 @@ impl<'a> Shown<'a> {
         match term {
             Term::Iri(iri) => iri.to_string(),
             Term::Literal { text, .. } => text.to_string(),
-            Term::Blank(_) if self.is_shared_creation.contains(term) => {
+            Term::Blank(_) if self.shared_creation_nodes.contains(term) => {
                 "(the creation information of the document)".to_owned()
             }
             Term::Blank(_) if depth > 0 && self.is_nested(term) => {
@@ -80,15 +78,14 @@ impl<'a> Shown<'a> {
     fn owner(&self, term: &'a Term) -> &'a Term {
         let mut owner = term;
         for _ in 0..DEPTH {
-            match self.holder.get(owner).filter(|_| is_blank(owner)) {
-                Some(holder) => owner = holder,
+            match self.only_holder_of.get(owner).filter(|_| is_blank(owner)) {
+                Some(only_holder_of) => owner = only_holder_of,
                 None => return owner,
             }
         }
         term
     }
 
-    /// The blank nodes whose content the text of a value of `terms` has.
     fn shown_in(&self, terms: impl Iterator<Item = &'a Term>) -> HashSet<&'a Term> {
         let mut shown = HashSet::new();
         let mut level: Vec<&Term> = terms.filter(|term| self.is_nested(term)).collect();
@@ -105,7 +102,7 @@ impl<'a> Shown<'a> {
 }
 
 fn of_triples(graph: &Graph, losses: &Losses) -> Vec<Json> {
-    let shown = Shown::new(graph, &losses.is_shared_creation);
+    let shown = Shown::new(graph, &losses.shared_creation_nodes);
     let lost_objects: HashSet<&Term> = losses.triples.iter().map(|(_, _, object)| object).collect();
     let is_inner = |subject: &Term| shown.is_nested(subject) && lost_objects.contains(subject);
     let (inner, outer): (Vec<_>, Vec<_>) = losses
@@ -141,7 +138,7 @@ fn of_triples(graph: &Graph, losses: &Losses) -> Vec<Json> {
 pub(super) fn report(
     graph: &Graph,
     losses: &Losses,
-    unread: &[(String, &Json)],
+    unread: &[(String, Json)],
     lone_surrogates: &[(String, Json)],
 ) -> Json {
     let iris = losses

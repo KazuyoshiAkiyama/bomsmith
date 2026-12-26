@@ -45,7 +45,7 @@ A comparison in each conversion covers the rest. The proof does not cover the st
 `givesInputBack` is `false` in these cases:
 
 - `unread` has an entry, because the conversion did not read that part of the input.
-- An SPDX 3 input has a ring of blank nodes, or a chain of more than 64 of them. The labels of the section SPDX 3 documents do not tell such nodes apart. No SBOM needs them.
+- An SPDX 3 input has a ring of blank nodes, or a chain of more than 64 of them. The labels of the section SPDX 3 documents do not tell such nodes apart. No SBOM needs them. The Rust program refuses the input when the written form has more than 64 levels (J63).
 
 `input.contentSha256` lets `oracle restore` make the comparison again. The command computes the digest of the restored document, so its own `givesInputBack` holds also when someone changed the loss list.
 
@@ -220,7 +220,7 @@ An entry holds one lost value, never the whole list around it. The size of the f
 
 An SPDX 3 document is a graph, and one graph has many JSON-LD texts. The comparison therefore uses one written form for both documents.
 
-1. The nodes get the identifiers of the input. SPDX 2.3 and CycloneDX do not keep each IRI, so an element can have another IRI after the reverse conversion. `renamed` lists each such pair, and a program that restores a document needs only this list. The conversion knows the pairs that its rules made. For the other nodes, it pairs two nodes with the same content.
+1. The nodes get the identifiers of the input. SPDX 2.3 and CycloneDX do not keep each IRI, so an element can have another IRI after the reverse conversion. `renamed` lists each such pair, and a program that restores a document needs only this list. When two pairs have the same `converted`, the last one applies. The conversion knows the pairs that its rules made. For the other nodes, it pairs two nodes with the same content.
 2. Each blank node gets a label from its content. Two blank nodes with equal content become one.
 3. The pairs of `renamed` whose identifiers start with `_:` apply to these labels. They name `CreationInfo` nodes. In this step and in step 1, all pairs apply at the same time.
 4. A small blank node is written at each place that holds it. Its number of places then makes no difference.

@@ -1401,6 +1401,22 @@
    "checks": []
   },
   {
+   "id": "J63",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "The model makes the examples, and it does not have this limit.",
+   "checks": []
+  },
+  {
+   "id": "J64",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "The model makes the examples, and it picks one of the two pairs in no fixed way.",
+   "checks": []
+  },
+  {
    "id": "J57",
    "group": "Judgments with no effect on a conversion",
    "input": null,

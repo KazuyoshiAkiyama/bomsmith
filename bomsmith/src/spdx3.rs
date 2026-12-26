@@ -237,10 +237,10 @@ impl Reader<'_> {
 }
 
 /// The properties that hold an array also for one value.
-pub struct Lists(HashSet<String>);
+struct Lists(HashSet<String>);
 
 impl Lists {
-    pub fn from_model(model: &Json) -> Lists {
+    fn from_model(model: &Json) -> Lists {
         let classes = model
             .get("classes")
             .and_then(Json::as_array)
@@ -257,7 +257,7 @@ impl Lists {
     }
 }
 
-pub fn classes(model: &Json) -> HashSet<Iri> {
+fn classes(model: &Json) -> HashSet<Iri> {
     let classes = model
         .get("classes")
         .and_then(Json::as_array)
@@ -268,9 +268,34 @@ pub fn classes(model: &Json) -> HashSet<Iri> {
         .collect()
 }
 
+const MODEL: &[u8] = include_bytes!("../../formal/Bomsmith/Generated/model.json");
+
+/// What the program knows about SPDX 3.0.1.
+pub struct Model {
+    pub context: Context,
+    /// The IRI of each class.
+    pub classes: HashSet<Iri>,
+    lists: Lists,
+}
+
+impl Model {
+    pub fn with_context(file: &Json) -> Result<Model, String> {
+        let model = json::parse(MODEL)?;
+        Ok(Model {
+            context: Context::from_json(file)?,
+            classes: classes(&model),
+            lists: Lists::from_model(&model),
+        })
+    }
+
+    /// Fails when the document has more levels than [`json::parse_sbom`] reads.
+    pub fn write(&self, graph: &Graph) -> Result<Json, String> {
+        write(&self.context, &self.lists, graph)
+    }
+}
+
 /// The written form of `docs/loss-list.md`, section "The JSON form".
-/// Fails when the document has more levels than [`json::parse_sbom`] reads.
-pub fn write(context: &Context, lists: &Lists, graph: &Graph) -> Result<Json, String> {
+fn write(context: &Context, lists: &Lists, graph: &Graph) -> Result<Json, String> {
     let writer = Writer {
         context,
         lists,

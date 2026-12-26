@@ -7,7 +7,7 @@ The Rust implementation of bomsmith does what the Lean model on the branch `lean
 The Lean files do not change. The `oracle` binary of the model gives the expected result, and the Rust binary has to give the same one.
 
 - The Rust binary `bomsmith` takes the commands of the table below with the arguments of `oracle`. `jsonld-roundtrip` and `spdx2-convert` take one file for each call. The environment variable `ORACLE` names the binary that a test suite in `scripts/` runs, so each suite checks both.
-- A comparison runs both binaries on the test inputs and on generated documents. `scripts/damage.py` changes some of the generated documents at random, so that they also hold values that no program writes on purpose. The outputs, the reports, and the loss lists have to be equal, and both have to accept or refuse the input. Error messages can differ. A refused input gives the exit code 2 for each command, although `oracle` gives 1 in a few cases, such as a file that is not UTF-8.
+- A comparison runs both binaries on the test inputs and on generated documents. `scripts/damage.py` changes some of the generated documents at random, so that they also hold values that no program writes on purpose. The outputs, the reports, and the loss lists have to be equal, and both have to accept or refuse the input. Error messages can differ. The commands `convert` and `restore` give the exit code 2 for a refused input, although `oracle` gives 1 in a few cases, such as a file that is not UTF-8. `cdx-json` gives 1 in both programs. J60, J61, and J64 of `docs/open-questions.md` are the known differences, and the script counts them apart.
 - When all commands pass, the outputs of the model become files under `tests/`. They cover the samples and a set of generated documents, with the seed and the commit of `lean-model`. Then `main` loses the Lean files, and the tests need no Lean.
 
 When the two binaries differ, the Rust code is wrong, unless the specification says otherwise. In that case, a new entry in [open-questions.md](open-questions.md) records the difference, and the model keeps its behavior.
@@ -45,6 +45,7 @@ A module uses only modules in the rows above it.
 | `spdx3_to_spdx2` | The conversion to SPDX 2.3, its validity check, and the report |
 | `cdx_to_spdx3` | The conversion from CycloneDX |
 | `spdx3_to_cdx` | The conversion to CycloneDX, and the report. It uses `cdx_to_spdx3` to convert the output back, and the node index of `spdx3_to_spdx2`. |
+| `n_triples` | Writes a graph as N-Triples |
 | `loss_list` | Compares two documents, writes the loss list, and restores |
 | `check` | The rule packs |
 | `main` | The commands |
@@ -58,7 +59,7 @@ A module uses only modules in the rows above it.
 | R2 | `spdx2-convert`, `convert json`, `convert tv`, `rules`, `tables` | The comparison, and random documents with odd values and random tag-value texts | done |
 | R3 | `convert spdx3`, `rules-to-spdx2`, and the validity check of the SPDX 2.3 output | `test_convert_to_spdx2.py` without the loss lists, and the comparison with shuffled and damaged inputs | done |
 | R4 | `cdx-json`, `cdx-tables`, `convert cdx`, `convert spdx3-to-cdx` | `test_cdx_json.py`, `test_cdx_tables.py`, `test_convert_cdx.py`, `test_convert_to_cdx.py`, and the comparison | done |
-| R5 | `--loss-list`, `--fail-on-loss`, `--verify`, `--nt`, `restore`, `loss-list-schema` | `check_convert.sh`, `test_loss_list.py`, `test_loss_list_spec.py`, `test_limits.py`, `test_spdx3_reader.py`, and the comparison | open |
+| R5 | `--loss-list`, `--fail-on-loss`, `--verify`, `--nt`, `restore`, `loss-list-schema` | `check_convert.sh`, `test_loss_list.py`, `test_loss_list_spec.py`, `test_limits.py`, `test_spdx3_reader.py`, and the comparison | done |
 | R6 | `gen-rust` for the rule packs, the patterns, and the license identifiers. `check`. | `test_check.py`, the comparison, and a script that compares with pyshacl | open |
 | R7 | The expected results become files. CI, the pages, `CLAUDE.md`, `REUSE.toml`, and all scripts use `bomsmith`. `main` loses the Lean files. | All suites on a checkout with no Lean | open |
 
@@ -111,6 +112,9 @@ The table shows one run each on an SPDX 2.3 document of 91 MB with 100,000 packa
 - Many files whose identifiers are the ones that bomsmith makes for one actor. 16,000 files need 32 s.
 - License sets of SPDX 3 that share members over many levels. The time doubles with each level, as in the model. 18 levels need 1.2 s, and 24 levels do not finish in 25 s.
 - A long chain of blank nodes in SPDX 3. The time grows with the square of its length, as in the model. 1,000 nodes need 0.5 s.
+- CycloneDX services with no `bom-ref` inside one service. The time grows with the square of their number. 8,000 services need 8.5 s, and the model needs 31 s.
+- Annotations of SPDX 3 that share one creation information with many creators. 2,000 of both need 2.3 s, and 4,000 need 41 s.
+- Packages of SPDX 3 that share one license set. 1,000 packages with a set of 1,000 members need 3.2 s, and the model needs 20 s.
 - A JSON text with a lone surrogate and thousands of characters of the private use areas. 16 MB need 10 s.
 
 | Command | Time | Memory |

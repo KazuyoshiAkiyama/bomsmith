@@ -228,7 +228,6 @@ impl<'g> LicenseReader<'_, 'g> {
     }
 }
 
-/// `ids` gives the identifier of each custom license.
 pub(crate) fn license_expression<'g>(
     nodes: &Nodes<'g>,
     ids: &HashMap<&'g Term, String>,
@@ -684,7 +683,6 @@ pub(super) fn classes_text(node: &Node) -> String {
     sorted(node.classes().map(|class| short(class))).join(",")
 }
 
-/// A literal, or an IRI outside the enumeration, is no value of it.
 pub(super) fn member_of<'t>(enumeration: &str, value: &'t Term) -> Option<&'t str> {
     match value {
         Term::Iri(iri) => member(enumeration, iri),
@@ -692,7 +690,6 @@ pub(super) fn member_of<'t>(enumeration: &str, value: &'t Term) -> Option<&'t st
     }
 }
 
-/// The names of external documents. A name can hold a colon, and the text after the name starts with one.
 #[derive(Default)]
 pub(super) struct DocumentNames(HashMap<String, Vec<String>>);
 

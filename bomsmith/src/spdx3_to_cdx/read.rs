@@ -1,5 +1,3 @@
-//! What the conversion decides once for a graph: the place and the `bom-ref` of each element.
-
 use std::collections::{HashMap, HashSet};
 
 use crate::cdx;
@@ -24,7 +22,6 @@ type Entry = (String, Option<String>);
 
 pub(super) struct Source<'g> {
     pub graph: &'g Graph,
-    /// In the order of their names.
     pub nodes: &'g [Node],
     pub node_of: Nodes<'g>,
     pub document: Option<&'g Node>,
@@ -244,7 +241,6 @@ pub(super) struct Placed<'g> {
 
 pub(super) struct WithObject<'g> {
     pub node: &'g Node,
-    /// The object of the CycloneDX document that this element came from.
     pub object: Option<Object>,
 }
 
@@ -252,12 +248,10 @@ pub(super) struct Plan<'g> {
     pub source: Source<'g>,
     pub relationships: Vec<Relationship<'g>>,
     pub placed: Vec<Placed<'g>>,
-    /// The next three hold places in `placed`.
     pub root: Option<usize>,
     pub components: Vec<usize>,
     pub children: HashMap<&'g Term, Vec<usize>>,
-    /// The components of `components` that the component of `metadata` contains.
-    pub is_in_root: HashSet<&'g Term>,
+    pub placed_in_root: HashSet<&'g Term>,
     pub services: Vec<WithObject<'g>>,
     pub vulnerabilities: Vec<WithObject<'g>>,
     refs: HashMap<&'g Term, Option<String>>,
@@ -327,7 +321,6 @@ fn place<'g>(source: &Source<'g>, named: &HashSet<&Term>) -> Vec<Placed<'g>> {
     placed
 }
 
-/// The component that contains each component, when it is one.
 fn only_parents<'g>(
     placed: &[Placed<'g>],
     relationships: &[Relationship<'g>],
@@ -348,8 +341,11 @@ fn only_parents<'g>(
         .collect()
 }
 
-/// False for a component in a cycle, or below more components than an output can nest.
-fn reaches_top(parents: &HashMap<&Term, &Term>, root: Option<&Term>, component: &Term) -> bool {
+fn is_within_nesting_limit(
+    parents: &HashMap<&Term, &Term>,
+    root: Option<&Term>,
+    component: &Term,
+) -> bool {
     let mut at = component;
     for _ in 0..NESTED_COMPONENTS {
         match parents.get(at) {
@@ -390,7 +386,7 @@ impl<'g> Plan<'g> {
         let nests_in_root =
             root.is_some_and(|root| source.has_entry(placed[root].node, NESTED_IN_METADATA));
         let parents = only_parents(&placed, &relationships);
-        let (mut components, mut is_in_root) = (Vec::new(), HashSet::new());
+        let (mut components, mut placed_in_root) = (Vec::new(), HashSet::new());
         let mut children: HashMap<&Term, Vec<usize>> = HashMap::new();
         for (at, placed) in placed
             .iter()
@@ -399,13 +395,13 @@ impl<'g> Plan<'g> {
         {
             let subject = &placed.node.subject;
             let parent = parents.get(subject).copied();
-            match parent.filter(|_| reaches_top(&parents, root_term, subject)) {
+            match parent.filter(|_| is_within_nesting_limit(&parents, root_term, subject)) {
                 Some(parent) if nests_in_root || Some(parent) != root_term => {
                     children.entry(parent).or_default().push(at);
                 }
                 parent => {
                     components.push(at);
-                    is_in_root.extend(parent.map(|_| subject));
+                    placed_in_root.extend(parent.map(|_| subject));
                 }
             }
         }
@@ -503,7 +499,7 @@ impl<'g> Plan<'g> {
             root,
             components,
             children,
-            is_in_root,
+            placed_in_root,
             services,
             vulnerabilities,
             element_refs: refs.values().flatten().cloned().collect(),

@@ -690,6 +690,50 @@ class Merged(Conversion):
             self.assertNotIn("foo", d["components"][0])
             self.assertTrue([p for _, p, _ in losses if p.startswith("extension")])
 
+    def test_an_empty_list_that_no_document_holds(self):
+        entries = extension_with(("$schema", "[]"), ("k", '"1"'))
+        d, losses = self.out(package(), document={"extension": entries})
+        self.assertEqual({"$schema", "k"} & {*d}, set())
+        self.assertEqual({n for n in ("$schema", "k") if any(f"bomsmith:cdx:{n}," in (x or "") for _, _, x in losses)}, {"$schema", "k"})
+
+    def test_cpes_with_labels_of_another_order(self):
+        cpes = {"_:z": "cpe:2.3:a:first:x:1:*:*:*:*:*:*:*", "_:a": "cpe:2.3:a:second:x:1:*:*:*:*:*:*:*"}
+        text = graph(package(externalIdentifier=[*cpes]))
+        text["@graph"] += [{"type": "ExternalIdentifier", "@id": i, "externalIdentifierType": "cpe23", "identifier": c} for i, c in cpes.items()]
+        self.assertEqual(json.loads(convert("spdx3-to-cdx", json.dumps(text))[1])["components"][0]["cpe"], cpes["_:z"])
+
+    def test_a_control_character_in_a_url(self):
+        reference = {"type": "ExternalRef", "externalRefType": "vcs", "locator": ["https://e.org/a\x7fb"]}
+        c, _ = self.component(package(externalRef=[reference]))
+        self.assertEqual(c["externalReferences"][0]["url"], "https://e.org/a%7Fb")
+
+    def test_an_address_with_two_signs(self):
+        mail = [{"type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": "a@b@c"}]
+        d, _ = self.out(package(), {"type": "Person", "name": "Q", "externalIdentifier": mail}, info={"createdBy": [BASE + "p", BASE + "n1"]})
+        self.assertIn({"name": "Q (a@b@c)"}, d["metadata"]["authors"])
+
+    def test_one_license_that_two_elements_state(self):
+        licenses = [{"type": "simplelicensing_LicenseExpression", "simplelicensing_licenseExpression": "MIT"} for _ in "ab"]
+        relationships = [{"type": "Relationship", "relationshipType": "hasDeclaredLicense", "from": BASE + "n0", "to": [BASE + n]} for n in ("n1", "n2")]
+        self.assertEqual(len(self.out(package(), *licenses, *relationships)[0]["components"][0]["licenses"]), 1)
+
+    def test_a_vulnerability_with_the_name_of_a_service(self):
+        service = package(spdxId=BASE + "s", extension=extension_with(("service", '{"bom-ref":"n1","name":"s"}')))
+        d, _ = self.out(service, {"type": "security_Vulnerability", "name": "v"})
+        self.assertEqual(d["vulnerabilities"][0]["bom-ref"], BASE + "n1")
+
+    def test_components_in_24_levels(self):
+        def depth(component):
+            return 1 + max(map(depth, component.get("components", [])), default=0)
+        links = [{"type": "Relationship", "relationshipType": "contains", "from": f"{BASE}n{i}", "to": [f"{BASE}n{i + 1}"]} for i in range(24)]
+        d, _ = self.out(*(package() for _ in range(25)), *links)
+        self.assertEqual(max(map(depth, d["components"])), 24)
+
+    def test_a_bom_link_in_another_spelling(self):
+        link = "urn:cdx:3E671687-395B-41F5-A30F-A58921A69B79/1#x"
+        relationship = {"type": "Relationship", "relationshipType": "dependsOn", "from": BASE + "n0", "to": [link]}
+        self.assertNotIn(link, json.dumps(self.out(package(), relationship)[0].get("dependencies", [])))
+
     def test_the_owner_of_a_row(self):
         def ring(n):
             return [{"type": "Annotation", "@id": f"_:r{i}", "annotationType": "other", "subject": f"_:r{(i + 1) % n}", "statement": f"s{i}"} for i in range(n)]

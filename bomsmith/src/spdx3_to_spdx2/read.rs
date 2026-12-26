@@ -36,7 +36,8 @@ pub struct Loss {
     pub node: Term,
     pub detail: String,
     pub property: Option<Iri>,
-    pub is_moved_to_document: bool,
+    /// The blank node, when no element holds it and `node` is the document in its place.
+    pub unplaced: Option<Term>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -181,7 +182,7 @@ impl<'c, 'g> Converter<'c, 'g> {
             node: node.clone(),
             detail: detail.into(),
             property,
-            is_moved_to_document: false,
+            unplaced: None,
         });
     }
 

@@ -1,5 +1,3 @@
-//! The components, the services, and the vulnerabilities of a document, each with its IRI.
-
 use std::collections::{HashMap, HashSet};
 
 use crate::json::{ID_BYTES, Json, Object};
@@ -45,7 +43,6 @@ pub(crate) fn is_uuid_urn(text: &str) -> bool {
 pub(crate) struct Component<'a> {
     pub iri: String,
     pub fields: &'a Object,
-    /// The IRIs of the components in it.
     pub children: Vec<String>,
     pub is_in_metadata: bool,
     pub is_top_level: bool,
@@ -71,15 +68,13 @@ pub(crate) struct Vulnerability<'a> {
 
 struct NamedElement {
     iri: String,
-    /// The IRI gives the `bom-ref` back.
-    holds_ref: bool,
+    iri_gives_ref: bool,
 }
 
-/// What a `bom-ref` or a BOM-Link names.
 pub(crate) struct Target {
     pub iri: String,
     pub is_element: bool,
-    pub holds_ref: bool,
+    pub iri_gives_ref: bool,
 }
 
 pub(crate) struct Input<'a> {
@@ -89,7 +84,6 @@ pub(crate) struct Input<'a> {
     pub services: Vec<Service<'a>>,
     pub vulnerabilities: Vec<Vulnerability<'a>>,
     element_of_ref: HashMap<&'a str, NamedElement>,
-    /// The IRI of each component by its JSON pointer.
     pub iri_of_pointer: HashMap<String, String>,
 }
 
@@ -117,7 +111,7 @@ impl<'a> Names<'a> {
                 .entry(reference)
                 .or_insert_with(|| NamedElement {
                     iri: iri.clone(),
-                    holds_ref: is_named_by_ref,
+                    iri_gives_ref: is_named_by_ref,
                 });
         }
         (iri, is_named_by_ref)
@@ -259,19 +253,19 @@ impl<'a> Input<'a> {
             return Some(Target {
                 iri: element.iri.clone(),
                 is_element: true,
-                holds_ref: element.holds_ref,
+                iri_gives_ref: element.iri_gives_ref,
             });
         }
         bom_link(reference).map(|iri| Target {
             is_element: false,
-            holds_ref: iri == reference,
+            iri_gives_ref: iri == reference,
             iri,
         })
     }
 
-    pub fn holds_ref(&self, reference: &str) -> bool {
+    pub fn iri_gives_ref(&self, reference: &str) -> bool {
         self.target(reference)
-            .is_some_and(|target| target.holds_ref)
+            .is_some_and(|target| target.iri_gives_ref)
     }
 }
 

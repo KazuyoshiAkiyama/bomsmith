@@ -4,14 +4,32 @@ use std::collections::{BTreeMap, HashSet};
 use std::fmt::{self, Write};
 
 pub const DEPTH: usize = 64;
-const STRING_BYTES: usize = 4 << 20;
+pub(crate) const LOSS_LIST_DEPTH: usize = 3 * DEPTH;
 pub(crate) const ID_BYTES: usize = 32 << 10;
 const NAME_BYTES: usize = 1 << 10;
 pub(crate) const NUMBER_CHARS: usize = 64;
 const PROPERTIES: usize = 256;
 const TYPES: usize = 100;
-const NAMES: usize = 4096;
 const ELEMENTS: usize = 8 << 20;
+
+struct Limits {
+    depth: usize,
+    string_bytes: usize,
+    names: usize,
+}
+
+const OF_SBOM: Limits = Limits {
+    depth: DEPTH,
+    string_bytes: 4 << 20,
+    names: 4096,
+};
+
+/// A loss list holds values of an SBOM with more structure around them.
+const OF_LOSS_LIST: Limits = Limits {
+    depth: LOSS_LIST_DEPTH,
+    string_bytes: 2 * OF_SBOM.string_bytes,
+    names: 2 * OF_SBOM.names,
+};
 
 const ID_NAMES: [&str; 6] = [
     "spdxId",
@@ -310,18 +328,28 @@ pub fn parse_sbom(bytes: &[u8]) -> Result<Json, String> {
     Ok(json)
 }
 
+pub(crate) fn parse_loss_list(bytes: &[u8]) -> Result<Json, String> {
+    let (json, _) = parse_marked(utf8(bytes)?, None, OF_LOSS_LIST.depth)?;
+    check(&OF_LOSS_LIST, &json)?;
+    Ok(json)
+}
+
+fn utf8(bytes: &[u8]) -> Result<&str, String> {
+    std::str::from_utf8(bytes).map_err(|e| e.to_string())
+}
+
 /// Each lone surrogate becomes U+FFFD.
 pub fn parse(bytes: &[u8]) -> Result<Json, String> {
-    let text = std::str::from_utf8(bytes).map_err(|e| e.to_string())?;
-    parse_marked(text, None).map(|(json, _)| json)
+    parse_marked(utf8(bytes)?, None, DEPTH).map(|(json, _)| json)
 }
 
 /// `mark` takes the place of the `\\` of each lone surrogate. The result says whether there is one.
-fn parse_marked(text: &str, mark: Option<char>) -> Result<(Json, bool), String> {
+fn parse_marked(text: &str, mark: Option<char>, depth: usize) -> Result<(Json, bool), String> {
     let mut parser = Parser {
         text,
         at: 0,
         mark,
+        depth,
         has_lone_surrogate: false,
     };
     let value = parser.value(0)?;
@@ -342,7 +370,7 @@ pub fn lone_surrogates(text: &str, json: &Json) -> Vec<(String, Json)> {
     let is_unused =
         |c: &char| !text.contains(*c) && !lower.contains(&format!("\\u{:x}", u32::from(*c)));
     let mark = ('\u{e000}'..'\u{f900}').find(is_unused);
-    match parse_marked(text, mark) {
+    match parse_marked(text, mark, DEPTH) {
         Ok((_, false)) => Vec::new(),
         Ok((marked, true)) if let Some(mark) = mark => {
             let mut parts = Vec::new();
@@ -389,6 +417,7 @@ struct Parser<'a> {
     text: &'a str,
     at: usize,
     mark: Option<char>,
+    depth: usize,
     has_lone_surrogate: bool,
 }
 
@@ -438,8 +467,8 @@ impl Parser<'_> {
     }
 
     fn open(&mut self, depth: usize) -> Result<(), String> {
-        if depth > DEPTH {
-            return Err(self.error(&format!("more than {DEPTH} levels")));
+        if depth > self.depth {
+            return Err(self.error(&format!("more than {} levels", self.depth)));
         }
         self.at += 1;
         Ok(())
@@ -634,6 +663,10 @@ fn length_without_exponent(number: &str) -> usize {
 }
 
 pub fn check_limits(json: &Json) -> Result<(), String> {
+    check(&OF_SBOM, json)
+}
+
+fn check(limits: &Limits, json: &Json) -> Result<(), String> {
     let elements: usize = ELEMENT_LISTS
         .iter()
         .filter_map(|name| json.get(name)?.as_array())
@@ -642,10 +675,11 @@ pub fn check_limits(json: &Json) -> Result<(), String> {
     if elements > ELEMENTS {
         return Err(format!("the document: more than {ELEMENTS} elements"));
     }
-    check_value(json, &mut Vec::new(), &mut HashSet::new())
+    check_value(limits, json, &mut Vec::new(), &mut HashSet::new())
 }
 
 fn check_value<'a>(
+    limits: &Limits,
     json: &'a Json,
     path: &mut Vec<String>,
     names: &mut HashSet<&'a str>,
@@ -657,8 +691,8 @@ fn check_value<'a>(
         path.last().is_some_and(|key| names.contains(&key.as_str()))
     };
     match json {
-        Json::Text(text) if text.len() > STRING_BYTES => {
-            return exceeds(STRING_BYTES, "bytes in a string", path);
+        Json::Text(text) if text.len() > limits.string_bytes => {
+            return exceeds(limits.string_bytes, "bytes in a string", path);
         }
         Json::Text(text) if text.len() > ID_BYTES && is_under(&ID_NAMES, path) => {
             return exceeds(ID_BYTES, "bytes in an identifier", path);
@@ -669,7 +703,7 @@ fn check_value<'a>(
             }
             for (i, item) in items.iter().enumerate() {
                 path.push(i.to_string());
-                check_value(item, path, names)?;
+                check_value(limits, item, path, names)?;
                 path.pop();
             }
         }
@@ -682,11 +716,11 @@ fn check_value<'a>(
                     return exceeds(NAME_BYTES, "bytes in a property name", path);
                 }
                 names.insert(key);
-                if names.len() > NAMES {
-                    return exceeds(NAMES, "different property names", path);
+                if names.len() > limits.names {
+                    return exceeds(limits.names, "different property names", path);
                 }
                 path.push(key.clone());
-                check_value(value, path, names)?;
+                check_value(limits, value, path, names)?;
                 path.pop();
             }
         }

@@ -5,16 +5,31 @@ use std::process::ExitCode;
 
 use bomsmith::graph::{Graph, Term};
 use bomsmith::json::{self, Json};
-use bomsmith::spdx2::document::Value;
+use bomsmith::loss_list::{self, Direction, Failure, with_content_labels};
+use bomsmith::spdx2::document::{Document, Value};
 use bomsmith::spdx2::tag_value;
 use bomsmith::spdx2_to_spdx3::unread::{self, Input};
 use bomsmith::spdx2_to_spdx3::{self, report, rules};
-use bomsmith::spdx3::{self, Context, Lists};
-use bomsmith::{cdx, cdx_to_spdx3, mapping, spdx3_to_cdx, spdx3_to_spdx2};
+use bomsmith::spdx3::{self, Model};
+use bomsmith::{cdx, cdx_to_spdx3, mapping, n_triples, spdx3_to_cdx, spdx3_to_spdx2};
 
 const REFUSED: u8 = 2;
-const USAGE: &str = "usage: bomsmith convert (json|tv|cdx|spdx3-to-cdx) CONTEXT INPUT OUTPUT REPORT\n       bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE]\n       bomsmith tables\n       bomsmith cdx-json FILE...\n       bomsmith cdx-tables\n       bomsmith rules\n       bomsmith rules-to-spdx2\n       bomsmith spdx2-convert (json|tv) (json|tv) FILE\n       bomsmith read-jsonld CONTEXT FILE --nt\n       bomsmith jsonld-roundtrip CONTEXT FILE --write";
-const MODEL: &[u8] = include_bytes!("../../formal/Bomsmith/Generated/model.json");
+const HAS_LOSSES: u8 = 3;
+const LOSS_LIST_SCHEMA: &str = include_str!("../../schema/loss-list.schema.json");
+const USAGE: &str = "usage:
+  bomsmith convert (json|tv|cdx) CONTEXT INPUT OUTPUT REPORT [--nt FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
+  bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
+  bomsmith convert spdx3-to-cdx CONTEXT INPUT OUTPUT REPORT [--loss-list FILE] [--fail-on-loss]
+  bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
+  bomsmith loss-list-schema
+  bomsmith tables
+  bomsmith cdx-json FILE...
+  bomsmith cdx-tables
+  bomsmith rules
+  bomsmith rules-to-spdx2
+  bomsmith spdx2-convert (json|tv) (json|tv) FILE
+  bomsmith read-jsonld CONTEXT FILE --nt
+  bomsmith jsonld-roundtrip CONTEXT FILE --write";
 
 fn main() -> ExitCode {
     let arguments: Result<Vec<String>, _> = std::env::args_os()
@@ -37,7 +52,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
     match arguments[..] {
         ["read-jsonld", context, file, "--nt"] => {
-            print_triples_without_blank_nodes(&read_graph(&read_context(context)?, file)?)
+            print_triples_without_blank_nodes(&read_graph(&read_model(context)?, file)?)
         }
         [
             "spdx2-convert",
@@ -62,46 +77,32 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
             })
         }
         ["jsonld-roundtrip", context, file, "--write"] => {
-            let context = read_context(context)?;
-            let graph = read_graph(&context, file)?;
-            print(&spdx3_text(&context, &graph)?)
+            let model = read_model(context)?;
+            let graph = read_graph(&model, file)?;
+            print(&spdx3_text(&model, &graph)?)
         }
         [
             "convert",
-            from @ ("json" | "tv"),
+            from @ ("json" | "tv" | "spdx3" | "cdx" | "spdx3-to-cdx"),
             context,
             input,
             output,
             report,
+            ref options @ ..,
         ] => {
-            let input = read_spdx2(from, input)?;
-            let conversion = spdx2_to_spdx3::convert(&input.document);
-            write_file(
+            let command = Convert {
+                model: read_model(context)?,
+                input,
                 output,
-                &spdx3_text(&read_context(context)?, &conversion.graph)?,
-            )?;
-            let losses = report::report(&conversion, &input.losses);
-            write_file(report, &format!("{}\n", losses.pretty(&report::KEY_ORDER)))
+                report,
+                options: Options::parse(from, options).ok_or(USAGE)?,
+            };
+            return command.run(from);
         }
-        ["convert", "cdx", context, input, output, report] => {
-            convert_cyclonedx(context, input, output, report)
+        ["restore", context, output, losses, restored, report] => {
+            restore(context, output, losses, restored, report)
         }
-        ["convert", "spdx3-to-cdx", context, input, output, report] => {
-            convert_to_cyclonedx(context, input, output, report)
-        }
-        ["convert", "spdx3", context, input, output, report] => {
-            return convert_to_spdx2(context, input, output, report, None);
-        }
-        [
-            "convert",
-            "spdx3",
-            context,
-            input,
-            output,
-            report,
-            "--tv",
-            tag_value,
-        ] => return convert_to_spdx2(context, input, output, report, Some(tag_value)),
+        ["loss-list-schema"] => print(LOSS_LIST_SCHEMA),
         ["cdx-json", ref files @ ..] => return read_and_write_cyclonedx(files),
         ["cdx-tables"] => print(&cdx::tables::tables()),
         ["rules-to-spdx2"] => print(&spdx3_to_spdx2::rules::rules()),
@@ -112,94 +113,276 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn convert_cyclonedx(context: &str, input: &str, output: &str, report: &str) -> Result<(), String> {
-    let cdx::Input {
-        fields,
-        spec_version,
-        lone_surrogates,
-    } = cdx::read(&file_bytes(input)?).map_err(|e| format!("{input}: {e}"))?;
-    if *spec_version < *"1.6" {
-        eprintln!("{input}: warning: CycloneDX {spec_version} is read as 1.6");
-    }
-    let name = Path::new(input)
-        .file_name()
-        .and_then(OsStr::to_str)
-        .unwrap_or(input);
-    let graph = cdx_to_spdx3::convert(&fields, name);
-    write_file(output, &spdx3_text(&read_context(context)?, &graph)?)?;
-    let loss = |(path, value): &(String, Json)| {
-        Json::object([
-            ("pattern", "cdx-to-spdx3/lone-surrogate".into()),
-            ("location", path.as_str().into()),
-            ("detail", Json::Text(value.to_string())),
-        ])
-    };
-    let losses = Json::Array(lone_surrogates.iter().map(loss).collect());
-    write_file(
-        report,
-        &format!("{}\n", Json::object([("losses", losses)]).pretty(&[])),
-    )
+#[derive(Default)]
+struct Options<'a> {
+    tag_value: Option<&'a str>,
+    n_triples: Option<&'a str>,
+    verifies: bool,
+    loss_list: Option<&'a str>,
+    fails_on_loss: bool,
 }
 
-fn convert_to_cyclonedx(
+impl<'a> Options<'a> {
+    fn parse(from: &str, mut arguments: &[&'a str]) -> Option<Options<'a>> {
+        let mut options = Options::default();
+        while let [option, rest @ ..] = arguments {
+            arguments = rest;
+            let mut file = || {
+                let (file, rest) = arguments.split_first()?;
+                arguments = rest;
+                Some(*file)
+            };
+            match *option {
+                "--loss-list" => options.loss_list = Some(file()?),
+                "--fail-on-loss" => options.fails_on_loss = true,
+                "--tv" if from == "spdx3" => options.tag_value = Some(file()?),
+                "--nt" if matches!(from, "json" | "tv" | "cdx") => {
+                    options.n_triples = Some(file()?);
+                }
+                "--verify" if from != "spdx3-to-cdx" => options.verifies = true,
+                _ => return None,
+            }
+        }
+        Some(options)
+    }
+}
+
+struct Convert<'a> {
+    model: Model,
+    input: &'a str,
+    output: &'a str,
+    report: &'a str,
+    options: Options<'a>,
+}
+
+impl Convert<'_> {
+    fn run(&self, from: &str) -> Result<ExitCode, String> {
+        let bytes = file_bytes(self.input)?;
+        match from {
+            "cdx" => self.cyclonedx_to_spdx3(&bytes),
+            "spdx3-to-cdx" => self.spdx3_to_cyclonedx(&bytes),
+            "spdx3" => self.spdx3_to_spdx2(&bytes),
+            _ => self.spdx2_to_spdx3(from == "tv", &bytes),
+        }
+    }
+
+    fn at_input<T>(&self, read: Result<T, String>) -> Result<T, String> {
+        read.map_err(|e| format!("{}: {e}", self.input))
+    }
+
+    fn write_spdx3(&self, graph: &Graph) -> Result<String, String> {
+        let text = spdx3_text(&self.model, graph)?;
+        write_file(self.output, &text)?;
+        Ok(text)
+    }
+
+    fn write_report(&self, report: &Json, key_order: &[&str]) -> Result<(), String> {
+        write_file(self.report, &format!("{}\n", report.pretty(key_order)))
+    }
+
+    fn spdx2_to_spdx3(&self, is_tag_value: bool, bytes: &[u8]) -> Result<ExitCode, String> {
+        let input = self.at_input(if is_tag_value {
+            unread::read_tag_value(bytes)
+        } else {
+            unread::read_json(bytes)
+        })?;
+        let conversion = spdx2_to_spdx3::convert(&input.document);
+        let output = self.write_spdx3(&conversion.graph)?;
+        self.write_report(
+            &report::report(&conversion, &input.losses),
+            &report::KEY_ORDER,
+        )?;
+        let has_losses = !(conversion.losses.is_empty() && input.losses.is_empty());
+        let code = self.write_losses(Direction::Spdx2ToSpdx3, has_losses, || {
+            loss_list::from_spdx2(&input, is_tag_value, bytes, &conversion, &output)
+        })?;
+        self.finish_spdx3(&conversion.graph, &output, code)
+    }
+
+    fn cyclonedx_to_spdx3(&self, bytes: &[u8]) -> Result<ExitCode, String> {
+        let input = self.at_input(cdx::read(bytes))?;
+        if *input.spec_version < *"1.6" {
+            eprintln!(
+                "{}: warning: CycloneDX {} is read as 1.6",
+                self.input, input.spec_version
+            );
+        }
+        let name = Path::new(self.input)
+            .file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or(self.input);
+        let graph = cdx_to_spdx3::convert(&input.fields, name);
+        let output = self.write_spdx3(&graph)?;
+        let loss = |(path, value): &(String, Json)| {
+            Json::object([
+                ("pattern", "cdx-to-spdx3/lone-surrogate".into()),
+                ("location", path.as_str().into()),
+                ("detail", Json::Text(value.to_string())),
+            ])
+        };
+        let losses = Json::Array(input.lone_surrogates.iter().map(loss).collect());
+        self.write_report(&Json::object([("losses", losses)]), &[])?;
+        let has_losses = !input.lone_surrogates.is_empty();
+        let code = self.write_losses(Direction::CycloneDxToSpdx3, has_losses, || {
+            Ok(loss_list::from_cyclonedx(input, bytes, &graph, &output))
+        })?;
+        self.finish_spdx3(&graph, &output, code)
+    }
+
+    fn spdx3_to_cyclonedx(&self, bytes: &[u8]) -> Result<ExitCode, String> {
+        let graph = self.at_input(spdx3::read(&self.model.context, bytes))?;
+        let conversion = self.at_input(spdx3_to_cdx::convert(&graph, &self.model.classes))?;
+        write_file(self.output, &conversion.output)?;
+        let report = conversion.report(&self.model.context, &graph, bytes)?;
+        self.write_report(&report, &[])?;
+        let has_losses = conversion.has_losses(&report);
+        self.write_losses(Direction::Spdx3ToCycloneDx, has_losses, || {
+            loss_list::to_cyclonedx(&self.model, graph, bytes, &conversion)
+        })
+    }
+
+    fn spdx3_to_spdx2(&self, bytes: &[u8]) -> Result<ExitCode, String> {
+        let graph = self.at_input(spdx3::read(&self.model.context, bytes))?;
+        let mut conversion = spdx3_to_spdx2::convert(&graph, &self.model.classes);
+        let context = &self.model.context;
+        let unread = spdx3_to_spdx2::unread::lose_unread(&mut conversion, context, &graph, bytes)?;
+        let output = format!("{}\n", conversion.document.to_json().pretty(&[]));
+        write_file(self.output, &output)?;
+        let report = spdx3_to_spdx2::report::report(&conversion);
+        self.write_report(&report, &spdx3_to_spdx2::report::KEY_ORDER)?;
+        let has_losses = !conversion.losses.is_empty();
+        let code = self.write_losses(Direction::Spdx3ToSpdx2, has_losses, || {
+            Ok(loss_list::to_spdx2(
+                graph,
+                bytes,
+                &conversion,
+                unread,
+                &output,
+            ))
+        })?;
+        let document = &conversion.document;
+        let is_writable = tag_value::is_writable(document);
+        let count = |list: &str| {
+            let list = report.get(list).and_then(Json::as_array);
+            list.map_or(0, <[Json]>::len)
+        };
+        print(&format!(
+            "valid2=true\ttvOk={is_writable}\tlosses={}\tsynthesized={}\n",
+            count("losses"),
+            count("synthesized")
+        ))?;
+        let text = is_writable.then(|| tag_value::write(document));
+        if let Some(path) = self.options.tag_value {
+            match &text {
+                Some(text) => write_file(path, text)?,
+                None => {
+                    if std::fs::exists(path).map_err(|e| format!("{path}: {e}"))? {
+                        std::fs::remove_file(path).map_err(|e| format!("{path}: {e}"))?;
+                    }
+                    eprintln!("{path}: the document cannot be written as tag-value");
+                    return Ok(ExitCode::FAILURE);
+                }
+            }
+        }
+        if self.options.verifies {
+            let read = Document::from_sbom(&json::parse(output.as_bytes())?);
+            if read.as_ref() != Ok(document) {
+                eprintln!("{}: the document does not read back", self.output);
+                return Ok(ExitCode::FAILURE);
+            }
+            if let Some(text) = text
+                && tag_value::read(&text)?.0 != tag_value::normal_form(document)
+            {
+                eprintln!("{}: the tag-value text does not read back", self.output);
+                return Ok(ExitCode::FAILURE);
+            }
+        }
+        Ok(code)
+    }
+
+    fn write_losses<'c>(
+        &self,
+        direction: Direction,
+        has_losses: bool,
+        conversion: impl FnOnce() -> Result<loss_list::Conversion<'c>, String>,
+    ) -> Result<ExitCode, String> {
+        let Options {
+            loss_list: path,
+            fails_on_loss,
+            ..
+        } = self.options;
+        let name = direction.name();
+        if path.is_none() && !fails_on_loss {
+            if has_losses {
+                eprintln!(
+                    "bomsmith: {name}: the report lists losses. Use --loss-list FILE to keep the lost values."
+                );
+            }
+            return Ok(ExitCode::SUCCESS);
+        }
+        let losses = conversion()?.loss_list(&self.model)?;
+        let total = losses.total();
+        if let Some(path) = path {
+            write_file(path, &losses.text)?;
+        } else if total > 0 {
+            let counts = losses.counts.iter();
+            let counts: Vec<String> = counts
+                .map(|(kind, count)| format!("{kind} {count}"))
+                .collect();
+            eprintln!("bomsmith: {name}: {total} losses ({})", counts.join(", "));
+        }
+        Ok(if fails_on_loss && total > 0 {
+            ExitCode::from(HAS_LOSSES)
+        } else {
+            ExitCode::SUCCESS
+        })
+    }
+
+    fn finish_spdx3(
+        &self,
+        graph: &Graph,
+        output: &str,
+        code: ExitCode,
+    ) -> Result<ExitCode, String> {
+        if let Some(path) = self.options.n_triples {
+            write_file(path, &n_triples::write(graph))?;
+        }
+        if self.options.verifies {
+            let read = spdx3::read(&self.model.context, output.as_bytes())?;
+            let triples = |graph| n_triples::write(&with_content_labels(graph));
+            if triples(&read) != triples(graph) {
+                eprintln!("{}: the document does not read back", self.output);
+                return Ok(ExitCode::FAILURE);
+            }
+        }
+        Ok(code)
+    }
+}
+
+fn restore(
     context: &str,
-    input: &str,
     output: &str,
+    losses: &str,
+    restored: &str,
     report: &str,
 ) -> Result<(), String> {
-    let context = read_context(context)?;
-    let bytes = file_bytes(input)?;
-    let graph = spdx3::read(&context, &bytes).map_err(|e| format!("{input}: {e}"))?;
-    let classes = spdx3::classes(&json::parse(MODEL)?);
-    let conversion =
-        spdx3_to_cdx::convert(&graph, &classes).map_err(|e| format!("{input}: {e}"))?;
-    write_file(output, &conversion.output)?;
-    let losses = conversion.report(&context, &graph, &bytes)?;
-    write_file(report, &format!("{}\n", losses.pretty(&[])))
-}
-
-fn convert_to_spdx2(
-    context: &str,
-    input: &str,
-    output: &str,
-    report: &str,
-    tag_value_output: Option<&str>,
-) -> Result<ExitCode, String> {
-    let context = read_context(context)?;
-    let bytes = file_bytes(input)?;
-    let graph = spdx3::read(&context, &bytes).map_err(|e| format!("{input}: {e}"))?;
-    let classes = spdx3::classes(&json::parse(MODEL)?);
-    let mut conversion = spdx3_to_spdx2::convert(&graph, &classes);
-    spdx3_to_spdx2::unread::lose_unread(&mut conversion, &context, &graph, &bytes)?;
-    let document = &conversion.document;
-    write_file(output, &format!("{}\n", document.to_json().pretty(&[])))?;
-    let report_json = spdx3_to_spdx2::report::report(&conversion);
-    let report_text = report_json.pretty(&spdx3_to_spdx2::report::KEY_ORDER);
-    write_file(report, &format!("{report_text}\n"))?;
-    let is_writable = tag_value::is_writable(document);
-    let count = |list: &str| {
-        report_json
-            .get(list)
-            .and_then(Json::as_array)
-            .map_or(0, <[Json]>::len)
-    };
+    let model = read_model(context)?;
+    let restoration = loss_list::restore(&model, &file_bytes(output)?, &file_bytes(losses)?)
+        .map_err(|failure| match failure {
+            Failure::Output(message) => format!("{output}: {message}"),
+            Failure::LossList(message) => format!("{losses}: {message}"),
+        })?;
+    if !restoration.is_output_unchanged {
+        eprintln!(
+            "{output}: warning: not the bytes that {losses} names, so the result can differ from the input"
+        );
+    }
+    write_file(restored, &restoration.document)?;
+    write_file(report, &restoration.report)?;
     print(&format!(
-        "valid2=true\ttvOk={is_writable}\tlosses={}\tsynthesized={}\n",
-        count("losses"),
-        count("synthesized")
-    ))?;
-    let Some(path) = tag_value_output else {
-        return Ok(ExitCode::SUCCESS);
-    };
-    if is_writable {
-        write_file(path, &tag_value::write(document))?;
-        return Ok(ExitCode::SUCCESS);
-    }
-    if std::fs::exists(path).map_err(|e| format!("{path}: {e}"))? {
-        std::fs::remove_file(path).map_err(|e| format!("{path}: {e}"))?;
-    }
-    eprintln!("{path}: the document cannot be written as tag-value");
-    Ok(ExitCode::FAILURE)
+        "givesInputBack={}\tapplied={}\tnotApplied={}\n",
+        restoration.gives_input_back, restoration.applied, restoration.not_applied
+    ))
 }
 
 fn read_and_write_cyclonedx(files: &[&str]) -> Result<ExitCode, String> {
@@ -220,12 +403,12 @@ fn file_bytes(path: &str) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{path}: {e}"))
 }
 
-fn read_context(path: &str) -> Result<Context, String> {
-    Context::from_json(&json::parse(&file_bytes(path)?)?).map_err(|e| format!("{path}: {e}"))
+fn read_model(path: &str) -> Result<Model, String> {
+    Model::with_context(&json::parse(&file_bytes(path)?)?).map_err(|e| format!("{path}: {e}"))
 }
 
-fn read_graph(context: &Context, path: &str) -> Result<Graph, String> {
-    spdx3::read(context, &file_bytes(path)?).map_err(|e| format!("{path}: {e}"))
+fn read_graph(model: &Model, path: &str) -> Result<Graph, String> {
+    spdx3::read(&model.context, &file_bytes(path)?).map_err(|e| format!("{path}: {e}"))
 }
 
 fn read_spdx2(format: &str, path: &str) -> Result<Input, String> {
@@ -238,9 +421,11 @@ fn read_spdx2(format: &str, path: &str) -> Result<Input, String> {
     input.map_err(|e| format!("{path}: {e}"))
 }
 
-fn spdx3_text(context: &Context, graph: &Graph) -> Result<String, String> {
-    let written = spdx3::write(context, &Lists::from_model(&json::parse(MODEL)?), graph)?;
-    Ok(format!("{}\n", written.pretty(&spdx3::KEY_ORDER)))
+fn spdx3_text(model: &Model, graph: &Graph) -> Result<String, String> {
+    Ok(format!(
+        "{}\n",
+        model.write(graph)?.pretty(&spdx3::KEY_ORDER)
+    ))
 }
 
 fn write_file(path: &str, text: &str) -> Result<(), String> {

@@ -213,7 +213,6 @@ pub(crate) fn relabeled(graph: &Graph) -> Vec<Node> {
     nodes_with(graph, new)
 }
 
-/// The nodes in the order of their names, with the labels of the graph.
 pub(crate) fn in_order(graph: &Graph) -> Vec<Node> {
     nodes_with(graph, Term::clone)
 }

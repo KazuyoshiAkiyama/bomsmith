@@ -1,0 +1,305 @@
+//! The loss list of a conversion, and the restoration of its input (`docs/loss-list.md`).
+
+mod canonical;
+mod conversions;
+mod entries;
+mod facts;
+mod file;
+mod kinds;
+mod written_form;
+
+use std::collections::HashSet;
+
+use crate::cdx::json_of;
+use crate::cdx_to_spdx3::convert_input;
+use crate::cdx_to_spdx3::input::Input;
+use crate::graph::Graph;
+use crate::json::{self, Json};
+use crate::spdx2::document::{Document, Value};
+use crate::spdx2_to_spdx3;
+use crate::spdx3::{self, Model};
+use crate::spdx3_to_cdx::{self, returned::base_of_output};
+use crate::spdx3_to_spdx2;
+pub use conversions::{from_cyclonedx, from_spdx2, to_cyclonedx, to_spdx2};
+use entries::{Entry, Restored};
+use facts::{CYCLONEDX, Format, SPDX2, SPDX3};
+use file::{File, Origin, Unread};
+use kinds::{OTHER_FORM, Reason, Reasons, texts};
+pub use written_form::with_content_labels;
+use written_form::{Names, Renamed, are_labels_exact, originals, renamed_nodes, written_form};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    Spdx2ToSpdx3,
+    Spdx3ToSpdx2,
+    CycloneDxToSpdx3,
+    Spdx3ToCycloneDx,
+}
+
+impl Direction {
+    pub const ALL: [Direction; 4] = [
+        Direction::Spdx2ToSpdx3,
+        Direction::Spdx3ToSpdx2,
+        Direction::CycloneDxToSpdx3,
+        Direction::Spdx3ToCycloneDx,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Direction::Spdx2ToSpdx3 => "spdx2-to-spdx3",
+            Direction::Spdx3ToSpdx2 => "spdx3-to-spdx2",
+            Direction::CycloneDxToSpdx3 => "cyclonedx-to-spdx3",
+            Direction::Spdx3ToCycloneDx => "spdx3-to-cyclonedx",
+        }
+    }
+
+    fn source(self) -> &'static Format {
+        match self {
+            Direction::Spdx2ToSpdx3 => &SPDX2,
+            Direction::CycloneDxToSpdx3 => &CYCLONEDX,
+            Direction::Spdx3ToSpdx2 | Direction::Spdx3ToCycloneDx => &SPDX3,
+        }
+    }
+
+    fn target(self) -> &'static Format {
+        match self {
+            Direction::Spdx2ToSpdx3 | Direction::CycloneDxToSpdx3 => &SPDX3,
+            Direction::Spdx3ToSpdx2 => &SPDX2,
+            Direction::Spdx3ToCycloneDx => &CYCLONEDX,
+        }
+    }
+
+    fn written_serialization(self) -> &'static str {
+        match self {
+            Direction::Spdx2ToSpdx3 | Direction::CycloneDxToSpdx3 => "JSON-LD",
+            Direction::Spdx3ToSpdx2 | Direction::Spdx3ToCycloneDx => "JSON",
+        }
+    }
+
+    /// Converts the output of a conversion in this direction back.
+    fn reconvert(self, model: &Model, output: &[u8]) -> Result<Content, String> {
+        Ok(match self {
+            Direction::Spdx2ToSpdx3 => {
+                let graph = spdx3::read(&model.context, output)?;
+                let conversion = spdx3_to_spdx2::convert(&graph, &model.classes);
+                Content::Json(conversion.document.to_json())
+            }
+            Direction::CycloneDxToSpdx3 => {
+                let graph = spdx3::read(&model.context, output)?;
+                Content::Json(spdx3_to_cdx::document_of(&graph, &model.classes))
+            }
+            Direction::Spdx3ToSpdx2 => {
+                let document = Document::from_sbom(&json::parse_sbom(output)?)?;
+                Content::Graph(spdx2_to_spdx3::convert(&document).graph)
+            }
+            Direction::Spdx3ToCycloneDx => {
+                let Json::Object(fields) = json_of(output)? else {
+                    return Err("not an object".to_owned());
+                };
+                let base = base_of_output("", &fields);
+                Content::Graph(convert_input(&Input::new(&fields, base)))
+            }
+        })
+    }
+}
+
+/// A document in the form in which the loss list compares it.
+enum Content {
+    Json(Json),
+    Graph(Graph),
+}
+
+impl Content {
+    fn document(self, model: &Model, format: &Format, renamed: &Renamed) -> Result<Json, String> {
+        let document = match self {
+            Content::Json(json) => json,
+            Content::Graph(graph) => written_form(model, &originals(renamed), &graph)?,
+        };
+        Ok(format.normal(document))
+    }
+}
+
+/// What a loss list says about one conversion.
+pub struct Conversion<'a> {
+    direction: Direction,
+    serialization: &'static str,
+    input: &'a [u8],
+    input_id: String,
+    output: &'a str,
+    output_id: String,
+    content: Content,
+    known_names: Names,
+    reasons: Vec<Reason>,
+    unread: Vec<Unread>,
+}
+
+pub struct LossList {
+    pub text: String,
+    /// The number of losses of each kind, without the kind `other-form`.
+    pub counts: Vec<(String, usize)>,
+}
+
+impl LossList {
+    pub fn total(&self) -> usize {
+        self.counts.iter().map(|(_, count)| count).sum()
+    }
+}
+
+fn is_input(file: &File, document: &Json) -> bool {
+    file.content_sha256.as_ref() == Some(&canonical::digest(document))
+}
+
+/// Whether the text of a loss list gives the input back from `back`.
+fn gives_input_back(text: &str, direction: Direction, back: &Json) -> bool {
+    let restored = || -> Result<bool, String> {
+        let json = json::parse_loss_list(text.as_bytes())?;
+        let file = File::from_json(&json)?;
+        let restored = entries::restore(direction.source(), &file.losses, true, back)?;
+        Ok(is_input(&file, &restored.document))
+    };
+    restored().unwrap_or(false)
+}
+
+impl Conversion<'_> {
+    pub fn loss_list(self, model: &Model) -> Result<LossList, String> {
+        let format = self.direction.source();
+        let back = self.direction.reconvert(model, self.output.as_bytes())?;
+        let (renamed, are_labels_exact) = match (&self.content, &back) {
+            (Content::Graph(input), Content::Graph(back)) => (
+                renamed_nodes(&self.known_names, input, back),
+                are_labels_exact(input),
+            ),
+            _ => (Renamed::new(), true),
+        };
+        let input = self.content.document(model, format, &Renamed::new())?;
+        let back = back.document(model, format, &renamed)?;
+        let returned: HashSet<&str> = texts(&back).into_iter().collect();
+        let reasons = Reasons::new(&self.reasons);
+        let losses = entries::losses(format, &input, &back, |place, original, converted| {
+            reasons.explain(format, &returned, place, original, converted)
+        });
+        let is_exact = self.unread.is_empty() && are_labels_exact;
+        let mut file = File {
+            direction: self.direction,
+            serialization: self.serialization.to_owned(),
+            input: Origin {
+                document_id: self.input_id,
+                sha256: canonical::sha256(self.input),
+            },
+            content_sha256: is_exact.then(|| canonical::digest(&input)),
+            output: Origin {
+                document_id: self.output_id,
+                sha256: canonical::sha256(self.output.as_bytes()),
+            },
+            gives_input_back: false,
+            renamed,
+            losses,
+            unread: self.unread,
+        };
+        let mut text = file.to_text();
+        if gives_input_back(&text, self.direction, &back) {
+            file.gives_input_back = true;
+            text = file.to_text();
+        }
+        let counts = file.counts_by_kind().into_iter();
+        let counts = counts.filter(|(kind, _)| *kind != OTHER_FORM.name);
+        Ok(LossList {
+            text,
+            counts: counts
+                .map(|(kind, count)| (kind.to_owned(), count))
+                .collect(),
+        })
+    }
+}
+
+pub struct Restoration {
+    pub document: String,
+    pub report: String,
+    pub is_output_unchanged: bool,
+    pub gives_input_back: bool,
+    pub applied: usize,
+    pub not_applied: usize,
+}
+
+/// An error names the file that it is about.
+pub enum Failure {
+    Output(String),
+    LossList(String),
+}
+
+const REPORT_KEY_ORDER: [&str; 4] = ["outputMatches", "givesInputBack", "applied", "notApplied"];
+
+pub fn restore(model: &Model, output: &[u8], loss_list: &[u8]) -> Result<Restoration, Failure> {
+    let json = json::parse_loss_list(loss_list).map_err(Failure::LossList)?;
+    let file = File::from_json(&json).map_err(Failure::LossList)?;
+    let format = file.direction.source();
+    let back = file.direction.reconvert(model, output);
+    let back = back.and_then(|back| back.document(model, format, &file.renamed));
+    let back = back.map_err(Failure::Output)?;
+    let is_output_unchanged = canonical::sha256(output) == file.output.sha256;
+    let Restored {
+        document,
+        not_applied,
+    } = entries::restore(format, &file.losses, is_output_unchanged, &back)
+        .map_err(Failure::LossList)?;
+    let gives_input_back = is_input(&file, &document);
+    let applied = file.losses.entries.len() - not_applied.len();
+    let entries = not_applied.iter().map(|entry| Entry::to_json(entry));
+    let report = Json::object([
+        ("outputMatches", Json::Bool(is_output_unchanged)),
+        ("givesInputBack", Json::Bool(gives_input_back)),
+        ("applied", Json::Number(json::Number::from_count(applied))),
+        ("notApplied", Json::Array(entries.collect())),
+    ]);
+    let not_applied = not_applied.len();
+    let document = match file.direction {
+        Direction::Spdx3ToSpdx2 | Direction::Spdx3ToCycloneDx => {
+            let graph = spdx3::read(&model.context, document.to_string().as_bytes());
+            let graph = graph.map_err(Failure::LossList)?;
+            let written = model.write(&with_content_labels(&graph));
+            written.map_err(Failure::LossList)?
+        }
+        _ => document,
+    };
+    let first: Vec<&str> = REPORT_KEY_ORDER
+        .into_iter()
+        .chain(file::KEY_ORDER)
+        .collect();
+    Ok(Restoration {
+        document: format!("{}\n", document.pretty(&spdx3::KEY_ORDER)),
+        report: format!("{}\n", report.pretty(&first)),
+        is_output_unchanged,
+        gives_input_back,
+        applied,
+        not_applied,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::Direction;
+    use super::kinds::Kind;
+    use crate::json::{self, Json};
+
+    #[test]
+    fn the_schema_has_the_kinds_of_the_code() -> Result<(), String> {
+        let schema = json::parse(include_bytes!("../../../schema/loss-list.schema.json"))?;
+        let path = [
+            "properties",
+            "losses",
+            "items",
+            "properties",
+            "kind",
+            "enum",
+        ];
+        let kinds = path.iter().try_fold(&schema, |json, key| json.get(key));
+        let kinds = kinds.and_then(Json::as_array).unwrap_or_default();
+        let of_schema: BTreeSet<&str> = kinds.iter().filter_map(Json::as_text).collect();
+        let of_code = Direction::ALL.into_iter().flat_map(Direction::kinds);
+        let of_code: BTreeSet<&str> = of_code.map(|Kind { name, .. }| name).collect();
+        assert_eq!(of_schema, of_code);
+        Ok(())
+    }
+}

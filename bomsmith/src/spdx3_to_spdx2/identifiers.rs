@@ -341,7 +341,8 @@ fn is_iri(term: &Term) -> bool {
 
 pub(super) fn digits(term: &Term) -> Option<&str> {
     literal(term).filter(|text| {
-        (1..=NUMBER_CHARS).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit())
+        let is_number = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+        is_number && text.trim_start_matches('0').len() <= NUMBER_CHARS
     })
 }
 

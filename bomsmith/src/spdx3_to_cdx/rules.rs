@@ -52,7 +52,6 @@ fn texts(texts: &[String]) -> Json {
     Json::Array(texts.iter().map(|text| text.as_str().into()).collect())
 }
 
-/// Puts the kept values into `fields`, except a value that `R` does not read.
 fn with_kept<'a, R: Value>(
     mut fields: Object,
     required: &[&str],
@@ -64,7 +63,10 @@ fn with_kept<'a, R: Value>(
     }
     let reads = |fields: &Object| R::from_json(&Json::Object(fields.clone())).is_ok();
     let with_elements = KEYS_WITH_ELEMENTS.map(|key| (key, fields.contains_key(key)));
-    let mut is_read = reads(&fields);
+    let mut unreadable: BTreeSet<String> = BTreeSet::new();
+    if !reads(&fields) {
+        unreadable.extend(fields.keys().cloned());
+    }
     for (key, value) in kept {
         if with_elements.contains(&(key, true)) {
             continue;
@@ -77,20 +79,21 @@ fn with_kept<'a, R: Value>(
             Json::Null => drop(fields.remove(key)),
             value => drop(fields.insert(key.to_owned(), value.clone())),
         };
-        // A record reads each key on its own, so the required keys and the changed one decide.
-        let mut checked = if is_read {
-            let required = required.iter().filter_map(|key| fields.get_key_value(*key));
-            required
-                .map(|(key, value)| (key.clone(), value.clone()))
-                .collect()
-        } else {
-            fields.clone()
-        };
+        let keys = required.iter().copied();
+        let keys = keys.chain(unreadable.iter().map(String::as_str));
+        let mut checked: Object = keys
+            .filter_map(|key| fields.get_key_value(key))
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect();
         change(&mut checked);
         let is_change_read = reads(&checked);
         if is_change_read || is_empty_list {
             change(&mut fields);
-            is_read = is_change_read;
+            if is_change_read {
+                unreadable.clear();
+            } else {
+                unreadable.insert(key.to_owned());
+            }
         }
     }
     fields
@@ -261,7 +264,6 @@ struct Dependencies<'g> {
     from: &'g Term,
     bom_ref: String,
     depends_on: Vec<String>,
-    /// What each relationship says, when they say the same and each target is written.
     completeness: Option<&'static str>,
 }
 
@@ -322,7 +324,6 @@ impl<'g> Statement<'g> {
     }
 }
 
-/// The statements about a vulnerability, each with what it is about.
 type Statements<'g> = Vec<(Statement<'g>, Vec<String>)>;
 
 fn affects(refs: &[String]) -> Option<Json> {
@@ -348,7 +349,6 @@ fn hashed_uuid(text: &str) -> String {
 }
 
 impl<'g> Plan<'g> {
-    /// The agent as CycloneDX can write it.
     pub fn agent(&self, node: &'g Node) -> Option<Agent<'g>> {
         let name = node.text("name")?;
         let mut identifiers = self.source.nodes_at(node, "externalIdentifier");
@@ -550,7 +550,7 @@ impl<'g> Plan<'g> {
         properties.extend(more.into_iter().map(|cpe| (SYFT_CPE, Some(cpe))));
         let root = self
             .root
-            .filter(|_| self.is_in_root.contains(&node.subject));
+            .filter(|_| self.placed_in_root.contains(&node.subject));
         let root = root.and_then(|root| self.ref_to(&self.placed[root].node.subject));
         properties.extend(root.iter().map(|root| (CONTAINED_BY, Some(root.as_str()))));
 
@@ -559,7 +559,7 @@ impl<'g> Plan<'g> {
             .filter(|_| node.is_a(&["software_File"]));
         let media_type = media_type
             .and_then(|text| text.split(';').next())
-            .map(str::trim_ascii);
+            .map(|text| text.trim_matches([' ', '\t', '\r', '\n']));
         let iri = key(&node.subject);
         let name = node
             .text("name")
@@ -769,7 +769,6 @@ impl<'g> Plan<'g> {
         statements.iter().enumerate().map(with_statement).collect()
     }
 
-    /// Makes `affects` agree with the relationships, which a person can change after the conversion.
     fn with_stated_targets(&self, node: &'g Node, fields: &Object) -> Object {
         let Ok(vulnerability) = Vulnerability::from_json(&Json::Object(fields.clone())) else {
             return fields.clone();
@@ -814,7 +813,6 @@ impl<'g> Plan<'g> {
         fields
     }
 
-    /// The entries of `vulnerabilities`, each with the element that it is about.
     pub fn vulnerability_entries(&self) -> Vec<(&'g Term, Object)> {
         let entries = self
             .vulnerabilities

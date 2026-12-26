@@ -34,6 +34,8 @@ pub struct Conversion {
     pub losses: Vec<Loss>,
     pub synthesized: Vec<Synthesized>,
     pub document_node: Term,
+    /// The identifier in the output for each element that it has.
+    pub ids: HashMap<Term, String>,
 }
 
 fn field(owner: Owner, id: &str, key: &'static str) -> Place {
@@ -76,11 +78,15 @@ pub fn convert(graph: &Graph, classes: &HashSet<Iri>) -> Conversion {
         synthesized,
         ..
     } = converter.state;
+    let ids = context.ids.iter();
     Conversion {
         document,
         losses,
         synthesized,
         document_node,
+        ids: ids
+            .map(|(node, id)| ((*node).clone(), id.clone()))
+            .collect(),
     }
 }
 
@@ -132,8 +138,7 @@ fn relocate(loss: &mut Loss, places: &HashMap<Term, Site>, document: &Term) {
         loss.detail.insert_str(0, &place.path);
         loss.property = place.first_property.clone().or(loss.property.take());
     } else {
-        loss.node = document.clone();
-        loss.is_moved_to_document = true;
+        loss.unplaced = Some(std::mem::replace(&mut loss.node, document.clone()));
     }
 }
 
@@ -732,7 +737,7 @@ impl<'g> Converter<'_, 'g> {
                 LossKind::GeneratedIdentifier,
                 LossKind::NodeIri,
             ];
-            !loss.is_moved_to_document && loss.property.is_none() && kinds.contains(&loss.kind)
+            loss.unplaced.is_none() && loss.property.is_none() && kinds.contains(&loss.kind)
         };
         let declared: HashSet<Term> = self
             .state
@@ -759,16 +764,14 @@ mod tests {
 
     fn converted(nodes: &str) -> Result<Conversion, String> {
         let context = include_bytes!("../../../spec-sources/spdx-context.jsonld");
-        let model = include_bytes!("../../../formal/Bomsmith/Generated/model.json");
         let document = format!(
             r#"{{"@graph":[
                 {{"type":"CreationInfo","@id":"_:c","specVersion":"3.0.1","created":"2024-01-01T00:00:00Z","createdBy":["urn:a#a"]}},
                 {{"type":"Person","spdxId":"urn:a#a","creationInfo":"_:c","name":"A"}},{nodes}]}}"#
         );
-        let context = spdx3::Context::from_json(&json::parse(context)?)?;
-        let graph = spdx3::read(&context, document.as_bytes())?;
-        let classes = spdx3::classes(&json::parse(model)?);
-        Ok(convert(&graph, &classes))
+        let model = spdx3::Model::with_context(&json::parse(context)?)?;
+        let graph = spdx3::read(&model.context, document.as_bytes())?;
+        Ok(convert(&graph, &model.classes))
     }
 
     #[test]

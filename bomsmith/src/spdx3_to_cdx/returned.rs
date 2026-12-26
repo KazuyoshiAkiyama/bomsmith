@@ -1,5 +1,3 @@
-//! Converts the output back to SPDX 3 and gives the elements of both graphs the same names, to find what the output lacks.
-
 use std::collections::{HashMap, HashSet};
 
 use super::read::{
@@ -16,7 +14,7 @@ use crate::vocabulary::iri;
 
 const COLOR_ROUNDS: usize = 8;
 
-pub(super) type Triple = (Term, Iri, Term);
+pub(crate) type Triple = (Term, Iri, Term);
 type Names = HashMap<Term, Term>;
 
 fn renamed(names: &Names, term: &Term) -> Term {
@@ -37,7 +35,6 @@ fn triples(graph: &Graph) -> impl Iterator<Item = (&Term, &Iri, &Term)> {
         })
 }
 
-/// Names each blank node by its content, so that the same content has the same name in both graphs.
 fn blank_names(graph: &Graph, names: &Names, creation: Option<&Term>) -> Names {
     #[derive(Default)]
     struct Content {
@@ -106,7 +103,6 @@ fn blank_names(graph: &Graph, names: &Names, creation: Option<&Term>) -> Names {
     of_blank
 }
 
-/// From the exact targets to none, because a target can be missing in the output.
 fn target_keys(to: &[Term]) -> Vec<String> {
     let all = sorted(to.iter().map(key)).join("\0");
     let each = to.iter().map(|to| format!("one\0{}", key(to)));
@@ -132,7 +128,6 @@ fn annotation_keys(
     ]
 }
 
-/// The elements of the reverse conversion by what they say.
 #[derive(Default)]
 struct Index {
     licenses: HashMap<Term, Term>,
@@ -353,7 +348,7 @@ fn statement_names<'g>(
     names
 }
 
-fn names_in_back(
+pub(super) fn names_in_back(
     plan: &Plan,
     back: &Input,
     graph: &Graph,
@@ -381,7 +376,7 @@ fn names_in_back(
     names
 }
 
-fn base_of_output(namespace: &str, fields: &Object) -> String {
+pub(crate) fn base_of_output(namespace: &str, fields: &Object) -> String {
     match text(fields, "serialNumber").filter(|serial| is_uuid_urn(serial)) {
         Some(serial) => format!("{serial}#"),
         None if namespace.starts_with("urn:bomsmith:cdx:") => namespace.to_owned(),
@@ -389,12 +384,10 @@ fn base_of_output(namespace: &str, fields: &Object) -> String {
     }
 }
 
-pub(super) struct Losses {
+pub(crate) struct Losses {
     pub triples: Vec<Triple>,
-    /// Each IRI that changes, with the new one.
     pub iris: Vec<(String, String)>,
-    /// The blank nodes that become the creation information of the document.
-    pub is_shared_creation: HashSet<Term>,
+    pub shared_creation_nodes: HashSet<Term>,
 }
 
 fn changed_iri(namespace: &str, base: &str, iri: &str, back: &str) -> bool {
@@ -472,13 +465,13 @@ pub(super) fn losses(plan: &Plan, fields: &Object, vulnerabilities: &[(&Term, Ob
     });
     let of_namespace = (base != *namespace).then(|| (namespace.clone(), base.clone()));
     let iris = of_namespace.into_iter().chain(of_nodes).collect();
-    let is_shared_creation = names
+    let shared_creation_nodes = names
         .iter()
         .filter(|(_, name)| **name == creation_info())
         .map(|(term, _)| term.clone());
     Losses {
         triples: lost,
         iris,
-        is_shared_creation: is_shared_creation.collect(),
+        shared_creation_nodes: shared_creation_nodes.collect(),
     }
 }

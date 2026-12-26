@@ -8,7 +8,6 @@ use crate::spdx2_to_spdx3::joined_licenses;
 
 const HASHED: &str = "bomsmith-";
 
-/// The identifier of a license that has a name and no SPDX identifier.
 pub(crate) fn license_ref(name: &str, text: Option<&str>) -> String {
     let is_plain = !name.is_empty()
         && name
