@@ -1,0 +1,17 @@
+{
+  "outputMatches": false,
+  "givesInputBack": false,
+  "applied": 2,
+  "notApplied": [
+    {
+      "kind": "no-assertion",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/homepage"
+      },
+      "original": "NONE",
+      "detail": "A NONE or NOASSERTION keyword has no SPDX 3 property to hold it, so it is dropped."
+    }
+  ]
+}

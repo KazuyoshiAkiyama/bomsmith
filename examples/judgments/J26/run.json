@@ -1,0 +1,21 @@
+{
+ "input": "input.spdx.json",
+ "steps": [
+  {
+   "direction": "json",
+   "from": "input.spdx.json",
+   "output": "output-changed.spdx3.json",
+   "losses": "losses.json",
+   "report": "report.json",
+   "exit": 0,
+   "message": "",
+   "restore": {
+    "exit": 0,
+    "message": "givesInputBack=false\tapplied=2\tnotApplied=1\noutput-changed.spdx3.json: warning: not the bytes that losses.json names, so the result can differ from the input"
+   },
+   "restored": "restored.spdx.json",
+   "restoreReport": "restore-report.json"
+  }
+ ],
+ "change": "`software_homePage` of `SPDXRef-app` was set to `https://example.org/new`."
+}

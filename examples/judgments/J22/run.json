@@ -1,0 +1,36 @@
+{
+ "input": "input.cdx.json",
+ "steps": [
+  {
+   "direction": "cdx",
+   "from": "input.cdx.json",
+   "output": "output1-changed.spdx3.json",
+   "losses": "losses1.json",
+   "report": "report1.json",
+   "exit": 0,
+   "message": "",
+   "restore": {
+    "exit": 0,
+    "message": "givesInputBack=false\tapplied=0\tnotApplied=0\nrestored2.spdx3.json: warning: not the bytes that losses1.json names, so the result can differ from the input"
+   },
+   "restored": "restored1.cdx.json",
+   "restoreReport": "restore-report1.json"
+  },
+  {
+   "direction": "spdx3-to-cdx",
+   "from": "output1-changed.spdx3.json",
+   "output": "output2.cdx.json",
+   "losses": "losses2.json",
+   "report": "report2.json",
+   "exit": 0,
+   "message": "",
+   "restore": {
+    "exit": 0,
+    "message": "givesInputBack=true\tapplied=2\tnotApplied=0"
+   },
+   "restored": "restored2.spdx3.json",
+   "restoreReport": "restore-report2.json"
+  }
+ ],
+ "change": "The VEX statement about `lib` was removed."
+}

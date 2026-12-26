@@ -1,0 +1,107 @@
+{
+  "version": 4,
+  "tool": "bomsmith",
+  "toolVersion": "0.0.1",
+  "from": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/judgment",
+    "sha256": "5e352b5ffb881230890114461a6fe6bd15db85530ff34aeea78c12387662f583",
+    "contentSha256": "88879230d8f46e3646f1deb799e22a7847540a0f174f79c13028e5ee61354f2c"
+  },
+  "output": {
+    "documentId": "https://example.org/judgment#SPDXRef-DOCUMENT",
+    "sha256": "6fb9c5bec597c0489807b888373b5d7429b12242fc3c92ddeedcf229babe8dae"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 4,
+    "byKind": {
+      "external-ref-type": 1,
+      "files-analyzed": 1,
+      "license-comments": 1,
+      "notice-text": 1
+    }
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "notice-text",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-file",
+        "field": "/noticeText"
+      },
+      "original": "Copyright Example",
+      "detail": "SPDX 3 has no property for noticeText, so the text is dropped."
+    },
+    {
+      "kind": "external-ref-type",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/externalRefs/-"
+      },
+      "original": {
+        "referenceCategory": "OTHER",
+        "referenceLocator": "https://example.org/log",
+        "referenceType": "build-log"
+      },
+      "detail": "The external reference type is outside the mapping table, so it is written as a plain external reference of type other, or it is in the table under another category, so it is written by its type and only the category is dropped."
+    },
+    {
+      "kind": "files-analyzed",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/filesAnalyzed"
+      },
+      "original": false,
+      "detail": "SPDX 3 has no property for filesAnalyzed, so the value false is dropped."
+    },
+    {
+      "kind": "license-comments",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/licenseComments"
+      },
+      "original": "Read the notice file.",
+      "detail": "SPDX 3 has no property for licenseComments, so the text is dropped."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "converted": "SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/externalRefs/-"
+      },
+      "converted": {
+        "referenceCategory": "OTHER",
+        "referenceLocator": "https://example.org/log",
+        "referenceType": "other"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

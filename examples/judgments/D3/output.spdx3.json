@@ -1,0 +1,113 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SoftwareAgent",
+      "spdxId": "https://example.org/judgment#SPDXRef-Actor-SoftwareAgent-10b29dac",
+      "creationInfo": "_:creationinfo",
+      "name": "example-1.0"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/judgment#SPDXRef-Actor-Tool-10b29dac",
+      "creationInfo": "_:creationinfo",
+      "name": "example-1.0"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/judgment#SPDXRef-DOCUMENT",
+      "creationInfo": "_:creationinfo",
+      "dataLicense": "https://example.org/judgment#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "element": [
+        "https://example.org/judgment#SPDXRef-Actor-SoftwareAgent-10b29dac",
+        "https://example.org/judgment#SPDXRef-Actor-Tool-10b29dac",
+        "https://example.org/judgment#SPDXRef-LicenseExpression-2254407e0c6b0121",
+        "https://example.org/judgment#SPDXRef-Relationship-a68fafd9df69c60a",
+        "https://example.org/judgment#SPDXRef-Relationship-ccd6a6f622d246e2",
+        "https://example.org/judgment#SPDXRef-app",
+        "https://example.org/judgment#SPDXRef-file",
+        "https://example.org/judgment#sbom"
+      ],
+      "name": "judgment",
+      "rootElement": [
+        "https://example.org/judgment#sbom"
+      ]
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/judgment#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "CC0-1.0"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/judgment#SPDXRef-Relationship-a68fafd9df69c60a",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/judgment#SPDXRef-DOCUMENT",
+      "relationshipType": "describes",
+      "to": [
+        "https://example.org/judgment#SPDXRef-app"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/judgment#SPDXRef-Relationship-ccd6a6f622d246e2",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/judgment#SPDXRef-app",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/judgment#SPDXRef-file"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/judgment#SPDXRef-app",
+      "creationInfo": "_:creationinfo",
+      "externalRef": [
+        {
+          "type": "ExternalRef",
+          "externalRefType": "other",
+          "locator": [
+            "https://example.org/log"
+          ]
+        }
+      ],
+      "name": "app",
+      "software_downloadLocation": "https://example.org/app.tar.gz"
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/judgment#SPDXRef-file",
+      "creationInfo": "_:creationinfo",
+      "name": "./main.c",
+      "software_fileKind": "file",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha1",
+          "hashValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/judgment#sbom",
+      "creationInfo": "_:creationinfo",
+      "rootElement": [
+        "https://example.org/judgment#SPDXRef-app"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/judgment#SPDXRef-Actor-SoftwareAgent-10b29dac"
+      ],
+      "createdUsing": [
+        "https://example.org/judgment#SPDXRef-Actor-Tool-10b29dac"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

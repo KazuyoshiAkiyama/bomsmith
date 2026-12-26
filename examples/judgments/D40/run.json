@@ -1,0 +1,14 @@
+{
+ "input": "input.spdx3.json",
+ "steps": [
+  {
+   "direction": "spdx3",
+   "from": "input.spdx3.json",
+   "output": null,
+   "losses": null,
+   "report": null,
+   "exit": 2,
+   "message": "input.spdx3.json: /@graph/4/type: more than 100 items in a list of types"
+  }
+ ]
+}

@@ -1560,11 +1560,11 @@ SPDX 3.0.1 is converted to CycloneDX 1.6 directly. The other route goes to SPDX 
 
 | | Direct | Through SPDX 2.3 |
 | --- | --- | --- |
-| Documents where this route loses less, of 38 | 31 | 0 |
-| Losses in total | 338 | 518 |
+| Documents where this route loses less, of 38 | 32 | 0 |
+| Losses in total | 338 | 501 |
 | `unsupported` of the step to CycloneDX | 321 | 321 |
-| Other losses | 17 | 197 |
+| Other losses | 17 | 180 |
 
-In 7 documents, both routes lose the same number of values. The step to SPDX 2.3 adds losses of elements, properties, and IRIs, and no document gains from it.
+In 6 documents, both routes lose the same number of values. The step to SPDX 2.3 adds losses of elements, properties, and IRIs, and no document gains from it.
 
 SPDX 2.3 and CycloneDX are converted to each other through SPDX 3.0.1, with one loss list for each step ([loss-list.md](loss-list.md), "Directions").

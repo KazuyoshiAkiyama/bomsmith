@@ -1,0 +1,130 @@
+{
+  "losses": [
+    {
+      "pattern": "spdx3-to-spdx2/node-iri",
+      "location": {
+        "kind": "node",
+        "id": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798"
+      },
+      "detail": "Person"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/generated-identifier",
+      "location": {
+        "kind": "node",
+        "id": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app"
+      },
+      "detail": "SPDXRef-1230db68e65ab4b9"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/generated-identifier",
+      "location": {
+        "kind": "node",
+        "id": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib"
+      },
+      "detail": "SPDXRef-e735fc68ce1a2f79"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-property",
+      "location": {
+        "kind": "node",
+        "id": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT"
+      },
+      "detail": "extension extension_CdxPropertiesExtension"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-element",
+      "location": {
+        "kind": "node",
+        "id": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT"
+      },
+      "detail": "extension/extension_CdxPropertiesExtension"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-element",
+      "location": {
+        "kind": "node",
+        "id": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT"
+      },
+      "detail": "extension/extension_cdxProperty/extension_CdxPropertyEntry"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/node-iri",
+      "location": {
+        "kind": "node",
+        "id": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom"
+      },
+      "detail": "software_Sbom"
+    }
+  ],
+  "synthesized": [
+    {
+      "location": {
+        "kind": "document",
+        "field": "dataLicense"
+      },
+      "value": "CC0-1.0",
+      "reason": "SPDX 2.3 requires the data license CC0-1.0."
+    },
+    {
+      "location": {
+        "kind": "document",
+        "field": "documentDescribes"
+      },
+      "value": "SPDXRef-1230db68e65ab4b9",
+      "reason": "No describes relationship from the document names this root element."
+    },
+    {
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-1230db68e65ab4b9",
+        "field": "downloadLocation"
+      },
+      "value": "NOASSERTION",
+      "reason": "SPDX 2.3 requires this field, and the node has no value for it."
+    },
+    {
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-e735fc68ce1a2f79",
+        "field": "downloadLocation"
+      },
+      "value": "NOASSERTION",
+      "reason": "SPDX 2.3 requires this field, and the node has no value for it."
+    },
+    {
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-1230db68e65ab4b9",
+        "field": "filesAnalyzed"
+      },
+      "value": "false",
+      "reason": "The package has no verification code and contains no file that the output holds."
+    },
+    {
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-e735fc68ce1a2f79",
+        "field": "filesAnalyzed"
+      },
+      "value": "false",
+      "reason": "The package has no verification code and contains no file that the output holds."
+    },
+    {
+      "location": {
+        "kind": "document",
+        "field": "name"
+      },
+      "value": "app",
+      "reason": "The document has no name, so it takes the name of its first root."
+    },
+    {
+      "location": {
+        "kind": "document",
+        "field": "spdxVersion"
+      },
+      "value": "SPDX-2.3",
+      "reason": "SPDX 2.3 requires the version."
+    }
+  ]
+}

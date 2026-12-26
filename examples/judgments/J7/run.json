@@ -1,0 +1,19 @@
+{
+ "input": "input.spdx.json",
+ "steps": [
+  {
+   "direction": "json",
+   "from": "input.spdx.json",
+   "output": "output.spdx3.json",
+   "losses": "losses-changed.json",
+   "report": "report.json",
+   "exit": 0,
+   "message": "",
+   "restore": {
+    "exit": 2,
+    "message": "losses-changed.json: offset 38409: more than 192 levels"
+   }
+  }
+ ],
+ "change": "The first entry got a value with 200 levels."
+}

@@ -1,0 +1,56 @@
+{
+  "version": 4,
+  "tool": "bomsmith",
+  "toolVersion": "0.0.1",
+  "from": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/judgment",
+    "sha256": "e5f582516d7107915355396311b1502eaaba79216eb73f3f8df578c32abf3503",
+    "contentSha256": "b252f36bcca956cf0045b44d4b1ad5878ab3b03e4cff501b017610d4a96c325a"
+  },
+  "output": {
+    "documentId": "https://example.org/judgment#SPDXRef-DOCUMENT",
+    "sha256": "c93014b29665f7017269c892172224fe38d275d1b7fd6b70f03b01f900e8cbe3"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 1,
+    "byKind": {
+      "unread-input": 1
+    }
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "unread-input",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/vendorKey"
+      },
+      "original": "blue",
+      "detail": "The reader did not read this part of the input, so it is not converted."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "converted": "SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

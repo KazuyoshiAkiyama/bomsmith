@@ -1,0 +1,56 @@
+{
+  "version": 4,
+  "tool": "bomsmith",
+  "toolVersion": "0.0.1",
+  "from": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/judgment",
+    "sha256": "7327d112b5b6f911176f399b061bfc694780007da777f0082eb99d96d694b58d",
+    "contentSha256": "7e0b6bf176d6eb04043f62b06c5ea866b1ad7dc660b9ecab4df1f3e062a5ef01"
+  },
+  "output": {
+    "documentId": "https://example.org/judgment#SPDXRef-DOCUMENT",
+    "sha256": "81c87f514e47a982d38204547f5b6b8f634962ba16e5b9e97f02205c5acc16f1"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 0,
+    "byKind": {
+      "other-form": 1
+    }
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "other-form",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/filesAnalyzed"
+      },
+      "original": true,
+      "detail": "The reverse conversion writes this value in another place or in another form."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "converted": "SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

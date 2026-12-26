@@ -1,0 +1,100 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "@id": "_:creationinfo",
+      "type": "CreationInfo",
+      "specVersion": "3.0.1",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/judgment#SPDXRef-author"
+      ]
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/judgment#SPDXRef-author",
+      "creationInfo": "_:creationinfo",
+      "name": "Example"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/judgment#SPDXRef-DOCUMENT",
+      "creationInfo": "_:creationinfo",
+      "name": "judgment",
+      "rootElement": [
+        "https://example.org/judgment#sbom"
+      ],
+      "profileConformance": [
+        "core",
+        "software"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/judgment#sbom",
+      "creationInfo": "_:creationinfo",
+      "rootElement": [
+        "https://example.org/judgment#SPDXRef-app"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/judgment#SPDXRef-app",
+      "creationInfo": "_:creationinfo",
+      "name": "app",
+      "software_primaryPurpose": "application"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/judgment#SPDXRef-lib",
+      "creationInfo": "_:creationinfo",
+      "name": "lib",
+      "software_primaryPurpose": "library"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/judgment#SPDXRef-old",
+      "creationInfo": "_:creationinfo",
+      "name": "old",
+      "software_primaryPurpose": "library"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/judgment#SPDXRef-r1",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/judgment#SPDXRef-app",
+      "relationshipType": "dependsOn",
+      "to": [
+        "https://example.org/judgment#SPDXRef-lib",
+        "https://example.org/judgment#SPDXRef-old"
+      ]
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/judgment#SPDXRef-v",
+      "creationInfo": "_:creationinfo",
+      "name": "CVE-2026-0001"
+    },
+    {
+      "type": "security_VexAffectedVulnAssessmentRelationship",
+      "spdxId": "https://example.org/judgment#SPDXRef-x1",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/judgment#SPDXRef-v",
+      "relationshipType": "affects",
+      "to": [
+        "https://example.org/judgment#SPDXRef-old"
+      ],
+      "security_actionStatement": "Update."
+    },
+    {
+      "type": "security_VexFixedVulnAssessmentRelationship",
+      "spdxId": "https://example.org/judgment#SPDXRef-x2",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/judgment#SPDXRef-v",
+      "relationshipType": "fixedIn",
+      "to": [
+        "https://example.org/judgment#SPDXRef-lib"
+      ]
+    }
+  ]
+}

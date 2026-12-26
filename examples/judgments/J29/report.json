@@ -1,0 +1,98 @@
+{
+  "losses": [
+    {
+      "pattern": "spdx3-to-spdx2/node-iri",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/judgment#SPDXRef-author"
+      },
+      "detail": "Organization"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/node-iri",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/judgment#SPDXRef-r1"
+      },
+      "detail": "Relationship"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-property",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/judgment#SPDXRef-DOCUMENT"
+      },
+      "detail": "profileConformance https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/core"
+    },
+    {
+      "pattern": "spdx3-to-spdx2/unsupported-property",
+      "location": {
+        "kind": "node",
+        "id": "https://example.org/judgment#SPDXRef-DOCUMENT"
+      },
+      "detail": "profileConformance https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/software"
+    }
+  ],
+  "synthesized": [
+    {
+      "location": {
+        "kind": "document",
+        "field": "dataLicense"
+      },
+      "value": "CC0-1.0",
+      "reason": "SPDX 2.3 requires the data license CC0-1.0."
+    },
+    {
+      "location": {
+        "kind": "document",
+        "field": "documentDescribes"
+      },
+      "value": "SPDXRef-app",
+      "reason": "No describes relationship from the document names this root element."
+    },
+    {
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-app",
+        "field": "downloadLocation"
+      },
+      "value": "NOASSERTION",
+      "reason": "SPDX 2.3 requires this field, and the node has no value for it."
+    },
+    {
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-copy",
+        "field": "downloadLocation"
+      },
+      "value": "NOASSERTION",
+      "reason": "SPDX 2.3 requires this field, and the node has no value for it."
+    },
+    {
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-app",
+        "field": "filesAnalyzed"
+      },
+      "value": "false",
+      "reason": "The package has no verification code and contains no file that the output holds."
+    },
+    {
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-copy",
+        "field": "filesAnalyzed"
+      },
+      "value": "false",
+      "reason": "The package has no verification code and contains no file that the output holds."
+    },
+    {
+      "location": {
+        "kind": "document",
+        "field": "spdxVersion"
+      },
+      "value": "SPDX-2.3",
+      "reason": "SPDX 2.3 requires the version."
+    }
+  ]
+}

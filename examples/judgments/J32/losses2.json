@@ -1,0 +1,48 @@
+{
+  "version": 4,
+  "tool": "bomsmith",
+  "toolVersion": "0.0.1",
+  "from": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/judgment",
+    "sha256": "1eabc7982c58e480356f95c395c03ab987b11ef38a1ee777544f91997d7a741e",
+    "contentSha256": "50d293a87a07f75fc2c0dfa66874a6d3c3c14e06960e2f48177f54400f6b2dde"
+  },
+  "output": {
+    "documentId": "https://example.org/judgment#SPDXRef-DOCUMENT",
+    "sha256": "39870a43ee5d136d4c0bd7b4992a4ac6927244a486a959e2dc76bafd6cabc42a"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 0,
+    "byKind": {}
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/relationships/-"
+      },
+      "converted": {
+        "relatedSpdxElement": "SPDXRef-app",
+        "relationshipType": "DESCRIBES",
+        "spdxElementId": "SPDXRef-DOCUMENT"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

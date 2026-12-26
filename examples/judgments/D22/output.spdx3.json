@@ -1,0 +1,127 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SpdxDocument",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+      "creationInfo": "_:creationinfo",
+      "element": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib"
+      ],
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:$schema",
+              "extension_cdxPropValue": "\"http://cyclonedx.org/schema/bom-1.6.schema.json\""
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:specVersion",
+              "extension_cdxPropValue": "\"1.6\""
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:version",
+              "extension_cdxPropValue": "1"
+            }
+          ]
+        }
+      ],
+      "rootElement": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom",
+      "creationInfo": "_:creationinfo",
+      "element": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib"
+      ],
+      "rootElement": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app",
+      "creationInfo": "_:creationinfo",
+      "name": "app",
+      "software_packageVersion": "1.0",
+      "software_primaryPurpose": "application"
+    },
+    {
+      "type": "Person",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798",
+      "creationInfo": "_:creationinfo",
+      "name": "Example"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib",
+      "creationInfo": "_:creationinfo",
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:externalReferences",
+              "extension_cdxPropValue": "[{\"type\":\"vulnerability-assertion\",\"url\":\"https://example.org/vulnerability-assertion\"},{\"type\":\"attestation\",\"url\":\"https://example.org/attestation\"},{\"type\":\"quality-metrics\",\"url\":\"https://example.org/quality-metrics\"},{\"type\":\"security-contact\",\"url\":\"https://example.org/security-contact\"}]"
+            }
+          ]
+        }
+      ],
+      "externalRef": [
+        {
+          "type": "ExternalRef",
+          "comment": "cdx:attestation",
+          "externalRefType": "other",
+          "locator": [
+            "https://example.org/attestation"
+          ]
+        },
+        {
+          "type": "ExternalRef",
+          "comment": "cdx:quality-metrics",
+          "externalRefType": "other",
+          "locator": [
+            "https://example.org/quality-metrics"
+          ]
+        },
+        {
+          "type": "ExternalRef",
+          "comment": "cdx:security-contact",
+          "externalRefType": "other",
+          "locator": [
+            "https://example.org/security-contact"
+          ]
+        },
+        {
+          "type": "ExternalRef",
+          "externalRefType": "vulnerabilityDisclosureReport",
+          "locator": [
+            "https://example.org/vulnerability-assertion"
+          ]
+        }
+      ],
+      "name": "lib",
+      "software_primaryPurpose": "library"
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

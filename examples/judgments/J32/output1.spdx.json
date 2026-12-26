@@ -1,0 +1,20 @@
+{"spdxVersion": "SPDX-2.3",
+ "packages":
+ [{"summary": "An example",
+   "primaryPackagePurpose": "APPLICATION",
+   "name": "app",
+   "filesAnalyzed": false,
+   "externalRefs":
+   [{"referenceType": "purl",
+     "referenceLocator": "pkg:generic/app@1.0",
+     "referenceCategory": "PACKAGE-MANAGER"}],
+   "downloadLocation": "NOASSERTION",
+   "builtDate": "2026-01-01T00:00:00Z",
+   "SPDXID": "SPDXRef-app"}],
+ "name": "judgment",
+ "documentNamespace": "https://example.org/judgment",
+ "documentDescribes": ["SPDXRef-app"],
+ "dataLicense": "CC0-1.0",
+ "creationInfo":
+ {"creators": ["Organization: Example"], "created": "2026-01-01T00:00:00Z"},
+ "SPDXID": "SPDXRef-DOCUMENT"}

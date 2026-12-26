@@ -43,7 +43,7 @@ if [ "$count" -ne "$expected_samples" ]; then
 	echo "expected $expected_samples samples, $samples lists $count" >&2
 	exit 1
 fi
-examples=$(ls -d examples/*/ | wc -l)
+examples=$(ls examples/*/output.spdx3.json | wc -l)
 if [ "$examples" -ne "$expected_examples" ]; then
 	echo "expected $expected_examples examples, examples/ holds $examples" >&2
 	exit 1

@@ -1,0 +1,21 @@
+{"spdxVersion": "SPDX-2.3",
+ "packages":
+ [{"versionInfo": "1.0",
+   "primaryPackagePurpose": "APPLICATION",
+   "name": "app",
+   "filesAnalyzed": false,
+   "downloadLocation": "NOASSERTION",
+   "SPDXID": "SPDXRef-1230db68e65ab4b9"},
+  {"versionInfo": "2.0",
+   "primaryPackagePurpose": "LIBRARY",
+   "name": "lib",
+   "filesAnalyzed": false,
+   "downloadLocation": "NOASSERTION",
+   "SPDXID": "SPDXRef-e735fc68ce1a2f79"}],
+ "name": "app",
+ "documentNamespace": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+ "documentDescribes": ["SPDXRef-1230db68e65ab4b9"],
+ "dataLicense": "CC0-1.0",
+ "creationInfo":
+ {"creators": ["Person: Example"], "created": "2026-01-01T00:00:00Z"},
+ "SPDXID": "SPDXRef-DOCUMENT"}

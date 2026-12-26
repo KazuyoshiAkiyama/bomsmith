@@ -1,0 +1,14 @@
+{"spdxVersion": "SPDX-2.3",
+ "packages":
+ [{"primaryPackagePurpose": "APPLICATION",
+   "name": "app",
+   "filesAnalyzed": false,
+   "downloadLocation": "NOASSERTION",
+   "SPDXID": "SPDXRef-app"}],
+ "name": "judgment",
+ "documentNamespace": "https://example.org/judgment",
+ "documentDescribes": ["SPDXRef-app"],
+ "dataLicense": "CC0-1.0",
+ "creationInfo":
+ {"creators": ["Organization: Example"], "created": "2026-01-01T00:00:00Z"},
+ "SPDXID": "SPDXRef-DOCUMENT"}

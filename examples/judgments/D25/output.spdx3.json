@@ -1,0 +1,128 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SpdxDocument",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+      "creationInfo": "_:creationinfo",
+      "element": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#api",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-59a3fb71e37bfba6",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-5c5dc51882b3ae8e",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib"
+      ],
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:$schema",
+              "extension_cdxPropValue": "\"http://cyclonedx.org/schema/bom-1.6.schema.json\""
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:specVersion",
+              "extension_cdxPropValue": "\"1.6\""
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:version",
+              "extension_cdxPropValue": "1"
+            }
+          ]
+        }
+      ],
+      "rootElement": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom",
+      "creationInfo": "_:creationinfo",
+      "element": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#api",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib"
+      ],
+      "rootElement": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#api",
+      "comment": "This package is a CycloneDX service.",
+      "creationInfo": "_:creationinfo",
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:service",
+              "extension_cdxPropValue": "{\"bom-ref\":\"api\",\"endpoints\":[\"https://example.org/api\"],\"name\":\"api\"}"
+            }
+          ]
+        }
+      ],
+      "name": "api"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app",
+      "creationInfo": "_:creationinfo",
+      "name": "app",
+      "software_packageVersion": "1.0",
+      "software_primaryPurpose": "application"
+    },
+    {
+      "type": "Person",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798",
+      "creationInfo": "_:creationinfo",
+      "name": "Example"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-59a3fb71e37bfba6",
+      "completeness": "complete",
+      "creationInfo": "_:creationinfo",
+      "from": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib",
+      "relationshipType": "dependsOn",
+      "to": [
+        "NoneElement"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-5c5dc51882b3ae8e",
+      "creationInfo": "_:creationinfo",
+      "from": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app",
+      "relationshipType": "dependsOn",
+      "to": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#api",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib",
+      "creationInfo": "_:creationinfo",
+      "name": "lib",
+      "software_packageVersion": "2.0",
+      "software_primaryPurpose": "library"
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

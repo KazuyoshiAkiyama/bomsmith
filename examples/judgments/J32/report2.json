@@ -1,0 +1,102 @@
+{
+  "losses": [
+    {
+      "pattern": "spdx2-to-spdx3/relationship-source",
+      "location": {
+        "kind": "document",
+        "field": "documentDescribes"
+      },
+      "detail": "SPDXRef-app"
+    },
+    {
+      "pattern": "spdx2-to-spdx3/no-assertion",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-app",
+        "field": "downloadLocation"
+      },
+      "detail": "NOASSERTION"
+    },
+    {
+      "pattern": "spdx2-to-spdx3/files-analyzed",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-app",
+        "field": "filesAnalyzed"
+      },
+      "detail": "false"
+    }
+  ],
+  "synthesized": [
+    {
+      "node": "_:creationinfo",
+      "type": [
+        "CreationInfo"
+      ],
+      "from": [
+        {
+          "kind": "structure"
+        },
+        {
+          "kind": "document",
+          "field": "creationInfo/created"
+        },
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/judgment#SPDXRef-Actor-Organization-c27dec98",
+      "type": [
+        "Organization"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/judgment#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "type": [
+        "simplelicensing_LicenseExpression"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "dataLicense"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/judgment#SPDXRef-Relationship-a68fafd9df69c60a",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "documentDescribes"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/judgment#sbom",
+      "type": [
+        "software_Sbom"
+      ],
+      "from": [
+        {
+          "kind": "structure"
+        },
+        {
+          "kind": "document",
+          "field": "documentDescribes"
+        }
+      ]
+    }
+  ]
+}

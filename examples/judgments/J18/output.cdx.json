@@ -1,0 +1,12 @@
+{"version": 1,
+ "specVersion": "1.6",
+ "serialNumber": "urn:uuid:6b35b17d-9800-827f-8e68-3727c62efe61",
+ "metadata":
+ {"timestamp": "2026-01-01T00:00:00Z",
+  "manufacturer": {"name": "Example"},
+  "component":
+  {"type": "application",
+   "name": "app",
+   "licenses": [{"license": {"id": "MIT", "acknowledgement": "declared"}}],
+   "bom-ref": "SPDXRef-app"}},
+ "bomFormat": "CycloneDX"}

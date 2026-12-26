@@ -1,0 +1,41 @@
+{
+  "version": 4,
+  "tool": "bomsmith",
+  "toolVersion": "0.0.1",
+  "from": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "tag-value"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/judgment",
+    "sha256": "37f1f52654b33a9b77e247779f6d02c8349fb1c1fb51b820c454f5a558c891b9"
+  },
+  "output": {
+    "documentId": "https://example.org/judgment#SPDXRef-DOCUMENT",
+    "sha256": "f532230dc0f38193467633ad107d4cc2a9b53b05cfd794a894580ae0fb2b5166"
+  },
+  "givesInputBack": false,
+  "summary": {
+    "total": 1,
+    "byKind": {
+      "unread-input": 1
+    }
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [],
+  "unread": [
+    {
+      "kind": "unread-input",
+      "location": "line 8",
+      "original": "DocumentComment: first",
+      "detail": "The reader did not read this part of the input, so it is not converted."
+    }
+  ]
+}

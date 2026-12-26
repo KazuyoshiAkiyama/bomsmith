@@ -1,0 +1,35 @@
+{
+ "input": "input.cdx.json",
+ "steps": [
+  {
+   "direction": "cdx",
+   "from": "input.cdx.json",
+   "output": "output1.spdx3.json",
+   "losses": "losses1.json",
+   "report": "report1.json",
+   "exit": 0,
+   "message": "",
+   "restore": {
+    "exit": 0,
+    "message": "givesInputBack=true\tapplied=0\tnotApplied=0\nrestored2.spdx3.json: warning: not the bytes that losses1.json names, so the result can differ from the input"
+   },
+   "restored": "restored1.cdx.json",
+   "restoreReport": "restore-report1.json"
+  },
+  {
+   "direction": "spdx3",
+   "from": "output1.spdx3.json",
+   "output": "output2.spdx.json",
+   "losses": "losses2.json",
+   "report": "report2.json",
+   "exit": 0,
+   "message": "valid2=true\ttvOk=true\tlosses=7\tsynthesized=8",
+   "restore": {
+    "exit": 0,
+    "message": "givesInputBack=true\tapplied=8\tnotApplied=0"
+   },
+   "restored": "restored2.spdx3.json",
+   "restoreReport": "restore-report2.json"
+  }
+ ]
+}

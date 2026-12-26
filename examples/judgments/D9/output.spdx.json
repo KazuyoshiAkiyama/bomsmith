@@ -1,0 +1,23 @@
+{"spdxVersion": "SPDX-2.3",
+ "relationships":
+ [{"spdxElementId": "SPDXRef-app",
+   "relationshipType": "CONTAINS",
+   "relatedSpdxElement": "SPDXRef-68b3ae0edee12326"}],
+ "packages":
+ [{"primaryPackagePurpose": "APPLICATION",
+   "name": "app",
+   "downloadLocation": "NOASSERTION",
+   "SPDXID": "SPDXRef-app"}],
+ "name": "judgment",
+ "files":
+ [{"fileName": "main.c",
+   "checksums":
+   [{"checksumValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "algorithm": "SHA1"}],
+   "SPDXID": "SPDXRef-68b3ae0edee12326"}],
+ "documentNamespace": "https://example.org/judgment",
+ "documentDescribes": ["SPDXRef-app"],
+ "dataLicense": "CC0-1.0",
+ "creationInfo":
+ {"creators": ["Organization: Example"], "created": "2026-01-01T00:00:00Z"},
+ "SPDXID": "SPDXRef-DOCUMENT"}

@@ -1,0 +1,20 @@
+{
+ "input": "input.spdx.json",
+ "steps": [
+  {
+   "direction": "json",
+   "from": "input.spdx.json",
+   "output": "output.spdx3.json",
+   "losses": "losses.json",
+   "report": "report.json",
+   "exit": 0,
+   "message": "",
+   "restore": {
+    "exit": 0,
+    "message": "givesInputBack=true\tapplied=3\tnotApplied=0"
+   },
+   "restored": "restored.spdx.json",
+   "restoreReport": "restore-report.json"
+  }
+ ]
+}

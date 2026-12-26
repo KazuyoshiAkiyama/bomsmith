@@ -1,0 +1,19 @@
+{"vulnerabilities":
+ [{"source": {"name": "NVD"},
+   "id": "CVE-2026-0001",
+   "bom-ref": "v",
+   "analysis": {"state": "exploitable", "detail": "Update."},
+   "affects": [{"ref": "old"}]}],
+ "version": 1,
+ "specVersion": "1.6",
+ "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+ "metadata":
+ {"timestamp": "2026-01-01T00:00:00Z",
+  "component":
+  {"version": "1.0", "type": "application", "name": "app", "bom-ref": "app"},
+  "authors": [{"name": "Example"}]},
+ "components":
+ [{"type": "library", "name": "lib", "bom-ref": "lib"},
+  {"type": "library", "name": "old", "bom-ref": "old"}],
+ "bomFormat": "CycloneDX",
+ "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json"}

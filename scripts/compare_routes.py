@@ -33,7 +33,7 @@ def compare(source):
 
 
 def main():
-    sources = sorted(p for d in ("tests", "examples") for p in (ROOT / d).rglob("*.spdx3.json"))
+    sources = sorted(p for d in ("tests", "examples") for p in (ROOT / d).rglob("*.spdx3.json") if "judgments" not in p.parts)
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
         pairs = [pair for pair in pool.map(compare, sources) if None not in pair]
     totals = [(direct.total(), route.total()) for direct, route in pairs]

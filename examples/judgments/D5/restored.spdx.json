@@ -1,0 +1,47 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "creationInfo": {
+    "created": "2026-01-01T00:00:00Z",
+    "creators": [
+      "Tool: example-1.0"
+    ]
+  },
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://example.org/judgment",
+  "name": "judgment",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-app",
+      "downloadLocation": "https://example.org/app.tar.gz",
+      "filesAnalyzed": false,
+      "name": "app"
+    },
+    {
+      "SPDXID": "SPDXRef-lib",
+      "downloadLocation": "https://example.org/app.tar.gz",
+      "filesAnalyzed": false,
+      "name": "lib"
+    }
+  ],
+  "relationships": [
+    {
+      "relatedSpdxElement": "SPDXRef-app",
+      "relationshipType": "DESCRIBES",
+      "spdxElementId": "SPDXRef-DOCUMENT"
+    },
+    {
+      "comment": "from the lock file",
+      "relatedSpdxElement": "SPDXRef-app",
+      "relationshipType": "DEPENDENCY_OF",
+      "spdxElementId": "SPDXRef-lib"
+    }
+  ],
+  "revieweds": [
+    {
+      "comment": "ok",
+      "reviewDate": "2026-01-02T00:00:00Z",
+      "reviewer": "Person: Ann"
+    }
+  ],
+  "spdxVersion": "SPDX-2.3"
+}

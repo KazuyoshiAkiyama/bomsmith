@@ -1,0 +1,31 @@
+{"spdxVersion": "SPDX-2.3",
+ "relationships":
+ [{"spdxElementId": "SPDXRef-copy",
+   "relationshipType": "VARIANT_OF",
+   "relatedSpdxElement": "SPDXRef-app"}],
+ "packages":
+ [{"primaryPackagePurpose": "APPLICATION",
+   "name": "app",
+   "filesAnalyzed": false,
+   "downloadLocation": "NOASSERTION",
+   "checksums":
+   [{"checksumValue":
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "algorithm": "SHA256"}],
+   "SPDXID": "SPDXRef-app"},
+  {"primaryPackagePurpose": "APPLICATION",
+   "name": "copy",
+   "filesAnalyzed": false,
+   "downloadLocation": "NOASSERTION",
+   "checksums":
+   [{"checksumValue":
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+     "algorithm": "SHA256"}],
+   "SPDXID": "SPDXRef-copy"}],
+ "name": "judgment",
+ "documentNamespace": "https://example.org/judgment",
+ "documentDescribes": ["SPDXRef-app"],
+ "dataLicense": "CC0-1.0",
+ "creationInfo":
+ {"creators": ["Organization: Example"], "created": "2026-01-01T00:00:00Z"},
+ "SPDXID": "SPDXRef-DOCUMENT"}

@@ -1,0 +1,14 @@
+{
+ "input": "input.spdx.json",
+ "steps": [
+  {
+   "direction": "json",
+   "from": "input.spdx.json",
+   "output": null,
+   "losses": null,
+   "report": null,
+   "exit": 2,
+   "message": "input.spdx.json: offset 472: more than 64 characters in a number without its exponent"
+  }
+ ]
+}

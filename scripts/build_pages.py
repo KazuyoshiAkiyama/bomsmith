@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build the GitHub Pages site into a directory.
 
-The site holds the conversion rules (docs/conversion-rules.md) and one
+The site holds the conversion rules, the specification of the loss list,
+one page per judgment (tests/judgments/cases.json, with the files of
+examples/judgments/ and the text of docs/open-questions.md), and one
 comparison page per conversion example: where each SPDX 2.3 element
 went in the SPDX 3.0.1 output, and the losses. Each example also gets
 a read-only spdx3tohtml viewer page, embedded in the comparison page. Jekyll on
@@ -11,8 +13,10 @@ Usage: scripts/build_pages.py <output-dir>
 The spdx3tohtml command comes from $SPDX3TOHTML, default `spdx3tohtml`.
 """
 
+import html
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -21,7 +25,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
-RULES = ROOT / "docs" / "conversion-rules.md"
+
+JUDGMENTS = EXAMPLES / "judgments"
+CASES = ROOT / "tests" / "judgments" / "cases.json"
+RECORD = ROOT / "docs" / "open-questions.md"
+REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith/blob/main"
+PUBLISHED = {"docs/conversion-rules.md": "conversion-rules.html", "docs/loss-list.md": "loss-list.html"}
 
 INDEX = """---
 title: bomsmith
@@ -29,20 +38,15 @@ title: bomsmith
 
 # bomsmith
 
-bomsmith models the SPDX 3 specification in Lean 4 and builds tools on
-that model. This site publishes the SPDX 2.3 to SPDX 3.0.1 conversion:
-its rules and its examples.
+bomsmith models SBOM formats in Lean 4 and converts between SPDX 2.3, SPDX 3.0.1, and CycloneDX. Each conversion can write a loss list, and `oracle restore` uses it to give the input back.
 
-- [Conversion rules](conversion-rules.html) state exactly what the
-  conversion writes for every input field, what it drops, and what is
-  proved.
-- Each example page shows where each SPDX 2.3 element went in the
-  SPDX 3.0.1 output, with the output embedded as a table. The inputs,
-  outputs, and loss reports live in
-  [`examples/`](https://github.com/KazuyoshiAkiyama/bomsmith/tree/main/examples)
-  in the repository.
+- [Judgments](judgments/index.html) shows each decision about the conversions with an example, the reason, and the other options.
+- [Conversion rules](conversion-rules.html) says what the conversion writes for every input field, what it drops, and what is proved.
+- [The loss list and the restoration](loss-list.html) is the specification of the file and of the guarantee.
 
-## Examples
+## Examples of SPDX 2.3 to SPDX 3.0.1
+
+Each page shows where each SPDX 2.3 element went in the output. The files are in [`examples/`](https://github.com/KazuyoshiAkiyama/bomsmith/tree/main/examples) of the repository.
 
 {links}
 
@@ -50,7 +54,7 @@ its rules and its examples.
 """
 
 CONFIG = """title: bomsmith
-description: SPDX 2.3 to SPDX 3.0.1 conversion rules and examples
+description: Conversions between SBOM formats, with a list of every loss
 theme: minima
 """
 
@@ -254,6 +258,179 @@ every loss is listed here.
 """
 
 
+def options_with_advantages(number: str, text: str):
+    sentences = re.split(r"(?<=\.) (?=[A-Z`])", text)
+    if len(sentences) % 2:
+        raise SystemExit(f"{number}: an option has no advantage, or one of more than one sentence")
+    return [" ".join(sentences[i:i + 2]) for i in range(0, len(sentences), 2)]
+
+
+def recorded_judgments():
+    text = RECORD.read_text(encoding="utf-8").split("\n## B43. ", 1)[1].split("\n## ", 1)[0]
+    found = {}
+    for part in text.split("\n### ")[1:]:
+        heading, body = part.split("\n", 1)
+        number, title = heading.split(". ", 1)
+        fields = dict(line[2:].split(". ", 1) for line in body.splitlines() if line.startswith("- "))
+        found[number] = {
+            "title": title, "problem": fields["Problem"], "adopted": fields["Adopted"],
+            "reason": fields["Reason"], "others": options_with_advantages(number, fields["Other options"]), "source": f"{number} of B43",
+        }
+    return found
+
+
+def raw(text: str) -> str:
+    return "{% raw %}" + text + "{% endraw %}"
+
+
+def file_block(folder: Path, name: str, title: str, opened=False) -> str:
+    text = html.escape((folder / name).read_text(encoding="utf-8"))
+    link = f"{REPOSITORY}/examples/judgments/{folder.name}/{name}"
+    return (f'<details{" open" if opened else ""}><summary>{title} (<a href="{link}"><code>{name}</code></a>)</summary>\n'
+            f'<pre style="max-height:32em;overflow:auto">{raw(text)}</pre></details>\n')
+
+
+def code(value) -> str:
+    if value is None:
+        return ""
+    text = json.dumps(value, ensure_ascii=False)
+    if len(text) > 300:
+        text = text[:297] + "..."
+    return f"<code>{html.escape(text)}</code>"
+
+
+def loss_rows(entries) -> str:
+    """An HTML table, because the values hold characters that Markdown reads."""
+    rows = "".join(
+        "<tr>" + "".join(f"<td>{c}</td>" for c in (
+            html.escape(e["kind"]),
+            f'<code>{html.escape(short_id(e["location"]["element"]) or "document")}</code> <code>{html.escape(e["location"]["field"])}</code>',
+            code(e.get("original", e.get("originalElement"))),
+            code(e.get("converted", e.get("convertedElement"))),
+        )) + "</tr>\n" for e in entries)
+    return raw(f"<table><thead><tr><th>Kind</th><th>Place</th><th>Value of the input</th><th>Value after the reverse conversion</th></tr></thead>\n<tbody>\n{rows}</tbody></table>") + "\n"
+
+
+def loss_section(folder: Path, step) -> str:
+    if not step["losses"]:
+        return "This run writes no loss list.\n"
+    data = json.loads((folder / step["losses"]).read_text(encoding="utf-8"))
+    parts = [f'{data["summary"]["total"]} losses. `givesInputBack` is `{str(data["givesInputBack"]).lower()}`.\n']
+    lost = [e for e in data["losses"] if "original" in e or "originalElement" in e]
+    if lost:
+        parts.append(loss_rows(lost))
+    if data["unread"]:
+        parts.append("Parts of the input that the conversion does not read:\n")
+        parts += [f'- `{u["kind"]}` at `{u.get("location") or "/"}`' for u in data["unread"]] + [""]
+    parts.append(file_block(folder, step["losses"], "The whole loss list"))
+    return "\n".join(parts)
+
+
+def restore_section(folder: Path, step) -> str:
+    done = step.get("restore")
+    if not done:
+        return ""
+    if "restored" not in step:
+        return f'`oracle restore` exits with {done["exit"]}:\n\n```\n{done["message"]}\n```\n'
+    report = json.loads((folder / step["restoreReport"]).read_text(encoding="utf-8"))
+    said = ("The restored document has the content of the input." if report["givesInputBack"]
+            else "The restored document does not have the content of the input.")
+    parts = [said + "\n"]
+    if report["notApplied"]:
+        parts += ["Entries that were not applied:\n", loss_rows(report["notApplied"])]
+    parts.append(file_block(folder, step["restored"], "Restored document"))
+    return "\n".join(parts)
+
+
+FORMATS = {"json": ("SPDX 2.3 JSON", "SPDX 3.0.1"), "tv": ("SPDX 2.3 tag-value", "SPDX 3.0.1"), "cdx": ("CycloneDX", "SPDX 3.0.1"),
+           "spdx3": ("SPDX 3.0.1", "SPDX 2.3 JSON"), "spdx3-to-cdx": ("SPDX 3.0.1", "CycloneDX 1.6")}
+
+
+def judgment_page(case, judgment) -> str:
+    source = judgment["source"]
+    parts = [f"""---
+title: {json.dumps(case["id"] + ". " + judgment["title"])}
+---
+
+# {case["id"]}. {judgment["title"]}
+
+[All judgments](index.html)
+
+- **Problem.** {judgment["problem"]}
+- **Adopted.** {judgment["adopted"]}
+- **Reason.** {judgment["reason"]}
+- **Other options.**
+""" + "".join(f"  - {o}\n" for o in judgment["others"])]
+    parts.append(f"Decision record: {source}{'' if '`' in source else f' in [`docs/open-questions.md`]({REPOSITORY}/docs/open-questions.md)'}.\n")
+    if not case["steps"]:
+        return "\n".join(parts + [f'No example. {case["look"]}\n'])
+    folder = JUDGMENTS / case["id"]
+    run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    parts.append(f'## What to look at\n\n{case["look"]}\n')
+    parts.append("## Input\n\n" + file_block(folder, run["input"], "Input", opened=True))
+    several = len(run["steps"]) > 1
+    for i, step in enumerate(run["steps"], 1):
+        before, after = FORMATS[step["direction"]]
+        parts.append(f'## {f"Step {i}: " if several else ""}{before} to {after}\n')
+        if step["message"] and not step["losses"]:
+            parts.append(f'The command exits with {step["exit"]}:\n\n```\n{step["message"]}\n```\n')
+        if not step["output"]:
+            continue
+        parts.append(file_block(folder, step["output"], "Output", opened=True))
+        if i == case.get("change", {}).get("after", -1) + 1:
+            parts.append(f'A change by hand: {run["change"]}\n')
+        parts.append(f"### Loss list\n\n{loss_section(folder, step)}")
+        if "restore" in step:
+            parts.append(f"### Restoration\n\n{restore_section(folder, step)}")
+    return "\n".join(parts)
+
+
+def build_judgments(out: Path) -> int:
+    cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+    recorded = recorded_judgments()
+    shown = {c["id"] for c in cases}
+    missing = sorted(set(recorded) - shown)
+    if missing:
+        raise SystemExit(f"tests/judgments/cases.json has no case for {', '.join(missing)}")
+    out.mkdir()
+    groups = {}
+    for case in cases:
+        judgment = case.get("judgment") or recorded[case["id"]]
+        (out / f'{case["id"]}.md').write_text(judgment_page(case, judgment), encoding="utf-8")
+        groups.setdefault(case["group"], []).append((case["id"], judgment))
+    parts = ["""---
+title: Judgments
+---
+
+# Judgments
+
+The specifications leave points open. For each point, a page shows the problem, the option that bomsmith uses, the reason, and the other options. Most pages also have an example with the input, the output, the loss list, and the restored document.
+
+To ask for another option, name the number of the judgment, such as `J14`. Numbers with `J` are judgments of section B43 of the decision record. Numbers with `D` are earlier decisions.
+"""]
+    for group, rows in groups.items():
+        rows.sort(key=lambda r: (r[0][0], int(r[0][1:])))
+        parts.append(f"## {group}\n\n| | Question | Adopted |\n| --- | --- | --- |\n" + "\n".join(
+            f'| [{i}]({i}.html) | [{j["title"]}]({i}.html) | {j["adopted"].replace("|", chr(92) + "|")} |' for i, j in rows) + "\n")
+    (out / "index.md").write_text("\n".join(parts), encoding="utf-8")
+    return len(cases)
+
+
+def page_with_site_links(path: str) -> str:
+    # Generated tables follow HTML comments with no blank line; kramdown
+    # then swallows the table into the comment block. Drop the markers.
+    text = "\n".join(line for line in (ROOT / path).read_text(encoding="utf-8").splitlines() if not line.startswith("<!--"))
+
+    def link(m):
+        target, _, anchor = m.group(1).partition("#")
+        if not target or ":" in target:
+            return m.group(0)
+        file = os.path.normpath(os.path.join(os.path.dirname(path), target))
+        return "](" + PUBLISHED.get(file, f"{REPOSITORY}/{file}") + ("#" + anchor if anchor else "") + ")"
+    title = next(line[2:] for line in text.splitlines() if line.startswith("# "))
+    return f"---\ntitle: {json.dumps(title)}\n---\n\n" + raw(re.sub(r"\]\(([^)\s]+)\)", link, text)) + "\n"
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__)
@@ -287,19 +464,13 @@ def main() -> int:
             check=True,
         )
 
-    rules = RULES.read_text(encoding="utf-8")
-    # Generated tables follow HTML comments with no blank line; kramdown
-    # then swallows the table into the comment block. Drop the markers.
-    rules = "\n".join(
-        line for line in rules.splitlines() if not line.startswith("<!--")
-    )
-    (out / "conversion-rules.md").write_text(
-        "---\ntitle: Conversion rules\n---\n\n" + rules, encoding="utf-8"
-    )
+    for path, name in PUBLISHED.items():
+        (out / name.replace(".html", ".md")).write_text(page_with_site_links(path), encoding="utf-8")
+    judgments = build_judgments(out / "judgments")
     links = "\n".join(f"- [{name}](examples/{name}.html)" for name in names)
     (out / "index.md").write_text(INDEX.format(links=links), encoding="utf-8")
     (out / "_config.yml").write_text(CONFIG, encoding="utf-8")
-    print(f"built {out} with {len(names)} examples")
+    print(f"built {out} with {len(names)} examples and {judgments} judgments")
     return 0
 
 

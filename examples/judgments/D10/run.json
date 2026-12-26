@@ -1,0 +1,20 @@
+{
+ "input": "input.spdx3.json",
+ "steps": [
+  {
+   "direction": "spdx3",
+   "from": "input.spdx3.json",
+   "output": "output.spdx.json",
+   "losses": "losses.json",
+   "report": "report.json",
+   "exit": 0,
+   "message": "valid2=true\ttvOk=true\tlosses=6\tsynthesized=4",
+   "restore": {
+    "exit": 0,
+    "message": "givesInputBack=true\tapplied=15\tnotApplied=0"
+   },
+   "restored": "restored.spdx3.json",
+   "restoreReport": "restore-report.json"
+  }
+ ]
+}

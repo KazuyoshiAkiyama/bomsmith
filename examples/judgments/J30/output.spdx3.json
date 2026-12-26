@@ -1,0 +1,57 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SoftwareAgent",
+      "spdxId": "https://example.org/judgment#SPDXRef-Actor-SoftwareAgent-10b29dac",
+      "creationInfo": "_:creationinfo",
+      "name": "example-1.0"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/judgment#SPDXRef-Actor-Tool-10b29dac",
+      "creationInfo": "_:creationinfo",
+      "name": "example-1.0"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/judgment#SPDXRef-DOCUMENT",
+      "comment": "second",
+      "creationInfo": "_:creationinfo",
+      "dataLicense": "https://example.org/judgment#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "element": [
+        "https://example.org/judgment#SPDXRef-Actor-SoftwareAgent-10b29dac",
+        "https://example.org/judgment#SPDXRef-Actor-Tool-10b29dac",
+        "https://example.org/judgment#SPDXRef-LicenseExpression-2254407e0c6b0121",
+        "https://example.org/judgment#sbom"
+      ],
+      "name": "judgment",
+      "rootElement": [
+        "https://example.org/judgment#sbom"
+      ]
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/judgment#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "CC0-1.0"
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/judgment#sbom",
+      "creationInfo": "_:creationinfo"
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/judgment#SPDXRef-Actor-SoftwareAgent-10b29dac"
+      ],
+      "createdUsing": [
+        "https://example.org/judgment#SPDXRef-Actor-Tool-10b29dac"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SpdxDocument",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+      "creationInfo": "_:creationinfo",
+      "element": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-2806277dd9a26cde",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#old",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#v"
+      ],
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:$schema",
+              "extension_cdxPropValue": "\"http://cyclonedx.org/schema/bom-1.6.schema.json\""
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:specVersion",
+              "extension_cdxPropValue": "\"1.6\""
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:version",
+              "extension_cdxPropValue": "1"
+            }
+          ]
+        }
+      ],
+      "rootElement": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom",
+      "creationInfo": "_:creationinfo",
+      "element": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#old",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#v"
+      ],
+      "rootElement": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app",
+      "creationInfo": "_:creationinfo",
+      "name": "app",
+      "software_packageVersion": "1.0",
+      "software_primaryPurpose": "application"
+    },
+    {
+      "type": "security_VexAffectedVulnAssessmentRelationship",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-2806277dd9a26cde",
+      "creationInfo": "_:creationinfo",
+      "from": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#v",
+      "relationshipType": "affects",
+      "security_actionStatement": "Update.",
+      "to": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#old"
+      ]
+    },
+    {
+      "type": "Person",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798",
+      "creationInfo": "_:creationinfo",
+      "name": "Example"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib",
+      "creationInfo": "_:creationinfo",
+      "name": "lib",
+      "software_primaryPurpose": "library"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#old",
+      "creationInfo": "_:creationinfo",
+      "name": "old",
+      "software_primaryPurpose": "library"
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#v",
+      "creationInfo": "_:creationinfo",
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:vulnerability",
+              "extension_cdxPropValue": "{\"affects\":[{\"ref\":\"lib\"},{\"ref\":\"old\"}],\"analysis\":{\"detail\":\"Update.\",\"state\":\"exploitable\"},\"bom-ref\":\"v\",\"id\":\"CVE-2026-0001\",\"source\":{\"name\":\"NVD\"}}"
+            }
+          ]
+        }
+      ],
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "cve",
+          "identifier": "CVE-2026-0001"
+        }
+      ],
+      "name": "CVE-2026-0001"
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

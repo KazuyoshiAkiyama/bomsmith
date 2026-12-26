@@ -814,7 +814,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 
 - Problem. B35 asks for a route through another format when that route loses less.
 - Adopted. The direct conversion. Section 14 of `docs/conversion-rules.md` has the counts.
-- Reason. In 38 documents, the route through SPDX 2.3 never lost less, and it lost more in 31 of them.
+- Reason. In 38 documents, the route through SPDX 2.3 never lost less, and it lost more in 32 of them.
 - Other options. The route through SPDX 2.3. There are fewer rules to maintain. The better route for each document. It would help if a document existed that gains from SPDX 2.3.
 
 ### J33. How `oracle restore` knows that the input came back

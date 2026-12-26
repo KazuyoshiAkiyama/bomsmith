@@ -1,0 +1,14 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "comment": "second",
+  "creationInfo": {
+    "created": "2026-01-01T00:00:00Z",
+    "creators": [
+      "Tool: example-1.0"
+    ]
+  },
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://example.org/judgment",
+  "name": "judgment",
+  "spdxVersion": "SPDX-2.3"
+}

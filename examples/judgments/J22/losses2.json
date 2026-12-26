@@ -1,0 +1,79 @@
+{
+  "version": 4,
+  "tool": "bomsmith",
+  "toolVersion": "0.0.1",
+  "from": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "to": {
+    "version": "1.6",
+    "format": "CycloneDX",
+    "serialization": "JSON"
+  },
+  "input": {
+    "documentId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+    "sha256": "54c361b3250b2353bc264ca058e4dcee16f6a53c0a182e0e3eafaaed5e98872c",
+    "contentSha256": "fcf35678a3d0027d8c444136beafe232333beff23b75ed2f137e3e863a05212b"
+  },
+  "output": {
+    "documentId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+    "sha256": "5813b1600d78bfcd3833f5a15aa8389f08995ebfe22f6806547c930d570790bc"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 0,
+    "byKind": {
+      "other-form": 1
+    }
+  },
+  "renamed": [
+    {
+      "original": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-2806277dd9a26cde",
+      "converted": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-4645561f3e097b7c"
+    }
+  ],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "other-form",
+      "action": "dropped",
+      "location": {
+        "element": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#v",
+        "field": "/extension/-"
+      },
+      "original": {
+        "extension_cdxProperty": [
+          {
+            "extension_cdxPropName": "bomsmith:cdx:vulnerability",
+            "extension_cdxPropValue": "{\"affects\":[{\"ref\":\"lib\"},{\"ref\":\"old\"}],\"analysis\":{\"detail\":\"Update.\",\"state\":\"exploitable\"},\"bom-ref\":\"v\",\"id\":\"CVE-2026-0001\",\"source\":{\"name\":\"NVD\"}}",
+            "type": "extension_CdxPropertyEntry"
+          }
+        ],
+        "type": "extension_CdxPropertiesExtension"
+      },
+      "detail": "The reverse conversion writes this value in another place or in another form."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#v",
+        "field": "/extension/-"
+      },
+      "converted": {
+        "extension_cdxProperty": [
+          {
+            "extension_cdxPropName": "bomsmith:cdx:vulnerability",
+            "extension_cdxPropValue": "{\"affects\":[{\"ref\":\"old\"}],\"analysis\":{\"detail\":\"Update.\",\"state\":\"exploitable\"},\"bom-ref\":\"v\",\"id\":\"CVE-2026-0001\",\"source\":{\"name\":\"NVD\"}}",
+            "type": "extension_CdxPropertyEntry"
+          }
+        ],
+        "type": "extension_CdxPropertiesExtension"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

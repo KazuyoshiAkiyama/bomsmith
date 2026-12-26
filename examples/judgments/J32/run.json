@@ -1,0 +1,50 @@
+{
+ "input": "input.spdx3.json",
+ "steps": [
+  {
+   "direction": "spdx3",
+   "from": "input.spdx3.json",
+   "output": "output1.spdx.json",
+   "losses": "losses1.json",
+   "report": "report1.json",
+   "exit": 0,
+   "message": "valid2=true\ttvOk=true\tlosses=5\tsynthesized=5",
+   "restore": {
+    "exit": 0,
+    "message": "givesInputBack=true\tapplied=12\tnotApplied=0\nrestored2.spdx.json: warning: not the bytes that losses1.json names, so the result can differ from the input"
+   },
+   "restored": "restored1.spdx3.json",
+   "restoreReport": "restore-report1.json"
+  },
+  {
+   "direction": "json",
+   "from": "output1.spdx.json",
+   "output": "output2.spdx3.json",
+   "losses": "losses2.json",
+   "report": "report2.json",
+   "exit": 0,
+   "message": "",
+   "restore": {
+    "exit": 0,
+    "message": "givesInputBack=true\tapplied=1\tnotApplied=0\nrestored3.spdx3.json: warning: not the bytes that losses2.json names, so the result can differ from the input"
+   },
+   "restored": "restored2.spdx.json",
+   "restoreReport": "restore-report2.json"
+  },
+  {
+   "direction": "spdx3-to-cdx",
+   "from": "output2.spdx3.json",
+   "output": "output3.cdx.json",
+   "losses": "losses3.json",
+   "report": "report3.json",
+   "exit": 0,
+   "message": "",
+   "restore": {
+    "exit": 0,
+    "message": "givesInputBack=true\tapplied=7\tnotApplied=0"
+   },
+   "restored": "restored3.spdx3.json",
+   "restoreReport": "restore-report3.json"
+  }
+ ]
+}

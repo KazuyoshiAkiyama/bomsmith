@@ -1,0 +1,54 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "judgment",
+  "documentNamespace": "https://example.org/judgment",
+  "creationInfo": {
+    "created": "2026-01-01T00:00:00Z",
+    "creators": [
+      "Tool: example-1.0"
+    ]
+  },
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-app",
+      "name": "app",
+      "downloadLocation": "https://example.org/app.tar.gz",
+      "filesAnalyzed": false,
+      "licenseComments": "Read the notice file.",
+      "externalRefs": [
+        {
+          "referenceCategory": "OTHER",
+          "referenceType": "build-log",
+          "referenceLocator": "https://example.org/log"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "SPDXID": "SPDXRef-file",
+      "fileName": "./main.c",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "noticeText": "Copyright Example"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-app"
+    },
+    {
+      "spdxElementId": "SPDXRef-app",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-file"
+    }
+  ]
+}

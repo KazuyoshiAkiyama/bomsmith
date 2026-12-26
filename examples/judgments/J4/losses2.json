@@ -1,0 +1,170 @@
+{
+  "version": 4,
+  "tool": "bomsmith",
+  "toolVersion": "0.0.1",
+  "from": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "to": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "input": {
+    "documentId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+    "sha256": "5e8adadd92a7f0a786ae2810711509d3dcae3f6f5098b8815fe50ebaed722247",
+    "contentSha256": "80d2fb321a5e1523a1577b836f6ecca7cfbabb2b3adf868ea69729f929545fe5"
+  },
+  "output": {
+    "documentId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+    "sha256": "2bea5c5b75866f7bdc6927184b78d29c477a3cdb21ad935a3aad752be9fa3385"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 2,
+    "byKind": {
+      "generated-identifier": 1,
+      "unsupported-property": 1
+    }
+  },
+  "renamed": [
+    {
+      "original": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom",
+      "converted": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#sbom"
+    },
+    {
+      "original": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app",
+      "converted": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-1230db68e65ab4b9"
+    },
+    {
+      "original": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-48d56f5795d8e798",
+      "converted": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Actor-Person-c27dec98"
+    },
+    {
+      "original": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib",
+      "converted": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-e735fc68ce1a2f79"
+    }
+  ],
+  "convertedOnly": [
+    "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-LicenseExpression-2254407e0c6b0121",
+    "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Relationship-566dee74f9b3aec1"
+  ],
+  "losses": [
+    {
+      "kind": "unsupported-property",
+      "action": "dropped",
+      "location": {
+        "element": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+        "field": "/extension/-"
+      },
+      "original": {
+        "extension_cdxProperty": [
+          {
+            "extension_cdxPropName": "bomsmith:cdx:$schema",
+            "extension_cdxPropValue": "\"http://cyclonedx.org/schema/bom-1.6.schema.json\"",
+            "type": "extension_CdxPropertyEntry"
+          },
+          {
+            "extension_cdxPropName": "bomsmith:cdx:specVersion",
+            "extension_cdxPropValue": "\"1.6\"",
+            "type": "extension_CdxPropertyEntry"
+          },
+          {
+            "extension_cdxPropName": "bomsmith:cdx:version",
+            "extension_cdxPropValue": "1",
+            "type": "extension_CdxPropertyEntry"
+          }
+        ],
+        "type": "extension_CdxPropertiesExtension"
+      },
+      "detail": "SPDX 2.3 has no field for this property or for this value, or the field holds one value and the node has more, so the value is not written. Detail: extension extension_CdxPropertiesExtension."
+    },
+    {
+      "kind": "generated-identifier",
+      "action": "dropped",
+      "location": {
+        "element": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom",
+        "field": "/element/-"
+      },
+      "original": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib",
+      "detail": "The IRI is outside the document namespace, or its local part is not an SPDX 2.3 identifier, so the element gets an identifier generated from a hash of the IRI. Detail: SPDXRef-e735fc68ce1a2f79."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+        "field": "/dataLicense"
+      },
+      "converted": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Relationship-566dee74f9b3aec1",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+        "field": "/name"
+      },
+      "converted": "app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/@graph/-"
+      },
+      "converted": {
+        "creationInfo": "_:b16196339661143796163",
+        "simplelicensing_licenseExpression": "CC0-1.0",
+        "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-LicenseExpression-2254407e0c6b0121",
+        "type": "simplelicensing_LicenseExpression"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/@graph/-"
+      },
+      "converted": {
+        "from": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+        "to": [
+          "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#app"
+        ],
+        "creationInfo": "_:b16196339661143796163",
+        "relationshipType": "describes",
+        "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Relationship-566dee74f9b3aec1",
+        "type": "Relationship"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}
