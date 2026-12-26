@@ -4,6 +4,8 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use crate::small_map::SmallMap;
+
 pub type Iri = Arc<str>;
 
 pub const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
@@ -76,12 +78,19 @@ impl Objects {
         }
     }
 
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Objects::One(_) => 1,
+            Objects::Many(many) => many.len(),
+        }
+    }
+
     pub fn is_one(&self) -> bool {
         matches!(self, Objects::One(_))
     }
 }
 
-pub type Properties = BTreeMap<Iri, Objects>;
+pub type Properties = SmallMap<Iri, Objects>;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Graph {

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 use super::canonical;
-use crate::json::{Json, LOSS_LIST_DEPTH, pointer_key};
+use crate::json::{Json, LOSS_LIST_DEPTH, Object, pointer_key};
 
 pub(super) struct Format {
     pub name: &'static str,
@@ -263,7 +263,7 @@ impl<'a> Builder<'a> {
                 by_key.entry(key).or_default().push((rest, written));
             }
         }
-        let mut object = BTreeMap::new();
+        let mut object = Object::new();
         for (key, rows) in by_key {
             let (ends, inner): (Vec<_>, Vec<_>) =
                 rows.into_iter().partition(|(path, _)| path.is_empty());

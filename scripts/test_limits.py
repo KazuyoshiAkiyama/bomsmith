@@ -79,6 +79,11 @@ class Limits(unittest.TestCase):
             for v in value:
                 yield from self.names(v)
 
+    def test_many_properties_in_reverse_order_are_refused_in_time(self):
+        entries = ",".join(f'"k{i:07}":1' for i in range(600_000, 0, -1))
+        code, message = self.convert("json", "{" + entries + "}")
+        self.assertEqual(code, 2, message)
+
     def test_an_exponent_counts_in_a_number(self):
         for exponent in ("e+5", "E+5", "e05"):
             with self.subTest(exponent):

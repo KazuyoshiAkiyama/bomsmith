@@ -9,6 +9,7 @@ pub mod loss_list;
 pub mod mapping;
 pub mod n_triples;
 mod record;
+pub mod small_map;
 pub mod spdx2;
 pub mod spdx2_to_spdx3;
 pub mod spdx3;

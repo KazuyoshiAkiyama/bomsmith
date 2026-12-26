@@ -1653,6 +1653,14 @@
    "checks": []
   },
   {
+   "id": "J72",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "It is about the memory of the program.",
+   "checks": []
+  },
+  {
    "id": "J36",
    "group": "Rule packs",
    "input": "j36.spdx3.json",

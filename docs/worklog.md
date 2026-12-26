@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-26 | A sorted `Vec` holds the entries of a JSON object and of a graph node (J72 of B43). On a generated SBOM of 9.5 MB, the peak memory of `restore`, of `check`, and of each conversion that was measured falls by 19 to 27 percent. No output changes. |
 | 2026-12-26 | The Rust implementation (B41, `docs/rust-implementation.md`). `bomsmith/` reads and writes SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, converts in four directions, writes and restores loss lists, and runs the rule packs. Each unit from R0 to R6 was compared with the model on samples and generated documents, and reviews of the units found defects that the comparison did not show. With R7, `main` has no Lean, CI runs `scripts/check.sh`, and `tests/expected-results.tsv` holds the results. J54 to J71 of B43 record the judgments, and the judgments pages show those that change a conversion. |
 | 2026-12-26 | The specification of the loss list now has the rules that a second program needs. Version 5 defines the canonical text, the labels of blank nodes, and the JSON form of the comparison (J48 to J53 of B43). `scripts/test_loss_list_spec.py` restores documents by the rules of the text, with the same digests as `oracle`. Writing it and its review showed defects, which are fixed. Two blank nodes that differed only in the type of a value became one, and the content of a blank node under `type` was lost, while the file promised the input back. In a changed output, an entry could replace a change of the person below its place, and a change of one member of an array made the other members disappear. J51 to J53 record three more judgments. |
 | 2026-12-26 | P1 part 3, the verified JSON-LD reader. The reader is now total, and `readValue_correct` proves that its triples are exactly those that the node objects of the document state. The functions that turn one key or value into a term are definitions, and only tests cover them. `docs/p1/jsonld-contract.md` is the contract. The output is the same as before on the 552 JSON files under `tests` and `examples`, of which 146 convert, and the triples are the same on 60,280 generated documents. Three error messages have a new text. J43 of B43 records the measurements of `decode`, which call for no change. Of P1, only E8 was open. The maintainer then left it out (B41). |
@@ -123,7 +124,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 ## What to do next
 
-1. Reduce the memory of `Json` and `Graph` (`docs/rust-implementation.md`, "Speed and memory"). Then treat the slow inputs of the same section.
+1. Treat the slow inputs of `docs/rust-implementation.md`, "Speed and memory".
 2. Split the package into crates before the first publication (J55).
 3. Changes that the maintainer orders after a review. The maintainer has not reviewed these parts.
    - The judgments of B43 in `docs/open-questions.md`, which the judgments pages show with examples.

@@ -1094,3 +1094,10 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. The conversions write the name `bomsmith`, with no version. The report names every class that is not written.
 - Reason. `bomsmith restore` runs the reverse conversion again. With a version in the name, a new version of bomsmith would restore an older loss list to a document that is not the input. Section 11 of `docs/conversion-rules.md` already asks for a loss for every other class.
 - Other options. Write the version of the program. The output says which version wrote it. Keep `bomsmith-0.0.1`. No output changes.
+
+### J72. The map of a JSON object and of a graph node
+
+- Problem. `convert json` needed 84 bytes of memory for each byte of a document of 48 MB. A `BTreeMap` allocates space for eleven entries, and most objects have fewer.
+- Adopted. `SmallMap` keeps the entries in a sorted `Vec`. `Json`, `Graph`, and the nodes that a conversion reads use it. `document(20000)` of `scripts/test_large_sbom.py` has 9.5 MB. On it, the peak of `convert json` falls from 767 MB to 557 MB. The peak of `convert spdx3` and of `convert spdx3-to-cdx` falls by 24 percent. The time and the 16,215 recorded results stay the same.
+- Reason. One small type replaces the map in each place, and the callers stay as they are. An insertion moves the later entries, and section 13 of `docs/conversion-rules.md` limits an object to 256 properties.
+- Other options. Write the SPDX 3 text one node at a time. No tree of the whole document is needed, but the peak of `convert json` falls by 3 MB only, because the report sets it. Share the text of the keys between objects. Each object gets smaller, but every caller that makes a key changes.

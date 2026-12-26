@@ -35,6 +35,7 @@ A module uses only modules in the rows above it.
 | Module | Task |
 | --- | --- |
 | `json` | Reads JSON within the limits, and writes it. Computes the canonical text. |
+| `small_map` | A map for a few entries, which `json` and `graph` use |
 | `graph` | Holds triples |
 | `spdx3` | Reads SPDX 3 with `spdx3-rs`, applies the context, and writes JSON-LD |
 | `record` | Reads and writes a JSON object as a record with a fixed list of keys |
@@ -106,7 +107,7 @@ A test covers the inputs that it runs, and a proof covers all inputs. The loss l
 
 ## Speed and memory
 
-The table shows one run each on an SPDX 2.3 document of 91 MB with 100,000 packages, 100,000 files, and 200,000 relationships. For documents like this one, the time and the memory grow in proportion to the size of the input. The list below gives inputs that need more. No tool is known to write them.
+The table shows one run each on an SPDX 2.3 document of 48 MB, the result of `document(100000)` of `scripts/test_large_sbom.py`. It has 100,000 packages, 100,000 files, and 100,000 relationships. For documents like this one, the time and the memory grow in proportion to the size of the input. The list below gives inputs that need more. No tool is known to write them.
 
 - Many packages with one `SPDXID`, and many tag-value annotations for that identifier. Each package gets each annotation, as in the model. One thousand of both need 7 s and 2.3 GB.
 - Many files whose identifiers are the ones that bomsmith makes for one actor. 16,000 files need 32 s.
@@ -115,11 +116,13 @@ The table shows one run each on an SPDX 2.3 document of 91 MB with 100,000 packa
 - CycloneDX services with no `bom-ref` inside one service. The time grows with the square of their number. 8,000 services need 8.5 s, and the model needs 31 s.
 - Annotations of SPDX 3 that share one creation information with many creators. 2,000 of both need 2.3 s, and 4,000 need 41 s.
 - Packages of SPDX 3 that share one license set. 1,000 packages with a set of 1,000 members need 3.2 s, and the model needs 20 s.
+- An element of SPDX 3 with thousands of properties that several objects of `@graph` give in descending order. A file of 12 MB with 400 elements of 4,090 properties each needs 4.4 s, and 2.0 s in ascending order.
 - A JSON text with a lone surrogate and thousands of characters of the private use areas. 16 MB need 10 s.
 
 | Command | Time | Memory |
 | --- | --- | --- |
-| `convert json` | 23 s | 4.6 GB |
-| `jsonld-roundtrip --write` on the result, 303 MB | 9 s | 3.0 GB |
+| `convert json` | 13 s | 2.7 GB |
+| `convert spdx3` on the result | 27 s | 2.7 GB |
+| `convert spdx3-to-cdx` on the result | 48 s | 4.6 GB |
 
-Most of the memory is in the objects of `Json` and `Graph`, because a `BTreeMap` with one entry takes the space of eleven entries. The next improvement is in `Json` and `Graph`.
+The objects of `Json`, the properties of `Graph`, and the properties of the nodes that a conversion reads are in a `SmallMap`, a sorted `Vec`. J72 of `docs/open-questions.md` gives the reason and the numbers before and after.

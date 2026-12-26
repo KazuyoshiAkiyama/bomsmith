@@ -1,8 +1,9 @@
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 pub(crate) use crate::graph::key;
 use crate::graph::{Graph, Iri, RDF_TYPE, Term};
+use crate::small_map::SmallMap;
 use crate::vocabulary::iri;
 
 pub(crate) fn by_key(a: &Term, b: &Term) -> Ordering {
@@ -30,7 +31,7 @@ pub(crate) fn sorted<T: Ord>(items: impl IntoIterator<Item = T>) -> Vec<T> {
 #[derive(Debug)]
 pub(crate) struct Node {
     pub subject: Term,
-    pub properties: BTreeMap<Iri, Vec<Term>>,
+    pub properties: SmallMap<Iri, Vec<Term>>,
 }
 
 impl Node {
@@ -218,9 +219,10 @@ fn nodes_with(graph: &Graph, new: impl Fn(&Term) -> Term) -> Vec<Node> {
             properties: properties
                 .iter()
                 .map(|(property, objects)| {
-                    let mut objects: Vec<Term> = objects.iter().map(&new).collect();
-                    objects.sort_by(by_key);
-                    (property.clone(), objects)
+                    let mut values = Vec::with_capacity(objects.len());
+                    values.extend(objects.iter().map(&new));
+                    values.sort_by(by_key);
+                    (property.clone(), values)
                 })
                 .collect(),
         })

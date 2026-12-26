@@ -1,6 +1,6 @@
 //! Reads and writes SPDX 3.0.1 JSON-LD. `docs/p1/jsonld-contract.md` defines the triples of a document.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 use spdx3_rs::{Document, Object as Node, Value};
 
@@ -311,7 +311,7 @@ fn write(context: &Context, lists: &Lists, graph: &Graph) -> Result<Json, String
         object.insert(key.to_owned(), Json::Text(id));
         nodes.push(Json::Object(object));
     }
-    Ok(Json::Object(BTreeMap::from([
+    Ok(Json::Object(Object::from([
         ("@context".to_owned(), Json::Text(CONTEXT_URL.to_owned())),
         ("@graph".to_owned(), Json::Array(nodes)),
     ])))
@@ -507,7 +507,7 @@ mod tests {
             text: "2".into(),
             datatype: xsd("integer"),
         };
-        assert_eq!(graph.nodes[&labels[0]]["x"], Objects::One(two));
+        assert_eq!(graph.nodes[&labels[0]].get("x"), Some(&Objects::One(two)));
         Ok(())
     }
 

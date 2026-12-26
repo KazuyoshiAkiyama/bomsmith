@@ -3,6 +3,8 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::{self, Write};
 
+use crate::small_map::SmallMap;
+
 pub const DEPTH: usize = 64;
 pub(crate) const LOSS_LIST_DEPTH: usize = 3 * DEPTH;
 pub(crate) const ID_BYTES: usize = 32 << 10;
@@ -49,7 +51,7 @@ const ELEMENT_LISTS: [&str; 7] = [
     "vulnerabilities",
 ];
 
-pub type Object = BTreeMap<String, Json>;
+pub type Object = SmallMap<String, Json>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Json {
@@ -490,10 +492,10 @@ impl Parser<'_> {
 
     fn object(&mut self, depth: usize) -> Result<Json, String> {
         self.open(depth)?;
-        let mut object = Object::new();
         if self.eat(b'}') {
-            return Ok(Json::Object(object));
+            return Ok(Json::Object(Object::new()));
         }
+        let mut in_any_order = BTreeMap::new();
         loop {
             self.space();
             let key = self.string()?;
@@ -501,12 +503,12 @@ impl Parser<'_> {
                 return Err(self.error("expected `:`"));
             }
             let value = self.value(depth)?;
-            if object.contains_key(&key) {
+            if in_any_order.contains_key(&key) {
                 return Err(self.error(&format!("the key {} occurs twice", quoted(&key))));
             }
-            object.insert(key, value);
+            in_any_order.insert(key, value);
             if self.eat(b'}') {
-                return Ok(Json::Object(object));
+                return Ok(Json::Object(in_any_order.into_iter().collect()));
             }
             if !self.eat(b',') {
                 return Err(self.error("expected `,` or `}`"));
