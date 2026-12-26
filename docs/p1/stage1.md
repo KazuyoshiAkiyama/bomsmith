@@ -123,6 +123,21 @@ The statements of T1 to T4 and T6 were approved the same day. Definitions that s
 - Schema. The keys and the required keys of each type equal those of `schema/bom-1.6.schema.json` (https://github.com/CycloneDX/specification, commit `ad83dae`), and also those of the file at tag `1.6`. A script compared them on 2026-12-26. The script is not in the repository, because the schema is not.
 - Differences from the SPDX 2.3 model. An empty array and an absent field are two values, because section 2 of the mapping records an empty array. Numbers can have decimal places, and `10.0` is read as `10`. A component holds components and a service holds services, about 30 deep, because each one takes 2 of the 64 levels of the input limits (`Json/Tree.lean`).
 - JSON values. The type of a number is now a parameter of the JSON value `JV`, with `Int` as its default. The approved definitions of the SPDX 2.3 side keep their text and their meaning.
-- Theorem. `Cdx.Json.Doc.read_write` (`Doc.read d.write = .ok d`, with no premise). It is proved with the standard axioms only. The maintainer has not reviewed the statement. `scripts/gen_json_lemmas.py` generates the proof, as it does for SPDX 2.3, and `Tree.read_write` in `Proofs/JsonTree.lean` covers the nested objects.
+- Theorem. `Cdx.Json.Doc.read_write` (`Doc.read d.write = .ok d`, with no premise). The maintainer approved the statement on 2026-12-26. It is proved with the standard axioms only. `scripts/gen_json_lemmas.py` generates the proof, as it does for SPDX 2.3, and `Tree.read_write` in `Proofs/JsonTree.lean` covers the nested objects.
 - Limits of the theorem. It says nothing about a key that the model does not hold. The reader ignores such a key, as the SPDX 2.3 reader does. Examples are `isExternal` and `versionRange` of CycloneDX 1.7. The conversion of E5 also gets the JSON value of the input, so it can keep the key as the mapping says, or declare it as a loss. It must not miss a key whose value is `[]`, which `unreadKeys` leaves out.
 - Check on real data. `oracle cdx-json FILE...` compares the written document with the input. All 66 official samples (https://github.com/CycloneDX/bom-examples commit `7d9172d`, versions 1.2 to 1.7) come back as the same JSON, and no key is ignored. `scripts/test_cdx_json.py` checks every field of the model.
+
+## 8. E5: the tables between CycloneDX and SPDX 3
+
+- Tables. `formal/Bomsmith/Mapping/Cdx.lean` holds the enumeration tables of `docs/mapping/spdx3-cdx16.md` as data, in the shape of E0. Each CycloneDX enumeration is one type, and the SPDX 3 side is a generated vocabulary type. No conversion uses the tables yet.
+
+| Table | CycloneDX values | Fact that was proved |
+| --- | --- | --- |
+| Component types | 13 | `ComponentType.toSpdx3_inj` (no two types become the same class and purpose) |
+| Hash algorithms | 12 | `HashAlg.ofSpdx3_toSpdx3` (every algorithm returns to the original), `HashAlg.ofSpdx3_eq_none` (the ten SPDX 3 algorithms that CycloneDX 1.6 does not have) |
+| External reference types | 43 | `RefType.sources_toSpdx3` (the SPDX 3 type alone gives the original type, except for `other`, `securityPolicy`, and `vulnerabilityExploitabilityAssessment`) |
+| Lifecycle phases | 7 | `Phase.ofSpdx3_toSpdx3` (every phase except `decommission` returns to the original), `Phase.toSpdx3_ofSpdx3` (every SPDX 3 type of an SBOM returns to the original) |
+| Values of `aggregate` | 10 | None. Seven values become `incomplete`, and two become `noAssertion`. |
+
+- Checks. `scripts/test_cdx_tables.py` compares `oracle cdx-tables` with the text of the mapping. A script outside the repository compared the values and their order with the schema of section 7 on 2026-12-26, and found no difference.
+- Not in the tables. The states and the justifications of a vulnerability need the Security vocabularies, which `gen-lean` does not generate yet. The table has no reverse function for the component types. A package with the purpose `other` is a `cryptographic-asset` only when the extension says so, and the mapping does not give a component type for a purpose such as `archive`. B1 of `docs/open-questions.md` lists that point with the other open ones.

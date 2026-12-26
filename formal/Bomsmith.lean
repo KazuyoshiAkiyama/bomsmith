@@ -14,6 +14,7 @@ import Bomsmith.Rdf.Canonical
 import Bomsmith.Spdx3.JsonLdWrite
 import Bomsmith.Mapping.Relationship
 import Bomsmith.Mapping.Enums
+import Bomsmith.Mapping.Cdx
 import Bomsmith.Json.Value
 import Bomsmith.Json.Limits
 import Bomsmith.Json.Surrogates

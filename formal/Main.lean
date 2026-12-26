@@ -144,6 +144,23 @@ def tablesCmd : IO UInt32 := do
     IO.println s!"hash\t{ctorName a}\t{localName a.toSpdx3.iri}"
   return 0
 
+open Bomsmith.Mapping.Cdx in
+def cdxTablesCmd : IO UInt32 := do
+  for a in ComponentType.all do
+    let target := match a.toSpdx3 with
+      | .file => "File"
+      | .package p => localName p.iri
+    IO.println s!"component\t{ctorName a}\t{target}"
+  for a in HashAlg.all do
+    IO.println s!"hash\t{ctorName a}\t{localName a.toSpdx3.iri}"
+  for a in RefType.all do
+    IO.println s!"reference\t{ctorName a}\t{localName a.toSpdx3.iri}"
+  for a in Phase.all do
+    IO.println s!"phase\t{ctorName a}\t{(a.toSpdx3.map (localName ·.iri)).getD "-"}"
+  for a in Aggregate.all do
+    IO.println s!"aggregate\t{ctorName a}\t{localName a.toSpdx3.iri}"
+  return 0
+
 open Bomsmith.Json Bomsmith.Spdx2.Json in
 /-- `oracle spdx2-json FILE…`: read SPDX 2.3 JSON, write it and read it back,
 directly and through text. Reports the keys the model ignores. -/
@@ -525,6 +542,7 @@ def main (args : List String) : IO UInt32 := do
   | ["read-jsonld", ctx, path] => readJsonLdCmd ctx path false
   | ["read-jsonld", ctx, path, "--nt"] => readJsonLdCmd ctx path true
   | ["tables"] => tablesCmd
+  | ["cdx-tables"] => cdxTablesCmd
   | "jsonld-roundtrip" :: ctx :: rest =>
     match rest.reverse with
     | "--write" :: files => jsonLdRoundtripCmd ctx files.reverse true
