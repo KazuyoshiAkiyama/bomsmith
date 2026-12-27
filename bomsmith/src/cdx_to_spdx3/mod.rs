@@ -11,7 +11,7 @@ use std::collections::HashSet;
 
 use crate::cdx::tables::{self, REFERENCES};
 use crate::cdx::{Contact, ExternalReference, Hash, Lifecycle, Organization, Property, Tools};
-use crate::graph::{Graph, RDF_TYPE, Term, xsd};
+use crate::graph::{Graph, Term, rdf_type, xsd};
 use crate::json::{Json, Object};
 use crate::record::Value;
 use crate::vocabulary::iri;
@@ -215,7 +215,7 @@ impl<'a> Converter<'a> {
     fn is_a(&mut self, subject: &Term, class: &str) {
         self.added += 1;
         self.graph
-            .insert(subject, &RDF_TYPE.into(), Term::Iri(iri(class)));
+            .insert(subject, &rdf_type(), Term::Iri(iri(class)));
     }
 
     fn typed(&mut self, subject: &Term, predicate: &str, text: &str, datatype: &str) {

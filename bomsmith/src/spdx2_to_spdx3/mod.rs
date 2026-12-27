@@ -10,7 +10,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops;
 use std::rc::Rc;
 
-use crate::graph::{Graph, Iri, RDF_TYPE, Term, xsd};
+use crate::graph::{Graph, Iri, Term, rdf_type, xsd};
 use crate::json::Json;
 use crate::mapping::{self, FileTarget, ReferenceTarget};
 use crate::spdx2::document::{
@@ -299,7 +299,7 @@ impl<'a> Converter<'a> {
     }
 
     fn is_a(&mut self, subject: &Term, class: &str) {
-        self.add(subject, RDF_TYPE.into(), Term::Iri(iri(class)));
+        self.add(subject, rdf_type(), Term::Iri(iri(class)));
         if let Some(synthesized) = self.out.synthesized.get_mut(subject) {
             synthesized.types.insert(class.to_owned());
         }

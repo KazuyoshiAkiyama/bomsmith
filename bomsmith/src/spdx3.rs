@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use spdx3_rs::{Document, Object as Node, Value};
 
-use crate::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, XSD, xsd};
+use crate::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, XSD, rdf_type, xsd};
 use crate::json::{self, Json, Number, Object};
 
 pub const CONTEXT_URL: &str = "https://spdx.org/rdf/3.0.1/spdx-context.jsonld";
@@ -188,7 +188,7 @@ impl Reader<'_> {
                 value => vec![value],
             };
             if matches!(key, "type" | "@type") {
-                let predicate: Iri = RDF_TYPE.into();
+                let predicate = rdf_type();
                 for class in items.iter().filter_map(|item| item.as_text()) {
                     self.graph
                         .insert(&subject, &predicate, self.context.node(&class.to_str()));

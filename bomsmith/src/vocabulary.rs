@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use crate::graph::{Iri, RDF_TYPE};
+use crate::graph::{Iri, RDF_TYPE, made_once};
 
 const TERMS: &str = "https://spdx.org/rdf/3.0.1/terms/";
 const PROFILES: [(&str, &str); 8] = [
@@ -21,13 +21,7 @@ pub fn iri(short: &str) -> Iri {
     thread_local! {
         static MADE: RefCell<HashMap<String, Iri>> = RefCell::default();
     }
-    MADE.with_borrow_mut(|made| match made.get(short) {
-        Some(iri) => iri.clone(),
-        None => made
-            .entry(short.to_owned())
-            .or_insert(new_iri(short))
-            .clone(),
-    })
+    MADE.with_borrow_mut(|made| made_once(made, short, || new_iri(short)))
 }
 
 fn new_iri(short: &str) -> Iri {

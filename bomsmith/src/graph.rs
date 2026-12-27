@@ -1,7 +1,8 @@
 //! The triples of an SPDX 3 document, grouped by node.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use crate::small_map::SmallMap;
@@ -13,7 +14,28 @@ pub const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 pub const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
 
 pub fn xsd(name: &str) -> Iri {
-    format!("{XSD}{name}").into()
+    thread_local! {
+        static MADE: RefCell<HashMap<String, Iri>> = RefCell::default();
+    }
+    MADE.with_borrow_mut(|made| made_once(made, name, || format!("{XSD}{name}").into()))
+}
+
+pub(crate) fn rdf_type() -> Iri {
+    thread_local! {
+        static MADE: Iri = RDF_TYPE.into();
+    }
+    MADE.with(Iri::clone)
+}
+
+pub(crate) fn made_once(
+    made: &mut HashMap<String, Iri>,
+    name: &str,
+    new: impl FnOnce() -> Iri,
+) -> Iri {
+    match made.get(name) {
+        Some(iri) => iri.clone(),
+        None => made.entry(name.to_owned()).or_insert(new()).clone(),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -100,6 +122,10 @@ pub struct Graph {
 
 impl Graph {
     pub fn insert(&mut self, subject: &Term, predicate: &Iri, object: Term) {
+        let object = match self.nodes.get_key_value(&object) {
+            Some((node_with_same_text, _)) => node_with_same_text.clone(),
+            None => object,
+        };
         let properties = match self.nodes.get_mut(subject) {
             Some(properties) => properties,
             None => {
