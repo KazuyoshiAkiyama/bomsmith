@@ -1035,7 +1035,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J63. The loss list of a document with more than 64 levels
 
 - Problem. The loss list holds the written form of an SPDX 3 input. A chain of blank nodes can stand side by side in the input and still give a written form of more than 64 levels. The model writes the loss list, and its restored document is one that bomsmith does not read.
-- Adopted. The Rust program refuses `--loss-list` for such an input, with exit code 2. The conversion without `--loss-list` works.
+- Adopted. The Rust program refuses `--loss-list` and `--fail-on-loss` for such an input, with exit code 2 and no output. The conversion without them works.
 - Reason. It is the rule of J58. A loss list that promises a document nobody can read is of no use.
 - Other options. Write the restored document side by side from some level on. Each chain then comes back. Say `givesInputBack: false`. The list still names the losses.
 

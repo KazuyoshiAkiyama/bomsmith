@@ -20,6 +20,7 @@ bomsmith restore CONTEXT OUTPUT LOSSES.json RESTORED.json REPORT.json
 - With `--fail-on-loss`, `bomsmith convert` exits with 3 when `summary.total` is not 0 and no other condition of a non-zero exit code holds. Without it, a loss does not change the exit code.
 - `bomsmith restore` finds the direction in the loss list.
 - `bomsmith restore` exits with 2 and writes nothing when a file does not read, when a file is over a limit, or when the version of the loss list is not 5. Otherwise it exits with 0.
+- `bomsmith convert` makes the loss list before it writes the first file. When it cannot make the list, it exits with 2 and writes nothing (J63).
 - Both commands exit with 2 when they cannot write a file. Files that they wrote before stay.
 
 ## The guarantee

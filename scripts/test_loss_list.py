@@ -86,7 +86,7 @@ class Run:
             self.path("in").write_text(json.dumps(source))
             source = self.path("in")
         self.source = pathlib.Path(source)
-        for part in ("losses", "restored", "restore-report"):
+        for part in ("out", "report", "losses", "restored", "restore-report"):
             self.path(part).unlink(missing_ok=True)
         p = subprocess.run([str(BOMSMITH), "convert", direction, CONTEXT, str(source), str(self.path("out")), str(self.path("report")),
                             "--loss-list", str(self.path("losses")), *options], capture_output=True, text=True, timeout=60)
@@ -428,6 +428,10 @@ class Entries(unittest.TestCase):
                     if is_refused:
                         self.assertEqual(r.code, 2)
                         self.assertIn("more than 64 levels", r.stderr)
+                        self.assertEqual([part for part in ("out", "report", "losses") if r.path(part).exists()], [])
+                        p = subprocess.run([str(BOMSMITH), "convert", direction, CONTEXT, str(r.source), str(r.path("out")), str(r.path("report")),
+                                            "--fail-on-loss"], capture_output=True, text=True, timeout=60)
+                        self.assertEqual((p.returncode, r.path("out").exists(), r.path("report").exists()), (2, False, False))
                         continue
                     r.restore()
                     self.assertEqual((r.code, r.restore_code, r.list["givesInputBack"], r.report["givesInputBack"]), (0, 0, True, True))

@@ -4,9 +4,9 @@
   {
    "direction": "spdx3",
    "from": "input.spdx3.json",
-   "output": "output.spdx.json",
+   "output": null,
    "losses": null,
-   "report": "report.json",
+   "report": null,
    "exit": 2,
    "message": "input.spdx3.json: the written document has more than 64 levels"
   }
