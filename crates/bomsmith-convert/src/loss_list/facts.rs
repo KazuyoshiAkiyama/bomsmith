@@ -1,7 +1,7 @@
 //! The section "Facts" of `docs/loss-list.md`.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::canonical;
 use bomsmith_model::json::{Json, LOSS_LIST_DEPTH, Object, pointer_key};
@@ -37,8 +37,8 @@ pub(super) const DOCUMENT: &str = "";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) struct Place {
-    pub element: Rc<str>,
-    pub path: Rc<str>,
+    pub element: Arc<str>,
+    pub path: Arc<str>,
     pub is_member: bool,
 }
 
@@ -93,8 +93,8 @@ fn below(path: &str, key: &str) -> String {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) enum Value {
-    CanonicalText(Rc<str>),
-    Element(Rc<str>),
+    CanonicalText(Arc<str>),
+    Element(Arc<str>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -181,7 +181,7 @@ impl<'a> Facts<'a, '_> {
     fn at(&mut self, place: Place, json: &'a Json) {
         let id = self.format.identifier(json);
         if let Some(id) = id.filter(|id| self.elements.contains(id)) {
-            let element: Rc<str> = id.into();
+            let element: Arc<str> = id.into();
             let value = Value::Element(element.clone());
             let fact = Fact { place, value };
             self.found.push(Written { fact, json });
@@ -204,7 +204,7 @@ impl<'a> Facts<'a, '_> {
         }
     }
 
-    fn fields(&mut self, element: &Rc<str>, path: &str, json: &'a Json) {
+    fn fields(&mut self, element: &Arc<str>, path: &str, json: &'a Json) {
         for (key, value) in json.as_object().into_iter().flatten() {
             let place = Place {
                 element: element.clone(),
@@ -233,7 +233,7 @@ pub(super) fn facts<'a>(
 type Row<'r, 'a> = (&'r [String], &'r Written<'a>);
 
 struct Builder<'a> {
-    of_element: HashMap<Rc<str>, Vec<Written<'a>>>,
+    of_element: HashMap<Arc<str>, Vec<Written<'a>>>,
 }
 
 impl<'a> Builder<'a> {
@@ -282,7 +282,7 @@ impl<'a> Builder<'a> {
 }
 
 pub(super) fn document(facts: Vec<Written>) -> Result<Json, String> {
-    let mut of_element: HashMap<Rc<str>, Vec<Written>> = HashMap::new();
+    let mut of_element: HashMap<Arc<str>, Vec<Written>> = HashMap::new();
     for written in facts {
         let element = written.fact.place.element.clone();
         of_element.entry(element).or_default().push(written);

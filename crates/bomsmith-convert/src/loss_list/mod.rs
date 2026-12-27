@@ -8,6 +8,9 @@ mod file;
 mod kinds;
 mod written_form;
 
+use std::panic::resume_unwind;
+use std::thread;
+
 use crate::cdx_to_spdx3::convert_input;
 use crate::cdx_to_spdx3::input::Input;
 use crate::spdx3_to_cdx::{self, returned::base_of_output};
@@ -27,6 +30,16 @@ use written_form::{
     Names, Renamed, align_nodes, are_labels_exact, originals, reads_back, written_form,
     written_form_of_labeled,
 };
+
+fn both<A: Send, B>(a: impl Fn() -> A + Sync, b: impl FnOnce() -> B) -> (A, B) {
+    thread::scope(|scope| {
+        let Ok(a) = thread::Builder::new().spawn_scoped(scope, &a) else {
+            return (a(), b());
+        };
+        let b = b();
+        (a.join().unwrap_or_else(|panic| resume_unwind(panic)), b)
+    })
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
@@ -158,34 +171,58 @@ fn gives_input_back(text: &str, direction: Direction, back: &Json) -> bool {
 impl Conversion<'_> {
     pub fn loss_list(self, model: &Model) -> Result<LossList, String> {
         let format = self.direction.source();
-        let back = self.direction.reconvert(model, self.output.as_bytes())?;
-        let (input, back, renamed, is_written_exactly) = match (self.content, back) {
-            (Content::Graph(graph), Content::Graph(back)) => {
-                let labeled = with_content_labels(&graph);
-                let (renamed, back) = align_nodes(&self.known_names, &graph, &labeled, back);
-                let input = written_form_of_labeled(model, &labeled)?;
-                drop(labeled);
-                let is_exact = are_labels_exact(&graph) && reads_back(model, &input, &graph);
-                drop(graph);
-                let back = written_form_of_labeled(model, &back)?;
-                (input, back, renamed, is_exact)
+        let (labeled, back) = both(
+            || match &self.content {
+                Content::Json(_) => None,
+                Content::Graph(graph) => Some(with_content_labels(graph)),
+            },
+            || self.direction.reconvert(model, self.output.as_bytes()),
+        );
+        type Sides = (
+            Result<(Json, bool), String>,
+            Result<(Json, Renamed), String>,
+        );
+        let (input, back): Sides = match (self.content, labeled, back?) {
+            (Content::Graph(graph), Some(labeled), Content::Graph(back)) => {
+                let of_input = || {
+                    let input = written_form_of_labeled(model, &labeled)?;
+                    let is_exact = are_labels_exact(&graph) && reads_back(model, &input, &graph);
+                    Ok((format.normal(input), is_exact))
+                };
+                let of_back = || {
+                    let (renamed, back) = align_nodes(&self.known_names, &graph, &labeled, back);
+                    let back = written_form_of_labeled(model, &back)?;
+                    Ok((format.normal(back), renamed))
+                };
+                both(of_input, of_back)
             }
-            (input, back) => {
-                let of_content = |content: Content| content.json(model, &Renamed::new());
-                (of_content(input)?, of_content(back)?, Renamed::new(), true)
+            (input, _, back) => {
+                let of_content = |content: Content| -> Result<Json, String> {
+                    Ok(format.normal(content.json(model, &Renamed::new())?))
+                };
+                (
+                    of_content(input).map(|input| (input, true)),
+                    of_content(back).map(|back| (back, Renamed::new())),
+                )
             }
         };
-        let (input, back) = (format.normal(input), format.normal(back));
-        let reasons = Reasons::new(&self.reasons);
-        let losses = entries::losses(
-            format,
-            &input,
-            &back,
-            |returned, place, original, converted| {
-                reasons.explain(format, returned, place, original, converted)
+        let (input, is_written_exactly) = input?;
+        let (back, renamed) = back?;
+        let is_exact = self.unread.is_empty() && is_written_exactly;
+        let (content_sha256, losses) = both(
+            || is_exact.then(|| canonical::digest(&input)),
+            || {
+                let reasons = Reasons::new(&self.reasons);
+                entries::losses(
+                    format,
+                    &input,
+                    &back,
+                    |returned, place, original, converted| {
+                        reasons.explain(format, returned, place, original, converted)
+                    },
+                )
             },
         );
-        let is_exact = self.unread.is_empty() && is_written_exactly;
         let mut file = File {
             direction: self.direction,
             serialization: self.serialization.to_owned(),
@@ -193,7 +230,7 @@ impl Conversion<'_> {
                 document_id: self.input_id,
                 sha256: canonical::sha256(self.input),
             },
-            content_sha256: is_exact.then(|| canonical::digest(&input)),
+            content_sha256,
             output: Origin {
                 document_id: self.output_id,
                 sha256: canonical::sha256(self.output.as_bytes()),

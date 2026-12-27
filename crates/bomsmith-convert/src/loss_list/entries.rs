@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::both;
 use super::canonical;
 use super::facts::{self, Fact, Format, Place, Value, Written, facts};
 use super::kinds::texts;
@@ -118,11 +119,13 @@ pub(super) fn losses<'a>(
     back: &'a Json,
     explain: impl Fn(&HashSet<&str>, &Place, Option<&Json>, Option<&Json>) -> (String, String),
 ) -> Losses<'a> {
-    let (of_input, of_back) = (format.elements(input), format.elements(back));
+    let (of_input, of_back) = both(|| format.elements(input), || format.elements(back));
     let elements = of_input.intersection(&of_back).copied().collect();
-    let input = facts(format, &elements, input);
-    let back = facts(format, &elements, back);
-    let (in_input, in_back) = (fact_set(&input), fact_set(&back));
+    let (input, back) = both(
+        || facts(format, &elements, input),
+        || facts(format, &elements, back),
+    );
+    let (in_input, in_back) = both(|| fact_set(&input), || fact_set(&back));
     let lost = input.iter().filter(|w| !in_back.contains(&w.fact));
     let added = back.iter().filter(|w| !in_input.contains(&w.fact));
     let added: Vec<&Written> = added.collect();

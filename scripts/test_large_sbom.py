@@ -47,6 +47,21 @@ class LargeSbom(unittest.TestCase):
             self.assertEqual((len(d["packages"]), len(d["files"])), (SIZE, SIZE))
         self.assertEqual(f["2.spdx"].read_text().count("FileName: "), SIZE)
 
+    def test_a_loss_list_when_the_system_refuses_a_thread(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        files = [WORK / f"no-thread.{name}" for name in ("out", "report", "losses")]
+        source = ROOT / "tests/judgments/d10.spdx3.json"
+        for form in ("spdx3", "spdx3-to-cdx"):
+            written = []
+            for limits in ((), ((resource.RLIMIT_NPROC, (1, 1)),)):
+                p = subprocess.run([str(BOMSMITH), "convert", form, CONTEXT, str(source), *map(str, files[:2]), "--loss-list", str(files[2])],
+                                   capture_output=True, text=True, timeout=SECONDS,
+                                   preexec_fn=lambda: [resource.setrlimit(*limit) for limit in limits])
+                self.assertEqual(p.returncode, 0, p.stderr[:500])
+                written.append((p.stdout, p.stderr, [f.read_bytes() for f in files]))
+                [f.unlink() for f in files]
+            self.assertEqual(*written)
+
     def test_a_report_that_the_disk_cannot_hold_is_an_error(self):
         WORK.mkdir(parents=True, exist_ok=True)
         source = WORK / "one.json"

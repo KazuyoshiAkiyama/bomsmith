@@ -1170,3 +1170,15 @@ Decided on 2026-12-27. The maintainer decided to change nothing. The conversions
 
 - Other option. Set a limit on the total size of all expressions. The memory would have a bound for a hostile input too, but an expression above the limit would become a loss.
 - Other option. Make only the expressions that the output states. The output would stay the same, but the license reader needs a new design.
+
+## B48. The speed of a conversion with `--loss-list`
+
+Decided on 2026-12-27. The maintainer decided to work on the input and on the converted-back output at the same time. The output, the report, and the loss list stay the same, and the peak memory grows. For 5,000 packages and 5,000 files, each value is the median of five runs on a computer that other work also used.
+
+| Command | Time before | Time now | Memory before | Memory now |
+| --- | --- | --- | --- | --- |
+| `convert spdx3` | 5.0 s | 3.9 s | 249 MB | 333 MB |
+| `convert spdx3-to-cdx` | 9.4 s | 7.4 s | 395 MB | 459 MB |
+
+- Other option. Leave out the check behind `givesInputBack`. It takes about a tenth of the time, but the loss list would no longer say that it gives the input back.
+- Other option. Change nothing.
