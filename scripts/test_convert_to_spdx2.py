@@ -826,6 +826,26 @@ class DistributionFile(Case):
         self.assertNotIn("files", o.doc())
         self.assertEqual(o.losses_other_than_iris(), [])
 
+    def test_a_file_that_another_part_names(self):
+        def relationship(name, kind):
+            return lambda file: element("Relationship", NS + name, **{"from": NS + "SPDXRef-p1"}, relationshipType=kind, to=[file])
+
+        others = {
+            "nothing": (lambda file: element("Person", NS + "SPDXRef-a", name="a"), True),
+            "type": (lambda file: element(file, NS + "SPDXRef-a", name="a"), True),
+            "same-relationship": (relationship("SPDXRef-dist2", "hasDistributionArtifact"), False),
+            "contains": (relationship("SPDXRef-c", "contains"), False),
+            "annotation": (lambda file: element("Annotation", NS + "SPDXRef-n", annotationType="other", statement="s", subject=file), False),
+        }
+        for name, (other, is_taken_back) in others.items():
+            with self.subTest(name):
+                value, file_iri = distributed_package({"type": "Hash", "algorithm": "sha256", "hashValue": "a" * 64})
+                value["@graph"].append(other(file_iri))
+                o = convert("dist-named-" + name, value)
+                self.assertEqual(o.code, 0, o.stderr)
+                doc = o.doc()
+                self.assertEqual(("packageFileName" in doc["packages"][0], "files" in doc), (is_taken_back, not is_taken_back))
+
     def check_taken_back(self, name, hashes, checksums):
         value, _ = distributed_package(*hashes)
         o = convert(name, value)
