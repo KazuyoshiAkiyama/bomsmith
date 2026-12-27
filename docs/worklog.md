@@ -16,6 +16,8 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-27 | Repair of the previous speed change (`c2295d6`). For a document with a `licenseListVersion`, the conversion from SPDX 2.3 took each license expression for a hash collision. It then converted the expression again for each package. The output was right, but 1,000 packages that share an expression of 1,000 identifiers needed 2.7 s in place of 0.8 s. They need 0.6 s now, and 0.5 s with no `licenseListVersion`. The report also listed an origin twice when a hash collision and a repeated `SPDXID` occurred together, and it does not now. The conversion now keeps the set of licenses that it has written, and finds a collision in this set. The unit test for collisions did not reach the shared nodes, and it does now. |
+| 2026-12-27 | `artifactOfs` of SPDX 2.3 stays out of the document type, and the readers keep declaring it as `deprecated-field` (B46 of `docs/open-questions.md`). No code changed. |
 | 2026-12-27 | The conversion from SPDX 2.3 records the packages that share a license expression once for all `DictionaryEntry` nodes of that expression. It recorded each package for each node. For 1,000 packages that share an expression of 1,000 identifiers, `convert json` needs 0.52 s in place of 0.84 s, and 131 MB in place of 278 MB. `convert spdx3` uses the same code to check its output, and needs 0.54 s in place of 0.90 s. The output and the report are the same. |
 | 2026-12-27 | Section 12 of `docs/spec.md` gives the license Apache-2.0 in place of MIT (B45 of `docs/open-questions.md`). `THIRD-PARTY.md` names the crates that use `regex`, `sha2`, and `spdx3-rs`, and `xtask/Cargo.toml` has a license. |
 | 2026-12-27 | The seven crates are ready for crates.io, and none is published (B44 of `docs/open-questions.md`). Each package has its license texts and its data files, and `scripts/check_packages.sh` builds each one from its own files. `bomsmith-fmt-spdx3` needs a new version of `spdx3-rs` on crates.io first. |
@@ -157,6 +159,5 @@ A new session reads this file first and resumes from "What to do next". The desi
    - The detail of a message of the tag-value reader repeats the line when the message already quotes it.
    - An annotation that names no element gives one loss at `input` and one loss for each of its lines.
    - A repeated tag that can occur once is a loss even when both lines hold the same value (G21).
-4. `artifactOfs` of SPDX 2.3 is not in the document type. Decide whether to add it.
 
 The points about Lean definitions that waited for a review are in this file on the branch `lean-model`. B31, B32, and B33 are about the comparison and the theorems of the model, so no work on them follows.

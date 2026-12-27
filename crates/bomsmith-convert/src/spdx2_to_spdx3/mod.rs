@@ -114,6 +114,7 @@ struct Converter<'a> {
     origins: HashSet<(Term, Rc<Place>)>,
     converted_annotations: HashMap<(Owner, &'a str), ConvertedAnnotations<'a>>,
     converted_licenses: HashMap<String, Rc<ConvertedLicense>>,
+    written_licenses: HashSet<Term>,
     described_by_relationships: HashSet<String>,
     described_by_members: HashSet<String>,
 }
@@ -254,6 +255,7 @@ pub fn convert(document: &Document) -> Conversion {
         origins: HashSet::new(),
         converted_annotations: HashMap::new(),
         converted_licenses: HashMap::new(),
+        written_licenses: HashSet::new(),
         described_by_relationships,
         described_by_members,
     };
@@ -723,10 +725,22 @@ impl<'a> Converter<'a> {
             return converted.license.clone();
         }
         let license = self.license_node(expression);
-        let another_expression_has_this_hash = self.out.synthesized.contains_key(&license);
-        if another_expression_has_this_hash {
+        let license_is_written_already = !self.written_licenses.insert(license.clone());
+        if license_is_written_already {
             self.copy_origins_to_license_entries();
-            self.converted_licenses.clear();
+            let converted = std::mem::take(&mut self.converted_licenses);
+            for entry in converted
+                .values()
+                .flat_map(|c| &c.entries_with_the_same_origins)
+            {
+                if let Some(node) = self.out.synthesized.get(entry) {
+                    let origins = node
+                        .origins
+                        .iter()
+                        .map(|place| (entry.clone(), place.clone()));
+                    self.origins.extend(origins);
+                }
+            }
         }
         let mut entries = Vec::new();
         self.element(&license, "simplelicensing_LicenseExpression");
@@ -757,7 +771,7 @@ impl<'a> Converter<'a> {
             self.text(&entry, "value", &target);
             entries.push(entry);
         }
-        if another_expression_has_this_hash {
+        if license_is_written_already {
             return license;
         }
         let mut entries = entries.into_iter();
@@ -1784,24 +1798,25 @@ mod tests {
 
     #[test]
     fn expressions_with_the_same_hash_keep_the_origins_of_each_entry() -> Result<(), String> {
-        let expressions = ["LicenseRef-uFRELiEg6yL", "LicenseRef-qY9U7X8iHaG"];
-        let packages = ["p", "q", "r", "s"].iter().zip(expressions.iter().cycle());
-        let packages: Vec<_> = packages
-            .map(|(id, first)| {
-                format!(
-                    r#"{{"SPDXID":"SPDXRef-{id}","name":"p","licenseConcluded":"{first} AND LicenseRef-z"}}"#
-                )
-            })
-            .collect();
-        let more = format!(r#","packages":[{}]"#, packages.join(","));
-        let conversion = converted(&document("3.20", "CC0-1.0", &more))?;
-        let nodes = conversion.synthesized.values();
-        let mut counts: Vec<_> = nodes
-            .filter(|node| node.types.contains("DictionaryEntry"))
-            .map(|node| node.origins.len())
-            .collect();
-        counts.sort();
-        assert_eq!(counts, [2, 2, 4]);
+        let (one, other) = ("LicenseRef-uFRELiEg6yL", "LicenseRef-qY9U7X8iHaG");
+        for first_id in ["p", "LicenseExpression-07cb48542ad3f5fc"] {
+            let ids = [first_id, "q", "t", "r", "s", "q"];
+            let packages = ids.map(|id| (id, if id == "r" { other } else { one }));
+            let packages = packages.map(|(id, first)| {
+            format!(
+                r#"{{"SPDXID":"SPDXRef-{id}","name":"p","licenseConcluded":"{first} AND LicenseRef-z"}}"#
+            )
+        });
+            let more = format!(r#","packages":[{}]"#, packages.join(","));
+            let conversion = converted(&document("3.20", "CC0-1.0", &more))?;
+            let nodes = conversion.synthesized.values();
+            let mut counts: Vec<_> = nodes
+                .filter(|node| node.types.contains("DictionaryEntry"))
+                .map(|node| node.origins.len())
+                .collect();
+            counts.sort();
+            assert_eq!(counts, [1, 4, 5]);
+        }
         Ok(())
     }
 
