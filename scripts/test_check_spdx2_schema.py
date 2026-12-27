@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
-"""Tests of scripts/check_spdx2_schema.py, run as a user runs it. Usage: python3 scripts/test_check_spdx2_schema.py"""
+"""Tests of scripts/check_spdx2_schema.py. Usage: python3 scripts/test_check_spdx2_schema.py"""
 
+import contextlib
 import hashlib
+import http.server
+import io
 import json
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from unittest import mock
+
+import check_spdx2_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "check_spdx2_schema.py"
@@ -162,6 +169,47 @@ class Case(unittest.TestCase):
         code, out, err = self.run_check(document(), None, "--schema", str(bad), "--expect-sha256", sha)
         self.assertEqual((code, out), (2, []))
         self.assertIn("'pattern'", err)
+
+
+class Download(unittest.TestCase):
+    def download_after(self, failures):
+        requests = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                requests.append(self.path)
+                fails = len(requests) <= failures
+                self.send_response(503 if fails and len(requests) == 1 else 200)
+                self.send_header("Content-Length", "6")
+                self.end_headers()
+                self.wfile.write(b"sch" if fails else b"schema")
+
+            def log_message(self, *_):
+                pass
+
+        with http.server.HTTPServer(("127.0.0.1", 0), Handler) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            url = f"http://127.0.0.1:{server.server_port}/"
+            with (mock.patch.multiple(check_spdx2_schema, URL=url, PAUSES=(0, 0, 0)),
+                  contextlib.redirect_stderr(io.StringIO())):
+                try:
+                    return check_spdx2_schema.download(), len(requests)
+                except check_spdx2_schema.Failed as e:
+                    return str(e), len(requests)
+                finally:
+                    server.shutdown()
+
+    def test_an_error_and_a_cut_answer_are_tried_again(self):
+        self.assertEqual(self.download_after(2), (b"schema", 3))
+
+    def test_a_schema_that_cannot_be_written_ends_the_check(self):
+        with (tempfile.NamedTemporaryFile() as file, mock.patch.object(check_spdx2_schema, "download", return_value=b"")):
+            with self.assertRaisesRegex(check_spdx2_schema.Failed, "cannot write"):
+                check_spdx2_schema.load_schema(Path(file.name) / "schema.json", "", True)
+
+    def test_the_fourth_failure_ends_the_check(self):
+        message, count = self.download_after(9)
+        self.assertEqual((message, count), ("cannot download the SPDX 2.3 schema in 4 attempts", 4))
 
 
 if __name__ == "__main__":

@@ -14,8 +14,10 @@ Exit 0: no violation. Exit 1: a violation. Exit 2: the check could not run.
 
 import argparse
 import hashlib
+import http.client
 import json
 import sys
+import time
 import urllib.request
 from typing import NamedTuple
 from pathlib import Path
@@ -23,6 +25,7 @@ from pathlib import Path
 COMMIT = "aadf3b0b8dbbabdb4d880b0fc714255fea436ff7"
 URL = f"https://raw.githubusercontent.com/spdx/spdx-spec/{COMMIT}/schemas/spdx-schema.json"
 SHA256 = "239208b7ac287b3cf5d9a9af23f9d69863971102a5e1587a27a398b43490b89b"
+PAUSES = (2, 10, 30)
 DEFAULT_SCHEMA = Path(__file__).resolve().parent.parent / "target" / "spdx-schema-2.3.json"
 
 ANNOTATIONS = {"description", "title", "$schema", "$id"}
@@ -56,16 +59,28 @@ def load_json(path, what):
         raise Failed(f"cannot read {what} {path}: {e}")
 
 
+def download():
+    for pause in (*PAUSES, None):
+        try:
+            with urllib.request.urlopen(URL, timeout=60) as r:
+                return r.read()
+        except (OSError, http.client.HTTPException) as e:
+            print(f"check_spdx2_schema: {URL}: {e}", file=sys.stderr)
+            if pause is None:
+                raise Failed(f"cannot download the SPDX 2.3 schema in {len(PAUSES) + 1} attempts")
+        time.sleep(pause)
+
+
 def load_schema(path, expected_sha, downloadable):
     if not path.exists():
         if not downloadable:
             raise Failed(f"schema file {path} does not exist")
+        data = download()
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            with urllib.request.urlopen(URL, timeout=60) as r:
-                path.write_bytes(r.read())
+            path.write_bytes(data)
         except OSError as e:
-            raise Failed(f"cannot download the SPDX 2.3 schema from {URL}: {e}")
+            raise Failed(f"cannot write the SPDX 2.3 schema: {e}")
     data = path.read_bytes()
     got = hashlib.sha256(data).hexdigest()
     if got != expected_sha:
