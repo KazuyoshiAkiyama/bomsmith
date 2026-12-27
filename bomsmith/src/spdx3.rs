@@ -124,9 +124,10 @@ pub fn read(context: &Context, bytes: &[u8]) -> Result<Graph, String> {
     if json.get("@graph").is_none() {
         return Err("the document has no `@graph`".to_owned());
     }
-    let document = Document::from_slice(bytes).map_err(|e| e.to_string())?;
     let mut labels = HashSet::new();
-    collect_labels(&json, &mut labels);
+    collect_labels_like_new(&json, &mut labels);
+    drop(json);
+    let document = Document::from_slice(bytes).map_err(|e| e.to_string())?;
     let mut reader = Reader {
         context,
         labels,
@@ -139,14 +140,23 @@ pub fn read(context: &Context, bytes: &[u8]) -> Result<Graph, String> {
     Ok(reader.graph)
 }
 
-fn collect_labels<'a>(json: &'a Json, labels: &mut HashSet<&'a str>) {
+const PREFIX_OF_NEW_LABELS: &str = "g";
+
+fn collect_labels_like_new(json: &Json, labels: &mut HashSet<String>) {
+    let label = |text: &str| {
+        text.strip_prefix("_:")
+            .filter(|label| label.starts_with(PREFIX_OF_NEW_LABELS))
+            .map(str::to_owned)
+    };
     match json {
-        Json::Text(text) => labels.extend(text.strip_prefix("_:")),
-        Json::Array(items) => items.iter().for_each(|item| collect_labels(item, labels)),
+        Json::Text(text) => labels.extend(label(text)),
+        Json::Array(items) => items
+            .iter()
+            .for_each(|item| collect_labels_like_new(item, labels)),
         Json::Object(object) => {
             for (key, value) in object {
-                labels.extend(key.strip_prefix("_:"));
-                collect_labels(value, labels);
+                labels.extend(label(key));
+                collect_labels_like_new(value, labels);
             }
         }
         _ => {}
@@ -155,7 +165,7 @@ fn collect_labels<'a>(json: &'a Json, labels: &mut HashSet<&'a str>) {
 
 struct Reader<'a> {
     context: &'a Context,
-    labels: HashSet<&'a str>,
+    labels: HashSet<String>,
     next_label: usize,
     graph: Graph,
 }
@@ -163,7 +173,7 @@ struct Reader<'a> {
 impl Reader<'_> {
     fn new_blank(&mut self) -> Term {
         loop {
-            let label = format!("g{}", self.next_label);
+            let label = format!("{PREFIX_OF_NEW_LABELS}{}", self.next_label);
             self.next_label += 1;
             if !self.labels.contains(label.as_str()) {
                 return Term::Blank(label.into());
