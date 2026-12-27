@@ -16,7 +16,7 @@ use super::kinds::{
     Kind, LONE_SURROGATE, LostTriple, NODE_IRI, UNREAD_INPUT, UNSUPPORTED, reasons_of_graph,
     reasons_to_spdx3,
 };
-use super::written_form::Names;
+use super::written_form::{Names, labels_of};
 use super::{Content, Conversion, Direction, Unread};
 
 fn unread(kind: Kind, location: String, original: Json) -> Unread {
@@ -80,6 +80,7 @@ pub fn from_spdx2<'a>(
         reasons: reasons_to_spdx3(&json, &losses),
         unread: losses.iter().filter_map(of_loss).collect(),
         content: Content::Json(json),
+        labels_of_input: Names::new(),
     })
 }
 
@@ -112,7 +113,8 @@ pub fn to_spdx2<'a>(
             detail,
         }
     });
-    let reasons = reasons_of_graph(&input, lost.collect());
+    let labels = labels_of(&input);
+    let reasons = reasons_of_graph(&input, &labels, lost.collect());
     let unread_parts = unread_parts.into_iter();
     Conversion {
         direction: Direction::Spdx3ToSpdx2,
@@ -127,6 +129,7 @@ pub fn to_spdx2<'a>(
             .map(|part| unread(part.kind.into(), part.pointer, part.value))
             .collect(),
         content: Content::Graph(input),
+        labels_of_input: labels,
     }
 }
 
@@ -156,6 +159,7 @@ pub fn from_cyclonedx<'a>(
             .map(|(pointer, value)| unread(LONE_SURROGATE, pointer, value))
             .collect(),
         content: Content::Json(Json::Object(input.fields)),
+        labels_of_input: Names::new(),
     }
 }
 
@@ -179,7 +183,8 @@ pub fn to_cyclonedx<'a>(
     let triples = triples.map(|(node, p, _)| lost(node, Some(p.clone()), UNSUPPORTED));
     let iris = conversion.losses.iris.iter();
     let iris = iris.map(|(iri, _)| lost(&Term::Iri(iri.as_str().into()), None, NODE_IRI));
-    let reasons = reasons_of_graph(&input, triples.chain(iris).collect());
+    let labels = labels_of(&input);
+    let reasons = reasons_of_graph(&input, &labels, triples.chain(iris).collect());
     let (parts, surrogates) = spdx3_to_cdx::unread_input(&model.context, &input, bytes)?;
     let parts = parts.into_iter();
     let parts = parts.map(|(pointer, value)| unread(UNREAD_INPUT, pointer, value));
@@ -196,5 +201,6 @@ pub fn to_cyclonedx<'a>(
         reasons,
         unread: parts.chain(surrogates).collect(),
         content: Content::Graph(input),
+        labels_of_input: labels,
     })
 }

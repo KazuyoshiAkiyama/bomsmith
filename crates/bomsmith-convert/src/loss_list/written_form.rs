@@ -32,7 +32,7 @@ fn triples(graph: &Graph) -> impl Iterator<Item = (&Term, &Iri, &Term)> {
     })
 }
 
-fn with_names(graph: &Graph, names: &Names) -> Graph {
+pub(super) fn with_names(graph: &Graph, names: &Names) -> Graph {
     graph.map_terms(|term| renamed(names, term).clone())
 }
 
@@ -67,7 +67,7 @@ fn label(values: Vec<String>) -> Term {
     Term::Blank(format!("b{}", &digest[..32]).into())
 }
 
-pub(super) fn content_labels(properties: &PropertiesOf) -> Names {
+fn content_labels(properties: &PropertiesOf) -> Names {
     let mut labels = Names::new();
     let mut holders = Vec::new();
     let objects = properties.values().flatten().map(|(_, object)| *object);
@@ -110,8 +110,12 @@ pub(super) fn content_labels(properties: &PropertiesOf) -> Names {
     labels
 }
 
+pub(super) fn labels_of(graph: &Graph) -> Names {
+    content_labels(&properties_of(graph, None))
+}
+
 pub fn with_content_labels(graph: &Graph) -> Graph {
-    with_names(graph, &content_labels(&properties_of(graph, None)))
+    with_names(graph, &labels_of(graph))
 }
 
 const IDENTIFYING_PROPERTIES: [&str; 7] = [
@@ -156,13 +160,14 @@ fn match_nodes(known: &Names, input: &Graph, back: &Graph) -> Names {
     };
     let back_properties = properties_of(back, None);
     let back_labels = content_labels(&back_properties);
+    let mut labels_with_names = None;
     for is_all in [true, true, false, true, false, false] {
         if names.len() == of_input.len() || names.len() == of_back.len() {
             break;
         }
         let found = {
             let properties = properties_of(input, Some(&names));
-            let labels = content_labels(&properties);
+            let labels = labels_with_names.get_or_insert_with(|| content_labels(&properties));
             let taken: HashSet<&Term> = names.values().collect();
             let mut free: HashMap<Vec<String>, Vec<&Term>> = HashMap::new();
             for node in of_back.iter().rev().filter(|node| !taken.contains(*node)) {
@@ -171,11 +176,14 @@ fn match_nodes(known: &Names, input: &Graph, back: &Graph) -> Names {
             }
             let open = of_input.iter().filter(|node| !names.contains_key(*node));
             let pairs = open.filter_map(|node| {
-                let same = free.get_mut(&content(&properties, &labels, node, is_all))?;
+                let same = free.get_mut(&content(&properties, labels, node, is_all))?;
                 Some(((*node).clone(), same.pop()?.clone()))
             });
             pairs.collect::<Vec<_>>()
         };
+        if !found.is_empty() {
+            labels_with_names = None;
+        }
         names.extend(found);
     }
     names.retain(|node, name| node != name);

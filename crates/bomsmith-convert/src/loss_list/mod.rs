@@ -27,7 +27,7 @@ use file::{File, Origin, Unread};
 use kinds::{OTHER_FORM, Reason, Reasons};
 pub use written_form::with_content_labels;
 use written_form::{
-    Names, Renamed, align_nodes, are_labels_exact, originals, reads_back, written_form,
+    Names, Renamed, align_nodes, are_labels_exact, originals, reads_back, with_names, written_form,
     written_form_of_labeled,
 };
 
@@ -137,6 +137,7 @@ pub struct Conversion<'a> {
     output: &'a str,
     output_id: String,
     content: Content,
+    labels_of_input: Names,
     known_names: Names,
     reasons: Vec<Reason>,
     unread: Vec<Unread>,
@@ -174,7 +175,7 @@ impl Conversion<'_> {
         let (labeled, back) = both(
             || match &self.content {
                 Content::Json(_) => None,
-                Content::Graph(graph) => Some(with_content_labels(graph)),
+                Content::Graph(graph) => Some(with_names(graph, &self.labels_of_input)),
             },
             || self.direction.reconvert(model, self.output.as_bytes()),
         );

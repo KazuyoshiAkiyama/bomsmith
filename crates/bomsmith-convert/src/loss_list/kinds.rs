@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::Direction;
 use super::facts::{DOCUMENT, Format, Place, keys_of};
-use super::written_form::{content_labels, properties_of};
+use super::written_form::{Names, properties_of};
 use crate::spdx3_to_spdx2::nodes::{is_blank, key};
 use bomsmith_model::graph::{Graph, Iri, Term};
 use bomsmith_model::json::{DEPTH, Json};
@@ -296,9 +296,12 @@ pub(super) struct LostTriple {
     pub detail: String,
 }
 
-pub(super) fn reasons_of_graph(input: &Graph, lost: Vec<LostTriple>) -> Vec<Reason> {
+pub(super) fn reasons_of_graph(
+    input: &Graph,
+    labels: &Names,
+    lost: Vec<LostTriple>,
+) -> Vec<Reason> {
     let properties = properties_of(input, None);
-    let labels = content_labels(&properties);
     let creation_info = iri("creationInfo");
     let mut reasons = Vec::new();
     let mut seen: HashSet<&Term> = HashSet::new();
