@@ -144,15 +144,6 @@ impl Triples {
         triples
     }
 
-    fn neighbors(&self, place: usize) -> impl Iterator<Item = usize> {
-        let objects = self.outgoing[place].iter().map(|(_, end)| end);
-        let subjects = self.incoming[place].iter().map(|(end, _)| end);
-        objects.chain(subjects).filter_map(|end| match end {
-            End::Blank(place) => Some(*place),
-            End::Text(_) => None,
-        })
-    }
-
     fn signature(&self, place: usize, classes: &BlankClasses) -> String {
         let width = classes.class_of.len().to_string().len();
         let text = |end: &End| match end {
@@ -187,33 +178,88 @@ struct Split {
     parts_after_staying: Vec<Vec<usize>>,
 }
 
+struct Moved {
+    node: usize,
+    old_class: usize,
+}
+
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct MovedNeighbor<'t> {
+    is_object: bool,
+    property: &'t str,
+    old_class: usize,
+    new_class: usize,
+}
+
+type Changes<'t> = BTreeMap<usize, Vec<MovedNeighbor<'t>>>;
+
 impl BlankClasses {
     fn nodes_before(&self, place: usize) -> usize {
         self.nodes_before_class[self.class_of[place]]
     }
 
-    fn nodes_that_leave_after_comparing(
-        &mut self,
-        triples: &Triples,
-        nodes: Vec<usize>,
-    ) -> Vec<usize> {
+    fn changes<'t>(&self, triples: &'t Triples, moved: &[Moved]) -> Changes<'t> {
+        let mut changes = Changes::new();
+        for Moved { node, old_class } in moved {
+            let new_class = self.class_of[*node];
+            let mut add = |end: &End, is_object: bool, property: &'t str| {
+                if let End::Blank(neighbor) = end
+                    && self.members[self.class_of[*neighbor]].len() > 1
+                {
+                    let of_neighbor = changes.entry(*neighbor).or_default();
+                    of_neighbor.push(MovedNeighbor {
+                        is_object,
+                        property,
+                        old_class: *old_class,
+                        new_class,
+                    });
+                }
+            };
+            for (property, object) in &triples.outgoing[*node] {
+                add(object, false, property);
+            }
+            for (subject, property) in &triples.incoming[*node] {
+                add(subject, true, property);
+            }
+        }
+        changes.values_mut().for_each(|rows| rows.sort_unstable());
+        changes
+    }
+
+    fn split_all(&mut self, triples: &Triples, changes: Option<&Changes>) -> Vec<Moved> {
+        let nodes: Vec<usize> = match changes {
+            Some(changes) => changes.keys().copied().collect(),
+            None => (0..self.class_of.len()).collect(),
+        };
         let mut nodes_of_class: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
         for node in nodes {
             let class = self.class_of[node];
             nodes_of_class.entry(class).or_default().push(node);
         }
+        let still_have_equal_signatures = |class: usize, nodes: &[usize]| {
+            let is_whole_class = nodes.len() == self.members[class].len();
+            let have_equal_changes = |changes: &Changes| {
+                let mut pairs = nodes.windows(2);
+                pairs.all(|pair| changes.get(&pair[0]) == changes.get(&pair[1]))
+            };
+            is_whole_class && changes.is_some_and(have_equal_changes)
+        };
         let splits: Vec<Split> = nodes_of_class
             .iter()
             .filter(|(class, _)| self.members[**class].len() > 1)
+            .filter(|(class, nodes)| !still_have_equal_signatures(**class, nodes))
             .map(|(class, nodes)| self.split(triples, *class, nodes))
             .collect();
         splits.iter().for_each(|split| self.apply(split));
-        splits
-            .into_iter()
-            .flat_map(|split| [split.parts_before_staying, split.parts_after_staying])
-            .flatten()
-            .flatten()
-            .collect()
+        let moved = splits.into_iter().flat_map(|split| {
+            let parts = [split.parts_before_staying, split.parts_after_staying];
+            let nodes = parts.into_iter().flatten().flatten();
+            nodes.map(move |node| Moved {
+                node,
+                old_class: split.class,
+            })
+        });
+        moved.collect()
     }
 
     fn split(&self, triples: &Triples, class: usize, compared: &[usize]) -> Split {
@@ -280,10 +326,10 @@ fn blank_classes(graph: &Graph, place_of: &HashMap<&Term, usize>) -> Vec<usize> 
         members: vec![(0..count).collect()],
         nodes_before_class: vec![0],
     };
-    let mut nodes: Vec<usize> = (0..count).collect();
-    while !nodes.is_empty() {
-        let left = classes.nodes_that_leave_after_comparing(&triples, nodes);
-        nodes = sorted(left.into_iter().flat_map(|node| triples.neighbors(node)));
+    let mut moved = classes.split_all(&triples, None);
+    while !moved.is_empty() {
+        let changes = classes.changes(&triples, &moved);
+        moved = classes.split_all(&triples, Some(&changes));
     }
     let in_order = sorted(&classes.nodes_before_class);
     (0..count)
@@ -384,9 +430,13 @@ mod tests {
         let mut sizes_seen = HashMap::new();
         for _ in 0..500 {
             let count = 1 + random(20);
-            let edges: Vec<_> = (0..random(2 * count))
+            let mut edges: Vec<_> = (0..random(2 * count))
                 .map(|_| (random(count), ["p", "q"][random(2)], random(count)))
                 .collect();
+            let holders_of_all = 0..random(4).min(count);
+            edges.extend(
+                holders_of_all.flat_map(|holder| (0..count).map(move |n| (holder, "r", n))),
+            );
             let classes_with = |place_of_node: &dyn Fn(usize) -> usize| {
                 let blank = |node| Term::Blank(format!("b{:02}", place_of_node(node)).into());
                 let mut graph = Graph::default();

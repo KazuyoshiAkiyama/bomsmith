@@ -178,6 +178,11 @@ class LargeSbom(unittest.TestCase):
             info, {"type": "Person", "spdxId": "https://e.org/c#a", "name": "A", "creationInfo": "_:c"},
             {"type": "SpdxDocument", "spdxId": "https://e.org/c#d", "name": "d", "creationInfo": "_:c"}, *nodes]}))
         self.bomsmith("convert", "spdx3", CONTEXT, source, WORK / "chain.2.json", WORK / "chain.report")
+        whole = json.loads(source.read_text())
+        names = [{"@id": f"_:n{i}"} for i in range(20_000)]
+        whole["@graph"] += [{"@id": f"_:t{i}", "type": "Hash", "https://e.org/all": names} for i in range(2)]
+        source.write_text(json.dumps(whole))
+        self.bomsmith("convert", "spdx3", CONTEXT, source, WORK / "chain.2.json", WORK / "chain.report")
 
     def test_packages_with_no_file(self):
         WORK.mkdir(parents=True, exist_ok=True)
