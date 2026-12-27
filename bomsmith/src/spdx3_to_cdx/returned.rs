@@ -403,10 +403,22 @@ pub(super) fn losses(plan: &Plan, fields: &Object, vulnerabilities: &[(&Term, Ob
     let creation = plan.creation().map(|creation| &creation.subject);
     let blanks = blank_names(plan.source.graph, &names, creation);
     let blanks_of_back = blank_names(&graph, &Names::new(), Some(&creation_info()));
-    let of_back: HashSet<(&Term, &Iri, &Term)> = triples(&graph)
+    let with_blanks: HashSet<(&Term, &Iri, &Term)> = triples(&graph)
+        .filter(|(subject, _, object)| is_blank(subject) || is_blank(object))
         .map(|(s, p, o)| (renamed(&blanks_of_back, s), p, renamed(&blanks_of_back, o)))
         .collect();
-    let subjects: HashSet<&Term> = of_back.iter().map(|(subject, _, _)| *subject).collect();
+    let blank_subjects: HashSet<&Term> = with_blanks.iter().map(|(s, _, _)| *s).collect();
+    let is_in_back = |subject: &Term, property: &Iri, object: &Term| {
+        if is_blank(subject) || is_blank(object) {
+            return with_blanks.contains(&(subject, property, object));
+        }
+        let objects = graph.nodes.get(subject).and_then(|node| node.get(property));
+        objects.is_some_and(|objects| objects.contains(object))
+    };
+    let is_subject_in_back = |term: &Term| match term {
+        Term::Blank(_) => blank_subjects.contains(term),
+        _ => graph.nodes.contains_key(term),
+    };
     let root = plan
         .root
         .and_then(|root| names.get(&plan.placed[root].node.subject))
@@ -420,10 +432,10 @@ pub(super) fn losses(plan: &Plan, fields: &Object, vulnerabilities: &[(&Term, Ob
         let (subject, object) = (renamed(&names, subject), renamed(&names, object));
         let is_implied = || {
             collections.contains(subject)
-                && (**property == element && subjects.contains(object)
+                && (**property == element && is_subject_in_back(object)
                     || **property == root_element && root.as_ref() == Some(object))
         };
-        of_back.contains(&(subject, *property, object)) || is_implied()
+        is_in_back(subject, property, object) || is_implied()
     };
     let lost = triples(plan.source.graph).filter(|triple| !is_held(triple));
     let lost = lost
@@ -447,7 +459,7 @@ pub(super) fn losses(plan: &Plan, fields: &Object, vulnerabilities: &[(&Term, Ob
     let of_nodes = nodes.filter_map(|node| {
         let name = names
             .get(&node.subject)
-            .filter(|name| subjects.contains(name))?;
+            .filter(|name| is_subject_in_back(name))?;
         let (Term::Iri(iri), Term::Iri(back)) = (&node.subject, name) else {
             return None;
         };
