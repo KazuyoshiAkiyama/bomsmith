@@ -290,27 +290,29 @@ impl Model {
     pub fn write(&self, graph: &Graph) -> Result<Json, String> {
         write(&self.context, &self.lists, graph)
     }
+
+    /// The text that `pretty` gives for the result of `write`. It holds the JSON of one node at a time.
+    pub fn write_text(&self, graph: &Graph) -> Result<String, String> {
+        let mut text = format!("{{\n  \"@context\": \"{CONTEXT_URL}\",\n  \"@graph\": [");
+        let mut end = "]\n}\n";
+        for (i, node) in Writer::new(&self.context, &self.lists, graph)
+            .nodes()
+            .enumerate()
+        {
+            text.push_str(if i == 0 { "\n    " } else { ",\n    " });
+            node?.write_pretty(&KEY_ORDER, 2, &mut text);
+            end = "\n  ]\n}\n";
+        }
+        text.push_str(end);
+        Ok(text)
+    }
 }
 
 /// The written form of `docs/loss-list.md`, section "The JSON form".
 fn write(context: &Context, lists: &Lists, graph: &Graph) -> Result<Json, String> {
-    let writer = Writer {
-        context,
-        lists,
-        graph,
-        nested: nested_nodes(graph),
-    };
-    let mut nodes = Vec::new();
-    for (node, properties) in &graph.nodes {
-        let (key, id) = match node {
-            Term::Iri(iri) => ("spdxId", iri.to_string()),
-            Term::Blank(label) if !writer.nested.contains(node) => ("@id", format!("_:{label}")),
-            _ => continue,
-        };
-        let mut object = writer.fields(properties, LEVEL_OF_A_NODE)?;
-        object.insert(key.to_owned(), Json::Text(id));
-        nodes.push(Json::Object(object));
-    }
+    let nodes = Writer::new(context, lists, graph)
+        .nodes()
+        .collect::<Result<_, _>>()?;
     Ok(Json::Object(Object::from([
         ("@context".to_owned(), Json::Text(CONTEXT_URL.to_owned())),
         ("@graph".to_owned(), Json::Array(nodes)),
@@ -358,7 +360,30 @@ struct Writer<'a> {
     nested: HashSet<&'a Term>,
 }
 
-impl Writer<'_> {
+impl<'a> Writer<'a> {
+    fn new(context: &'a Context, lists: &'a Lists, graph: &'a Graph) -> Self {
+        Writer {
+            context,
+            lists,
+            graph,
+            nested: nested_nodes(graph),
+        }
+    }
+
+    fn nodes(&self) -> impl Iterator<Item = Result<Json, String>> {
+        self.graph.nodes.iter().filter_map(|(node, properties)| {
+            let (key, id) = match node {
+                Term::Iri(iri) => ("spdxId", iri.to_string()),
+                Term::Blank(label) if !self.nested.contains(node) => ("@id", format!("_:{label}")),
+                _ => return None,
+            };
+            Some(self.fields(properties, LEVEL_OF_A_NODE).map(|mut object| {
+                object.insert(key.to_owned(), Json::Text(id));
+                Json::Object(object)
+            }))
+        })
+    }
+
     fn fields(&self, properties: &Properties, object_level: usize) -> Result<Object, String> {
         let mut fields = Object::new();
         for (predicate, objects) in properties {
@@ -418,7 +443,7 @@ impl Writer<'_> {
         }
     }
 
-    fn reference<'a>(&'a self, coercion: &Coercion, iri: &'a str) -> &'a str {
+    fn reference<'b>(&'b self, coercion: &Coercion, iri: &'b str) -> &'b str {
         if let Coercion::Vocabulary(Some(vocabulary)) = coercion
             && let Some(rest) = iri.strip_prefix(vocabulary.as_str())
             && !rest.is_empty()
@@ -483,12 +508,16 @@ mod tests {
     }
 
     fn written(text: &str) -> Result<String, String> {
-        let json = write(
-            &context()?,
-            &Lists::from_model(&Json::Null),
-            &read_text(text)?,
-        )?;
-        Ok(json.pretty(&KEY_ORDER))
+        let model = Model {
+            context: context()?,
+            classes: HashSet::new(),
+            lists: Lists::from_model(&Json::Null),
+        };
+        let graph = read_text(text)?;
+        let whole = model.write(&graph).map(|json| json.pretty(&KEY_ORDER));
+        let by_node = model.write_text(&graph);
+        assert_eq!(by_node, whole);
+        by_node
     }
 
     #[test]
@@ -533,6 +562,13 @@ mod tests {
         assert!(written(&ended_by(r#"[{"spdxId":"urn:a"},{"spdxId":"urn:b"}]"#)).is_err());
         assert!(written(&ended_by(r#"{"y":["a","b"]}"#)).is_err());
         assert!(written(&chain(100_000)).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_document_without_nodes_is_written_with_an_empty_list() -> Result<(), String> {
+        let text = written(r#"{"@graph":[]}"#)?;
+        assert!(text.ends_with("  \"@graph\": []\n}\n"), "{text}");
         Ok(())
     }
 

@@ -82,7 +82,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
         ["jsonld-roundtrip", context, file, "--write"] => {
             let model = read_model(context)?;
             let graph = read_graph(&model, file)?;
-            print(&spdx3_text(&model, &graph)?)
+            print(&model.write_text(&graph)?)
         }
         [
             "convert",
@@ -177,7 +177,7 @@ impl Convert<'_> {
     }
 
     fn write_spdx3(&self, graph: &Graph) -> Result<String, String> {
-        let text = spdx3_text(&self.model, graph)?;
+        let text = self.model.write_text(graph)?;
         write_file(self.output, &text)?;
         Ok(text)
     }
@@ -469,10 +469,6 @@ fn read_spdx2(format: &str, path: &str) -> Result<Input, String> {
         unread::read_tag_value(&bytes)
     };
     input.map_err(|e| format!("{path}: {e}"))
-}
-
-fn spdx3_text(model: &Model, graph: &Graph) -> Result<String, String> {
-    Ok(model.write(graph)?.pretty(&spdx3::KEY_ORDER))
 }
 
 fn new_file(path: &str) -> Result<File, String> {

@@ -235,7 +235,7 @@ impl Json {
         out
     }
 
-    fn write_pretty(&self, first: &[&str], level: usize, out: &mut String) {
+    pub(crate) fn write_pretty(&self, first: &[&str], level: usize, out: &mut String) {
         let line = |out: &mut String, level: usize| {
             out.push('\n');
             out.extend(std::iter::repeat_n("  ", level));
@@ -266,6 +266,7 @@ impl Json {
                 line(out, level);
                 out.push('}');
             }
+            Json::Text(text) => push_quoted(text, out),
             other => {
                 let _ = write!(out, "{other}");
             }
@@ -334,17 +335,23 @@ fn quoted(text: &str) -> String {
 }
 
 fn push_quoted(text: &str, out: &mut String) {
+    let is_escaped = |c: char| c < ' ' || c == '"' || c == '\\';
     out.push('"');
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            c if c < ' ' => {
+    for part in text.split_inclusive(is_escaped) {
+        let (plain, escaped) = match part.char_indices().next_back() {
+            Some((at, c)) if is_escaped(c) => (&part[..at], Some(c)),
+            _ => (part, None),
+        };
+        out.push_str(plain);
+        match escaped {
+            None => {}
+            Some('"') => out.push_str("\\\""),
+            Some('\\') => out.push_str("\\\\"),
+            Some('\n') => out.push_str("\\n"),
+            Some('\r') => out.push_str("\\r"),
+            Some(c) => {
                 let _ = write!(out, "\\u{:04x}", u32::from(c));
             }
-            c => out.push(c),
         }
     }
     out.push('"');
@@ -786,6 +793,15 @@ mod tests {
 
     fn number(text: &str) -> Number {
         Number::from_json(text)
+    }
+
+    #[test]
+    fn a_string_is_written_with_an_escape_for_each_character_that_needs_one() {
+        let text = "\"\\\\é\n\r\t\u{1f}\u{7f}\u{65e5}\u{672c} end\"";
+        let written = r#""\"\\\\é\n\r\u0009\u001f"#.to_owned() + "\u{7f}\u{65e5}\u{672c} end\\\"\"";
+        assert_eq!(quoted(text), written);
+        assert_eq!(quoted(""), "\"\"");
+        assert_eq!(Json::Text(text.to_owned()).pretty(&[]), written + "\n");
     }
 
     #[test]
