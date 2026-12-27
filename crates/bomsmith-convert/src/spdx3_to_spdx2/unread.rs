@@ -153,6 +153,7 @@ pub fn lose_unread(
         detail: format!("{} {}", part.pointer, part.value),
         property: None,
         unplaced: None,
+        is_reported_with_creation_info: false,
     }));
     Ok(parts)
 }

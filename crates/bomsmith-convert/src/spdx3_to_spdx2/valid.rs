@@ -38,6 +38,7 @@ impl Validity<'_> {
             detail: format!("{}: {detail}", place.to_json()),
             property: None,
             unplaced: None,
+            is_reported_with_creation_info: false,
         });
     }
 

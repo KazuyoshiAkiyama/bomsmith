@@ -3,8 +3,8 @@ use std::collections::{HashMap, HashSet};
 use super::context::{local_name, member_of};
 use super::identifiers::{DOCUMENT_REF, RELATIONSHIPS, Written};
 use super::loss_kind::LossKind;
-use super::nodes::{Node, key, literal, sorted};
-use super::read::{Converter, Site};
+use super::nodes::{Node, is_blank, key, literal, sorted};
+use super::read::{Converter, Loss, LostCreators, Site};
 use crate::mapping;
 use crate::spdx2_to_spdx3::identifiers::{Actor, relationship_row};
 use crate::spdx2_to_spdx3::{
@@ -12,7 +12,7 @@ use crate::spdx2_to_spdx3::{
     completeness,
 };
 use bomsmith_fmt_spdx2::document::{Annotation, Relationship, Review, Value};
-use bomsmith_model::graph::{Term, xsd};
+use bomsmith_model::graph::{Iri, Term, xsd};
 use bomsmith_model::json;
 use bomsmith_model::vocabulary::{iri, member};
 
@@ -82,6 +82,7 @@ pub(super) struct Creation<'g> {
     pub created: Option<String>,
     creators: Vec<Creator<'g>>,
     unwritable: Vec<String>,
+    shared_creation_info: Option<&'g Term>,
     pub comment: Option<String>,
 }
 
@@ -542,6 +543,9 @@ impl<'g> Converter<'_, 'g> {
             return creation;
         };
         creation.created = self.text(&mut reading, "created");
+        let can_share = !is_of_document && !is_blank(&site.node);
+        creation.shared_creation_info = can_share.then_some(value);
+        let blank_creation_info = creation.shared_creation_info.filter(|node| is_blank(node));
         for property in ["createdBy", "createdUsing"] {
             for actor in reading.values(property) {
                 if let Some(text) = self.actor_info(actor).and_then(|info| info.text()) {
@@ -552,16 +556,14 @@ impl<'g> Converter<'_, 'g> {
                     });
                 } else {
                     let detail = format!("{property} {}", context.describe(actor));
-                    let first = reading
-                        .site
-                        .first_property
-                        .clone()
-                        .unwrap_or_else(|| iri(property));
-                    self.lose(
-                        LossKind::UnsupportedProperty,
+                    let first = reading.site.first_property.clone();
+                    let first = first.unwrap_or_else(|| iri(property));
+                    self.lose_creator(
                         &reading.site.node,
+                        first,
                         &detail,
-                        Some(first),
+                        blank_creation_info,
+                        &creation.unwritable,
                     );
                     creation.unwritable.push(detail);
                 }
@@ -576,6 +578,28 @@ impl<'g> Converter<'_, 'g> {
         }
         self.finish(&reading, "CreationInfo");
         creation
+    }
+
+    fn lose_creator(
+        &mut self,
+        node: &Term,
+        property: Iri,
+        detail: &str,
+        shared_creation_info: Option<&Term>,
+        lost_before: &[String],
+    ) {
+        let is_shared = shared_creation_info.is_some();
+        let has_loss_for_loss_list = is_shared && !lost_before.is_empty();
+        if !has_loss_for_loss_list {
+            self.state.losses.push(Loss {
+                kind: LossKind::UnsupportedProperty,
+                node: node.clone(),
+                detail: detail.to_owned(),
+                property: Some(property),
+                unplaced: None,
+                is_reported_with_creation_info: is_shared,
+            });
+        }
     }
 
     pub(crate) fn creators(&mut self, creation: &Creation<'g>) {
@@ -732,19 +756,34 @@ impl<'g> Converter<'_, 'g> {
         if let (Some(owner), Some(created), Some(kind), Some(comment), Some(annotator)) =
             (owner, &creation.created, kind, &statement, first)
         {
+            let is_lost_at_annotation = creation.shared_creation_info.is_some_and(is_blank);
+            let mut lost = creation.unwritable;
+            lost.retain(|_| is_lost_at_annotation);
             for creator in &creation.creators {
                 if creator.text == annotator {
                     self.actor(creator.actor, false);
                 } else {
                     let detail =
                         format!("{} {}", creator.property, context.describe(creator.actor));
-                    self.lose(
-                        LossKind::UnsupportedProperty,
+                    let property = iri("creationInfo");
+                    self.lose_creator(
                         &node.subject,
-                        detail,
-                        Some(iri("creationInfo")),
+                        property,
+                        &detail,
+                        creation.shared_creation_info,
+                        &lost,
                     );
+                    lost.push(detail);
                 }
+            }
+            if let Some(group) = creation.shared_creation_info.filter(|_| !lost.is_empty()) {
+                let groups = &mut self.state.lost_by_creation_info;
+                let new = || LostCreators {
+                    annotations: Vec::new(),
+                    details: sorted(lost),
+                };
+                let group = groups.entry(group.clone()).or_insert_with(new);
+                group.annotations.push(node.subject.clone());
             }
             for retreated in &retreated {
                 self.lose_retreated(retreated);

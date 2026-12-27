@@ -14,6 +14,7 @@ import subprocess
 import unittest
 
 from binary import BOMSMITH, ROOT
+from check_to_spdx2 import single_losses
 from identifiers import hash16
 
 CONTEXT = ROOT / "spec-sources" / "spdx-context.jsonld"
@@ -56,7 +57,7 @@ class Output:
 
     def losses(self):
         return [(l["pattern"].split("/", 1)[1], l["location"]["id"], l["detail"])
-                for l in self.report()["losses"]]
+                for l in single_losses(self.report())]
 
     def losses_other_than_iris(self):
         return [l for l in self.losses() if l[0] != "node-iri"]
@@ -322,6 +323,28 @@ class AnnotationCreators(Case):
         self.assertEqual(o.code, 0, o.stderr)
         self.assertEqual([a["annotator"] for a in o.doc()["packages"][0]["annotations"]], ["Organization: acme"])
         self.assertEqual(self.annotation_losses(o), [("unsupported-property", "createdBy " + NS + "SPDXRef-AG")])
+
+    def test_annotations_that_share_creation_information(self):
+        ns = lambda *names: [NS + "SPDXRef-" + name for name in names]
+        note = lambda name, ci, **fields: element("Annotation", *ns(name), ci=ci, **{
+            "annotationType": "review", "statement": name, "subject": NS + "SPDXRef-p1", **fields})
+        whole = self.annotated(createdBy=ns("acme", "zeta", "AG"), createdUsing=ns("T"))
+        whole["@graph"] += [
+            element("Organization", *ns("zeta"), name="zeta"), creation("_:other", *ns("acme", "zeta")),
+            note("an2", "_:anci"), note("b1", "_:other"), creation(NS + "ci", *ns("acme", "zeta", "AG")),
+            note("c1", NS + "ci"), note("c2", NS + "ci"), note("unwritten", "_:anci", annotationType=None)]
+        whole["@graph"] = [{k: v for k, v in n.items() if v is not None} for n in whole["@graph"]]
+        o = convert("ann-shared", whole)
+        self.assertEqual(o.code, 0, o.stderr)
+        self.assertEqual([l for l in o.report()["losses"] if l["location"]["kind"] == "nodes"], [
+            {"pattern": "spdx3-to-spdx2/unsupported-property", "location": {"kind": "nodes", "ids": ids}, "details": details}
+            for ids, details in [
+                (ns("an", "an2"), ["createdBy " + ns("AG")[0], "createdBy " + ns("zeta")[0], "createdUsing " + ns("T")[0]]),
+                (ns("b1"), ["createdBy " + ns("zeta")[0]]),
+                (ns("c1", "c2"), ["createdBy " + ns("zeta")[0]])]])
+        self.assertIn(("unsupported-property", NS + "ci", "createdBy " + ns("AG")[0]), o.losses())
+        self.assertIn(("unsupported-element", ns("unwritten")[0], "no annotationType"), o.losses())
+        self.assertIn(f"losses={len(o.report()['losses'])}\t", o.stdout)
 
 
 class FileContributors(Case):

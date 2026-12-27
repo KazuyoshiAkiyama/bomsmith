@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::context::{ActorInfo, Context};
 use super::identifiers::digits;
@@ -37,6 +37,13 @@ pub struct Loss {
     pub(crate) detail: String,
     pub(crate) property: Option<Iri>,
     pub(crate) unplaced: Option<Term>,
+    pub(crate) is_reported_with_creation_info: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct LostCreators {
+    pub(crate) annotations: Vec<Term>,
+    pub(crate) details: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -106,6 +113,7 @@ pub(super) struct State {
     visited: HashSet<Term>,
     in_visit_order: Vec<Term>,
     pub(crate) unwritten: HashSet<Term>,
+    pub(crate) lost_by_creation_info: HashMap<Term, LostCreators>,
 }
 
 pub(super) struct Mark {
@@ -182,6 +190,7 @@ impl<'c, 'g> Converter<'c, 'g> {
             detail: detail.into(),
             property,
             unplaced: None,
+            is_reported_with_creation_info: false,
         });
     }
 

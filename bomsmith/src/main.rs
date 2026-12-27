@@ -273,7 +273,7 @@ impl Convert<'_> {
         let is_writable = tag_value::is_writable(document);
         print(&format!(
             "valid2=true\ttvOk={is_writable}\tlosses={}\tsynthesized={}\n",
-            report.losses.len(),
+            report.loss_count(),
             report.synthesized.len()
         ))?;
         let text = is_writable.then(|| tag_value::write(document));

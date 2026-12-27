@@ -1182,3 +1182,12 @@ Decided on 2026-12-27. The maintainer decided to work on the input and on the co
 
 - Other option. Leave out the check behind `givesInputBack`. It takes about a tenth of the time, but the loss list would no longer say that it gives the input back.
 - Other option. Change nothing.
+
+## B49. The creators that annotations lose, in the report
+
+Decided on 2026-12-27. The maintainer decided that the report of a conversion to SPDX 2.3 has one entry for each `CreationInfo` whose creators the annotations lose. An annotation of SPDX 2.3 holds one annotator. The report had one entry for each annotation and each other creator, so 1,000 annotations that share 1,000 creators gave a report of 208 MB. It is now 0.4 MB.
+
+This changes the format of the report. The entry has `location.ids` and `details` in place of `location.id` and `detail`, as section 11 of `docs/conversion-rules.md` says. `losses=` on standard output counts it as one. No loss is left out, because each node of `ids` loses each value of `details`. The document, the tag-value file, and the loss list are the same as before, so `bomsmith restore` gives the same result. `single_losses` in `scripts/check_to_spdx2.py` gives the losses one by one.
+
+- Other option. Change nothing. No known tool writes such an input, but the report would keep its size.
+- Other option. Limit the number of entries and sum up the rest. The report would then leave losses out.

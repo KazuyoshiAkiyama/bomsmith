@@ -1,20 +1,23 @@
 use std::cmp::Ordering;
 
-use super::nodes::key;
-use super::{Conversion, Loss, Synthesized};
+use super::loss_kind::LossKind;
+use super::nodes::{key, sorted};
+use super::{Conversion, Loss, LostCreators, Synthesized};
 use bomsmith_model::graph::Term;
 use bomsmith_model::json::{Json, List, cmp_quoted};
 
-pub const KEY_ORDER: [&str; 10] = [
+pub const KEY_ORDER: [&str; 12] = [
     "losses",
     "synthesized",
     "pattern",
     "location",
     "detail",
+    "details",
     "value",
     "reason",
     "kind",
     "id",
+    "ids",
     "field",
 ];
 
@@ -27,6 +30,18 @@ fn loss(loss: &Loss) -> Json {
         ("pattern", loss.kind.pattern().as_str().into()),
         ("location", node(&loss.node)),
         ("detail", loss.detail.as_str().into()),
+    ])
+}
+
+fn lost_creators(lost: &LostCreators) -> Json {
+    let texts = |texts: Vec<String>| Json::Array(texts.into_iter().map(Json::Text).collect());
+    let ids = lost.annotations.iter().map(|node| key(node).into_owned());
+    let location = Json::object([("kind", "nodes".into()), ("ids", texts(sorted(ids)))]);
+    let pattern = LossKind::UnsupportedProperty.pattern();
+    Json::object([
+        ("pattern", pattern.as_str().into()),
+        ("location", location),
+        ("details", texts(lost.details.clone())),
     ])
 }
 
@@ -45,7 +60,10 @@ fn in_order_of_text(a: &Loss, b: &Loss) -> Ordering {
 }
 
 fn sorted_losses(losses: &[Loss]) -> Vec<&Loss> {
-    let mut losses: Vec<&Loss> = losses.iter().collect();
+    let mut losses: Vec<&Loss> = losses
+        .iter()
+        .filter(|loss| !loss.is_reported_with_creation_info)
+        .collect();
     losses.sort_by(|a, b| in_order_of_text(a, b));
     losses.dedup_by(|a, b| in_order_of_text(a, b).is_eq());
     losses
@@ -62,23 +80,35 @@ fn sorted_synthesized(items: &[Synthesized]) -> Vec<&Synthesized> {
 }
 
 pub struct Report<'a> {
-    pub losses: Vec<&'a Loss>,
+    losses: Vec<&'a Loss>,
+    lost_creators: Vec<Json>,
     pub synthesized: Vec<&'a Synthesized>,
 }
 
 impl<'a> Report<'a> {
     pub fn new(conversion: &'a Conversion) -> Report<'a> {
+        let mut lost_creators: Vec<Json> =
+            conversion.lost_creators.iter().map(lost_creators).collect();
+        lost_creators.sort_by_cached_key(Json::to_string);
         Report {
+            lost_creators,
             losses: sorted_losses(&conversion.losses),
             synthesized: sorted_synthesized(&conversion.synthesized),
         }
+    }
+
+    pub fn loss_count(&self) -> usize {
+        self.losses.len() + self.lost_creators.len()
     }
 
     pub fn lists(&self) -> Vec<List<'_>> {
         vec![
             (
                 "losses",
-                Box::new(self.losses.iter().map(|item| loss(item))),
+                Box::new(
+                    (self.losses.iter().map(|item| loss(item)))
+                        .chain(self.lost_creators.iter().cloned()),
+                ),
             ),
             (
                 "synthesized",
@@ -90,7 +120,6 @@ impl<'a> Report<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::loss_kind::LossKind;
     use super::*;
 
     #[test]
@@ -110,6 +139,7 @@ mod tests {
                     detail: detail.to_owned(),
                     property: None,
                     unplaced: None,
+                    is_reported_with_creation_info: false,
                 })
             })
             .collect();

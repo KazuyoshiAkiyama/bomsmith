@@ -73,11 +73,18 @@ def load_lines(path):
         return [line.rstrip("\n") for line in f if line.strip()]
 
 
-def loss_rows(report):
-    rows = set()
+def single_losses(report):
     for loss in report["losses"]:
-        rows.add((loss["pattern"], loss["location"]["id"], loss["detail"]))
-    return rows
+        if loss["location"]["kind"] != "nodes":
+            yield loss
+            continue
+        for node in loss["location"]["ids"]:
+            for detail in loss["details"]:
+                yield {"pattern": loss["pattern"], "location": {"kind": "node", "id": node}, "detail": detail}
+
+
+def loss_rows(report):
+    return {(loss["pattern"], loss["location"]["id"], loss["detail"]) for loss in single_losses(report)}
 
 
 def expected_loss_rows(lines):
@@ -263,7 +270,7 @@ def check_markers(input_path, output_path, report_path):
     graph = load_json(input_path)["@graph"]
     with open(output_path, encoding="utf-8") as f:
         output_text = f.read()
-    losses = [loss for loss in load_json(report_path)["losses"] if "id" in loss["location"]]
+    losses = list(single_losses(load_json(report_path)))
     literals, parents, iri_of = collect_literals(graph, context)
     counts = {}
     for lit in literals:

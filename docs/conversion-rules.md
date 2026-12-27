@@ -1256,7 +1256,7 @@ An `Annotation` whose `subject` is the document node, its root Sbom, or a writte
 - `annotationType` is `REVIEW` for `review` and `OTHER` for `other`.
 - `comment` is the `statement`.
 - `annotationDate` is the `created` of the `CreationInfo` of the annotation. Of two `CreationInfo` nodes, the annotation reads the first in code point order, as the document does.
-- `annotator` is the first string in code point order among the actors in `createdBy` and `createdUsing` of that `CreationInfo`. Each other actor is `unsupported-property` at the annotation, with the detail `createdBy <IRI>` or `createdUsing <IRI>`.
+- `annotator` is the first string in code point order among the actors in `createdBy` and `createdUsing` of that `CreationInfo`. Each other actor is `unsupported-property`, with the detail `createdBy <IRI>` or `createdUsing <IRI>`. The report gives these actors in one entry for each `CreationInfo` (B49 of `docs/open-questions.md`).
 
 An annotation that SPDX 2.3 cannot hold is not written. The loss is `unsupported-element` at the annotation, once for each missing part, and the annotation declares no other loss. Each detail names a missing part.
 
@@ -1347,6 +1347,21 @@ The report is a JSON object with two lists. This example comes from the conversi
 ```
 
 A loss is located at a node of the input, by its IRI. A loss about a value of a blank node is located at the nearest node with an IRI that reaches the blank node through blank nodes. Of two such nodes at the same distance, the loss is at the one with the smaller IRI (row G38 of `docs/ambiguities.md`). Its detail starts with the properties that lead to the blank node, each followed by `/`, as in `import/locationHint`. A loss about a blank node that no node with an IRI reaches is located at the document node.
+
+Annotations can share one `CreationInfo`, and then they lose the same creators. The report has one entry for the `CreationInfo`, in place of one for each annotation and creator.
+
+```json
+{
+	"pattern": "spdx3-to-spdx2/unsupported-property",
+	"location": {"kind": "nodes", "ids": ["https://example.org/a#note1", "https://example.org/a#note2"]},
+	"details": ["createdBy https://example.org/a#bob", "createdUsing https://example.org/a#scanner"]
+}
+```
+
+Each node of `ids` loses each value of `details`. Both arrays are in code point order. `ids` holds the annotations that use the `CreationInfo` and are written. An annotation with no lost creator has no such entry. An entry has this form also for one annotation or one creator. Two kinds of loss keep the form of a single node:
+
+- The annotation is a blank node.
+- The `CreationInfo` has an IRI, and SPDX 2.3 cannot write the actor. The loss is at the `CreationInfo`.
 
 The report names each loss and its place, and the detail need not hold the whole value. The loss list file holds the lost value in `original` (B36 of `docs/open-questions.md`).
 

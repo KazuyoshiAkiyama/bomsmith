@@ -24,7 +24,7 @@ use elements::Around;
 use identifiers::{DOCUMENT_ID, DOCUMENT_REF, Written, checksum_of, is_document, namespace_of_map};
 use loss_kind::LossKind;
 use nodes::{Node, by_key, is_blank, key, literal, sorted};
-use read::{Converter, Loss, Reading, Site, State, Synthesized, reach_parts};
+use read::{Converter, Loss, LostCreators, Reading, Site, State, Synthesized, reach_parts};
 use relationships::{Creation, Relationships};
 
 const NO_ASSERTION: &str = "NOASSERTION";
@@ -32,6 +32,7 @@ const NO_ASSERTION: &str = "NOASSERTION";
 pub struct Conversion {
     pub document: Document,
     pub losses: Vec<Loss>,
+    pub(crate) lost_creators: Vec<LostCreators>,
     pub(crate) synthesized: Vec<Synthesized>,
     pub(crate) document_node: Term,
     pub(crate) ids: HashMap<Term, String>,
@@ -74,6 +75,7 @@ pub fn convert(graph: &Graph, classes: &HashSet<Iri>) -> Conversion {
     converter.lose_iris(&output);
     let State {
         losses,
+        lost_by_creation_info,
         synthesized,
         ..
     } = converter.state;
@@ -81,6 +83,7 @@ pub fn convert(graph: &Graph, classes: &HashSet<Iri>) -> Conversion {
     Conversion {
         document,
         losses,
+        lost_creators: lost_by_creation_info.into_values().collect(),
         synthesized,
         document_node,
         ids: ids

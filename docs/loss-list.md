@@ -211,7 +211,7 @@ An entry is one difference between the two sets of facts.
 | `location` | `element` is the identifier of the element, or empty for the document. `field` is a JSON Pointer from the element. |
 | `original`, `converted` | The value of the input and of the reconverted document. |
 | `originalElement`, `convertedElement` | In place of `original` or `converted`, the identifier of the element that the document has there. |
-| `detail` | The meaning of the kind, for a person. For a loss to SPDX 2.3, the text after `Detail:` is the detail of the report. |
+| `detail` | The meaning of the kind, for a person. For a loss to SPDX 2.3, the text after `Detail:` is the detail of the report. For creators that an annotation loses, it is the first one. |
 
 The `field` ends with `/-` for a member of an array. RFC 6901 uses `-` for the member after the last one, and RFC 6902 adds a member there. A key with the name `-` at the end of a path is written `~2`, which RFC 6901 does not use.
 
