@@ -4,11 +4,17 @@
   {
    "direction": "spdx3",
    "from": "input.spdx3.json",
-   "output": null,
-   "losses": null,
-   "report": null,
-   "exit": 2,
-   "message": "input.spdx3.json: the written document has more than 64 levels"
+   "output": "output.spdx.json",
+   "losses": "losses.json",
+   "report": "report.json",
+   "exit": 0,
+   "message": "valid2=true\ttvOk=true\tlosses=75\tsynthesized=5",
+   "restore": {
+    "exit": 0,
+    "message": "givesInputBack=true\tapplied=35\tnotApplied=0"
+   },
+   "restored": "restored.spdx3.json",
+   "restoreReport": "restore-report.json"
   }
  ]
 }

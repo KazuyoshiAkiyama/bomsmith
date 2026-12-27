@@ -122,13 +122,13 @@ def labels(triples):
             value = {"iri": o.text} if o.kind == "iri" else {"label": known[o].text} if o.kind == "blank" else {"text": o.text, "datatype": o.datatype}
             rows.append({"property": p, **value})
         return Term("blank", "b" + digest(rows)[:32])
-    inner = {b for b in blanks if any(o.kind == "blank" for _, o in nodes.get(b, ()))}
-    known = {b: Term("blank", "b") if b in inner else label(b, {}) for b in blanks}
+    known, waiting = {}, blanks
+    while ready := {b for b in waiting if all(o in known for _, o in nodes.get(b, ()) if o.kind == "blank")}:
+        known.update({b: label(b, known) for b in ready})
+        waiting = waiting - ready
+    known.update({b: Term("blank", "b") for b in waiting})
     for _ in range(65):
-        following = {b: label(b, known) for b in inner}
-        if all(known[b] == following[b] for b in inner):
-            break
-        known.update(following)
+        known.update({b: label(b, known) for b in waiting})
     return known
 
 
@@ -176,7 +176,19 @@ def written_form(triples):
     nodes = by_subject(triples)
     holders = Counter(o for _, _, o in triples if o.kind == "blank")
     types = {o for _, p, o in triples if p == RDF_TYPE}
-    held = lambda o: holders[o] == 1 and o not in types
+    is_held_once = lambda o: holders[o] == 1 and o not in types
+    from_graph = [n for n in nodes if n.kind == "iri" or not (n in holders and is_held_once(n))]
+    inside = []
+    for n in from_graph:
+        for _, o in nodes.get(n, ()):
+            if o.kind == "blank" and is_held_once(o):
+                inside.append(o)
+                from_graph.append(o)
+    levels = {}
+    for n in reversed(inside):
+        level = 1 + max((levels.get(o, 0) for _, o in nodes.get(n, ())), default=0)
+        levels[n] = level if level < 30 else 0
+    held = lambda o: is_held_once(o) and levels.get(o) != 0
 
     def value(name, o, is_nested):
         term = TERMS.get(name)
@@ -406,7 +418,7 @@ def limits_document():
     def chain(name, length, **last):
         link = lambda i: {"x": {"@id": f"_:{name}{i + 1}"}} if i < length else {"name": name, **last}
         return [{"@id": f"_:{name}{i}", "type": "Foo", **link(i)} for i in range(1, length + 1)]
-    chains = {"n16": chain("n16", 16), "n17": chain("n17", 17), "n40": chain("n40", 40),
+    chains = {"n16": chain("n16", 16), "n17": chain("n17", 17), "n40": chain("n40", 40), "n70": chain("n70", 70),
               "b15": chain("b15", 1, text="x" * 15000), "b16": chain("b16", 1, text="x" * 16000), "b17": chain("b17", 1, text="x" * 17000),
               "utf8": chain("utf8", 1, text="\u3042" * 5400)}
     shared = [{"type": "Foo", "spdxId": f"{NS}#{i}", **{k: {"@id": f"_:{k}1"} for k in chains}, "nothing": {"@id": "_:nothing"}} for i in "ab"]

@@ -20,7 +20,7 @@ bomsmith restore CONTEXT OUTPUT LOSSES.json RESTORED.json REPORT.json
 - With `--fail-on-loss`, `bomsmith convert` exits with 3 when `summary.total` is not 0 and no other condition of a non-zero exit code holds. Without it, a loss does not change the exit code.
 - `bomsmith restore` finds the direction in the loss list.
 - `bomsmith restore` exits with 2 and writes nothing when a file does not read, when a file is over a limit, or when the version of the loss list is not 5. Otherwise it exits with 0.
-- `bomsmith convert` makes the loss list before it writes the first file. When it cannot make the list, it exits with 2 and writes nothing (J63).
+- `bomsmith convert` makes the loss list before it writes the first file. When it cannot make the list, it exits with 2 and writes nothing.
 - Both commands exit with 2 when they cannot write a file. Files that they wrote before stay.
 
 ## The guarantee
@@ -46,7 +46,7 @@ A comparison in each conversion covers the rest. The proof does not cover the st
 `givesInputBack` is `false` in these cases:
 
 - `unread` has an entry, because the conversion did not read that part of the input.
-- An SPDX 3 input has a ring of blank nodes, or a chain of more than 64 of them. The labels of the section SPDX 3 documents do not tell such nodes apart. No SBOM needs them. The Rust program refuses the input when the written form has more than 64 levels (J63).
+- An SPDX 3 input has a ring of blank nodes. The labels of the section SPDX 3 documents do not always tell such nodes apart. No SBOM needs them.
 - The reader refuses the written form of an SPDX 3 input. An example is an element whose properties are over a limit when one object holds all of them (J67).
 - An SPDX 3 input has a text at a place where the written form has a link. An example is a text under the full IRI of `suppliedBy` (J67).
 
@@ -247,7 +247,7 @@ A label is `b` and the first 32 hexadecimal digits of a digest. The digest is ov
 | literal | `text`, and `datatype` with its IRI |
 | blank node | `label` with the label of that node |
 
-A node with no blank node among its values gets its label first. A blank node with no triple of its own has an empty array. Every other blank node starts with the label `b`. The labels of these nodes are then computed again, each time from the labels of the time before, until no label changes, and at most 65 times.
+A node gets its label when each blank node among its values has one. A blank node with no triple of its own has an empty array. This order gives no label to a node of a ring, and none to a node from which a path leads to a ring. These nodes start with the label `b`. Their labels are then computed 65 times, each time from the labels of the time before.
 
 ### A copied blank node
 
@@ -262,6 +262,8 @@ A node with a size of at most 16 is copied to each place that holds it. A node h
 `@context` is `https://spdx.org/rdf/3.0.1/spdx-context.jsonld`. `@graph` has one object for each node with an IRI that has a triple, and for each blank node that no other object holds.
 
 A node with an IRI has it in `spdxId`. A blank node in `@graph` has `_:` and its label in `@id`. A blank node that is the value of exactly one triple is an object at that place, with no `@id`. The triples are counted after the copies of the section before. However, a node that is the type of a node stays in `@graph`, and so does each node that no path from a node in `@graph` reaches. The members of a ring that nothing outside holds are an example.
+
+A deep blank node also stays in `@graph`, because `bomsmith` reads at most 64 levels of objects and arrays. The levels of a blank node are 1 more than the most levels of a blank node that is an object inside it, or 1 when it has no such object. A blank node with 30 levels stays in `@graph`, and it does not count for the node that holds it. A chain of any length is therefore written in pieces of 30 nodes.
 
 `type` holds the class. A class or a property has its name in the SPDX 3.0.1 context file, and its IRI when the file has no name for it. When the file has several names, the first in the order of code points counts.
 
@@ -375,6 +377,8 @@ Version 5 replaces version 4, and `bomsmith restore` reads version 5 only. The c
 
 - The label of a blank node is a part of a SHA-256 digest, and the type of a value counts. In version 4, two blank nodes that differed only in `"1"` and `1` became one node.
 - `input.contentSha256` is over the canonical text of this document. Version 4 did not define the text.
+
+On 2026-12-28, version 5 got new rules for a ring of blank nodes, for a chain of more than 64 of them, and for a blank node with 30 levels (B50 of `docs/open-questions.md`). No crate of bomsmith was published before, so the version stays 5. For an older file about such an input, `bomsmith restore` can leave entries out, and its report then says so.
 
 Version 4 replaced version 3 with these changes:
 

@@ -9,8 +9,10 @@ use bomsmith_model::json::{self, Json, Number, Object};
 
 pub const CONTEXT_URL: &str = "https://spdx.org/rdf/3.0.1/spdx-context.jsonld";
 pub const KEY_ORDER: [&str; 4] = ["@context", "type", "spdxId", "@id"];
-/// The document and `@graph` are the levels above a node.
-const LEVEL_OF_A_NODE: usize = 3;
+const LEVELS_AROUND_BLANK_NODES: usize = 3;
+const LEVELS_OF_A_NODE_IN_AN_ARRAY: usize = 2;
+const LEVEL_THAT_STAYS_IN_GRAPH: usize =
+    (json::DEPTH - LEVELS_AROUND_BLANK_NODES) / LEVELS_OF_A_NODE_IN_AN_ARRAY;
 const SEE_ALSO: &str = "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/seeAlso";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -296,13 +298,12 @@ impl Model {
         })
     }
 
-    /// Fails when the document has more levels than [`json::parse_sbom`] reads.
-    pub fn write(&self, graph: &Graph) -> Result<Json, String> {
+    pub fn write(&self, graph: &Graph) -> Json {
         write(&self.context, &self.lists, graph)
     }
 
     /// The text that `pretty` gives for the result of `write`. It holds the JSON of one node at a time.
-    pub fn write_text(&self, graph: &Graph) -> Result<String, String> {
+    pub fn write_text(&self, graph: &Graph) -> String {
         let mut text = format!("{{\n  \"@context\": \"{CONTEXT_URL}\",\n  \"@graph\": [");
         let mut end = "]\n}\n";
         for (i, node) in Writer::new(&self.context, &self.lists, graph)
@@ -310,23 +311,21 @@ impl Model {
             .enumerate()
         {
             text.push_str(if i == 0 { "\n    " } else { ",\n    " });
-            node?.write_pretty(&KEY_ORDER, 2, &mut text);
+            node.write_pretty(&KEY_ORDER, 2, &mut text);
             end = "\n  ]\n}\n";
         }
         text.push_str(end);
-        Ok(text)
+        text
     }
 }
 
 /// The written form of `docs/loss-list.md`, section "The JSON form".
-fn write(context: &Context, lists: &Lists, graph: &Graph) -> Result<Json, String> {
-    let nodes = Writer::new(context, lists, graph)
-        .nodes()
-        .collect::<Result<_, _>>()?;
-    Ok(Json::Object(Object::from([
+fn write(context: &Context, lists: &Lists, graph: &Graph) -> Json {
+    let nodes = Writer::new(context, lists, graph).nodes().collect();
+    Json::Object(Object::from([
         ("@context".to_owned(), Json::Text(CONTEXT_URL.to_owned())),
         ("@graph".to_owned(), Json::Array(nodes)),
-    ])))
+    ]))
 }
 
 fn nested_nodes(graph: &Graph) -> HashSet<&Term> {
@@ -343,6 +342,7 @@ fn nested_nodes(graph: &Graph) -> HashSet<&Term> {
     }
     let is_held_once = |node: &Term| holders.get(node) == Some(&1) && !types.contains(node);
     let mut nested = HashSet::new();
+    let mut holders_first = Vec::new();
     let mut open: Vec<&Term> = graph
         .nodes
         .keys()
@@ -356,8 +356,21 @@ fn nested_nodes(graph: &Graph) -> HashSet<&Term> {
             .flat_map(|properties| properties.values().flat_map(Objects::iter))
         {
             if is_held_once(object) && nested.insert(object) {
+                holders_first.push(object);
                 open.push(object);
             }
+        }
+    }
+    let mut levels: HashMap<&Term, usize> = HashMap::new();
+    for node in holders_first.into_iter().rev() {
+        let properties = graph.nodes.get(node).into_iter();
+        let objects = properties.flat_map(|properties| properties.values().flat_map(Objects::iter));
+        let inner = objects.filter_map(|object| levels.get(object));
+        let level = 1 + inner.max().copied().unwrap_or_default();
+        if level < LEVEL_THAT_STAYS_IN_GRAPH {
+            levels.insert(node, level);
+        } else {
+            nested.remove(node);
         }
     }
     nested
@@ -380,21 +393,20 @@ impl<'a> Writer<'a> {
         }
     }
 
-    fn nodes(&self) -> impl Iterator<Item = Result<Json, String>> {
+    fn nodes(&self) -> impl Iterator<Item = Json> {
         self.graph.nodes.iter().filter_map(|(node, properties)| {
             let (key, id) = match node {
                 Term::Iri(iri) => ("spdxId", iri.to_string()),
                 Term::Blank(label) if !self.nested.contains(node) => ("@id", format!("_:{label}")),
                 _ => return None,
             };
-            Some(self.fields(properties, LEVEL_OF_A_NODE).map(|mut object| {
-                object.insert(key.to_owned(), Json::Text(id));
-                Json::Object(object)
-            }))
+            let mut object = self.fields(properties);
+            object.insert(key.to_owned(), Json::Text(id));
+            Some(Json::Object(object))
         })
     }
 
-    fn fields(&self, properties: &Properties, object_level: usize) -> Result<Object, String> {
+    fn fields(&self, properties: &Properties) -> Object {
         let mut fields = Object::new();
         for (predicate, objects) in properties {
             if &**predicate == RDF_TYPE {
@@ -411,44 +423,25 @@ impl<'a> Writer<'a> {
             let name = self.context.name_of(predicate);
             let coercion = self.context.property(name).coercion;
             let is_list = self.lists.0.contains(&**predicate) || !objects.is_one();
-            let level = if is_list {
-                within_depth(object_level + 1)?
-            } else {
-                object_level
-            } + 1;
-            let values: Result<_, String> = objects
-                .iter()
-                .map(|object| self.value(&coercion, object, level))
-                .collect();
-            fields.insert(name.to_owned(), packed(is_list, values?));
+            let values = objects.iter().map(|object| self.value(&coercion, object));
+            fields.insert(name.to_owned(), packed(is_list, values.collect()));
         }
-        Ok(fields)
+        fields
     }
 
-    fn value(&self, coercion: &Coercion, object: &Term, level: usize) -> Result<Json, String> {
+    fn value(&self, coercion: &Coercion, object: &Term) -> Json {
         let is_reference = matches!(coercion, Coercion::Vocabulary(_) | Coercion::Id);
-        let holding = |key: &str, id: String| {
-            within_depth(level)?;
-            Ok(Json::Object(Object::from([(
-                key.to_owned(),
-                Json::Text(id),
-            )])))
-        };
+        let holding =
+            |key: &str, id: String| Json::Object(Object::from([(key.to_owned(), Json::Text(id))]));
         match object {
-            Term::Literal { text, datatype } => Ok(literal(coercion, text, datatype)),
-            Term::Iri(iri) if is_reference => {
-                Ok(Json::Text(self.reference(coercion, iri).to_owned()))
-            }
+            Term::Literal { text, datatype } => literal(coercion, text, datatype),
+            Term::Iri(iri) if is_reference => Json::Text(self.reference(coercion, iri).to_owned()),
             Term::Iri(iri) => holding("spdxId", iri.to_string()),
             Term::Blank(_) if self.nested.contains(object) => {
                 let none = Properties::new();
-                self.fields(
-                    self.graph.nodes.get(object).unwrap_or(&none),
-                    within_depth(level)?,
-                )
-                .map(Json::Object)
+                Json::Object(self.fields(self.graph.nodes.get(object).unwrap_or(&none)))
             }
-            Term::Blank(label) if is_reference => Ok(Json::Text(format!("_:{label}"))),
+            Term::Blank(label) if is_reference => Json::Text(format!("_:{label}")),
             Term::Blank(label) => holding("@id", format!("_:{label}")),
         }
     }
@@ -463,17 +456,6 @@ impl<'a> Writer<'a> {
             return rest;
         }
         self.context.name_of(iri)
-    }
-}
-
-fn within_depth(level: usize) -> Result<usize, String> {
-    if level > json::DEPTH {
-        Err(format!(
-            "the written document has more than {} levels",
-            json::DEPTH
-        ))
-    } else {
-        Ok(level)
     }
 }
 
@@ -524,10 +506,10 @@ mod tests {
             lists: Lists::from_model(&Json::Null),
         };
         let graph = read_text(text)?;
-        let whole = model.write(&graph).map(|json| json.pretty(&KEY_ORDER));
+        let whole = model.write(&graph).pretty(&KEY_ORDER);
         let by_node = model.write_text(&graph);
         assert_eq!(by_node, whole);
-        by_node
+        Ok(by_node)
     }
 
     #[test]
@@ -558,20 +540,12 @@ mod tests {
                 .collect();
             format!(r#"{{"@graph":[{}]}}"#, nodes.join(","))
         };
-        let longest = written(&chain(61))?;
-        assert_eq!(read_text(&longest)?.nodes.len(), 61);
-        assert!(written(&chain(62)).is_err());
-        let ended_by = |last: &str| {
-            format!(
-                "{},{{\"@id\":\"_:b60\",\"y\":{last}}}]}}",
-                chain(61).trim_end_matches("]}")
-            )
-        };
-        assert!(written(&ended_by(r#"{"spdxId":"urn:a"}"#)).is_ok());
-        assert!(written(&ended_by(r#"["a","b"]"#)).is_ok());
-        assert!(written(&ended_by(r#"[{"spdxId":"urn:a"},{"spdxId":"urn:b"}]"#)).is_err());
-        assert!(written(&ended_by(r#"{"y":["a","b"]}"#)).is_err());
-        assert!(written(&chain(100_000)).is_err());
+        for length in [28, 29, 30, 31, 59, 60, 61, 62, 100_000] {
+            let text = written(&chain(length))?;
+            assert_eq!(read_text(&text)?.nodes.len(), length);
+            let labels = text.matches("\"@id\": \"_:").count();
+            assert_eq!(labels, 1 + 2 * (length / 30), "{length}");
+        }
         Ok(())
     }
 

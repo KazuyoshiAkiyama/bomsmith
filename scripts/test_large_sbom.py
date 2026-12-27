@@ -182,7 +182,8 @@ class LargeSbom(unittest.TestCase):
         names = [{"@id": f"_:n{i}"} for i in range(20_000)]
         whole["@graph"] += [{"@id": f"_:t{i}", "type": "Hash", "https://e.org/all": names} for i in range(2)]
         source.write_text(json.dumps(whole))
-        self.bomsmith("convert", "spdx3", CONTEXT, source, WORK / "chain.2.json", WORK / "chain.report")
+        self.bomsmith("convert", "spdx3", CONTEXT, source, WORK / "chain.2.json", WORK / "chain.report", "--loss-list", WORK / "chain.losses")
+        self.assertTrue(json.loads((WORK / "chain.losses").read_text())["givesInputBack"])
 
     def test_packages_with_no_file(self):
         WORK.mkdir(parents=True, exist_ok=True)

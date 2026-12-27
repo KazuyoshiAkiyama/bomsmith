@@ -84,7 +84,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
         ["jsonld-roundtrip", context, file, "--write"] => {
             let model = read_model(context)?;
             let graph = read_graph(&model, file)?;
-            print(&model.write_text(&graph)?)
+            print(&model.write_text(&graph))
         }
         [
             "convert",
@@ -192,7 +192,7 @@ impl Convert<'_> {
             unread::read_json(bytes)
         })?;
         let conversion = spdx2_to_spdx3::convert(&input.document);
-        let output = self.model.write_text(&conversion.graph)?;
+        let output = self.model.write_text(&conversion.graph);
         let losses = self.loss_list(|| {
             loss_list::from_spdx2(&input, is_tag_value, bytes, &conversion, &output)
         })?;
@@ -219,7 +219,7 @@ impl Convert<'_> {
             .and_then(OsStr::to_str)
             .unwrap_or(self.input);
         let graph = cdx_to_spdx3::convert(&input.fields, name);
-        let output = self.model.write_text(&graph)?;
+        let output = self.model.write_text(&graph);
         let loss = |(path, value): &(String, Json)| {
             Json::object([
                 ("pattern", "cdx-to-spdx3/lone-surrogate".into()),

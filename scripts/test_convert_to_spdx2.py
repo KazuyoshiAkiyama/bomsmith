@@ -634,8 +634,13 @@ class LostParts(Case):
             subprocess.run([str(BOMSMITH), "convert", "spdx3", str(CONTEXT), *map(str, paths[:3]), "--loss-list", str(paths[3])],
                            capture_output=True, check=True, timeout=20)
             return paths[3].read_text()
-        lost = [e for e in json.loads(loss_list_text(61))["losses"] if e["location"]["field"].startswith("/zz")]
-        self.assertEqual([(e["location"]["field"], e["original"]) for e in lost], [("/zz" + "/a" * 61, nested(0))])
+        lost = [e for e in json.loads(loss_list_text(29))["losses"] if e["location"]["field"].startswith("/zz")]
+        self.assertEqual([(e["location"]["field"], e["original"]) for e in lost], [("/zz" + "/a" * 29, nested(0))])
+        losses = json.loads(loss_list_text(61))
+        nodes = [e["original"] for e in losses["losses"] if e["location"]["field"] == "/@graph/-" and "original" in e]
+        without_label = [{k: v for k, v in node.items() if k != "@id"} for node in nodes]
+        self.assertTrue(losses["givesInputBack"])
+        self.assertIn(nested(30), without_label)
 
     def test_a_node_that_has_only_an_identifier(self):
         for name, iri, comment, lost in (("known", NS + "SPDXRef-p", "x", 0), ("unknown", "urn:zz", "x", 1),

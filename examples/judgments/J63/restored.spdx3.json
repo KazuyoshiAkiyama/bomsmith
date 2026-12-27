@@ -1,0 +1,340 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/judgment#SPDXRef-DOCUMENT",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
+      "name": "judgment",
+      "profileConformance": [
+        "core",
+        "software"
+      ],
+      "rootElement": [
+        "https://example.org/judgment#sbom"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/judgment#SPDXRef-app",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
+      "example_next": {
+        "type": "Hash",
+        "comment": "0",
+        "example_next": {
+          "type": "Hash",
+          "comment": "1",
+          "example_next": {
+            "type": "Hash",
+            "comment": "2",
+            "example_next": {
+              "type": "Hash",
+              "comment": "3",
+              "example_next": {
+                "type": "Hash",
+                "comment": "4",
+                "example_next": {
+                  "type": "Hash",
+                  "comment": "5",
+                  "example_next": {
+                    "type": "Hash",
+                    "comment": "6",
+                    "example_next": {
+                      "type": "Hash",
+                      "comment": "7",
+                      "example_next": {
+                        "type": "Hash",
+                        "comment": "8",
+                        "example_next": {
+                          "type": "Hash",
+                          "comment": "9",
+                          "example_next": {
+                            "type": "Hash",
+                            "comment": "10",
+                            "example_next": {
+                              "@id": "_:ba416b44ce435306fa2a92045b189befb"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "name": "app",
+      "software_primaryPurpose": "application"
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/judgment#SPDXRef-author",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
+      "name": "Example"
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/judgment#sbom",
+      "creationInfo": "_:bfbda5ccd047a9360246e8c0b45a9f510",
+      "rootElement": [
+        "https://example.org/judgment#SPDXRef-app"
+      ]
+    },
+    {
+      "type": "Hash",
+      "@id": "_:b99d16218f7ae231ed98069c1be6cc6ba",
+      "comment": "41",
+      "example_next": {
+        "type": "Hash",
+        "comment": "42",
+        "example_next": {
+          "type": "Hash",
+          "comment": "43",
+          "example_next": {
+            "type": "Hash",
+            "comment": "44",
+            "example_next": {
+              "type": "Hash",
+              "comment": "45",
+              "example_next": {
+                "type": "Hash",
+                "comment": "46",
+                "example_next": {
+                  "type": "Hash",
+                  "comment": "47",
+                  "example_next": {
+                    "type": "Hash",
+                    "comment": "48",
+                    "example_next": {
+                      "type": "Hash",
+                      "comment": "49",
+                      "example_next": {
+                        "type": "Hash",
+                        "comment": "50",
+                        "example_next": {
+                          "type": "Hash",
+                          "comment": "51",
+                          "example_next": {
+                            "type": "Hash",
+                            "comment": "52",
+                            "example_next": {
+                              "type": "Hash",
+                              "comment": "53",
+                              "example_next": {
+                                "type": "Hash",
+                                "comment": "54",
+                                "example_next": {
+                                  "type": "Hash",
+                                  "comment": "55",
+                                  "example_next": {
+                                    "type": "Hash",
+                                    "comment": "56",
+                                    "example_next": {
+                                      "type": "Hash",
+                                      "comment": "57",
+                                      "example_next": {
+                                        "type": "Hash",
+                                        "comment": "58",
+                                        "example_next": {
+                                          "type": "Hash",
+                                          "comment": "59",
+                                          "example_next": {
+                                            "type": "Hash",
+                                            "comment": "60",
+                                            "example_next": {
+                                              "type": "Hash",
+                                              "comment": "61",
+                                              "example_next": {
+                                                "type": "Hash",
+                                                "comment": "62",
+                                                "example_next": {
+                                                  "type": "Hash",
+                                                  "comment": "63",
+                                                  "example_next": {
+                                                    "type": "Hash",
+                                                    "comment": "64",
+                                                    "example_next": {
+                                                      "type": "Hash",
+                                                      "comment": "65",
+                                                      "example_next": {
+                                                        "type": "Hash",
+                                                        "comment": "66",
+                                                        "example_next": {
+                                                          "type": "Hash",
+                                                          "comment": "67",
+                                                          "example_next": {
+                                                            "type": "Hash",
+                                                            "comment": "68",
+                                                            "example_next": {
+                                                              "type": "Hash",
+                                                              "comment": "69",
+                                                              "example_next": {
+                                                                "type": "Hash",
+                                                                "comment": "70"
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Hash",
+      "@id": "_:ba416b44ce435306fa2a92045b189befb",
+      "comment": "11",
+      "example_next": {
+        "type": "Hash",
+        "comment": "12",
+        "example_next": {
+          "type": "Hash",
+          "comment": "13",
+          "example_next": {
+            "type": "Hash",
+            "comment": "14",
+            "example_next": {
+              "type": "Hash",
+              "comment": "15",
+              "example_next": {
+                "type": "Hash",
+                "comment": "16",
+                "example_next": {
+                  "type": "Hash",
+                  "comment": "17",
+                  "example_next": {
+                    "type": "Hash",
+                    "comment": "18",
+                    "example_next": {
+                      "type": "Hash",
+                      "comment": "19",
+                      "example_next": {
+                        "type": "Hash",
+                        "comment": "20",
+                        "example_next": {
+                          "type": "Hash",
+                          "comment": "21",
+                          "example_next": {
+                            "type": "Hash",
+                            "comment": "22",
+                            "example_next": {
+                              "type": "Hash",
+                              "comment": "23",
+                              "example_next": {
+                                "type": "Hash",
+                                "comment": "24",
+                                "example_next": {
+                                  "type": "Hash",
+                                  "comment": "25",
+                                  "example_next": {
+                                    "type": "Hash",
+                                    "comment": "26",
+                                    "example_next": {
+                                      "type": "Hash",
+                                      "comment": "27",
+                                      "example_next": {
+                                        "type": "Hash",
+                                        "comment": "28",
+                                        "example_next": {
+                                          "type": "Hash",
+                                          "comment": "29",
+                                          "example_next": {
+                                            "type": "Hash",
+                                            "comment": "30",
+                                            "example_next": {
+                                              "type": "Hash",
+                                              "comment": "31",
+                                              "example_next": {
+                                                "type": "Hash",
+                                                "comment": "32",
+                                                "example_next": {
+                                                  "type": "Hash",
+                                                  "comment": "33",
+                                                  "example_next": {
+                                                    "type": "Hash",
+                                                    "comment": "34",
+                                                    "example_next": {
+                                                      "type": "Hash",
+                                                      "comment": "35",
+                                                      "example_next": {
+                                                        "type": "Hash",
+                                                        "comment": "36",
+                                                        "example_next": {
+                                                          "type": "Hash",
+                                                          "comment": "37",
+                                                          "example_next": {
+                                                            "type": "Hash",
+                                                            "comment": "38",
+                                                            "example_next": {
+                                                              "type": "Hash",
+                                                              "comment": "39",
+                                                              "example_next": {
+                                                                "type": "Hash",
+                                                                "comment": "40",
+                                                                "example_next": {
+                                                                  "@id": "_:b99d16218f7ae231ed98069c1be6cc6ba"
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:bfbda5ccd047a9360246e8c0b45a9f510",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/judgment#SPDXRef-author"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

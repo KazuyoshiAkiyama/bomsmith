@@ -832,7 +832,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J34. Rings and long chains of blank nodes
 
 - Problem. The labels of blank nodes come from their content, up to 64 levels. Two different rings, or two chains that differ only after 64 levels, get one label and become one node.
-- Adopted. The conversion works, and `givesInputBack` is `false`.
+- Adopted. The conversion works, and `givesInputBack` is `false` for a ring. Since B50, the labels tell the nodes of a chain of any length apart, and `givesInputBack` is `true` for a chain.
 - Reason. No SBOM has such nodes, and B39 spends no work on them. The answer is still honest.
 - Other options. A canonical labeling, as RDF Dataset Canonicalization defines it. The guarantee covers every graph. Refuse the input. The rule is the same as for the other limits.
 
@@ -1000,9 +1000,9 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J58. A document that would have more than 64 levels
 
 - Problem. The written form puts a blank node inside the one node that holds it. A long chain of blank nodes then gives a document that bomsmith does not read. When the Rust program wrote a chain of 100,000 nodes, it used up the memory of the computer.
-- Adopted. The Rust program refuses to write a document of more than 64 levels, with exit code 2. The model still writes it.
-- Reason. The limit for input is 64 levels, and no SBOM has such a chain.
-- Other options. Write the nodes side by side from some level on. Each chain can then be written. Follow the model. No difference to the model needs a record.
+- Adopted. The maintainer replaced the first decision with B50. The Rust program writes a blank node with 30 levels in `@graph`, so no document has more than 64 levels. The first decision was to refuse such a document, with exit code 2.
+- Reason. A graph has no levels, and each chain can be written.
+- Other options. Refuse the document. It needs no rule for deep nodes. Follow the model. No difference to the model needs a record.
 
 ### J59. An integer of more than 64 characters in SPDX 3
 
@@ -1035,9 +1035,9 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J63. The loss list of a document with more than 64 levels
 
 - Problem. The loss list holds the written form of an SPDX 3 input. A chain of blank nodes can stand side by side in the input and still give a written form of more than 64 levels. The model writes the loss list, and its restored document is one that bomsmith does not read.
-- Adopted. The Rust program refuses `--loss-list` and `--fail-on-loss` for such an input, with exit code 2 and no output. The conversion without them works.
-- Reason. It is the rule of J58. A loss list that promises a document nobody can read is of no use.
-- Other options. Write the restored document side by side from some level on. Each chain then comes back. Say `givesInputBack: false`. The list still names the losses.
+- Adopted. The maintainer replaced the first decision with B50. The written form has each blank node with 30 levels in `@graph`, and each chain comes back. The first decision was to refuse `--loss-list` and `--fail-on-loss` for such an input.
+- Reason. It is the rule of J58. The input is valid SPDX 3, and its loss list now gives it back.
+- Other options. Refuse the input. It needs no rule for deep nodes. Say `givesInputBack: false`. The list still names the losses.
 
 ### J64. Two nodes that become one node
 
@@ -1114,7 +1114,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Problem. License sets of SPDX 3 can share members, and SPDX 2.3 and CycloneDX state each member in full. The expression then doubles with each level of sets. At 18 levels it had 8.8 MB, and bomsmith did not read its own output, because a string of an input has at most 4 MiB. At 24 levels, the conversion needed more than 25 s.
 - Adopted. The conversions from SPDX 3 do not write an expression of more than 4,194,304 bytes. The report and the loss list name the lost licenses, and `bomsmith restore` gives them back. The conversions also remember each expression that they made, so they do not make it again for each set that holds it. 60 levels now need less than 0.1 s.
 - Reason. The conversions already do the same with license sets of more than 64 levels. The other parts of the SBOM are still converted.
-- Other options. Refuse the input, as J58 does for a document of more than 64 levels. The user sees at once that no SBOM should have such a license. Write each expression in full. The converted document names every license, but bomsmith does not read that document.
+- Other options. Refuse the input, as J58 first did for a document of more than 64 levels. The user sees at once that no SBOM should have such a license. Write each expression in full. The converted document names every license, but bomsmith does not read that document.
 
 ### J75. Long strings and identifiers in a loss list
 
@@ -1191,3 +1191,14 @@ This changes the format of the report. The entry has `location.ids` and `details
 
 - Other option. Change nothing. No known tool writes such an input, but the report would keep its size.
 - Other option. Limit the number of entries and sum up the rest. The report would then leave losses out.
+
+## B50. A long chain of blank nodes in the written form
+
+Decided on 2026-12-28. The maintainer decided that bomsmith writes a deep blank node in `@graph`, and not inside the node that holds it. A chain of blank nodes had more than 64 levels when each node stood inside the one before. bomsmith refused to write such a document (J58) and to make its loss list (J63), after up to 12 s for 8,000 nodes. SPDX 3 is a graph and has no such limit.
+
+- A blank node with 30 levels stays in `@graph`. A document then has at most 63 levels.
+- Each blank node gets its label once, after the blank nodes among its values. The rule before computed the labels at most 65 times, so it did not tell the nodes of a longer chain apart. `givesInputBack` was then `false`. Only a ring now needs the 65 times.
+- A document whose chains are shorter is written as before. `docs/loss-list.md` has the exact rules.
+
+- Other option. Refuse the input earlier. The written form stays the same, and only the wait goes away.
+- Other option. Change nothing. No known tool writes such a chain.

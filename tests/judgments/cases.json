@@ -1372,8 +1372,14 @@
    "steps": [
     "spdx3"
    ],
-   "look": "Each of 70 nodes names the next one. The nodes stand side by side in the input, and nested they would have more than 64 levels. The command refuses `--loss-list`.",
-   "checks": []
+   "look": "Each of 70 nodes names the next one. Nested, they would have more than 64 levels. The restored document has the nodes of the chain in pieces of at most 30, and `givesInputBack` is `true`.",
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"givesInputBack\":true"
+    ]
+   ]
   },
   {
    "id": "J64",
@@ -1561,7 +1567,7 @@
    "group": "Judgments with no effect on a conversion",
    "input": null,
    "steps": [],
-   "look": "No conversion to SPDX 3 makes such a chain from an input that bomsmith reads. J63 shows the same limit.",
+   "look": "No conversion to SPDX 3 makes such a chain from an input that bomsmith reads. J63 shows how the restored document writes one.",
    "checks": []
   },
   {

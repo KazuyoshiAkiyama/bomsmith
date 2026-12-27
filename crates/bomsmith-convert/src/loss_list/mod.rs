@@ -27,7 +27,7 @@ use file::{File, Origin, Unread};
 use kinds::{OTHER_FORM, Reason, Reasons};
 pub use written_form::with_content_labels;
 use written_form::{
-    Names, Renamed, align_nodes, are_labels_exact, originals, reads_back, with_names, written_form,
+    Names, Renamed, align_nodes, has_ring, originals, reads_back, with_names, written_form,
     written_form_of_labeled,
 };
 
@@ -121,9 +121,9 @@ enum Content {
 }
 
 impl Content {
-    fn json(self, model: &Model, renamed: &Renamed) -> Result<Json, String> {
+    fn json(self, model: &Model, renamed: &Renamed) -> Json {
         match self {
-            Content::Json(json) => Ok(json),
+            Content::Json(json) => json,
             Content::Graph(graph) => written_form(model, originals(renamed), &graph),
         }
     }
@@ -179,36 +179,29 @@ impl Conversion<'_> {
             },
             || self.direction.reconvert(model, self.output.as_bytes()),
         );
-        type Sides = (
-            Result<(Json, bool), String>,
-            Result<(Json, Renamed), String>,
-        );
-        let (input, back): Sides = match (self.content, labeled, back?) {
+        let ((input, is_written_exactly), (back, renamed)) = match (self.content, labeled, back?) {
             (Content::Graph(graph), Some(labeled), Content::Graph(back)) => {
                 let of_input = || {
-                    let input = written_form_of_labeled(model, &labeled)?;
-                    let is_exact = are_labels_exact(&graph) && reads_back(model, &input, &graph);
-                    Ok((format.normal(input), is_exact))
+                    let input = written_form_of_labeled(model, &labeled);
+                    let is_exact = !has_ring(&graph) && reads_back(model, &input, &graph);
+                    (format.normal(input), is_exact)
                 };
                 let of_back = || {
                     let (renamed, back) = align_nodes(&self.known_names, &graph, &labeled, back);
-                    let back = written_form_of_labeled(model, &back)?;
-                    Ok((format.normal(back), renamed))
+                    let back = written_form_of_labeled(model, &back);
+                    (format.normal(back), renamed)
                 };
                 both(of_input, of_back)
             }
             (input, _, back) => {
-                let of_content = |content: Content| -> Result<Json, String> {
-                    Ok(format.normal(content.json(model, &Renamed::new())?))
-                };
+                let of_content =
+                    |content: Content| format.normal(content.json(model, &Renamed::new()));
                 (
-                    of_content(input).map(|input| (input, true)),
-                    of_content(back).map(|back| (back, Renamed::new())),
+                    (of_content(input), true),
+                    (of_content(back), Renamed::new()),
                 )
             }
         };
-        let (input, is_written_exactly) = input?;
-        let (back, renamed) = back?;
         let is_exact = self.unread.is_empty() && is_written_exactly;
         let (content_sha256, losses) = both(
             || is_exact.then(|| canonical::digest(&input)),
@@ -288,8 +281,8 @@ pub fn restore(model: &Model, output: &[u8], loss_list: &[u8]) -> Result<Restora
     let file = File::from_json(&json).map_err(Failure::LossList)?;
     let format = file.direction.source();
     let back = file.direction.reconvert(model, output);
-    let back = back.and_then(|back| back.json(model, &file.renamed));
-    let back = format.normal(back.map_err(Failure::Output)?);
+    let back = back.map_err(Failure::Output)?.json(model, &file.renamed);
+    let back = format.normal(back);
     let is_output_unchanged = canonical::sha256(output) == file.output.sha256;
     let Restored {
         document,
@@ -311,8 +304,7 @@ pub fn restore(model: &Model, output: &[u8], loss_list: &[u8]) -> Result<Restora
             let document = with_graph_even_when_empty(document);
             let graph = spdx3::read(&model.context, document.to_string().as_bytes());
             let graph = graph.map_err(Failure::LossList)?;
-            let written = model.write(&with_content_labels(&graph));
-            written.map_err(Failure::LossList)?
+            model.write(&with_content_labels(&graph))
         }
         _ => document,
     };

@@ -420,21 +420,43 @@ class Entries(unittest.TestCase):
 
     def test_a_long_chain_of_blank_nodes(self):
         for direction in ("spdx3", "spdx3-to-cdx"):
-            for length, is_refused in ((61, False), (62, True)):
-                with self.subTest(direction=direction, length=length):
-                    chain = [{"@id": f"_:n{i}", "type": "F", "a": {"@id": f"_:n{i + 1}"} if i < length - 1 else 1} for i in range(length)]
-                    first = {"type": "security_Vulnerability", "spdxId": "urn:v", "creationInfo": "_:ci", "one": {"@id": "_:n0"}}
-                    r = Run("chain", direction, one_package_document(first, *chain))
-                    if is_refused:
-                        self.assertEqual(r.code, 2)
-                        self.assertIn("more than 64 levels", r.stderr)
-                        self.assertEqual([part for part in ("out", "report", "losses") if r.path(part).exists()], [])
-                        p = subprocess.run([str(BOMSMITH), "convert", direction, CONTEXT, str(r.source), str(r.path("out")), str(r.path("report")),
-                                            "--fail-on-loss"], capture_output=True, text=True, timeout=60)
-                        self.assertEqual((p.returncode, r.path("out").exists(), r.path("report").exists()), (2, False, False))
-                        continue
-                    r.restore()
-                    self.assertEqual((r.code, r.restore_code, r.list["givesInputBack"], r.report["givesInputBack"]), (0, 0, True, True))
+            for length in (28, 29, 30, 31, 61, 62, 65, 66, 67, 200, 3000):
+                for holders in (1, 2):
+                    with self.subTest(direction=direction, length=length, holders=holders):
+                        chain = [{"@id": f"_:n{i}", "type": "F", "a": [{"@id": f"_:n{i + 1}"}, {"spdxId": "urn:x"}] if i < length - 1 else 1} for i in range(length)]
+                        first = [{"type": "security_Vulnerability", "spdxId": f"urn:v{i}", "creationInfo": "_:ci", "one": {"@id": "_:n0"}} for i in range(holders)]
+                        r = Run("chain", direction, one_package_document(*first, *chain))
+                        r.restore()
+                        self.assertEqual((r.code, r.restore_code, r.list["givesInputBack"], r.report["givesInputBack"]), (0, 0, True, True), r.restore_stderr)
+                        count = lambda value: (value.get("type") == "F") + sum(map(count, value.values())) if isinstance(value, dict) else sum(map(count, value)) if isinstance(value, list) else 0
+                        self.assertEqual(count(r.restored), length if length > 16 else holders * length)
+
+    def test_a_written_document_has_at_most_64_levels(self):
+        levels = lambda value: 1 + max(map(levels, value.values() if isinstance(value, dict) else value), default=0) if isinstance(value, (dict, list)) else 0
+        nodes = lambda value: (value.get("type") == "F") + sum(map(nodes, value.values())) if isinstance(value, dict) else sum(map(nodes, value)) if isinstance(value, list) else 0
+        name = lambda i: {"@id": f"_:n{i}"}
+        other = {"spdxId": "urn:x"}
+        read = lambda path, *options: subprocess.run([str(BOMSMITH), "jsonld-roundtrip", CONTEXT, str(path), *options], capture_output=True, text=True)
+        most = 0
+        for length in range(26, 95):
+            chain = [{**name(i), "type": "F", "https://e.org/a": [name(i + 1), other] if i < length - 1 else [other, 1]} for i in range(length)]
+            source, again = WORK / "levels.json", WORK / "levels.again.json"
+            source.write_text(json.dumps(one_package_document({"type": "F", "spdxId": "urn:v", "https://e.org/a": [name(0), other]}, *chain)))
+            written = read(source, "--write")
+            self.assertEqual(written.returncode, 0, written.stderr)
+            again.write_text(written.stdout)
+            self.assertEqual((read(again, "--write").returncode, nodes(json.loads(written.stdout))), (0, length + 1), length)
+            most = max(most, levels(json.loads(written.stdout)))
+        self.assertEqual(most, 63)
+
+    def test_a_ring_with_a_long_chain_does_not_give_the_input_back(self):
+        link = lambda name, to: {"@id": f"_:{name}", "type": "F", "a": {"@id": f"_:{to}"}}
+        ring = [link(f"r{i}", f"r{(i + 1) % 5}") for i in range(5)]
+        into = [link(f"i{i}", f"i{i + 1}" if i < 99 else "r0") for i in range(100)]
+        out = [{**link("r0", "r1"), "b": {"@id": "_:o0"}}, *(link(f"o{i}", f"o{i + 1}") for i in range(100))]
+        for name, nodes in (("into", ring + into), ("out", ring[1:] + out)):
+            r = Run("ring-" + name, "spdx3", one_package_document(*nodes)).restore()
+            self.assertEqual((r.code, r.restore_code, r.list["givesInputBack"], r.report["notApplied"]), (0, 0, False, []), name)
 
     def test_a_lost_element_with_shared_parts_ends(self):
         value = lambda i: {"@id": f"_:n{i + 1}"} if i < 39 else 1

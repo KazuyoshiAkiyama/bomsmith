@@ -7,11 +7,12 @@ use super::canonical;
 use crate::spdx3_to_spdx2::nodes::{by_key, is_blank, key};
 use bomsmith_fmt_spdx3::{self as spdx3, Model};
 use bomsmith_model::graph::{Graph, Iri, RDF_TYPE, Term};
-use bomsmith_model::json::{DEPTH, Json};
+use bomsmith_model::json::Json;
 use bomsmith_model::vocabulary::iri;
 
 pub(super) type Names = HashMap<Term, Term>;
 
+const RING_ROUNDS: usize = 65;
 const COPIED_NODES: usize = 16;
 const BYTES_OF_A_NODE: usize = 1024;
 
@@ -67,45 +68,74 @@ fn label(values: Vec<String>) -> Term {
     Term::Blank(format!("b{}", &digest[..32]).into())
 }
 
-fn content_labels(properties: &PropertiesOf) -> Names {
-    let mut labels = Names::new();
-    let mut holders = Vec::new();
-    let objects = properties.values().flatten().map(|(_, object)| *object);
-    let blanks = objects.chain(properties.keys().copied());
-    let blanks: HashSet<&Term> = blanks.filter(|term| is_blank(term)).collect();
-    for blank in blanks {
-        let of_blank = properties.get(blank).map_or(&[][..], Vec::as_slice);
-        let (inner, others): (Vec<_>, Vec<_>) =
-            of_blank.iter().partition(|(_, object)| is_blank(object));
-        let texts = others.iter().map(|(p, object)| described_value(p, object));
-        let texts: Vec<String> = texts.collect();
-        if inner.is_empty() {
-            labels.insert(blank.clone(), label(texts));
-        } else {
-            labels.insert(blank.clone(), Term::Blank("b".into()));
-            holders.push((blank, texts, inner));
+struct BlankNodes<'g> {
+    values_first: Vec<&'g Term>,
+    of_or_above_a_ring: Vec<&'g Term>,
+}
+
+fn blank_nodes<'g>(properties: &PropertiesOf<'g>) -> BlankNodes<'g> {
+    let mut holders: HashMap<&Term, Vec<&Term>> = HashMap::new();
+    let mut open_values: HashMap<&Term, usize> = HashMap::new();
+    for (node, values) in properties {
+        for (_, object) in values.iter().filter(|(_, object)| is_blank(object)) {
+            open_values.entry(object).or_default();
+            if is_blank(node) {
+                holders.entry(object).or_default().push(node);
+                *open_values.entry(node).or_default() += 1;
+            }
+        }
+        if is_blank(node) {
+            open_values.entry(node).or_default();
         }
     }
-    for _ in 0..=DEPTH {
-        let next: Vec<(&Term, Term)> = holders
-            .iter()
-            .map(|(blank, texts, inner)| {
-                let inner = inner
-                    .iter()
-                    .map(|(p, o)| described_value(p, renamed(&labels, o)));
-                (*blank, label(texts.iter().cloned().chain(inner).collect()))
-            })
-            .collect();
-        if next
-            .iter()
-            .all(|(blank, label)| labels.get(blank) == Some(label))
-        {
-            break;
+    let has_no_open_value = |(node, count): (&&'g Term, &usize)| (*count == 0).then_some(*node);
+    let mut order: Vec<&Term> = open_values.iter().filter_map(has_no_open_value).collect();
+    let mut next = 0;
+    while let Some(node) = order.get(next) {
+        for holder in holders.remove(node).into_iter().flatten() {
+            let count = open_values.entry(holder).or_default();
+            *count -= 1;
+            if *count == 0 {
+                order.push(holder);
+            }
         }
-        labels.extend(
-            next.into_iter()
-                .map(|(blank, label)| (blank.clone(), label)),
-        );
+        next += 1;
+    }
+    open_values.retain(|_, count| *count > 0);
+    BlankNodes {
+        values_first: order,
+        of_or_above_a_ring: open_values.into_keys().collect(),
+    }
+}
+
+fn content_labels(properties: &PropertiesOf) -> Names {
+    let values_of = |node: &Term| properties.get(node).into_iter().flatten();
+    let nodes = blank_nodes(properties);
+    let mut labels = Names::new();
+    for node in nodes.values_first {
+        let texts = values_of(node).map(|(p, object)| described_value(p, renamed(&labels, object)));
+        let label = label(texts.collect());
+        labels.insert(node.clone(), label);
+    }
+    let without_label = nodes.of_or_above_a_ring.into_iter().map(|node| {
+        let (open, others): (Vec<_>, Vec<_>) = values_of(node)
+            .partition(|(_, object)| is_blank(object) && !labels.contains_key(*object));
+        let others = others.into_iter();
+        let texts = others.map(|(p, object)| described_value(p, renamed(&labels, object)));
+        (node, texts.collect::<Vec<_>>(), open)
+    });
+    let without_label: Vec<_> = without_label.collect();
+    let first = without_label.iter();
+    labels.extend(first.map(|(node, ..)| ((*node).clone(), Term::Blank("b".into()))));
+    for _ in 0..RING_ROUNDS {
+        let next = without_label.iter().map(|(node, texts, open)| {
+            let open = open.iter();
+            let open = open.map(|(p, object)| described_value(p, renamed(&labels, object)));
+            let label = label(texts.iter().cloned().chain(open).collect());
+            ((*node).clone(), label)
+        });
+        let next: Vec<(Term, Term)> = next.collect();
+        labels.extend(next);
     }
     labels
 }
@@ -257,23 +287,9 @@ pub(super) fn align_nodes(
     (renamed, with_names(&back, &creation_infos))
 }
 
-pub(super) fn are_labels_exact(graph: &Graph) -> bool {
-    let mut open: HashMap<&Term, Vec<&Term>> = HashMap::new();
-    for (subject, _, object) in triples(graph).filter(|(subject, ..)| is_blank(subject)) {
-        open.entry(subject).or_default().push(object);
-    }
-    for _ in 0..DEPTH {
-        let is_done = |objects: &Vec<&Term>| !objects.iter().any(|o| open.contains_key(o));
-        let done = open.iter().filter(|(_, objects)| is_done(objects));
-        let done: Vec<&Term> = done.map(|(node, _)| *node).collect();
-        if done.is_empty() {
-            break;
-        }
-        for node in done {
-            open.remove(node);
-        }
-    }
-    open.is_empty()
+pub(super) fn has_ring(graph: &Graph) -> bool {
+    let nodes = blank_nodes(&properties_of(graph, None));
+    !nodes.of_or_above_a_ring.is_empty()
 }
 
 fn copied_sizes(graph: &Graph) -> HashMap<&Term, usize> {
@@ -364,14 +380,14 @@ fn with_copies(graph: &Graph) -> Graph {
 }
 
 /// `names` has the original of each converted node.
-pub(super) fn written_form(model: &Model, names: Names, graph: &Graph) -> Result<Json, String> {
+pub(super) fn written_form(model: &Model, names: Names, graph: &Graph) -> Json {
     let (of_labels, of_iris): (Names, Names) =
         names.into_iter().partition(|(node, _)| is_blank(node));
     let labeled = with_content_labels(&with_names(graph, &of_iris));
     written_form_of_labeled(model, &with_names(&labeled, &of_labels))
 }
 
-pub(super) fn written_form_of_labeled(model: &Model, labeled: &Graph) -> Result<Json, String> {
+pub(super) fn written_form_of_labeled(model: &Model, labeled: &Graph) -> Json {
     model.write(&with_copies(labeled))
 }
 
