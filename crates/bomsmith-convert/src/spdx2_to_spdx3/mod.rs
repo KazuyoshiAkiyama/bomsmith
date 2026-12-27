@@ -101,7 +101,8 @@ struct ConvertedAnnotations<'a> {
 
 struct ConvertedLicense {
     license: Term,
-    entries: Vec<Term>,
+    recorded_entry: Option<Term>,
+    entries_with_the_same_origins: Vec<Term>,
 }
 
 struct Converter<'a> {
@@ -267,6 +268,7 @@ pub fn convert(document: &Document) -> Conversion {
         .relationships
         .iter()
         .for_each(|r| converter.relationship_entry(r, &retreated));
+    converter.copy_origins_to_license_entries();
     converter.out
 }
 
@@ -295,6 +297,22 @@ impl<'a> Converter<'a> {
             .is_some_and(|last| Rc::ptr_eq(last, &self.place));
         if !is_last && self.origins.insert((subject.clone(), self.place.clone())) {
             synthesized.origins.push(self.place.clone());
+        }
+    }
+
+    fn copy_origins_to_license_entries(&mut self) {
+        let synthesized = &mut self.out.synthesized;
+        for converted in self.converted_licenses.values() {
+            let recorded = converted.recorded_entry.as_ref();
+            let Some(recorded) = recorded.and_then(|entry| synthesized.get(entry)) else {
+                continue;
+            };
+            let origins = recorded.origins.clone();
+            for entry in &converted.entries_with_the_same_origins {
+                if let Some(entry) = synthesized.get_mut(entry) {
+                    entry.origins.clone_from(&origins);
+                }
+            }
         }
     }
 
@@ -699,12 +717,17 @@ impl<'a> Converter<'a> {
         }
         if let Some(converted) = self.converted_licenses.get(expression).cloned() {
             self.record_origin(&converted.license);
-            for entry in &converted.entries {
+            if let Some(entry) = &converted.recorded_entry {
                 self.record_origin(entry);
             }
             return converted.license.clone();
         }
         let license = self.license_node(expression);
+        let another_expression_has_this_hash = self.out.synthesized.contains_key(&license);
+        if another_expression_has_this_hash {
+            self.copy_origins_to_license_entries();
+            self.converted_licenses.clear();
+        }
         let mut entries = Vec::new();
         self.element(&license, "simplelicensing_LicenseExpression");
         self.text(&license, "simplelicensing_licenseExpression", expression);
@@ -734,9 +757,14 @@ impl<'a> Converter<'a> {
             self.text(&entry, "value", &target);
             entries.push(entry);
         }
+        if another_expression_has_this_hash {
+            return license;
+        }
+        let mut entries = entries.into_iter();
         let converted = ConvertedLicense {
             license: license.clone(),
-            entries,
+            recorded_entry: entries.next(),
+            entries_with_the_same_origins: entries.collect(),
         };
         self.converted_licenses
             .insert(expression.to_owned(), Rc::new(converted));
@@ -1755,10 +1783,33 @@ mod tests {
     }
 
     #[test]
+    fn expressions_with_the_same_hash_keep_the_origins_of_each_entry() -> Result<(), String> {
+        let expressions = ["LicenseRef-uFRELiEg6yL", "LicenseRef-qY9U7X8iHaG"];
+        let packages = ["p", "q", "r", "s"].iter().zip(expressions.iter().cycle());
+        let packages: Vec<_> = packages
+            .map(|(id, first)| {
+                format!(
+                    r#"{{"SPDXID":"SPDXRef-{id}","name":"p","licenseConcluded":"{first} AND LicenseRef-z"}}"#
+                )
+            })
+            .collect();
+        let more = format!(r#","packages":[{}]"#, packages.join(","));
+        let conversion = converted(&document("3.20", "CC0-1.0", &more))?;
+        let nodes = conversion.synthesized.values();
+        let mut counts: Vec<_> = nodes
+            .filter(|node| node.types.contains("DictionaryEntry"))
+            .map(|node| node.origins.len())
+            .collect();
+        counts.sort();
+        assert_eq!(counts, [2, 2, 4]);
+        Ok(())
+    }
+
+    #[test]
     fn each_package_with_the_same_license_is_an_origin_of_its_nodes() -> Result<(), String> {
         let package = |id: &str| {
             format!(
-                r#"{{"SPDXID":"SPDXRef-{id}","name":"p","licenseConcluded":"MIT AND LicenseRef-a"}}"#
+                r#"{{"SPDXID":"SPDXRef-{id}","name":"p","licenseConcluded":"LicenseRef-a AND LicenseRef-b AND LicenseRef-c"}}"#
             )
         };
         let packages = ["p", "q"].map(package).join(",");
@@ -1767,18 +1818,18 @@ mod tests {
         let origins_of = |class: &str| {
             let nodes = conversion.synthesized.values();
             let of_class = nodes.filter(|node| node.types.contains(class));
-            let places = of_class.flat_map(|node| &node.origins);
-            let ids = places.filter_map(|place| match &**place {
-                Place::Field { id, key, .. } if *key == "licenseConcluded" => Some(id.as_str()),
-                _ => None,
+            let ids = of_class.map(|node| {
+                let ids = node.origins.iter().filter_map(|place| match &**place {
+                    Place::Field { id, key, .. } if *key == "licenseConcluded" => Some(id.as_str()),
+                    _ => None,
+                });
+                ids.collect::<Vec<_>>()
             });
-            ids.collect::<Vec<_>>()
+            ids.filter(|ids| !ids.is_empty()).collect::<Vec<_>>()
         };
-        assert_eq!(origins_of("DictionaryEntry"), ["SPDXRef-p", "SPDXRef-q"]);
-        assert_eq!(
-            origins_of("simplelicensing_LicenseExpression"),
-            ["SPDXRef-p", "SPDXRef-q"]
-        );
+        let both = ["SPDXRef-p", "SPDXRef-q"];
+        assert_eq!(origins_of("DictionaryEntry"), [both, both, both]);
+        assert_eq!(origins_of("simplelicensing_LicenseExpression"), [both]);
         Ok(())
     }
 

@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-27 | The conversion from SPDX 2.3 records the packages that share a license expression once for all `DictionaryEntry` nodes of that expression. It recorded each package for each node. For 1,000 packages that share an expression of 1,000 identifiers, `convert json` needs 0.52 s in place of 0.84 s, and 131 MB in place of 278 MB. `convert spdx3` uses the same code to check its output, and needs 0.54 s in place of 0.90 s. The output and the report are the same. |
 | 2026-12-27 | Section 12 of `docs/spec.md` gives the license Apache-2.0 in place of MIT (B45 of `docs/open-questions.md`). `THIRD-PARTY.md` names the crates that use `regex`, `sha2`, and `spdx3-rs`, and `xtask/Cargo.toml` has a license. |
 | 2026-12-27 | The seven crates are ready for crates.io, and none is published (B44 of `docs/open-questions.md`). Each package has its license texts and its data files, and `scripts/check_packages.sh` builds each one from its own files. `bomsmith-fmt-spdx3` needs a new version of `spdx3-rs` on crates.io first. |
 | 2026-12-27 | The package `bomsmith` is split into seven crates (J76). A script moved the modules. It then made each item private to its crate, and public again only where the compiler asked for it. No output and no report changes. B44 of `docs/open-questions.md` records why the plan of the specification for crates.io is not possible. |
