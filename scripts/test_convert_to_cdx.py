@@ -740,6 +740,16 @@ class Merged(Conversion):
                 of_package = {x.get("property") for x in losses if x["subject"] == BASE + "n0"}
                 self.assertEqual("creationInfo" not in of_package, is_same)
 
+    def test_an_extension_that_two_elements_share(self):
+        entry = {"type": "extension_CdxPropertyEntry", "extension_cdxPropName": "k", "extension_cdxPropValue": "v"}
+        extension = {"type": "extension_CdxPropertiesExtension", "@id": "_:x", "extension_cdxProperty": [entry]}
+        for first, last in ("ab", "ba"):
+            text = graph(*(package(spdxId=BASE + name, extension=["_:x"]) for name in (first, last)))
+            text["@graph"].append(extension)
+            with self.subTest(last=last):
+                losses = convert("spdx3-to-cdx", json.dumps(text))[2]
+                self.assertEqual([x["subject"] for x in losses if x.get("property") == "extension"], [BASE + first])
+
     def test_components_in_24_levels(self):
         def depth(component):
             return 1 + max(map(depth, component.get("components", [])), default=0)

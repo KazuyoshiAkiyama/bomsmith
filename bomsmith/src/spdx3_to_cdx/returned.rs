@@ -7,7 +7,7 @@ use super::read::{
 use super::rules::Agent;
 use crate::cdx_to_spdx3::input::{Input, ROOT_COMPONENT, digest, is_uuid_urn, text};
 use crate::cdx_to_spdx3::{self, agent_iri, creation_info};
-use crate::graph::{Graph, Iri, Objects, Term, xsd};
+use crate::graph::{Graph, Iri, Objects, Properties, Term, xsd};
 use crate::json::Object;
 use crate::spdx3_to_spdx2::context::LICENSES;
 use crate::spdx3_to_spdx2::nodes::{Node, is_blank, key, sorted};
@@ -22,18 +22,29 @@ fn renamed<'a>(names: &'a Names, term: &'a Term) -> &'a Term {
     names.get(term).unwrap_or(term)
 }
 
+fn triples_of<'a>(
+    subject: &'a Term,
+    properties: &'a Properties,
+) -> impl Iterator<Item = (&'a Term, &'a Iri, &'a Term)> {
+    properties.iter().flat_map(move |(property, objects)| {
+        objects
+            .iter()
+            .map(move |object| (subject, property, object))
+    })
+}
+
 fn triples(graph: &Graph) -> impl Iterator<Item = (&Term, &Iri, &Term)> {
     graph
-        .subjects_in_insertion_order
+        .nodes
         .iter()
-        .flat_map(|subject| {
-            let properties = graph.nodes.get(subject).into_iter().flatten();
-            properties.flat_map(move |(property, objects)| {
-                objects
-                    .iter()
-                    .map(move |object| (subject, property, object))
-            })
-        })
+        .flat_map(|(subject, properties)| triples_of(subject, properties))
+}
+
+fn triples_in_insertion_order(graph: &Graph) -> impl Iterator<Item = (&Term, &Iri, &Term)> {
+    let subjects = graph.subjects_in_insertion_order.iter();
+    subjects
+        .filter_map(|subject| graph.nodes.get_key_value(subject))
+        .flat_map(|(subject, properties)| triples_of(subject, properties))
 }
 
 fn blank_names(graph: &Graph, names: &Names, creation: Option<&Term>) -> Names {
@@ -102,7 +113,7 @@ fn blank_names(graph: &Graph, names: &Names, creation: Option<&Term>) -> Names {
         .map(|(blank, place)| ((*blank).clone(), name(&labels[*place])))
         .collect();
     let extension = iri("extension");
-    for (subject, property, object) in triples(graph) {
+    for (subject, property, object) in triples_in_insertion_order(graph) {
         if *property == extension {
             let (subject, object) = (renamed(names, subject), renamed(names, object));
             if let Some(name) = of_blank.get_mut(object) {
@@ -163,7 +174,8 @@ impl<'a> Index<'a> {
             objects.into_iter().flat_map(Objects::iter).collect()
         };
         let mut index = Index::default();
-        for subject in &graph.subjects_in_insertion_order {
+        let subjects = graph.subjects_in_insertion_order.iter();
+        for subject in subjects.filter(|subject| !is_blank(subject)) {
             for expression in values(subject, "simplelicensing_licenseExpression") {
                 index.licenses.entry(expression).or_insert(subject);
             }
