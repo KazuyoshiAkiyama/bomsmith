@@ -722,6 +722,24 @@ class Merged(Conversion):
         d, _ = self.out(service, {"type": "security_Vulnerability", "name": "v"})
         self.assertEqual(d["vulnerabilities"][0]["bom-ref"], BASE + "n1")
 
+    def test_creation_informations_that_name_blank_agents(self):
+        def person(name, **members):
+            return {"type": "Person", "creationInfo": "_:c", "name": name, **members}
+
+        def identifier(value):
+            return {"externalIdentifier": [{"type": "ExternalIdentifier", "externalIdentifierType": "other", "identifier": value}]}
+        a, b = person("A"), person("B")
+        for first, second, is_same in (([a], [b], False), ([a], [a], True), ([a, b], [b, a], True),
+                                       ([person("A", **identifier("1"))], [person("A", **identifier("2"))], False)):
+            agents = [{"@id": f"_:a{i}", **agent} for i, agent in enumerate([*first, *second])]
+            names = [agent["@id"] for agent in agents]
+            text = graph(package(creationInfo="_:d"), info={"createdBy": names[:len(first)]})
+            text["@graph"] += [{**text["@graph"][0], "@id": "_:d", "createdBy": names[len(first):]}, *agents]
+            with self.subTest(first=first, second=second):
+                losses = convert("spdx3-to-cdx", json.dumps(text))[2]
+                of_package = {x.get("property") for x in losses if x["subject"] == BASE + "n0"}
+                self.assertEqual("creationInfo" not in of_package, is_same)
+
     def test_components_in_24_levels(self):
         def depth(component):
             return 1 + max(map(depth, component.get("components", [])), default=0)

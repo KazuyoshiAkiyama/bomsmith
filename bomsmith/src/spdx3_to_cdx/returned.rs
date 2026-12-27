@@ -39,59 +39,68 @@ fn triples(graph: &Graph) -> impl Iterator<Item = (&Term, &Iri, &Term)> {
 fn blank_names(graph: &Graph, names: &Names, creation: Option<&Term>) -> Names {
     #[derive(Default)]
     struct Content<'a> {
-        texts: Vec<String>,
-        blanks: Vec<(&'a Iri, &'a Term)>,
+        ends: Vec<String>,
+        blanks: Vec<(&'a Iri, usize)>,
     }
-    let end = |property: &Iri, object: &Term| match object {
-        Term::Iri(iri) => digest(&[&**property, "iri", iri]),
-        Term::Blank(label) => digest(&[&**property, "blank", label]),
-        Term::Literal { text, datatype } => digest(&[&**property, "literal", text, datatype]),
-    };
-    let mut content: HashMap<&Term, Content> = HashMap::new();
+    fn place<'a>(places: &mut HashMap<&'a Term, usize>, blank: &'a Term) -> usize {
+        let next = places.len();
+        *places.entry(blank).or_insert(next)
+    }
+    let mut places: HashMap<&Term, usize> = HashMap::new();
+    let mut contents: Vec<Content> = Vec::new();
     for (subject, property, object) in triples(graph) {
         let (subject, object) = (renamed(names, subject), renamed(names, object));
-        if is_blank(object) {
-            content.entry(object).or_default();
-        }
-        if is_blank(subject) {
-            let of_subject = content.entry(subject).or_default();
-            if is_blank(object) {
-                of_subject.blanks.push((property, object));
-            } else {
-                of_subject.texts.push(end(property, object));
+        let object_place = is_blank(object).then(|| place(&mut places, object));
+        let subject_place = is_blank(subject).then(|| place(&mut places, subject));
+        contents.resize_with(places.len(), Content::default);
+        let Some(of_subject) = subject_place.map(|place| &mut contents[place]) else {
+            continue;
+        };
+        match object {
+            Term::Iri(iri) => of_subject.ends.push(digest(&[&**property, "iri", iri])),
+            Term::Literal { text, datatype } => {
+                let end = digest(&[&**property, "literal", text, datatype]);
+                of_subject.ends.push(end);
             }
+            Term::Blank(_) => of_subject
+                .blanks
+                .extend(object_place.map(|place| (property, place))),
         }
     }
-    let named = |of_blank: &Names, content: &Content| {
+    let label = |labels: &[String], content: &Content| {
         let blanks = content.blanks.iter();
-        let blanks = blanks.map(|(property, blank)| end(property, renamed(of_blank, blank)));
-        let ends = content.texts.iter().cloned().chain(blanks);
-        Term::Blank(digest(&sorted(ends)).into())
+        let blanks: Vec<String> = blanks
+            .map(|(property, place)| digest(&[&**property, "blank", &labels[*place]]))
+            .collect();
+        digest(&sorted(content.ends.iter().chain(&blanks)))
     };
-    let start: Names = content
-        .keys()
-        .map(|blank| ((*blank).clone(), Term::Blank("".into())))
-        .collect();
-    let mut of_blank: Names = content
+    let start = vec![String::new(); contents.len()];
+    let mut labels: Vec<String> = contents
         .iter()
-        .map(|(blank, content)| ((*blank).clone(), named(&start, content)))
+        .map(|content| label(&start, content))
         .collect();
     for _ in 1..COLOR_ROUNDS {
-        let holders = content
+        let holders = contents
             .iter()
+            .enumerate()
             .filter(|(_, content)| !content.blanks.is_empty());
-        let next: Vec<(Term, Term)> = holders
-            .map(|(blank, content)| ((*blank).clone(), named(&of_blank, content)))
+        let next: Vec<(usize, String)> = holders
+            .map(|(place, content)| (place, label(&labels, content)))
             .collect();
-        of_blank.extend(next);
+        for (place, label) in next {
+            labels[place] = label;
+        }
     }
-    if let Some(shared) = creation
-        .and_then(|creation| of_blank.get(creation))
-        .cloned()
-    {
-        let same = of_blank.values_mut().filter(|name| **name == shared);
-        same.for_each(|name| *name = creation_info());
-    }
+    let shared = creation.and_then(|creation| places.get(creation));
+    let shared = shared.map(|place| labels[*place].clone());
+    let name = |label: &String| match &shared {
+        Some(shared) if shared == label => creation_info(),
+        _ => Term::Blank(label.as_str().into()),
+    };
+    let mut of_blank: Names = places
+        .iter()
+        .map(|(blank, place)| ((*blank).clone(), name(&labels[*place])))
+        .collect();
     let extension = iri("extension");
     for (subject, property, object) in triples(graph) {
         if *property == extension {
