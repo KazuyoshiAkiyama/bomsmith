@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use super::read::{
@@ -6,7 +7,7 @@ use super::read::{
 use super::rules::Agent;
 use crate::cdx_to_spdx3::input::{Input, ROOT_COMPONENT, digest, is_uuid_urn, text};
 use crate::cdx_to_spdx3::{self, agent_iri, creation_info};
-use crate::graph::{Graph, Iri, Term, xsd};
+use crate::graph::{Graph, Iri, Objects, Term, xsd};
 use crate::json::Object;
 use crate::spdx3_to_spdx2::context::LICENSES;
 use crate::spdx3_to_spdx2::nodes::{Node, is_blank, key, sorted};
@@ -17,8 +18,8 @@ const COLOR_ROUNDS: usize = 8;
 pub(crate) type Triple = (Term, Iri, Term);
 type Names = HashMap<Term, Term>;
 
-fn renamed(names: &Names, term: &Term) -> Term {
-    names.get(term).unwrap_or(term).clone()
+fn renamed<'a>(names: &'a Names, term: &'a Term) -> &'a Term {
+    names.get(term).unwrap_or(term)
 }
 
 fn triples(graph: &Graph) -> impl Iterator<Item = (&Term, &Iri, &Term)> {
@@ -37,50 +38,50 @@ fn triples(graph: &Graph) -> impl Iterator<Item = (&Term, &Iri, &Term)> {
 
 fn blank_names(graph: &Graph, names: &Names, creation: Option<&Term>) -> Names {
     #[derive(Default)]
-    struct Content {
+    struct Content<'a> {
         texts: Vec<String>,
-        blanks: Vec<(Iri, Term)>,
+        blanks: Vec<(&'a Iri, &'a Term)>,
     }
     let end = |property: &Iri, object: &Term| match object {
         Term::Iri(iri) => digest(&[&**property, "iri", iri]),
         Term::Blank(label) => digest(&[&**property, "blank", label]),
         Term::Literal { text, datatype } => digest(&[&**property, "literal", text, datatype]),
     };
-    let mut content: HashMap<Term, Content> = HashMap::new();
+    let mut content: HashMap<&Term, Content> = HashMap::new();
     for (subject, property, object) in triples(graph) {
         let (subject, object) = (renamed(names, subject), renamed(names, object));
-        if is_blank(&object) {
-            content.entry(object.clone()).or_default();
+        if is_blank(object) {
+            content.entry(object).or_default();
         }
-        if is_blank(&subject) {
+        if is_blank(subject) {
             let of_subject = content.entry(subject).or_default();
-            if is_blank(&object) {
-                of_subject.blanks.push((property.clone(), object));
+            if is_blank(object) {
+                of_subject.blanks.push((property, object));
             } else {
-                of_subject.texts.push(end(property, &object));
+                of_subject.texts.push(end(property, object));
             }
         }
     }
     let named = |of_blank: &Names, content: &Content| {
         let blanks = content.blanks.iter();
-        let blanks = blanks.map(|(property, blank)| end(property, &renamed(of_blank, blank)));
+        let blanks = blanks.map(|(property, blank)| end(property, renamed(of_blank, blank)));
         let ends = content.texts.iter().cloned().chain(blanks);
         Term::Blank(digest(&sorted(ends)).into())
     };
     let start: Names = content
         .keys()
-        .map(|blank| (blank.clone(), Term::Blank("".into())))
+        .map(|blank| ((*blank).clone(), Term::Blank("".into())))
         .collect();
     let mut of_blank: Names = content
         .iter()
-        .map(|(blank, content)| (blank.clone(), named(&start, content)))
+        .map(|(blank, content)| ((*blank).clone(), named(&start, content)))
         .collect();
     for _ in 1..COLOR_ROUNDS {
         let holders = content
             .iter()
             .filter(|(_, content)| !content.blanks.is_empty());
         let next: Vec<(Term, Term)> = holders
-            .map(|(blank, content)| (blank.clone(), named(&of_blank, content)))
+            .map(|(blank, content)| ((*blank).clone(), named(&of_blank, content)))
             .collect();
         of_blank.extend(next);
     }
@@ -95,93 +96,89 @@ fn blank_names(graph: &Graph, names: &Names, creation: Option<&Term>) -> Names {
     for (subject, property, object) in triples(graph) {
         if *property == extension {
             let (subject, object) = (renamed(names, subject), renamed(names, object));
-            if let Some(name) = of_blank.get_mut(&object) {
-                *name = Term::Blank(format!("extension of {}", key(&subject)).into());
+            if let Some(name) = of_blank.get_mut(object) {
+                *name = Term::Blank(format!("extension of {}", key(subject)).into());
             }
         }
     }
     of_blank
 }
 
-fn target_keys(to: &[Term]) -> Vec<String> {
-    let all = sorted(to.iter().map(key)).join("\0");
-    let each = to.iter().map(|to| format!("one\0{}", key(to)));
-    std::iter::once(format!("all\0{all}"))
-        .chain(each)
-        .chain([String::new()])
-        .collect()
+#[derive(PartialEq, Eq, Hash)]
+enum Targets<'a> {
+    All(String),
+    One(Cow<'a, str>),
+    Any,
 }
 
-fn annotation_keys(
-    annotation: &Term,
-    subject: &Term,
-    statement: &Term,
-    created: Vec<Term>,
-    mut agents: Vec<Term>,
-) -> [Vec<Term>; 3] {
+impl<'a> Targets<'a> {
+    fn from_exact_to_any(to: &[&'a Term]) -> Vec<Targets<'a>> {
+        let all = sorted(to.iter().map(|to| key(to))).join("\0");
+        let each = to.iter().map(|to| Targets::One(key(to)));
+        std::iter::once(Targets::All(all))
+            .chain(each)
+            .chain([Targets::Any])
+            .collect()
+    }
+}
+
+fn annotation_keys<'a>(
+    annotation: &'a Term,
+    subject: &'a Term,
+    statement: &'a Term,
+    created: &[&'a Term],
+    mut agents: Vec<&'a Term>,
+) -> [Vec<&'a Term>; 3] {
     agents.sort_by(|a, b| key(a).cmp(&key(b)));
-    let about = [subject.clone(), statement.clone()];
     [
-        [std::slice::from_ref(annotation), &about].concat(),
-        [&about[..], &created, &agents].concat(),
-        about.to_vec(),
+        vec![annotation, subject, statement],
+        [&[subject, statement], created, &agents].concat(),
+        vec![subject, statement],
     ]
 }
 
 #[derive(Default)]
-struct Index {
-    licenses: HashMap<Term, Term>,
-    relationships: HashMap<(Term, Term, String), Term>,
-    annotations: HashMap<Vec<Term>, Term>,
+struct Index<'a> {
+    licenses: HashMap<&'a Term, &'a Term>,
+    relationships: HashMap<(&'a Term, &'a Term, Targets<'a>), &'a Term>,
+    annotations: HashMap<Vec<&'a Term>, &'a Term>,
 }
 
-impl Index {
-    fn new(graph: &Graph) -> Index {
-        let values = |subject: &Term, property: &str| -> Vec<Term> {
+impl<'a> Index<'a> {
+    fn new(graph: &'a Graph) -> Index<'a> {
+        let values = |subject: &Term, property: &str| -> Vec<&'a Term> {
             let objects = graph
                 .nodes
                 .get(subject)
                 .and_then(|node| node.get(&iri(property)));
-            objects
-                .into_iter()
-                .flat_map(|objects| objects.iter().cloned())
-                .collect()
+            objects.into_iter().flat_map(Objects::iter).collect()
         };
         let mut index = Index::default();
         for subject in &graph.subjects_in_insertion_order {
             for expression in values(subject, "simplelicensing_licenseExpression") {
-                index
-                    .licenses
-                    .entry(expression)
-                    .or_insert_with(|| subject.clone());
+                index.licenses.entry(expression).or_insert(subject);
             }
             for from in values(subject, "from") {
-                let targets = target_keys(&values(subject, "to"));
+                let to = values(subject, "to");
                 for kind in values(subject, "relationshipType") {
-                    for targets in &targets {
-                        let key = (from.clone(), kind.clone(), targets.clone());
-                        index
-                            .relationships
-                            .entry(key)
-                            .or_insert_with(|| subject.clone());
+                    for targets in Targets::from_exact_to_any(&to) {
+                        let key = (from, kind, targets);
+                        index.relationships.entry(key).or_insert(subject);
                     }
                 }
             }
             for about in values(subject, "subject") {
                 let infos = values(subject, "creationInfo");
                 let of_infos = |property: &str| {
+                    let infos = infos.iter();
                     infos
-                        .iter()
                         .flat_map(|info| values(info, property))
                         .collect::<Vec<_>>()
                 };
                 for statement in values(subject, "statement") {
                     let (created, agents) = (of_infos("created"), of_infos("createdBy"));
-                    for key in annotation_keys(subject, &about, &statement, created, agents) {
-                        index
-                            .annotations
-                            .entry(key)
-                            .or_insert_with(|| subject.clone());
+                    for key in annotation_keys(subject, about, statement, &created, agents) {
+                        index.annotations.entry(key).or_insert(subject);
                     }
                 }
             }
@@ -264,7 +261,10 @@ fn element_names(
                     text: license.expression.into(),
                     datatype: xsd("string"),
                 };
-                index.licenses.get(&expression).cloned()
+                index
+                    .licenses
+                    .get(&expression)
+                    .map(|license| (*license).clone())
             })
         } else {
             None
@@ -304,14 +304,12 @@ fn statement_names<'g>(
     let source = &plan.source;
     let mut names = Vec::new();
     for r in &plan.relationships {
-        let to: Vec<Term> = r.to.iter().map(|to| renamed(elements, to)).collect();
+        let to: Vec<&Term> = r.to.iter().map(|to| renamed(elements, to)).collect();
         let from = renamed(elements, r.from);
-        let found = target_keys(&to).into_iter().find_map(|targets| {
-            index
-                .relationships
-                .get(&(from.clone(), r.kind.clone(), targets))
-        });
-        names.extend(found.map(|name| (&r.node.subject, name.clone())));
+        let found = Targets::from_exact_to_any(&to)
+            .into_iter()
+            .find_map(|targets| index.relationships.get(&(from, r.kind, targets)));
+        names.extend(found.map(|name| (&r.node.subject, (*name).clone())));
     }
     for node in source
         .nodes
@@ -322,12 +320,9 @@ fn statement_names<'g>(
         else {
             continue;
         };
-        let of_infos = |property: &str| -> Vec<Term> {
+        let of_infos = |property: &str| -> Vec<&Term> {
             let infos = source.nodes_at(node, "creationInfo");
-            infos
-                .flat_map(|info| info.values(property))
-                .cloned()
-                .collect()
+            infos.flat_map(|info| info.values(property)).collect()
         };
         let local = match &node.subject {
             Term::Iri(iri) => source.local_name(iri),
@@ -341,9 +336,9 @@ fn statement_names<'g>(
             .map(|agent| renamed(elements, agent))
             .collect();
         let subject = renamed(elements, subject);
-        let keys = annotation_keys(&own, &subject, statement, of_infos("created"), agents);
+        let keys = annotation_keys(&own, subject, statement, &of_infos("created"), agents);
         let found = keys.iter().find_map(|key| index.annotations.get(key));
-        names.extend(found.map(|name| (&node.subject, name.clone())));
+        names.extend(found.map(|name| (&node.subject, (*name).clone())));
     }
     names
 }
@@ -407,11 +402,11 @@ pub(super) fn losses(plan: &Plan, fields: &Object, vulnerabilities: &[(&Term, Ob
 
     let creation = plan.creation().map(|creation| &creation.subject);
     let blanks = blank_names(plan.source.graph, &names, creation);
-    let of_back = blank_names(&graph, &Names::new(), Some(&creation_info()));
-    let of_back: HashSet<Triple> = triples(&graph)
-        .map(|(s, p, o)| (renamed(&of_back, s), p.clone(), renamed(&of_back, o)))
+    let blanks_of_back = blank_names(&graph, &Names::new(), Some(&creation_info()));
+    let of_back: HashSet<(&Term, &Iri, &Term)> = triples(&graph)
+        .map(|(s, p, o)| (renamed(&blanks_of_back, s), p, renamed(&blanks_of_back, o)))
         .collect();
-    let subjects: HashSet<&Term> = of_back.iter().map(|(subject, _, _)| subject).collect();
+    let subjects: HashSet<&Term> = of_back.iter().map(|(subject, _, _)| *subject).collect();
     let root = plan
         .root
         .and_then(|root| names.get(&plan.placed[root].node.subject))
@@ -422,17 +417,13 @@ pub(super) fn losses(plan: &Plan, fields: &Object, vulnerabilities: &[(&Term, Ob
     let collections = [back.document(), back.sbom()].map(|iri| Term::Iri(iri.into()));
     let (element, root_element) = (iri("element"), iri("rootElement"));
     let is_held = |(subject, property, object): &(&Term, &Iri, &Term)| {
-        let triple = (
-            renamed(&names, subject),
-            (*property).clone(),
-            renamed(&names, object),
-        );
+        let (subject, object) = (renamed(&names, subject), renamed(&names, object));
         let is_implied = || {
-            collections.contains(&triple.0)
-                && (triple.1 == element && subjects.contains(&triple.2)
-                    || triple.1 == root_element && root.as_ref() == Some(&triple.2))
+            collections.contains(subject)
+                && (**property == element && subjects.contains(object)
+                    || **property == root_element && root.as_ref() == Some(object))
         };
-        of_back.contains(&triple) || is_implied()
+        of_back.contains(&(subject, *property, object)) || is_implied()
     };
     let lost = triples(plan.source.graph).filter(|triple| !is_held(triple));
     let lost = lost
