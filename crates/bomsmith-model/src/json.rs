@@ -1,5 +1,6 @@
 //! Reads and writes JSON.
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::{self, Write as _};
 use std::io;
@@ -325,6 +326,29 @@ impl fmt::Display for Json {
                 f.write_char('}')
             }
         }
+    }
+}
+
+/// The order of the two texts as JSON strings, with their quotes and escapes.
+pub fn cmp_quoted(a: &str, b: &str) -> Ordering {
+    if a == b {
+        return Ordering::Equal;
+    }
+    let is_same = |(a, b): &(u8, u8)| a == b;
+    let same = a.bytes().zip(b.bytes()).take_while(is_same).count();
+    let written = |text: &str| written_byte_or_end(text.as_bytes().get(same).copied());
+    written(a).cmp(&written(b))
+}
+
+fn written_byte_or_end(byte: Option<u8>) -> [u8; 6] {
+    let hex = |digit: u8| b"0123456789abcdef"[usize::from(digit)];
+    match byte {
+        None => [b'"', 0, 0, 0, 0, 0],
+        Some(c @ (b'"' | b'\\')) => [b'\\', c, 0, 0, 0, 0],
+        Some(b'\n') => [b'\\', b'n', 0, 0, 0, 0],
+        Some(b'\r') => [b'\\', b'r', 0, 0, 0, 0],
+        Some(c) if c < b' ' => [b'\\', b'u', b'0', b'0', hex(c >> 4), hex(c & 15)],
+        Some(c) => [c, 0, 0, 0, 0, 0],
     }
 }
 
@@ -793,6 +817,21 @@ mod tests {
 
     fn number(text: &str) -> Number {
         Number::from_json(text)
+    }
+
+    #[test]
+    fn cmp_quoted_gives_the_order_of_the_written_texts() {
+        let parts = [
+            "", "a", "b", " ", "!", "#", "\"", "\\", "n", "\n", "\r", "\t", "\u{1}", "\u{10}",
+            "\u{1f}", "\u{7f}", "é", "è", "\u{65e5}",
+        ];
+        let pairs = parts
+            .iter()
+            .flat_map(|a| parts.iter().map(move |b| format!("{a}{b}")));
+        let texts: Vec<String> = pairs.flat_map(|text| [format!("é{text}"), text]).collect();
+        for (a, b) in texts.iter().flat_map(|a| texts.iter().map(move |b| (a, b))) {
+            assert_eq!(cmp_quoted(a, b), quoted(a).cmp(&quoted(b)), "{a:?} {b:?}");
+        }
     }
 
     #[test]

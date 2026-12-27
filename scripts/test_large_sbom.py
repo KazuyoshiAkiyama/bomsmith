@@ -247,7 +247,7 @@ class LargeSbom(unittest.TestCase):
         graph += [element("Person", f"a{i}", name=f"A{i}") for i in range(count)]
         graph += [element("Annotation", f"n{i}", "_:n", annotationType="other", subject="urn:a#p", statement=f"s{i}") for i in range(count)]
         source.write_text(json.dumps({"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": graph}))
-        self.bomsmith("convert", "spdx3", CONTEXT, source, WORK / "creators.2.json", report, memory=800 << 20)
+        self.bomsmith("convert", "spdx3", CONTEXT, source, WORK / "creators.2.json", report, memory=300 << 20)
         self.assertEqual(report.read_text().count('"detail": "createdBy '), count * (count - 1))
 
 
