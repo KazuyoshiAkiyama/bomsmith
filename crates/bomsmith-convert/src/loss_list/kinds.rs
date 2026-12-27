@@ -308,7 +308,11 @@ pub(super) fn reasons_of_graph(
     let mut rows = lost;
     for _ in 0..DEPTH {
         let mut parts = Vec::new();
+        let mut read_properties = HashSet::new();
         for row in &rows {
+            if !read_properties.insert((&row.node, &row.property)) {
+                continue;
+            }
             let held = properties.get(&row.node).into_iter().flatten();
             let held = held.filter(|(property, object)| {
                 is_blank(object)

@@ -185,6 +185,19 @@ class LargeSbom(unittest.TestCase):
         self.bomsmith("convert", "spdx3", CONTEXT, source, WORK / "chain.2.json", WORK / "chain.report", "--loss-list", WORK / "chain.losses")
         self.assertTrue(json.loads((WORK / "chain.losses").read_text())["givesInputBack"])
 
+    def test_a_build_with_many_parameters(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        parameters = [{"type": "DictionaryEntry", "key": f"CONFIG_{i}", "value": "y"} for i in range(40_000)]
+        element = lambda kind, id, **fields: {"type": kind, "spdxId": f"https://e.org/b#{id}", "creationInfo": "_:c", **fields}
+        source, output, losses = WORK / "build.json", WORK / "build.cdx.json", WORK / "build.losses"
+        source.write_text(json.dumps({"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+            {"@id": "_:c", "type": "CreationInfo", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": ["https://e.org/b#a"]},
+            element("Person", "a", name="A"), element("software_Package", "p", name="p"),
+            element("SpdxDocument", "d", name="d", rootElement=["https://e.org/b#p"]),
+            element("build_Build", "b", build_buildType="urn:b", build_parameter=parameters)]}))
+        self.bomsmith("convert", "spdx3-to-cdx", CONTEXT, source, output, WORK / "build.report", "--loss-list", losses)
+        self.assertTrue(json.loads(losses.read_text())["givesInputBack"])
+
     def test_packages_with_no_file(self):
         WORK.mkdir(parents=True, exist_ok=True)
         source = WORK / "shared.json"
