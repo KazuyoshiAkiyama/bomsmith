@@ -1202,3 +1202,10 @@ Decided on 2026-12-28. The maintainer decided that bomsmith writes a deep blank 
 
 - Other option. Refuse the input earlier. The written form stays the same, and only the wait goes away.
 - Other option. Change nothing. No known tool writes such a chain.
+
+## B51. The hash function of the maps
+
+Decided on 2026-12-28. The maintainer decided to change nothing. About a fifth of the time of `convert spdx3-to-cdx --loss-list` for 8,000 VEX statements computes hashes of names. The maps use the hash function of the Rust standard library, which has a random key. An input can then not choose names that all collide. The conversion ends in 6.0 s.
+
+- Other option. Use a faster hash function. Every command may get faster, but the change adds a dependency or loses a part of the protection.
+- Other option. Replace each name by a number. The protection stays and the maps get faster, but `Graph` needs a new design.
