@@ -144,7 +144,7 @@ The supported environment is Linux x86_64 only. Treat WSL2 as Linux.
 | Configuration | TOML project configuration kept in the repository. A CLI argument can override it. |
 | Distribution | A Linux x86_64 (glibc) binary (GitHub Releases), cargo install, and a container image. A musl static binary was dropped from the requirements by the maintainer's decision (open-questions B22). |
 | Publication on crates.io | All crates (open-questions B44): `bomsmith-model`, `bomsmith-fmt-*`, `bomsmith-convert`, `bomsmith-check`, and the CLI. The interface of `bomsmith-convert` and of `bomsmith-check` can change in any version, and their descriptions say so. |
-| License | MIT |
+| License | Apache-2.0 (open-questions B45). The SPDX 3.0.1 model and its context are under Community-Spec-1.0. The files generated from the model and the files with tables of "Using SPDX" are under Apache-2.0 and Community-Spec-1.0. Three test inputs with values from the OpenVEX specification are under Apache-2.0 and CC0-1.0. `REUSE.toml` gives the license of each file. |
 | Dependencies | A dependency on a C library is allowed. An optional function is split off by a feature. |
 
 ## 13. Quality assurance

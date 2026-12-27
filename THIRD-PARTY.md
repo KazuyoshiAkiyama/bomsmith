@@ -30,10 +30,10 @@ repository.
 | oxrdf | 0.3.5 | MIT OR Apache-2.0 | `xtask/` |
 | spargebra | 0.4.8 | MIT OR Apache-2.0 | `xtask/` |
 | serde_json | 1.0.154 | MIT OR Apache-2.0 | `xtask/` |
-| regex | 1.13.2 | MIT OR Apache-2.0 | `bomsmith/`, `xtask/` |
+| regex | 1.13.2 | MIT OR Apache-2.0 | `crates/bomsmith-check/`, `xtask/` |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | `xtask/` |
-| sha2 | 0.10.9 | MIT OR Apache-2.0 | `bomsmith/`, `xtask/` |
-| spdx3-rs | commit `91b7f18` | MIT OR Apache-2.0 | `bomsmith/` |
+| sha2 | 0.10.9 | MIT OR Apache-2.0 | `crates/bomsmith-convert/`, `xtask/` |
+| spdx3-rs | commit `91b7f18` | MIT OR Apache-2.0 | `crates/bomsmith-fmt-spdx3/` |
 | pyshacl | 0.40.2 | Apache-2.0 | CI checks |
 | rdflib | 7.6.0 | BSD-3-Clause | CI checks |
 | reuse | 6.3.0 | Apache-2.0 AND CC0-1.0 AND CC-BY-SA-4.0 AND GPL-3.0-or-later | CI checks |

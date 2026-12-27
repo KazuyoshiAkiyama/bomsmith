@@ -1150,6 +1150,6 @@ The publication has these steps:
 
 ## B45. The license in the specification
 
-Open. Section 12 of `docs/spec.md` gives the license MIT. `LICENSE`, `REUSE.toml`, and each `Cargo.toml` give Apache-2.0, and some files are also under Community-Spec-1.0.
+Decided on 2026-12-27. The maintainer decided to correct section 12 of `docs/spec.md` from MIT to Apache-2.0. `LICENSE` and `REUSE.toml` already gave Apache-2.0, and the repository is public under it. Of the seven crates for crates.io, four gave Apache-2.0. The other three gave `Apache-2.0 AND Community-Spec-1.0`, because they hold data from the SPDX Project. The section also names the files that are under Community-Spec-1.0 or CC0-1.0.
 
-- Provisional answer. Correct the specification to Apache-2.0. The repository is public under this license. Until the maintainer decides, the specification stays as it is.
+A comparison of every license statement in the repository found two more gaps. `THIRD-PARTY.md` named `bomsmith/` as the user of `regex`, `sha2`, and `spdx3-rs`, which three crates under `crates/` now use. `xtask/Cargo.toml` gave no license.
