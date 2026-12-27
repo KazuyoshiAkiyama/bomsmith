@@ -1,0 +1,13 @@
+[package]
+name = "bomsmith-check"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bomsmith-model.workspace = true
+regex.workspace = true
+
+[lints]
+workspace = true

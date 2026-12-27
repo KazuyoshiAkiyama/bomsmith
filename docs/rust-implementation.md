@@ -18,38 +18,39 @@ The data has one form for each stage, and each form has one owner.
 
 | Type | Holds | Owner |
 | --- | --- | --- |
-| `Json` | A JSON value. Numbers are exact, and the keys of an object are in the order of their code points. | `json` |
-| `Graph` | The nodes of an SPDX 3 document. Each node has its set of properties, each with an IRI and a `Term`. | `graph` |
-| `Term` | An IRI, a blank node, or a literal with its datatype | `graph` |
-| `spdx2::document::Document` | An SPDX 2.3 document, from JSON or from tag-value | `spdx2` |
-| `cdx::Document` | A CycloneDX 1.6 document | `cdx` |
-| `Conversion` | The graph, the losses with their places, and the places that gave each other node | `spdx2_to_spdx3` |
-| `LossList` | The content of a loss list file | `loss_list` |
+| `Json` | A JSON value. Numbers are exact, and the keys of an object are in the order of their code points. | `bomsmith-model` |
+| `Graph` | The nodes of an SPDX 3 document. Each node has its set of properties, each with an IRI and a `Term`. | `bomsmith-model` |
+| `Term` | An IRI, a blank node, or a literal with its datatype | `bomsmith-model` |
+| `document::Document` | An SPDX 2.3 document, from JSON or from tag-value | `bomsmith-fmt-spdx2` |
+| `Document` | A CycloneDX 1.6 document | `bomsmith-fmt-cdx` |
+| `Conversion` | The graph, the losses with their places, and the places that gave each other node | `bomsmith-convert`, module `spdx2_to_spdx3` |
+| `LossList` | The content of a loss list file | `bomsmith-convert`, module `loss_list` |
 
-`spdx3_rs::Document` occurs only in the module `spdx3`, which turns it into a `Graph`. The module `json` reads each SPDX 3 input first. It applies the limits, finds the lone surrogates and the parts that the reader does not use, and keeps the input for the loss list. `spdx3-rs` accepts some input that the model refuses, such as `1e64` or 101 items under `@type`, and it does not tell where a lone surrogate was. An SPDX 3 input is therefore parsed twice, and `convert spdx3` and `convert spdx3-to-cdx` read it once more for the report.
+`spdx3_rs::Document` occurs only in the crate `bomsmith-fmt-spdx3`, which turns it into a `Graph`. The module `json` reads each SPDX 3 input first. It applies the limits, finds the lone surrogates and the parts that the reader does not use, and keeps the input for the loss list. `spdx3-rs` accepts some input that the model refuses, such as `1e64` or 101 items under `@type`, and it does not tell where a lone surrogate was. An SPDX 3 input is therefore parsed twice, and `convert spdx3` and `convert spdx3-to-cdx` read it once more for the report.
 
-## Modules
+## Crates and modules
 
-A module uses only modules in the rows above it.
+Each function has one crate (J76). The binary `bomsmith` is in `bomsmith/`, and the other crates are in `crates/`. A crate uses only crates in the rows above it, and a module uses only modules in the rows above it. An item or a field is `pub` only when another crate needs it.
 
-| Module | Task |
-| --- | --- |
-| `json` | Reads JSON within the limits, and writes it. Computes the canonical text. |
-| `small_map` | A map for a few entries, which `json` and `graph` use |
-| `graph` | Holds triples |
-| `spdx3` | Reads SPDX 3 with `spdx3-rs`, applies the context, and writes JSON-LD |
-| `record` | Reads and writes a JSON object as a record with a fixed list of keys |
-| `mapping` | The tables of `docs/mapping/spdx2-spdx3.md` |
-| `spdx2`, `cdx` | Read and write the other formats. `cdx` also has the tables of `docs/mapping/spdx3-cdx16.md`. |
-| `vocabulary` | The IRIs of SPDX 3, by the short names of the context |
-| `spdx2_to_spdx3` | The conversion from SPDX 2.3, the places that the reader leaves out, and the report |
-| `spdx3_to_spdx2` | The conversion to SPDX 2.3, its validity check, and the report |
-| `cdx_to_spdx3` | The conversion from CycloneDX |
-| `spdx3_to_cdx` | The conversion to CycloneDX, and the report. It uses `cdx_to_spdx3` to convert the output back, and the node index of `spdx3_to_spdx2`. |
-| `n_triples` | Writes a graph as N-Triples |
-| `loss_list` | Compares two documents, writes the loss list, and restores |
-| `check` | The rule packs. `cargo run -p xtask -- gen-rust` writes `check/generated.rs` from `spec-sources`. |
-| `main` | The commands |
+| Crate | Module | Task |
+| --- | --- | --- |
+| `bomsmith-model` | `small_map` | A map for a few entries, which `json` and `graph` use |
+| | `json` | Reads JSON within the limits, and writes it. Computes the canonical text. |
+| | `graph` | Holds triples |
+| | `record` | Reads and writes a JSON object as a record with a fixed list of keys |
+| | `vocabulary` | The IRIs of SPDX 3, by the short names of the context |
+| | `n_triples` | Writes a graph as N-Triples |
+| `bomsmith-fmt-spdx3` | | Reads SPDX 3 with `spdx3-rs`, applies the context, and writes JSON-LD |
+| `bomsmith-fmt-spdx2` | `document`, `tag_value` | Read and write SPDX 2.3 |
+| `bomsmith-fmt-cdx` | | Reads and writes CycloneDX. Its module `tables` has the tables of `docs/mapping/spdx3-cdx16.md`. |
+| `bomsmith-convert` | `mapping` | The tables of `docs/mapping/spdx2-spdx3.md` |
+| | `spdx2_to_spdx3` | The conversion from SPDX 2.3, the places that the reader leaves out, and the report |
+| | `spdx3_to_spdx2` | The conversion to SPDX 2.3, its validity check, and the report |
+| | `cdx_to_spdx3` | The conversion from CycloneDX |
+| | `spdx3_to_cdx` | The conversion to CycloneDX, and the report. It uses `cdx_to_spdx3` to convert the output back, and the node index of `spdx3_to_spdx2`. |
+| | `loss_list` | Compares two documents, writes the loss list, and restores |
+| `bomsmith-check` | | The rule packs. `cargo run -p xtask -- gen-rust` writes `generated.rs` from `spec-sources`. |
+| `bomsmith` | | The commands |
 
 ## Units of work
 

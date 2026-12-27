@@ -979,7 +979,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J55. One Rust package
 
 - Problem. Section 3 of `docs/spec.md` asks for one crate for each function. The package has no users yet, and each boundary between crates needs a public interface.
-- Adopted. One package has one module for each function. A module uses only modules below it. The split into crates follows before the first publication.
+- Adopted. One package has one module for each function. A module uses only modules below it. The split into crates follows before the first publication. J76 is this split.
 - Reason. The interfaces can change without cost until all commands work.
 - Other options. Make the crates now. The compiler then checks that no module uses a higher one.
 
@@ -1049,7 +1049,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J65. The rule packs in the Rust program
 
 - Problem. The rules are SHACL and SPARQL in Turtle files. The Rust program needs them in a form that it can run.
-- Adopted. `cargo run -p xtask -- gen-rust` writes the rules as Rust data in `bomsmith/src/check/generated.rs`. The crate `regex` runs the regular expressions.
+- Adopted. `cargo run -p xtask -- gen-rust` writes the rules as Rust data in `crates/bomsmith-check/src/generated.rs`. The crate `regex` runs the regular expressions.
 - Reason. The compiler checks the types of the rules, and the program reads no rule file when it starts. The generator reads the patterns of the rule packs with the parser of `regex`, so both give such a pattern the same meaning.
 - Other options. Write the rules as JSON. The generated file is smaller. Read the Turtle files when the program starts. A user can add a rule without a new build.
 
@@ -1122,3 +1122,19 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 - Adopted. A loss list has no limit for the length of a string or of an identifier. The limits for its levels and its property names stay, and so do all limits for an SBOM. `docs/loss-list.md` lists the known inputs at a limit that still have no usable loss list.
 - Reason. A conversion writes a loss list only for an input within the limits. It joins several of the strings of that input, so no fixed limit holds for each result.
 - Other options. Refuse `--loss-list` for such an input, as J63 does. No unusable file is written. Keep the limits and document them. A loss list from another program is then under stricter limits.
+
+### J76. The crates of bomsmith
+
+- Problem. J55 leaves the split into crates for later. Section 3 of `docs/spec.md` asks for one crate for each function, but it does not name the place of the loss list or of the mapping tables.
+- Adopted. There are seven crates: `bomsmith-model`, `bomsmith-fmt-spdx2`, `bomsmith-fmt-spdx3`, `bomsmith-fmt-cdx`, `bomsmith-convert`, `bomsmith-check`, and `bomsmith`. `bomsmith-convert` has the four conversions, the mapping tables, and the loss list. All crates have one version, and an item or a field is `pub` only when another crate needs it.
+- Reason. The loss list compares graphs with the blank node names, the identifiers, and the input records of the conversions. In one crate, these stay private. A trial with a separate crate made 25 more declarations public.
+- Other options. Give the loss list its own crate. A change of the loss list then compiles without the conversions. Give each conversion its own crate. A user of one conversion then compiles less code.
+
+## B44. Publication of the crates
+
+Open. Section 12 of `docs/spec.md` publishes `bomsmith-model`, `bomsmith-fmt-*`, and the CLI on crates.io first, and keeps the other crates back. This is not possible, because crates.io accepts a crate only when it also has each dependency of that crate. The CLI needs `bomsmith-convert` and `bomsmith-check`. [Specifying Dependencies](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html) of the Cargo Book gives this rule.
+
+- Provisional answer. Publish all seven crates, and say in the description of `bomsmith-convert` and `bomsmith-check` that their interface can change. Until the maintainer decides, each crate has `publish = false`.
+- `spdx3-rs` also has to be on crates.io before `bomsmith-fmt-spdx3` (J57).
+- Each dependency on another crate of bomsmith needs a version next to its path.
+- Some crates include files of `schema/` and `spec-sources/` from outside their folder. A package for crates.io has only the files of its own folder.

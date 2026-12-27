@@ -7,7 +7,7 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo run -q -p xtask -- gen-rust
-git diff --exit-code schema bomsmith/src/check/generated.rs
+git diff --exit-code schema crates/bomsmith-check/src/generated.rs
 scripts/check_to_spdx2.sh
 if python3 -c "import rdflib" 2>/dev/null; then
   tmp=$(mktemp)

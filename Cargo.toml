@@ -1,6 +1,23 @@
 [workspace]
-members = ["bomsmith", "xtask"]
+members = ["bomsmith", "crates/*", "xtask"]
 resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+bomsmith-check = { path = "crates/bomsmith-check" }
+bomsmith-convert = { path = "crates/bomsmith-convert" }
+bomsmith-fmt-cdx = { path = "crates/bomsmith-fmt-cdx" }
+bomsmith-fmt-spdx2 = { path = "crates/bomsmith-fmt-spdx2" }
+bomsmith-fmt-spdx3 = { path = "crates/bomsmith-fmt-spdx3" }
+bomsmith-model = { path = "crates/bomsmith-model" }
+regex = "1"
+sha2 = "0.10"
+spdx3-rs = { git = "https://github.com/KazuyoshiAkiyama/spdx3-rs", rev = "91b7f18" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

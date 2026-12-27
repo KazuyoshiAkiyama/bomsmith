@@ -1,19 +1,21 @@
+use bomsmith_convert::{cdx_to_spdx3, mapping, spdx3_to_cdx, spdx3_to_spdx2};
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use bomsmith::check::{self, PACKS, Severity};
-use bomsmith::graph::{Graph, Term};
-use bomsmith::json::{self, Json, List};
-use bomsmith::loss_list::{self, Direction, Failure, LossList, with_content_labels};
-use bomsmith::spdx2::document::{Document, Value};
-use bomsmith::spdx2::tag_value;
-use bomsmith::spdx2_to_spdx3::unread::{self, Input};
-use bomsmith::spdx2_to_spdx3::{self, report, rules};
-use bomsmith::spdx3::{self, Model};
-use bomsmith::{cdx, cdx_to_spdx3, mapping, n_triples, spdx3_to_cdx, spdx3_to_spdx2};
+use bomsmith_check::{self as check, PACKS, Severity};
+use bomsmith_convert::loss_list::{self, Direction, Failure, LossList, with_content_labels};
+use bomsmith_convert::spdx2_to_spdx3::unread::{self, Input};
+use bomsmith_convert::spdx2_to_spdx3::{self, report, rules};
+use bomsmith_fmt_cdx as cdx;
+use bomsmith_fmt_spdx2::document::{Document, Value};
+use bomsmith_fmt_spdx2::tag_value;
+use bomsmith_fmt_spdx3::{self as spdx3, Model};
+use bomsmith_model::graph::{Graph, Term};
+use bomsmith_model::json::{self, Json, List};
+use bomsmith_model::n_triples;
 
 const REFUSED: u8 = 2;
 const HAS_LOSSES: u8 = 3;

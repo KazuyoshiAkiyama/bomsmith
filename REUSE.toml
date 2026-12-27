@@ -8,6 +8,7 @@ SPDX-PackageDownloadLocation = "https://github.com/KazuyoshiAkiyama/bomsmith"
 path = [
   "*",
   "bomsmith/**",
+  "crates/**",
   ".github/**",
   "docs/**",
   "examples/**",
@@ -43,7 +44,7 @@ SPDX-License-Identifier = "Apache-2.0"
 SPDX-FileComment = "Holds only the identifiers of https://github.com/spdx/license-list-data/tree/v3.29.0/json. That repository names no copyright holder and no license."
 
 [[annotations]]
-path = ["bomsmith/src/check/generated.rs", "schema/spdx3-model.json"]
+path = ["crates/bomsmith-check/src/generated.rs", "schema/spdx3-model.json"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Kazuyoshi Akiyama", "2024 SPDX Project"]
 SPDX-License-Identifier = "Apache-2.0 AND Community-Spec-1.0"
@@ -62,7 +63,7 @@ SPDX-FileComment = "Holds values of examples in https://github.com/openvex/spec/
 
 [[annotations]]
 path = [
-  "bomsmith/src/mapping.rs",
+  "crates/bomsmith-convert/src/mapping.rs",
   "docs/conversion-rules.md",
   "docs/mapping/spdx2-spdx3.md",
   "tests/convert/tables.baseline.tsv",

@@ -1517,6 +1517,14 @@
    "checks": []
   },
   {
+   "id": "J76",
+   "group": "Judgments with no effect on a conversion",
+   "input": null,
+   "steps": [],
+   "look": "It is about the structure of the program.",
+   "checks": []
+  },
+  {
    "id": "J74",
    "group": "Judgments with no effect on a conversion",
    "input": null,

@@ -1,14 +1,17 @@
 [package]
 name = "bomsmith"
-version = "0.1.0"
-edition = "2024"
-license = "Apache-2.0"
-publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
 
 [dependencies]
-spdx3-rs = { git = "https://github.com/KazuyoshiAkiyama/spdx3-rs", rev = "91b7f18" }
-regex = "1"
-sha2 = "0.10"
+bomsmith-check.workspace = true
+bomsmith-convert.workspace = true
+bomsmith-fmt-cdx.workspace = true
+bomsmith-fmt-spdx2.workspace = true
+bomsmith-fmt-spdx3.workspace = true
+bomsmith-model.workspace = true
 
 [lints]
 workspace = true

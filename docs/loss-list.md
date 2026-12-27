@@ -136,7 +136,7 @@ The file is JSON in UTF-8, with an indent of two spaces and a final line break. 
 | Member | Content |
 | --- | --- |
 | `version` | `5`. A change of the meaning of a kind or of a member raises it. A new kind does not. |
-| `tool`, `toolVersion` | `bomsmith` and the `version` of `bomsmith/Cargo.toml`. |
+| `tool`, `toolVersion` | `bomsmith` and the `version` in the `Cargo.toml` of the repository. |
 | `from`, `to` | The `format`, its `version`, and the `serialization`: `JSON`, `JSON-LD`, or `tag-value`. |
 | `input`, `output` | `sha256` is the SHA-256 (FIPS 180-4) of the bytes of the file. `documentId` is the `documentNamespace` of an SPDX 2.3 document, the IRI of the `SpdxDocument` of an SPDX 3 document, or the `serialNumber` of a CycloneDX document. It is empty when the document has none. |
 | `input.contentSha256` | The digest of the content of the input. See the section Canonical text. It is absent when `givesInputBack` cannot be `true`. |

@@ -6,7 +6,7 @@ from binary import ROOT
 
 TERMS = "https://spdx.org/rdf/3.0.1/terms/"
 XSD = "http://www.w3.org/2001/XMLSchema#"
-RULES = (ROOT / "bomsmith/src/check/generated.rs").read_text(encoding="utf-8")
+RULES = (ROOT / "crates/bomsmith-check/src/generated.rs").read_text(encoding="utf-8")
 CONTEXT = json.loads((ROOT / "spec-sources/spdx-context.jsonld").read_text(encoding="utf-8"))["@context"]
 NAMES = {definition["@id"]: name for name, definition in CONTEXT.items() if isinstance(definition, dict)}
 SUPER_CLASSES = {}

@@ -12,7 +12,7 @@ use spargebra::{Query, SparqlParser};
 use crate::model::{Graph, MODEL, Node, OWL, RDF, RDFS, SH, node_kind};
 
 const PACKS: &str = "spec-sources/packs";
-const OUT: &str = "bomsmith/src/check/generated.rs";
+const OUT: &str = "crates/bomsmith-check/src/generated.rs";
 const HOST: &str = "urn:bomsmith:fn:";
 const SPDX: &str = "https://spdx.org/rdf/3.0.1/terms/";
 

@@ -4,7 +4,7 @@ This page states what bomsmith writes when it converts an SPDX 2.3 document to S
 
 - The input is SPDX 2.3 JSON or tag-value. SPDX 2.2 documents are read the same way.
 - The output is one SPDX 3.0.1 JSON-LD document and one report in JSON.
-- The implementation is `bomsmith/src/spdx2_to_spdx3/`. The theorems that this page names are about the Lean model on the branch `lean-model`, and each path under `formal/` is a path on that branch. [rust-implementation.md](rust-implementation.md) says how the implementation is checked against the model. The commands `bomsmith rules` and `bomsmith tables` print the tables of this page from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
+- The implementation is `crates/bomsmith-convert/src/spdx2_to_spdx3/`. The theorems that this page names are about the Lean model on the branch `lean-model`, and each path under `formal/` is a path on that branch. [rust-implementation.md](rust-implementation.md) says how the implementation is checked against the model. The commands `bomsmith rules` and `bomsmith tables` print the tables of this page from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
 - The rules follow `docs/mapping/spdx2-spdx3.md`. That mapping still needs review. 21 rules on this page fill gaps in it, and rows G1 to G21 of `docs/ambiguities.md` list them. Those rules can change after review.
 
 ## What is proved and what is checked
@@ -567,7 +567,7 @@ This section states what bomsmith writes when it converts an SPDX 3.0.1 JSON-LD 
 
 - The input is one SPDX 3.0.1 JSON-LD document. It can hold nodes of any profile.
 - The output is one SPDX 2.3 JSON document and one report in JSON. On request, the command also writes the document as tag-value.
-- The implementation is `bomsmith/src/spdx3_to_spdx2/`. The command `bomsmith rules-to-spdx2` prints the tables of this section from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
+- The implementation is `crates/bomsmith-convert/src/spdx3_to_spdx2/`. The command `bomsmith rules-to-spdx2` prints the tables of this section from the implementation. `scripts/check_conversion_rules.py` fails when a table and the code differ.
 - The rules follow sections 6 to 8 and 10 of `docs/mapping/spdx2-spdx3.md`. Where the mapping gives no rule, this section states a chosen interpretation. The 27 rows G22 to G48 of `docs/ambiguities.md` record these interpretations, and each can change after review.
 - Code point order compares IRIs and the lexical forms of literals character by character, by code point. Before the conversion reads the graph, it gives each blank node a label made from the properties and values of the node and from the nodes and properties that point at it. In code point order, a blank node counts by that label, so no output depends on the labels of the input (row G41 of `docs/ambiguities.md`).
 - A clause number names a clause of the SPDX 2.3 specification (https://github.com/spdx/spdx-spec, tag `v2.3`). A class or a property is a term of the SPDX 3.0.1 model (`spec-sources/spdx-model.ttl`, https://spdx.org/rdf/3.0.1/terms/), written as the SPDX 3.0.1 JSON-LD context names it.
@@ -612,7 +612,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 ```
 
 - `CONTEXT` is the SPDX 3.0.1 JSON-LD context file, such as `spec-sources/spdx-context.jsonld`. The reader uses this file and does not fetch the `@context` that the input names.
-- The reader, `bomsmith/src/spdx3.rs`, names each node object with no `@id` `_:g0`, `_:g1`, and so on. It skips each label that the input holds, which is any string of the input that starts with `_:`. So two node objects never become one node because of a label of the input.
+- The reader, `crates/bomsmith-fmt-spdx3/src/lib.rs`, names each node object with no `@id` `_:g0`, `_:g1`, and so on. It skips each label that the input holds, which is any string of the input that starts with `_:`. So two node objects never become one node because of a label of the input.
 - The command writes the document to `OUTPUT.spdx.json` and the report to `REPORT.json`. It creates a directory of either path that does not exist.
 - With `--tv FILE`, the command also writes the document as tag-value to `FILE`. When tag-value cannot hold the document, the command writes no file at `FILE` and removes a file that is already there. It then prints `FILE: the document cannot be written as tag-value` on standard error. A license expression that holds a line break and `</text>` is one such case.
 - With `--verify`, the command reads the written JSON text back and compares it with the document. When tag-value can hold the document, the command also reads the tag-value text back. The command prints each difference on standard error.

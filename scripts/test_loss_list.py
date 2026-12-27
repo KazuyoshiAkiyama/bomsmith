@@ -240,7 +240,7 @@ class Entries(unittest.TestCase):
 
     def test_the_header_binds_the_input_and_the_output(self):
         sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
-        version = re.search(r'^version = "(.*)"', (ROOT / "bomsmith/Cargo.toml").read_text(), re.M).group(1)
+        version = re.search(r'^version = "(.*)"', (ROOT / "Cargo.toml").read_text(), re.M).group(1)
         spdx2, spdx3 = ({"format": "SPDX", "version": v, "serialization": s} for v, s in (("2.3", "JSON"), ("3.0.1", "JSON-LD")))
         cdx = {"format": "CycloneDX", "version": "1.6", "serialization": "JSON"}
         for direction, source, formats, ids in [

@@ -12,7 +12,7 @@ With no `--pack`, the command runs `spdx-3.0.1` and `core`. The other packs are 
 
 ## The rules
 
-`cargo run -p xtask -- gen-rust` reads `spec-sources/spdx-model.ttl` and `spec-sources/packs`, and writes the shapes as Rust data to `bomsmith/src/check/generated.rs`. The generator stops with an error at a part of SHACL or SPARQL that the program does not have. It also stops at a shape that has a target of another kind, and at a shape that no target and no other shape names. A class of the SPDX model with constraints is a rule even when it is no `sh:NodeShape` (J44). The types in `formal/Bomsmith/Shacl/Syntax.lean` and `formal/Bomsmith/Sparql/Syntax.lean` are the list of what the model has.
+`cargo run -p xtask -- gen-rust` reads `spec-sources/spdx-model.ttl` and `spec-sources/packs`, and writes the shapes as Rust data to `crates/bomsmith-check/src/generated.rs`. The generator stops with an error at a part of SHACL or SPARQL that the program does not have. It also stops at a shape that has a target of another kind, and at a shape that no target and no other shape names. A class of the SPDX model with constraints is a rule even when it is no `sh:NodeShape` (J44). The types in `formal/Bomsmith/Shacl/Syntax.lean` and `formal/Bomsmith/Sparql/Syntax.lean` are the list of what the model has.
 
 A regular expression becomes a value of `Regex`, and each one must match the whole text.
 

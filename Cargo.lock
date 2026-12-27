@@ -24,10 +24,58 @@ dependencies = [
 name = "bomsmith"
 version = "0.1.0"
 dependencies = [
+ "bomsmith-check",
+ "bomsmith-convert",
+ "bomsmith-fmt-cdx",
+ "bomsmith-fmt-spdx2",
+ "bomsmith-fmt-spdx3",
+ "bomsmith-model",
+]
+
+[[package]]
+name = "bomsmith-check"
+version = "0.1.0"
+dependencies = [
+ "bomsmith-model",
  "regex",
+]
+
+[[package]]
+name = "bomsmith-convert"
+version = "0.1.0"
+dependencies = [
+ "bomsmith-fmt-cdx",
+ "bomsmith-fmt-spdx2",
+ "bomsmith-fmt-spdx3",
+ "bomsmith-model",
  "sha2",
+]
+
+[[package]]
+name = "bomsmith-fmt-cdx"
+version = "0.1.0"
+dependencies = [
+ "bomsmith-model",
+]
+
+[[package]]
+name = "bomsmith-fmt-spdx2"
+version = "0.1.0"
+dependencies = [
+ "bomsmith-model",
+]
+
+[[package]]
+name = "bomsmith-fmt-spdx3"
+version = "0.1.0"
+dependencies = [
+ "bomsmith-model",
  "spdx3-rs",
 ]
+
+[[package]]
+name = "bomsmith-model"
+version = "0.1.0"
 
 [[package]]
 name = "cfg-if"

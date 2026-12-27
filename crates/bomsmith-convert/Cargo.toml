@@ -1,0 +1,16 @@
+[package]
+name = "bomsmith-convert"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bomsmith-fmt-cdx.workspace = true
+bomsmith-fmt-spdx2.workspace = true
+bomsmith-fmt-spdx3.workspace = true
+bomsmith-model.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true

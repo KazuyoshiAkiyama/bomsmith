@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-27 | The package `bomsmith` is split into seven crates (J76). A script moved the modules. It then made each item private to its crate, and public again only where the compiler asked for it. No output and no report changes. B44 of `docs/open-questions.md` records why the plan of the specification for crates.io is not possible. |
 | 2026-12-27 | The conversions from SPDX 3 look for white space in a license expression once. They looked again for each `OrLaterOperator`, `WithAdditionOperator`, and license set that uses the expression. 4,000 `OrLaterOperator` elements on one expression of 4 MiB need 1.5 s instead of 11 s. No output and no report changes. |
 | 2026-12-27 | A smaller set of triples in the comparison of `convert spdx3-to-cdx` was tried and rejected. The set held only the blank nodes with a name that several nodes share, and the graph gave the others. An SBOM of 48 MB took 33.1 s instead of 34.6 s and 3.1 GB instead of 3.3 GB, and one of 9.5 MB took the same time. The change adds about 50 lines. |
 | 2026-12-27 | `bomsmith convert` with `--loss-list` or `--fail-on-loss` writes no file when it refuses the input because no loss list can be made (J63). Before, it wrote the output and the report, and then exited with 2. Section 13 of `conversion-rules.md` already says that a refusal gives no output. It now makes the loss list before it writes the first file. The exit code and the message stay, and no other output changes. |
@@ -145,7 +146,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 ## What to do next
 
 1. Treat the slow inputs of `docs/rust-implementation.md`, "Speed and memory".
-2. Split the package into crates before the first publication (J55).
+2. Settle B44 of `docs/open-questions.md` before the first publication.
 3. Changes that the maintainer orders after a review. The maintainer has not reviewed these parts.
    - The judgments of B43 in `docs/open-questions.md`, which the judgments pages show with examples.
    - Rows G1 to G48 of `docs/ambiguities.md`, and the loss patterns of `docs/conversion-rules.md`.
