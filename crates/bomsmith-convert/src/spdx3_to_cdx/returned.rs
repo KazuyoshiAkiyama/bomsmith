@@ -7,7 +7,7 @@ use super::read::{
 use super::rules::Agent;
 use crate::cdx_to_spdx3::input::{Input, ROOT_COMPONENT, digest, is_uuid_urn, text};
 use crate::cdx_to_spdx3::{self, agent_iri, creation_info};
-use crate::spdx3_to_spdx2::context::LICENSES;
+use crate::spdx3_to_spdx2::context::{LICENSES, SharedExpression};
 use crate::spdx3_to_spdx2::nodes::{Node, is_blank, key, sorted};
 use bomsmith_model::graph::{Graph, Iri, Objects, Properties, Term, xsd};
 use bomsmith_model::json::Object;
@@ -273,19 +273,22 @@ fn element_names(
             names.insert(node.subject.clone(), Term::Iri(agent.into()));
         }
     }
+    let mut license_in_back: HashMap<SharedExpression, Option<&Term>> = HashMap::new();
     for node in source.nodes {
         let of_license = if node.is_a(&["expandedlicensing_CustomLicense"]) {
             Some(Term::Iri(back.local(&custom_license_id(node)).into()))
         } else if node.is_a(&LICENSES) {
             plan.license_of(&node.subject).and_then(|license| {
-                let expression = Term::Literal {
-                    text: license.expression.into(),
-                    datatype: xsd("string"),
-                };
-                index
-                    .licenses
-                    .get(&expression)
-                    .map(|license| (*license).clone())
+                let in_back = license_in_back
+                    .entry(license.expression)
+                    .or_insert_with_key(|expression| {
+                        let expression = Term::Literal {
+                            text: (**expression).into(),
+                            datatype: xsd("string"),
+                        };
+                        index.licenses.get(&expression).copied()
+                    });
+                in_back.cloned()
             })
         } else {
             None

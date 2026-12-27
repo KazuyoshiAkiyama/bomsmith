@@ -9,7 +9,7 @@ use crate::cdx_to_spdx3::relationships::{states_relationship, vex_status};
 use crate::cdx_to_spdx3::{
     CONTAINED_BY, KEPT_TYPE, SYFT_CPE, cpe_type, is_media_type, is_security_txt, purl_uses_group,
 };
-use crate::spdx3_to_spdx2::context::read_license;
+use crate::spdx3_to_spdx2::context::{SharedExpression, read_license};
 use crate::spdx3_to_spdx2::nodes::{Node, key, sorted};
 use bomsmith_fmt_cdx::tables::{self, VexStatus};
 use bomsmith_fmt_cdx::{Component, Document, Metadata, Vulnerability};
@@ -226,7 +226,7 @@ fn component_type(node: &Node) -> &'static str {
 }
 
 pub(super) struct WrittenLicense<'g> {
-    pub expression: String,
+    pub expression: SharedExpression,
     custom: Option<&'g Node>,
 }
 
@@ -464,7 +464,7 @@ impl<'g> Plan<'g> {
 
     pub(crate) fn license_of(&self, license: &Term) -> Option<WrittenLicense<'g>> {
         let of_custom = |custom| WrittenLicense {
-            expression: custom_license_id(custom),
+            expression: SharedExpression::new(&custom_license_id(custom)),
             custom: Some(custom),
         };
         let is_custom = |node: &&Node| node.is_a(&["expandedlicensing_CustomLicense"]);
@@ -478,7 +478,7 @@ impl<'g> Plan<'g> {
             &mut self.known_licenses.borrow_mut(),
             license,
         )?;
-        let expression = license.expression.to_string();
+        let expression = license.expression;
         if ["NOASSERTION", "NONE"].contains(&&*expression) {
             return None;
         }

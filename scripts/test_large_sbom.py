@@ -124,6 +124,35 @@ class LargeSbom(unittest.TestCase):
         others = [conjunctive(f"other{i}", "top") for i in range(30_000)]
         self.assertEqual(self.written_expressions_with_input_given_back([*members, *sets, *others]), NO_EXPRESSION)
 
+    def test_licenses_that_share_one_long_expression(self):
+        iri = "https://e.org/s#".__add__
+        long = [{"type": "simplelicensing_LicenseExpression", "spdxId": iri(letter), "simplelicensing_licenseExpression": letter * (1 << 20)}
+                for letter in "xy"]
+        shared = [{"type": "expandedlicensing_ConjunctiveLicenseSet", "spdxId": iri(f"s{i}"), "expandedlicensing_member": [iri("x"), iri("y")]}
+                  for i in range(2000)]
+        shared += [{"type": "expandedlicensing_OrLaterOperator", "spdxId": iri(f"o{i}"), "expandedlicensing_subjectLicense": iri("x")}
+                   for i in range(2000)]
+        info = {"@id": "_:c", "type": "CreationInfo", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": [iri("a")]}
+        graph = [{"type": "Person", "spdxId": iri("a"), "name": "A"}, {"type": "software_Package", "spdxId": iri("p"), "name": "p"},
+                 {"type": "SpdxDocument", "spdxId": iri("d"), "name": "d", "rootElement": [iri("p")]},
+                 {"type": "Relationship", "spdxId": iri("r"), "from": iri("p"), "relationshipType": "hasDeclaredLicense", "to": [iri("s0")]},
+                 {"type": "Relationship", "spdxId": iri("q"), "from": iri("p"), "relationshipType": "hasConcludedLicense", "to": [iri("o0")]}]
+        WORK.mkdir(parents=True, exist_ok=True)
+        source, converted = WORK / "long-license.3.json", WORK / "long-license.out"
+        source.write_text(json.dumps({"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+                                      "@graph": [info, *({**e, "creationInfo": "_:c"} for e in graph + long + shared)]}))
+        both, later = f"{'x' * (1 << 20)} AND {'y' * (1 << 20)}", "x" * (1 << 20) + "+"
+        for form in ("spdx3", "spdx3-to-cdx"):
+            self.bomsmith("convert", form, CONTEXT, source, converted, WORK / "report", memory=1 << 30)
+            output = json.loads(converted.read_text())
+            if form == "spdx3":
+                [package] = output["packages"]
+                written = [package["licenseDeclared"], package["licenseConcluded"]]
+            else:
+                written = [entry["expression"] for entry in output["metadata"]["component"]["licenses"]]
+            self.assertTrue(both in written, form)
+            self.assertTrue(form == "spdx3-to-cdx" or later in written, form)
+
     def test_a_long_chain_of_blank_nodes(self):
         WORK.mkdir(parents=True, exist_ok=True)
         info = {"@id": "_:c", "type": "CreationInfo", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z",
