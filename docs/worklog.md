@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-27 | The seven crates are ready for crates.io, and none is published (B44 of `docs/open-questions.md`). Each package has its license texts and its data files, and `scripts/check_packages.sh` builds each one from its own files. `bomsmith-fmt-spdx3` needs a new version of `spdx3-rs` on crates.io first. |
 | 2026-12-27 | The package `bomsmith` is split into seven crates (J76). A script moved the modules. It then made each item private to its crate, and public again only where the compiler asked for it. No output and no report changes. B44 of `docs/open-questions.md` records why the plan of the specification for crates.io is not possible. |
 | 2026-12-27 | The conversions from SPDX 3 look for white space in a license expression once. They looked again for each `OrLaterOperator`, `WithAdditionOperator`, and license set that uses the expression. 4,000 `OrLaterOperator` elements on one expression of 4 MiB need 1.5 s instead of 11 s. No output and no report changes. |
 | 2026-12-27 | A smaller set of triples in the comparison of `convert spdx3-to-cdx` was tried and rejected. The set held only the blank nodes with a name that several nodes share, and the graph gave the others. An SBOM of 48 MB took 33.1 s instead of 34.6 s and 3.1 GB instead of 3.3 GB, and one of 9.5 MB took the same time. The change adds about 50 lines. |
@@ -146,7 +147,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 ## What to do next
 
 1. Treat the slow inputs of `docs/rust-implementation.md`, "Speed and memory".
-2. Settle B44 of `docs/open-questions.md` before the first publication.
+2. Publish the crates by the steps in B44 of `docs/open-questions.md`, when the maintainer orders it.
 3. Changes that the maintainer orders after a review. The maintainer has not reviewed these parts.
    - The judgments of B43 in `docs/open-questions.md`, which the judgments pages show with examples.
    - Rows G1 to G48 of `docs/ambiguities.md`, and the loss patterns of `docs/conversion-rules.md`.

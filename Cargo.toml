@@ -7,17 +7,18 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
+repository = "https://github.com/KazuyoshiAkiyama/bomsmith"
 
 [workspace.dependencies]
-bomsmith-check = { path = "crates/bomsmith-check" }
-bomsmith-convert = { path = "crates/bomsmith-convert" }
-bomsmith-fmt-cdx = { path = "crates/bomsmith-fmt-cdx" }
-bomsmith-fmt-spdx2 = { path = "crates/bomsmith-fmt-spdx2" }
-bomsmith-fmt-spdx3 = { path = "crates/bomsmith-fmt-spdx3" }
-bomsmith-model = { path = "crates/bomsmith-model" }
+bomsmith-check = { path = "crates/bomsmith-check", version = "0.1.0" }
+bomsmith-convert = { path = "crates/bomsmith-convert", version = "0.1.0" }
+bomsmith-fmt-cdx = { path = "crates/bomsmith-fmt-cdx", version = "0.1.0" }
+bomsmith-fmt-spdx2 = { path = "crates/bomsmith-fmt-spdx2", version = "0.1.0" }
+bomsmith-fmt-spdx3 = { path = "crates/bomsmith-fmt-spdx3", version = "0.1.0" }
+bomsmith-model = { path = "crates/bomsmith-model", version = "0.1.0" }
 regex = "1"
 sha2 = "0.10"
-spdx3-rs = { git = "https://github.com/KazuyoshiAkiyama/spdx3-rs", rev = "91b7f18" }
+spdx3-rs = { git = "https://github.com/KazuyoshiAkiyama/spdx3-rs", rev = "91b7f18", version = "0.0.2" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -1132,9 +1132,24 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 
 ## B44. Publication of the crates
 
-Open. Section 12 of `docs/spec.md` publishes `bomsmith-model`, `bomsmith-fmt-*`, and the CLI on crates.io first, and keeps the other crates back. This is not possible, because crates.io accepts a crate only when it also has each dependency of that crate. The CLI needs `bomsmith-convert` and `bomsmith-check`. [Specifying Dependencies](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html) of the Cargo Book gives this rule.
+Decided on 2026-12-27. The maintainer decided to publish all seven crates on crates.io. Before the decision, section 12 of `docs/spec.md` named only `bomsmith-model`, `bomsmith-fmt-*`, and the CLI. That plan was not possible, because crates.io accepts a crate only when it also has each dependency of that crate, and the CLI needs `bomsmith-convert` and `bomsmith-check`. [Specifying Dependencies](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html) of the Cargo Book gives this rule.
 
-- Provisional answer. Publish all seven crates, and say in the description of `bomsmith-convert` and `bomsmith-check` that their interface can change. Until the maintainer decides, each crate has `publish = false`.
-- `spdx3-rs` also has to be on crates.io before `bomsmith-fmt-spdx3` (J57).
-- Each dependency on another crate of bomsmith needs a version next to its path.
-- Some crates include files of `schema/` and `spec-sources/` from outside their folder. A package for crates.io has only the files of its own folder.
+- The descriptions and the documentation of `bomsmith-convert` and `bomsmith-check` say that their interface can change in any version.
+- A package has only the files of its own folder. For each license text, table, and schema in another folder, the crate has a symbolic link. Cargo packages the file that the link names.
+- A crate with data from the SPDX Project has the license `Apache-2.0 AND Community-Spec-1.0`, as in `REUSE.toml`.
+- `scripts/check_packages.sh` builds each package from its own files and uploads nothing. `scripts/check.sh` runs it.
+- No crate is published yet, and `publish = false` stays in `Cargo.toml` until the maintainer orders the publication.
+
+The publication has these steps:
+
+1. Publish a version of `spdx3-rs` with the interface that bomsmith uses. On 2026-12-27, crates.io had only version 0.0.1, which reserves the name.
+2. Set `version` of `spdx3-rs` in `Cargo.toml` to that version, and remove `git` and `rev`.
+3. Change `publish = false` in `[workspace.package]` to `publish = true`.
+4. Run `cargo publish --workspace --exclude xtask`. Cargo uploads each crate after its dependencies.
+5. If crates.io refuses the last crates, publish each one with `cargo publish -p` after the wait that the message gives. crates.io [limits the number of new crates](https://github.com/rust-lang/crates.io/blob/main/src/rate_limiter.rs) from one account: five at once, and then one every ten minutes.
+
+## B45. The license in the specification
+
+Open. Section 12 of `docs/spec.md` gives the license MIT. `LICENSE`, `REUSE.toml`, and each `Cargo.toml` give Apache-2.0, and some files are also under Community-Spec-1.0.
+
+- Provisional answer. Correct the specification to Apache-2.0. The repository is public under this license. Until the maintainer decides, the specification stays as it is.

@@ -143,7 +143,7 @@ The supported environment is Linux x86_64 only. Treat WSL2 as Linux.
 | What is shipped | A CLI and a library. The CLI is a thin wrapper over the library. |
 | Configuration | TOML project configuration kept in the repository. A CLI argument can override it. |
 | Distribution | A Linux x86_64 (glibc) binary (GitHub Releases), cargo install, and a container image. A musl static binary was dropped from the requirements by the maintainer's decision (open-questions B22). |
-| Publication on crates.io | At first, only `bomsmith-model`, `bomsmith-fmt-*`, and the CLI. The others have `publish = false`. |
+| Publication on crates.io | All crates (open-questions B44): `bomsmith-model`, `bomsmith-fmt-*`, `bomsmith-convert`, `bomsmith-check`, and the CLI. The interface of `bomsmith-convert` and of `bomsmith-check` can change in any version, and their descriptions say so. |
 | License | MIT |
 | Dependencies | A dependency on a C library is allowed. An optional function is split off by a feature. |
 

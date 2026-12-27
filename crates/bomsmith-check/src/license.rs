@@ -15,7 +15,7 @@ struct Identifiers {
 }
 
 static IDENTIFIERS: LazyLock<Identifiers> = LazyLock::new(|| {
-    let bytes = include_bytes!("../../../spec-sources/spdx-license-ids.json");
+    let bytes = include_bytes!("../spdx-license-ids.json");
     let lists = json::parse(bytes).unwrap_or(Json::Null);
     let names = |key| {
         let names = lists.get(key).and_then(Json::as_array).unwrap_or_default();

@@ -1,9 +1,11 @@
 [package]
 name = "bomsmith-convert"
 version.workspace = true
+description = "Converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, and lists the losses. The interface can change in any version."
 edition.workspace = true
-license.workspace = true
+license = "Apache-2.0 AND Community-Spec-1.0"
 publish.workspace = true
+repository.workspace = true
 
 [dependencies]
 bomsmith-fmt-cdx.workspace = true

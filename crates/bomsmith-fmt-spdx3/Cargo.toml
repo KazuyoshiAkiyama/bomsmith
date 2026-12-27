@@ -1,9 +1,11 @@
 [package]
 name = "bomsmith-fmt-spdx3"
 version.workspace = true
+description = "Reads and writes SPDX 3.0.1 in JSON-LD"
 edition.workspace = true
-license.workspace = true
+license = "Apache-2.0 AND Community-Spec-1.0"
 publish.workspace = true
+repository.workspace = true
 
 [dependencies]
 bomsmith-model.workspace = true

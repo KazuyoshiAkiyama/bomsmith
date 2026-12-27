@@ -11,7 +11,8 @@ proofs of correctness, which the branch
 The previous implementation is bomsmith 0.1 (frozen). This repository carries
 over its tests and its functional specification, not its code or interfaces.
 
-- `bomsmith/`: the library and the program
+- `bomsmith/`: the program
+- `crates/`: the libraries, one for each function
 - `xtask/`: the generator of the SPDX 3 tables and the rules from `spec-sources/`
 - `schema/`: the JSON Schema of the loss list, and the tables of the SPDX 3 model
 - `spec-sources/`: the official SPDX 3.0.1 model and context, and the rule packs

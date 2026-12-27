@@ -19,7 +19,7 @@ use bomsmith_model::n_triples;
 
 const REFUSED: u8 = 2;
 const HAS_LOSSES: u8 = 3;
-const LOSS_LIST_SCHEMA: &str = include_str!("../../schema/loss-list.schema.json");
+const LOSS_LIST_SCHEMA: &str = include_str!("../loss-list.schema.json");
 const USAGE: &str = "usage:
   bomsmith convert (json|tv|cdx) CONTEXT INPUT OUTPUT REPORT [--nt FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
   bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
