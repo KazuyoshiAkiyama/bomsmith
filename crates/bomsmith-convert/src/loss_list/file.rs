@@ -67,6 +67,11 @@ pub(super) struct File<'a> {
     pub unread: Vec<Unread>,
 }
 
+/// No string of JSON holds a quote without a backslash.
+pub(super) fn without_promise(promising_text: &str) -> String {
+    promising_text.replacen(r#""givesInputBack": true"#, r#""givesInputBack": false"#, 1)
+}
+
 fn count(count: usize) -> Json {
     Json::Number(Number::from_count(count))
 }
@@ -154,7 +159,9 @@ impl<'a> File<'a> {
             ),
             ("unread", Json::Array(unread.collect())),
         ]);
-        file.pretty(&KEY_ORDER)
+        let mut text = file.pretty(&KEY_ORDER);
+        text.shrink_to_fit();
+        text
     }
 
     pub(crate) fn from_json(json: &'a Json) -> Result<File<'a>, String> {

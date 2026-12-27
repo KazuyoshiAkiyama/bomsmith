@@ -23,6 +23,14 @@ fn renamed<'n>(names: &'n Names, term: &'n Term) -> &'n Term {
     }
 }
 
+fn labeled<'n>(labels: &'n Names, term: &'n Term) -> &'n Term {
+    if is_blank(term) {
+        renamed(labels, term)
+    } else {
+        term
+    }
+}
+
 fn triples(graph: &Graph) -> impl Iterator<Item = (&Term, &Iri, &Term)> {
     graph.nodes.iter().flat_map(|(subject, properties)| {
         properties.iter().flat_map(move |(property, objects)| {
@@ -37,14 +45,25 @@ pub(super) fn with_names(graph: &Graph, names: &Names) -> Graph {
     graph.map_terms(|term| renamed(names, term).clone())
 }
 
+pub(super) fn with_labels(graph: &Graph, labels: &Names) -> Graph {
+    graph.map_terms(|term| labeled(labels, term).clone())
+}
+
 pub(super) type PropertiesOf<'g> = HashMap<&'g Term, Vec<(&'g Iri, &'g Term)>>;
 
 pub(super) fn properties_of<'g>(graph: &'g Graph, names: Option<&'g Names>) -> PropertiesOf<'g> {
     let renamed = |term| names.map_or(term, |names| renamed(names, term));
     let mut properties = PropertiesOf::new();
-    for (subject, property, object) in triples(graph) {
-        let of_subject = properties.entry(renamed(subject)).or_default();
-        of_subject.push((property, renamed(object)));
+    for (subject, of_subject) in &graph.nodes {
+        let values = of_subject.iter().flat_map(|(property, objects)| {
+            objects
+                .iter()
+                .map(move |object| (property, renamed(object)))
+        });
+        properties
+            .entry(renamed(subject))
+            .or_default()
+            .extend(values);
     }
     properties
 }
@@ -145,7 +164,7 @@ pub(super) fn labels_of(graph: &Graph) -> Names {
 }
 
 pub fn with_content_labels(graph: &Graph) -> Graph {
-    with_names(graph, &labels_of(graph))
+    with_labels(graph, &labels_of(graph))
 }
 
 const IDENTIFYING_PROPERTIES: [&str; 7] = [
@@ -191,9 +210,14 @@ fn match_nodes(known: &Names, input: &Graph, back: &Graph) -> Names {
     let back_properties = properties_of(back, None);
     let back_labels = content_labels(&back_properties);
     let mut labels_with_names = None;
+    let mut names_at_last_search = [None; 2];
     for is_all in [true, true, false, true, false, false] {
         if names.len() == of_input.len() || names.len() == of_back.len() {
             break;
+        }
+        let last = names_at_last_search[usize::from(is_all)].replace(names.len());
+        if last == Some(names.len()) {
+            continue;
         }
         let found = {
             let properties = properties_of(input, Some(&names));
@@ -220,16 +244,16 @@ fn match_nodes(known: &Names, input: &Graph, back: &Graph) -> Names {
     names
 }
 
-fn creation_infos(graph: &Graph) -> Vec<(&Term, &Term)> {
+type ElementAndInfo<'g> = (&'g Term, &'g Term);
+
+fn creation_infos(graph: &Graph) -> impl Iterator<Item = ElementAndInfo<'_>> {
     let creation_info = iri("creationInfo");
     triples(graph)
-        .filter(|(_, property, info)| **property == creation_info && is_blank(info))
+        .filter(move |(_, property, info)| **property == creation_info && is_blank(info))
         .map(|(element, _, info)| (element, info))
-        .collect()
 }
 
-fn match_creation_infos(input: &Graph, back: &Graph) -> Names {
-    let (of_input, of_back) = (creation_infos(input), creation_infos(back));
+fn match_creation_infos(of_input: &[ElementAndInfo], of_back: &HashSet<ElementAndInfo>) -> Names {
     let info_of: HashMap<&Term, &Term> = of_input.iter().copied().collect();
     let in_input: HashSet<&Term> = of_input.iter().map(|(_, info)| *info).collect();
     let in_back: HashSet<&Term> = of_back.iter().map(|(_, info)| *info).collect();
@@ -277,14 +301,24 @@ pub(super) fn align_nodes(
         (key(original).into_owned(), key(converted).into_owned())
     };
     let mut renamed: Renamed = names.iter().map(pair).collect();
-    let back = with_content_labels(&with_names(&back, &originals(&renamed)));
-    let creation_infos = match_creation_infos(labeled_input, &back);
+    let originals = originals(&renamed);
+    let labels = content_labels(&properties_of(&back, Some(&originals)));
+    let of_input: Vec<_> = creation_infos(labeled_input).collect();
+    let of_back = creation_infos(&back).map(|(element, info)| {
+        let original = |term| labeled(&labels, self::renamed(&originals, term));
+        (original(element), original(info))
+    });
+    let creation_infos = match_creation_infos(&of_input, &of_back.collect());
     renamed.extend(
         creation_infos
             .iter()
             .map(|(b, original)| pair((original, b))),
     );
-    (renamed, with_names(&back, &creation_infos))
+    let aligned = back.map_terms(|term| {
+        let original = labeled(&labels, self::renamed(&originals, term));
+        labeled(&creation_infos, original).clone()
+    });
+    (renamed, aligned)
 }
 
 pub(super) fn has_ring(graph: &Graph) -> bool {
@@ -347,7 +381,7 @@ struct Copier<'g> {
 
 impl<'g> Copier<'g> {
     fn place(&mut self, subject: &Term, property: &Iri, object: &'g Term) {
-        if !self.sizes.contains_key(object) {
+        if !(is_blank(object) && self.sizes.contains_key(object)) {
             self.out.insert(subject, property, object.clone());
             return;
         }
@@ -364,7 +398,8 @@ impl<'g> Copier<'g> {
 }
 
 fn with_copies(graph: &Graph) -> Graph {
-    let held: HashSet<&Term> = triples(graph).map(|(_, _, object)| object).collect();
+    let objects = triples(graph).map(|(_, _, object)| object);
+    let held: HashSet<&Term> = objects.filter(|object| is_blank(object)).collect();
     let mut copier = Copier {
         graph,
         sizes: copied_sizes(graph),
@@ -372,7 +407,8 @@ fn with_copies(graph: &Graph) -> Graph {
         out: Graph::default(),
     };
     for (subject, property, object) in triples(graph) {
-        if !(copier.sizes.contains_key(subject) && held.contains(subject)) {
+        let is_copied = |node| copier.sizes.contains_key(node) && held.contains(node);
+        if !(is_blank(subject) && is_copied(subject)) {
             copier.place(subject, property, object);
         }
     }

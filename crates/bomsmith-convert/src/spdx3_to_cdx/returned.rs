@@ -16,7 +16,7 @@ use bomsmith_model::vocabulary::iri;
 const COLOR_ROUNDS: usize = 8;
 
 pub(crate) type Triple = (Term, Iri, Term);
-type Names = HashMap<Term, Term>;
+pub(crate) type Names = HashMap<Term, Term>;
 
 fn renamed<'a>(names: &'a Names, term: &'a Term) -> &'a Term {
     names.get(term).unwrap_or(term)
@@ -404,6 +404,8 @@ pub(crate) fn base_of_output(namespace: &str, fields: &Object) -> String {
 }
 
 pub(crate) struct Losses {
+    pub(crate) base: String,
+    pub(crate) names: Names,
     pub(crate) triples: Vec<Triple>,
     pub(crate) iris: Vec<(String, String)>,
     pub(crate) shared_creation_nodes: HashSet<Term>,
@@ -447,6 +449,7 @@ pub(super) fn losses(plan: &Plan, fields: &Object, vulnerabilities: &[(&Term, Ob
         .root
         .and_then(|root| names.get(&plan.placed[root].node.subject))
         .cloned();
+    let names_in_back = names.clone();
     let mut names = names;
     names.extend(blanks);
 
@@ -497,8 +500,10 @@ pub(super) fn losses(plan: &Plan, fields: &Object, vulnerabilities: &[(&Term, Ob
         .filter(|(_, name)| **name == creation_info())
         .map(|(term, _)| term.clone());
     Losses {
+        names: names_in_back,
         triples: lost,
         iris,
         shared_creation_nodes: shared_creation_nodes.collect(),
+        base,
     }
 }

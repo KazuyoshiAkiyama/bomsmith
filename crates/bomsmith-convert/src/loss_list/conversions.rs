@@ -197,7 +197,7 @@ pub fn to_cyclonedx<'a>(
         input_id: document_id(&input),
         output,
         output_id: serial_number(&fields),
-        known_names: spdx3_to_cdx::names_after_reverse(&input, &model.classes, &fields),
+        known_names: conversion.names_after_reverse(&input, &model.classes, &fields),
         reasons,
         unread: parts.chain(surrogates).collect(),
         content: Content::Graph(input),

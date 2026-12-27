@@ -7,7 +7,7 @@ mod report;
 pub(crate) mod returned;
 mod rules;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use crate::cdx_to_spdx3::convert_input;
 use crate::cdx_to_spdx3::input::Input;
@@ -15,15 +15,16 @@ use crate::spdx3_to_spdx2::nodes::{Node, in_order};
 use crate::spdx3_to_spdx2::unread::unread_parts;
 use bomsmith_fmt_cdx as cdx;
 use bomsmith_fmt_spdx3::Context;
-use bomsmith_model::graph::{Graph, Iri, Term};
+use bomsmith_model::graph::{Graph, Iri};
 use bomsmith_model::json::{self, Json, Object};
 use read::{Plan, Source};
-use returned::{Losses, base_of_output, names_in_back};
+use returned::{Losses, Names, base_of_output, names_in_back};
 
 pub struct Conversion {
     /// The text of the CycloneDX document.
     pub output: String,
     pub(crate) losses: Losses,
+    uses_kept: bool,
 }
 
 fn convert_with(
@@ -39,7 +40,11 @@ fn convert_with(
     let output = Json::Object(fields).pretty(&[]);
     cdx::read(output.as_bytes())
         .map_err(|e| format!("bomsmith does not read the output of this conversion: {e}"))?;
-    Ok(Conversion { output, losses })
+    Ok(Conversion {
+        output,
+        losses,
+        uses_kept,
+    })
 }
 
 /// `classes` holds the IRI of each class of SPDX 3.
@@ -53,18 +58,6 @@ pub(crate) fn document_of(graph: &Graph, classes: &HashSet<Iri>) -> Json {
     let nodes = in_order(graph);
     let plan = Plan::new(Source::new(graph, &nodes, classes, true));
     Json::Object(plan.document(&plan.vulnerability_entries()))
-}
-
-pub(crate) fn names_after_reverse(
-    graph: &Graph,
-    classes: &HashSet<Iri>,
-    output: &Object,
-) -> HashMap<Term, Term> {
-    let nodes = in_order(graph);
-    let plan = Plan::new(Source::new(graph, &nodes, classes, true));
-    let back = Input::new(output, base_of_output("", output));
-    let back_graph = convert_input(&back);
-    names_in_back(&plan, &back, &back_graph, &plan.vulnerability_entries())
 }
 
 type Parts = Vec<(String, Json)>;
@@ -82,6 +75,23 @@ pub(crate) fn unread_input(
 }
 
 impl Conversion {
+    pub(crate) fn names_after_reverse(
+        &self,
+        graph: &Graph,
+        classes: &HashSet<Iri>,
+        output: &Object,
+    ) -> Names {
+        let base = base_of_output("", output);
+        if self.uses_kept && self.losses.base == base {
+            return self.losses.names.clone();
+        }
+        let nodes = in_order(graph);
+        let plan = Plan::new(Source::new(graph, &nodes, classes, true));
+        let back = Input::new(output, base);
+        let back_graph = convert_input(&back);
+        names_in_back(&plan, &back, &back_graph, &plan.vulnerability_entries())
+    }
+
     /// `bytes` is the document that `graph` comes from.
     pub fn reported_losses(
         &self,

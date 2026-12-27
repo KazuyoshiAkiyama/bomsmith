@@ -198,6 +198,28 @@ class LargeSbom(unittest.TestCase):
         self.bomsmith("convert", "spdx3-to-cdx", CONTEXT, source, output, WORK / "build.report", "--loss-list", losses)
         self.assertTrue(json.loads(losses.read_text())["givesInputBack"])
 
+    def test_a_package_with_many_vex_statements(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        element = lambda kind, id, **fields: {"type": kind, "spdxId": f"https://e.org/v#{id}", "creationInfo": "_:c", **fields}
+        graph = [
+            {"@id": "_:c", "type": "CreationInfo", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": ["https://e.org/v#a"]},
+            element("Person", "a", name="A"), element("software_Package", "p", name="p"),
+            element("SpdxDocument", "d", name="d", rootElement=["https://e.org/v#p"])]
+        for i in range(8000):
+            cve = f"CVE-2026-{i:05}"
+            graph.append(element("security_Vulnerability", f"v{i}", name=cve, externalIdentifier=[
+                {"type": "ExternalIdentifier", "externalIdentifierType": "cve", "identifier": cve}]))
+            graph.append(element(
+                "security_VexFixedVulnAssessmentRelationship", f"x{i}", relationshipType="fixedIn",
+                **{"from": f"https://e.org/v#v{i}"}, to=["https://e.org/v#p"], security_vexVersion="1"))
+        graph.append(element("Relationship", "r", relationshipType="hasAssociatedVulnerability",
+                             **{"from": "https://e.org/v#p"}, to=[f"https://e.org/v#v{i}" for i in range(8000)]))
+        source, output, losses = WORK / "vex.json", WORK / "vex.cdx.json", WORK / "vex.losses"
+        source.write_text(json.dumps({"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": graph}))
+        self.bomsmith("convert", "spdx3-to-cdx", CONTEXT, source, output, WORK / "vex.report", "--loss-list", losses,
+                      memory=600 << 20)
+        self.assertTrue(json.loads(losses.read_text())["givesInputBack"])
+
     def test_packages_with_no_file(self):
         WORK.mkdir(parents=True, exist_ok=True)
         source = WORK / "shared.json"

@@ -27,7 +27,7 @@ use file::{File, Origin, Unread};
 use kinds::{OTHER_FORM, Reason, Reasons};
 pub use written_form::with_content_labels;
 use written_form::{
-    Names, Renamed, align_nodes, has_ring, originals, reads_back, with_names, written_form,
+    Names, Renamed, align_nodes, has_ring, originals, reads_back, with_labels, written_form,
     written_form_of_labeled,
 };
 
@@ -175,7 +175,7 @@ impl Conversion<'_> {
         let (labeled, back) = both(
             || match &self.content {
                 Content::Json(_) => None,
-                Content::Graph(graph) => Some(with_names(graph, &self.labels_of_input)),
+                Content::Graph(graph) => Some(with_labels(graph, &self.labels_of_input)),
             },
             || self.direction.reconvert(model, self.output.as_bytes()),
         );
@@ -217,36 +217,37 @@ impl Conversion<'_> {
                 )
             },
         );
-        let mut file = File {
+        drop(self.reasons);
+        let file = File {
             direction: self.direction,
             serialization: self.serialization.to_owned(),
             input: Origin {
                 document_id: self.input_id,
                 sha256: canonical::sha256(self.input),
             },
+            gives_input_back: content_sha256.is_some(),
             content_sha256,
             output: Origin {
                 document_id: self.output_id,
                 sha256: canonical::sha256(self.output.as_bytes()),
             },
-            gives_input_back: false,
             renamed,
             losses,
             unread: self.unread,
         };
         let mut text = file.to_text();
-        if gives_input_back(&text, self.direction, &back) {
-            file.gives_input_back = true;
-            text = file.to_text();
-        }
         let counts = file.counts_by_kind().into_iter();
         let counts = counts.filter(|(kind, _)| *kind != OTHER_FORM.name);
-        Ok(LossList {
-            text,
-            counts: counts
-                .map(|(kind, count)| (kind.to_owned(), count))
-                .collect(),
-        })
+        let counts = counts
+            .map(|(kind, count)| (kind.to_owned(), count))
+            .collect();
+        let is_promised = file.gives_input_back;
+        drop(file);
+        drop(input);
+        if is_promised && !gives_input_back(&text, self.direction, &back) {
+            text = file::without_promise(&text);
+        }
+        Ok(LossList { text, counts })
     }
 }
 
