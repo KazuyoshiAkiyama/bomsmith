@@ -80,7 +80,7 @@ The Lean files, the commands of `oracle`, and the scripts for them that this doc
 
 ### What remains
 
-- Tags such as `ArtifactOfProjectName`, and the JSON field `artifactOfs`. 0.1 reads them and records a loss (`spdx2-to-spdx3/deprecated-field`). The Lean model does not have the field yet. tag-value warns about an unknown tag, and JSON ignores the field. Add the field to the model so that E3 can declare the loss.
+- Tags such as `ArtifactOfProjectName`, and the JSON field `artifactOfs`. 0.1 reads them and records a loss (`spdx2-to-spdx3/deprecated-field`). The document type does not have the field. The readers declare each value as that loss instead (B46 of `docs/open-questions.md`).
 - Speed. The definition is written as a specification over lists. `ownerOf` (which package a file comes after) compares file, package, and relationship counts against each other. It is slow on a large document. A faster version, and a proof that it returns the same result, belong to stage 4.
 
 ## 6. The type of the 2.3 to 3 conversion, and the draft theorem statements (approved 2026-12-05)

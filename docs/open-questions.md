@@ -1153,3 +1153,13 @@ The publication has these steps:
 Decided on 2026-12-27. The maintainer decided to correct section 12 of `docs/spec.md` from MIT to Apache-2.0. `LICENSE` and `REUSE.toml` already gave Apache-2.0, and the repository is public under it. Of the seven crates for crates.io, four gave Apache-2.0. The other three gave `Apache-2.0 AND Community-Spec-1.0`, because they hold data from the SPDX Project. The section also names the files that are under Community-Spec-1.0 or CC0-1.0.
 
 A comparison of every license statement in the repository found two more gaps. `THIRD-PARTY.md` named `bomsmith/` as the user of `regex`, `sha2`, and `spdx3-rs`, which three crates under `crates/` now use. `xtask/Cargo.toml` gave no license.
+
+## B46. The `artifactOfs` field of SPDX 2.3
+
+Decided on 2026-12-27. The maintainer decided to keep `artifactOfs` out of the SPDX 2.3 document type. SPDX 2.3 deprecates the field, and SPDX 3.0.1 has no counterpart. The reader declares each value that it finds as the loss `deprecated-field`.
+
+- JSON. The report names the place, such as `/files/0/artifactOfs`, and gives the value. The loss list has an entry for the value, and `bomsmith restore` puts it back.
+- Tag-value. Each line with a tag that starts with `ArtifactOf` is a loss at its line number. The loss list keeps the line in `unread`, for a person to read. `givesInputBack` is `false`, and `bomsmith restore` does not put the line back.
+- Other option. Add the field to the document type. `bomsmith restore` could then put the field back for tag-value input too, but the type, both readers, and both writers would hold a deprecated field that no conversion uses.
+
+The example [`examples/lossy`](../examples/lossy/) has the field in its input and the loss in its report.
