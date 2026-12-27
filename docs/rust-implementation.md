@@ -114,7 +114,7 @@ The table shows one run each on an SPDX 2.3 document of 48 MB, the result of `do
 - A long chain of blank nodes in SPDX 3 below an element that SPDX 2.3 keeps. The report names each node of the chain by the whole path to it. 4,000 nodes give a report of 153 MB in 0.6 s, with 0.3 GB of memory.
 - Annotations of SPDX 3 that share one creation information with many creators. The report has one entry for each annotation and each creator that SPDX 2.3 does not keep. 2,000 of both give a report of 756 MB in 9 s, with 1.5 GB of memory.
 - A long chain of blank nodes in SPDX 3 that several blank nodes with the same content each name in full. The time grows with the square of its length. 8,000 nodes that two others name need 9 s.
-- License sets of SPDX 3 that each add a different member to one long expression. The conversions keep the expression of each license, so each set has its own copy. 1,000 sets that share an expression of 1 MiB need 1.0 GB, with 2.4 s for `convert spdx3` and 0.7 s for `convert spdx3-to-cdx`. Licenses that an operator makes from the same parts share one expression, so they add no copy.
+- License sets of SPDX 3 that each add a different member to one long expression. The conversions keep the expression of each license, so each set has its own copy. 1,000 sets that share an expression of 1 MiB need 1.0 GB, with 2.4 s for `convert spdx3` and 0.7 s for `convert spdx3-to-cdx`. Licenses that an operator makes from the same parts share one expression, so they add no copy. B47 of `docs/open-questions.md` records why this stays.
 - Packages that share one license expression with many `LicenseRef-` identifiers. SPDX 2.3 states the whole expression in each package, and the report on the conversion to SPDX 3 names each package for each identifier. 1,000 packages with a set of 1,000 members need 0.5 s in each direction. The document of SPDX 2.3 has 32 MB, and the report of `convert json` has 133 MB.
 - An element of SPDX 3 with thousands of properties that several objects of `@graph` give in descending order. A file of 12 MB with 400 elements of 4,090 properties each needs 4.4 s, and 2.0 s in ascending order. A `VecDeque` in `SmallMap` removes the difference, but `convert json` then needs 4 % more time for an ordinary SBOM.
 
@@ -123,5 +123,7 @@ The table shows one run each on an SPDX 2.3 document of 48 MB, the result of `do
 | `convert json` | 10 s | 1.6 GB |
 | `convert spdx3` on the result | 21 s | 2.5 GB |
 | `convert spdx3-to-cdx` on the result | 38 s | 3.2 GB |
+
+The option `--loss-list` adds the largest part of the time of a conversion from SPDX 3, because it converts the output back and compares it with the input. For a document with 5,000 packages, 5,000 files, and 5,000 relationships, `convert spdx3` needs 4.6 s with it and 1.1 s without it. `convert spdx3-to-cdx` needs 7.6 s with it and 1.8 s without it.
 
 The objects of `Json`, the properties of `Graph`, and the properties of the nodes that a conversion reads are in a `SmallMap`, a sorted `Vec`. J72 of `docs/open-questions.md` gives the reason and the numbers before and after. A conversion writes its report one entry at a time (J73). The text of an SPDX 3 document is made one node at a time, without a JSON tree of the whole document.

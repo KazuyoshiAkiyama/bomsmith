@@ -16,7 +16,10 @@ const COPIED_NODES: usize = 16;
 const BYTES_OF_A_NODE: usize = 1024;
 
 fn renamed<'n>(names: &'n Names, term: &'n Term) -> &'n Term {
-    names.get(term).unwrap_or(term)
+    match term {
+        Term::Literal { .. } => term,
+        _ => names.get(term).unwrap_or(term),
+    }
 }
 
 fn triples(graph: &Graph) -> impl Iterator<Item = (&Term, &Iri, &Term)> {
@@ -30,12 +33,7 @@ fn triples(graph: &Graph) -> impl Iterator<Item = (&Term, &Iri, &Term)> {
 }
 
 fn with_names(graph: &Graph, names: &Names) -> Graph {
-    let mut out = Graph::default();
-    for (subject, property, object) in triples(graph) {
-        let object = renamed(names, object).clone();
-        out.insert(renamed(names, subject), property, object);
-    }
-    out
+    graph.map_terms(|term| renamed(names, term).clone())
 }
 
 pub(super) type PropertiesOf<'g> = HashMap<&'g Term, Vec<(&'g Iri, &'g Term)>>;
@@ -230,20 +228,25 @@ pub(super) fn originals(renamed: &Renamed) -> Names {
         .collect()
 }
 
-pub(super) fn renamed_nodes(known: &Names, input: &Graph, back: &Graph) -> Renamed {
-    let names = match_nodes(known, input, back);
+pub(super) fn align_nodes(
+    known: &Names,
+    input: &Graph,
+    labeled_input: &Graph,
+    back: Graph,
+) -> (Renamed, Graph) {
+    let names = match_nodes(known, input, &back);
     let pair = |(original, converted): (&Term, &Term)| {
         (key(original).into_owned(), key(converted).into_owned())
     };
     let mut renamed: Renamed = names.iter().map(pair).collect();
-    let back = with_content_labels(&with_names(back, &originals(&renamed)));
-    let creation_infos = match_creation_infos(&with_content_labels(input), &back);
+    let back = with_content_labels(&with_names(&back, &originals(&renamed)));
+    let creation_infos = match_creation_infos(labeled_input, &back);
     renamed.extend(
         creation_infos
             .iter()
             .map(|(b, original)| pair((original, b))),
     );
-    renamed
+    (renamed, with_names(&back, &creation_infos))
 }
 
 pub(super) fn are_labels_exact(graph: &Graph) -> bool {
@@ -356,23 +359,23 @@ fn with_copies(graph: &Graph) -> Graph {
 pub(super) fn written_form(model: &Model, names: Names, graph: &Graph) -> Result<Json, String> {
     let (of_labels, of_iris): (Names, Names) =
         names.into_iter().partition(|(node, _)| is_blank(node));
-    let graph = with_content_labels(&with_names(graph, &of_iris));
-    model.write(&with_copies(&with_names(&graph, &of_labels)))
+    let labeled = with_content_labels(&with_names(graph, &of_iris));
+    written_form_of_labeled(model, &with_names(&labeled, &of_labels))
+}
+
+pub(super) fn written_form_of_labeled(model: &Model, labeled: &Graph) -> Result<Json, String> {
+    model.write(&with_copies(labeled))
 }
 
 fn without_datatypes(graph: &Graph) -> Graph {
-    let mut out = Graph::default();
-    for (subject, property, object) in triples(graph) {
-        let object = match object {
-            Term::Literal { text, .. } => Term::Literal {
-                text: text.clone(),
-                datatype: "".into(),
-            },
-            _ => object.clone(),
-        };
-        out.insert(subject, property, object);
-    }
-    with_content_labels(&out)
+    let none: Iri = "".into();
+    with_content_labels(&graph.map_terms(|term| match term {
+        Term::Literal { text, .. } => Term::Literal {
+            text: text.clone(),
+            datatype: none.clone(),
+        },
+        _ => term.clone(),
+    }))
 }
 
 /// Whether the reader accepts the written form, and each link is still a link.

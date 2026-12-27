@@ -113,6 +113,13 @@ pub struct Graph {
     pub subjects_in_insertion_order: Vec<Term>,
 }
 
+fn insert_object(properties: &mut Properties, predicate: &Iri, object: Term) {
+    match properties.get_mut(predicate) {
+        Some(objects) => objects.insert(object),
+        None => drop(properties.insert(predicate.clone(), Objects::One(object))),
+    }
+}
+
 impl Graph {
     pub fn insert(&mut self, subject: &Term, predicate: &Iri, object: Term) {
         let object = match self.nodes.get_key_value(&object) {
@@ -126,10 +133,24 @@ impl Graph {
                 self.nodes.entry(subject.clone()).or_default()
             }
         };
-        match properties.get_mut(predicate) {
-            Some(objects) => objects.insert(object),
-            None => drop(properties.insert(predicate.clone(), Objects::One(object))),
+        insert_object(properties, predicate, object);
+    }
+
+    pub fn map_terms(&self, new: impl Fn(&Term) -> Term) -> Graph {
+        let mut out = Graph::default();
+        for (subject, properties) in &self.nodes {
+            let subject = new(subject);
+            if !out.nodes.contains_key(&subject) {
+                out.subjects_in_insertion_order.push(subject.clone());
+            }
+            let of_subject = out.nodes.entry(subject).or_default();
+            for (predicate, objects) in properties {
+                for object in objects.iter() {
+                    insert_object(of_subject, predicate, new(object));
+                }
+            }
         }
+        out
     }
 
     pub fn objects(&self) -> impl Iterator<Item = (&Iri, &Term)> {
@@ -137,5 +158,24 @@ impl Graph {
             .values()
             .flatten()
             .flat_map(|(predicate, objects)| objects.iter().map(move |object| (predicate, object)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nodes_with_one_new_name_become_one_node() {
+        let [a, b, c] = ["a", "b", "c"].map(|name| Term::Iri(name.into()));
+        let mut graph = Graph::default();
+        graph.insert(&a, &"p".into(), c.clone());
+        graph.insert(&b, &"p".into(), a.clone());
+        graph.insert(&b, &"p".into(), c.clone());
+        let mapped = graph.map_terms(|term| if *term == b { a.clone() } else { term.clone() });
+        let mut expected = Graph::default();
+        expected.insert(&a, &"p".into(), c);
+        expected.insert(&a, &"p".into(), a.clone());
+        assert_eq!(mapped, expected);
     }
 }

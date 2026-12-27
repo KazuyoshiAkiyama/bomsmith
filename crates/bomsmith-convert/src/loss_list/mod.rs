@@ -24,7 +24,8 @@ use file::{File, Origin, Unread};
 use kinds::{OTHER_FORM, Reason, Reasons};
 pub use written_form::with_content_labels;
 use written_form::{
-    Names, Renamed, are_labels_exact, originals, reads_back, renamed_nodes, written_form,
+    Names, Renamed, align_nodes, are_labels_exact, originals, reads_back, written_form,
+    written_form_of_labeled,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,12 +108,11 @@ enum Content {
 }
 
 impl Content {
-    fn document(self, model: &Model, format: &Format, renamed: &Renamed) -> Result<Json, String> {
-        let document = match self {
-            Content::Json(json) => json,
-            Content::Graph(graph) => written_form(model, originals(renamed), &graph)?,
-        };
-        Ok(format.normal(document))
+    fn json(self, model: &Model, renamed: &Renamed) -> Result<Json, String> {
+        match self {
+            Content::Json(json) => Ok(json),
+            Content::Graph(graph) => written_form(model, originals(renamed), &graph),
+        }
     }
 }
 
@@ -159,21 +159,23 @@ impl Conversion<'_> {
     pub fn loss_list(self, model: &Model) -> Result<LossList, String> {
         let format = self.direction.source();
         let back = self.direction.reconvert(model, self.output.as_bytes())?;
-        let renamed = match (&self.content, &back) {
-            (Content::Graph(input), Content::Graph(back)) => {
-                renamed_nodes(&self.known_names, input, back)
-            }
-            _ => Renamed::new(),
-        };
-        let (input, is_written_exactly) = match self.content {
-            Content::Json(json) => (format.normal(json), true),
-            Content::Graph(graph) => {
-                let input = written_form(model, Names::new(), &graph)?;
+        let (input, back, renamed, is_written_exactly) = match (self.content, back) {
+            (Content::Graph(graph), Content::Graph(back)) => {
+                let labeled = with_content_labels(&graph);
+                let (renamed, back) = align_nodes(&self.known_names, &graph, &labeled, back);
+                let input = written_form_of_labeled(model, &labeled)?;
+                drop(labeled);
                 let is_exact = are_labels_exact(&graph) && reads_back(model, &input, &graph);
-                (format.normal(input), is_exact)
+                drop(graph);
+                let back = written_form_of_labeled(model, &back)?;
+                (input, back, renamed, is_exact)
+            }
+            (input, back) => {
+                let of_content = |content: Content| content.json(model, &Renamed::new());
+                (of_content(input)?, of_content(back)?, Renamed::new(), true)
             }
         };
-        let back = back.document(model, format, &renamed)?;
+        let (input, back) = (format.normal(input), format.normal(back));
         let reasons = Reasons::new(&self.reasons);
         let losses = entries::losses(
             format,
@@ -248,8 +250,8 @@ pub fn restore(model: &Model, output: &[u8], loss_list: &[u8]) -> Result<Restora
     let file = File::from_json(&json).map_err(Failure::LossList)?;
     let format = file.direction.source();
     let back = file.direction.reconvert(model, output);
-    let back = back.and_then(|back| back.document(model, format, &file.renamed));
-    let back = back.map_err(Failure::Output)?;
+    let back = back.and_then(|back| back.json(model, &file.renamed));
+    let back = format.normal(back.map_err(Failure::Output)?);
     let is_output_unchanged = canonical::sha256(output) == file.output.sha256;
     let Restored {
         document,

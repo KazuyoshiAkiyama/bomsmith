@@ -1163,3 +1163,10 @@ Decided on 2026-12-27. The maintainer decided to keep `artifactOfs` out of the S
 - Other option. Add the field to the document type. `bomsmith restore` could then put the field back for tag-value input too, but the type, both readers, and both writers would hold a deprecated field that no conversion uses.
 
 The example [`examples/lossy`](../examples/lossy/) has the field in its input and the loss in its report.
+
+## B47. License sets that each add a different member to one long expression
+
+Decided on 2026-12-27. The maintainer decided to change nothing. The conversions from SPDX 3 keep the expression of each license, so each set has its own copy of the long expression. 1,000 sets that share an expression of 1 MiB need 1.0 GB and 2.4 s in `convert spdx3`. No tool is known to write such a document.
+
+- Other option. Set a limit on the total size of all expressions. The memory would have a bound for a hostile input too, but an expression above the limit would become a loss.
+- Other option. Make only the expressions that the output states. The output would stay the same, but the license reader needs a new design.
