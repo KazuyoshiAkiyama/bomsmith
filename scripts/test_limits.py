@@ -142,10 +142,17 @@ class Limits(unittest.TestCase):
         self.assertEqual(self.convert("spdx3", spdx3({"zz": "HERE"}).replace('"HERE"', brackets))[0], 0)
 
     def test_tag_value(self):
-        text = lambda n: ("SPDXVersion: SPDX-2.3\nDataLicense: CC0-1.0\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: t\n"
-                          f"DocumentNamespace: {NS}\nCreator: Tool: t\nCreated: 2026-01-01T00:00:00Z\n"
-                          f"PackageName: p\nSPDXID: SPDXRef-{'i' * (32760 + n)}\nPackageDownloadLocation: NOASSERTION\n")
-        self.assertLimit("tv", text(0), text(1), "32768 bytes in an identifier")
+        header = ("SPDXVersion: SPDX-2.3\nDataLicense: CC0-1.0\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: t\n"
+                  f"DocumentNamespace: {NS}\nCreator: Tool: t\nCreated: 2026-01-01T00:00:00Z\n")
+        elements = {
+            "packages": "PackageName: p\nSPDXID: {}\nPackageDownloadLocation: NOASSERTION\n",
+            "files": "FileName: ./f\nSPDXID: {}\n",
+            "snippets": "SnippetSPDXID: {}\nSnippetFromFileSPDXID: SPDXRef-f\nSnippetByteRange: 1:2\n",
+        }
+        for name, element in elements.items():
+            with self.subTest(name):
+                text = lambda n: header + element.format("SPDXRef-" + "i" * (32760 + n))
+                self.assertLimit("tv", text(0), text(1), f"/{name}/0/SPDXID: more than 32768 bytes in an identifier")
 
     def test_a_tag_value_line_that_is_not_read(self):
         head = f"SPDXVersion: SPDX-2.3\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: t\nDocumentNamespace: {NS}\n"

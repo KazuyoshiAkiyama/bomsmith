@@ -4,7 +4,7 @@ use std::rc::Rc;
 use super::identifiers::namespace_base;
 use super::loss_kind::LossKind;
 use super::{Loss, Place};
-use crate::json::{self, Json};
+use crate::json::{self, ELEMENTS, Json};
 use crate::record::unread_keys;
 use crate::spdx2::document::{Document, Relationship, Value};
 use crate::spdx2::tag_value::{self, Line, TaggedLines, Warning};
@@ -56,21 +56,35 @@ fn repeated_identifiers(document: &Document) -> Vec<Loss> {
         list: &str,
         items: &'a [T],
         id: impl Fn(&'a T) -> &'a str,
-    ) -> Vec<(String, &'a str, Json)> {
+        is_repeated: impl Fn(&str) -> bool,
+    ) -> impl Iterator<Item = (String, &'a str, Json)> {
+        let items = items.iter().enumerate();
         items
-            .iter()
-            .enumerate()
-            .map(|(i, item)| (format!("/{list}/{i}"), id(item), item.to_json()))
-            .collect()
+            .map(move |(i, item)| (i, id(item), item))
+            .filter(move |(_, id, _)| is_repeated(id))
+            .map(move |(i, id, item)| (format!("/{list}/{i}"), id, item.to_json()))
     }
     let d = document;
-    let all = elements("packages", &d.packages, |p| &p.id)
-        .into_iter()
-        .chain(elements("files", &d.files, |f| &f.id))
-        .chain(elements("snippets", &d.snippets, |s| &s.id))
-        .chain(elements("hasExtractedLicensingInfos", &d.licenses, |l| {
-            &l.id
-        }));
+    let ids = d.packages.iter().map(|p| &p.id);
+    let ids = ids.chain(d.files.iter().map(|f| &f.id));
+    let ids = ids.chain(d.snippets.iter().map(|s| &s.id));
+    let ids = ids.chain(d.licenses.iter().map(|l| &l.id));
+    let mut seen = HashSet::from([d.id.as_str()]);
+    let repeated: HashSet<&str> = ids
+        .map(String::as_str)
+        .filter(|id| !seen.insert(id))
+        .collect();
+    let is_repeated = |id: &str| repeated.contains(id);
+    let licenses = &d.licenses;
+    let all = elements("packages", &d.packages, |p| &p.id, is_repeated)
+        .chain(elements("files", &d.files, |f| &f.id, is_repeated))
+        .chain(elements("snippets", &d.snippets, |s| &s.id, is_repeated))
+        .chain(elements(
+            "hasExtractedLicensingInfos",
+            licenses,
+            |l| &l.id,
+            is_repeated,
+        ));
     let mut first_with_id = HashMap::from([(d.id.as_str(), Json::Null)]);
     let mut losses = Vec::new();
     for (path, id, value) in all {
@@ -100,10 +114,28 @@ fn repeated_identifiers(document: &Document) -> Vec<Loss> {
     losses
 }
 
+fn each_part_is_within_limits(document: &mut Document) -> bool {
+    let packages = std::mem::take(&mut document.packages);
+    let files = std::mem::take(&mut document.files);
+    let snippets = std::mem::take(&mut document.snippets);
+    let is_within = packages.len() + files.len() + snippets.len() <= ELEMENTS
+        && std::iter::once(document.to_json())
+            .chain(packages.iter().map(Value::to_json))
+            .chain(files.iter().map(Value::to_json))
+            .chain(snippets.iter().map(Value::to_json))
+            .all(|part| json::check_limits(&part).is_ok());
+    document.packages = packages;
+    document.files = files;
+    document.snippets = snippets;
+    is_within
+}
+
 pub fn read_tag_value(bytes: &[u8]) -> Result<Input, String> {
     let text = std::str::from_utf8(bytes).map_err(|e| e.to_string())?;
-    let (document, warnings) = tag_value::read(text)?;
-    json::check_limits(&document.to_json())?;
+    let (mut document, warnings) = tag_value::read(text)?;
+    if !each_part_is_within_limits(&mut document) {
+        json::check_limits(&document.to_json())?;
+    }
     let lines = tag_value::lines_of(text);
     let mut losses: Vec<Loss> = warnings
         .iter()
@@ -158,9 +190,9 @@ fn of_warning(lines: &[&str], warning: &Warning) -> Loss {
 
 fn unread_lines(document: &Document, lines: &[&str], warned: &HashSet<usize>) -> Vec<usize> {
     let mut written: HashMap<Line, usize> = HashMap::new();
-    for line in tag_value::lines_of_document(document) {
+    tag_value::write_lines(document, &mut |line| {
         *written.entry(as_written(document, &line)).or_default() += 1;
-    }
+    });
     let TaggedLines {
         lines: read,
         with_text_after_value,

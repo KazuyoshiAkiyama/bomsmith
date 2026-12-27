@@ -275,12 +275,11 @@ pub(crate) fn range_of(tag: &str, file: &str, text: &str) -> Option<Range> {
     })
 }
 
-#[derive(Default)]
-struct Lines(Vec<Line>);
+struct Lines<'w>(&'w mut dyn FnMut(Line));
 
-impl Lines {
+impl Lines<'_> {
     fn one(&mut self, tag: &str, value: impl Into<String>) {
-        self.0.push(Line {
+        (self.0)(Line {
             tag: tag.to_owned(),
             value: value.into(),
         });
@@ -364,7 +363,10 @@ impl Lines {
     fn snippet(&mut self, s: &Snippet) {
         self.one("SnippetSPDXID", &s.id);
         self.one("SnippetFromFileSPDXID", &s.from_file);
-        self.0.extend(s.ranges.iter().filter_map(range_line));
+        s.ranges
+            .iter()
+            .filter_map(range_line)
+            .for_each(&mut *self.0);
         self.each("SnippetLicenseConcluded", &s.license_concluded);
         self.each("LicenseInfoInSnippet", &s.license_info_in_snippets);
         self.each("SnippetLicenseComments", &s.license_comments);
@@ -477,10 +479,10 @@ fn files_by_place(d: &Document) -> (Vec<&File>, Vec<Vec<&File>>) {
     (in_no_package, in_package)
 }
 
-/// The lines of a document. A file stands after the first package that contains it (SPDX 2.3, clause 5.2.3).
-pub fn lines_of_document(d: &Document) -> Vec<Line> {
+/// A file stands after the first package that contains it (SPDX 2.3, clause 5.2.3).
+pub fn write_lines(d: &Document, write: &mut dyn FnMut(Line)) {
     let (in_no_package, in_package) = files_by_place(d);
-    let mut lines = Lines::default();
+    let mut lines = Lines(write);
     lines.header(d);
     lines.annotations(&d.id, &d.annotations);
     for r in &d.reviews {
@@ -500,7 +502,6 @@ pub fn lines_of_document(d: &Document) -> Vec<Line> {
     d.licenses.iter().for_each(|l| lines.license(l));
     d.relationships.iter().for_each(|r| lines.relationship(r));
     has_files_relationships(d).for_each(|r| lines.relationship(&r));
-    lines.0
 }
 
 fn is_plain(value: &str) -> bool {
@@ -556,10 +557,11 @@ pub fn is_writable(d: &Document) -> bool {
         .chain(d.snippets.iter().map(|s| &s.id))
         .chain([&d.id]);
     let mut seen = HashSet::new();
-    let lines = lines_of_document(d);
-    lines
-        .iter()
-        .all(|line| is_plain(&line.value) || !line.value.contains(TEXT_CLOSE))
+    let mut values_are_writable = true;
+    write_lines(d, &mut |Line { value, .. }| {
+        values_are_writable &= is_plain(&value) || !value.contains(TEXT_CLOSE);
+    });
+    values_are_writable
         && ids.all(|id| is_word(id) && seen.insert(id))
         && d.external_document_refs.iter().all(|r| {
             is_word(&r.id) && is_word(&r.document) && r.checksum.as_ref().is_none_or(is_checksum)
@@ -591,7 +593,7 @@ pub fn is_writable(d: &Document) -> bool {
 
 pub fn write(d: &Document) -> String {
     let mut out = String::new();
-    for Line { tag, value } in lines_of_document(d) {
+    write_lines(d, &mut |Line { tag, value }| {
         if FIRST_TAGS_OF_ELEMENTS.contains(&tag.as_str()) {
             out.push('\n');
         }
@@ -601,7 +603,7 @@ pub fn write(d: &Document) -> String {
             (TEXT_OPEN, TEXT_CLOSE)
         };
         out.push_str(&format!("{tag}: {open}{value}{close}\n"));
-    }
+    });
     out
 }
 
