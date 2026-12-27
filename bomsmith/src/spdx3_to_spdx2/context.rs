@@ -106,6 +106,7 @@ fn actor<'g>(nodes: &Nodes<'g>, node: &'g Node) -> Option<ActorInfo<'g>> {
 #[derive(Clone)]
 pub(crate) struct License<'g> {
     pub expression: Rc<str>,
+    has_space: bool,
     pub nodes: Rc<[&'g Term]>,
     levels: usize,
 }
@@ -128,6 +129,7 @@ impl License<'_> {
             .find(|(name, _)| *license == Term::Iri(iri(name)))?;
         Some(License {
             expression: keyword.into(),
+            has_space: false,
             nodes: Rc::default(),
             levels: 1,
         })
@@ -197,6 +199,7 @@ impl<'g> LicenseReader<'_, 'g> {
     fn read_node(&mut self, node: &'g Node) -> Option<License<'g>> {
         let of_node = |expression: &str| License {
             expression: expression.into(),
+            has_space: has_space(expression),
             nodes: [&node.subject].into(),
             levels: 1,
         };
@@ -215,8 +218,10 @@ impl<'g> LicenseReader<'_, 'g> {
             self.read_set(node, " OR ")
         } else if node.is_a(&["expandedlicensing_OrLaterOperator"]) {
             let license = self.read(only("expandedlicensing_subjectLicense")?)?;
-            let expression = format!("{}+", license.expression);
-            (!has_space(&expression)).then(|| license_of_parts(node, expression.into(), &[license]))
+            (!license.has_space).then(|| {
+                let expression = format!("{}+", license.expression);
+                license_of_parts(node, expression.into(), false, &[license])
+            })
         } else if node.is_a(&["expandedlicensing_WithAdditionOperator"]) {
             let addition = only("expandedlicensing_subjectAddition")?;
             let license = self.read(only("expandedlicensing_subjectExtendableLicense")?)?;
@@ -224,7 +229,7 @@ impl<'g> LicenseReader<'_, 'g> {
                 .nodes
                 .get(addition)?
                 .is_a(&["expandedlicensing_ListedLicenseException"]);
-            if has_space(&license.expression) || !is_exception {
+            if license.has_space || !is_exception {
                 return None;
             }
             let addition = self.read(addition)?;
@@ -232,6 +237,7 @@ impl<'g> LicenseReader<'_, 'g> {
             Some(license_of_parts(
                 node,
                 expression.into(),
+                true,
                 &[license, addition],
             ))
         } else {
@@ -244,26 +250,30 @@ impl<'g> LicenseReader<'_, 'g> {
         let members = members
             .map(|member| self.read(member))
             .collect::<Option<Vec<_>>>()?;
-        let expressions = sorted(members.iter().map(|member| &member.expression));
-        let expression = match expressions[..] {
+        let expressions = sorted(
+            members
+                .iter()
+                .map(|member| (&member.expression, member.has_space)),
+        );
+        let (expression, has_space) = match expressions[..] {
             [] => return None,
-            [one] => one.clone(),
-            _ => join_until_too_long(&expressions, separator).into(),
+            [(one, has_space)] => (one.clone(), has_space),
+            _ => (join_until_too_long(&expressions, separator).into(), true),
         };
-        Some(license_of_parts(node, expression, &members))
+        Some(license_of_parts(node, expression, has_space, &members))
     }
 }
 
-fn join_until_too_long(expressions: &[&Rc<str>], separator: &str) -> String {
+fn join_until_too_long(expressions: &[(&Rc<str>, bool)], separator: &str) -> String {
     let mut joined = String::new();
-    for expression in expressions {
+    for (expression, has_space) in expressions {
         if joined.len() > STRING_BYTES {
             break;
         }
         if !joined.is_empty() {
             joined.push_str(separator);
         }
-        if has_space(expression) {
+        if *has_space {
             joined.extend(["(", expression, ")"]);
         } else {
             joined.push_str(expression);
@@ -272,10 +282,16 @@ fn join_until_too_long(expressions: &[&Rc<str>], separator: &str) -> String {
     joined
 }
 
-fn license_of_parts<'g>(node: &'g Node, expression: Rc<str>, parts: &[License<'g>]) -> License<'g> {
+fn license_of_parts<'g>(
+    node: &'g Node,
+    expression: Rc<str>,
+    has_space: bool,
+    parts: &[License<'g>],
+) -> License<'g> {
     let nodes = parts.iter().flat_map(|part| part.nodes.iter().copied());
     License {
         expression,
+        has_space,
         nodes: sorted(nodes.chain([&node.subject])).into(),
         levels: 1 + parts.iter().map(|part| part.levels).max().unwrap_or(0),
     }
