@@ -1,3 +1,4 @@
+use std::cell::LazyCell;
 use std::collections::HashSet;
 
 use crate::graph::{Graph, Term};
@@ -8,13 +9,13 @@ use super::Conversion;
 use super::loss_kind::LossKind;
 use super::read::Loss;
 
-struct Unread<'a> {
+struct Unread<'a, F> {
     context: &'a Context,
-    terms: HashSet<&'a Term>,
+    terms: LazyCell<HashSet<&'a Term>, F>,
     parts: Vec<(String, &'a Json)>,
 }
 
-impl<'a> Unread<'a> {
+impl<'a, F: FnOnce() -> HashSet<&'a Term>> Unread<'a, F> {
     fn value(&mut self, path: &str, value: &'a Json) {
         match value {
             Json::Array(items) => {
@@ -43,10 +44,12 @@ impl<'a> Unread<'a> {
         for (key, value) in fields {
             let path = format!("{path}/{}", pointer_key(key));
             if is_id(key) {
-                let is_named = value
-                    .as_text()
-                    .is_some_and(|text| self.terms.contains(&self.context.node(text)));
-                if id != Some(value) || (has_only_id && !is_named) {
+                let is_named = || {
+                    value
+                        .as_text()
+                        .is_some_and(|text| self.terms.contains(&self.context.node(text)))
+                };
+                if id != Some(value) || (has_only_id && !is_named()) {
                     self.parts.push((path, value));
                 }
             } else if key == "type" || key == "@type" {
@@ -110,7 +113,7 @@ pub(crate) fn unread_parts<'a>(
         .filter(|object| !matches!(object, Term::Literal { .. }));
     let mut unread = Unread {
         context,
-        terms: graph.nodes.keys().chain(objects).collect(),
+        terms: LazyCell::new(|| graph.nodes.keys().chain(objects).collect()),
         parts: Vec::new(),
     };
     unread.document(json);

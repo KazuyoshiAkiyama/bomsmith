@@ -245,6 +245,9 @@ pub(super) fn external_elements(
     documents: &[ExternalDocument],
     nodes: &Nodes,
 ) -> HashMap<String, ExternalElement> {
+    if documents.is_empty() {
+        return HashMap::new();
+    }
     let place_of_base: HashMap<&str, usize> = documents
         .iter()
         .enumerate()
@@ -426,20 +429,8 @@ pub(super) fn distribution_files<'g>(
     written: &HashMap<&'g Term, Written>,
     ids: &HashMap<&'g Term, String>,
 ) -> HashMap<&'g Term, DistributionFile<'g>> {
-    let mut naming: HashMap<&Term, Vec<(&Term, &str)>> = HashMap::new();
-    for node in in_order {
-        for (property, value) in node
-            .objects()
-            .filter(|(property, _)| &***property != RDF_TYPE)
-        {
-            naming
-                .entry(value)
-                .or_default()
-                .push((&node.subject, property));
-        }
-    }
     let kind = [Term::Iri(iri("RelationshipType/hasDistributionArtifact"))];
-    let found = in_order.iter().filter_map(|relationship| {
+    let candidates = in_order.iter().filter_map(|relationship| {
         let is_of_file = relationship.is_a(&RELATIONSHIPS)
             && relationship.values("relationshipType") == kind
             && relationship.has_only(&["from", "to", "relationshipType", "creationInfo"]);
@@ -461,12 +452,7 @@ pub(super) fn distribution_files<'g>(
         if has_hash || !is_made {
             return None;
         }
-        let mut names = naming.get(file)?.iter();
-        let is_named_only_here = names.all(|(subject, property)| {
-            (*subject == &relationship.subject && **property == *iri("to"))
-                || **property == *iri("element")
-        });
-        is_named_only_here.then_some((
+        Some((
             package,
             DistributionFile {
                 relationship: &relationship.subject,
@@ -475,5 +461,26 @@ pub(super) fn distribution_files<'g>(
             },
         ))
     });
-    found.collect()
+    let candidates: Vec<(&Term, DistributionFile)> = candidates.collect();
+    let relationship_of_file: HashMap<&Term, &Term> = candidates
+        .iter()
+        .map(|(_, found)| (found.file, found.relationship))
+        .collect();
+    let (to, element) = (iri("to"), iri("element"));
+    let mut named_elsewhere: HashSet<&Term> = HashSet::new();
+    for node in in_order {
+        for (property, value) in node.objects() {
+            if let Some(relationship) = relationship_of_file.get(value)
+                && !(node.subject == **relationship && *property == to)
+                && **property != *RDF_TYPE
+                && *property != element
+            {
+                named_elsewhere.insert(value);
+            }
+        }
+    }
+    candidates
+        .into_iter()
+        .filter(|(_, found)| !named_elsewhere.contains(found.file))
+        .collect()
 }

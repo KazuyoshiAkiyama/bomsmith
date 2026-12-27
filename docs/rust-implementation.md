@@ -120,7 +120,7 @@ The table shows one run each on an SPDX 2.3 document of 48 MB, the result of `do
 | Command | Time | Memory |
 | --- | --- | --- |
 | `convert json` | 10 s | 2.1 GB |
-| `convert spdx3` on the result | 23 s | 2.5 GB |
+| `convert spdx3` on the result | 21 s | 2.5 GB |
 | `convert spdx3-to-cdx` on the result | 38 s | 3.2 GB |
 
 The objects of `Json`, the properties of `Graph`, and the properties of the nodes that a conversion reads are in a `SmallMap`, a sorted `Vec`. J72 of `docs/open-questions.md` gives the reason and the numbers before and after. A conversion writes its report one entry at a time (J73).
