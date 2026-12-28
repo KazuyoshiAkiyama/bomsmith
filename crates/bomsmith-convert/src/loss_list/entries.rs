@@ -4,8 +4,9 @@ use std::collections::{HashMap, HashSet};
 
 use super::both;
 use super::canonical;
-use super::facts::{self, Fact, Format, Place, Value, Written, facts};
-use super::kinds::texts;
+use super::facts::{self, Fact, Format, Place, SPDX2, Value, Written, facts};
+use super::kinds::{OTHER_FORM, texts};
+use crate::spdx2_to_spdx3::identifiers::{Actor, contributor_text};
 use bomsmith_model::json::Json;
 
 #[derive(Debug, Clone)]
@@ -113,6 +114,30 @@ pub(super) struct Losses<'a> {
     pub entries: Vec<Entry<'a>>,
 }
 
+fn actor_as_spdx2_writes_it(text: &str) -> Option<Json> {
+    Actor::from_text(text).map(|actor| actor.text().as_str().into())
+}
+
+fn value_as_spdx2_writes_its_actor(path: &str, json: &Json) -> Option<Json> {
+    match path {
+        "/creationInfo/creators" | "/supplier" | "/originator" => {
+            actor_as_spdx2_writes_it(json.as_text()?)
+        }
+        "/fileContributors" => {
+            let person = Actor::from_contributor(json.as_text()?);
+            let text = contributor_text(&person.name, person.email.as_deref());
+            Some(text.as_str().into())
+        }
+        "/annotations" => {
+            let annotator = actor_as_spdx2_writes_it(json.get("annotator")?.as_text()?)?;
+            let mut annotation = json.as_object()?.clone();
+            annotation.insert("annotator".to_owned(), annotator);
+            Some(Json::Object(annotation))
+        }
+        _ => None,
+    }
+}
+
 pub(super) fn losses<'a>(
     format: &Format,
     input: &'a Json,
@@ -134,6 +159,16 @@ pub(super) fn losses<'a>(
     let of_key = added.iter().filter(|w| !w.fact.place.is_member);
     let of_key: HashMap<&Place, &Written> = of_key.map(|w| (&w.fact.place, *w)).collect();
 
+    let is_in_other_form = |original: &Written| {
+        let place = &original.fact.place;
+        let written = value_as_spdx2_writes_its_actor(&place.path, original.json);
+        written.filter(|_| *format == SPDX2).is_some_and(|json| {
+            in_back.contains(&Fact {
+                place: place.clone(),
+                value: Value::CanonicalText(canonical::text(&json).into()),
+            })
+        })
+    };
     let entry = |original: Option<&Written<'a>>, converted: Option<&Written<'a>>| {
         let place = &original.or(converted)?.fact.place;
         let returned = if place.is_member {
@@ -142,7 +177,11 @@ pub(super) fn losses<'a>(
             &returned_of_key
         };
         let (original_json, converted_json) = (original.map(|w| w.json), converted.map(|w| w.json));
-        let (kind, detail) = explain(returned, place, original_json, converted_json);
+        let (kind, detail) = if original.is_some_and(is_in_other_form) {
+            OTHER_FORM.name_and_meaning()
+        } else {
+            explain(returned, place, original_json, converted_json)
+        };
         Some(Entry {
             place: place.clone(),
             original: original.cloned(),

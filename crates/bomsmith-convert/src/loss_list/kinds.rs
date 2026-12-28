@@ -50,6 +50,12 @@ pub(super) const LONE_SURROGATE: Kind = Kind {
     meaning: spdx3_to_spdx2::loss_kind::LossKind::LoneSurrogate.meaning(),
 };
 
+impl Kind {
+    pub(super) fn name_and_meaning(self) -> (String, String) {
+        (self.name.to_owned(), self.meaning.to_owned())
+    }
+}
+
 impl From<spdx2_to_spdx3::loss_kind::LossKind> for Kind {
     fn from(kind: spdx2_to_spdx3::loss_kind::LossKind) -> Kind {
         Kind {
@@ -195,9 +201,8 @@ impl<'r> Reasons<'r> {
         original: Option<&Json>,
         converted: Option<&Json>,
     ) -> (String, String) {
-        let of_kind = |kind: Kind| (kind.name.to_owned(), kind.meaning.to_owned());
         let Some(original) = original else {
-            return of_kind(SYNTHESIZED);
+            return SYNTHESIZED.name_and_meaning();
         };
         if let Some(reason) = self.find(format, place, original) {
             return (reason.kind.to_owned(), reason.detail.clone());
@@ -206,7 +211,7 @@ impl<'r> Reasons<'r> {
             *place.element == *DOCUMENT && matches!(&*place.path, "/dataLicense" | "/specVersion");
         let texts = texts(original);
         let is_gone = |text: &&str| text.is_empty() || !returned.contains(text);
-        of_kind(if is_held_by_output && !place.is_member {
+        let kind = if is_held_by_output && !place.is_member {
             OTHER_FORM
         } else if converted.is_some() {
             OTHER_VALUE
@@ -214,7 +219,8 @@ impl<'r> Reasons<'r> {
             NOT_RETURNED
         } else {
             OTHER_FORM
-        })
+        };
+        kind.name_and_meaning()
     }
 }
 

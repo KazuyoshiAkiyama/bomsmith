@@ -158,7 +158,7 @@
    "situation": "`fileContributors` holds free text, and SPDX 3 separates the name from the email.",
    "result": "The conversion finds the email in each text, in parentheses, in angle brackets, or as a word of its own. The rest of the text is the name. A text with no email is a name.",
    "reason": "An email has an `@` and holds no space and no bracket, so it stands apart from the name. SPDX 2.3 itself shows a contributor as `Modified by Paul Mundt lethal@linux-sh.org`.",
-   "look": "Bob, Carl, and Dana get an email, and Ann does not. The conversion back to SPDX 2.3 writes `name (email)`, so the loss list has the texts of Carl and Dana as `spelling`.",
+   "look": "Bob, Carl, and Dana get an email, and Ann does not. The conversion back to SPDX 2.3 writes `name (email)`. The name and the email stay the same, so this is no loss.",
    "record": "B56",
    "input": "d4.spdx.json",
    "steps": [
@@ -192,7 +192,7 @@
     ],
     [
      "losses",
-     "has",
+     "lacks",
      "\"kind\":\"spelling\""
     ]
    ],
@@ -210,9 +210,6 @@
        "carl@example.org",
        "\"name\": \"Dana\"",
        "dana@example.org"
-      ],
-      "lossRows": [
-       "spelling"
       ]
      }
     ]

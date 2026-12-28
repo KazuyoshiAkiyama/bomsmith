@@ -67,7 +67,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `externalDocumentRefs` | import (ExternalMap), namespaceMap (NamespaceMap) | `spelling`, `unknown-value` |
 | `comment` | comment |  |
 | `documentDescribes` | describes relationship, Sbom rootElement | `unresolved-reference`, `relationship-source`, `spelling` |
-| `annotations` | Annotation | `spelling`, `unknown-value`, `actor` |
+| `annotations` | Annotation | `unknown-value`, `actor` |
 | `revieweds` | Annotation (review) | `actor` |
 <!-- /generated -->
 
@@ -77,7 +77,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | SPDX 2.3 field | SPDX 3.0.1 output | Losses |
 | --- | --- | --- |
 | `creationInfo/created` | created |  |
-| `creationInfo/creators` | createdBy, createdUsing | `spelling`, `actor` |
+| `creationInfo/creators` | createdBy, createdUsing | `actor` |
 | `creationInfo/comment` | comment |  |
 | `creationInfo/licenseListVersion` | licenseListVersion of every LicenseExpression | `spelling`, `unmapped-field` |
 <!-- /generated -->
@@ -103,8 +103,8 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `name` | name |  |
 | `versionInfo` | software_packageVersion |  |
 | `packageFileName` | software_File, hasDistributionArtifact relationship |  |
-| `supplier` | suppliedBy | `spelling`, `no-assertion`, `empty-value`, `actor` |
-| `originator` | originatedBy | `spelling`, `no-assertion`, `empty-value`, `actor` |
+| `supplier` | suppliedBy | `no-assertion`, `empty-value`, `actor` |
+| `originator` | originatedBy | `no-assertion`, `empty-value`, `actor` |
 | `downloadLocation` | software_downloadLocation | `no-assertion`, `empty-value` |
 | `filesAnalyzed` | (none) | `files-analyzed` |
 | `packageVerificationCode` | verifiedUsing (PackageVerificationCode) |  |
@@ -125,7 +125,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `releaseDate` | releaseTime |  |
 | `builtDate` | builtTime |  |
 | `validUntilDate` | validUntilTime |  |
-| `annotations` | Annotation | `spelling`, `unknown-value`, `actor` |
+| `annotations` | Annotation | `unknown-value`, `actor` |
 | `hasFiles` | contains relationship | `unresolved-reference`, `relationship-source`, `spelling` |
 <!-- /generated -->
 
@@ -144,9 +144,9 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `copyrightText` | software_copyrightText | `empty-value` |
 | `comment` | comment |  |
 | `noticeText` | (none) | `notice-text` |
-| `fileContributors` | originatedBy (Person) | `spelling` |
+| `fileContributors` | originatedBy (Person) |  |
 | `attributionTexts` | software_attributionText |  |
-| `annotations` | Annotation | `spelling`, `unknown-value`, `actor` |
+| `annotations` | Annotation | `unknown-value`, `actor` |
 | `fileDependencies` | (none) | `deprecated-field` |
 <!-- /generated -->
 
@@ -165,7 +165,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `comment` | comment |  |
 | `name` | name |  |
 | `attributionTexts` | software_attributionText |  |
-| `annotations` | Annotation | `spelling`, `unknown-value`, `actor` |
+| `annotations` | Annotation | `unknown-value`, `actor` |
 <!-- /generated -->
 
 SPDX 3.0.1 allows one byte range and one line range for each snippet, and both count from 1. One entry of `ranges` gives a byte range from its two `offset` values and a line range from its two `lineNumber` values. An entry can hold both. The conversion writes the first byte range and the first line range. Each of these cases declares `snippet-range`.
@@ -293,7 +293,7 @@ An email has the form of [`input type=email` in HTML](https://html.spec.whatwg.o
 
 1. A text that ends in `(email)` gives that email. The text before it is the name, even when it holds another email.
 2. Any other text gives its email when it holds exactly one. The email stands in brackets, or it is a word of ASCII characters between spaces. The brackets are `()`, `<>`, `[]`, `「」`, `『』`, `【】`, `〈〉`, `《》`, `（）`, and `＜＞`.
-3. The rest of the text, without the brackets, is the name. When no letter or digit is left, the email is also the name. The one exception is `Person: (email)` or `Organization: (email)`, which gives an empty name.
+3. The rest of the text, without the brackets, is the name. When nothing or only ASCII punctuation is left, the email is also the name. The one exception is `Person: (email)` or `Organization: (email)`, which gives an empty name.
 4. A text with no such email is the name as a whole.
 
 | Member | Name | Email |
@@ -309,7 +309,7 @@ An email has the form of [`input type=email` in HTML](https://html.spec.whatwg.o
 | `Bob <b@e.example>, Ann <a@e.example>` | `Bob <b@e.example>, Ann <a@e.example>` | none |
 | `Bob <mailto:b@e.example>` | `Bob <mailto:b@e.example>` | none |
 
-The conversion to SPDX 2.3 writes `name (email)`. A contributor whose name is the email is written as the email alone. When this text differs from the input, the report and the loss list have the loss `spelling`, and `bomsmith restore` with the loss list gives the original text back.
+The conversion to SPDX 2.3 writes `name (email)`. A contributor whose name is the email is written as the email alone. The name and the email stay the same, so another form in the input is no loss, and the report does not name it. The loss list keeps the original text as `other-form`, which does not count, and `bomsmith restore` writes that text.
 
 The conversion does not invent a creator or a creation date. An input with no `created` or no creators gives a `CreationInfo` that SPDX 3.0.1 validation rejects.
 

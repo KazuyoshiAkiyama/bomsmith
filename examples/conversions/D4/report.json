@@ -10,24 +10,6 @@
       "detail": "false"
     },
     {
-      "pattern": "spdx2-to-spdx3/spelling",
-      "location": {
-        "kind": "file",
-        "id": "SPDXRef-file",
-        "field": "fileContributors"
-      },
-      "detail": "Carl <carl@example.org>"
-    },
-    {
-      "pattern": "spdx2-to-spdx3/spelling",
-      "location": {
-        "kind": "file",
-        "id": "SPDXRef-file",
-        "field": "fileContributors"
-      },
-      "detail": "Dana dana@example.org"
-    },
-    {
       "pattern": "spdx2-to-spdx3/relationship-source",
       "location": {
         "kind": "document",

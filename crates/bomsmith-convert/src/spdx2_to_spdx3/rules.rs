@@ -51,7 +51,7 @@ const FIELDS: &[FieldRule] = &[
         "document",
         "annotations",
         "Annotation",
-        &[Spelling, UnknownValue, Actor],
+        &[UnknownValue, Actor],
     ),
     field("document", "revieweds", "Annotation (review)", &[Actor]),
     field("document", "creationInfo/created", "created", &[]),
@@ -59,7 +59,7 @@ const FIELDS: &[FieldRule] = &[
         "document",
         "creationInfo/creators",
         "createdBy, createdUsing",
-        &[Spelling, Actor],
+        &[Actor],
     ),
     field("document", "creationInfo/comment", "comment", &[]),
     field(
@@ -91,13 +91,13 @@ const FIELDS: &[FieldRule] = &[
         "package",
         "supplier",
         "suppliedBy",
-        &[Spelling, NoAssertion, EmptyValue, Actor],
+        &[NoAssertion, EmptyValue, Actor],
     ),
     field(
         "package",
         "originator",
         "originatedBy",
-        &[Spelling, NoAssertion, EmptyValue, Actor],
+        &[NoAssertion, EmptyValue, Actor],
     ),
     field(
         "package",
@@ -178,7 +178,7 @@ const FIELDS: &[FieldRule] = &[
         "package",
         "annotations",
         "Annotation",
-        &[Spelling, UnknownValue, Actor],
+        &[UnknownValue, Actor],
     ),
     field(
         "package",
@@ -221,19 +221,9 @@ const FIELDS: &[FieldRule] = &[
     ),
     field("file", "comment", "comment", &[]),
     field("file", "noticeText", "(none)", &[NoticeText]),
-    field(
-        "file",
-        "fileContributors",
-        "originatedBy (Person)",
-        &[Spelling],
-    ),
+    field("file", "fileContributors", "originatedBy (Person)", &[]),
     field("file", "attributionTexts", "software_attributionText", &[]),
-    field(
-        "file",
-        "annotations",
-        "Annotation",
-        &[Spelling, UnknownValue, Actor],
-    ),
+    field("file", "annotations", "Annotation", &[UnknownValue, Actor]),
     field("file", "fileDependencies", "(none)", &[DeprecatedField]),
     field("snippet", "SPDXID", "(none)", &[]),
     field(
@@ -279,7 +269,7 @@ const FIELDS: &[FieldRule] = &[
         "snippet",
         "annotations",
         "Annotation",
-        &[Spelling, UnknownValue, Actor],
+        &[UnknownValue, Actor],
     ),
     field(
         "relationship",

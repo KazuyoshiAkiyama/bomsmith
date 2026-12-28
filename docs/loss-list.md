@@ -67,7 +67,7 @@ A conversion through a third format has one loss list for each step. The `output
 
 ## The file
 
-The example is the loss list of an SPDX 2.3 document whose package has the supplier `Person: A ()`. SPDX 3 holds the name `A`, and the reverse conversion writes it without the empty parentheses.
+The example is the loss list of an SPDX 2.3 document whose package has the `primaryPackagePurpose` `library`. The reverse conversion writes `LIBRARY`, as SPDX 2.3 defines it.
 
 ```json
 {
@@ -108,10 +108,10 @@ The example is the loss list of an SPDX 2.3 document whose package has the suppl
       "action": "rewritten",
       "location": {
         "element": "SPDXRef-p",
-        "field": "/supplier"
+        "field": "/primaryPackagePurpose"
       },
-      "original": "Person: A ()",
-      "converted": "Person: A",
+      "original": "library",
+      "converted": "LIBRARY",
       "detail": "<the meaning of the kind>"
     },
     {
@@ -359,7 +359,7 @@ A warning for a person who removed a value: a value that the conversion had alre
 The other kinds occur in every direction.
 
 - `synthesized` is a value that the input does not have. The conversion adds it because the format requires it, or the reverse conversion adds it.
-- `other-form` is a value that no rule declares as a loss, and that the reverse conversion writes in another place or in another form. An example is a package that the `SpdxDocument` names as its root. After the reverse conversion, a `software_Sbom` between them names it. The value is in the file so that the restoration can put it back. `total` and `--fail-on-loss` do not count it.
+- `other-form` is a value that is no loss, and that the reverse conversion writes in another place or in another form. An example is a package that the `SpdxDocument` names as its root. After the reverse conversion, a `software_Sbom` between them names it. Another example is `Person: Bob <b@e.example>`, which comes back as `Person: Bob (b@e.example)` with the same name and email. The value is in the file so that the restoration can put it back. `total` and `--fail-on-loss` do not count it.
 - `other-value` is a value that no rule declares as a loss, and for which the reverse conversion writes another value. An example is `software_primaryPurpose` of a file with an additional purpose, because `fileTypes` of SPDX 2.3 does not say which one is primary. This kind counts as a loss. `dataLicense` of SPDX 2.3 and `specVersion` of CycloneDX are `other-form` in this case, because the output holds them.
 - `not-returned` is a value that no rule declares as a loss, and of which the reverse conversion writes no text. For the value of a key, a text that both documents have at the same place does not count as one that the reverse conversion writes. An example is a `homepage` with no URI scheme, such as `www.example.org`. The SPDX 3 output holds it, and the conversion to SPDX 2.3 does not write it. This kind counts as a loss.
 

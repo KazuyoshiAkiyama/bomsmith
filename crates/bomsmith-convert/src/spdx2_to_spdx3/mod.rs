@@ -663,10 +663,6 @@ impl<'a> Converter<'a> {
         );
         self.at(&site, "creationInfo/creators");
         self.creators(&site.node, &creators.0);
-        creators
-            .0
-            .iter()
-            .for_each(|creator| self.actor_spelling(creator));
         self.at(&site, "creationInfo/licenseListVersion");
         if let Some(version) = license_list_version {
             self.license_list_version(version);
@@ -915,12 +911,6 @@ impl<'a> Converter<'a> {
         }
     }
 
-    fn actor_spelling(&mut self, text: &str) {
-        if let Some(actor) = Actor::from_text(text) {
-            self.spelling(&actor.text(), text);
-        }
-    }
-
     fn actor_field(
         &mut self,
         site: &Site,
@@ -939,7 +929,6 @@ impl<'a> Converter<'a> {
         match Actor::from_text(value).filter(|actor| actor.kind != ActorKind::Tool) {
             None => self.lose(LossKind::Actor, value),
             Some(actor) => {
-                self.spelling(&actor.text(), value);
                 let element = self.actor(&actor);
                 self.add(&site.node, iri(predicate), element);
             }
@@ -1039,8 +1028,6 @@ impl<'a> Converter<'a> {
             }
             if self.ids.is_review(&key) {
                 self.retreat(&annotation, RETREATED_ANNOTATION, &a.to_json());
-            } else {
-                self.actor_spelling(&a.annotator);
             }
         }
         self.converted_annotations
@@ -1449,10 +1436,6 @@ impl<'a> Converter<'a> {
         self.at(&site, "fileContributors");
         for contributor in contributors {
             let person = Actor::from_contributor(contributor);
-            self.spelling(
-                &identifiers::contributor_text(&person.name, person.email.as_deref()),
-                contributor,
-            );
             let person = self.actor(&person);
             self.add(&site.node, iri("originatedBy"), person);
         }
@@ -1786,6 +1769,8 @@ mod tests {
                 Some("b.o'b+x@mail.e-x.org"),
             ),
             ("<b@e.org>", "b@e.org", Some("b@e.org")),
+            ("★ <b@e.org>", "★", Some("b@e.org")),
+            ("- <b@e.org>,", "b@e.org", Some("b@e.org")),
             ("b@e.org", "b@e.org", Some("b@e.org")),
             (
                 "Modified by Bob b@e.org",

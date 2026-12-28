@@ -6,6 +6,7 @@ use std::sync::Arc;
 use super::canonical;
 use bomsmith_model::json::{Json, LOSS_LIST_DEPTH, Object, pointer_key};
 
+#[derive(PartialEq)]
 pub(super) struct Format {
     pub name: &'static str,
     pub version: &'static str,

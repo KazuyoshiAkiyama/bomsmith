@@ -23,34 +23,34 @@
   },
   "givesInputBack": true,
   "summary": {
-    "total": 3,
+    "total": 1,
     "byKind": {
       "files-analyzed": 1,
-      "spelling": 2
+      "other-form": 2
     }
   },
   "renamed": [],
   "convertedOnly": [],
   "losses": [
     {
-      "kind": "spelling",
+      "kind": "other-form",
       "action": "dropped",
       "location": {
         "element": "SPDXRef-file",
         "field": "/fileContributors/-"
       },
       "original": "Carl <carl@example.org>",
-      "detail": "The conversion to SPDX 2.3 writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back."
+      "detail": "The reverse conversion writes this value in another place or in another form."
     },
     {
-      "kind": "spelling",
+      "kind": "other-form",
       "action": "dropped",
       "location": {
         "element": "SPDXRef-file",
         "field": "/fileContributors/-"
       },
       "original": "Dana dana@example.org",
-      "detail": "The conversion to SPDX 2.3 writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back."
+      "detail": "The reverse conversion writes this value in another place or in another form."
     },
     {
       "kind": "files-analyzed",

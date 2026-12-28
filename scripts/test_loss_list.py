@@ -258,12 +258,43 @@ class Entries(unittest.TestCase):
 
     def test_an_entry_holds_only_the_value_that_is_lost(self):
         sums = [{"algorithm": "WHIRLPOOL", "checksumValue": "00"}, {"algorithm": "SHA1", "checksumValue": "a" * 40}]
-        r = Run("one-value", "json", doc(packages=[pkg("SPDXRef-p2", supplier="Person: Zo\u00eb ()"), pkg(checksums=sums)]))
+        r = Run("one-value", "json", doc(packages=[pkg("SPDXRef-p2", primaryPackagePurpose="library"), pkg(checksums=sums)]))
         [checksum] = r.at("SPDXRef-p1", "/checksums/-")
         self.assertEqual((checksum["kind"], checksum["action"], checksum["original"]), ("unknown-value", "dropped", sums[0]))
-        [supplier] = r.at("SPDXRef-p2", "/supplier")
-        self.assertEqual({k: supplier[k] for k in ("kind", "action", "original", "converted")},
-                         {"kind": "spelling", "action": "rewritten", "original": "Person: Zo\u00eb ()", "converted": "Person: Zo\u00eb"})
+        [purpose] = r.at("SPDXRef-p2", "/primaryPackagePurpose")
+        self.assertEqual({k: purpose[k] for k in ("kind", "action", "original", "converted")},
+                         {"kind": "spelling", "action": "rewritten", "original": "library", "converted": "LIBRARY"})
+
+    def test_a_person_in_another_form_is_no_loss_and_the_list_gives_the_text_back(self):
+        texts = ["Carl <c@e.example>", "Dana d@e.example", "Ann (ACME)", "Eve (e@e.example)"]
+        note = {"annotationDate": "2026-01-01T00:00:00Z", "annotationType": "OTHER", "annotator": "Person: Gil <g@e.example>", "comment": "c"}
+        file = {"SPDXID": "SPDXRef-f", "fileName": "./f", "checksums": [{"algorithm": "SHA1", "checksumValue": "a" * 40}], "fileContributors": texts}
+        source = doc(packages=[pkg(supplier="Organization: Acme <i@e.example>", originator="Person: Zo\u00eb ()", annotations=[note])], files=[file],
+                     creationInfo={"created": "2026-01-01T00:00:00Z", "creators": ["Person: Bob <b@e.example>"]})
+        written = doc(packages=[pkg(supplier="Organization: Acme (i@e.example)", originator="Person: Zo\u00eb", annotations=[{**note, "annotator": "Person: Gil (g@e.example)"}])],
+                      files=[{**file, "fileContributors": ["Carl (c@e.example)", "Dana (d@e.example)", *texts[2:]]}],
+                      creationInfo={"created": "2026-01-01T00:00:00Z", "creators": ["Person: Bob (b@e.example)"]})
+        r, control = Run("person-forms", "json", source), Run("person-forms-written", "json", written)
+        self.assertEqual(r.list["summary"]["total"], control.list["summary"]["total"])
+        changed = [e["original"] for e in r.list["losses"] if e["kind"] == "other-form"]
+        for text in [*texts[:2], "Organization: Acme <i@e.example>", "Person: Zo\u00eb ()", "Person: Bob <b@e.example>", note]:
+            self.assertIn(text, changed)
+        self.assertCountEqual(r.restore().restored["files"][0]["fileContributors"], texts)
+
+    def test_an_annotation_that_loses_more_than_the_form_of_its_annotator_is_a_loss(self):
+        note = {"annotationDate": "2026-01-01T00:00:00Z", "annotationType": "OTHER", "annotator": "Person: Gil <g@e.example>", "comment": "c"}
+        for name, change, kind in (("key", {"zz": 1}, "unread-input"), ("type", {"annotationType": "ODD"}, "unknown-value")):
+            with self.subTest(name):
+                r = Run("annotation-" + name, "json", doc(packages=[pkg(annotations=[{**note, **change}])]))
+                self.assertEqual([e["kind"] for e in r.at("SPDXRef-p1", "/annotations/-") if "original" in e], [kind])
+        person = "Person: Bob <b@e.example>"
+        for name, fields in (("document-key", {"annotations": [{**note, "zz": 1}]}), ("creators-of-no-field", {"creators": [person]}),
+                             ("contributor-of-a-package", {"packages": [pkg(fileContributors=[person])]})):
+            with self.subTest(name):
+                d = doc(**{"packages": [pkg()], **fields}, creationInfo={"created": "2026-01-01T00:00:00Z", "creators": [person]})
+                self.assertGreater(Run(name, "json", d).list["summary"]["byKind"].get("unread-input", 0), 0)
+        r = Run("annotation-beside", "json", doc(packages=[pkg(annotations=[note, {**note, "annotator": "x"}])]))
+        self.assertEqual({e["original"]["annotator"]: e["kind"] for e in r.at("SPDXRef-p1", "/annotations/-") if "original" in e}, {note["annotator"]: "other-form", "x": "actor"})
 
     def test_the_size_grows_with_the_number_of_losses(self):
         def size(n):
@@ -342,7 +373,7 @@ class Entries(unittest.TestCase):
             packages = [pkg(f"SPDXRef-p{i}", annotations=[n]) for i, n in enumerate(notes)]
             r = Run("two-kinds-" + name, "json", doc(packages=packages))
             kinds = {e["original"]["annotator"]: e["kind"] for e in r.list["losses"] if e["location"]["field"] == "/annotations/-" and "original" in e}
-            self.assertEqual(kinds, {"Person: A": "unread-input", "Person: A ()": "spelling"})
+            self.assertEqual(kinds, {"Person: A": "unread-input", "Person: A ()": "other-form"})
 
     def test_another_value_is_a_loss(self):
         source = json.loads((ROOT / "tests" / "conversions" / "d1.spdx.json").read_text())

@@ -152,7 +152,7 @@ fn split_only_email(text: &str) -> Option<(String, &str)> {
         return None;
     }
     let name = format!("{}{after}", before.trim_end());
-    let name = Some(name.trim()).filter(|name| name.contains(char::is_alphanumeric));
+    let name = Some(name.trim()).filter(|name| !name.chars().all(|c| c.is_ascii_punctuation()));
     Some((name.unwrap_or(email).to_owned(), email))
 }
 

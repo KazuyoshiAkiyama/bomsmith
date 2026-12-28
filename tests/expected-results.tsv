@@ -274,61 +274,61 @@ checked 9.6	jsonld-roundtrip=0:2537cb83eb91	read-jsonld=0:30a8ee90b42c	convert s
 checked 9.7	jsonld-roundtrip=0:a2fbff85347e	read-jsonld=0:5be92a1586d5	convert spdx3=0:68f44878d246	convert spdx3-to-cdx=0:af60fe9e261a	convert spdx3 --loss-list=3:04ec7645946d	convert spdx3-to-cdx --loss-list=3:478d23040175	check=1:a04d6597bd9a
 checked 9.8	jsonld-roundtrip=0:4271e8115c6f	read-jsonld=0:ff9227edb033	convert spdx3=0:e8ef2883bef8	convert spdx3-to-cdx=0:ff3de44b3db1	convert spdx3 --loss-list=3:59b99865a393	convert spdx3-to-cdx --loss-list=3:6420b3c034bc	check=1:c32e4a1a35b7
 checked 9.9	jsonld-roundtrip=0:fd1dca119488	read-jsonld=0:7cbcb99ff55d	convert spdx3=0:9d3a61dee0a8	convert spdx3-to-cdx=0:f99ae230a279	convert spdx3 --loss-list=3:fbc86e6fc576	convert spdx3-to-cdx --loss-list=3:747a8d14f331	check=1:1070273dc38c
-damaged json 0.0	spdx2-convert json json=0:794a33e42178	spdx2-convert json tv=0:b1118cfd3019	convert json=0:1cf2841d3261	convert json --loss-list=3:602cc0a54c88
-damaged json 0.1	spdx2-convert json json=0:93ea7db5971b	spdx2-convert json tv=0:4147a2ffcda2	convert json=0:303e0adbfb2a	convert json --loss-list=3:498df0a11b3c
-damaged json 0.2	spdx2-convert json json=0:48d98a5b8084	spdx2-convert json tv=0:874ddf805208	convert json=0:0a41536d7b37	convert json --loss-list=3:08bfdf0f41b3
-damaged json 0.3	spdx2-convert json json=0:d2300c2b7766	spdx2-convert json tv=0:841b1083d264	convert json=0:83fceef0f699	convert json --loss-list=3:886159234e65
-damaged json 0.4	spdx2-convert json json=0:3986248dd7fe	spdx2-convert json tv=0:697ad1614370	convert json=0:18ef337f76e2	convert json --loss-list=3:39451d1ca151
-damaged json 1.0	spdx2-convert json json=0:f899571c6677	spdx2-convert json tv=0:61bb7d8ac8b3	convert json=0:16c54afb80ab	convert json --loss-list=3:29705096bb6c
-damaged json 1.1	spdx2-convert json json=0:93d7e8ad2d00	spdx2-convert json tv=0:b4bc987b0611	convert json=0:c684bfc25a50	convert json --loss-list=3:9ec46e946d75
-damaged json 1.2	spdx2-convert json json=0:0c08e3b89e0e	spdx2-convert json tv=0:a03903f5da4e	convert json=0:800a51cf6caa	convert json --loss-list=3:b1dc77b60def
-damaged json 1.3	spdx2-convert json json=0:93d7e8ad2d00	spdx2-convert json tv=0:b4bc987b0611	convert json=0:c684bfc25a50	convert json --loss-list=3:9ec46e946d75
-damaged json 1.4	spdx2-convert json json=0:4da7a259f260	spdx2-convert json tv=0:f2600be3faac	convert json=0:d9b02a6ea19c	convert json --loss-list=3:34477f36d626
+damaged json 0.0	spdx2-convert json json=0:794a33e42178	spdx2-convert json tv=0:b1118cfd3019	convert json=0:9d2f6a1a1aff	convert json --loss-list=3:481c38915bcf
+damaged json 0.1	spdx2-convert json json=0:93ea7db5971b	spdx2-convert json tv=0:4147a2ffcda2	convert json=0:1bb9afa29456	convert json --loss-list=3:ceac68e38f01
+damaged json 0.2	spdx2-convert json json=0:48d98a5b8084	spdx2-convert json tv=0:874ddf805208	convert json=0:60f5991a9ae5	convert json --loss-list=3:d929cec0d62c
+damaged json 0.3	spdx2-convert json json=0:d2300c2b7766	spdx2-convert json tv=0:841b1083d264	convert json=0:080d1aa66731	convert json --loss-list=3:f03fabb073b6
+damaged json 0.4	spdx2-convert json json=0:3986248dd7fe	spdx2-convert json tv=0:697ad1614370	convert json=0:50d58449903a	convert json --loss-list=3:c1e2dd6a4d1d
+damaged json 1.0	spdx2-convert json json=0:f899571c6677	spdx2-convert json tv=0:61bb7d8ac8b3	convert json=0:658e5395b57c	convert json --loss-list=3:c6a97dd95fb4
+damaged json 1.1	spdx2-convert json json=0:93d7e8ad2d00	spdx2-convert json tv=0:b4bc987b0611	convert json=0:e181fe9e5aae	convert json --loss-list=3:caff4bb95cb7
+damaged json 1.2	spdx2-convert json json=0:0c08e3b89e0e	spdx2-convert json tv=0:a03903f5da4e	convert json=0:22d9de0d9ae6	convert json --loss-list=3:0e88f5f49911
+damaged json 1.3	spdx2-convert json json=0:93d7e8ad2d00	spdx2-convert json tv=0:b4bc987b0611	convert json=0:e181fe9e5aae	convert json --loss-list=3:caff4bb95cb7
+damaged json 1.4	spdx2-convert json json=0:4da7a259f260	spdx2-convert json tv=0:f2600be3faac	convert json=0:8aff3f59f26d	convert json --loss-list=3:ec6d1768cbdf
 damaged json 10.0	spdx2-convert json json=0:05c67d4eb607	spdx2-convert json tv=0:261fc53d59b5	convert json=0:9723079131be	convert json --loss-list=3:118a814d042d
 damaged json 10.1	spdx2-convert json json=0:471e6caa6fe5	spdx2-convert json tv=0:4ebc9c9e7887	convert json=0:7fade53754db	convert json --loss-list=3:e5abf2312064
 damaged json 10.2	spdx2-convert json json=0:138b88739095	spdx2-convert json tv=0:9e7b39580c63	convert json=0:033ee044a33b	convert json --loss-list=3:145c7e49e553
 damaged json 10.3	spdx2-convert json json=0:a1a84754dd5f	spdx2-convert json tv=0:e8544011f58d	convert json=0:63c54c356403	convert json --loss-list=3:64744b4786a0
 damaged json 10.4	spdx2-convert json json=0:26aca76fcfab	spdx2-convert json tv=0:3c7b723cd85d	convert json=0:3a5ce37160be	convert json --loss-list=3:b7a886cbd792
-damaged json 11.0	spdx2-convert json json=0:80e42abd619d	spdx2-convert json tv=0:0b5fed32c397	convert json=0:02548649e23a	convert json --loss-list=3:af79ac994a40
-damaged json 11.1	spdx2-convert json json=0:9ef12cb3b935	spdx2-convert json tv=0:5da710ea0edb	convert json=0:828e78b15d0f	convert json --loss-list=3:ba5fe24fbd5c
-damaged json 11.2	spdx2-convert json json=0:025b5ac26ea4	spdx2-convert json tv=0:4db62502b26a	convert json=0:4b02caf3996a	convert json --loss-list=3:90b430a1c482
-damaged json 11.3	spdx2-convert json json=0:deb23c7b9f09	spdx2-convert json tv=0:87bb85eab221	convert json=0:bf4f158c4b59	convert json --loss-list=3:308876d3f912
-damaged json 11.4	spdx2-convert json json=0:ad26c67197ba	spdx2-convert json tv=0:61ec959ce0cb	convert json=0:a95c39d19147	convert json --loss-list=3:a6b7313a5a73
+damaged json 11.0	spdx2-convert json json=0:80e42abd619d	spdx2-convert json tv=0:0b5fed32c397	convert json=0:28686e980368	convert json --loss-list=3:7a7f81c5abcd
+damaged json 11.1	spdx2-convert json json=0:9ef12cb3b935	spdx2-convert json tv=0:5da710ea0edb	convert json=0:52d84ca332ec	convert json --loss-list=3:9801e4e7f296
+damaged json 11.2	spdx2-convert json json=0:025b5ac26ea4	spdx2-convert json tv=0:4db62502b26a	convert json=0:072220af155c	convert json --loss-list=3:c19d40c1bba6
+damaged json 11.3	spdx2-convert json json=0:deb23c7b9f09	spdx2-convert json tv=0:87bb85eab221	convert json=0:853cf021a7d3	convert json --loss-list=3:d153f3b5c44e
+damaged json 11.4	spdx2-convert json json=0:ad26c67197ba	spdx2-convert json tv=0:61ec959ce0cb	convert json=0:da9ecbd1399d	convert json --loss-list=3:402621084e0f
 damaged json 12.0	spdx2-convert json json=0:3578304028cf	spdx2-convert json tv=0:053cfc6c6fa1	convert json=0:e36ce4f46f0a	convert json --loss-list=3:512a92655ab4
 damaged json 12.1	spdx2-convert json json=0:844722e1db3d	spdx2-convert json tv=0:fa8b79e35ae7	convert json=0:c1a218806620	convert json --loss-list=3:3d151d4bef31
 damaged json 12.2	spdx2-convert json json=0:07e6e60569dd	spdx2-convert json tv=0:baa343680abe	convert json=0:2ae4b32ca0a0	convert json --loss-list=3:43bf42dcc8a4
 damaged json 12.3	spdx2-convert json json=0:0115a0678e7f	spdx2-convert json tv=0:bb3b547f408c	convert json=0:6e4e69eb8008	convert json --loss-list=3:a727857fba9d
 damaged json 12.4	spdx2-convert json json=0:e6cf4b1cba98	spdx2-convert json tv=0:cab5523e56ca	convert json=0:82176f1b6f81	convert json --loss-list=3:3c0087ed5fda
-damaged json 13.0	spdx2-convert json json=0:45df8f058190	spdx2-convert json tv=0:c538a4ce0a92	convert json=0:b7cf07357b15	convert json --loss-list=3:3d6eab6a5ebc
-damaged json 13.1	spdx2-convert json json=0:bd63941e20d2	spdx2-convert json tv=0:1e6ae9348aa3	convert json=0:ac63b5e816e9	convert json --loss-list=3:f2bb98a49a59
-damaged json 13.2	spdx2-convert json json=0:9c03dbbfa999	spdx2-convert json tv=0:9cfcf5ebb993	convert json=0:cd2b877c4b9e	convert json --loss-list=3:971b4566484b
-damaged json 13.3	spdx2-convert json json=0:02196ffcf224	spdx2-convert json tv=0:b78792ecded3	convert json=0:670ba35b15b8	convert json --loss-list=3:e9afe11d73ab
-damaged json 13.4	spdx2-convert json json=0:81e1463eec6c	spdx2-convert json tv=0:c7318403cb86	convert json=0:22e9dc0b8e07	convert json --loss-list=3:3af341d98e71
-damaged json 14.0	spdx2-convert json json=0:0f73d61b4a4b	spdx2-convert json tv=0:1285cbd265c2	convert json=0:6c9c43a8b4f6	convert json --loss-list=3:41b15293cf2c
-damaged json 14.1	spdx2-convert json json=0:5119abe99357	spdx2-convert json tv=0:e88b7e97e22f	convert json=0:e814625bd28d	convert json --loss-list=3:8d894f445883
-damaged json 14.2	spdx2-convert json json=0:821a2c47ad6f	spdx2-convert json tv=0:442f154c631e	convert json=0:6e86a69a8183	convert json --loss-list=3:e535a78e273b
-damaged json 14.3	spdx2-convert json json=0:b73dcda22689	spdx2-convert json tv=0:8408d6309b13	convert json=0:d15be76d9039	convert json --loss-list=3:e307386a6a74
-damaged json 14.4	spdx2-convert json json=0:7a6b815266e2	spdx2-convert json tv=0:f84a860e272d	convert json=0:9205c3966f8a	convert json --loss-list=3:9a17ecec31e1
+damaged json 13.0	spdx2-convert json json=0:45df8f058190	spdx2-convert json tv=0:c538a4ce0a92	convert json=0:87fa75aae584	convert json --loss-list=3:dfb88bf81b1a
+damaged json 13.1	spdx2-convert json json=0:bd63941e20d2	spdx2-convert json tv=0:1e6ae9348aa3	convert json=0:b87660c41397	convert json --loss-list=3:782bc2bf8b62
+damaged json 13.2	spdx2-convert json json=0:9c03dbbfa999	spdx2-convert json tv=0:9cfcf5ebb993	convert json=0:4099f9e6b14f	convert json --loss-list=3:ab4367351fa2
+damaged json 13.3	spdx2-convert json json=0:02196ffcf224	spdx2-convert json tv=0:b78792ecded3	convert json=0:e60253abd074	convert json --loss-list=3:498743730e4f
+damaged json 13.4	spdx2-convert json json=0:81e1463eec6c	spdx2-convert json tv=0:c7318403cb86	convert json=0:0b48e7a62175	convert json --loss-list=3:fee8abc10ffe
+damaged json 14.0	spdx2-convert json json=0:0f73d61b4a4b	spdx2-convert json tv=0:1285cbd265c2	convert json=0:42431dee0115	convert json --loss-list=3:e2071c4b4b08
+damaged json 14.1	spdx2-convert json json=0:5119abe99357	spdx2-convert json tv=0:e88b7e97e22f	convert json=0:8eb8566951bf	convert json --loss-list=3:3d0475fbc107
+damaged json 14.2	spdx2-convert json json=0:821a2c47ad6f	spdx2-convert json tv=0:442f154c631e	convert json=0:6b135f812622	convert json --loss-list=3:b46700e485ba
+damaged json 14.3	spdx2-convert json json=0:b73dcda22689	spdx2-convert json tv=0:8408d6309b13	convert json=0:905866adc18f	convert json --loss-list=3:952a7ff8c862
+damaged json 14.4	spdx2-convert json json=0:7a6b815266e2	spdx2-convert json tv=0:f84a860e272d	convert json=0:5f1bc1d5dc8a	convert json --loss-list=3:0f4bf83e0794
 damaged json 15.0	spdx2-convert json json=0:39159242d253	spdx2-convert json tv=0:3c010d6ca9ca	convert json=0:9e2661be9e35	convert json --loss-list=3:e1bf19f9aed4
 damaged json 15.1	spdx2-convert json json=0:5ba393d3e3b2	spdx2-convert json tv=0:eabed13afa3d	convert json=0:1c564274b075	convert json --loss-list=3:ff95d271cab9
 damaged json 15.2	spdx2-convert json json=0:f8991cd61ca6	spdx2-convert json tv=0:fa5b319ef907	convert json=0:5805e581157b	convert json --loss-list=3:cb550226d9cb
 damaged json 15.3	spdx2-convert json json=0:1c92ceaab861	spdx2-convert json tv=0:1358b428eadf	convert json=0:60d8dfdebd67	convert json --loss-list=3:f1e838bd7c9c
 damaged json 15.4	spdx2-convert json json=0:e60c5301c8ec	spdx2-convert json tv=0:4e255eb324f2	convert json=0:132fa9b4fdd1	convert json --loss-list=3:ad051b9dbe97
-damaged json 16.0	spdx2-convert json json=0:ab9306fa15f5	spdx2-convert json tv=0:013e2e5d7e49	convert json=0:c7f41c411604	convert json --loss-list=3:58ae4f06b289
-damaged json 16.1	spdx2-convert json json=0:3fdf67acf165	spdx2-convert json tv=0:837b1b60b986	convert json=0:21af7175251f	convert json --loss-list=3:d5b7e3c2f2c0
-damaged json 16.2	spdx2-convert json json=0:13ee0041b2c9	spdx2-convert json tv=0:e3a43cff2ea7	convert json=0:c4eff4be3383	convert json --loss-list=3:8825d571e2f6
-damaged json 16.3	spdx2-convert json json=0:ce1567d0808d	spdx2-convert json tv=0:0d2c9a18e945	convert json=0:a4d9f41e78e0	convert json --loss-list=3:dfa3537ad584
-damaged json 16.4	spdx2-convert json json=0:22b0b5463c4b	spdx2-convert json tv=0:2f21aa0afee7	convert json=0:f1498a21ab6a	convert json --loss-list=3:f11139301d47
-damaged json 17.0	spdx2-convert json json=0:bacba3f9cd03	spdx2-convert json tv=0:66c4d7f7e40c	convert json=0:e91a88c4ad29	convert json --loss-list=3:5ae8cd1a6d2f
-damaged json 17.1	spdx2-convert json json=0:cbf611d1d20f	spdx2-convert json tv=0:8d59e7d87c02	convert json=0:adb838ab4cc1	convert json --loss-list=3:8aeb220cbd79
-damaged json 17.2	spdx2-convert json json=0:7150664bc224	spdx2-convert json tv=0:bbbffd57084e	convert json=0:13ed885a6c4a	convert json --loss-list=3:48de94548d9d
-damaged json 17.3	spdx2-convert json json=0:6306d167ac5c	spdx2-convert json tv=0:1e7b7f337bc6	convert json=0:e4b3edf4b805	convert json --loss-list=3:8d6385d7cf9f
-damaged json 17.4	spdx2-convert json json=0:ebe72ddcfc5c	spdx2-convert json tv=0:02a6053c6642	convert json=0:cd17d26f1446	convert json --loss-list=3:7bad29fe0e96
-damaged json 18.0	spdx2-convert json json=0:916b131052c2	spdx2-convert json tv=0:819d9b3543bb	convert json=0:611738894764	convert json --loss-list=3:4e32f5e0b952
-damaged json 18.1	spdx2-convert json json=0:6d37874802a2	spdx2-convert json tv=0:9bf3078fa214	convert json=0:30f783923654	convert json --loss-list=3:ec1eb7d50e9a
-damaged json 18.2	spdx2-convert json json=0:95e91ecf7223	spdx2-convert json tv=0:75e33fbd4c83	convert json=0:9927af6cd8d1	convert json --loss-list=3:6582f51512eb
-damaged json 18.3	spdx2-convert json json=0:933eb9f83901	spdx2-convert json tv=0:df9f94ea0dc7	convert json=0:ec7a303be33e	convert json --loss-list=3:419480d5040e
-damaged json 18.4	spdx2-convert json json=0:0ff4b61ee4eb	spdx2-convert json tv=0:6179bcd2789e	convert json=0:ce2a6d402d01	convert json --loss-list=3:a5726f09716f
+damaged json 16.0	spdx2-convert json json=0:ab9306fa15f5	spdx2-convert json tv=0:013e2e5d7e49	convert json=0:0fa86fe6942d	convert json --loss-list=3:2c5c30d6d793
+damaged json 16.1	spdx2-convert json json=0:3fdf67acf165	spdx2-convert json tv=0:837b1b60b986	convert json=0:eab7d402774c	convert json --loss-list=3:c9a680526b4e
+damaged json 16.2	spdx2-convert json json=0:13ee0041b2c9	spdx2-convert json tv=0:e3a43cff2ea7	convert json=0:c0ddc996628a	convert json --loss-list=3:e4b7cc58f725
+damaged json 16.3	spdx2-convert json json=0:ce1567d0808d	spdx2-convert json tv=0:0d2c9a18e945	convert json=0:6b2c87a17725	convert json --loss-list=3:f2fff7c86d27
+damaged json 16.4	spdx2-convert json json=0:22b0b5463c4b	spdx2-convert json tv=0:2f21aa0afee7	convert json=0:b275fa11929e	convert json --loss-list=3:e15b80edba8c
+damaged json 17.0	spdx2-convert json json=0:bacba3f9cd03	spdx2-convert json tv=0:66c4d7f7e40c	convert json=0:93ceeb9b2815	convert json --loss-list=3:f3bc4b4af82a
+damaged json 17.1	spdx2-convert json json=0:cbf611d1d20f	spdx2-convert json tv=0:8d59e7d87c02	convert json=0:b268daa93f69	convert json --loss-list=3:70111f297f3f
+damaged json 17.2	spdx2-convert json json=0:7150664bc224	spdx2-convert json tv=0:bbbffd57084e	convert json=0:c6668bdfdfb7	convert json --loss-list=3:0d3385c19df8
+damaged json 17.3	spdx2-convert json json=0:6306d167ac5c	spdx2-convert json tv=0:1e7b7f337bc6	convert json=0:9238ffcada58	convert json --loss-list=3:7daec9ee56ca
+damaged json 17.4	spdx2-convert json json=0:ebe72ddcfc5c	spdx2-convert json tv=0:02a6053c6642	convert json=0:976a376c8774	convert json --loss-list=3:164d5c603e61
+damaged json 18.0	spdx2-convert json json=0:916b131052c2	spdx2-convert json tv=0:819d9b3543bb	convert json=0:3daded9454d5	convert json --loss-list=3:72a14ce40ba9
+damaged json 18.1	spdx2-convert json json=0:6d37874802a2	spdx2-convert json tv=0:9bf3078fa214	convert json=0:8482e67f9a1b	convert json --loss-list=3:30b8512e36f5
+damaged json 18.2	spdx2-convert json json=0:95e91ecf7223	spdx2-convert json tv=0:75e33fbd4c83	convert json=0:41b8ace2c2ba	convert json --loss-list=3:1284471646b1
+damaged json 18.3	spdx2-convert json json=0:933eb9f83901	spdx2-convert json tv=0:df9f94ea0dc7	convert json=0:bd83cf6c3f81	convert json --loss-list=3:1e47c32a8b42
+damaged json 18.4	spdx2-convert json json=0:0ff4b61ee4eb	spdx2-convert json tv=0:6179bcd2789e	convert json=0:0760eda73725	convert json --loss-list=3:b1588da6bad5
 damaged json 19.0	spdx2-convert json json=0:20a1b9c27f27	spdx2-convert json tv=0:21ddf015a584	convert json=0:0f8d71634fc2	convert json --loss-list=3:5a50fe61d622
 damaged json 19.1	spdx2-convert json json=0:ce3b99cff3fe	spdx2-convert json tv=0:4ca872253231	convert json=0:de0102fde893	convert json --loss-list=3:b054f4b54ae9
 damaged json 19.2	spdx2-convert json json=0:a41ce3e575cb	spdx2-convert json tv=0:b10d60ca70e7	convert json=0:a6266ccf9e3e	convert json --loss-list=3:7ec6cf3feda0
@@ -349,31 +349,31 @@ damaged json 21.1	spdx2-convert json json=0:6f7df9ef02f8	spdx2-convert json tv=0
 damaged json 21.2	spdx2-convert json json=0:3f999e485976	spdx2-convert json tv=0:71bbdc3b0a12	convert json=0:c09b0b9b5a35	convert json --loss-list=3:06367c391aee
 damaged json 21.3	spdx2-convert json json=0:26dbbba0a7f1	spdx2-convert json tv=0:4e135d2e6421	convert json=0:ad86e3680f13	convert json --loss-list=3:fd013178ca24
 damaged json 21.4	spdx2-convert json json=0:399e76da970e	spdx2-convert json tv=0:2d5f807d6451	convert json=0:b9925d3d7eb3	convert json --loss-list=3:d460540cc10d
-damaged json 22.0	spdx2-convert json json=0:ee22a9d2ef9a	spdx2-convert json tv=0:6f483ff9821f	convert json=0:23de997e4b69	convert json --loss-list=3:6a2c8e8557f1
-damaged json 22.1	spdx2-convert json json=0:758d64292d5f	spdx2-convert json tv=0:938acec1a783	convert json=0:a25a3af88c75	convert json --loss-list=3:6a96cefbfa5c
-damaged json 22.2	spdx2-convert json json=0:7d44657c7ecd	spdx2-convert json tv=0:8fbb22dbb2c9	convert json=0:ad94320b98e0	convert json --loss-list=3:9baf50453985
-damaged json 22.3	spdx2-convert json json=0:186ccbf5098a	spdx2-convert json tv=0:c55db9734335	convert json=0:09e5b6add332	convert json --loss-list=3:725a1d4f85d8
-damaged json 22.4	spdx2-convert json json=0:1b82d67a7e00	spdx2-convert json tv=0:2897d74b5a05	convert json=0:60856aaea951	convert json --loss-list=3:14c301cea93c
-damaged json 23.0	spdx2-convert json json=0:239674fe23fe	spdx2-convert json tv=0:7cb372985061	convert json=0:3dc678bd1b04	convert json --loss-list=3:946a242d0fac
-damaged json 23.1	spdx2-convert json json=0:2ef7bd8aac65	spdx2-convert json tv=0:0913e5f905b2	convert json=0:91339cb60548	convert json --loss-list=3:7df3903cbf0c
-damaged json 23.2	spdx2-convert json json=0:ee9610f0efa3	spdx2-convert json tv=0:35e48bc89727	convert json=0:6b39986fc162	convert json --loss-list=3:d6e46b17e21b
-damaged json 23.3	spdx2-convert json json=0:b59a6d04ce0e	spdx2-convert json tv=0:64c53bdb395a	convert json=0:bea9f1e76f1b	convert json --loss-list=3:93174bc877b4
-damaged json 23.4	spdx2-convert json json=0:9fbbfde3aea4	spdx2-convert json tv=0:89016cd855d0	convert json=0:ecbaa902170b	convert json --loss-list=3:8326b9024eb4
-damaged json 24.0	spdx2-convert json json=0:29555d5770be	spdx2-convert json tv=0:09c69501a6bb	convert json=0:f145d4d3d64b	convert json --loss-list=3:59723b04ec8c
-damaged json 24.1	spdx2-convert json json=0:fc4894575571	spdx2-convert json tv=0:7a5583808e86	convert json=0:ef2eae3685f9	convert json --loss-list=3:241792e5bf3b
-damaged json 24.2	spdx2-convert json json=0:e5321810d69a	spdx2-convert json tv=0:6116dbd4757c	convert json=0:7c2da9c7f3d5	convert json --loss-list=3:f7fa6d7c2f08
-damaged json 24.3	spdx2-convert json json=0:19d84405e5d9	spdx2-convert json tv=0:4a1b41633438	convert json=0:d5035ebec956	convert json --loss-list=3:aa1b64b063e3
-damaged json 24.4	spdx2-convert json json=0:0cf25fd9ff34	spdx2-convert json tv=0:1dcc115867b7	convert json=0:893c292be89d	convert json --loss-list=3:f8ef937591ba
-damaged json 3.0	spdx2-convert json json=0:7cee4bfcdb3a	spdx2-convert json tv=0:06230eded708	convert json=0:8b29c76c9b83	convert json --loss-list=3:a9ad253a27a9
-damaged json 3.1	spdx2-convert json json=0:fd1df4a48aa0	spdx2-convert json tv=0:59e6a33261e1	convert json=0:ee89e42f4bc7	convert json --loss-list=3:27a595afedb6
-damaged json 3.2	spdx2-convert json json=0:596d18e52a7f	spdx2-convert json tv=0:722237bcc923	convert json=0:142d57420767	convert json --loss-list=3:65f0fa074186
-damaged json 3.3	spdx2-convert json json=0:30c8eb32b644	spdx2-convert json tv=0:7482ba284256	convert json=0:2302030c4538	convert json --loss-list=3:ce4c114238cb
-damaged json 3.4	spdx2-convert json json=0:4f9b336c2433	spdx2-convert json tv=0:aef5a09e0f9d	convert json=0:bfa2a4b68791	convert json --loss-list=3:8983fff9ba0a
-damaged json 4.0	spdx2-convert json json=0:e5357f576cd1	spdx2-convert json tv=0:d25c5cc7d76e	convert json=0:1261f70ccb5e	convert json --loss-list=3:be6990b065fc
-damaged json 4.1	spdx2-convert json json=0:143356d548cc	spdx2-convert json tv=0:32f22a2aa603	convert json=0:435e9d1b1c36	convert json --loss-list=3:6810173ba625
-damaged json 4.2	spdx2-convert json json=0:53751aa4d36e	spdx2-convert json tv=0:9ca3cd6f7ddf	convert json=0:f954d8f1b120	convert json --loss-list=3:ac707c2b516e
-damaged json 4.3	spdx2-convert json json=0:9361faeb3da2	spdx2-convert json tv=0:28064a7d0c6e	convert json=0:ddbe37f0e27b	convert json --loss-list=3:40f4eb40ad2c
-damaged json 4.4	spdx2-convert json json=0:f4415324dd92	spdx2-convert json tv=0:ccb880a5478e	convert json=0:0839b331af47	convert json --loss-list=3:907052b5a08b
+damaged json 22.0	spdx2-convert json json=0:ee22a9d2ef9a	spdx2-convert json tv=0:6f483ff9821f	convert json=0:1ebf94706a8b	convert json --loss-list=3:e775f8d8fb3e
+damaged json 22.1	spdx2-convert json json=0:758d64292d5f	spdx2-convert json tv=0:938acec1a783	convert json=0:fe16afc309df	convert json --loss-list=3:e9bb5e61338d
+damaged json 22.2	spdx2-convert json json=0:7d44657c7ecd	spdx2-convert json tv=0:8fbb22dbb2c9	convert json=0:12016efbc34a	convert json --loss-list=3:ee6c3ab4aed3
+damaged json 22.3	spdx2-convert json json=0:186ccbf5098a	spdx2-convert json tv=0:c55db9734335	convert json=0:36c291e0a1b8	convert json --loss-list=3:eb8262779201
+damaged json 22.4	spdx2-convert json json=0:1b82d67a7e00	spdx2-convert json tv=0:2897d74b5a05	convert json=0:44bbb229f66d	convert json --loss-list=3:35ba6c17d7cd
+damaged json 23.0	spdx2-convert json json=0:239674fe23fe	spdx2-convert json tv=0:7cb372985061	convert json=0:bff4f68f42e5	convert json --loss-list=3:bb8bb9228779
+damaged json 23.1	spdx2-convert json json=0:2ef7bd8aac65	spdx2-convert json tv=0:0913e5f905b2	convert json=0:1da2fb751b7e	convert json --loss-list=3:fd47da2c4b0c
+damaged json 23.2	spdx2-convert json json=0:ee9610f0efa3	spdx2-convert json tv=0:35e48bc89727	convert json=0:728845f08a24	convert json --loss-list=3:ead5b1b884b4
+damaged json 23.3	spdx2-convert json json=0:b59a6d04ce0e	spdx2-convert json tv=0:64c53bdb395a	convert json=0:6fd58e2c0f38	convert json --loss-list=3:bf5f9fb4c718
+damaged json 23.4	spdx2-convert json json=0:9fbbfde3aea4	spdx2-convert json tv=0:89016cd855d0	convert json=0:46f9ff62f83f	convert json --loss-list=3:42c999e9596c
+damaged json 24.0	spdx2-convert json json=0:29555d5770be	spdx2-convert json tv=0:09c69501a6bb	convert json=0:76ebe315998e	convert json --loss-list=3:5abd02eecb7f
+damaged json 24.1	spdx2-convert json json=0:fc4894575571	spdx2-convert json tv=0:7a5583808e86	convert json=0:bc41ab94c5dc	convert json --loss-list=3:12f79d7eaa5f
+damaged json 24.2	spdx2-convert json json=0:e5321810d69a	spdx2-convert json tv=0:6116dbd4757c	convert json=0:ea06c0903140	convert json --loss-list=3:e04104441d4b
+damaged json 24.3	spdx2-convert json json=0:19d84405e5d9	spdx2-convert json tv=0:4a1b41633438	convert json=0:6909cece91e3	convert json --loss-list=3:8311b7f61f4d
+damaged json 24.4	spdx2-convert json json=0:0cf25fd9ff34	spdx2-convert json tv=0:1dcc115867b7	convert json=0:0046ee87be88	convert json --loss-list=3:1672ad644ab8
+damaged json 3.0	spdx2-convert json json=0:7cee4bfcdb3a	spdx2-convert json tv=0:06230eded708	convert json=0:6de2fb06acd6	convert json --loss-list=3:84bbb28b414f
+damaged json 3.1	spdx2-convert json json=0:fd1df4a48aa0	spdx2-convert json tv=0:59e6a33261e1	convert json=0:de4d3183eeaa	convert json --loss-list=3:43ed134d92b4
+damaged json 3.2	spdx2-convert json json=0:596d18e52a7f	spdx2-convert json tv=0:722237bcc923	convert json=0:f00e493bbf00	convert json --loss-list=3:f05d4639e703
+damaged json 3.3	spdx2-convert json json=0:30c8eb32b644	spdx2-convert json tv=0:7482ba284256	convert json=0:1e0d0331df8a	convert json --loss-list=3:b651137697e1
+damaged json 3.4	spdx2-convert json json=0:4f9b336c2433	spdx2-convert json tv=0:aef5a09e0f9d	convert json=0:841e5f7d84d7	convert json --loss-list=3:458476257ff1
+damaged json 4.0	spdx2-convert json json=0:e5357f576cd1	spdx2-convert json tv=0:d25c5cc7d76e	convert json=0:fa0062375913	convert json --loss-list=3:f9b0d11f40e0
+damaged json 4.1	spdx2-convert json json=0:143356d548cc	spdx2-convert json tv=0:32f22a2aa603	convert json=0:28541b2154b8	convert json --loss-list=3:3a9fce5286e8
+damaged json 4.2	spdx2-convert json json=0:53751aa4d36e	spdx2-convert json tv=0:9ca3cd6f7ddf	convert json=0:94c5b0a4e893	convert json --loss-list=3:f03d6fd0a7b7
+damaged json 4.3	spdx2-convert json json=0:9361faeb3da2	spdx2-convert json tv=0:28064a7d0c6e	convert json=0:1f3c82a7c38f	convert json --loss-list=3:2e736ff09290
+damaged json 4.4	spdx2-convert json json=0:f4415324dd92	spdx2-convert json tv=0:ccb880a5478e	convert json=0:3adda2d2540d	convert json --loss-list=3:49644831b66d
 damaged json 5.0	spdx2-convert json json=0:3815aa48bc7b	spdx2-convert json tv=0:6368dd82bb20	convert json=0:63cc95c5e78f	convert json --loss-list=3:2983e6af54a0
 damaged json 5.1	spdx2-convert json json=0:76f79a7d1bbc	spdx2-convert json tv=0:8616a53fb613	convert json=0:8a52fb44ef7e	convert json --loss-list=3:d27dee74ac8a
 damaged json 5.2	spdx2-convert json json=0:a03dbfc5656d	spdx2-convert json tv=0:9b02125883e1	convert json=0:978f2721dbf0	convert json --loss-list=3:fe73801c49fe
@@ -384,21 +384,21 @@ damaged json 6.1	spdx2-convert json json=0:2b538789d258	spdx2-convert json tv=0:
 damaged json 6.2	spdx2-convert json json=0:5a1aeaf13185	spdx2-convert json tv=0:565d14b18b28	convert json=0:cefa303cf002	convert json --loss-list=3:60eb2a8b15d6
 damaged json 6.3	spdx2-convert json json=0:ed89deb374dd	spdx2-convert json tv=0:0d8602926a4e	convert json=0:fec7e36bec51	convert json --loss-list=3:590b14ce2fd6
 damaged json 6.4	spdx2-convert json json=0:f09c459d1b84	spdx2-convert json tv=0:f3e6975ccfe0	convert json=0:57d3ddf6e93a	convert json --loss-list=3:33e17ae92d6f
-damaged json 7.0	spdx2-convert json json=0:783fe3cc6bb3	spdx2-convert json tv=0:c0c163126015	convert json=0:f4b743efeea0	convert json --loss-list=3:6471fc8e156a
-damaged json 7.1	spdx2-convert json json=0:ef5fbded094f	spdx2-convert json tv=0:9fe3b6904629	convert json=0:58b03ea64dfc	convert json --loss-list=3:a0c9746fd23b
-damaged json 7.2	spdx2-convert json json=0:17b8576241b6	spdx2-convert json tv=0:1d58b0ba0aa1	convert json=0:843d0431d479	convert json --loss-list=3:414bd40f057f
-damaged json 7.3	spdx2-convert json json=0:39cc155b75ae	spdx2-convert json tv=0:0965d293440b	convert json=0:c7c420b3d83c	convert json --loss-list=3:d4725586cdda
+damaged json 7.0	spdx2-convert json json=0:783fe3cc6bb3	spdx2-convert json tv=0:c0c163126015	convert json=0:6e0100cf1436	convert json --loss-list=3:1cfad096bf80
+damaged json 7.1	spdx2-convert json json=0:ef5fbded094f	spdx2-convert json tv=0:9fe3b6904629	convert json=0:b28ed9673050	convert json --loss-list=3:a1aada20d628
+damaged json 7.2	spdx2-convert json json=0:17b8576241b6	spdx2-convert json tv=0:1d58b0ba0aa1	convert json=0:97728d763105	convert json --loss-list=3:d9a4744ce58a
+damaged json 7.3	spdx2-convert json json=0:39cc155b75ae	spdx2-convert json tv=0:0965d293440b	convert json=0:d6c8f5f1a71a	convert json --loss-list=3:c35906006493
 damaged json 7.4	spdx2-convert json json=0:3c8e929aee2d	spdx2-convert json tv=0:341af8976293	convert json=0:0c9cf4171ed7	convert json --loss-list=3:4039637fd123
-damaged json 8.0	spdx2-convert json json=0:c6782fe948ed	spdx2-convert json tv=0:0cbf2a9e937d	convert json=0:6f43e418e4e2	convert json --loss-list=3:42faeb100c38
-damaged json 8.1	spdx2-convert json json=0:e81abcd22662	spdx2-convert json tv=0:31d61c1535d2	convert json=0:080b953878c3	convert json --loss-list=3:7eec00627a01
-damaged json 8.2	spdx2-convert json json=0:13eed71c6289	spdx2-convert json tv=0:0a267be9e6ac	convert json=0:fe63f3a238cb	convert json --loss-list=3:912ddabecf33
-damaged json 8.3	spdx2-convert json json=0:308e4c1ef54a	spdx2-convert json tv=0:930d4b51d825	convert json=0:5a952099f697	convert json --loss-list=3:3a2b13696b0e
-damaged json 8.4	spdx2-convert json json=0:db7ee5501445	spdx2-convert json tv=0:9a26bff44fe7	convert json=0:d2648af656a1	convert json --loss-list=3:70f8496c5fd7
-damaged json 9.0	spdx2-convert json json=0:3367601fe329	spdx2-convert json tv=0:e0e34cb25cc9	convert json=0:ecb2764c506b	convert json --loss-list=3:58c8aa2dcb62
-damaged json 9.1	spdx2-convert json json=0:2ebbdf5867f8	spdx2-convert json tv=0:8ee72885e354	convert json=0:3884bb22f06f	convert json --loss-list=3:5f5ca97e86fe
-damaged json 9.2	spdx2-convert json json=0:d89c6184807d	spdx2-convert json tv=0:94e0b36c381b	convert json=0:7d567044e8b5	convert json --loss-list=3:94a8c1e553ef
-damaged json 9.3	spdx2-convert json json=0:6c25404ca256	spdx2-convert json tv=0:783aaf648217	convert json=0:e4e2af93071c	convert json --loss-list=3:bc5e4d93b2e3
-damaged json 9.4	spdx2-convert json json=0:3c94759824e9	spdx2-convert json tv=0:e47c1d8c8608	convert json=0:9fb3a419108d	convert json --loss-list=3:edc07d41861b
+damaged json 8.0	spdx2-convert json json=0:c6782fe948ed	spdx2-convert json tv=0:0cbf2a9e937d	convert json=0:0f6f533a4d04	convert json --loss-list=3:41eea35e6f48
+damaged json 8.1	spdx2-convert json json=0:e81abcd22662	spdx2-convert json tv=0:31d61c1535d2	convert json=0:e7162e4eb402	convert json --loss-list=3:fdc9bcfeb197
+damaged json 8.2	spdx2-convert json json=0:13eed71c6289	spdx2-convert json tv=0:0a267be9e6ac	convert json=0:79f1f5e54d47	convert json --loss-list=3:3498ae05e745
+damaged json 8.3	spdx2-convert json json=0:308e4c1ef54a	spdx2-convert json tv=0:930d4b51d825	convert json=0:52826d3d0888	convert json --loss-list=3:7eeb335c3764
+damaged json 8.4	spdx2-convert json json=0:db7ee5501445	spdx2-convert json tv=0:9a26bff44fe7	convert json=0:c2c0d386f253	convert json --loss-list=3:97379d661f1a
+damaged json 9.0	spdx2-convert json json=0:3367601fe329	spdx2-convert json tv=0:e0e34cb25cc9	convert json=0:c277cd899bfd	convert json --loss-list=3:d1d6d7598318
+damaged json 9.1	spdx2-convert json json=0:2ebbdf5867f8	spdx2-convert json tv=0:8ee72885e354	convert json=0:6e19f28713e0	convert json --loss-list=3:6d26d0c7cb51
+damaged json 9.2	spdx2-convert json json=0:d89c6184807d	spdx2-convert json tv=0:94e0b36c381b	convert json=0:7fd60e128400	convert json --loss-list=3:41be53e6361f
+damaged json 9.3	spdx2-convert json json=0:6c25404ca256	spdx2-convert json tv=0:783aaf648217	convert json=0:76b0082a0310	convert json --loss-list=3:d58b4cc8aad8
+damaged json 9.4	spdx2-convert json json=0:3c94759824e9	spdx2-convert json tv=0:e47c1d8c8608	convert json=0:764995f76fe5	convert json --loss-list=3:0766fb9aabe6
 damaged spdx3 of cdx 0.0	jsonld-roundtrip=0:8d142a1cf535	read-jsonld=0:3f231e751867	convert spdx3=0:5385b24c4192	convert spdx3-to-cdx=0:820d30057039	convert spdx3 --loss-list=3:a12567cc9e4d	convert spdx3-to-cdx --loss-list=3:1cf354c3a73d	check=1:5e139481cec8
 damaged spdx3 of cdx 0.1	jsonld-roundtrip=0:b971ec7370e2	read-jsonld=0:130a34c460bb	convert spdx3=0:a422316c94d3	convert spdx3-to-cdx=0:b9a76c1aa914	convert spdx3 --loss-list=3:c3c765f33468	convert spdx3-to-cdx --loss-list=3:fd8135bd95ee	check=1:cda6698de84f
 damaged spdx3 of cdx 0.2	jsonld-roundtrip=0:bf371e5fba57	read-jsonld=0:e6e854ce2904	convert spdx3=0:54af84bca62e	convert spdx3-to-cdx=0:f304b75abd45	convert spdx3 --loss-list=3:88cdab855f09	convert spdx3-to-cdx --loss-list=3:e65f445b91c5	check=1:074a3766e7d4
@@ -814,36 +814,36 @@ examples/cli-convert/input.spdx.json	spdx2-convert json json=0:4e13eae9f745	spdx
 examples/cli-policy/input.spdx.json	spdx2-convert json json=0:9c32ee1907ba	spdx2-convert json tv=0:ccde1e242b43	convert json=0:c12a7ad4cf4e	convert json --loss-list=0:c2e5c28ce07a
 examples/demo/input.spdx.json	spdx2-convert json json=0:0dcfba2f4966	spdx2-convert json tv=0:4b7e5fe5e2d4	convert json=0:44be079a40f9	convert json --loss-list=0:ca52d6f55042
 examples/document-ref-names/input.spdx.json	spdx2-convert json json=0:e0118034a7cc	spdx2-convert json tv=0:f3d66f2e7ce6	convert json=0:4588fc2b8d83	convert json --loss-list=0:05b7f1e152c4
-examples/full/input.spdx.json	spdx2-convert json json=0:eba8ef2cf2da	spdx2-convert json tv=0:401264684ca1	convert json=0:4e82532f7ec4	convert json --loss-list=3:20b5dc8244f7
+examples/full/input.spdx.json	spdx2-convert json json=0:eba8ef2cf2da	spdx2-convert json tv=0:401264684ca1	convert json=0:517a57db36c6	convert json --loss-list=3:74b415e62b74
 examples/lossy/input.spdx.json	spdx2-convert json json=0:e7f7b3625cd4	spdx2-convert json tv=0:93febedd1d67	convert json=0:434ec17a0f18	convert json --loss-list=3:78aa45e73902
 examples/merge-a/input.spdx.json	spdx2-convert json json=0:359b1d9d14c2	spdx2-convert json tv=0:4f52a612d244	convert json=0:c09f09b4e94d	convert json --loss-list=0:ac94517b5c1e
-examples/yocto-recipe-zlib/input.spdx.json	spdx2-convert json json=0:868e02b0303f	spdx2-convert json tv=0:5195d64b0fe8	convert json=0:3d2380500ad3	convert json --loss-list=3:819f8c8fdae6
-examples/yocto-zlib/input.spdx.json	spdx2-convert json json=0:9e1b88708b95	spdx2-convert json tv=0:edca56377863	convert json=0:8579f8151de7	convert json --loss-list=3:eda33dc915d1
-json 0	spdx2-convert json json=0:d3b1842041dc	spdx2-convert json tv=0:b474f151c014	convert json=0:2f13e7d57298	convert json --loss-list=3:138499b4aaab
-json 1	spdx2-convert json json=0:93d7e8ad2d00	spdx2-convert json tv=0:b4bc987b0611	convert json=0:c684bfc25a50	convert json --loss-list=3:b627745d4d4d
+examples/yocto-recipe-zlib/input.spdx.json	spdx2-convert json json=0:868e02b0303f	spdx2-convert json tv=0:5195d64b0fe8	convert json=0:3c3732e7e1e2	convert json --loss-list=3:2b54ddf61928
+examples/yocto-zlib/input.spdx.json	spdx2-convert json json=0:9e1b88708b95	spdx2-convert json tv=0:edca56377863	convert json=0:22b2a49f913e	convert json --loss-list=3:50b50a84f219
+json 0	spdx2-convert json json=0:d3b1842041dc	spdx2-convert json tv=0:b474f151c014	convert json=0:968e4d7352d4	convert json --loss-list=3:42c5eea1536c
+json 1	spdx2-convert json json=0:93d7e8ad2d00	spdx2-convert json tv=0:b4bc987b0611	convert json=0:e181fe9e5aae	convert json --loss-list=3:5934d30e31c7
 json 10	spdx2-convert json json=0:13a57430ec02	spdx2-convert json tv=0:25f4ce58f998	convert json=0:5cd3a03667d5	convert json --loss-list=3:fbd0d2488a22
-json 11	spdx2-convert json json=0:4740e31acfba	spdx2-convert json tv=0:c4c76c874ef2	convert json=0:ea76d808c412	convert json --loss-list=3:f2d9ccfeb557
+json 11	spdx2-convert json json=0:4740e31acfba	spdx2-convert json tv=0:c4c76c874ef2	convert json=0:b7201531aacb	convert json --loss-list=3:2d5e3a9e42a7
 json 12	spdx2-convert json json=0:c15fe09e547c	spdx2-convert json tv=0:667292c49e6e	convert json=0:ff28c934dd24	convert json --loss-list=3:0b999306598e
-json 13	spdx2-convert json json=0:6f5fc2211197	spdx2-convert json tv=0:205b5287e5c0	convert json=0:a74a9a25240e	convert json --loss-list=3:0ab79cb2b762
-json 14	spdx2-convert json json=0:0f73d61b4a4b	spdx2-convert json tv=0:1285cbd265c2	convert json=0:6c9c43a8b4f6	convert json --loss-list=3:41b15293cf2c
+json 13	spdx2-convert json json=0:6f5fc2211197	spdx2-convert json tv=0:205b5287e5c0	convert json=0:ad0c286acbdd	convert json --loss-list=3:3cc02685d836
+json 14	spdx2-convert json json=0:0f73d61b4a4b	spdx2-convert json tv=0:1285cbd265c2	convert json=0:42431dee0115	convert json --loss-list=3:e2071c4b4b08
 json 15	spdx2-convert json json=0:338a792b6c70	spdx2-convert json tv=0:361f7a415471	convert json=0:04930b8db0f9	convert json --loss-list=3:f083c9e24e62
-json 16	spdx2-convert json json=0:e9643bc274c1	spdx2-convert json tv=0:be5e0144f6c4	convert json=0:9a9476d9d2f4	convert json --loss-list=3:c6f70a3366f9
-json 17	spdx2-convert json json=0:40df8163e8ba	spdx2-convert json tv=0:df62192c2874	convert json=0:a23c15fac209	convert json --loss-list=3:7371b1adb923
-json 18	spdx2-convert json json=0:7dd946899000	spdx2-convert json tv=0:15f27b3d73ac	convert json=0:64e075dceba6	convert json --loss-list=3:eeb9272e1e60
+json 16	spdx2-convert json json=0:e9643bc274c1	spdx2-convert json tv=0:be5e0144f6c4	convert json=0:bc60d4cbdbc0	convert json --loss-list=3:28fef0ac8905
+json 17	spdx2-convert json json=0:40df8163e8ba	spdx2-convert json tv=0:df62192c2874	convert json=0:bb926e9d27ab	convert json --loss-list=3:7c2e74d0fb2e
+json 18	spdx2-convert json json=0:7dd946899000	spdx2-convert json tv=0:15f27b3d73ac	convert json=0:6b554eb6f0e2	convert json --loss-list=3:74ab3d4494d5
 json 19	spdx2-convert json json=0:b4cf25dc1c88	spdx2-convert json tv=0:cb816f047c29	convert json=0:75add7ad8869	convert json --loss-list=3:0a422d1f0e9c
 json 2	spdx2-convert json json=0:8a8d25af5003	spdx2-convert json tv=0:d8a0a7ee6e8d	convert json=0:8a36005ada16	convert json --loss-list=3:48ac213a4fc3
 json 20	spdx2-convert json json=0:388ed70427fb	spdx2-convert json tv=0:f6376be16df9	convert json=0:0e74ef9d351e	convert json --loss-list=3:afb06efe7c26
 json 21	spdx2-convert json json=0:59916b73d780	spdx2-convert json tv=0:1f34f6678b4b	convert json=0:1751891fa938	convert json --loss-list=3:eb067d624d13
-json 22	spdx2-convert json json=0:df3c5548c622	spdx2-convert json tv=0:f947d369d043	convert json=0:6bba3091389d	convert json --loss-list=3:50171f51292f
-json 23	spdx2-convert json json=0:e3cb94a8f3d3	spdx2-convert json tv=0:0f99283b627f	convert json=0:8f4dabd19319	convert json --loss-list=3:66c953dff24c
-json 24	spdx2-convert json json=0:410581a9b7c4	spdx2-convert json tv=0:bc02ffdfa6b7	convert json=0:21c0436de9fb	convert json --loss-list=3:bafee9266db2
-json 3	spdx2-convert json json=0:062a22846d4e	spdx2-convert json tv=0:a44e635b99fc	convert json=0:187694a2a02d	convert json --loss-list=3:ae60665ee784
-json 4	spdx2-convert json json=0:01ce5905d9ad	spdx2-convert json tv=0:ae747f2228bf	convert json=0:edb1f3459761	convert json --loss-list=3:a57f4b91d1ee
+json 22	spdx2-convert json json=0:df3c5548c622	spdx2-convert json tv=0:f947d369d043	convert json=0:9be3cbdd0776	convert json --loss-list=3:d40eb20bb81d
+json 23	spdx2-convert json json=0:e3cb94a8f3d3	spdx2-convert json tv=0:0f99283b627f	convert json=0:460620b3a8b6	convert json --loss-list=3:5f8c580364ec
+json 24	spdx2-convert json json=0:410581a9b7c4	spdx2-convert json tv=0:bc02ffdfa6b7	convert json=0:937df816e3ed	convert json --loss-list=3:a7e340ade086
+json 3	spdx2-convert json json=0:062a22846d4e	spdx2-convert json tv=0:a44e635b99fc	convert json=0:1d162aa7aff9	convert json --loss-list=3:5a625a00b322
+json 4	spdx2-convert json json=0:01ce5905d9ad	spdx2-convert json tv=0:ae747f2228bf	convert json=0:979b46856d6d	convert json --loss-list=3:b53f2ba4dd3c
 json 5	spdx2-convert json json=0:1de23519ba76	spdx2-convert json tv=0:35a01b7c4f3d	convert json=0:45ad7f1e5791	convert json --loss-list=3:1b7e68776728
 json 6	spdx2-convert json json=0:cc5accaea33c	spdx2-convert json tv=0:68f28e842d6d	convert json=0:07dec354c092	convert json --loss-list=3:aad6593c8457
-json 7	spdx2-convert json json=0:40d4cf6ea15c	spdx2-convert json tv=0:97f345b1aed9	convert json=0:2367c4800cea	convert json --loss-list=3:3326e0d61bc4
-json 8	spdx2-convert json json=0:0ef2e252a219	spdx2-convert json tv=0:d2146906295c	convert json=0:00a5d16449c5	convert json --loss-list=3:7f637c5187a9
-json 9	spdx2-convert json json=0:a1996604701f	spdx2-convert json tv=0:30eb1d083d34	convert json=0:7d567044e8b5	convert json --loss-list=3:ef34be0dbd7b
+json 7	spdx2-convert json json=0:40d4cf6ea15c	spdx2-convert json tv=0:97f345b1aed9	convert json=0:b8822f4cccf1	convert json --loss-list=3:4d823abfa29d
+json 8	spdx2-convert json json=0:0ef2e252a219	spdx2-convert json tv=0:d2146906295c	convert json=0:8f597771b462	convert json --loss-list=3:80389f3fac41
+json 9	spdx2-convert json json=0:a1996604701f	spdx2-convert json tv=0:30eb1d083d34	convert json=0:7fd60e128400	convert json --loss-list=3:919a6a9ec80c
 loss-list-schema	loss-list-schema=0:e38f660b3a9a
 node 0 of each name with ""	jsonld-roundtrip=0:96f36c7229d4	read-jsonld=0:1c47cc81818a	convert spdx3=0:8d8c59676126	convert spdx3-to-cdx=0:acad8c496846	convert spdx3 --loss-list=3:1062391c924c	convert spdx3-to-cdx --loss-list=3:bbcbc1fbba07	check=1:616dff6c25b0
 node 0 of each name with "-1"	jsonld-roundtrip=0:89e14b8793a7	read-jsonld=0:10b8e73d64c6	convert spdx3=0:456c89019c01	convert spdx3-to-cdx=0:5eff55668ea7	convert spdx3 --loss-list=3:f6cd1f3b235a	convert spdx3-to-cdx --loss-list=3:74edbdbaaa49	check=1:8fd0bd29e49f
@@ -2190,7 +2190,7 @@ reader case types-101	jsonld-roundtrip=2:91deaa6e7c56	read-jsonld=2:91deaa6e7c56
 reader case unknown-term	jsonld-roundtrip=0:ee80ac8fa2e6	read-jsonld=0:af37fedb78ab	convert spdx3=0:3c0f65c8aa7d	convert spdx3-to-cdx=0:9fa4aba4c3bb	convert spdx3 --loss-list=3:33b7bfcb54ad	convert spdx3-to-cdx --loss-list=3:12b94c485b5a	check=1:6350c23f109e
 reader case utf16	jsonld-roundtrip=2:d6d966cf3a1c	read-jsonld=2:d6d966cf3a1c	convert spdx3=2:d6d966cf3a1c	convert spdx3-to-cdx=2:d6d966cf3a1c	convert spdx3 --loss-list=2:d6d966cf3a1c	convert spdx3-to-cdx --loss-list=2:d6d966cf3a1c	check=2:d6d966cf3a1c
 reader case value-object	jsonld-roundtrip=0:8a9807529dc0	read-jsonld=0:0c7fcf741d33	convert spdx3=0:a6784413efa4	convert spdx3-to-cdx=0:3fcb82c3e632	convert spdx3 --loss-list=3:5c91d0540fe6	convert spdx3-to-cdx --loss-list=3:f042fc60514e	check=1:78102fc6b55e
-rules	rules=0:6968a0b4974f
+rules	rules=0:d33c5ecb5a96
 rules-to-spdx2	rules-to-spdx2=0:7059e8549905
 spdx3 0	jsonld-roundtrip=0:604a3ade4f98	read-jsonld=0:634deae5fb60	convert spdx3=0:a332fa7b797d	convert spdx3-to-cdx=0:72c5fa673244	convert spdx3 --loss-list=3:5c8f95207e82	convert spdx3-to-cdx --loss-list=3:5c69ab801138	check=1:e11df145c799
 spdx3 1	jsonld-roundtrip=0:92e5126b8cad	read-jsonld=0:26c39a9726fa	convert spdx3=0:5b90a69c8b8e	convert spdx3-to-cdx=0:376f2e353b2d	convert spdx3 --loss-list=3:037fd9e2ef94	convert spdx3-to-cdx --loss-list=3:0f895579abb5	check=1:47fa1d9250c5
@@ -2284,7 +2284,7 @@ tests/conversions/d3.spdx.json	spdx2-convert json json=0:8b31c1716cac	spdx2-conv
 tests/conversions/d30.spdx3.json	jsonld-roundtrip=0:8ccb2ef5282b	read-jsonld=0:26688bb2b8a6	convert spdx3=0:7c18a300820d	convert spdx3-to-cdx=0:e9a52441a228	convert spdx3 --loss-list=3:3f20b17856a8	convert spdx3-to-cdx --loss-list=3:6f7b210ebedd	check=1:38970485b50e
 tests/conversions/d31.spdx3.json	jsonld-roundtrip=0:c4cdaaeb9e2f	read-jsonld=0:7ba460cbbf49	convert spdx3=0:58434f0af0b5	convert spdx3-to-cdx=0:07df96071bf2	convert spdx3 --loss-list=3:dc79c2858d41	convert spdx3-to-cdx --loss-list=3:cd89287e880d	check=1:671fd2da9573
 tests/conversions/d32.spdx3.json	jsonld-roundtrip=0:c671661f0376	read-jsonld=0:efedd47c60ec	convert spdx3=0:d8f66b89870a	convert spdx3-to-cdx=0:51e91d06f72a	convert spdx3 --loss-list=3:224e699a7f9a	convert spdx3-to-cdx --loss-list=3:7a3233b531c0	check=1:1a1ffa77e798
-tests/conversions/d4.spdx.json	spdx2-convert json json=0:eb817918e2bb	spdx2-convert json tv=0:18fe8f1ff470	convert json=0:f66832cb7fb7	convert json --loss-list=3:1af9409fd820
+tests/conversions/d4.spdx.json	spdx2-convert json json=0:eb817918e2bb	spdx2-convert json tv=0:18fe8f1ff470	convert json=0:9e43bf3c7b5f	convert json --loss-list=3:d233e8d11147
 tests/conversions/d40.spdx3.json	jsonld-roundtrip=2:132919fb8f97	read-jsonld=2:132919fb8f97	convert spdx3=2:132919fb8f97	convert spdx3-to-cdx=2:132919fb8f97	convert spdx3 --loss-list=2:132919fb8f97	convert spdx3-to-cdx --loss-list=2:132919fb8f97	check=2:132919fb8f97
 tests/conversions/d5.spdx.json	spdx2-convert json json=0:eaaa0d588666	spdx2-convert json tv=0:285bd1c80fe5	convert json=0:614d5cb4a701	convert json --loss-list=0:7c766f2cc548
 tests/conversions/d6.spdx.json	spdx2-convert json json=0:c307f75b8ed0	spdx2-convert json tv=0:f309b00d8f60	convert json=0:52dc2c950b33	convert json --loss-list=0:84cd884841ed
@@ -2343,7 +2343,7 @@ tests/conversions/j67.spdx3.json	jsonld-roundtrip=0:12db22088f3b	read-jsonld=0:1
 tests/conversions/j68.spdx.json	spdx2-convert json json=0:adcc85a286af	spdx2-convert json tv=0:0fbe6218f03a	convert json=0:51904adfa85a	convert json --loss-list=3:46749dcdec56
 tests/conversions/j7.spdx.json	spdx2-convert json json=0:10de0d76393c	spdx2-convert json tv=0:bca4a77b3987	convert json=0:56909c1b86f0	convert json --loss-list=3:2b8df93a8e5d
 tests/conversions/j71.spdx3.json	jsonld-roundtrip=0:59613f93bde4	read-jsonld=0:231792a19d52	convert spdx3=0:b454b48cdd2d	convert spdx3-to-cdx=0:405063907000	convert spdx3 --loss-list=3:f4590ad94d9e	convert spdx3-to-cdx --loss-list=3:6b03c40a5121	check=1:759e95f11034
-tests/convert/full.spdx.json	spdx2-convert json json=0:eba8ef2cf2da	spdx2-convert json tv=0:401264684ca1	convert json=0:4e82532f7ec4	convert json --loss-list=3:20b5dc8244f7
+tests/convert/full.spdx.json	spdx2-convert json json=0:eba8ef2cf2da	spdx2-convert json tv=0:401264684ca1	convert json=0:517a57db36c6	convert json --loss-list=3:74b415e62b74
 tests/convert/lossy.spdx	spdx2-convert tv json=0:ed4d1c4c9778	spdx2-convert tv tv=0:82a39472ec15	convert tv=0:6df5122667ac	convert tv --loss-list=3:76615474356d
 tests/convert/lossy.spdx.json	spdx2-convert json json=0:e7f7b3625cd4	spdx2-convert json tv=0:93febedd1d67	convert json=0:434ec17a0f18	convert json --loss-list=3:78aa45e73902
 tests/convert/nolicense.spdx.json	spdx2-convert json json=0:331a3be98fd0	spdx2-convert json tv=0:2b928666acff	convert json=0:caa3a88b9713	convert json --loss-list=3:b778fe43c53c
@@ -2365,8 +2365,8 @@ tests/regression/files/tests-data/vex/app.openvex.json	spdx2-convert json json=2
 tests/regression/files/tests-data/vex/app.vex.cdx.json	cdx-json=0:c2714afdc252	convert cdx=0:89d6fff69a24	convert cdx --loss-list=0:9cbfe2a70b14
 tests/regression/files/tests-data/yocto-spdx3/image.spdx.json	jsonld-roundtrip=0:07de127b6ebf	read-jsonld=0:8da0f31c1449	convert spdx3=0:2e0899003d09	convert spdx3-to-cdx=0:621a5b10ed48	convert spdx3 --loss-list=3:076b429d89dc	convert spdx3-to-cdx --loss-list=3:c5e4117f8d1c	check=1:4820dc75647b
 tests/regression/files/tests-data/yocto/index.json	spdx2-convert json json=2:08480387f4ca	spdx2-convert json tv=2:08480387f4ca	convert json=2:08480387f4ca	convert json --loss-list=2:08480387f4ca
-tests/regression/files/tests-data/yocto/recipe-zlib.spdx.json	spdx2-convert json json=0:868e02b0303f	spdx2-convert json tv=0:5195d64b0fe8	convert json=0:3d2380500ad3	convert json --loss-list=3:819f8c8fdae6
-tests/regression/files/tests-data/yocto/zlib.spdx.json	spdx2-convert json json=0:9e1b88708b95	spdx2-convert json tv=0:edca56377863	convert json=0:8579f8151de7	convert json --loss-list=3:eda33dc915d1
+tests/regression/files/tests-data/yocto/recipe-zlib.spdx.json	spdx2-convert json json=0:868e02b0303f	spdx2-convert json tv=0:5195d64b0fe8	convert json=0:3c3732e7e1e2	convert json --loss-list=3:2b54ddf61928
+tests/regression/files/tests-data/yocto/zlib.spdx.json	spdx2-convert json json=0:9e1b88708b95	spdx2-convert json tv=0:edca56377863	convert json=0:22b2a49f913e	convert json --loss-list=3:50b50a84f219
 tests/regression/inline/crates_bomsmith-check_tests_check__reference_packs_on_a_complete_document__L94.spdx3.json	jsonld-roundtrip=0:4d1a57f8ccc7	read-jsonld=0:91acc6862b11	convert spdx3=0:0f7df9943ea0	convert spdx3-to-cdx=0:d413931a18cb	convert spdx3 --loss-list=3:dfe509cf3208	convert spdx3-to-cdx --loss-list=3:01317eb4afa3	check=1:9ce6d1196e23
 tests/regression/inline/crates_bomsmith-check_tests_check__user_guide_example_pack__L435.spdx3.json	jsonld-roundtrip=0:8fd961a20bb7	read-jsonld=0:99e576840ff7	convert spdx3=0:38f6ae7b3245	convert spdx3-to-cdx=0:796ed29206aa	convert spdx3 --loss-list=3:63bbdc23a873	convert spdx3-to-cdx --loss-list=3:66f628d02800	check=1:8d6dbceb70fa
 tests/regression/inline/crates_bomsmith-convert_src_cache__load__L285.cdx.json	cdx-json=0:3d220b24d896	convert cdx=0:659dfe6db564	convert cdx --loss-list=0:7dac3e720986
@@ -2426,28 +2426,28 @@ tests/regression/inline/crates_bomsmith_tests_cli__config_file_and_stdin__L83.sp
 tests/regression/inline/crates_bomsmith_tests_cli__convert_cyclonedx__L258.spdx2.json	spdx2-convert json json=0:4e13eae9f745	spdx2-convert json tv=0:934c185d4572	convert json=0:225752073f99	convert json --loss-list=0:51770e58c77c
 tests/regression/inline/crates_bomsmith_tests_cli__convert_with_policy__L156.spdx2.json	spdx2-convert json json=0:9c32ee1907ba	spdx2-convert json tv=0:ccde1e242b43	convert json=0:c12a7ad4cf4e	convert json --loss-list=0:c2e5c28ce07a
 tests/spdx3-reader/cases.json	spdx2-convert json json=2:08480387f4ca	spdx2-convert json tv=2:08480387f4ca	convert json=2:08480387f4ca	convert json --loss-list=2:08480387f4ca
-tv 0	spdx2-convert tv json=0:3f49fd639872	spdx2-convert tv tv=0:0d873de68f30	convert tv=0:73529aa50a33	convert tv --loss-list=3:27c667230bcd
-tv 1	spdx2-convert tv json=0:4c04c2d5624e	spdx2-convert tv tv=0:fe7dc2a5ff2f	convert tv=0:bc870d635298	convert tv --loss-list=3:f479d19837f1
+tv 0	spdx2-convert tv json=0:3f49fd639872	spdx2-convert tv tv=0:0d873de68f30	convert tv=0:4598bb5a698b	convert tv --loss-list=3:3ff290b8cc1d
+tv 1	spdx2-convert tv json=0:4c04c2d5624e	spdx2-convert tv tv=0:fe7dc2a5ff2f	convert tv=0:672113b10581	convert tv --loss-list=3:6183e12fff76
 tv 10	spdx2-convert tv json=0:0acb8d04fe62	spdx2-convert tv tv=0:25f4ce58f998	convert tv=0:b490f4c2b330	convert tv --loss-list=3:046a59d1f659
-tv 11	spdx2-convert tv json=0:75bd41d03053	spdx2-convert tv tv=0:f552e7319699	convert tv=0:c7203c6415a5	convert tv --loss-list=3:652c9a4f6aba
+tv 11	spdx2-convert tv json=0:75bd41d03053	spdx2-convert tv tv=0:f552e7319699	convert tv=0:b03c0ca187cb	convert tv --loss-list=3:f7468dcb5e8f
 tv 12	spdx2-convert tv json=0:481409e38e0e	spdx2-convert tv tv=0:531db66db582	convert tv=0:319a13cb83ee	convert tv --loss-list=3:a42d9cc51f36
-tv 13	spdx2-convert tv json=0:71f6e181d89b	spdx2-convert tv tv=0:0de4346295a8	convert tv=0:118c5a997cd4	convert tv --loss-list=3:ed54fdb7b72b
-tv 14	spdx2-convert tv json=0:8f875dcf51d8	spdx2-convert tv tv=0:3f164656a742	convert tv=0:324166652422	convert tv --loss-list=3:bdce92bb2e42
+tv 13	spdx2-convert tv json=0:71f6e181d89b	spdx2-convert tv tv=0:0de4346295a8	convert tv=0:df9cef6aa7a4	convert tv --loss-list=3:9d53818dad8e
+tv 14	spdx2-convert tv json=0:8f875dcf51d8	spdx2-convert tv tv=0:3f164656a742	convert tv=0:0a9109a67024	convert tv --loss-list=3:6deac25a6992
 tv 15	spdx2-convert tv json=0:83e38a20a6d4	spdx2-convert tv tv=0:01bc92c2d6cb	convert tv=0:fb649831ef3c	convert tv --loss-list=3:d55b9e9b5683
-tv 16	spdx2-convert tv json=0:1ab525fb73ac	spdx2-convert tv tv=0:9b18c2e51ccc	convert tv=0:bdeb8a0d420d	convert tv --loss-list=3:42ce8706e604
-tv 17	spdx2-convert tv json=0:8d6d992ca64d	spdx2-convert tv tv=0:6fcb3da054d3	convert tv=0:52722256ae34	convert tv --loss-list=3:799c4c44efa4
-tv 18	spdx2-convert tv json=0:7dd946899000	spdx2-convert tv tv=0:15f27b3d73ac	convert tv=0:64e075dceba6	convert tv --loss-list=3:9dbe32af64c0
+tv 16	spdx2-convert tv json=0:1ab525fb73ac	spdx2-convert tv tv=0:9b18c2e51ccc	convert tv=0:bb505af94a3d	convert tv --loss-list=3:6c4014184a99
+tv 17	spdx2-convert tv json=0:8d6d992ca64d	spdx2-convert tv tv=0:6fcb3da054d3	convert tv=0:8ba4cfe8e7a3	convert tv --loss-list=3:72c5159518df
+tv 18	spdx2-convert tv json=0:7dd946899000	spdx2-convert tv tv=0:15f27b3d73ac	convert tv=0:6b554eb6f0e2	convert tv --loss-list=3:e86ada45491e
 tv 19	spdx2-convert tv json=0:b4cf25dc1c88	spdx2-convert tv tv=0:cb816f047c29	convert tv=0:75add7ad8869	convert tv --loss-list=3:58a2da051ab5
 tv 2	spdx2-convert tv json=0:8a8d25af5003	spdx2-convert tv tv=0:d8a0a7ee6e8d	convert tv=0:8a36005ada16	convert tv --loss-list=3:87c8b6044ef5
 tv 20	spdx2-convert tv json=0:d4c63399c8fd	spdx2-convert tv tv=0:2add303debcf	convert tv=0:e61cbfae137d	convert tv --loss-list=3:ca58ff7b9cd4
 tv 21	spdx2-convert tv json=0:39050b41b841	spdx2-convert tv tv=0:b97fc9b3ae87	convert tv=0:213ad39d1d35	convert tv --loss-list=3:3e2b94741800
-tv 22	spdx2-convert tv json=0:d6182afad4f7	spdx2-convert tv tv=0:c568f3efb556	convert tv=0:f73992454c43	convert tv --loss-list=3:e70e9589e5da
-tv 23	spdx2-convert tv json=0:430c30d52940	spdx2-convert tv tv=0:ecc5b7a12c8f	convert tv=0:cd529be40e01	convert tv --loss-list=3:ed812276a960
-tv 24	spdx2-convert tv json=0:d650f7f9da04	spdx2-convert tv tv=0:8d9ba19fe34d	convert tv=0:d0ce2e978925	convert tv --loss-list=3:59e3bd400e3e
-tv 3	spdx2-convert tv json=0:f23dfbfbf87d	spdx2-convert tv tv=0:a44e635b99fc	convert tv=0:7e8f4df873ca	convert tv --loss-list=3:2ddbf3004947
-tv 4	spdx2-convert tv json=0:32a036806849	spdx2-convert tv tv=0:5efd90a3e0a0	convert tv=0:b1275f2317d6	convert tv --loss-list=3:a3ee73fa372f
+tv 22	spdx2-convert tv json=0:d6182afad4f7	spdx2-convert tv tv=0:c568f3efb556	convert tv=0:84888726a0ea	convert tv --loss-list=3:ad309407477d
+tv 23	spdx2-convert tv json=0:430c30d52940	spdx2-convert tv tv=0:ecc5b7a12c8f	convert tv=0:afbf6921ed87	convert tv --loss-list=3:50b6fa255e9d
+tv 24	spdx2-convert tv json=0:d650f7f9da04	spdx2-convert tv tv=0:8d9ba19fe34d	convert tv=0:ee6965744bd0	convert tv --loss-list=3:894724c70a0d
+tv 3	spdx2-convert tv json=0:f23dfbfbf87d	spdx2-convert tv tv=0:a44e635b99fc	convert tv=0:1f39954c09a7	convert tv --loss-list=3:0bd9304b7a0e
+tv 4	spdx2-convert tv json=0:32a036806849	spdx2-convert tv tv=0:5efd90a3e0a0	convert tv=0:318c4633c30d	convert tv --loss-list=3:71abb74c2b8f
 tv 5	spdx2-convert tv json=0:3c97bb350797	spdx2-convert tv tv=0:acd59adfe277	convert tv=0:b8dbd7bdcce7	convert tv --loss-list=3:67e4890360ef
 tv 6	spdx2-convert tv json=0:37ba73a3b983	spdx2-convert tv tv=0:42683eaa9756	convert tv=0:9cebb365c30d	convert tv --loss-list=3:f97b209400fb
-tv 7	spdx2-convert tv json=0:de21c642778d	spdx2-convert tv tv=0:e7b0a77f0aba	convert tv=0:64ba7efcaba9	convert tv --loss-list=3:6eacbe9a9c0c
-tv 8	spdx2-convert tv json=0:defca57374c4	spdx2-convert tv tv=0:15daf6d28b07	convert tv=0:3016f6d60740	convert tv --loss-list=3:732b030c876e
-tv 9	spdx2-convert tv json=0:343a77772552	spdx2-convert tv tv=0:6a0e5bd63a51	convert tv=0:79f8469c1b78	convert tv --loss-list=3:e553cd274f0c
+tv 7	spdx2-convert tv json=0:de21c642778d	spdx2-convert tv tv=0:e7b0a77f0aba	convert tv=0:b25870ff5924	convert tv --loss-list=3:f55a4567e0b0
+tv 8	spdx2-convert tv json=0:defca57374c4	spdx2-convert tv tv=0:15daf6d28b07	convert tv=0:4cf9f008ddff	convert tv --loss-list=3:51b0383db75e
+tv 9	spdx2-convert tv json=0:343a77772552	spdx2-convert tv tv=0:6a0e5bd63a51	convert tv=0:3a0ed14484ea	convert tv --loss-list=3:211ab622f114

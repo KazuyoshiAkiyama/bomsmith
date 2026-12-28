@@ -1,14 +1,6 @@
 {
   "losses": [
     {
-      "pattern": "spdx2-to-spdx3/spelling",
-      "location": {
-        "kind": "document",
-        "field": "creationInfo/creators"
-      },
-      "detail": "Person: MARK-creator-nested (x (y@z.example))"
-    },
-    {
       "pattern": "spdx2-to-spdx3/license-comments",
       "location": {
         "kind": "package",
