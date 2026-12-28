@@ -144,7 +144,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `copyrightText` | software_copyrightText | `empty-value` |
 | `comment` | comment |  |
 | `noticeText` | (none) | `notice-text` |
-| `fileContributors` | originatedBy (Person) |  |
+| `fileContributors` | originatedBy (Person) | `spelling` |
 | `attributionTexts` | software_attributionText |  |
 | `annotations` | Annotation | `spelling`, `unknown-value`, `actor` |
 | `fileDependencies` | (none) | `deprecated-field` |
@@ -273,7 +273,7 @@ The `referenceType` selects the output. `referenceLocator` is the value, and `co
 
 An actor string has the form `Person: name (email)`, `Organization: name (email)`, or `Tool: name`.
 
-- For a person or an organization, the text between the last `(` and a final `)` is the email when it holds an `@` and none of space, tab, `<`, `>`, `,`, `(`, and `)`. Empty parentheses mean no email. In every other case the parentheses are part of the name.
+- For a person or an organization, a final `(email)` is the email, and empty parentheses mean no email. When there are no such parentheses, the rules below for any text find the email.
 - An email becomes an `externalIdentifier` of type `email` on the actor.
 - A string of any other form is the loss `actor`.
 
@@ -281,23 +281,35 @@ An actor string has the form `Person: name (email)`, `Organization: name (email)
 
 `supplier` and `originator` accept a person or an organization. `NOASSERTION` is the loss `no-assertion`, and an empty value is the loss `empty-value`. A tool, or a string of another form, is the loss `actor`.
 
-Each `fileContributors` member is a `Person`. SPDX 2.3 gives the field no form. The conversion reads a name and an email only out of a string `<name> (<email>)` that meets each of these conditions.
+Each `fileContributors` member is a `Person`. SPDX 2.3 gives the field no form, so the rules for any text apply to it. Empty parentheses are part of its name.
 
-- The string ends in `)`, and one space stands before the last `(`.
-- The text before that space, which is the name, is not empty.
-- The text in the last parentheses holds an `@` and none of space, tab, `<`, `>`, `,`, `(`, and `)`. This text is the email.
+### Finding an email in a text
 
-Every other string is the name as a whole. The following table shows an example of each case.
+An email has the form of [`input type=email` in HTML](https://html.spec.whatwg.org/multipage/input.html#valid-e-mail-address). Before the `@` stand letters, digits, and the characters that HTML allows. After it stand labels of letters, digits, and hyphens, separated by dots. The form differs from HTML here:
+
+- Letters and digits of every script are allowed.
+- A `/` is not allowed, so `mastodon.social/@bob` is no email.
+- The last label is not only digits, so `lodash@4.17.21` is no email.
+
+1. A text that ends in `(email)` gives that email. The text before it is the name, even when it holds another email.
+2. Any other text gives its email when it holds exactly one. The email stands in brackets, or it is a word of ASCII characters between spaces. The brackets are `()`, `<>`, `[]`, `「」`, `『』`, `【】`, `〈〉`, `《》`, `（）`, and `＜＞`.
+3. The rest of the text, without the brackets, is the name. When no letter or digit is left, the email is also the name. The one exception is `Person: (email)` or `Organization: (email)`, which gives an empty name.
+4. A text with no such email is the name as a whole.
 
 | Member | Name | Email |
 | --- | --- | --- |
 | `Bob (b@e.example)` | `Bob` | `b@e.example` |
-| `Bob (Example Corp) (b@e.example)` | `Bob (Example Corp)` | `b@e.example` |
+| `Bob <b@e.example>` | `Bob` | `b@e.example` |
+| `Δ「y@e.example」` | `Δ` | `y@e.example` |
+| `Modified by Bob b@e.example` | `Modified by Bob` | `b@e.example` |
+| `Bob <b@e.example> (Example Corp)` | `Bob (Example Corp)` | `b@e.example` |
+| `b@e.example` | `b@e.example` | `b@e.example` |
 | `Bob (Example Corp)` | `Bob (Example Corp)` | none |
-| `Bob <b@e.example>` | `Bob <b@e.example>` | none |
-| `Bob ()` | `Bob ()` | none |
+| `Bob (@bob)` | `Bob (@bob)` | none |
+| `Bob <b@e.example>, Ann <a@e.example>` | `Bob <b@e.example>, Ann <a@e.example>` | none |
+| `Bob <mailto:b@e.example>` | `Bob <mailto:b@e.example>` | none |
 
-The conversion to SPDX 2.3 joins the name and the email again. The joined string is the string that was split.
+The conversion to SPDX 2.3 writes `name (email)`. A contributor whose name is the email is written as the email alone. When this text differs from the input, the report and the loss list have the loss `spelling`, and `bomsmith restore` with the loss list gives the original text back.
 
 The conversion does not invent a creator or a creation date. An input with no `created` or no creators gives a `CreationInfo` that SPDX 3.0.1 validation rejects.
 
@@ -886,7 +898,7 @@ A file has these fields.
 - `fileTypes` holds the values of `software_primaryPurpose`, `software_additionalPurpose`, and `contentType`, by the file type table of section 3 read in reverse. A value with no row, such as the purpose `library` or the content type `application/json`, is `unsupported-property`.
 - `checksums` follows the rule for a package.
 - `copyrightText`, `comment`, and `attributionTexts` follow the text rules of a package.
-- `fileContributors` holds the name of each actor in `originatedBy`, followed by a space and `(<email>)` when the actor has an email. An actor that is not a `Person` is also `unsupported-property`, because the field does not keep the kind of actor. An actor with no `name` is `unsupported-property`.
+- `fileContributors` holds the name of each actor in `originatedBy`, followed by a space and `(<email>)` when the actor has an email. When the name is the email, it stands alone. An actor that is not a `Person` is also `unsupported-property`, because the field does not keep the kind of actor. An actor with no `name` is `unsupported-property`.
 - Section 4 reads the same name and email out of that string, except in two cases. An actor with no email can have a name such as `Bob (b@e.example)`, and an actor with an email can have an empty name. In both cases the `name` of the actor is `unsupported-property`. There is no other case, and the email always has the form of section 4.
 - A `software_fileKind` of `file` declares nothing. Any other kind is `unsupported-property`.
 - `licenseConcluded` and `licenseInfoInFiles` come from license relationships, as the subsection on licenses states.
@@ -1171,7 +1183,7 @@ SPDX 2.3 writes an actor as a string. `creators`, `supplier`, `originator`, and 
 | `Tool`, `SoftwareAgent` | `Tool: <name>` |
 
 - The name is the `name` of the actor.
-- The email is the first address in code point order among the `externalIdentifier` nodes of the type `email` that section 4 reads as an address. An address holds an `@` and none of space, tab, `<`, `>`, `,`, `(`, and `)`.
+- The email is the first address in code point order among the `externalIdentifier` nodes of the type `email` that have the form of an email in section 4.
 - Without an email, the string ends after the name. When section 4 would read the end of the name as an email or as empty parentheses, the conversion appends ` ()`. For example, a person named `Bob (bob@x.example)` with no email is `Person: Bob (bob@x.example) ()`.
 - The first `externalIdentifierType` and the first `identifier` of a node in code point order decide its type and its address. The node can have more values. Each other `identifier` and each other `externalIdentifierType` is `unsupported-property`.
 - A `Tool` or a `SoftwareAgent` has no email in its string. Its email is `unsupported-property`, unless a `fileContributors` string of a file holds it. Any other `externalIdentifier` of an actor is `unsupported-property` too.

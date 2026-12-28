@@ -515,6 +515,8 @@ Decision. The maintainer decided on 2026-12-25 how the loss list file holds equa
 
 SPDX 2.3 gives a form for a name and an email to `creators`, `supplier`, `originator`, and `annotator`, and not to `fileContributors`. Parentheses in a name often hold an affiliation or another name, and mail headers put the address in `<` and `>`. The rule therefore splits only text in parentheses that has the form of an address. The conversion to SPDX 2.3 writes the same form.
 
+B56 replaced point 2 on 2026-12-28.
+
 ## B38. Lone surrogates, and the data shared with the SPDX 3 core
 
 Decision. The maintainer decided two points on 2026-12-25.
@@ -1223,7 +1225,6 @@ The decisions B1, B2, B25, B35 to B40, and the rule for `affects` had other opti
 | --- | --- | --- | --- |
 | D2 | The licenses that the files of a package have | B35 | Declare a loss. The output has no annotation that a program must read. Write one license relationship for each file. The value would say more than the input does. |
 | D3 | Three values that only one tool converts | B35 | Follow the Java library. The values stay in the SPDX 3 file, as attribution text, as a comment, and as `securityOther` or `buildSystem`. |
-| D4 | The email of a file contributor | B37 | Never split. A name is never cut at the wrong place. Also split `<email>`. More addresses are found, but SPDX 2.3 defines no such form. |
 | D5 | Entries whose form SPDX 3 changes | B35 | Declare a loss. The SPDX 3 file is smaller. Accept the other form as equal. No extension and no loss is needed. |
 | D6 | Members that become relationships | B36 | Keep the member in an extension. It would come back without the loss list. Declare nothing, because the meaning is the same. The report is shorter. |
 | D7 | NOASSERTION and NONE | B35 | Treat `NOASSERTION` as absent and declare nothing. Most reports would be empty. |
@@ -1276,3 +1277,20 @@ The conversion to SPDX 2.3 writes no `homepage` when SPDX 3 has none.
 - Write `homepage: NOASSERTION` for each package with no homepage. The field is always there, but each SPDX 3 document gets a new value for each such package.
 
 The rule replaces the line about an empty `homepage` in B29 and B35. A `homepage` with no URI scheme, such as `www.example.org`, is still copied.
+
+## B56. An email in any text of a person or an organization
+
+B37 read an email only from `name (email)`. A text such as `Carl <carl@example.org>` kept the address in the name, although SPDX 3 has a place for it. The test for an email was an `@` with no space or bracket, so `Bob (@bob)` gave the email `@bob`.
+
+Decided on 2026-12-28. The maintainer asked to read `<email>` too, and to use the fact that an email has an `@` and no space or bracket. Some corner cases are accepted.
+
+- **Find the only email of the text in brackets or as a word, with the form of HTML (adopted).** It reads mail headers, Japanese brackets, and the example of SPDX 2.3 itself, `Modified by Paul Mundt lethal@linux-sh.org`. The text comes back as `name (email)`, with the loss `spelling`, as for the homepage in B55.
+- Read `<email>` at the end only. The rule is shorter, but it misses the example of SPDX 2.3.
+- Split a text with several emails into several persons. Each person gets an email, but a comma in a name can cut it at the wrong place.
+- Do nothing. The text comes back with no loss, but SPDX 3 has no email.
+
+The rule applies to `Person:` and `Organization:` texts and to `fileContributors`. `is_email` also decides which `externalIdentifier` of SPDX 3 is written to SPDX 2.3. An identifier of type `email` that is no email, such as `@bob`, is now the loss `unsupported-property`.
+
+A respelled `annotator` gives the annotation another generated IRI after the round trip, so the conversion to SPDX 2.3 has the loss `node-iri` for it.
+
+Known corner cases. `Contact git@example.org` gives a person with the email `git@example.org`. A Japanese name directly before an address with no space or bracket is not split.

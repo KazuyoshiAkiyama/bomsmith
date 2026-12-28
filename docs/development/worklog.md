@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-28 | The conversion to SPDX 3 finds the email in any text of a person, an organization, or a file contributor, such as `Carl <carl@example.org>` (B56). The form of an email is the one of HTML. The example D4 shows it. |
 | 2026-12-28 | `spdx3-rs` comes from crates.io in version 0.1.0, and no longer from a commit of its repository. The output and the reports of 2,519 conversions of samples and generated documents stay the same. The steps of B44 for the publication are shorter. |
 | 2026-12-28 | An empty text in SPDX 2.3 or CycloneDX becomes the exact SPDX 3 form (B55): `NoAssertionLicense` for a license, `NOASSERTION` for a copyright text, and no property for a URL, a supplier, or an originator. The new loss `empty-value` declares it, and the loss list restores the text. The example D1 shows it. |
 | 2026-12-28 | The conversion examples show excerpts. The page of an example colors the lines to look at, keeps the objects that hold them, and leaves the other lines out. The whole file is folded below. The marks are in `tests/conversions/cases.json`, and the build fails when a mark fits no line. The tables of losses show only the marked entries. Places computed from `checks` were not used, because a check covers only a part of what the text of an example names. |

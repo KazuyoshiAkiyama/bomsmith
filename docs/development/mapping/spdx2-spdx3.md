@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | `creationInfo` | One `CreationInfo` per document (a blank node). Every element points at it. | Judgment |
 | `created` | `created` | Migration |
-| `creators` of the form `Person: name (email)` | A `Person` element in `createdBy`. The email is an `externalIdentifier` of type `email`. When the inside of the last parentheses is not an email address (npm's `name <email> (URL)`, or syft's `name (A <a@x>, B <b@y>)`), the parentheses are part of the name. On write, when the name ends in `)` and there is no email, append ` ()`, so that reading it back does not treat the parentheses as an email. | Migration and judgment |
+| `creators` of the form `Person: name (email)` | A `Person` element in `createdBy`. The email is an `externalIdentifier` of type `email`. When the text has another form and holds exactly one email, that email is taken out of it (B56), so npm's `name <email> (URL)` gives the name `name (URL)`. A text with several emails, such as syft's `name (A <a@x>, B <b@y>)`, is the name as a whole. On write, when there is no email and reading the name back would find one or drop empty parentheses, append ` ()`. | Migration and judgment |
 | `creators` of the form `Organization: …` | An `Organization` element in `createdBy`. | Migration |
 | `creators` of the form `Tool: …` | A `Tool` element in `createdUsing`. If there is no `Person` and no `Organization`, a `SoftwareAgent` of the same name goes in `createdBy`. | Migration |
 | `creationInfo.comment` | `CreationInfo.comment` | Judgment |

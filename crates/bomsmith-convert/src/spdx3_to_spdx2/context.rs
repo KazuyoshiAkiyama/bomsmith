@@ -10,7 +10,7 @@ use super::identifiers::{
 };
 use super::nodes::{Node, by_key, is_blank, key, literal, sorted};
 use crate::mapping;
-use crate::spdx2_to_spdx3::identifiers::{Actor, ActorKind, is_email};
+use crate::spdx2_to_spdx3::identifiers::{Actor, ActorKind, contributor_text, is_email};
 use crate::spdx2_to_spdx3::operands;
 use bomsmith_fmt_spdx2::document::{Document, ExternalDocumentRef};
 use bomsmith_model::graph::{Iri, Term, xsd};
@@ -61,11 +61,7 @@ impl ActorInfo<'_> {
     }
 
     pub(crate) fn contributor(&self) -> Option<String> {
-        let name = self.name?;
-        Some(
-            self.email
-                .map_or_else(|| name.to_owned(), |email| format!("{name} ({email})")),
-        )
+        Some(contributor_text(self.name?, self.email))
     }
 
     pub(crate) fn is_contributor_misread(&self) -> bool {

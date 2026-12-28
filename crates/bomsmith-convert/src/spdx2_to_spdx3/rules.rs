@@ -221,7 +221,12 @@ const FIELDS: &[FieldRule] = &[
     ),
     field("file", "comment", "comment", &[]),
     field("file", "noticeText", "(none)", &[NoticeText]),
-    field("file", "fileContributors", "originatedBy (Person)", &[]),
+    field(
+        "file",
+        "fileContributors",
+        "originatedBy (Person)",
+        &[Spelling],
+    ),
     field("file", "attributionTexts", "software_attributionText", &[]),
     field(
         "file",

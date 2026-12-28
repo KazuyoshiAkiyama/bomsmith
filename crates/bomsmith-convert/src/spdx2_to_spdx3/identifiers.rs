@@ -79,8 +79,38 @@ pub(crate) struct Actor {
     pub(crate) email: Option<String>,
 }
 
+const BRACKETS: [(char, char); 10] = [
+    ('(', ')'),
+    ('<', '>'),
+    ('[', ']'),
+    ('「', '」'),
+    ('『', '』'),
+    ('【', '】'),
+    ('〈', '〉'),
+    ('《', '》'),
+    ('（', '）'),
+    ('＜', '＞'),
+];
+
+fn is_email_char(c: char) -> bool {
+    c.is_alphanumeric() || ".!#$%&'*+=?^_`{|}~-@".contains(c)
+}
+
 pub(crate) fn is_email(text: &str) -> bool {
-    text.contains('@') && !text.contains([' ', '\t', '<', '>', ',', '(', ')'])
+    let is_label = |label: &str| {
+        !label.is_empty()
+            && label.len() <= 63
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+            && label.chars().all(|c| c.is_alphanumeric() || c == '-')
+    };
+    text.split_once('@').is_some_and(|(user, host)| {
+        let top = host.rsplit('.').next().unwrap_or_default();
+        !user.is_empty()
+            && user.chars().all(is_email_char)
+            && host.split('.').all(is_label)
+            && !top.chars().all(|c| c.is_ascii_digit())
+    })
 }
 
 fn split_email(text: &str) -> (&str, Option<&str>) {
@@ -98,13 +128,53 @@ fn split_email(text: &str) -> (&str, Option<&str>) {
     )
 }
 
+fn without_brackets<'a>(before: &'a str, after: &'a str) -> (&'a str, &'a str) {
+    let (mut before, mut after) = (before, after);
+    while let Some(inner) = BRACKETS.iter().find_map(|(open, close)| {
+        let before = before.trim_end().strip_suffix(*open)?;
+        Some((before, after.trim_start().strip_prefix(*close)?))
+    }) {
+        (before, after) = inner;
+    }
+    (before, after)
+}
+
+fn split_only_email(text: &str) -> Option<(String, &str)> {
+    let mut emails = text.split(|c| !is_email_char(c)).filter(|t| is_email(t));
+    let email = emails.next().filter(|_| emails.next().is_none())?;
+    let (start, end) = text.split_once(email)?;
+    let (before, after) = without_brackets(start, end);
+    let is_bracketed = before.len() < start.len();
+    let is_apart = |c: Option<char>| c.is_none_or(char::is_whitespace);
+    let is_word =
+        email.is_ascii() && is_apart(start.chars().next_back()) && is_apart(end.chars().next());
+    if !is_bracketed && !is_word {
+        return None;
+    }
+    let name = format!("{}{after}", before.trim_end());
+    let name = Some(name.trim()).filter(|name| name.contains(char::is_alphanumeric));
+    Some((name.unwrap_or(email).to_owned(), email))
+}
+
+/// The text of a file contributor, for which SPDX 2.3 gives no form.
+pub(crate) fn contributor_text(name: &str, email: Option<&str>) -> String {
+    match email {
+        Some(email) if email != name => format!("{name} ({email})"),
+        _ => name.to_owned(),
+    }
+}
+
 impl Actor {
     pub(crate) fn from_text(text: &str) -> Option<Actor> {
         let with_email = |kind, rest| {
-            let (name, email) = split_email(rest);
+            let (name, email) = match split_email(rest) {
+                (name, None) if name == rest => split_only_email(rest)
+                    .map_or((name.to_owned(), None), |(name, email)| (name, Some(email))),
+                (name, email) => (name.to_owned(), email),
+            };
             Actor {
                 kind,
-                name: name.to_owned(),
+                name,
                 email: email.map(str::to_owned),
             }
         };
@@ -125,7 +195,8 @@ impl Actor {
         let end = match &self.email {
             Some(email) => format!(" ({email})"),
             None if self.kind == ActorKind::Tool
-                || split_email(&self.name) == (&self.name, None) =>
+                || (split_email(&self.name) == (&self.name, None)
+                    && split_only_email(&self.name).is_none()) =>
             {
                 String::new()
             }
@@ -134,18 +205,16 @@ impl Actor {
         format!("{}: {}{end}", self.kind.class(), self.name)
     }
 
-    /// SPDX 2.3 gives `fileContributors` no form, so an email is taken apart only when the same text comes back.
     pub(crate) fn from_contributor(text: &str) -> Actor {
         let (name, email) = match split_email(text) {
-            (name, Some(email)) if !name.is_empty() && format!("{name} ({email})") == text => {
-                (name, Some(email.to_owned()))
-            }
-            _ => (text, None),
+            (name, Some(email)) if !name.is_empty() => (name.to_owned(), Some(email)),
+            _ => split_only_email(text)
+                .map_or((text.to_owned(), None), |(name, email)| (name, Some(email))),
         };
         Actor {
             kind: ActorKind::Person,
-            name: name.to_owned(),
-            email,
+            name,
+            email: email.map(str::to_owned),
         }
     }
 

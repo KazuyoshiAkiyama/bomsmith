@@ -14,23 +14,44 @@
   },
   "input": {
     "documentId": "https://example.org/sample",
-    "sha256": "1774bb9ad78787ec0fe873f14907d329fa6595853bc665b6cfacdf360ca1393d",
-    "contentSha256": "8e1788f6fa18067ad9e365aea1259db2891389847a670aa45075e29a9adcdc56"
+    "sha256": "11d23756faaca63721136bf15dd4713f9512440faf0a67981acd37937b29a489",
+    "contentSha256": "08366aa87d4166680b8fca651e774c2fd7b2e8aba3345ff8f6e61af028d074f2"
   },
   "output": {
     "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
-    "sha256": "d0880d5e6d1643cf9d6a2056f331da1ed4541243932178ac3928a2b9402c275b"
+    "sha256": "ccd77c534138a04e0833abc1c749a8a0ff101c425779763ce66b5244b2f17688"
   },
   "givesInputBack": true,
   "summary": {
-    "total": 1,
+    "total": 3,
     "byKind": {
-      "files-analyzed": 1
+      "files-analyzed": 1,
+      "spelling": 2
     }
   },
   "renamed": [],
   "convertedOnly": [],
   "losses": [
+    {
+      "kind": "spelling",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-file",
+        "field": "/fileContributors/-"
+      },
+      "original": "Carl <carl@example.org>",
+      "detail": "The conversion to SPDX 2.3 writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back."
+    },
+    {
+      "kind": "spelling",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-file",
+        "field": "/fileContributors/-"
+      },
+      "original": "Dana dana@example.org",
+      "detail": "The conversion to SPDX 2.3 writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back."
+    },
     {
       "kind": "files-analyzed",
       "action": "dropped",
@@ -49,6 +70,26 @@
         "field": "/documentDescribes/-"
       },
       "converted": "SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "SPDXRef-file",
+        "field": "/fileContributors/-"
+      },
+      "converted": "Carl (carl@example.org)",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "SPDXRef-file",
+        "field": "/fileContributors/-"
+      },
+      "converted": "Dana (dana@example.org)",
       "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
     }
   ],

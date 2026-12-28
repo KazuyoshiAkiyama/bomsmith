@@ -14,7 +14,7 @@
     "created": "2026-01-01T00:00:00Z",
     "creators": [
       "Organization: MARK-creator-org",
-      "Person: MARK-creator-nested (x (y@z.example))",
+      "Person: MARK-creator-nested (x) (y@z.example)",
       "Person: MARK-creator-person (creator@example.org)",
       "Tool: MARK-creator-tool-1.0"
     ],

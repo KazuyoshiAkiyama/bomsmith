@@ -164,6 +164,19 @@ class Contributor(unittest.TestCase):
         self.assertLessEqual({"Bob ", "Ann   ()", "Eve"}, {n.get("name") for n in graph})
 
 
+    def test_an_email_in_another_form_comes_back_in_the_form_of_spdx2(self):
+        written = {"Bob <b@e.example>": "Bob (b@e.example)", "Δ「y@e.example」": "Δ (y@e.example)", "Ann a@e.example": "Ann (a@e.example)",
+                   "c@e.example": "c@e.example", "Eve (@eve)": "Eve (@eve)", "Dan <d@e.example>, Fay <f@e.example>": "Dan <d@e.example>, Fay <f@e.example>"}
+        d = doc(files=[{**FILES[0], "fileContributors": list(written)}], documentDescribes=[F],
+                creationInfo={"created": "2026-01-01T00:00:00Z", "creators": ["Person: Gil <g@e.example>", "Organization: h@e.example"]})
+        _, result, report, _ = real_reports(d, "contributor-emails")
+        load = lambda path: json.loads(pathlib.Path(path).read_text())
+        self.assertCountEqual(load(result)["files"][0]["fileContributors"], written.values())
+        self.assertCountEqual(load(result)["creationInfo"]["creators"], ["Person: Gil (g@e.example)", "Organization: h@e.example (h@e.example)"])
+        self.assertCountEqual([l["detail"] for l in load(report)["losses"] if l["pattern"] == "spdx2-to-spdx3/spelling"],
+                              [text for text, back in written.items() if text != back] + ["Person: Gil <g@e.example>", "Organization: h@e.example"])
+
+
 class DescribesWithNoRoot(unittest.TestCase):
     def test_a_contained_element_is_not_described(self):
         d = doc(packages=[pkg(), pkg("SPDXRef-p2")], relationships=[rel("SPDXRef-p2", "CONTAINED_BY", "SPDXRef-p1")])

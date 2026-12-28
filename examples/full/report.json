@@ -1,6 +1,14 @@
 {
   "losses": [
     {
+      "pattern": "spdx2-to-spdx3/spelling",
+      "location": {
+        "kind": "document",
+        "field": "creationInfo/creators"
+      },
+      "detail": "Person: MARK-creator-nested (x (y@z.example))"
+    },
+    {
       "pattern": "spdx2-to-spdx3/license-comments",
       "location": {
         "kind": "package",
@@ -278,6 +286,18 @@
       ]
     },
     {
+      "node": "_:extid-76aa6514fee24c72",
+      "type": [
+        "ExternalIdentifier"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
       "node": "_:extid-88bf5c34055384ec",
       "type": [
         "ExternalIdentifier"
@@ -547,18 +567,6 @@
       ]
     },
     {
-      "node": "https://example.org/spdx/full#SPDXRef-Actor-Person-3ef25790",
-      "type": [
-        "Person"
-      ],
-      "from": [
-        {
-          "kind": "document",
-          "field": "creationInfo/creators"
-        }
-      ]
-    },
-    {
       "node": "https://example.org/spdx/full#SPDXRef-Actor-Person-664698ca",
       "type": [
         "Person"
@@ -567,6 +575,18 @@
         {
           "kind": "document",
           "field": "revieweds"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/spdx/full#SPDXRef-Actor-Person-79ed1d41",
+      "type": [
+        "Person"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
         }
       ]
     },

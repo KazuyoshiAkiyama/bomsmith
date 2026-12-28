@@ -58,15 +58,22 @@
     },
     {
       "type": "Person",
-      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Person-3ef25790",
-      "creationInfo": "_:creationinfo",
-      "name": "MARK-creator-nested (x (y@z.example))"
-    },
-    {
-      "type": "Person",
       "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Person-664698ca",
       "creationInfo": "_:creationinfo",
       "name": "MARK-doc-reviewer"
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Actor-Person-79ed1d41",
+      "creationInfo": "_:creationinfo",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "email",
+          "identifier": "y@z.example"
+        }
+      ],
+      "name": "MARK-creator-nested (x)"
     },
     {
       "type": "Person",
@@ -227,8 +234,8 @@
         "https://example.org/spdx/full#SPDXRef-Actor-Organization-f56565cf",
         "https://example.org/spdx/full#SPDXRef-Actor-Person-0fa3cd4a",
         "https://example.org/spdx/full#SPDXRef-Actor-Person-20854b51",
-        "https://example.org/spdx/full#SPDXRef-Actor-Person-3ef25790",
         "https://example.org/spdx/full#SPDXRef-Actor-Person-664698ca",
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-79ed1d41",
         "https://example.org/spdx/full#SPDXRef-Actor-Person-a34adfab",
         "https://example.org/spdx/full#SPDXRef-Actor-Person-bd4dc4d5",
         "https://example.org/spdx/full#SPDXRef-Actor-Person-ea04b9be",
@@ -666,7 +673,7 @@
       "created": "2026-01-01T00:00:00Z",
       "createdBy": [
         "https://example.org/spdx/full#SPDXRef-Actor-Organization-35d46be2",
-        "https://example.org/spdx/full#SPDXRef-Actor-Person-3ef25790",
+        "https://example.org/spdx/full#SPDXRef-Actor-Person-79ed1d41",
         "https://example.org/spdx/full#SPDXRef-Actor-Person-ea04b9be"
       ],
       "createdUsing": [

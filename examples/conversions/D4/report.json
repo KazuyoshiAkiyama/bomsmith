@@ -10,6 +10,24 @@
       "detail": "false"
     },
     {
+      "pattern": "spdx2-to-spdx3/spelling",
+      "location": {
+        "kind": "file",
+        "id": "SPDXRef-file",
+        "field": "fileContributors"
+      },
+      "detail": "Carl <carl@example.org>"
+    },
+    {
+      "pattern": "spdx2-to-spdx3/spelling",
+      "location": {
+        "kind": "file",
+        "id": "SPDXRef-file",
+        "field": "fileContributors"
+      },
+      "detail": "Dana dana@example.org"
+    },
+    {
       "pattern": "spdx2-to-spdx3/relationship-source",
       "location": {
         "kind": "document",
@@ -52,6 +70,32 @@
       ]
     },
     {
+      "node": "_:extid-765ff2630c581ece",
+      "type": [
+        "ExternalIdentifier"
+      ],
+      "from": [
+        {
+          "kind": "file",
+          "id": "SPDXRef-file",
+          "field": "fileContributors"
+        }
+      ]
+    },
+    {
+      "node": "_:extid-a7b749eb6a4dbce1",
+      "type": [
+        "ExternalIdentifier"
+      ],
+      "from": [
+        {
+          "kind": "file",
+          "id": "SPDXRef-file",
+          "field": "fileContributors"
+        }
+      ]
+    },
+    {
       "node": "_:hash-f69da45948cf5ad8",
       "type": [
         "Hash"
@@ -78,7 +122,7 @@
       ]
     },
     {
-      "node": "https://example.org/sample#SPDXRef-Actor-Person-a9900121",
+      "node": "https://example.org/sample#SPDXRef-Actor-Person-5579a0fb",
       "type": [
         "Person"
       ],
@@ -91,7 +135,20 @@
       ]
     },
     {
-      "node": "https://example.org/sample#SPDXRef-Actor-Person-ab3ed3a7",
+      "node": "https://example.org/sample#SPDXRef-Actor-Person-86933a6f",
+      "type": [
+        "Person"
+      ],
+      "from": [
+        {
+          "kind": "file",
+          "id": "SPDXRef-file",
+          "field": "fileContributors"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Actor-Person-a9900121",
       "type": [
         "Person"
       ],

@@ -31,7 +31,8 @@
       "fileContributors": [
         "Bob (bob@example.org)",
         "Ann (ACME Inc.)",
-        "Carl <carl@example.org>"
+        "Carl <carl@example.org>",
+        "Dana dana@example.org"
       ]
     }
   ],

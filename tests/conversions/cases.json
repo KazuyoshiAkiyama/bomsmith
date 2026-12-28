@@ -156,10 +156,10 @@
    "group": "SPDX 2.3 and SPDX 3",
    "title": "The email of a file contributor",
    "situation": "`fileContributors` holds free text, and SPDX 3 separates the name from the email.",
-   "result": "A text that ends with an email address in parentheses is split. Every other text is a name.",
-   "reason": "Parentheses often hold an affiliation, and SPDX 2.3 writes `Person: name (email)` in the same form.",
-   "look": "Only Bob gets an email. The two other texts are names as a whole.",
-   "record": "B53",
+   "result": "The conversion finds the email in each text, in parentheses, in angle brackets, or as a word of its own. The rest of the text is the name. A text with no email is a name.",
+   "reason": "An email has an `@` and holds no space and no bracket, so it stands apart from the name. SPDX 2.3 itself shows a contributor as `Modified by Paul Mundt lethal@linux-sh.org`.",
+   "look": "Bob, Carl, and Dana get an email, and Ann does not. The conversion back to SPDX 2.3 writes `name (email)`, so the loss list has the texts of Carl and Dana as `spelling`.",
+   "record": "B56",
    "input": "d4.spdx.json",
    "steps": [
     "json"
@@ -173,12 +173,27 @@
     [
      "output",
      "has",
+     "\"identifier\":\"carl@example.org\""
+    ],
+    [
+     "output",
+     "has",
+     "\"identifier\":\"dana@example.org\""
+    ],
+    [
+     "output",
+     "has",
      "\"name\":\"Ann (ACME Inc.)\""
     ],
     [
      "output",
      "has",
-     "\"name\":\"Carl <carl@example.org>\""
+     "\"name\":\"Carl\""
+    ],
+    [
+     "losses",
+     "has",
+     "\"kind\":\"spelling\""
     ]
    ],
    "marks": {
@@ -191,7 +206,13 @@
        "\"name\": \"Bob\"",
        "bob@example.org",
        "\"name\": \"Ann (ACME",
-       "\"name\": \"Carl <"
+       "\"name\": \"Carl\"",
+       "carl@example.org",
+       "\"name\": \"Dana\"",
+       "dana@example.org"
+      ],
+      "lossRows": [
+       "spelling"
       ]
      }
     ]

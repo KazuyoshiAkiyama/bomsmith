@@ -1448,7 +1448,12 @@ impl<'a> Converter<'a> {
         );
         self.at(&site, "fileContributors");
         for contributor in contributors {
-            let person = self.actor(&Actor::from_contributor(contributor));
+            let person = Actor::from_contributor(contributor);
+            self.spelling(
+                &identifiers::contributor_text(&person.name, person.email.as_deref()),
+                contributor,
+            );
+            let person = self.actor(&person);
             self.add(&site.node, iri("originatedBy"), person);
         }
         self.copy(
@@ -1764,17 +1769,67 @@ mod tests {
     }
 
     #[test]
-    fn a_contributor_is_taken_apart_only_when_the_text_comes_back() {
+    fn the_only_email_of_a_contributor_is_taken_apart() {
         for (text, name, email) in [
             ("Bob (b@e.org)", "Bob", Some("b@e.org")),
             ("Bob (ACME)", "Bob (ACME)", None),
             ("Bob (ACME) (b@e.org)", "Bob (ACME)", Some("b@e.org")),
-            ("Bob(b@e.org)", "Bob(b@e.org)", None),
-            (" (b@e.org)", " (b@e.org)", None),
-            ("Bob <b@e.org>", "Bob <b@e.org>", None),
+            ("Bob(b@e.org)", "Bob", Some("b@e.org")),
+            (" (b@e.org)", "b@e.org", Some("b@e.org")),
+            ("Bob <b@e.org>", "Bob", Some("b@e.org")),
+            ("Bob<b@e.org>", "Bob", Some("b@e.org")),
+            ("Bob (ACME) <b@e.org>", "Bob (ACME)", Some("b@e.org")),
+            ("Δ <δ@δδ.gr>", "Δ", Some("δ@δδ.gr")),
+            (
+                "Bob <b.o'b+x@mail.e-x.org>",
+                "Bob",
+                Some("b.o'b+x@mail.e-x.org"),
+            ),
+            ("<b@e.org>", "b@e.org", Some("b@e.org")),
+            ("b@e.org", "b@e.org", Some("b@e.org")),
+            (
+                "Modified by Bob b@e.org",
+                "Modified by Bob",
+                Some("b@e.org"),
+            ),
+            ("Δ「y@e.jp」", "Δ", Some("y@e.jp")),
+            ("Δ（ y@e.jp ）", "Δ", Some("y@e.jp")),
+            ("Δy@e.jp", "Δy@e.jp", None),
+            ("Bob (<b@e.org>)", "Bob", Some("b@e.org")),
+            ("Bob (ACME <b@e.org>)", "Bob (ACME)", Some("b@e.org")),
+            (
+                "Bob <b@e.org>, Al <a@e.org>",
+                "Bob <b@e.org>, Al <a@e.org>",
+                None,
+            ),
+            ("Bob (ACME, b@e.org)", "Bob (ACME, b@e.org)", None),
+            ("Bob <mailto:b@e.org>", "Bob <mailto:b@e.org>", None),
+            ("https://b@e.org", "https://b@e.org", None),
+            ("git@e.org:b/r", "git@e.org:b/r", None),
+            ("lodash@4.17.21", "lodash@4.17.21", None),
+            ("Bob <b@e.org> (ACME)", "Bob (ACME)", Some("b@e.org")),
+            ("Bob <https://e.org/@b>", "Bob <https://e.org/@b>", None),
+            ("Bob <@b>", "Bob <@b>", None),
+            ("Bob <m.social/@b>", "Bob <m.social/@b>", None),
+            ("actions/checkout@v4", "actions/checkout@v4", None),
+            ("Bob <b@e.org>, ACME", "Bob, ACME", Some("b@e.org")),
+            ("b@e.org ()", "b@e.org", Some("b@e.org")),
+            ("Bob (@b)", "Bob (@b)", None),
+            ("Bob <b@>", "Bob <b@>", None),
+            ("Bob <b@e..org>", "Bob <b@e..org>", None),
+            ("Bob <b@-e.org>", "Bob <b@-e.org>", None),
+            ("Bob <b@e@x.org>", "Bob <b@e@x.org>", None),
+            ("Bob <b at e.org>", "Bob <b at e.org>", None),
             ("Bob ()", "Bob ()", None),
         ] {
             let actor = Actor::from_contributor(text);
+            let written = identifiers::contributor_text(&actor.name, actor.email.as_deref());
+            assert_eq!(Actor::from_contributor(&written), actor, "{text}");
+            assert_eq!(
+                Actor::from_text(&actor.text()),
+                Some(actor.clone()),
+                "{text}"
+            );
             assert_eq!(
                 (actor.name.as_str(), actor.email.as_deref()),
                 (name, email),

@@ -20,7 +20,8 @@
       "fileContributors": [
         "Ann (ACME Inc.)",
         "Bob (bob@example.org)",
-        "Carl <carl@example.org>"
+        "Carl <carl@example.org>",
+        "Dana dana@example.org"
       ],
       "fileName": "./main.c"
     }
