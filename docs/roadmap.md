@@ -1,0 +1,55 @@
+# Roadmap
+
+[Japanese](ja/roadmap.md)
+
+bomsmith converts, validates, and checks SBOMs. This page lists the functions that come next, in the order of the work. The order can change.
+
+Each function reads SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6. It converts the input to SPDX 3.0.1 first, so it also works on files of different formats.
+
+| Order | Command | What it is for | State |
+| --- | --- | --- | --- |
+| 1 | `bomsmith diff` | See what changed between two SBOMs | In progress |
+| 2 | `bomsmith drift` | Fail a build when an SBOM leaves the approved state | Planned |
+| 3 | `bomsmith merge` | Make one SBOM from the SBOMs of the parts of a product | Planned |
+| 4 | `bomsmith slice` | Give a customer the part of an SBOM that concerns one product | Planned |
+| 5 | `bomsmith notice` | Write the file with the licenses and copyright texts for a release | Planned |
+| 6 | `bomsmith sign` and `bomsmith verify` | Prove who published an SBOM, and that nobody changed it | Planned |
+
+## What each function does
+
+### `diff`
+
+`diff` lists the components that were added, removed, or changed, and the relationships that were added or removed. For a changed component, it shows the old and the new version, license, hash, and supplier. A new creation time, a new order, or a new generated identifier is no difference.
+
+### `drift`
+
+`drift` compares an approved SBOM with a new one and fails on each change that a policy file does not allow. An entry of the policy can have a reason and an expiry date. bomsmith does not scan a system. Another tool makes the new SBOM.
+
+### `merge`
+
+`merge` writes a component that occurs in several inputs once, and keeps its relationships. When two inputs disagree on a value, `merge` fails and lists the disagreement, unless a policy file says which value to use.
+
+### `slice`
+
+`slice` starts at the components that you name and follows their dependencies. It keeps the creators, licenses, annotations, and VEX statements of the components that stay. The output says that it is incomplete, and it can leave out the names of the parts that were cut.
+
+### `notice`
+
+`notice` collects the name, version, copyright text, and license text of each component into a text, Markdown, or HTML file. It lists what is missing and does not guess. The file is no legal advice.
+
+### `sign` and `verify`
+
+`sign` writes a signature into a separate file and does not change the SBOM. `verify` checks the signature and names the file that it belongs to. A conversion, a merge, or a slice gives a new file, which needs a new signature.
+
+## When a function is done
+
+A function is done when all of these points are met:
+
+- Tests fail when its behavior breaks.
+- It gives a correct result for SBOMs of real tools, and its time and memory on an SBOM of 48 MB are known.
+- The usage page and the examples describe it in English and in Japanese.
+
+## What bomsmith does not do
+
+- It does not look up vulnerabilities. It reads and converts the VEX statements in an SBOM.
+- It does not scan source code for licenses.

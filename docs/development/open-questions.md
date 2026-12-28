@@ -1449,3 +1449,11 @@ The schema of CycloneDX 1.6 refers to `spdx.schema.json`, a separate file with t
 - **Take `spdx.schema.json` of the CycloneDX tag `1.7.2` (adopted).** It has version 3.29.0 with 826 names, the same list as `spec-sources/spdx-license-ids.json`, and it removes no name. A test compares the two lists. Another validator with the older file can still refuse a newer name.
 - Keep the file of tag `1.6.2`, and write a newer name as `license.name`. Every validator accepts the output, but `validate` still refuses the output of the common tools.
 - Do nothing. `validate` reports a valid license name as a violation.
+
+## B69. The functions after `check`, and signing
+
+The maintainer named six missing functions on 2026-12-29: merge, diff, drift detection, signing, license notices, and slicing. Looking up vulnerabilities and scanning for licenses stay out. [The roadmap](../roadmap.md) is for users.
+
+- **Start with diff, and put signing in scope (adopted by the maintainer).** `diff` needs the rule for "the same component" and changes no document, so a mistake in the rule is cheap to correct before `merge` uses it. Section 2 of `spec.md` listed signing as out of scope and now has it as a function.
+- Start with merge, in the order of the list. The first function is then the one that most users of several tools need, but a wrong match loses data in the output.
+- Do nothing. Users combine and compare SBOMs with other tools, which do not read all three formats.

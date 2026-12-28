@@ -13,7 +13,7 @@ Conformance criteria are not built into the tool. A criterion is supplied from o
 
 ## 2. Scope
 
-The initial release covers the formats in the table below and seven functions. Input and output are limited to JSON-family serializations and to SPDX 2.3 tag-value.
+The initial release covers the formats in the table below and the functions in the second table. Input and output are limited to JSON-family serializations and to SPDX 2.3 tag-value.
 
 | Format | Version | Serialization |
 | --- | --- | --- |
@@ -30,10 +30,13 @@ The initial release covers the formats in the table below and seven functions. I
 | check | Check conformance with a SHACL rule pack |
 | merge | Combine several SBOMs |
 | diff | A semantic diff across versions or across formats |
-| query | Extract and filter a subgraph |
+| query | Extract and filter a subgraph. `slice` is its first part. |
 | normalize | Canonicalize with a deterministic order and a hash |
+| drift | Compare an SBOM with an approved one, and fail on a change that a policy does not allow |
+| notice | Write the licenses and copyright texts of the components into one file |
+| sign, verify | Sign a file in a separate file, and check such a signature |
 
-Out of scope: serializations other than JSON, such as XML and protobuf. Input and output of RDF serializations other than JSON-LD, such as Turtle and RDF/XML (writing a rule pack is the exception). Comparing an artifact with the real object. Online lookup, such as checking that a PURL exists. Signing an SBOM or a rule pack, and verifying such a signature.
+Out of scope: serializations other than JSON, such as XML and protobuf. Input and output of RDF serializations other than JSON-LD, such as Turtle and RDF/XML (writing a rule pack is the exception). Comparing an artifact with the real object. Online lookup, such as checking that a PURL exists. Looking up vulnerabilities. Scanning source code for licenses. Signing without a key, which needs an online service.
 
 ## 3. Architecture
 
