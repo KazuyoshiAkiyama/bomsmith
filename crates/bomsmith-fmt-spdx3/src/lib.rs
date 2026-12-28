@@ -79,11 +79,10 @@ impl Context {
         Ok(Context { names, of_iri })
     }
 
-    fn property(&self, name: &str) -> Name {
-        self.names.get(name).cloned().unwrap_or_else(|| Name {
-            iri: name.into(),
-            coercion: Coercion::None,
-        })
+    fn coercion(&self, name: &str) -> &Coercion {
+        self.names
+            .get(name)
+            .map_or(&Coercion::None, |definition| &definition.coercion)
     }
 
     pub fn node(&self, text: &str) -> Term {
@@ -207,18 +206,31 @@ impl Reader<'_> {
                 }
                 continue;
             }
-            let name = self.context.property(key);
+            let definition = self.context.names.get(key);
+            let unknown: Iri;
+            let (iri, coercion) = match definition {
+                Some(name) => (&name.iri, &name.coercion),
+                None => {
+                    unknown = key.into();
+                    (&unknown, &Coercion::None)
+                }
+            };
             for item in items {
-                let object = self.object(&name, item)?;
-                self.graph.insert(&subject, &name.iri, object);
+                let object = self.object(iri, coercion, item)?;
+                self.graph.insert(&subject, iri, object);
             }
         }
         Ok(subject)
     }
 
-    fn object(&mut self, name: &Name, value: Value<'_>) -> Result<Term, String> {
+    fn object(
+        &mut self,
+        iri: &str,
+        coercion: &Coercion,
+        value: Value<'_>,
+    ) -> Result<Term, String> {
         let literal = |text: String, datatype: &str| {
-            let datatype = if let Coercion::Datatype(datatype) = &name.coercion {
+            let datatype = if let Coercion::Datatype(datatype) = coercion {
                 datatype.clone()
             } else {
                 xsd(datatype)
@@ -230,7 +242,7 @@ impl Reader<'_> {
         };
         match value {
             Value::Object(node) => self.node(node),
-            Value::Text(text) => Ok(self.context.text_term(&name.coercion, &text.to_str())),
+            Value::Text(text) => Ok(self.context.text_term(coercion, &text.to_str())),
             Value::Bool(b) => literal(b.to_string(), "boolean"),
             Value::Number(number) => {
                 let number = Number::from_json(number.as_str());
@@ -243,7 +255,7 @@ impl Reader<'_> {
                     },
                 )
             }
-            _ => Err(format!("unsupported value for {}", name.iri)),
+            _ => Err(format!("unsupported value for {iri}")),
         }
     }
 }
@@ -340,7 +352,9 @@ fn nested_nodes(graph: &Graph) -> HashSet<&Term> {
             types.insert(object);
         }
     }
-    let is_held_once = |node: &Term| holders.get(node) == Some(&1) && !types.contains(node);
+    let is_held_once = |node: &Term| {
+        matches!(node, Term::Blank(_)) && holders.get(node) == Some(&1) && !types.contains(node)
+    };
     let mut nested = HashSet::new();
     let mut holders_first = Vec::new();
     let mut open: Vec<&Term> = graph
@@ -396,7 +410,7 @@ impl<'a> Writer<'a> {
     fn nodes(&self) -> impl Iterator<Item = Json> {
         self.graph.nodes.iter().filter_map(|(node, properties)| {
             let (key, id) = match node {
-                Term::Iri(iri) => ("spdxId", iri.to_string()),
+                Term::Iri(iri) => ("spdxId", str::to_owned(iri)),
                 Term::Blank(label) if !self.nested.contains(node) => ("@id", format!("_:{label}")),
                 _ => return None,
             };
@@ -421,9 +435,9 @@ impl<'a> Writer<'a> {
                 continue;
             }
             let name = self.context.name_of(predicate);
-            let coercion = self.context.property(name).coercion;
+            let coercion = self.context.coercion(name);
             let is_list = self.lists.0.contains(&**predicate) || !objects.is_one();
-            let values = objects.iter().map(|object| self.value(&coercion, object));
+            let values = objects.iter().map(|object| self.value(coercion, object));
             fields.insert(name.to_owned(), packed(is_list, values.collect()));
         }
         fields
@@ -436,7 +450,7 @@ impl<'a> Writer<'a> {
         match object {
             Term::Literal { text, datatype } => literal(coercion, text, datatype),
             Term::Iri(iri) if is_reference => Json::Text(self.reference(coercion, iri).to_owned()),
-            Term::Iri(iri) => holding("spdxId", iri.to_string()),
+            Term::Iri(iri) => holding("spdxId", str::to_owned(iri)),
             Term::Blank(_) if self.nested.contains(object) => {
                 let none = Properties::new();
                 Json::Object(self.fields(self.graph.nodes.get(object).unwrap_or(&none)))
@@ -575,7 +589,7 @@ mod tests {
     #[test]
     fn a_name_with_no_id_in_the_context_file_is_its_own_iri() -> Result<(), String> {
         let context = Context::from_json(&json::parse(br#"{"@context":{"p":{"@type":"@id"}}}"#)?)?;
-        assert_eq!(context.property("p").iri, "p".into());
+        assert_eq!(context.node("p"), Term::Iri("p".into()));
         Ok(())
     }
 
