@@ -61,8 +61,6 @@ bsm:LicensesWithinConstraintComponent a sh:ConstraintComponent ;
     sh:message "'{$value}' uses a license outside the allowed list"@en ;
     sh:ask """ASK { FILTER (isLiteral($value) && <urn:bomsmith:fn:license.within>(str($value), $licensesWithin)) }""" ] .
 
-# Shapes for a value that states something. A blank text and NOASSERTION do not.
-
 bsm:Stated
   sh:not [ sh:pattern "^\\s*(NOASSERTION)?\\s*$" ] .
 

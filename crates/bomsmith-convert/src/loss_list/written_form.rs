@@ -241,8 +241,22 @@ fn match_nodes(known: &Names, input: &Graph, back: &Graph) -> Names {
         }
         names.extend(found);
     }
+    let kept_apart = names_of_displaced_nodes(&names, &of_back);
+    names.extend(kept_apart);
     names.retain(|node, name| node != name);
     names
+}
+
+/// A node of `back` can have the name of an input node that is paired with another node. It takes a free name, so that the two do not become one node and hide a loss.
+fn names_of_displaced_nodes(names: &Names, of_back: &[&Term]) -> Names {
+    let taken: HashSet<&Term> = names.values().collect();
+    let displaced = of_back.iter().filter(|node| !taken.contains(*node));
+    let with_free_name = displaced.filter_map(|node| {
+        let chain = std::iter::successors(names.get(*node), |name| names.get(*name));
+        let free = chain.take(names.len()).last()?;
+        (!names.contains_key(free)).then(|| (free.clone(), (*node).clone()))
+    });
+    with_free_name.collect()
 }
 
 type ElementAndInfo<'g> = (&'g Term, &'g Term);

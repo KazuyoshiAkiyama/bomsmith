@@ -221,7 +221,7 @@ An entry holds one lost value, never the whole list around it. The size of the f
 
 An SPDX 3 document is a graph, and one graph has many JSON-LD texts. The comparison therefore uses one written form for both documents.
 
-1. The nodes get the identifiers of the input. SPDX 2.3 and CycloneDX do not keep each IRI, so an element can have another IRI after the reverse conversion. `renamed` lists each such pair, and a program that restores a document needs only this list. When two pairs have the same `converted`, the last one applies. The conversion knows the pairs that its rules made. For the other nodes, it pairs two nodes with the same content.
+1. The nodes get the identifiers of the input. SPDX 2.3 and CycloneDX do not keep each IRI, so an element can have another IRI after the reverse conversion. `renamed` lists each such pair, and a program that restores a document needs only this list. When two pairs have the same `converted`, the last one applies. The conversion knows the pairs that its rules made. For the other nodes, it pairs two nodes with the same content. The output can also hold another node that already has the name `original` of a pair. A second pair then gives that node a free name, so that the two nodes do not become one.
 2. Each blank node gets a label from its content. Two blank nodes with equal content become one.
 3. The pairs of `renamed` whose identifiers start with `_:` apply to these labels. They name `CreationInfo` nodes. In this step and in step 1, all pairs apply at the same time.
 4. A small blank node is written at each place that holds it. Its number of places then makes no difference.

@@ -459,6 +459,20 @@ class Entries(unittest.TestCase):
                 versions = {n["name"]: n["software_packageVersion"] for n in r.restored["@graph"] if n["type"] == "software_Package"}
                 self.assertEqual(versions, {"curl": curl, "zlib": "1.3"})
 
+    def test_an_edit_that_only_one_of_two_components_keeps_is_a_loss(self):
+        authors = [{"email": "a@b.c", "phone": "1"}], [{"email": "a@b.c"}]
+        components = [{"type": "library", "bom-ref": ref, "name": ref, "authors": a} for ref, a in zip("ab", authors)]
+        serial = "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79"
+        first = Run("shared-author-1", "cdx", {"bomFormat": "CycloneDX", "specVersion": "1.6", "serialNumber": serial, "components": components})
+        data = json.loads(first.path("out").read_text())
+        [person] = [n for n in data["@graph"] if n["type"] == "Person"]
+        person["name"] = "Zoe"
+        r = Run("shared-author-2", "spdx3-to-cdx", data, "--fail-on-loss").restore()
+        self.assertEqual(r.code, 3)
+        self.assertEqual([e["original"] for e in r.at(serial + "#a", "/originatedBy/-") if e["action"] == "dropped"], [person["spdxId"]])
+        self.assertTrue(r.report["givesInputBack"])
+        self.assertEqual([n["name"] for n in r.restored["@graph"] if n["type"] == "Person"], ["Zoe"])
+
     def test_no_promise_for_a_document_that_does_not_read_back_as_the_same_graph(self):
         half = lambda i: {"type": "software_Package", "spdxId": RICH_NS + "SPDXRef-half", "creationInfo": "_:ci", "name": "half",
                           **{f"https://example.org/p{i}-{j}": "x" for j in range(200)}}
