@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap};
 
@@ -7,7 +8,10 @@ use bomsmith_model::small_map::SmallMap;
 use bomsmith_model::vocabulary::iri;
 
 pub(crate) fn by_key(a: &Term, b: &Term) -> Ordering {
-    key(a).cmp(&key(b)).then_with(|| a.cmp(b))
+    match (a, b) {
+        (Term::Blank(a), Term::Blank(b)) => a.cmp(b),
+        _ => key(a).cmp(&key(b)).then_with(|| a.cmp(b)),
+    }
 }
 
 pub(crate) fn literal(term: &Term) -> Option<&str> {
@@ -80,12 +84,12 @@ impl Node {
 
     pub(crate) fn is_a(&self, classes: &[&str]) -> bool {
         self.classes()
-            .any(|class| classes.iter().any(|name| iri(name) == *class))
+            .any(|class| classes.iter().any(|name| is_iri_of(class, name)))
     }
 
     pub(crate) fn has_only(&self, allowed: &[&str]) -> bool {
         self.properties.keys().all(|property| {
-            &**property == RDF_TYPE || allowed.iter().any(|name| iri(name) == *property)
+            &**property == RDF_TYPE || allowed.iter().any(|name| is_iri_of(property, name))
         })
     }
 
@@ -96,10 +100,17 @@ impl Node {
     }
 }
 
-fn escaped(text: &str) -> String {
-    text.replace('\\', "\\\\")
-        .replace('\u{1f}', "\\u")
-        .replace('\n', "\\n")
+/// A test of the end of the text first, because `iri` hashes the name.
+fn is_iri_of(text: &Iri, name: &str) -> bool {
+    text.ends_with(name.rsplit('_').next().unwrap_or(name)) && *text == iri(name)
+}
+
+fn escaped(text: &str) -> Cow<'_, str> {
+    if !text.contains(['\\', '\u{1f}', '\n']) {
+        return Cow::Borrowed(text);
+    }
+    let text = text.replace('\\', "\\\\").replace('\u{1f}', "\\u");
+    Cow::Owned(text.replace('\n', "\\n"))
 }
 
 enum End {
@@ -134,10 +145,10 @@ impl Triples {
                 .flat_map(|(p, objects)| objects.iter().map(move |o| (p, o)))
             {
                 if let Some(place) = place_of.get(subject) {
-                    triples.outgoing[*place].push((escaped(property), end(object)));
+                    triples.outgoing[*place].push((escaped(property).into_owned(), end(object)));
                 }
                 if let Some(place) = place_of.get(object) {
-                    triples.incoming[*place].push((end(subject), escaped(property)));
+                    triples.incoming[*place].push((end(subject), escaped(property).into_owned()));
                 }
             }
         }
@@ -364,8 +375,9 @@ pub(crate) fn relabeled(graph: &Graph) -> Vec<Node> {
         })
         .collect();
     let new = |term: &Term| {
-        place_of
-            .get(term)
+        Some(term)
+            .filter(|term| is_blank(term))
+            .and_then(|term| place_of.get(term))
             .map_or_else(|| term.clone(), |place| labels[*place].clone())
     };
     nodes_with(graph, new)
