@@ -261,7 +261,7 @@ def random_component(r, depth=0):
         "version": lambda: pick(r, "1", ""), "description": lambda: "text", "copyright": lambda: "(c)",
         "group": lambda: pick(r, "@g", "", "g/h"), "purl": lambda: pick(r, "pkg:npm/a@1", "pkg:composer/a/b", "pkg:pypi/a@1"),
         "cpe": lambda: pick(r, "cpe:2.3:a:b:c:1:*:*:*:*:*:*:*", "cpe:2.3:a:b:d:1:*:*:*:*:*:*:*", "cpe:/a:b:c", "other"),
-        "mime-type": lambda: pick(r, "text/plain", "text", "a/b/c"), "scope": lambda: "required", "tags": lambda: pick(r, [], ["t"]),
+        "mime-type": lambda: pick(r, "text/plain", "text", "a/b/c", "image/*", "Text/Plain"), "scope": lambda: "required", "tags": lambda: pick(r, [], ["t"]),
         "supplier": lambda: pick(r, {"name": "S"}, {"name": "S", "url": ["https://e.org"]}, {}, {"name": ""}, {"name": "S", "contact": []}),
         "publisher": lambda: pick(r, "S", "", " "), "author": lambda: pick(r, "S", "", "NOASSERTION"),
         "swid": lambda: pick(r, {"tagId": "t", "name": "n"}, {"tagId": "", "name": "n"}, {"name": "n"}, "t"),

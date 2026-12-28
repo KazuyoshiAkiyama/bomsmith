@@ -136,8 +136,14 @@ pub(crate) fn is_security_txt(url: &str) -> bool {
 }
 
 pub(crate) fn is_media_type(text: &str) -> bool {
+    let is_name = |name: &str| {
+        !name.is_empty()
+            && name
+                .bytes()
+                .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'-' | b'+' | b'.'))
+    };
     text.split_once('/')
-        .is_some_and(|(kind, name)| !kind.is_empty() && !name.is_empty() && !name.contains('/'))
+        .is_some_and(|(kind, name)| is_name(kind) && is_name(name))
 }
 
 pub(crate) fn purl_uses_group(purl: &str) -> bool {

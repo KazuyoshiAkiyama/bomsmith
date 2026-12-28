@@ -350,6 +350,9 @@ class ConvertToCdx(Conversion):
         c, losses = self.component({"type": "software_File", "name": "f", "contentType": "plain"})
         self.assertNotIn("mime-type", c)
         self.assertEqual({p for _, p, _ in losses}, {"contentType"})
+        c, losses = self.component({"type": "software_File", "name": "f", "contentType": "image/*"})
+        self.assertNotIn("mime-type", c)
+        self.assertEqual({p for _, p, _ in losses}, {"contentType"})
         c, _ = self.component(package(software_homePage="https://e.org/a\tb\u0001"))
         self.assertEqual(c["externalReferences"][0]["url"], "https://e.org/a%09b%01")
 
