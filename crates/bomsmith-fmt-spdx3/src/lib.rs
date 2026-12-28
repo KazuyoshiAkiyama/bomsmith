@@ -202,6 +202,7 @@ impl Reader<'_> {
             .filter(|(key, _)| !matches!(*key, "spdxId" | "@id"))
             .collect();
         fields_in_key_order.sort_unstable_by_key(|(key, _)| *key);
+        let mut entries = Vec::new();
         for (key, value) in fields_in_key_order {
             let items: Vec<Value<'_>> = match value {
                 Value::Array(items) => items.iter().collect(),
@@ -210,8 +211,7 @@ impl Reader<'_> {
             if matches!(key, "type" | "@type") {
                 let predicate = rdf_type();
                 for class in items.iter().filter_map(|item| item.as_text()) {
-                    self.graph
-                        .insert(&subject, &predicate, self.context.node(&class.to_str()));
+                    entries.push((predicate.clone(), self.context.node(&class.to_str())));
                 }
                 continue;
             }
@@ -225,10 +225,15 @@ impl Reader<'_> {
                 }
             };
             for item in items {
+                // A nested node enters the graph after the entries before it.
+                if matches!(item, Value::Object(_)) {
+                    self.graph.insert_all(&subject, &mut entries);
+                }
                 let object = self.object(iri, coercion, item)?;
-                self.graph.insert(&subject, iri, object);
+                entries.push((iri.clone(), object));
             }
         }
+        self.graph.insert_all(&subject, &mut entries);
         Ok(subject)
     }
 

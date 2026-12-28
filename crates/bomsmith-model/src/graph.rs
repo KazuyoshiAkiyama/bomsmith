@@ -121,19 +121,43 @@ fn insert_object(properties: &mut Properties, predicate: &Iri, object: Term) {
 }
 
 impl Graph {
-    pub fn insert(&mut self, subject: &Term, predicate: &Iri, object: Term) {
-        let object = match self.nodes.get_key_value(&object) {
-            Some((node_with_same_text, _)) => node_with_same_text.clone(),
-            None => object,
-        };
-        let properties = match self.nodes.get_mut(subject) {
-            Some(properties) => properties,
+    pub fn insert(&mut self, subject: &Term, predicate: &Iri, mut object: Term) {
+        self.share(&mut object);
+        self.change(subject, |properties| {
+            insert_object(properties, predicate, object)
+        });
+    }
+
+    /// Like [`Graph::insert`] for each entry, with one search for the subject. It empties `entries`.
+    pub fn insert_all(&mut self, subject: &Term, entries: &mut Vec<(Iri, Term)>) {
+        if entries.is_empty() {
+            return;
+        }
+        for (_, object) in entries.iter_mut() {
+            self.share(object);
+        }
+        self.change(subject, |properties| {
+            for (predicate, object) in entries.drain(..) {
+                insert_object(properties, &predicate, object);
+            }
+        });
+    }
+
+    /// An object that names a node holds the text of that node.
+    fn share(&self, object: &mut Term) {
+        if let Some((node, _)) = self.nodes.get_key_value(object) {
+            *object = node.clone();
+        }
+    }
+
+    fn change(&mut self, subject: &Term, change: impl FnOnce(&mut Properties)) {
+        match self.nodes.get_mut(subject) {
+            Some(properties) => change(properties),
             None => {
                 self.subjects_in_insertion_order.push(subject.clone());
-                self.nodes.entry(subject.clone()).or_default()
+                change(self.nodes.entry(subject.clone()).or_default());
             }
-        };
-        insert_object(properties, predicate, object);
+        }
     }
 
     pub fn map_terms(&self, new: impl Fn(&Term) -> Term) -> Graph {
