@@ -326,6 +326,43 @@ bomsmith notice spdx-context.jsonld app.spdx.json NOTICE.html report.json --form
 
 The notices list every package of the SBOM, also the ones that you need only for the build. Use [`slice`](#take-a-part-of-an-sbom) with `--scope runtime` first when the release has fewer packages. The file is no legal advice, and it does not say that the obligations of a license are met.
 
+## Sign an SBOM
+
+```sh
+bomsmith sign INPUT SIGNATURE --key FILE
+bomsmith verify INPUT SIGNATURE --key FILE
+```
+
+`sign` writes a signature of the file `INPUT` into the new file `SIGNATURE`. It does not change `INPUT`, which can have any format. `verify` checks that the signature is from the owner of the key and that nobody changed the file. It exits with 0 when both are true, and with 1 when not.
+
+`sign` needs a private P-256 key in PKCS #8 PEM without a password, and `verify` the public key. You can make them with OpenSSL:
+
+```sh
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out sbom.key
+openssl pkey -in sbom.key -pubout -out sbom.pub
+bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key sbom.key
+bomsmith verify app.spdx.json app.spdx.json.sigstore.json --key sbom.pub
+```
+
+Keep the private key secret. To use a key with a password, let OpenSSL read it, so that no open key is on the disk:
+
+```sh
+openssl pkey -in locked.key | bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key /dev/stdin
+```
+
+Give the public key to the recipients in another way than the SBOM. Somebody who can replace the SBOM, the signature, and the key can replace all of them together.
+
+The signature belongs to the bytes of the file. After a conversion, a merge, a slice, or a change of the white space, sign the new file again. The signature has no time, and bomsmith does not know whether a key was withdrawn.
+
+The signature file is a [Sigstore bundle](https://docs.sigstore.dev/about/bundle/), so a recipient can also check it with [cosign](https://github.com/sigstore/cosign) 3:
+
+```sh
+cosign verify-blob-attestation --key sbom.pub --bundle app.spdx.json.sigstore.json \
+  --type urn:bomsmith:signature:v1 --rekor-threshold=0 app.spdx.json
+```
+
+`--rekor-threshold=0` is necessary because bomsmith works offline and does not write to the public log of Sigstore.
+
 ## Write the results as SARIF
 
 `--sarif FILE` of `validate`, `check`, and `drift` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.
@@ -335,7 +372,7 @@ The notices list every package of the SBOM, also the ones that you need only for
 | Code | Meaning |
 | --- | --- |
 | 0 | The command succeeded. `restore` exits with 0 also when `givesInputBack` is `false`. |
-| 1 | `validate`, `check`, or `drift` found a violation, `--verify` found a difference, or tag-value cannot hold the document of `--tv`, or `merge` found a disagreement that the policy does not decide. |
+| 1 | `validate`, `check`, or `drift` found a violation, `--verify` found a difference, tag-value cannot hold the document of `--tv`, `merge` found a disagreement that the policy does not decide, or `verify` found that the signature is not valid. |
 | 2 | The arguments are wrong, or a file cannot be read or written, or the input is over a [limit](conversion-rules.md#13-input-limits). |
 | 3 | `--fail-on-loss` is given and `summary.total` of the loss list is not 0, or `--fail-on-missing` is given and `notice` misses something. |
 

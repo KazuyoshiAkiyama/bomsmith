@@ -326,6 +326,43 @@ bomsmith notice spdx-context.jsonld app.spdx.json NOTICE.html report.json --form
 
 掲示には、ビルドだけに必要なものも含めて、SBOM のすべてのパッケージが載る。リリースに含まれるパッケージがそれより少ない場合は、先に [`slice`](#sbom-の一部の取り出し) を `--scope runtime` を付けて実行する。このファイルは法的な助言ではなく、ライセンスの義務を満たすことを保証しない。
 
+## SBOM への署名
+
+```sh
+bomsmith sign INPUT SIGNATURE --key FILE
+bomsmith verify INPUT SIGNATURE --key FILE
+```
+
+`sign` は、ファイル `INPUT` の署名を新しいファイル `SIGNATURE` に書く。`INPUT` は変更せず、その形式は問わない。`verify` は、署名が鍵の所有者によるものであることと、ファイルが変更されていないことを検査する。両方を満たす場合は0で、満たさない場合は1で終わる。
+
+`sign` にはパスワードのない P-256 の秘密鍵（PKCS #8 の PEM 形式）が、`verify` には公開鍵が必要である。これらの鍵は OpenSSL で作成できる。
+
+```sh
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out sbom.key
+openssl pkey -in sbom.key -pubout -out sbom.pub
+bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key sbom.key
+bomsmith verify app.spdx.json app.spdx.json.sigstore.json --key sbom.pub
+```
+
+秘密鍵は公開しない。パスワード付きの鍵を使用する場合は、OpenSSL に鍵を読み込ませる。これにより、保護されていない鍵がディスクに残らない。
+
+```sh
+openssl pkey -in locked.key | bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key /dev/stdin
+```
+
+公開鍵は、SBOM とは別の経路で受信者に渡す。SBOM、署名、鍵を同じ経路で渡すと、3つをまとめて差し替えられる可能性がある。
+
+署名の対象は、ファイルのバイト列である。変換、マージ、スライス、空白の変更をした場合は、新しいファイルに署名し直す。署名は時刻を含まない。また、bomsmith は鍵が失効したかどうかを確認しない。
+
+署名のファイルは [Sigstore bundle](https://docs.sigstore.dev/about/bundle/) であり、受信者は [cosign](https://github.com/sigstore/cosign) 3 でも検証できる。
+
+```sh
+cosign verify-blob-attestation --key sbom.pub --bundle app.spdx.json.sigstore.json \
+  --type urn:bomsmith:signature:v1 --rekor-threshold=0 app.spdx.json
+```
+
+bomsmith はオフラインで動作し、Sigstore の公開ログに記録しない。そのため、`--rekor-threshold=0` が必要である。
+
 ## SARIF 形式での結果の出力
 
 `validate`、`check`、`drift` で `--sarif FILE` を指定すると、結果を SARIF 2.1.0 でも書く。GitHub などのコードスキャンのサービスは、このファイルを SBOM の該当する行に表示できる。違反は `error`、警告は `warning` になる。ファイルには `INPUT` のパスがそのまま入るので、リポジトリのルートからのパスで指定する。位置のない結果は1行目になる。GitHub が1つのファイルで受け付ける結果は、25,000件までである。
@@ -335,7 +372,7 @@ bomsmith notice spdx-context.jsonld app.spdx.json NOTICE.html report.json --form
 | コード | 意味 |
 | --- | --- |
 | 0 | コマンドが成功した。`restore` は、`givesInputBack` が `false` の場合も0で終わる。 |
-| 1 | `validate`、`check`、`drift` のいずれかが違反を検出したか、`--verify` が違いを検出したか、`--tv` の文書を tag-value で表せないか、`merge` がポリシーで決まらない相違を検出した。 |
+| 1 | `validate`、`check`、`drift` のいずれかが違反を検出したか、`--verify` が違いを検出したか、`--tv` の文書を tag-value で表せないか、`merge` がポリシーで決まらない相違を検出したか、`verify` が有効でない署名を検出した。 |
 | 2 | 引数が誤っているか、ファイルを読み書きできないか、入力が[上限](conversion-rules.md#13-入力の上限)を超えている。 |
 | 3 | `--fail-on-loss` の指定があり、損失リストの `summary.total` が0でない。または、`--fail-on-missing` の指定があり、`notice` に不足がある。 |
 

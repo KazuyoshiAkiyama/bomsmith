@@ -1,4 +1,5 @@
 mod comparison;
+mod signing;
 mod validation;
 
 use bomsmith_convert::{cdx_to_spdx3, mapping, spdx3_to_cdx, spdx3_to_spdx2};
@@ -9,6 +10,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use bomsmith_compare::one_line;
 use bomsmith_convert::loss_list::{self, Direction, Failure, LossList, with_content_labels};
 use bomsmith_convert::spdx2_to_spdx3::unread::{self, Input};
 use bomsmith_convert::spdx2_to_spdx3::{self, report, rules};
@@ -37,6 +39,8 @@ const USAGE: &str = "usage:
   bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
   bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N] [--type TYPE...] [--scope SCOPE...] [--drop-references] [--name NAME] [--namespace IRI]
   bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (text|markdown|html)] [--license-texts DIR] [--files] [--fail-on-missing]
+  bomsmith sign INPUT SIGNATURE --key FILE
+  bomsmith verify INPUT SIGNATURE --key FILE
   bomsmith loss-list-schema
   bomsmith tables
   bomsmith cdx-json FILE...
@@ -58,7 +62,8 @@ fn main() -> ExitCode {
     match done {
         Ok(code) => code,
         Err(message) => {
-            eprintln!("{message}");
+            let lines: Vec<String> = message.lines().map(one_line).collect();
+            let _ = writeln!(std::io::stderr(), "{}", lines.join("\n"));
             ExitCode::from(REFUSED)
         }
     }
@@ -161,6 +166,10 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
         }
         ["slice", context, input, output, report, ref rest @ ..] => {
             comparison::slice(context, input, output, report, rest)
+        }
+        ["sign", input, signature, "--key", key] => return signing::sign(input, signature, key),
+        ["verify", input, signature, "--key", key] => {
+            return signing::verify(input, signature, key);
         }
         ["notice", context, input, output, report, ref rest @ ..] => {
             return comparison::notice(context, input, output, report, rest);

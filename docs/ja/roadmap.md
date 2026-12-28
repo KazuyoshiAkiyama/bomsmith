@@ -13,7 +13,7 @@ bomsmith は、SBOM の変換、妥当性の検証、規則への適合のチェ
 | 3 | `bomsmith merge` | 製品の各部分の SBOM から、1つの SBOM を作成する | [利用可能](usage.md#sbom-のマージ) |
 | 4 | `bomsmith slice` | SBOM のうち1つの製品に関係する部分だけを、顧客に渡す | [利用可能](usage.md#sbom-の一部の取り出し) |
 | 5 | `bomsmith notice` | リリースに添付する、ライセンスと著作権表示のファイルを作成する | [利用可能](usage.md#ライセンス掲示の作成) |
-| 6 | `bomsmith sign` と `bomsmith verify` | SBOM の公開者と、改変されていないことを証明する | 予定 |
+| 6 | `bomsmith sign` と `bomsmith verify` | SBOM の公開者と、改変されていないことを証明する | [利用可能](usage.md#sbom-への署名) |
 
 ## 各機能の内容
 

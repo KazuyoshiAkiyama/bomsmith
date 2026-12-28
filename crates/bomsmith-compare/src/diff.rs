@@ -317,7 +317,7 @@ pub(crate) fn label(component: &Component) -> String {
 }
 
 /// A line break or an escape of a terminal in a value must not look like a line of bomsmith.
-pub(crate) fn one_line(text: &str) -> String {
+pub fn one_line(text: &str) -> String {
     let characters = text.chars();
     let is_break = |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}');
     characters

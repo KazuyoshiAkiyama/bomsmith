@@ -1539,3 +1539,12 @@ A notice needs the text of each license, and most SBOMs have only the identifier
 The concluded license goes before the declared one, because the author of the SBOM decided on it. A missing value is only reported, and `--fail-on-missing` makes it an error, because most scanners write no copyright text.
 
 An adversarial review on 2026-12-29 led to these rules. The text in the SBOM goes before the text of the directory, because it can name the holder of the copyright. A text that is not written as an expression, such as `Not MIT licensed`, gets no license text, because a word in it can mean something else. Components with the same label stay apart when their package URLs, licenses, or copyright texts differ, and equal ones are counted.
+
+## B75. The form of a signature
+
+- **A Sigstore bundle v0.3 with a DSSE envelope, whose payload is an in-toto statement with the SHA-256 of the file (adopted).** One form fits every SBOM format, the SBOM does not change, and cosign 3.1.7 accepts the file, which a run on 2026-12-29 showed, also without a network. The predicate type `urn:bomsmith:signature:v1` keeps a signature apart from other statements that the same key signs.
+- The signature inside a CycloneDX file (JSF). It travels with the SBOM, but it works for CycloneDX only, and each tool that writes the file again breaks it.
+- A bare signature, as `openssl dgst -sign` writes. It is the smallest form, but it does not say which file it belongs to, and `--signature` of cosign, which reads it, is deprecated.
+- Do nothing. Users sign with cosign themselves, which works for every file. bomsmith then needs no code for keys.
+
+`p256` 0.14 of RustCrypto does the cryptography. P-256 is the only algorithm, because cosign makes P-256 keys and one algorithm leaves no choice to a wrong file. bomsmith reads no key with a password, because OpenSSL can open it and pass it on standard input. A signature without a key needs an online service and is out of scope.

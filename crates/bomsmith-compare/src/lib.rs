@@ -11,7 +11,7 @@ mod slice;
 mod text;
 
 pub use component::Sbom;
-pub use diff::{Change, Changed, Diff, diff};
+pub use diff::{Change, Changed, Diff, diff, one_line};
 pub use drift::{Policy, drift};
 pub use merge::{Merged, Part, Resolutions, Settings, merge};
 pub use notice::{Form, Notice, notice};
