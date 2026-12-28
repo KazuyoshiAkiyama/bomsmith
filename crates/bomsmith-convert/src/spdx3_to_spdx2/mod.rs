@@ -70,7 +70,7 @@ pub fn convert(graph: &Graph, classes: &HashSet<Iri>) -> Conversion {
         relocate(loss, &places, &document_node);
     }
     valid::make_valid(&mut document, &document_node, &mut converter.state);
-    let output = spdx2_to_spdx3::convert(&document).graph;
+    let output = spdx2_to_spdx3::graph_of(&document);
     converter.lose_external_ids(&output, &document_node);
     converter.lose_iris(&output);
     let State {

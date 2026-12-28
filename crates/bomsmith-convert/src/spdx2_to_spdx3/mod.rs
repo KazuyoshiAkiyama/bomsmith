@@ -117,6 +117,7 @@ struct Converter<'a> {
     written_licenses: HashSet<Term>,
     described_by_relationships: HashSet<String>,
     described_by_members: HashSet<String>,
+    keeps_origins: bool,
 }
 
 fn node(iri: &str) -> Term {
@@ -212,6 +213,15 @@ pub(crate) fn operands(expression: &str) -> Vec<&str> {
 }
 
 pub fn convert(document: &Document) -> Conversion {
+    converted(document, true)
+}
+
+/// The graph of `convert`, with no places of its nodes.
+pub(crate) fn graph_of(document: &Document) -> Graph {
+    converted(document, false).graph
+}
+
+fn converted(document: &Document, keeps_origins: bool) -> Conversion {
     let ids = Identifiers::new(document);
     let nodes: Vec<(RelationshipNode, &Relationship)> = document
         .relationships
@@ -262,6 +272,7 @@ pub fn convert(document: &Document) -> Conversion {
         written_licenses: HashSet::new(),
         described_by_relationships,
         described_by_members,
+        keeps_origins,
     };
     converter.structure();
     converter.document_fields();
@@ -293,7 +304,7 @@ impl<'a> Converter<'a> {
     }
 
     fn record_origin(&mut self, subject: &Term) {
-        if self.elements.contains(subject) {
+        if !self.keeps_origins || self.elements.contains(subject) {
             return;
         }
         let synthesized = self.out.synthesized.entry(subject.clone()).or_default();
