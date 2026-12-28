@@ -2,10 +2,13 @@
 
 mod component;
 mod diff;
+mod document;
 mod drift;
 mod identity;
+mod merge;
 mod text;
 
 pub use component::Sbom;
 pub use diff::{Change, Changed, Diff, diff};
 pub use drift::{Policy, drift};
+pub use merge::{Merged, Part, Resolutions, Settings, merge};

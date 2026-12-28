@@ -13,7 +13,7 @@ pub(crate) fn canonical_purl(purl: &str) -> String {
     if let Some((kind, rest)) = package.split_once('/') {
         let kind = kind.to_ascii_lowercase();
         package = match &*kind {
-            // https://github.com/package-url/purl-spec/blob/main/types-doc/pypi-definition.md
+            // https://github.com/package-url/purl-spec/blob/main/types/pypi-definition.json
             "pkg:pypi" => {
                 let (name, version) = match rest.split_once('@') {
                     Some((name, version)) => (name, format!("@{version}")),
@@ -21,7 +21,11 @@ pub(crate) fn canonical_purl(purl: &str) -> String {
                 };
                 format!(
                     "{kind}/{}{version}",
-                    name.to_ascii_lowercase().replace('_', "-")
+                    name.to_ascii_lowercase()
+                        .split(['-', '_', '.'])
+                        .filter(|part| !part.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("-")
                 )
             }
             _ => format!("{kind}/{rest}"),
@@ -80,7 +84,6 @@ pub(crate) fn canonical_expression(expression: &str, rename: Rename) -> String {
     }
 }
 
-/// Replaces each identifier, and keeps everything between them.
 pub(crate) fn with_names(expression: &str, rename: Rename) -> String {
     let is_of_name = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+' | ':');
     let mut out = String::new();
@@ -220,6 +223,8 @@ mod tests {
             ("pkg:npm/a@1?x=1", "pkg:npm/a@1?x=2", false),
             ("pkg:NPM/a%20b?", "pkg:npm/a b", true),
             ("pkg:pypi/Foo_bar@1_A", "pkg:pypi/foo-bar@1_A", true),
+            ("pkg:pypi/a.b__c@1", "pkg:pypi/a-b-c@1", true),
+            ("pkg:npm/a.b@1", "pkg:npm/a-b@1", false),
             (
                 "pkg:npm/a?Repository_URL=https:%2F%2fx",
                 "pkg:npm/a?repository_url=https://x",

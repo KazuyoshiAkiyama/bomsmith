@@ -1,11 +1,12 @@
 use std::process::ExitCode;
 
-use bomsmith_compare::{self as compare, Policy, Sbom};
+use bomsmith_compare::{self as compare, Part, Policy, Resolutions, Sbom, Settings};
 use bomsmith_fmt_spdx3::Model;
+use bomsmith_model::graph::Graph;
 use bomsmith_model::json;
 
 use super::validation::{Files, read_as_spdx3, read_spdx3};
-use super::{USAGE, file_bytes, print, read_model, time_of_run, write_file};
+use super::{USAGE, file_bytes, file_name, print, read_model, time_of_run, write_file};
 
 /// The usual size for the main thread, because a reader calls itself for nested values.
 const STACK: usize = 8 << 20;
@@ -43,12 +44,22 @@ fn format_of(path: &str) -> Result<&'static str, String> {
     format.map(|(_, _, format)| *format).ok_or_else(unknown)
 }
 
-fn read(path: &str, model: &Model) -> Result<(&'static str, Sbom), String> {
+fn read_graph(
+    path: &str,
+    name: &str,
+    time: Option<&str>,
+    model: &Model,
+) -> Result<(&'static str, Graph), String> {
     let format = format_of(path)?;
     let graph = match format {
         "spdx3" => read_spdx3(path, model)?,
-        _ => read_as_spdx3(format, path)?,
+        _ => read_as_spdx3(format, path, name, time)?,
     };
+    Ok((format, graph))
+}
+
+fn read(path: &str, model: &Model) -> Result<(&'static str, Sbom), String> {
+    let (format, graph) = read_graph(path, file_name(path), None, model)?;
     Ok((format, Sbom::new(&graph, &model.classes)))
 }
 
@@ -79,6 +90,12 @@ pub(super) fn diff(context: &str, old: &str, new: &str, report: &str) -> Result<
     print(&diff.summary())
 }
 
+fn read_policy<T>(path: &str, parse: impl Fn(&str) -> Result<T, String>) -> Result<T, String> {
+    let at_policy = |e: String| format!("{path}: {e}");
+    let text = String::from_utf8(file_bytes(path)?).map_err(|e| at_policy(e.to_string()))?;
+    parse(&text).map_err(at_policy)
+}
+
 pub(super) fn drift(
     context: &str,
     approved: &str,
@@ -101,12 +118,7 @@ pub(super) fn drift(
     }
     let policy = match policy {
         None => Policy::default(),
-        Some(path) => {
-            let at_policy = |e: String| format!("{path}: {e}");
-            let text =
-                String::from_utf8(file_bytes(path)?).map_err(|e| at_policy(e.to_string()))?;
-            Policy::parse(&text).map_err(at_policy)?
-        }
+        Some(path) => read_policy(path, Policy::parse)?,
     };
     let ((approved_format, approved), (format, sbom)) = read_both(context, approved, current)?;
     let diff = compare::diff(&approved, &sbom, is_one_format(approved_format, format));
@@ -121,4 +133,89 @@ pub(super) fn drift(
         report,
     };
     files.write(vec![outcome], sarif)
+}
+
+/// The start of an identifier must itself be an absolute IRI.
+fn check_namespace(namespace: Option<&str>) -> Result<(), String> {
+    let is_iri = |iri: &str| {
+        let scheme = iri.split_once(':').map(|(scheme, _)| scheme);
+        let is_scheme = |c: char| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.');
+        let is_wrong = |c: char| c.is_whitespace() || c.is_control() || "<>\"{}|\\^`".contains(c);
+        scheme.is_some_and(|scheme| !scheme.is_empty() && scheme.chars().all(is_scheme))
+            && !iri.contains(is_wrong)
+    };
+    match namespace {
+        Some(namespace) if !is_iri(namespace) => {
+            Err(format!("--namespace {namespace:?} is no absolute IRI"))
+        }
+        _ => Ok(()),
+    }
+}
+
+pub(super) fn merge(
+    context: &str,
+    output: &str,
+    report: &str,
+    mut rest: &[&str],
+) -> Result<ExitCode, String> {
+    let (mut policy, mut name, mut namespace) = (None, None, None);
+    let mut paths = Vec::new();
+    while let [first, others @ ..] = rest {
+        rest = others;
+        let slot = match *first {
+            "--policy" => &mut policy,
+            "--name" => &mut name,
+            "--namespace" => &mut namespace,
+            option if option.starts_with("--") => return Err(USAGE.to_owned()),
+            path => {
+                paths.push(path);
+                continue;
+            }
+        };
+        let (value, others) = rest.split_first().ok_or(USAGE)?;
+        if slot.replace(*value).is_some() {
+            return Err(USAGE.to_owned());
+        }
+        rest = others;
+    }
+    if paths.len() < 2 {
+        return Err(USAGE.to_owned());
+    }
+    check_namespace(namespace)?;
+    let resolutions = match policy {
+        None => Resolutions::default(),
+        Some(path) => read_policy(path, Resolutions::parse)?,
+    };
+    let model = read_model(context)?;
+    let time = time_of_run()?;
+    let mut parts = Vec::new();
+    for path in &paths {
+        let same_name = paths.iter().filter(|p| file_name(p) == file_name(path));
+        let name = if same_name.count() > 1 {
+            path
+        } else {
+            file_name(path)
+        };
+        parts.push(Part {
+            name: (*path).to_owned(),
+            graph: read_graph(path, name, Some(&time), &model)?.1,
+        });
+    }
+    let settings = Settings {
+        name,
+        namespace,
+        time: &time,
+        classes: &model.classes,
+        has_one_value: &|property| model.has_one_value(property),
+    };
+    let merged = compare::merge(parts, &resolutions, &settings)?;
+    write_file(report, &merged.report())?;
+    print(&merged.summary())?;
+    match &merged.graph {
+        Some(graph) => {
+            write_file(output, &model.write_text(graph))?;
+            Ok(ExitCode::SUCCESS)
+        }
+        None => Ok(ExitCode::from(1)),
+    }
 }

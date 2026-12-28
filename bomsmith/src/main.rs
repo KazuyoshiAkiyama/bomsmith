@@ -34,6 +34,7 @@ const USAGE: &str = "usage:
   bomsmith check spdx3 CONTEXT INPUT REPORT [--pack ID]... [--sarif FILE]
   bomsmith diff CONTEXT OLD NEW REPORT
   bomsmith drift CONTEXT APPROVED CURRENT REPORT [--policy FILE] [--sarif FILE]
+  bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
   bomsmith loss-list-schema
   bomsmith tables
   bomsmith cdx-json FILE...
@@ -155,6 +156,9 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
             ref options @ ..,
         ] => {
             return comparison::drift(context, approved, current, report, options);
+        }
+        ["merge", context, output, report, ref rest @ ..] => {
+            return comparison::merge(context, output, report, rest);
         }
         ["loss-list-schema"] => print(LOSS_LIST_SCHEMA),
         ["cdx-json", ref files @ ..] => return read_and_write_cyclonedx(files),

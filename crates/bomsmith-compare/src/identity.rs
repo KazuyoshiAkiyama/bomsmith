@@ -43,43 +43,19 @@ struct Matcher<'c> {
     is_old_open: Vec<bool>,
     is_new_open: Vec<bool>,
     ambiguous: Vec<Group>,
+    /// Whether a pair becomes one component.
+    makes_one: bool,
 }
 
 /// The evidence, from the strongest to the weakest. A component keeps its first match.
 pub(crate) fn matches(old: &[Component], new: &[Component]) -> Match {
-    let mut matcher = Matcher {
-        old,
-        new,
-        new_of_old: vec![None; old.len()],
-        is_old_open: vec![true; old.len()],
-        is_new_open: vec![true; new.len()],
-        ambiguous: Vec::new(),
-    };
-    let name = |c: &'_ Component| c.compared(Field::Name).map(str::to_owned);
-    let version = |c: &'_ Component| c.compared(Field::Version).map(str::to_owned);
+    let mut matcher = Matcher::new(old, new);
     matcher.pass(false, |c| vec![(c.kind, &c.values)]);
-    matcher.pass(false, |c| c.all(Field::PackageUrl).collect());
-    // SPDX 2 and CycloneDX use an identifier such as `1` again for another component.
-    matcher.pass(false, |c| vec![(key(&c.node), name(c), version(c))]);
-    matcher.pass(false, |c| {
-        let starts = |hash: &Value, starts: &[&str]| {
-            starts.iter().any(|start| hash.compared.starts_with(start))
-        };
-        if c.all(Field::Hashes).any(|hash| starts(hash, &OF_NOTHING)) {
-            return Vec::new();
-        }
-        let strong = c.all(Field::Hashes).filter(|h| !starts(h, &WEAK_HASHES));
-        strong.map(|hash| (c.kind, hash)).collect()
-    });
-    matcher.pass(false, |c| {
-        let supplier = c.compared(Field::Supplier).map(str::to_owned);
-        let key = name(c).zip(version(c)).zip(supplier);
-        key.map(|key| (c.kind, key)).into_iter().collect()
-    });
-    matcher.pass(false, |c| vec![(key(&c.node), name(c))]);
+    matcher.pass_one_version(|_| None);
+    matcher.pass(false, |c| vec![(key(&c.node), c.compared(Field::Name))]);
     matcher.pass(true, |c| packages(c).into_iter().collect());
     matcher.pass(true, |c| {
-        let name = name(c).map(|name| (c.kind, name));
+        let name = c.compared(Field::Name).map(|name| (c.kind, name));
         name.into_iter().collect()
     });
     Match {
@@ -88,7 +64,66 @@ pub(crate) fn matches(old: &[Component], new: &[Component]) -> Match {
     }
 }
 
+/// Finds the place in `last` of each component of `first`, and never takes another version for the same component.
+pub(crate) fn same(first: &[Component], last: &[Component]) -> Vec<Option<usize>> {
+    let mut matcher = Matcher::new(first, last);
+    matcher.makes_one = true;
+    // Two files with one content and different paths are two files.
+    matcher.pass_one_version(|c| c.compared(Field::Name));
+    matcher.new_of_old
+}
+
 impl<'c> Matcher<'c> {
+    fn new(old: &'c [Component], new: &'c [Component]) -> Matcher<'c> {
+        Matcher {
+            old,
+            new,
+            new_of_old: vec![None; old.len()],
+            is_old_open: vec![true; old.len()],
+            is_new_open: vec![true; new.len()],
+            ambiguous: Vec::new(),
+            makes_one: false,
+        }
+    }
+
+    /// `beside_hash` is what must also be equal when a hash is.
+    fn pass_one_version(&mut self, beside_hash: impl Fn(&'c Component) -> Option<&'c str>) {
+        let makes_one = self.makes_one;
+        self.pass(false, |c| {
+            let version = c.compared(Field::Version);
+            let purls = c.all(Field::PackageUrl).filter_map(|purl| {
+                let has_version = purl
+                    .compared
+                    .contains(&format!("{}@", package_of(&purl.compared)));
+                Some((purl, if has_version { "" } else { version? }))
+            });
+            purls.collect()
+        });
+        // SPDX 2 and CycloneDX use an identifier such as `1` again for another component.
+        self.pass(false, |c| {
+            let (name, version) = (c.compared(Field::Name), c.compared(Field::Version));
+            vec![(key(&c.node), name, version)]
+        });
+        self.pass(false, |c| {
+            let starts = |hash: &Value, starts: &[&str]| {
+                starts.iter().any(|start| hash.compared.starts_with(start))
+            };
+            if c.all(Field::Hashes).any(|hash| starts(hash, &OF_NOTHING)) {
+                return Vec::new();
+            }
+            let is_strong = |hash: &&Value| {
+                !starts(hash, &WEAK_HASHES) && !(makes_one && starts(hash, &["sha1:"]))
+            };
+            let strong = c.all(Field::Hashes).filter(is_strong);
+            strong.map(|hash| (c.kind, hash, beside_hash(c))).collect()
+        });
+        self.pass(false, |c| {
+            let (name, version) = (c.compared(Field::Name), c.compared(Field::Version));
+            let key = name.zip(version).zip(c.compared(Field::Supplier));
+            key.map(|key| (c.kind, key)).into_iter().collect()
+        });
+    }
+
     fn pass<K: Ord>(&mut self, reports_ambiguous: bool, keys: impl Fn(&'c Component) -> Vec<K>) {
         let mut groups: BTreeMap<K, Group> = BTreeMap::new();
         let sides = [(self.old, &self.is_old_open), (self.new, &self.is_new_open)];
@@ -125,7 +160,7 @@ impl<'c> Matcher<'c> {
         match (&group.old[..], &group.new[..]) {
             ([], _) | (_, []) => {}
             ([a], [b]) => {
-                if can_be_same(&old[*a], &new[*b]) {
+                if self.can_pair(*a, *b) {
                     self.pair(*a, *b);
                 }
             }
@@ -179,12 +214,19 @@ impl<'c> Matcher<'c> {
         for part in parts.into_values() {
             if are_equal || (part.old.len() == 1 && part.new.len() == 1) {
                 for (a, b) in part.old.iter().zip(&part.new) {
-                    if can_be_same(&self.old[*a], &self.new[*b]) {
+                    if self.can_pair(*a, *b) {
                         self.pair(*a, *b);
                     }
                 }
             }
         }
+    }
+
+    fn can_pair(&self, old: usize, new: usize) -> bool {
+        let (old, new) = (&self.old[old], &self.new[new]);
+        let classes = [old, new].map(|c| c.compared(Field::Class).filter(|c| *c != "Package"));
+        let has_one_class = matches!(classes, [None, _] | [_, None]) || classes[0] == classes[1];
+        can_be_same(old, new) && (has_one_class || !self.makes_one)
     }
 
     fn pair(&mut self, old: usize, new: usize) {

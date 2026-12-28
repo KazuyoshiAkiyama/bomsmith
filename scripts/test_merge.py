@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+import json
+import pathlib
+import subprocess
+import tempfile
+import unittest
+
+import test_diff
+from binary import BOMSMITH
+from random_spdx2 import random_document
+from test_diff import CONTEXT, cyclonedx, package, spdx2
+
+SECOND = "https://e.org/2"
+ROOT = ("DOCUMENT", "DESCRIBES", "a")
+
+
+def merge(*documents, policy=None, options=(), names=None):
+    with tempfile.TemporaryDirectory() as d:
+        d = pathlib.Path(d)
+        inputs = [d / name for name in names or [f"{i}.json" for i in range(len(documents))]]
+        for path, document in zip(inputs, documents):
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(json.dumps(document), encoding="utf-8")
+        options = list(options)
+        if policy is not None:
+            (d / "policy.toml").write_text(policy, encoding="utf-8")
+            options += ["--policy", d / "policy.toml"]
+        p = subprocess.run([BOMSMITH, "merge", CONTEXT, d / "out", d / "report", *options, *inputs], capture_output=True, text=True, timeout=60)
+        out, report = (json.loads((d / f).read_text(encoding="utf-8")) if (d / f).exists() else None for f in ("out", "report"))
+        return p, out, report
+
+
+def as_spdx3(document):
+    with tempfile.TemporaryDirectory() as d:
+        d = pathlib.Path(d)
+        (d / "i").write_text(json.dumps(document), encoding="utf-8")
+        subprocess.run([BOMSMITH, "convert", "json", CONTEXT, d / "i", d / "o", d / "r"], capture_output=True, check=True, timeout=60)
+        return json.loads((d / "o").read_text(encoding="utf-8"))
+
+
+def nodes(out, kind):
+    return [n for n in out["@graph"] if n["type"] == kind]
+
+
+def resolve(field, use, **more):
+    return "\n".join(["[[resolve]]", f'field = "{field}"', f'use = "{use}"', 'reason = "r"', *(f'{k} = "{v}"' for k, v in more.items())]) + "\n"
+
+
+class Merge(unittest.TestCase):
+    def merged(self, *documents, **options):
+        p, out, report = merge(*documents, **options)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        return out, report
+
+    def rules_broken(self, out):
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d, "o")
+            path.write_text(json.dumps(out), encoding="utf-8")
+            subprocess.run([BOMSMITH, "validate", "spdx3", CONTEXT, path, pathlib.Path(d, "r")], capture_output=True, timeout=60)
+            checks = json.loads(pathlib.Path(d, "r").read_text(encoding="utf-8"))["checks"]
+        return {(r["rule"], r["message"]) for c in checks for r in c["results"] if r["severity"] == "violation"}
+
+    def assert_conforms(self, out):
+        self.assertEqual(self.rules_broken(out), set())
+
+    def assert_same(self, old, new):
+        p, report = test_diff.run(old, new)
+        self.assertEqual((p.returncode, report), (0, test_diff.NOTHING))
+
+    def test_a_shared_component_is_written_once_with_all_its_relationships(self):
+        one = spdx2(package("a", "1"), package("zlib", "1", "pkg:deb/debian/zlib@1"), relationships=[ROOT, ("a", "DEPENDS_ON", "zlib")])
+        two = spdx2(package("a", "2", id="b"), package("zlib", "1", "pkg:deb/debian/zlib@1", id="7"), namespace=SECOND,
+                    relationships=[("DOCUMENT", "DESCRIBES", "b"), ("b", "DEPENDS_ON", "7")])
+        out, report = self.merged(one, two)
+        self.assertEqual(sorted((p["name"], p["software_packageVersion"]) for p in nodes(out, "software_Package")), [("a", "1"), ("a", "2"), ("zlib", "1")])
+        zlib = next(p["spdxId"] for p in nodes(out, "software_Package") if p["name"] == "zlib")
+        depends = [r for r in nodes(out, "Relationship") if r["relationshipType"] == "dependsOn"]
+        self.assertEqual([r["to"] for r in depends], [[zlib], [zlib]])
+        self.assertEqual([i["merged"] for i in report["inputs"]], [0, 1])
+        self.assert_conforms(out)
+
+    def test_one_document_and_one_sbom_with_every_root(self):
+        out, _ = self.merged(spdx2(package("a"), relationships=[ROOT]), spdx2(package("b", id="a"), namespace=SECOND, relationships=[ROOT]))
+        [document], [sbom] = nodes(out, "SpdxDocument"), nodes(out, "software_Sbom")
+        self.assertEqual(document["rootElement"], [sbom["spdxId"]])
+        self.assertEqual(sorted(sbom["rootElement"]), sorted(p["spdxId"] for p in nodes(out, "software_Package")))
+        elements = {n["spdxId"] for n in out["@graph"] if "spdxId" in n and n["type"] != "SpdxDocument"}
+        self.assertEqual(set(document["element"]), elements)
+
+    def test_one_document_twice_is_the_document(self):
+        for seed in range(30):
+            with self.subTest(seed=seed):
+                document = random_document(seed)
+                out, _ = self.merged(document, document)
+                self.assert_same(document, out)
+
+    def test_a_copy_with_other_identifiers_is_the_same_sbom(self):
+        def document(namespace, ids):
+            app, lib, tool = (package(n, "1", id=i, supplier="Organization: X") for n, i in zip(("app", "lib", "tool"), ids))
+            return spdx2(app, lib, tool, namespace=namespace, relationships=[("DOCUMENT", "DESCRIBES", ids[0]), (ids[0], "DEPENDS_ON", ids[1]), (ids[2], "BUILD_TOOL_OF", ids[0])])
+        one = document("https://e.org/1", "abc")
+        out, report = self.merged(one, document(SECOND, "cab"))
+        self.assert_same(one, out)
+        self.assertEqual(report["inputs"][1]["merged"], 3)
+
+    def test_a_name_without_a_version_is_no_identity(self):
+        out, _ = self.merged(spdx2(package("a"), relationships=[ROOT]), spdx2(package("a"), namespace=SECOND, relationships=[ROOT]))
+        self.assertEqual(len(nodes(out, "software_Package")), 2)
+
+    def test_no_component_and_no_relationship_disappears_in_any_order(self):
+        for seed in range(30):
+            with self.subTest(seed=seed):
+                a, b = random_document(seed), {**random_document(seed + 100), "documentNamespace": SECOND}
+                policy = resolve("*", "first")
+                p, out, _ = merge(a, b, policy=policy)
+                q, back, _ = merge(b, a, policy=resolve("*", "last"))
+                if p.returncode == 2:
+                    self.assertEqual(q.returncode, 2)
+                    continue
+                of_inputs = {rule for document in (a, b) for rule, _ in self.rules_broken(as_spdx3(document))}
+                self.assertEqual([r for r in self.rules_broken(out) if r[0] not in of_inputs], [])
+                for document in (a, b):
+                    _, report = test_diff.run(document, out)
+                    self.assertEqual(report["components"]["removed"], [])
+                self.assertEqual(len(nodes(out, "software_Package")), len(nodes(back, "software_Package")))
+
+    def test_a_disagreement_stops_the_merge(self):
+        one, two = (spdx2(package("a", "1", "pkg:npm/a@1", **fields), namespace=n, relationships=[ROOT]) for n, fields in (
+            ("https://e.org/1", {"supplier": "Organization: X", "licenseDeclared": "MIT", "downloadLocation": "https://e.org/a"}),
+            (SECOND, {"supplier": "Organization: Y", "licenseDeclared": "ISC", "downloadLocation": "https://e.org/b"})))
+        p, out, report = merge(one, two)
+        self.assertEqual((p.returncode, out), (1, None))
+        self.assertEqual(sorted((c["field"], c["first"], c["last"]) for c in report["conflicts"]),
+                         [("declaredLicense", "MIT", "ISC"), ("downloadLocation", "https://e.org/a", "https://e.org/b"), ("supplier", "X", "Y")])
+        for use, values in (("first", ("https://e.org/a", "X", "MIT")), ("last", ("https://e.org/b", "Y", "ISC"))):
+            out, _ = self.merged(one, two, policy=resolve("*", use))
+            [a] = nodes(out, "software_Package")
+            name = {n["spdxId"]: n.get("name") or n.get("simplelicensing_licenseExpression") for n in out["@graph"] if "spdxId" in n}
+            [license] = [r["to"][0] for r in nodes(out, "Relationship") if r["relationshipType"] == "hasDeclaredLicense"]
+            self.assertEqual((a["software_downloadLocation"], name[a["suppliedBy"]], name[license]), values)
+            self.assert_conforms(out)
+
+    def test_a_resolution_is_only_for_its_field_and_its_component(self):
+        one, two = (spdx2(package("a", "1", "pkg:npm/a@1", comment=c), namespace=n, relationships=[ROOT]) for c, n in (("x", "https://e.org/1"), ("y", SECOND)))
+        for policy, code in ((resolve("comment", "first"), 0), (resolve("comment", "first", name="a*"), 0), (resolve("comment", "first", name="b*"), 1), (resolve("summary", "first"), 1)):
+            with self.subTest(policy=policy):
+                self.assertEqual(merge(one, two, policy=policy)[0].returncode, code)
+
+    def test_no_value_and_noassertion_are_no_disagreement(self):
+        one = spdx2(package("a", "1", "pkg:npm/a@1", licenseDeclared="NOASSERTION", copyrightText="NOASSERTION"), relationships=[ROOT])
+        two = spdx2(package("a", "1", "pkg:npm/a@1", licenseDeclared="MIT", copyrightText="C", supplier="Organization: X"), namespace=SECOND, relationships=[ROOT])
+        for documents in ((one, two), (two, one)):
+            out, _ = self.merged(*documents)
+            [a] = nodes(out, "software_Package")
+            self.assertEqual(a["software_copyrightText"], "C")
+            self.assertIn("suppliedBy", a)
+            self.assertEqual(len([r for r in nodes(out, "Relationship") if r["relationshipType"] == "hasDeclaredLicense"]), 1)
+
+    def test_hashes_of_one_version(self):
+        def document(namespace, *hashes):
+            checksums = [{"algorithm": a, "checksumValue": v} for a, v in hashes]
+            return spdx2(package("a", "1", "pkg:npm/a@1", checksums=checksums), namespace=namespace, relationships=[ROOT])
+        one = document("https://e.org/1", ("SHA1", "1" * 40))
+        out, _ = self.merged(one, document(SECOND, ("SHA1", "1" * 40), ("SHA256", "2" * 64)))
+        self.assertEqual(sorted(h["algorithm"] for h in nodes(out, "software_Package")[0]["verifiedUsing"]), ["sha1", "sha256"])
+        other = document(SECOND, ("SHA1", "3" * 40))
+        self.assertEqual([c["field"] for c in merge(one, other)[2]["conflicts"]], ["hashes"])
+        out, _ = self.merged(one, other, policy=resolve("hashes", "last"))
+        self.assertEqual([h["hashValue"] for h in nodes(out, "software_Package")[0]["verifiedUsing"]], ["3" * 40])
+
+    def spdx3(self, iri, *elements, imports=(), profiles=("core", "software")):
+        elements = [{"creationInfo": "_:c", "spdxId": f"{iri}#{id}", **element} for id, element in elements]
+        return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+            {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": [f"{iri}#p"]},
+            {"type": "Person", "spdxId": f"{iri}#p", "name": iri, "creationInfo": "_:c"}, *elements,
+            {"type": "SpdxDocument", "spdxId": f"{iri}#d", "creationInfo": "_:c", "profileConformance": list(profiles), "rootElement": [elements[0]["spdxId"]],
+             "import": [{"type": "ExternalMap", "externalSpdxId": i} for i in imports]}]}
+
+    def test_a_reference_to_an_element_of_another_input(self):
+        one, two, three = ("https://e.org/1", "https://e.org/2", "https://e.org/3")
+        lib = {"type": "software_Package", "name": "lib", "software_packageVersion": "1", "software_packageUrl": "pkg:npm/lib@1"}
+
+        def user(iri, of):
+            return self.spdx3(iri, ("a", {"type": "software_Package", "name": iri}),
+                              ("r", {"type": "Relationship", "from": f"{iri}#a", "relationshipType": "dependsOn", "to": [of]}), imports=[of])
+        users = [user(one, f"{two}#lib"), user(three, f"{two}#lib")]
+        owner, copy = (self.spdx3(iri, ("lib", lib)) for iri in (two, "https://e.org/4"))
+        for documents in ([copy, users[0], owner, users[1]], [users[0], copy, owner, users[1]], [copy, owner, *users], [*users, owner, copy]):
+            out, _ = self.merged(*documents)
+            [package] = [p["spdxId"] for p in nodes(out, "software_Package") if p["name"] == "lib"]
+            self.assertEqual({t for r in nodes(out, "Relationship") for t in r["to"]}, {package})
+            self.assertNotIn("import", nodes(out, "SpdxDocument")[0])
+            self.assert_conforms(out)
+        out, _ = self.merged(*users)
+        self.assertEqual({i["externalSpdxId"] for i in nodes(out, "SpdxDocument")[0]["import"]}, {f"{two}#lib"})
+
+    def test_a_custom_license_keeps_its_text(self):
+        def document(iri):
+            return self.spdx3(iri, ("a", {"type": "software_Package", "name": iri}),
+                              ("t", {"type": "simplelicensing_SimpleLicensingText", "simplelicensing_licenseText": "text"}),
+                              ("e", {"type": "simplelicensing_LicenseExpression", "simplelicensing_licenseExpression": "LicenseRef-x",
+                                     "simplelicensing_customIdToUri": [{"type": "DictionaryEntry", "key": "LicenseRef-x", "value": f"{iri}#t"}]}),
+                              ("r", {"type": "Relationship", "from": f"{iri}#a", "relationshipType": "hasDeclaredLicense", "to": [f"{iri}#e"]}))
+        out, _ = self.merged(document("https://e.org/1"), document("https://e.org/2"))
+        [text], [expression] = nodes(out, "simplelicensing_SimpleLicensingText"), nodes(out, "simplelicensing_LicenseExpression")
+        self.assertEqual(expression["simplelicensing_customIdToUri"][0]["value"], text["spdxId"])
+
+    def test_the_output_conforms_only_to_profiles_of_every_input(self):
+        one, two = (self.spdx3(iri, ("a", {"type": "software_Package", "name": iri}), profiles=p) for iri, p in (
+            ("https://e.org/1", ["core", "software", "security"]), ("https://e.org/2", ["core", "software"])))
+        out, report = self.merged(one, two)
+        self.assertEqual(set(nodes(out, "SpdxDocument")[0]["profileConformance"]), {"core", "software"})
+        self.assertEqual([i["leftOut"] for i in report["inputs"]], [["profileConformance"], []])
+
+    def test_two_files_with_one_content_stay_two_files(self):
+        def document(name, namespace):
+            return spdx2(package("a"), namespace=namespace, relationships=[ROOT], files=[
+                {"SPDXID": "SPDXRef-f", "fileName": name, "checksums": [{"algorithm": "SHA1", "checksumValue": "1" * 40}], "copyrightText": "NONE", "licenseConcluded": "MIT"}])
+        out, _ = self.merged(document("./x", "https://e.org/1"), document("./y", SECOND))
+        self.assertEqual(len(nodes(out, "software_File")), 2)
+
+    def test_one_identifier_for_two_elements_is_an_error(self):
+        p, out, _ = merge(spdx2(package("a", "1"), relationships=[ROOT]), spdx2(package("b", "1", id="a"), relationships=[ROOT]))
+        self.assertEqual((p.returncode, out), (2, None))
+        self.assertIn("SPDXRef-a is another element", p.stderr)
+
+    def test_cyclonedx_files_with_one_name_and_no_serial_number(self):
+        one, two = (cyclonedx({"bom-ref": "1", "name": name, "version": "1"}) for name in "ab")
+        out, _ = self.merged(one, two, names=["x/bom.json", "y/bom.json"])
+        self.assertEqual(sorted(p["name"] for p in nodes(out, "software_Package")), ["a", "b"])
+        self.assert_conforms(out)
+
+    def test_two_people_with_one_name_stay_apart(self):
+        def document(email, namespace):
+            return spdx2(package("a", namespace[-1], originator=f"Person: Ann ({email})"), namespace=namespace, relationships=[ROOT])
+        out, _ = self.merged(document("a@x.org", "https://e.org/1"), document("a@y.org", SECOND))
+        self.assertEqual(len([p for p in nodes(out, "Person") if p["name"] == "Ann"]), 2)
+        out, _ = self.merged(document("a@x.org", "https://e.org/1"), document("a@x.org", SECOND))
+        self.assertEqual(len([p for p in nodes(out, "Person") if p["name"] == "Ann"]), 1)
+
+    def test_one_data_license_in_two_forms(self):
+        def document(iri, license):
+            document = self.spdx3(iri, ("a", {"type": "software_Package", "name": iri}), ("l", {"type": "simplelicensing_LicenseExpression", "simplelicensing_licenseExpression": "CC0-1.0"}))
+            document["@graph"][-1]["dataLicense"] = license or f"{iri}#l"
+            return document
+        listed = "https://spdx.org/licenses/CC0-1.0"
+        out, _ = self.merged(document("https://e.org/1", listed), document("https://e.org/2", None), document("https://e.org/3", listed))
+        self.assertEqual(nodes(out, "SpdxDocument")[0]["dataLicense"], listed)
+
+    def test_a_mistake_in_the_policy_or_the_command_exits_with_2(self):
+        one = spdx2(package("a"), relationships=[ROOT])
+        for policy, wanted in (("[[resolv]]", "unknown key"), (resolve("x", "newest"), "not one of first, last"), ('[[resolve]]\nfield = "x"\nuse = "first"', "reason is absent")):
+            p, out, _ = merge(one, {**one, "documentNamespace": SECOND}, policy=policy)
+            self.assertEqual((p.returncode, out), (2, None))
+            self.assertIn(wanted, p.stderr)
+        self.assertEqual(merge(one)[0].returncode, 2)
+
+    def valid(self, *documents, **options):
+        out, report = self.merged(*documents, **options)
+        self.assert_conforms(out)
+        return out, report
+
+    def test_two_authors_make_two_statements(self):
+        def of(i, name):
+            p = package("a", "1", "pkg:npm/a@1")
+            p["annotations"] = [{"annotationDate": "2026-01-01T00:00:00Z", "annotationType": "REVIEW", "annotator": f"Person: {name}", "comment": "reviewed"}]
+            return spdx2(p, namespace=f"https://e.org/{i}")
+        self.assertEqual(len(nodes(self.valid(of(1, "Alice"), of(2, "Bob"))[0], "Annotation")), 2)
+        self.assertEqual(len(nodes(self.valid(of(1, "Alice"), of(2, "Alice"))[0], "Annotation")), 1)
+
+    def numbered(self, i, *elements):
+        """`elements` get an identifier in the namespace of `i` when they have none."""
+        ids = {"creationInfo": "_:c"}
+        elements = [{"spdxId": f"https://e.org/{i}#{place}", **ids, **e} for place, e in enumerate(elements)]
+        return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+            {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": ["https://e.org/ann"]},
+            {"type": "Person", "spdxId": "https://e.org/ann", "name": "Ann", **ids}, *elements,
+            {"type": "SpdxDocument", "spdxId": f"https://e.org/{i}#doc", "rootElement": [elements[0]["spdxId"]], "profileConformance": ["core", "software"], **ids}]}
+
+    def licensed(self, i, license, comment):
+        n = f"https://e.org/{i}#"
+        return self.numbered(i, {"type": "software_Package", "name": "a", "software_packageVersion": "1", "software_packageUrl": "pkg:npm/a@1"},
+                          {"type": "simplelicensing_LicenseExpression", "simplelicensing_licenseExpression": license},
+                          {"type": "Relationship", "from": n + "0", "relationshipType": "hasDeclaredLicense", "to": [n + "1"]},
+                          {"type": "Annotation", "annotationType": "other", "subject": n + "2", "statement": comment})
+
+    def test_an_annotation_of_a_license(self):
+        out, report = self.valid(self.licensed(1, "MIT", "one"), self.licensed(2, "MIT", "two"))
+        self.assertEqual({a["statement"] for a in nodes(out, "Annotation")}, {"one", "two"})
+        self.assertEqual({a["subject"] for a in nodes(out, "Annotation")}, {"https://e.org/1#2"})
+        for use, wanted in (("first", "one"), ("last", "two")):
+            out, report = self.valid(self.licensed(1, "MIT", "one"), self.licensed(2, "ISC", "two"), policy=resolve("declaredLicense", use))
+            self.assertEqual([a["statement"] for a in nodes(out, "Annotation")], [wanted])
+            self.assertIn("annotation of a license", report["inputs"][1]["leftOut"])
+
+    def test_one_identifier_for_two_elements_without_a_name_is_an_error(self):
+        def vulnerability(cve):
+            return {"type": "security_Vulnerability", "spdxId": "https://e.org/v", "externalIdentifier": [{"type": "ExternalIdentifier", "externalIdentifierType": "cve", "identifier": cve}]}
+
+        def relationship(to):
+            return {"type": "Relationship", "spdxId": "https://e.org/r", "from": "https://e.org/ann", "relationshipType": "other", "to": to}
+        for a, b in ((vulnerability("CVE-2026-0001"), vulnerability("CVE-2026-0002")), (relationship(["https://e.org/ann"]), relationship(["https://e.org/ann", "https://e.org/doc#x"]))):
+            p, out, _ = merge(self.numbered(1, a), self.numbered(2, b))
+            self.assertEqual((p.returncode, out), (2, None))
+            self.assertIn("is another element", p.stderr)
+            self.valid(self.numbered(1, a), self.numbered(2, a))
+
+    def test_one_identifier_for_a_license_that_has_a_copy(self):
+        def of(i, copies):
+            texts = [{"type": "simplelicensing_LicenseExpression", "spdxId": f"https://e.org/{i}/{c}", "simplelicensing_licenseExpression": "MIT"} for c in range(copies)]
+            return self.numbered(i, {"type": "software_Package", "name": f"a{i}"}, *texts,
+                                 {"type": "Relationship", "spdxId": "https://e.org/r", "from": "https://e.org/ann", "relationshipType": "other", "to": [f"https://e.org/{i}/0"]})
+        self.valid(of(1, 1), of(2, 1))
+        self.valid(of(1, 3), of(2, 1))
+        self.valid(of(1, 2), of(2, 3))
+
+    def test_a_merge_of_a_merge_with_one_namespace(self):
+        options = ["--namespace", "https://e.org/m#"]
+        out, _ = self.valid(spdx2(package("a")), spdx2(package("b"), namespace="https://e.org/2"), options=options)
+        self.valid(out, spdx2(package("c"), namespace="https://e.org/3"), options=options)
+
+    def test_a_package_url_without_a_version(self):
+        old, new = spdx2(package("a", "1", "pkg:npm/a")), spdx2(package("a", "2", "pkg:npm/a"), namespace="https://e.org/2")
+        self.assertEqual(len(nodes(self.valid(old, new)[0], "software_Package")), 2)
+        self.assertEqual(len(nodes(self.valid(old, {**old, "documentNamespace": "https://e.org/3"})[0], "software_Package")), 1)
+
+    def test_the_more_exact_class_stays(self):
+        n = {"name": "a", "software_packageVersion": "1", "software_packageUrl": "pkg:npm/a@1"}
+        plain = {"type": "software_Package", **n}
+        ai = {"type": "ai_AIPackage", **n, "ai_informationAboutTraining": "x", "releaseTime": "2026-01-01T00:00:00Z", "software_primaryPurpose": "model",
+              "software_downloadLocation": "https://e.org/x", "suppliedBy": "https://e.org/ann"}
+        for a, b in ((plain, ai), (ai, plain)):
+            out, _ = self.valid(self.numbered(1, a), self.numbered(2, b))
+            self.assertEqual([len(nodes(out, "ai_AIPackage")), len(nodes(out, "software_Package"))], [1, 0])
+
+    def test_a_scope_of_cyclonedx(self):
+        a, b = (cyclonedx({"bom-ref": f"r{i}", "name": "a", "version": "1", "purl": "pkg:npm/a@1", "scope": scope}) for i, scope in enumerate(("required", "excluded")))
+        p, _, report = merge(a, b)
+        self.assertEqual((p.returncode, [(c["field"], c["first"], c["last"]) for c in report["conflicts"]]), (1, [("cyclonedx.scope", '"required"', '"excluded"')]))
+        for use, kept, lost in (("first", "required", "excluded"), ("last", "excluded", "required")):
+            text = json.dumps(self.valid(a, b, policy=resolve("cyclonedx.scope", use))[0])
+            self.assertEqual((kept in text, lost in text), (True, False))
+
+    def test_a_lost_hash_is_not_in_the_output(self):
+        def of(i, sha):
+            return spdx2(package("a", "1", "pkg:npm/a@1", checksums=[{"algorithm": "SHA256", "checksumValue": sha * 64}]), namespace=f"https://e.org/{i}")
+        for use, kept, lost in (("first", "a", "b"), ("last", "b", "a")):
+            text = json.dumps(self.valid(of(1, "a"), of(2, "b"), policy=resolve("hashes", use))[0])
+            self.assertEqual((kept * 64 in text, lost * 64 in text), (True, False))
+
+    def test_a_value_that_spdx_3_does_not_have_gives_a_warning(self):
+        a = spdx2(package("a", licenseComments="note"))
+        self.assertIn("license-comments", merge(a, spdx2(package("b"), namespace="https://e.org/2"))[0].stderr)
+
+    def test_the_namespace_is_an_iri(self):
+        for namespace in ("", "a b", "https://e.org/ x", "no-scheme"):
+            self.assertEqual(merge(spdx2(package("a")), spdx2(package("b")), options=["--namespace", namespace])[0].returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -222,6 +222,53 @@ An unknown key or a wrong value is an error, so a typing mistake does not allow 
 
 `REPORT` and the SARIF file have the same form as those of `check`. A warning names the fields and counts the relationships that bomsmith cannot compare, and an entry that fits no change appears as information. When `SOURCE_DATE_EPOCH` is set, `drift` uses its day instead of today.
 
+## Merge SBOMs
+
+```sh
+bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
+```
+
+`merge` makes one SPDX 3.0.1 SBOM from two or more SBOMs, such as the ones of the parts of a product. The inputs can have different formats. Each component, relationship, and license of the inputs is in the output, and a component that occurs in several inputs is there once, with the relationships of all of them.
+
+Two components are the same when one of these rules pairs them. Their other values can differ.
+
+1. The same Package URL and version
+2. The same SPDX 3 IRI, name, and version
+3. The same hash and name, except weak hashes such as MD5 and SHA-1
+4. The same name, version, and supplier
+
+A name without a version is not enough, so `merge` can write one component twice when an input says little about it. Two versions of a component stay two components. Put the SBOM that says the most about its components first, because the order of the inputs can change which components pair.
+
+When two inputs give one component different values for a field that can have only one, `merge` lists the disagreement, writes no output, and exits with 1. A field without a value, or with `NOASSERTION`, does not disagree. A policy is a TOML file that says which input decides:
+
+```toml
+[[resolve]]
+field = "supplier"
+name = "openssl*"
+use = "last"
+reason = "The SBOM of the vendor comes last"
+
+[[resolve]]
+field = "comment"
+use = "first"
+reason = "Only a note of the tool"
+```
+
+| Key | Meaning |
+| --- | --- |
+| `field` | The field, with the name that the report uses. `*` stands for every field. Required. |
+| `use` | `first` for the value of the earlier input on the command line, or `last` for the later one. Required. |
+| `reason` | Why this input decides. Required. |
+| `name` | The name and the version of the component, such as `openssl 3.0.11`. A `*` at the end stands for any rest. The name in either input fits. Without `name`, the entry is for every component. |
+
+The first entry that fits decides. The report lists each disagreement with both values, also when the policy decides it, so a value that is not in the output is still in the report.
+
+The output has a new document and one new `software_Sbom` with the root elements of all inputs. bomsmith is their creator, and an element keeps the creator and the time of its first input. `--name` sets the name of the new document, and `--namespace` sets the start of its identifiers. Without them, the name is the names of the inputs, and the identifiers come from those of the input documents. `leftOut` in the report names what the new document does not keep, such as the comment of an input document, or a profile that another input does not conform to.
+
+The inputs become SPDX 3 before the merge. A warning names the kinds of SPDX 2.3 values that SPDX 3 does not have. When you convert a merge of CycloneDX SBOMs back to CycloneDX, two services or vulnerabilities can have the same `bom-ref`, and `validate cdx` reports it.
+
+When one IRI names different elements in two inputs, `merge` exits with 2. Change the namespace of one of the inputs.
+
 ## Write the results as SARIF
 
 `--sarif FILE` of `validate`, `check`, and `drift` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.
@@ -231,7 +278,7 @@ An unknown key or a wrong value is an error, so a typing mistake does not allow 
 | Code | Meaning |
 | --- | --- |
 | 0 | The command succeeded. `restore` exits with 0 also when `givesInputBack` is `false`. |
-| 1 | `validate`, `check`, or `drift` found a violation, `--verify` found a difference, or tag-value cannot hold the document of `--tv`. |
+| 1 | `validate`, `check`, or `drift` found a violation, `--verify` found a difference, or tag-value cannot hold the document of `--tv`, or `merge` found a disagreement that the policy does not decide. |
 | 2 | The arguments are wrong, or a file cannot be read or written, or the input is over a [limit](conversion-rules.md#13-input-limits). |
 | 3 | `--fail-on-loss` is given and `summary.total` of the loss list is not 0. |
 

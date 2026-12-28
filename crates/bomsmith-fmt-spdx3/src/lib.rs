@@ -320,6 +320,11 @@ impl Model {
         })
     }
 
+    /// Whether SPDX 3 allows only one value of the property.
+    pub fn has_one_value(&self, property: &str) -> bool {
+        !self.lists.0.contains(property)
+    }
+
     pub fn write(&self, graph: &Graph) -> Json {
         write(&self.context, &self.lists, graph)
     }

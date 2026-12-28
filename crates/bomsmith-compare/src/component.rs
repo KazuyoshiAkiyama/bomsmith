@@ -165,6 +165,14 @@ fn class_of<T: Copy>(properties: &Properties, classes: &[(Iri, T)]) -> Option<T>
 }
 
 impl Sbom {
+    pub(crate) fn component_nodes(graph: &Graph) -> impl Iterator<Item = &Term> {
+        let classes = CLASSES.map(|(name, _)| (iri(name), ()));
+        let nodes = graph.nodes.iter();
+        nodes
+            .filter(move |(_, properties)| class_of(properties, &classes).is_some())
+            .map(|(node, _)| node)
+    }
+
     pub fn new(graph: &Graph, classes: &HashSet<Iri>) -> Sbom {
         let component_classes = CLASSES.map(|(name, kind)| (iri(name), (name, kind)));
         let document_classes = DOCUMENTS.map(|name| (iri(name), ()));
@@ -273,7 +281,6 @@ const NO_ASSERTIONS: [&str; 4] = [
     "IndividualElement/NoAssertionElement",
 ];
 
-/// `None` when the relationship says nothing.
 fn other_end(graph: &Graph, end: &Term) -> Option<End> {
     let Some(properties) = graph.nodes.get(end) else {
         let name = short(&key(end));

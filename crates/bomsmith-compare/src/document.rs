@@ -1,0 +1,282 @@
+use std::collections::{BTreeSet, HashSet};
+
+use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, key, rdf_type, xsd};
+use bomsmith_model::vocabulary::{iri, short};
+
+const BOMSMITH: &str = "bomsmith";
+
+pub fn objects<'g>(properties: &'g Properties, property: &str) -> impl Iterator<Item = &'g Term> {
+    let objects = properties.get(&iri(property));
+    objects.into_iter().flat_map(Objects::iter)
+}
+
+pub fn types(properties: &Properties) -> impl Iterator<Item = &Term> {
+    let types = properties.get(RDF_TYPE);
+    types.into_iter().flat_map(Objects::iter)
+}
+
+pub fn is_a(properties: &Properties, class: &str) -> bool {
+    types(properties).any(|of| *of == Term::Iri(iri(class)))
+}
+
+pub fn literal(text: &str, datatype: &str) -> Term {
+    Term::Literal {
+        text: text.into(),
+        datatype: xsd(datatype),
+    }
+}
+
+/// An input without its document and its root SBOM, whose properties go to the new ones.
+pub struct Rest {
+    pub graph: Graph,
+    pub of_document: Vec<(Iri, Term)>,
+    pub of_sbom: Vec<(Iri, Term)>,
+    /// Properties of the document that the one new document cannot keep.
+    pub left_out: BTreeSet<String>,
+    pub names: Vec<String>,
+    pub profiles: BTreeSet<Term>,
+}
+
+pub fn document_ids(graph: &Graph) -> impl Iterator<Item = String> {
+    let nodes = graph.nodes.iter();
+    let documents = nodes.filter(|(_, properties)| is_a(properties, "SpdxDocument"));
+    documents.map(|(node, _)| key(node).into_owned())
+}
+
+/// The document, the SBOM, and the creator that bomsmith adds to an SBOM that it makes from others.
+pub struct NewDocument {
+    pub document: Term,
+    pub sbom: Term,
+    agent: Term,
+    tool: Term,
+}
+
+impl NewDocument {
+    pub fn new(namespace: &str) -> NewDocument {
+        let node = |name: &str| Term::Iri(format!("{namespace}SPDXRef-{name}").into());
+        NewDocument {
+            document: node("DOCUMENT"),
+            sbom: node("Sbom"),
+            agent: node("Actor-SoftwareAgent-bomsmith"),
+            tool: node("Actor-Tool-bomsmith"),
+        }
+    }
+
+    /// Takes the document and its one root SBOM out of the graph, because the output has its own.
+    pub fn take_out(&self, prefix: &str, graph: &Graph) -> Rest {
+        let is_document = |(_, properties): &(&Term, &Properties)| is_a(properties, "SpdxDocument");
+        let documents: Vec<&Term> = graph
+            .nodes
+            .iter()
+            .filter(is_document)
+            .map(|n| n.0)
+            .collect();
+        let mut sboms = Vec::new();
+        for document in &documents {
+            let roots: Vec<&Term> = objects(&graph.nodes[*document], "rootElement").collect();
+            if let [root] = roots[..]
+                && let Some((root, properties)) = graph.nodes.get_key_value(root)
+                && is_a(properties, "software_Sbom")
+            {
+                sboms.push(root);
+            }
+        }
+        if documents.is_empty() {
+            let is_sbom =
+                |(_, properties): &(&Term, &Properties)| is_a(properties, "software_Sbom");
+            sboms.extend(graph.nodes.iter().filter(is_sbom).map(|n| n.0));
+        }
+        let new = |term: &Term| match term {
+            Term::Blank(label) => Term::Blank(format!("{prefix}{label}").into()),
+            term if documents.contains(&term) => self.document.clone(),
+            term if sboms.contains(&term) => self.sbom.clone(),
+            term => term.clone(),
+        };
+        let mut rest = Rest {
+            graph: graph.map_terms(new),
+            of_document: Vec::new(),
+            of_sbom: Vec::new(),
+            left_out: BTreeSet::new(),
+            names: Vec::new(),
+            profiles: BTreeSet::new(),
+        };
+        let kept_of_both = [
+            "import",
+            "namespaceMap",
+            "externalIdentifier",
+            "externalRef",
+            "extension",
+            "dataLicense",
+        ];
+        for (node, is_document) in [(&self.document, true), (&self.sbom, false)] {
+            let Some(properties) = rest.graph.nodes.remove(node) else {
+                continue;
+            };
+            for (property, objects) in &properties {
+                let short = short(property);
+                let is_root = short == "rootElement";
+                let to = match &*short {
+                    "type" | "element" => continue,
+                    "creationInfo" => {
+                        let mut info = objects.iter().filter_map(|info| rest.graph.nodes.get(info));
+                        if info.any(|info| info.get(&iri("comment")).is_some()) {
+                            rest.left_out.insert(short);
+                        }
+                        continue;
+                    }
+                    "name" if is_document => {
+                        let names = objects.iter().map(|name| key(name).into_owned());
+                        rest.names.extend(names);
+                        continue;
+                    }
+                    "profileConformance" if is_document => {
+                        rest.profiles.extend(objects.iter().cloned());
+                        continue;
+                    }
+                    "software_sbomType" | "rootElement" => &mut rest.of_sbom,
+                    property if kept_of_both.contains(&property) => &mut rest.of_document,
+                    _ => {
+                        rest.left_out.insert(short);
+                        continue;
+                    }
+                };
+                for object in objects.in_insertion_order() {
+                    if !(is_root && *object == self.sbom) {
+                        to.push((property.clone(), object.clone()));
+                    }
+                }
+            }
+        }
+        // https://spdx.github.io/spdx-spec/v3.0.1/model/Core/Classes/ElementCollection/
+        let core = Term::Iri(iri("ProfileIdentifierType/core"));
+        rest.profiles.insert(core);
+        rest
+    }
+
+    /// An element of one input that another input has is not external any more.
+    fn remove_known_imports(&self, out: &mut Graph) {
+        let property = iri("import");
+        let imports: Vec<Term> = out
+            .nodes
+            .get(&self.document)
+            .into_iter()
+            .flat_map(|document| objects(document, "import"))
+            .cloned()
+            .collect();
+        let is_known = |import: &Term| {
+            let id = out.nodes.get(import)?;
+            let id = Term::Iri(key(objects(id, "externalSpdxId").next()?).as_ref().into());
+            out.nodes.contains_key(&id).then_some(())
+        };
+        let (known, external): (Vec<Term>, Vec<Term>) = imports
+            .into_iter()
+            .partition(|import| is_known(import).is_some());
+        if known.is_empty() {
+            return;
+        }
+        if let Some(document) = out.nodes.get_mut(&self.document) {
+            document.remove(&property);
+        }
+        known
+            .iter()
+            .for_each(|import| drop(out.nodes.remove(import)));
+        for import in external {
+            out.insert(&self.document, &property, import);
+        }
+    }
+
+    /// Writes the document, the SBOM, and who created them into `out`, which has everything else.
+    pub fn write(&self, name: &str, time: &str, out: &mut Graph) {
+        let info = Term::Blank("creationinfo".into());
+        let (agent, tool) = (self.agent.clone(), self.tool.clone());
+        let class = |name: &str| Term::Iri(iri(name));
+        let string = |text: &str| literal(text, "string");
+        let mut add = |node: &Term, property: &str, value: Term| {
+            out.insert(node, &iri(property), value);
+        };
+        add(&info, "created", literal(time, "dateTimeStamp"));
+        add(&info, "createdBy", agent.clone());
+        add(&info, "createdUsing", tool.clone());
+        add(&info, "specVersion", string("3.0.1"));
+        if !name.is_empty() {
+            add(&self.document, "name", string(name));
+        }
+        add(&self.document, "rootElement", self.sbom.clone());
+        // An input that bomsmith made with this namespace already has them.
+        let creators = [(&agent, "SoftwareAgent"), (&tool, "Tool")];
+        let creators = creators
+            .into_iter()
+            .filter(|(node, _)| !out.nodes.contains_key(*node));
+        let creators: Vec<(&Term, &str)> = creators.collect();
+        for (node, _) in &creators {
+            out.insert(node, &iri("name"), string(BOMSMITH));
+        }
+        let types = [
+            (&info, "CreationInfo"),
+            (&self.document, "SpdxDocument"),
+            (&self.sbom, "software_Sbom"),
+        ];
+        for (node, name) in types.into_iter().chain(creators) {
+            out.insert(node, &rdf_type(), class(name));
+            if *node != info {
+                out.insert(node, &iri("creationInfo"), info.clone());
+            }
+        }
+        let is_element = |(node, properties): &(&Term, &Properties)| {
+            let is_named = matches!(node, Term::Iri(_)) && **node != self.document;
+            is_named && properties.get(&iri("creationInfo")).is_some()
+        };
+        let elements = out.nodes.iter().filter(is_element);
+        let elements: Vec<Term> = elements.map(|(node, _)| node.clone()).collect();
+        for element in elements {
+            out.insert(&self.document, &iri("element"), element);
+        }
+        self.remove_known_imports(out);
+        let nodes = &out.nodes;
+        out.subjects_in_insertion_order
+            .retain(|node| nodes.contains_key(node));
+    }
+}
+
+/// Nodes without an identifier say nothing when no element uses them.
+pub fn remove_unused_nodes(graph: &mut Graph) {
+    let is_named = |node: &&Term| matches!(node, Term::Iri(_));
+    let mut open: Vec<&Term> = graph.nodes.keys().filter(is_named).collect();
+    let mut used: HashSet<Term> = HashSet::new();
+    while let Some(node) = open.pop() {
+        let Some(properties) = graph.nodes.get(node) else {
+            continue;
+        };
+        for object in properties.iter().flat_map(|(_, objects)| objects.iter()) {
+            if matches!(object, Term::Blank(_)) && used.insert(object.clone()) {
+                open.push(object);
+            }
+        }
+    }
+    let is_used = |node: &Term| !matches!(node, Term::Blank(_)) || used.contains(node);
+    graph.nodes.retain(|node, _| is_used(node));
+    graph.subjects_in_insertion_order.retain(is_used);
+}
+
+/// Removes the values of a property that `is_kept` refuses.
+pub fn retain_objects(
+    graph: &mut Graph,
+    node: &Term,
+    property: &str,
+    is_kept: impl Fn(&Term) -> bool,
+) {
+    let property = iri(property);
+    let Some(properties) = graph.nodes.get_mut(node) else {
+        return;
+    };
+    let Some(objects) = properties.remove(&property) else {
+        return;
+    };
+    for object in objects
+        .in_insertion_order()
+        .into_iter()
+        .filter(|object| is_kept(object))
+    {
+        graph.insert(node, &property, object.clone());
+    }
+}

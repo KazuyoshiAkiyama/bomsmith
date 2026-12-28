@@ -1487,3 +1487,27 @@ A hash that several files share pairs only files that nothing else tells apart, 
 `update = "patch"` compares numbers and does not follow the version rules of each package system, which differ. A version that starts with an epoch, such as `1:2.3`, does not fit.
 
 An entry judges both sides of a change, so `pkg:deb/debian/*` does not allow that a Debian package becomes an npm package. `SOURCE_DATE_EPOCH` decides the day of the expiry. A build that sets it to the time of an old commit does not see that an entry expired later.
+
+## B72. What `merge` does when two inputs disagree
+
+Two SBOMs of one component often differ in a field that SPDX 3 allows only once. In the SBOMs that syft and Trivy write for one Debian image, 58 components are the same, and they disagree 134 times, on the Package URL, the source information, and the license.
+
+- **Fail, list every disagreement, and let a TOML policy decide by the order of the inputs (adopted).** Nobody loses a value without seeing it, and the report keeps the value that is not in the output. The first run on SBOMs of two tools usually fails.
+- Take the value of the first input and report the rest. It always gives an output, but a build that nobody reads can publish the wrong supplier or license.
+- Keep two components when a value differs. No value is lost, but the output has the component twice, which is what the merge should prevent.
+- Do nothing. Users merge with other tools, which do not read all three formats.
+
+`merge` pairs components with fewer rules than `diff`. It leaves out the rules that find another version, and a hash also needs the same name, because two files with one content are two files. Section 9 of `spec.md` wants the identity key for this.
+
+The new document has one `software_Sbom` in place of those of the inputs, as decided for the conversion on 2026-11-02. It conforms only to the profiles that every input conforms to, because `profileConformance` speaks for every element of the document. An input without the property conforms to `core` ([ElementCollection, 3.0.1](https://spdx.github.io/spdx-spec/v3.0.1/model/Core/Classes/ElementCollection/)).
+
+An adversarial review on 2026-12-29 changed these points:
+
+- A Package URL without a version pairs only two components of one version. Two components with one SHA-1 value stay apart, also with one name, because SHA-1 has known collisions.
+- A package and an AI package or a dataset pair, and the more exact class stays. Two of the exact classes do not pair.
+- A statement, which is an `Annotation` or a VEX relationship, keeps its author. Two authors who say the same make two statements.
+- The relationship of a losing license goes away with the annotations on it, and `leftOut` names them.
+- One IRI for two different elements without a name, such as two vulnerabilities, is an error. Two licenses are one when they say the same, because Yocto writes many copies of one license under different IRIs.
+- Different values that bomsmith keeps from CycloneDX, such as `scope`, are a disagreement with the name `cyclonedx.scope`.
+
+One limit stays. The JSON that bomsmith keeps of a CycloneDX service or vulnerability has the `bom-ref` of its input, so a merge that goes back to CycloneDX can write one `bom-ref` twice. The merged SPDX 3 SBOM is right, and a fix has to rewrite the references inside that JSON.

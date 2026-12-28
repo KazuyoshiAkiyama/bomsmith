@@ -56,7 +56,7 @@ pub struct Policy {
     allow: Vec<Allow>,
 }
 
-fn one_of<T: Copy>(table: &[(&str, T)], key: &str, value: &str) -> Result<T, String> {
+pub(crate) fn one_of<T: Copy>(table: &[(&str, T)], key: &str, value: &str) -> Result<T, String> {
     let found = table.iter().find(|(name, _)| *name == value);
     found.map(|(_, value)| *value).ok_or_else(|| {
         let names: Vec<&str> = table.iter().map(|(name, _)| *name).collect();
@@ -64,7 +64,7 @@ fn one_of<T: Copy>(table: &[(&str, T)], key: &str, value: &str) -> Result<T, Str
     })
 }
 
-fn text(entry: &mut Table, key: &str) -> Result<Option<String>, String> {
+pub(crate) fn text(entry: &mut Table, key: &str) -> Result<Option<String>, String> {
     match entry.remove(key) {
         None => Ok(None),
         Some(Value::String(text)) if !text.trim().is_empty() => Ok(Some(text)),
@@ -177,7 +177,7 @@ fn sources(component: &Component) -> BTreeSet<&str> {
 }
 
 /// A `*` at the end stands for any rest.
-fn fits(pattern: &str, value: Option<&str>) -> bool {
+pub(crate) fn fits(pattern: &str, value: Option<&str>) -> bool {
     match (pattern.strip_suffix('*'), value) {
         (Some(""), _) => true,
         (Some(start), Some(value)) => value.starts_with(start),
@@ -186,7 +186,6 @@ fn fits(pattern: &str, value: Option<&str>) -> bool {
     }
 }
 
-/// Two versions have an order only when nothing but their numbers differs.
 fn is_update(old: &str, new: &str, kept: usize) -> bool {
     let parts = |version: &str| -> (Vec<String>, Option<Vec<u64>>) {
         let is_text = |c: char| !c.is_ascii_digit();

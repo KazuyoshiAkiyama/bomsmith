@@ -1,0 +1,1273 @@
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+
+use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, key};
+use bomsmith_model::json::{Json, Number};
+use bomsmith_model::vocabulary::{iri, member, short};
+use toml::{Table, Value as Toml};
+
+use crate::component::{Component, Field, Sbom};
+use crate::diff::label;
+use crate::document::{
+    NewDocument, Rest, document_ids, is_a, objects, remove_unused_nodes, retain_objects, types,
+};
+use crate::drift::{fits, one_of, text};
+use crate::identity::same;
+use crate::text::{canonical_purl, digest};
+
+const AGENTS: [&str; 5] = ["Person", "Organization", "SoftwareAgent", "Agent", "Tool"];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Use {
+    First,
+    Last,
+}
+
+#[derive(Debug)]
+struct Resolve {
+    field: String,
+    name: Option<String>,
+    decides: Use,
+}
+
+#[derive(Debug, Default)]
+pub struct Resolutions {
+    resolve: Vec<Resolve>,
+}
+
+impl Resolutions {
+    pub fn parse(text: &str) -> Result<Resolutions, String> {
+        let mut file: Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
+        let entries = match file.remove("resolve") {
+            None => Vec::new(),
+            Some(Toml::Array(entries)) => entries,
+            Some(_) => return Err("resolve needs the form [[resolve]]".to_owned()),
+        };
+        if let Some(key) = file.keys().next() {
+            return Err(format!("unknown key {key}"));
+        }
+        let entries = entries.into_iter().enumerate().map(|(place, entry)| {
+            let Toml::Table(entry) = entry else {
+                return Err("resolve needs the form [[resolve]]".to_owned());
+            };
+            Resolve::parse(entry).map_err(|e| format!("resolve entry {}: {e}", place + 1))
+        });
+        Ok(Resolutions {
+            resolve: entries.collect::<Result<_, _>>()?,
+        })
+    }
+}
+
+impl Resolve {
+    fn parse(mut entry: Table) -> Result<Resolve, String> {
+        let field = text(&mut entry, "field")?.ok_or("field is absent")?;
+        let decides = text(&mut entry, "use")?.ok_or("use is absent")?;
+        let decides = one_of(
+            &[("first", Use::First), ("last", Use::Last)],
+            "use",
+            &decides,
+        )?;
+        text(&mut entry, "reason")?.ok_or("reason is absent")?;
+        let name = text(&mut entry, "name")?;
+        if let Some(key) = entry.keys().next() {
+            return Err(format!("unknown key {key}"));
+        }
+        Ok(Resolve {
+            field,
+            name,
+            decides,
+        })
+    }
+}
+
+pub struct Part {
+    pub name: String,
+    pub graph: Graph,
+}
+
+pub struct Settings<'s> {
+    pub name: Option<&'s str>,
+    pub namespace: Option<&'s str>,
+    pub time: &'s str,
+    pub classes: &'s HashSet<Iri>,
+    /// Whether SPDX 3 allows only one value of a property.
+    pub has_one_value: &'s dyn Fn(&str) -> bool,
+}
+
+struct Conflict {
+    label: String,
+    field: String,
+    first: String,
+    last: String,
+    input: String,
+    is_resolved: bool,
+}
+
+struct Input {
+    name: String,
+    components: usize,
+    merged: usize,
+    /// Properties of the document that the one new document cannot keep.
+    left_out: BTreeSet<String>,
+}
+
+pub struct Merged {
+    /// `None` when a conflict has no resolution.
+    pub graph: Option<Graph>,
+    conflicts: Vec<Conflict>,
+    inputs: Vec<Input>,
+    components: usize,
+    unused: Vec<usize>,
+}
+
+fn says_nothing(term: &Term) -> bool {
+    match term {
+        Term::Literal { text, .. } => matches!(text.trim(), "" | "NOASSERTION"),
+        _ => false,
+    }
+}
+
+fn field_name(property: &str) -> String {
+    let short = short(property);
+    let name = short.rsplit('_').next().unwrap_or(&short);
+    match name {
+        "type" => "class",
+        "packageVersion" => "version",
+        "packageUrl" => "purl",
+        "suppliedBy" => "supplier",
+        name => name,
+    }
+    .to_owned()
+}
+
+/// SPDX 3 writes the IRI of an element as a text in these properties.
+fn has_iri_as_text(property: &str) -> bool {
+    matches!(&*short(property), "value" | "externalSpdxId")
+}
+
+fn renamed(new_name: &HashMap<Term, Term>, property: &str, term: &Term) -> Term {
+    if let Term::Literal { text, datatype } = term {
+        let is_iri = has_iri_as_text(property);
+        let new = is_iri.then(|| new_name.get(&Term::Iri(text.as_ref().into())));
+        if let Some(Some(new)) = new {
+            return Term::Literal {
+                text: key(new).as_ref().into(),
+                datatype: datatype.clone(),
+            };
+        }
+    }
+    new_name.get(term).unwrap_or(term).clone()
+}
+
+/// Two people can say the same about one element, and both statements count.
+fn is_statement(properties: &Properties) -> bool {
+    let is_assessment = |class: &Term| key(class).ends_with("VulnAssessmentRelationship");
+    is_a(properties, "Annotation") || types(properties).any(is_assessment)
+}
+
+fn is_license(properties: &Properties) -> bool {
+    let is_of_profile = |class: &Term| {
+        let class = short(&key(class));
+        class.starts_with("simplelicensing_") || class.starts_with("expandedlicensing_")
+    };
+    types(properties).any(is_of_profile)
+}
+
+/// A digest of what an element says, without its identifier. Only a statement has its creation information in it.
+struct Contents<'g> {
+    graph: &'g Graph,
+    new_name: &'g HashMap<Term, Term>,
+    /// Compares a license by what it says and not by its identifier. One SBOM can have many copies of one license.
+    reads_licenses: bool,
+}
+
+impl Contents<'_> {
+    fn of(&self, properties: &Properties) -> String {
+        let mut text = String::new();
+        self.write(properties, &mut Vec::new(), &mut text);
+        digest(&text)
+    }
+
+    fn write(&self, properties: &Properties, path: &mut Vec<Term>, out: &mut String) {
+        let creation = iri("creationInfo");
+        let mut lines: Vec<String> = Vec::new();
+        for (property, objects) in properties {
+            if *property == creation && !is_statement(properties) {
+                continue;
+            }
+            for object in objects.iter() {
+                lines.push(format!(
+                    "{property} {}",
+                    self.object(property, object, path)
+                ));
+            }
+        }
+        lines.sort_unstable();
+        out.push_str(&lines.join("\n"));
+    }
+
+    fn object(&self, property: &str, object: &Term, path: &mut Vec<Term>) -> String {
+        let license = self
+            .reads_licenses
+            .then(|| Term::Iri(key(object).as_ref().into()));
+        let license = license.filter(|node| self.graph.nodes.get(node).is_some_and(is_license));
+        let is_read = license.is_some() || matches!(object, Term::Blank(_));
+        let object = license.as_ref().unwrap_or(object);
+        match self.graph.nodes.get(object) {
+            Some(properties) if is_read && !path.contains(object) => {
+                path.push(object.clone());
+                let mut text = String::new();
+                self.write(properties, path, &mut text);
+                path.pop();
+                format!("[{}]", digest(&text))
+            }
+            _ => format!("{:?}", renamed(self.new_name, property, object)),
+        }
+    }
+}
+
+struct Merger<'s> {
+    settings: &'s Settings<'s>,
+    resolutions: &'s Resolutions,
+    used: HashSet<usize>,
+    new: NewDocument,
+    out: Graph,
+    names: Vec<String>,
+    profiles: Vec<BTreeSet<Term>>,
+    replaced_by: HashMap<Term, Term>,
+    conflicts: Vec<Conflict>,
+}
+
+type LicenseOf = (Term, Field);
+
+fn license_of(properties: &Properties) -> Option<LicenseOf> {
+    let kind = objects(properties, "relationshipType").next()?;
+    let Term::Iri(kind) = kind else { return None };
+    let field = match member("RelationshipType", kind)? {
+        "hasDeclaredLicense" => Field::DeclaredLicense,
+        "hasConcludedLicense" => Field::ConcludedLicense,
+        _ => return None,
+    };
+    Some((objects(properties, "from").next()?.clone(), field))
+}
+
+fn licensed(graph: &Graph) -> HashMap<LicenseOf, Vec<Term>> {
+    let mut found: HashMap<LicenseOf, Vec<Term>> = HashMap::new();
+    for (node, properties) in &graph.nodes {
+        if let Some(license) = license_of(properties) {
+            found.entry(license).or_default().push(node.clone());
+        }
+    }
+    found
+}
+
+/// The relationships in `dropped`, and the annotations on them.
+fn with_annotations(graph: &Graph, dropped: Vec<Term>) -> HashSet<Term> {
+    let mut dropped: HashSet<Term> = dropped.into_iter().collect();
+    loop {
+        let is_on_dropped = |properties: &Properties| {
+            objects(properties, "subject").any(|subject| dropped.contains(subject))
+        };
+        let more = graph
+            .nodes
+            .iter()
+            .filter(|(node, properties)| !dropped.contains(*node) && is_on_dropped(properties));
+        let more: Vec<Term> = more.map(|(node, _)| node.clone()).collect();
+        if more.is_empty() {
+            return dropped;
+        }
+        dropped.extend(more);
+    }
+}
+
+/// A pair of components to make one, with the values that `diff` compares.
+struct Pair<'c> {
+    first: &'c Component,
+    last: &'c Component,
+}
+
+pub fn merge(
+    parts: Vec<Part>,
+    resolutions: &Resolutions,
+    settings: &Settings,
+) -> Result<Merged, String> {
+    let ids = parts.iter().flat_map(|part| document_ids(&part.graph));
+    let ids: Vec<String> = ids.collect();
+    let namespace = match settings.namespace {
+        Some(namespace) => namespace.to_owned(),
+        None => format!("urn:bomsmith:merge:{}#", &digest(&ids.join("\n"))[..32]),
+    };
+    let mut merger = Merger {
+        settings,
+        resolutions,
+        used: HashSet::new(),
+        new: NewDocument::new(&namespace),
+        out: Graph::default(),
+        names: Vec::new(),
+        profiles: Vec::new(),
+        replaced_by: HashMap::new(),
+        conflicts: Vec::new(),
+    };
+    let mut inputs = Vec::new();
+    for (place, part) in parts.into_iter().enumerate() {
+        inputs.push(merger.add(place, part)?);
+    }
+    let components = Sbom::new(&merger.out, settings.classes).components.len();
+    let unused = (0..resolutions.resolve.len()).filter(|place| !merger.used.contains(place));
+    let unused = unused.map(|place| place + 1).collect();
+    let of_all = merger.profiles.iter().skip(1);
+    let profiles = of_all.fold(merger.profiles[0].clone(), |a, b| &a & b);
+    for (input, of_input) in inputs.iter_mut().zip(&merger.profiles) {
+        if *of_input != profiles {
+            input.left_out.insert("profileConformance".to_owned());
+        }
+    }
+    for profile in profiles {
+        let property = iri("profileConformance");
+        merger.out.insert(&merger.new.document, &property, profile);
+    }
+    let is_complete = merger.conflicts.iter().all(|conflict| conflict.is_resolved);
+    let names = || merger.names.join(", ");
+    let name = settings.name.map_or_else(names, str::to_owned);
+    if is_complete {
+        remove_unused_nodes(&mut merger.out);
+        merger.new.write(&name, settings.time, &mut merger.out);
+    }
+    Ok(Merged {
+        graph: is_complete.then_some(merger.out),
+        conflicts: merger.conflicts,
+        inputs,
+        components,
+        unused,
+    })
+}
+
+impl Merger<'_> {
+    fn add(&mut self, place: usize, part: Part) -> Result<Input, String> {
+        let Rest {
+            graph,
+            of_document,
+            of_sbom,
+            mut left_out,
+            names,
+            profiles,
+        } = self.new.take_out(&format!("m{place}-"), &part.graph);
+        self.names.extend(names);
+        self.profiles.push(profiles);
+        drop(part.graph);
+        let classes = self.settings.classes;
+        let of_first = Sbom::new(&self.out, classes).components;
+        let of_last = Sbom::new(&graph, classes).components;
+        let pairs: Vec<Pair> = same(&of_first, &of_last)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(a, b)| {
+                let (first, last) = (&of_first[a], &of_last[b?]);
+                Some(Pair { first, last })
+            })
+            .collect();
+        let is_external = |(node, _): &(&Term, &Term)| !graph.nodes.contains_key(node);
+        let replaced = self.replaced_by.iter().filter(is_external);
+        let mut new_name: HashMap<Term, Term> = replaced
+            .map(|(node, new)| (node.clone(), new.clone()))
+            .collect();
+        let of_pairs = pairs.iter();
+        new_name.extend(of_pairs.map(|pair| (pair.last.node.clone(), pair.first.node.clone())));
+        let mut licenses = Licenses::default();
+        self.decide_licenses(&graph, &pairs, &part.name, &mut new_name, &mut licenses);
+        self.find_equal_elements(&graph, &of_last, &mut new_name);
+        let dropped_of_first = with_annotations(&self.out, licenses.dropped_of_first);
+        let dropped_of_last = with_annotations(&graph, licenses.dropped_of_last);
+        for (of, dropped) in [(&self.out, &dropped_of_first), (&graph, &dropped_of_last)] {
+            let mut dropped = dropped.iter().filter_map(|node| of.nodes.get(node));
+            if dropped.any(|properties| is_a(properties, "Annotation")) {
+                left_out.insert("annotation of a license".to_owned());
+            }
+        }
+        if !dropped_of_first.is_empty() {
+            self.out
+                .nodes
+                .retain(|node, _| !dropped_of_first.contains(node));
+        }
+        self.check_identifiers(
+            &graph,
+            &of_last,
+            &pairs,
+            &new_name,
+            &dropped_of_last,
+            &part.name,
+        )?;
+        self.rename_external(&new_name);
+        self.replaced_by.extend(new_name.clone());
+
+        let of_pair: HashMap<&Term, &Pair> =
+            pairs.iter().map(|pair| (&pair.last.node, pair)).collect();
+        for (node, properties) in &graph.nodes {
+            if matches!(node, Term::Blank(_)) {
+                continue;
+            }
+            if dropped_of_last.contains(node) {
+                continue;
+            }
+            let target = new_name.get(node).unwrap_or(node).clone();
+            let copy = Copy {
+                graph: &graph,
+                new_name: &new_name,
+                skipped: HashSet::new(),
+            };
+            match (self.out.nodes.contains_key(&target), of_pair.get(node)) {
+                (false, _) => copy.all(properties, &target, &mut self.out),
+                (true, Some(pair)) => {
+                    self.combine(copy, &target, properties, Some(pair), &part.name);
+                }
+                (true, None) => {
+                    let own;
+                    let properties = if licenses.kept_of_first.contains(node) {
+                        own = without(properties, "to");
+                        &own
+                    } else {
+                        properties
+                    };
+                    self.combine(copy, &target, properties, None, &part.name);
+                }
+            }
+        }
+        let copy = Copy {
+            graph: &graph,
+            new_name: &new_name,
+            skipped: HashSet::new(),
+        };
+        for (target, properties) in [
+            (self.new.document.clone(), of_document),
+            (self.new.sbom.clone(), of_sbom),
+        ] {
+            let mut values = Graph::default();
+            for (property, value) in properties {
+                values.insert(&target, &property, value);
+            }
+            for (property, values) in values.nodes.get(&target).into_iter().flatten() {
+                if *property == iri("extension") {
+                    left_out.insert("extension".to_owned());
+                    continue;
+                }
+                self.add_to_document(&copy, &target, property, values, &part.name);
+            }
+        }
+        Ok(Input {
+            name: part.name,
+            components: of_last.len(),
+            merged: pairs.len(),
+            left_out,
+        })
+    }
+
+    /// An element that an input before imports can now have another IRI.
+    fn rename_external(&mut self, new_name: &HashMap<Term, Term>) {
+        let document = self.document_properties();
+        let external = objects(&document, "import")
+            .filter_map(|import| objects(self.out.nodes.get(import)?, "externalSpdxId").next())
+            .map(|id| Term::Iri(key(id).as_ref().into()))
+            .filter_map(|id| Some((id.clone(), new_name.get(&id)?.clone())));
+        let external: HashMap<Term, Term> = external.filter(|(id, new)| id != new).collect();
+        if external.is_empty() {
+            return;
+        }
+        let mut out = Graph::default();
+        for node in &self.out.subjects_in_insertion_order {
+            let Some(properties) = self.out.nodes.get(node) else {
+                continue;
+            };
+            for (property, objects) in properties {
+                for object in objects.in_insertion_order() {
+                    out.insert(node, property, renamed(&external, property, object));
+                }
+            }
+        }
+        self.out = out;
+    }
+
+    fn document_properties(&self) -> Properties {
+        let properties = self.out.nodes.get(&self.new.document);
+        properties.cloned().unwrap_or_default()
+    }
+
+    fn add_to_document(
+        &mut self,
+        copy: &Copy,
+        target: &Term,
+        property: &Iri,
+        value: &Objects,
+        input: &str,
+    ) {
+        let first = self.out.nodes.get(target).and_then(|of| of.get(property));
+        let Some(first) = first.cloned() else {
+            copy.objects(property, value, target, &mut self.out);
+            return;
+        };
+        if !(self.settings.has_one_value)(property) {
+            self.add_new(copy, property, value, target, &HashSet::new());
+            return;
+        }
+        // One data license can be a listed license in one input and an expression in another.
+        let (of_first, of_last) = (shown_in(&self.out, &first), shown_in(copy.graph, value));
+        if of_first == of_last {
+            return;
+        }
+        let field = field_name(property);
+        if self.decide(
+            &["the document".to_owned()],
+            &field,
+            of_first,
+            of_last,
+            input,
+        ) == Use::Last
+        {
+            if let Some(properties) = self.out.nodes.get_mut(target) {
+                properties.remove(property);
+            }
+            copy.objects(property, value, target, &mut self.out);
+        }
+    }
+
+    /// One IRI for two elements would make one element of them.
+    fn check_identifiers(
+        &self,
+        graph: &Graph,
+        components: &[Component],
+        pairs: &[Pair],
+        new_name: &HashMap<Term, Term>,
+        dropped: &HashSet<Term>,
+        input: &str,
+    ) -> Result<(), String> {
+        let paired: HashSet<&Term> = pairs.iter().map(|pair| &pair.last.node).collect();
+        let components: HashSet<&Term> = components.iter().map(|c| &c.node).collect();
+        let nothing = HashMap::new();
+        let of_first = Contents {
+            graph: &self.out,
+            new_name: &nothing,
+            reads_licenses: true,
+        };
+        let of_last = Contents {
+            graph,
+            new_name,
+            reads_licenses: true,
+        };
+        let is_one = |first: &Properties, last: &Properties| {
+            let name = iri("name");
+            let is_named = first.get(&name).is_some() || last.get(&name).is_some();
+            let is_class = |of: &Properties| types(of).cloned().collect::<Vec<_>>();
+            if is_class(first) != is_class(last) || first.get(&name) != last.get(&name) {
+                return false;
+            }
+            let mut of_both = last.iter().filter_map(|(property, last)| {
+                (!CAN_DIFFER.contains(&&*short(property))).then_some((
+                    property,
+                    first.get(property)?,
+                    last,
+                ))
+            });
+            is_named
+                || of_both.all(|(property, first, last)| {
+                    let first = sorted_contents(&of_first, first);
+                    let last = sorted_contents(&of_last, last);
+                    first == last
+                        || (*property != iri("to")
+                            && last.iter().any(|value| first.contains(value)))
+                })
+        };
+        for (node, properties) in &graph.nodes {
+            let is_checked = !matches!(node, Term::Blank(_))
+                && !paired.contains(node)
+                && !dropped.contains(node)
+                && new_name.get(node).is_none_or(|new| new == node);
+            let Some(first) = self.out.nodes.get(node).filter(|_| is_checked) else {
+                continue;
+            };
+            if components.contains(node) || !is_one(first, properties) {
+                return Err(format!(
+                    "{input}: {} is another element in an input before it",
+                    key(node)
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// One component has one declared and one concluded license, in the relationship of its first input.
+    fn decide_licenses(
+        &mut self,
+        graph: &Graph,
+        pairs: &[Pair],
+        input: &str,
+        new_name: &mut HashMap<Term, Term>,
+        licenses: &mut Licenses,
+    ) {
+        let (of_first, of_last) = (licensed(&self.out), licensed(graph));
+        for pair in pairs {
+            for field in [Field::DeclaredLicense, Field::ConcludedLicense] {
+                let of = |of: &HashMap<LicenseOf, Vec<Term>>, component: &Component| {
+                    of.get(&(component.node.clone(), field)).cloned()
+                };
+                let (Some(first), Some(last)) =
+                    (of(&of_first, pair.first), of(&of_last, pair.last))
+                else {
+                    continue;
+                };
+                let values = |c: &Component| c.values.get(&field).cloned().unwrap_or_default();
+                let (value_of_first, value_of_last) = (values(pair.first), values(pair.last));
+                let is_equal = value_of_first == value_of_last || value_of_last.is_empty();
+                if !is_equal && !value_of_first.is_empty() {
+                    let shown = |c: &Component| shown(c, field);
+                    let (a, b) = (shown(pair.first), shown(pair.last));
+                    match self.decide(&labels(pair), field.name(), a, b, input) {
+                        Use::First => licenses.dropped_of_last.extend(last),
+                        Use::Last => licenses.dropped_of_first.extend(first),
+                    }
+                    continue;
+                }
+                for (place, last) in last.into_iter().enumerate() {
+                    let target = first.get(place).or(first.last());
+                    let Some(target) = target.cloned() else {
+                        continue;
+                    };
+                    if is_equal {
+                        licenses.kept_of_first.insert(last.clone());
+                    }
+                    new_name.insert(last, target);
+                }
+                if !is_equal {
+                    for node in &first {
+                        retain_objects(&mut self.out, node, "to", |_| false);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Adds the elements that say the same, such as one license or one relationship in both.
+    fn find_equal_elements(
+        &self,
+        graph: &Graph,
+        components: &[Component],
+        new_name: &mut HashMap<Term, Term>,
+    ) {
+        self.find_agents(graph, new_name);
+        let nothing = HashMap::new();
+        let of_first = Contents {
+            graph: &self.out,
+            new_name: &nothing,
+            reads_licenses: false,
+        };
+        let is_element = |(node, properties): &(&Term, &Properties)| {
+            matches!(node, Term::Iri(_)) && properties.get(&iri("creationInfo")).is_some()
+        };
+        let known: HashSet<&Term> = Sbom::component_nodes(&self.out).collect();
+        let first: HashMap<String, &Term> = (self.out.nodes.iter())
+            .filter(is_element)
+            .filter(|(node, _)| !known.contains(node))
+            .map(|(node, properties)| (of_first.of(properties), node))
+            .collect();
+        let components: HashSet<&Term> = components.iter().map(|c| &c.node).collect();
+        let mut open: Vec<(&Term, &Properties)> = graph
+            .nodes
+            .iter()
+            .filter(is_element)
+            .filter(|(node, _)| !components.contains(node) && !self.out.nodes.contains_key(node))
+            .collect();
+        loop {
+            let contents = Contents {
+                graph,
+                new_name: &*new_name,
+                reads_licenses: false,
+            };
+            let found: Vec<(Term, Term)> = open
+                .iter()
+                .filter(|(node, _)| !new_name.contains_key(node))
+                .filter_map(|(node, properties)| {
+                    let first = first.get(&contents.of(properties))?;
+                    Some(((*node).clone(), (*first).clone()))
+                })
+                .collect();
+            if found.is_empty() {
+                return;
+            }
+            new_name.extend(found);
+            open.retain(|(node, _)| !new_name.contains_key(node));
+        }
+    }
+
+    /// Two people can have one name, so two different identifiers keep them apart.
+    fn find_agents(&self, graph: &Graph, new_name: &mut HashMap<Term, Term>) {
+        let agents = |graph: &Graph| -> BTreeMap<(String, String), Vec<Term>> {
+            let mut agents: BTreeMap<_, Vec<Term>> = BTreeMap::new();
+            for (node, properties) in &graph.nodes {
+                let class = AGENTS.iter().find(|class| is_a(properties, class));
+                let name = objects(properties, "name").next();
+                if let (Some(class), Some(name), Term::Iri(_)) = (class, name, node) {
+                    let key = ((*class).to_owned(), key(name).into_owned());
+                    agents.entry(key).or_default().push(node.clone());
+                }
+            }
+            agents
+        };
+        let first = agents(&self.out);
+        let nothing = HashMap::new();
+        for (key, last) in agents(graph) {
+            let (Some([a]), [b]) = (first.get(&key).map(|nodes| &nodes[..]), &last[..]) else {
+                continue;
+            };
+            let (of_a, of_b) = (&self.out.nodes[a], &graph.nodes[b]);
+            let identifiers = |graph: &Graph, properties: &Properties| -> HashSet<String> {
+                let contents = Contents {
+                    graph,
+                    new_name: &nothing,
+                    reads_licenses: false,
+                };
+                let identifiers = objects(properties, "externalIdentifier");
+                identifiers
+                    .map(|identifier| contents.object("", identifier, &mut Vec::new()))
+                    .collect()
+            };
+            let (ids_of_a, ids_of_b) = (identifiers(&self.out, of_a), identifiers(graph, of_b));
+            let can_be_one =
+                ids_of_a.is_empty() || ids_of_b.is_empty() || !ids_of_a.is_disjoint(&ids_of_b);
+            let creation = iri("creationInfo");
+            let agrees = of_b.iter().all(|(property, objects)| {
+                *property == creation
+                    || !(self.settings.has_one_value)(property)
+                    || of_a.get(property).is_none_or(|first| first == objects)
+            });
+            if a != b && can_be_one && agrees && !self.out.nodes.contains_key(b) {
+                new_name.insert(b.clone(), a.clone());
+            }
+        }
+    }
+
+    fn decide(
+        &mut self,
+        labels: &[String],
+        field: &str,
+        first: String,
+        last: String,
+        input: &str,
+    ) -> Use {
+        let mut entries = self.resolutions.resolve.iter().enumerate();
+        let entry = entries.find(|(_, entry)| {
+            let is_field = entry.field == field || entry.field == "*";
+            let fits_label = |name: &String| labels.iter().any(|label| fits(name, Some(label)));
+            is_field && entry.name.as_ref().is_none_or(fits_label)
+        });
+        if let Some((place, _)) = entry {
+            self.used.insert(place);
+        }
+        self.conflicts.push(Conflict {
+            label: labels.first().cloned().unwrap_or_default(),
+            field: field.to_owned(),
+            first,
+            last,
+            input: input.to_owned(),
+            is_resolved: entry.is_some(),
+        });
+        entry.map_or(Use::First, |(_, entry)| entry.decides)
+    }
+
+    fn combine(
+        &mut self,
+        mut copy: Copy,
+        target: &Term,
+        properties: &Properties,
+        pair: Option<&Pair>,
+        input: &str,
+    ) {
+        let creation = iri("creationInfo");
+        let labels = match pair {
+            Some(pair) => labels(pair),
+            None => vec![key(target).into_owned()],
+        };
+        self.decide_kept_values(&mut copy, target, properties, &labels, input);
+        let hashes = pair.and_then(|pair| self.decide_hashes(pair, target, &labels, input));
+        for (property, last) in properties {
+            if *property == creation {
+                continue;
+            }
+            let Some(first) = self.out.nodes[target].get(property).cloned() else {
+                copy.objects(property, last, target, &mut self.out);
+                continue;
+            };
+            if **property == *RDF_TYPE {
+                // The other classes of a component are subclasses of a package.
+                if first.contains(&Term::Iri(iri("software_Package"))) && first != *last {
+                    if let Some(properties) = self.out.nodes.get_mut(target) {
+                        properties.remove(property);
+                    }
+                    copy.objects(property, last, target, &mut self.out);
+                }
+                continue;
+            }
+            if !(self.settings.has_one_value)(property) {
+                let of_contents = *property == iri("software_contentIdentifier");
+                let skipped = match &hashes {
+                    Some((Use::First, _)) if of_contents => continue,
+                    Some((Use::Last, _)) if of_contents => {
+                        retain_objects(&mut self.out, target, "software_contentIdentifier", |_| {
+                            false
+                        });
+                        HashSet::new()
+                    }
+                    Some((Use::First, other)) if *property == iri("verifiedUsing") => other.clone(),
+                    _ => HashSet::new(),
+                };
+                self.add_new(&copy, property, last, target, &skipped);
+                continue;
+            }
+            let is_equal = match &*field_name(property) {
+                "supplier" => self.is_one_agent(&first, &copy, last),
+                "purl" => {
+                    let purl =
+                        |objects: &Objects| objects.iter().map(|p| canonical_purl(&key(p))).next();
+                    purl(&first) == purl(last)
+                }
+                "name"
+                    if pair.is_some_and(|pair| {
+                        pair.first.compared(Field::Name) == pair.last.compared(Field::Name)
+                    }) =>
+                {
+                    true
+                }
+                _ => copy.contents(last) == contents_in(&self.out, &first),
+            };
+            if is_equal || last.iter().all(says_nothing) {
+                continue;
+            }
+            let decides = if first.iter().all(says_nothing) {
+                Use::Last
+            } else {
+                let (mut a, mut b) = (shown_in(&self.out, &first), shown_in(copy.graph, last));
+                if a == b {
+                    let in_full = |graph: &Graph, objects: &Objects| {
+                        let nodes = objects.iter().map(|node| shown_in_full(graph, node));
+                        Vec::from_iter(nodes).join(", ")
+                    };
+                    (a, b) = (in_full(&self.out, &first), in_full(copy.graph, last));
+                }
+                let (first, last) = (a, b);
+                self.decide(&labels, &field_name(property), first, last, input)
+            };
+            if decides == Use::Last {
+                if let Some(properties) = self.out.nodes.get_mut(target) {
+                    properties.remove(property);
+                }
+                copy.objects(property, last, target, &mut self.out);
+            }
+        }
+    }
+
+    /// SPDX 2 says whether a supplier is a person, and CycloneDX often does not.
+    fn is_one_agent(&self, first: &Objects, copy: &Copy, last: &Objects) -> bool {
+        let of = |graph: &Graph, objects: &Objects| {
+            let node = objects.iter().next()?;
+            let agent = graph.nodes.get(node)?;
+            let class = AGENTS.iter().find(|class| is_a(agent, class))?;
+            let contents = Contents {
+                graph,
+                new_name: copy.new_name,
+                reads_licenses: false,
+            };
+            let ids = self::objects(agent, "externalIdentifier");
+            let ids = ids.map(|id| contents.object("", id, &mut Vec::new()));
+            let name = self::objects(agent, "name")
+                .next()
+                .map(|name| key(name).into_owned());
+            Some((*class, name, ids.collect::<HashSet<String>>()))
+        };
+        let (Some(a), Some(b)) = (of(&self.out, first), of(copy.graph, last)) else {
+            return copy.contents(last) == contents_in(&self.out, first);
+        };
+        let is_one_class = a.0 == b.0 || a.0 == "Agent" || b.0 == "Agent";
+        let has_one_id = a.2.is_empty() || b.2.is_empty() || !a.2.is_disjoint(&b.2);
+        is_one_class && a.1 == b.1 && has_one_id
+    }
+
+    /// bomsmith keeps a value that SPDX 3 cannot say, such as the scope of CycloneDX, in an extension.
+    fn decide_kept_values(
+        &mut self,
+        copy: &mut Copy,
+        target: &Term,
+        properties: &Properties,
+        labels: &[String],
+        input: &str,
+    ) {
+        let first = kept_values(&self.out, &self.out.nodes[target]);
+        if first.is_empty() {
+            return;
+        }
+        for (name, last) in kept_values(copy.graph, properties) {
+            let Some(first) = first.get(&name).filter(|first| first.value != last.value) else {
+                continue;
+            };
+            let field = name.rsplit(':').next().unwrap_or(&name);
+            let decides = if field == "bom-ref" {
+                Use::First
+            } else {
+                let (a, b) = (first.value.clone(), last.value);
+                self.decide(labels, &format!("cyclonedx.{field}"), a, b, input)
+            };
+            if decides == Use::First {
+                copy.skipped.insert(last.entry);
+            } else {
+                let is_other = |entry: &Term| *entry != first.entry;
+                retain_objects(&mut self.out, &first.extension, ENTRIES, is_other);
+                if objects(&self.out.nodes[&first.extension], ENTRIES)
+                    .next()
+                    .is_none()
+                {
+                    let is_other = |extension: &Term| *extension != first.extension;
+                    retain_objects(&mut self.out, target, "extension", is_other);
+                }
+            }
+        }
+    }
+
+    fn add_new(
+        &mut self,
+        copy: &Copy,
+        property: &Iri,
+        last: &Objects,
+        target: &Term,
+        skipped: &HashSet<String>,
+    ) {
+        let nothing = HashMap::new();
+        let of_first = Contents {
+            graph: &self.out,
+            new_name: &nothing,
+            reads_licenses: false,
+        };
+        let first = self.out.nodes[target].get(property);
+        let known: HashSet<String> = (first.into_iter().flat_map(Objects::iter))
+            .map(|object| of_first.object(property, object, &mut Vec::new()))
+            .collect();
+        let of_last = copy.as_contents();
+        for object in last.in_insertion_order() {
+            let is_skipped = algorithm(copy.graph, object).is_some_and(|a| skipped.contains(&a));
+            if !is_skipped && !known.contains(&of_last.object(property, object, &mut Vec::new())) {
+                copy.one(property, object, target, &mut self.out);
+            }
+        }
+    }
+
+    /// Decides about two values of one algorithm, and gives the algorithms that have two.
+    fn decide_hashes(
+        &mut self,
+        pair: &Pair,
+        target: &Term,
+        labels: &[String],
+        input: &str,
+    ) -> Option<(Use, HashSet<String>)> {
+        let by_algorithm = |component: &Component| {
+            let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+            for hash in component.all(Field::Hashes) {
+                if let Some((algorithm, value)) = hash.compared.split_once(':') {
+                    let values = found.entry(algorithm.to_owned()).or_default();
+                    values.insert(value.to_owned());
+                }
+            }
+            found
+        };
+        let (first, last) = (by_algorithm(pair.first), by_algorithm(pair.last));
+        let other = first.keys().filter(|algorithm| {
+            let last = last.get(*algorithm);
+            last.is_some_and(|last| first[*algorithm].is_disjoint(last))
+        });
+        let other: HashSet<String> = other.cloned().collect();
+        if other.is_empty() {
+            return None;
+        }
+        let shown = |component| shown(component, Field::Hashes);
+        let (of_first, of_last) = (shown(pair.first), shown(pair.last));
+        let decides = self.decide(labels, "hashes", of_first, of_last, input);
+        if decides == Use::Last {
+            let graph = &self.out;
+            let of_first = objects(&graph.nodes[target], "verifiedUsing");
+            let is_other =
+                |hash: &&Term| algorithm(graph, hash).is_some_and(|a| other.contains(&a));
+            let lost: HashSet<Term> = of_first.filter(is_other).cloned().collect();
+            retain_objects(&mut self.out, target, "verifiedUsing", |hash| {
+                !lost.contains(hash)
+            });
+        }
+        Some((decides, other))
+    }
+}
+
+const ENTRIES: &str = "extension_cdxProperty";
+/// Two inputs can describe one element without a name in more or less detail.
+const CAN_DIFFER: [&str; 6] = [
+    "comment",
+    "completeness",
+    "creationInfo",
+    "description",
+    "endTime",
+    "summary",
+];
+
+#[derive(Default)]
+struct Licenses {
+    dropped_of_first: Vec<Term>,
+    dropped_of_last: Vec<Term>,
+    /// Relationships that become the one of the first input, which has the license already.
+    kept_of_first: HashSet<Term>,
+}
+
+struct KeptValue {
+    extension: Term,
+    entry: Term,
+    value: String,
+}
+
+fn kept_values(graph: &Graph, properties: &Properties) -> BTreeMap<String, KeptValue> {
+    let mut found = BTreeMap::new();
+    for extension in objects(properties, "extension") {
+        let entries = graph.nodes.get(extension);
+        for entry in entries.into_iter().flat_map(|of| objects(of, ENTRIES)) {
+            let text = |property| {
+                let value = objects(graph.nodes.get(entry)?, property).next()?;
+                Some(key(value).into_owned())
+            };
+            let name = text("extension_cdxPropName").filter(|name| name.starts_with("bomsmith:"));
+            if let Some((name, value)) = name.zip(text("extension_cdxPropValue")) {
+                let (extension, entry) = (extension.clone(), entry.clone());
+                found.insert(
+                    name,
+                    KeptValue {
+                        extension,
+                        entry,
+                        value,
+                    },
+                );
+            }
+        }
+    }
+    found
+}
+
+fn without(properties: &Properties, property: &str) -> Properties {
+    let mut properties = properties.clone();
+    properties.remove(&iri(property));
+    properties
+}
+
+/// The names that a policy can use for a component.
+fn labels(pair: &Pair) -> Vec<String> {
+    vec![label(pair.first), label(pair.last)]
+}
+
+fn shown(component: &Component, field: Field) -> String {
+    Vec::from_iter(component.all(field).map(|value| &*value.shown)).join(", ")
+}
+
+fn shown_in(graph: &Graph, objects: &Objects) -> String {
+    let name = |term: &Term| {
+        let Some(node) = graph.nodes.get(term) else {
+            let id = key(term);
+            return short(id.strip_prefix("https://spdx.org/licenses/").unwrap_or(&id));
+        };
+        let names = ["name", "simplelicensing_licenseExpression"];
+        let name = names
+            .iter()
+            .find_map(|name| self::objects(node, name).next());
+        match name {
+            None if matches!(term, Term::Blank(_)) => shown_in_full(graph, term),
+            name => key(name.unwrap_or(term)).into_owned(),
+        }
+    };
+    Vec::from_iter(objects.iter().map(name)).join(", ")
+}
+
+fn shown_in_full(graph: &Graph, term: &Term) -> String {
+    let Some(node) = graph.nodes.get(term) else {
+        return key(term).into_owned();
+    };
+    let is_said = |(property, _): &(&Iri, &Objects)| ***property != *iri("creationInfo");
+    let said = node.iter().filter(is_said);
+    let said = said.map(|(property, objects)| {
+        format!("{}: {}", field_name(property), shown_in(graph, objects))
+    });
+    format!("({})", Vec::from_iter(said).join(", "))
+}
+
+fn algorithm(graph: &Graph, hash: &Term) -> Option<String> {
+    if is_a(graph.nodes.get(hash)?, "PackageVerificationCode") {
+        return Some("packageVerificationCode".to_owned());
+    }
+    let algorithm = objects(graph.nodes.get(hash)?, "algorithm").next()?;
+    let Term::Iri(algorithm) = algorithm else {
+        return None;
+    };
+    member("HashAlgorithm", algorithm).map(str::to_owned)
+}
+
+fn contents_in(graph: &Graph, objects: &Objects) -> Vec<String> {
+    let nothing = HashMap::new();
+    let contents = Contents {
+        graph,
+        new_name: &nothing,
+        reads_licenses: false,
+    };
+    sorted_contents(&contents, objects)
+}
+
+fn sorted_contents(contents: &Contents, objects: &Objects) -> Vec<String> {
+    let texts = objects
+        .iter()
+        .map(|object| contents.object("", object, &mut Vec::new()));
+    let mut texts: Vec<String> = texts.collect();
+    texts.sort_unstable();
+    texts
+}
+
+/// Copies from an input to the output. A blank node comes with the element that uses it.
+struct Copy<'g> {
+    graph: &'g Graph,
+    new_name: &'g HashMap<Term, Term>,
+    /// Entries of an extension that the output has with the value of another input.
+    skipped: HashSet<Term>,
+}
+
+impl Copy<'_> {
+    fn is_skipped(&self, node: &Term) -> bool {
+        let entries = self.graph.nodes.get(node).map(|of| objects(of, ENTRIES));
+        let mut entries = entries.into_iter().flatten().peekable();
+        let has_entries = entries.peek().is_some();
+        self.skipped.contains(node)
+            || (has_entries && entries.all(|entry| self.skipped.contains(entry)))
+    }
+
+    fn as_contents(&self) -> Contents<'_> {
+        Contents {
+            graph: self.graph,
+            new_name: self.new_name,
+            reads_licenses: false,
+        }
+    }
+
+    fn contents(&self, objects: &Objects) -> Vec<String> {
+        sorted_contents(&self.as_contents(), objects)
+    }
+
+    fn all(&self, properties: &Properties, target: &Term, out: &mut Graph) {
+        for (property, objects) in properties {
+            self.objects(property, objects, target, out);
+        }
+    }
+
+    fn objects(&self, property: &Iri, objects: &Objects, target: &Term, out: &mut Graph) {
+        for object in objects.in_insertion_order() {
+            self.one(property, object, target, out);
+        }
+    }
+
+    fn one(&self, property: &Iri, object: &Term, target: &Term, out: &mut Graph) {
+        if self.is_skipped(object) {
+            return;
+        }
+        out.insert(target, property, renamed(self.new_name, property, object));
+        if let (Term::Blank(_), Some(properties)) = (object, self.graph.nodes.get(object))
+            && !out.nodes.contains_key(object)
+        {
+            self.all(properties, object, out);
+        }
+    }
+}
+
+impl Merged {
+    pub fn summary(&self) -> String {
+        let mut out = String::new();
+        let mut line = |text: String| {
+            out.push_str(&crate::diff::one_line(&text));
+            out.push('\n');
+        };
+        for conflict in self
+            .conflicts
+            .iter()
+            .filter(|conflict| !conflict.is_resolved)
+        {
+            let Conflict {
+                label,
+                field,
+                first,
+                last,
+                input,
+                ..
+            } = conflict;
+            line(format!("! {label}: {field}: {first} | {last} ({input})"));
+        }
+        for input in &self.inputs {
+            if !input.left_out.is_empty() {
+                let left_out = Vec::from_iter(input.left_out.iter().map(String::as_str));
+                line(format!(
+                    "{}: left out of the document: {}",
+                    input.name,
+                    left_out.join(", ")
+                ));
+            }
+        }
+        for place in &self.unused {
+            line(format!("resolve entry {place} fits no conflict"));
+        }
+        let read: usize = self.inputs.iter().map(|input| input.components).sum();
+        let merged: usize = self.inputs.iter().map(|input| input.merged).sum();
+        line(format!(
+            "components: read={read} merged={merged} written={}",
+            if self.graph.is_some() {
+                self.components
+            } else {
+                0
+            }
+        ));
+        let resolved = self.conflicts.iter().filter(|c| c.is_resolved).count();
+        line(format!(
+            "conflicts: open={} resolved={resolved}",
+            self.conflicts.len() - resolved
+        ));
+        out
+    }
+
+    pub fn report(&self) -> String {
+        let count = |count: usize| Json::Number(Number::from_count(count));
+        let inputs = self.inputs.iter().map(|input| {
+            let left_out = input.left_out.iter().map(|name| name.as_str().into());
+            Json::object([
+                ("input", input.name.as_str().into()),
+                ("components", count(input.components)),
+                ("merged", count(input.merged)),
+                ("leftOut", Json::Array(left_out.collect())),
+            ])
+        });
+        let conflicts = self.conflicts.iter().map(|conflict| {
+            Json::object([
+                ("component", conflict.label.as_str().into()),
+                ("field", conflict.field.as_str().into()),
+                ("first", conflict.first.as_str().into()),
+                ("last", conflict.last.as_str().into()),
+                ("input", conflict.input.as_str().into()),
+                ("resolved", Json::Bool(conflict.is_resolved)),
+            ])
+        });
+        let report = Json::object([
+            ("inputs", Json::Array(inputs.collect())),
+            ("conflicts", Json::Array(conflicts.collect())),
+        ]);
+        report.pretty(&[
+            "inputs",
+            "conflicts",
+            "input",
+            "components",
+            "merged",
+            "leftOut",
+            "component",
+            "field",
+            "first",
+            "last",
+            "resolved",
+        ])
+    }
+}

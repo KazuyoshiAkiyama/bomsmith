@@ -81,6 +81,10 @@ pub struct UnreadPart<'a> {
 }
 
 impl Loss {
+    pub fn pattern(&self) -> String {
+        self.kind.pattern()
+    }
+
     pub fn unread_part(&self) -> Option<UnreadPart<'_>> {
         let line = match *self.place {
             Place::InputLine(line) => Some(line),

@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::collections::HashSet;
 use std::process::ExitCode;
 
@@ -53,7 +54,7 @@ pub(super) fn check_packs(
     }
     let graph = match format {
         "spdx3" => read_spdx3(input, &read_model(context)?)?,
-        _ => read_as_spdx3(format, input)?,
+        _ => read_as_spdx3(format, input, file_name(input), None)?,
     };
     let outcomes = check::check(&graph, &packs).map_err(|e| format!("{input}: {e}"))?;
     files.write(outcomes, sarif)
@@ -68,13 +69,18 @@ pub(super) fn read_spdx3(input: &str, model: &Model) -> Result<Graph, String> {
     spdx3::read(&model.context, &bytes).map_err(|e| format!("{input}: {e}"))
 }
 
-/// Converts SPDX 2 or CycloneDX.
-pub(super) fn read_as_spdx3(format: &str, input: &str) -> Result<Graph, String> {
+/// Converts SPDX 2 or CycloneDX. `name` gives the namespace of a CycloneDX file without a serial number.
+/// `time` is for a CycloneDX file without a time. A check gives `None`, so that it can report the absent time.
+pub(super) fn read_as_spdx3(
+    format: &str,
+    input: &str,
+    name: &str,
+    time: Option<&str>,
+) -> Result<Graph, String> {
     Ok(match format {
         "cdx" => {
             let read = cdx::read(&file_bytes(input)?).map_err(|e| format!("{input}: {e}"))?;
-            // The time of the run would hide that the input has no time.
-            cdx_to_spdx3::convert(&read.fields, file_name(input), None)
+            cdx_to_spdx3::convert(&read.fields, name, time)
         }
         _ => {
             let read = read_spdx2(format, input)?;
@@ -83,7 +89,16 @@ pub(super) fn read_as_spdx3(format: &str, input: &str) -> Result<Graph, String> 
                     "{input}: warning: bomsmith did not read each line; `validate tv` names them"
                 );
             }
-            spdx2_to_spdx3::convert(&read.document).graph
+            let converted = spdx2_to_spdx3::convert(&read.document);
+            let mut lost: BTreeSet<String> = converted.losses.iter().map(Loss::pattern).collect();
+            for says_nothing in ["no-assertion", "relationship-source"] {
+                lost.remove(&format!("spdx2-to-spdx3/{says_nothing}"));
+            }
+            if time.is_some() && !lost.is_empty() {
+                let lost = Vec::from_iter(lost).join(", ");
+                eprintln!("{input}: warning: not in SPDX 3: {lost}. `convert` lists each value");
+            }
+            converted.graph
         }
     })
 }

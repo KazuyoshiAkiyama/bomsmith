@@ -74,7 +74,6 @@ type Rows<'s> = BTreeMap<(Identity<'s>, &'s str, Identity<'s>), usize>;
 
 struct Side<'s> {
     sbom: &'s Sbom,
-    /// `None` for an ambiguous component.
     numbers: Vec<Option<usize>>,
     /// A component of each number, if possible one that both sides have, so that `drift` does not skip its rows.
     examples: HashMap<usize, &'s Component>,
