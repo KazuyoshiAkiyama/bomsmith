@@ -151,6 +151,18 @@ The table shows one run each on 2026-12-28, on a computer that also did other wo
 
 The version before the changes of 2026-12-28 needed 21 s, 36 s, and 57 s on the same computer at the same time.
 
+The commands for more than one SBOM and for a release were measured on 2026-12-29 with the same document, one run each, on the same computer, which was less busy. The second input of `diff` and `merge` is the same document with another namespace.
+
+| Command | Time | Memory |
+| --- | --- | --- |
+| `diff` | 24 s | 2.8 GB |
+| `slice` for one package | 20 s | 1.8 GB |
+| `notice` | 19 s | 1.4 GB |
+| `merge` | 120 s | 3.2 GB |
+| `sign`, `verify` | 0.05 s each | 52 MB |
+
+`merge` joins nothing here, because the packages have no version, package URL, or checksum, and it writes 400,000 components.
+
 The option `--loss-list` adds the largest part of the time of a conversion from SPDX 3, because it converts the output back and compares it with the input. Two threads do this work, one for the input and one for the converted output (B48 of `docs/development/open-questions.md`). When the system refuses a thread, one thread does all of it. For a document with 5,000 packages, 5,000 files, and 5,000 relationships, `convert spdx3` needs 3.8 s and 319 MB with the option. `convert spdx3-to-cdx` needs 6.0 s and 385 MB.
 
 The objects of `Json`, the properties of `Graph`, and the properties of the nodes that a conversion reads are in a `SmallMap`, a sorted `Vec`. J72 of `docs/development/open-questions.md` gives the reason and the numbers before and after. A conversion writes its report one entry at a time (J73). The text of an SPDX 3 document is made one node at a time, without a JSON tree of the whole document.
