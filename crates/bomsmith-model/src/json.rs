@@ -1,5 +1,6 @@
 //! Reads and writes JSON.
 
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::{self, Write as _};
@@ -389,6 +390,116 @@ pub fn parse_sbom(bytes: &[u8]) -> Result<Json, String> {
     Ok(json)
 }
 
+/// Reads an SBOM as [`parse_sbom`] does, but builds no tree, and gives each string and key to `seen`.
+/// The result says whether the value is an object with the key `wanted`. `None` means that
+/// [`parse_sbom`] must decide, and has the message of a refusal.
+pub fn skim_sbom(bytes: &[u8], wanted: &str, seen: impl FnMut(&str)) -> Option<bool> {
+    let mut skim = Skim {
+        parser: Parser {
+            text: utf8(bytes).ok()?,
+            at: 0,
+            mark: None,
+            depth: DEPTH,
+            has_lone_surrogate: false,
+        },
+        wanted,
+        seen,
+        found: false,
+        elements: 0,
+        keys: Vec::new(),
+        names: HashSet::new(),
+    };
+    skim.value(0, None)?;
+    skim.parser.space();
+    (skim.parser.at == bytes.len()).then_some(skim.found)
+}
+
+struct Skim<'a, 'w, F> {
+    parser: Parser<'a>,
+    wanted: &'w str,
+    seen: F,
+    found: bool,
+    elements: usize,
+    /// The keys of the open objects.
+    keys: Vec<Cow<'a, str>>,
+    names: HashSet<Cow<'a, str>>,
+}
+
+impl<'a, F: FnMut(&str)> Skim<'a, '_, F> {
+    /// `key` is the key whose value this is.
+    fn value(&mut self, depth: usize, key: Option<&str>) -> Option<()> {
+        let is_under = |names: &[&str]| key.is_some_and(|key| names.contains(&key));
+        self.parser.space();
+        match self.parser.peek() {
+            Some(b'{') => self.object(depth + 1),
+            Some(b'[') => {
+                let items = self.array(depth + 1)?;
+                if depth == 1 && is_under(&ELEMENT_LISTS) {
+                    self.elements += items;
+                }
+                (self.elements <= ELEMENTS && (items <= TYPES || !is_under(&TYPE_NAMES)))
+                    .then_some(())
+            }
+            Some(b'"') => {
+                let text = self.parser.string().ok()?;
+                (self.seen)(&text);
+                (text.len() <= STRING_BYTES && (text.len() <= ID_BYTES || !is_under(&ID_NAMES)))
+                    .then_some(())
+            }
+            _ => self.parser.value(depth).ok().map(drop),
+        }
+    }
+
+    fn array(&mut self, depth: usize) -> Option<usize> {
+        self.parser.open(depth).ok()?;
+        if self.parser.eat(b']') {
+            return Some(0);
+        }
+        let mut items = 0;
+        loop {
+            self.value(depth, None)?;
+            items += 1;
+            if self.parser.eat(b']') {
+                return Some(items);
+            }
+            if !self.parser.eat(b',') {
+                return None;
+            }
+        }
+    }
+
+    fn object(&mut self, depth: usize) -> Option<()> {
+        self.parser.open(depth).ok()?;
+        if self.parser.eat(b'}') {
+            return Some(());
+        }
+        let first = self.keys.len();
+        loop {
+            self.parser.space();
+            let key = self.parser.string().ok()?;
+            (self.seen)(&key);
+            let is_new = !self.keys[first..].contains(&key);
+            if !is_new || key.len() > NAME_BYTES || !self.parser.eat(b':') {
+                return None;
+            }
+            self.found |= depth == 1 && key == self.wanted;
+            self.names.insert(key.clone());
+            self.keys.push(key.clone());
+            if self.keys.len() - first > PROPERTIES || self.names.len() > OF_SBOM.names {
+                return None;
+            }
+            self.value(depth, Some(&key))?;
+            if self.parser.eat(b'}') {
+                self.keys.truncate(first);
+                return Some(());
+            }
+            if !self.parser.eat(b',') {
+                return None;
+            }
+        }
+    }
+}
+
 pub fn parse_loss_list(bytes: &[u8]) -> Result<Json, String> {
     let (json, _) = parse_marked(utf8(bytes)?, None, OF_LOSS_LIST.depth)?;
     check(&OF_LOSS_LIST, &json)?;
@@ -491,7 +602,7 @@ struct Parser<'a> {
     has_lone_surrogate: bool,
 }
 
-impl Parser<'_> {
+impl<'a> Parser<'a> {
     fn error(&self, what: &str) -> String {
         format!("offset {}: {what}", self.at)
     }
@@ -518,7 +629,7 @@ impl Parser<'_> {
         match self.peek() {
             Some(b'{') => self.object(depth + 1),
             Some(b'[') => self.array(depth + 1),
-            Some(b'"') => self.string().map(Json::Text),
+            Some(b'"') => Ok(Json::Text(self.string()?.into_owned())),
             Some(b'-' | b'0'..=b'9') => self.number().map(Json::Number),
             _ => {
                 for (word, value) in [
@@ -569,7 +680,7 @@ impl Parser<'_> {
         let mut in_any_order = BTreeMap::new();
         loop {
             self.space();
-            let key = self.string()?;
+            let key = self.string()?.into_owned();
             if !self.eat(b':') {
                 return Err(self.error("expected `:`"));
             }
@@ -627,7 +738,7 @@ impl Parser<'_> {
         Ok(Number::from_json(text))
     }
 
-    fn string(&mut self) -> Result<String, String> {
+    fn string(&mut self) -> Result<Cow<'a, str>, String> {
         if self.peek() != Some(b'"') {
             return Err(self.error("expected a text"));
         }
@@ -639,12 +750,16 @@ impl Parser<'_> {
                 .bytes()
                 .position(needs_escape)
                 .ok_or_else(|| self.error("a text has no end"))?;
-            out.push_str(&rest[..plain]);
             self.at += plain;
+            if out.is_empty() && self.peek() == Some(b'"') {
+                self.at += 1;
+                return Ok(Cow::Borrowed(&rest[..plain]));
+            }
+            out.push_str(&rest[..plain]);
             match self.peek() {
                 Some(b'"') => {
                     self.at += 1;
-                    return Ok(out);
+                    return Ok(Cow::Owned(out));
                 }
                 Some(b'\\') => {
                     self.at += 1;
@@ -843,6 +958,55 @@ mod tests {
         assert_eq!(quoted(text), written);
         assert_eq!(quoted(""), "\"\"");
         assert_eq!(Json::Text(text.to_owned()).pretty(&[]), written + "\n");
+    }
+
+    #[test]
+    fn a_skim_accepts_what_parse_sbom_accepts() {
+        let text = |length: usize| format!("\"{}\"", "a".repeat(length));
+        let list = |items: usize| format!("[{}]", vec!["1"; items].join(","));
+        let object = |first: usize, count: usize| {
+            let entries: Vec<_> = (first..first + count)
+                .map(|i| format!("\"k{i}\":0"))
+                .collect();
+            format!("{{{}}}", entries.join(","))
+        };
+        let nested = |levels: usize| "[".repeat(levels) + &"]".repeat(levels);
+        let of_objects = |names: usize| {
+            let objects: Vec<_> = (0..names)
+                .step_by(PROPERTIES)
+                .map(|first| object(first, PROPERTIES.min(names - first)))
+                .collect();
+            format!("[{}]", objects.join(","))
+        };
+        let mut cases = vec![
+            r#"{"@graph":[{"a":"_:g\u0030","b":[true,null,-1.5e3],"c":{}}]} "#.to_owned(),
+            r#"{"a":1,"\u0061":2}"#.to_owned(),
+            r#"{"a":{"b":1},"b":{"a":1}}"#.to_owned(),
+            "[1,]".to_owned(),
+            "{} x".to_owned(),
+            "\"\u{1}\"".to_owned(),
+            "01".to_owned(),
+        ];
+        for over in [0, 1] {
+            cases.extend([
+                nested(DEPTH + over),
+                text(STRING_BYTES + over),
+                format!("{{\"spdxId\":{}}}", text(ID_BYTES + over)),
+                format!("{{\"spdxId\":[{}]}}", text(ID_BYTES + over)),
+                format!("{{\"type\":{}}}", list(TYPES + over)),
+                format!("{{\"type\":[{}]}}", list(TYPES + over)),
+                format!("{{{}:1}}", text(NAME_BYTES + over)),
+                object(0, PROPERTIES + over),
+                of_objects(OF_SBOM.names + over),
+            ]);
+        }
+        for case in cases {
+            let parsed = parse_sbom(case.as_bytes());
+            let found = skim_sbom(case.as_bytes(), "@graph", |_| {});
+            let expected = parsed.ok().map(|json| json.get("@graph").is_some());
+            let start: String = case.chars().take(60).collect();
+            assert_eq!(found, expected, "{start}");
+        }
     }
 
     #[test]

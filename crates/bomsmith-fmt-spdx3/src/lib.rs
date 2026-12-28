@@ -121,13 +121,19 @@ impl Context {
 }
 
 pub fn read(context: &Context, bytes: &[u8]) -> Result<Graph, String> {
-    let json = json::parse_sbom(bytes)?;
-    if json.get("@graph").is_none() {
+    let mut labels = HashSet::new();
+    let has_graph = match json::skim_sbom(bytes, "@graph", |text| keep_like_new(text, &mut labels))
+    {
+        Some(has_graph) => has_graph,
+        None => {
+            let json = json::parse_sbom(bytes)?;
+            collect_labels_like_new(&json, &mut labels);
+            json.get("@graph").is_some()
+        }
+    };
+    if !has_graph {
         return Err("the document has no `@graph`".to_owned());
     }
-    let mut labels = HashSet::new();
-    collect_labels_like_new(&json, &mut labels);
-    drop(json);
     let document = Document::from_slice(bytes).map_err(|e| e.to_string())?;
     let mut reader = Reader {
         context,
@@ -143,20 +149,23 @@ pub fn read(context: &Context, bytes: &[u8]) -> Result<Graph, String> {
 
 const PREFIX_OF_NEW_LABELS: &str = "g";
 
+fn keep_like_new(text: &str, labels: &mut HashSet<String>) {
+    if let Some(label) = text.strip_prefix("_:")
+        && label.starts_with(PREFIX_OF_NEW_LABELS)
+    {
+        labels.insert(label.to_owned());
+    }
+}
+
 fn collect_labels_like_new(json: &Json, labels: &mut HashSet<String>) {
-    let label = |text: &str| {
-        text.strip_prefix("_:")
-            .filter(|label| label.starts_with(PREFIX_OF_NEW_LABELS))
-            .map(str::to_owned)
-    };
     match json {
-        Json::Text(text) => labels.extend(label(text)),
+        Json::Text(text) => keep_like_new(text, labels),
         Json::Array(items) => items
             .iter()
             .for_each(|item| collect_labels_like_new(item, labels)),
         Json::Object(object) => {
             for (key, value) in object {
-                labels.extend(label(key));
+                keep_like_new(key, labels);
                 collect_labels_like_new(value, labels);
             }
         }
@@ -223,12 +232,7 @@ impl Reader<'_> {
         Ok(subject)
     }
 
-    fn object(
-        &mut self,
-        iri: &str,
-        coercion: &Coercion,
-        value: Value<'_>,
-    ) -> Result<Term, String> {
+    fn object(&mut self, iri: &str, coercion: &Coercion, value: Value<'_>) -> Result<Term, String> {
         let literal = |text: String, datatype: &str| {
             let datatype = if let Coercion::Datatype(datatype) = coercion {
                 datatype.clone()
