@@ -126,6 +126,7 @@ cisa:ComponentDependencyRelationship a sh:NodeShape ;
       SELECT $this WHERE {
         FILTER NOT EXISTS {
           { $this ?r ?other } UNION { ?other ?r $this }
+          FILTER (?other != <https://spdx.org/rdf/3.0.1/terms/Core/NoAssertionElement>)
           FILTER (?r IN (<urn:bomsmith:rel:dependsOn>, <urn:bomsmith:rel:contains>,
             <urn:bomsmith:rel:hasStaticLink>, <urn:bomsmith:rel:hasDynamicLink>, <urn:bomsmith:rel:hasOptionalDependency>, <urn:bomsmith:rel:hasProvidedDependency>, <urn:bomsmith:rel:hasPrerequisite>))
         }

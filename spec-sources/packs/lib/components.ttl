@@ -3,6 +3,7 @@
 # every pack, so packs can use these parameters without importing it.
 
 @prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix core: <https://spdx.org/rdf/3.0.1/terms/Core/> .
@@ -63,14 +64,19 @@ bsm:LicensesWithinConstraintComponent a sh:ConstraintComponent ;
 # Shapes for a value that states something. A blank text and NOASSERTION do not.
 
 bsm:Stated
-  sh:not [ sh:pattern "^(\\s*|NOASSERTION)$" ] .
+  sh:not [ sh:pattern "^\\s*(NOASSERTION)?\\s*$" ] .
 
+# An element of another document has no type here.
 bsm:StatedAgent
-  sh:property [ sh:path core:name ; sh:not [ sh:pattern "^(\\s*|NOASSERTION)$" ] ] .
+  sh:or (
+    [ sh:path core:name ; sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ]
+    [ sh:path ( core:externalIdentifier core:identifier ) ; sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ]
+    [ sh:path rdf:type ; sh:maxCount 0 ]
+  ) .
 
 bsm:StatedLicense
-  sh:not [ sh:in ( el:NoAssertionLicense ) ] ;
-  sh:property [ sh:path sl:licenseExpression ; sh:not [ sh:pattern "^(\\s*|NOASSERTION)$" ] ] .
+  sh:not [ sh:in ( el:NoAssertionLicense core:NoAssertionElement ) ] ;
+  sh:property [ sh:path sl:licenseExpression ; sh:not [ sh:pattern "^(\\s|[()]|AND|OR|NOASSERTION)*$" ] ] .
 
 bsm:StatedHash
   sh:class core:Hash ;

@@ -110,14 +110,34 @@ vex:Supplier a sh:NodeShape ;
     sh:select """
       SELECT $this ?product WHERE {
         FILTER NOT EXISTS {
-          $this <https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy> ?s .
-          FILTER NOT EXISTS { ?s <https://spdx.org/rdf/3.0.1/terms/Core/name> ?name . FILTER (REGEX(STR(?name), "^(\\\\s*|NOASSERTION)$")) }
+          {
+            $this <https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy> ?s .
+            ?s <https://spdx.org/rdf/3.0.1/terms/Core/name> ?sName .
+            FILTER (!REGEX(STR(?sName), "^\\\\s*(NOASSERTION)?\\\\s*$"))
+          } UNION {
+            $this <https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy> ?s .
+            ?s <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier>/<https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?sName .
+            FILTER (!REGEX(STR(?sName), "^\\\\s*(NOASSERTION)?\\\\s*$"))
+          } UNION {
+            $this <https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy> ?s .
+            FILTER NOT EXISTS { ?s a ?sClass }
+          }
         }
         $this <https://spdx.org/rdf/3.0.1/terms/Core/to> ?product .
         ?product a ?t .
         FILTER NOT EXISTS {
-          ?product <https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy> ?ps .
-          FILTER NOT EXISTS { ?ps <https://spdx.org/rdf/3.0.1/terms/Core/name> ?name . FILTER (REGEX(STR(?name), "^(\\\\s*|NOASSERTION)$")) }
+          {
+            ?product <https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy> ?ps .
+            ?ps <https://spdx.org/rdf/3.0.1/terms/Core/name> ?psName .
+            FILTER (!REGEX(STR(?psName), "^\\\\s*(NOASSERTION)?\\\\s*$"))
+          } UNION {
+            ?product <https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy> ?ps .
+            ?ps <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier>/<https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?psName .
+            FILTER (!REGEX(STR(?psName), "^\\\\s*(NOASSERTION)?\\\\s*$"))
+          } UNION {
+            ?product <https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy> ?ps .
+            FILTER NOT EXISTS { ?ps a ?psClass }
+          }
         }
       }""" ] .
 
@@ -152,7 +172,7 @@ vex:NotAffectedReason a sh:NodeShape ;
   rdfs:comment "2.7.1.1.1: a not_affected statement without a justification has an impact statement." ;
   rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2023-04/minimum-requirements-for-vex-508c.pdf> ;
   sh:targetClass security:VexNotAffectedVulnAssessmentRelationship ;
-  sh:or ( [ sh:path security:justificationType ; sh:minCount 1 ] [ sh:path security:impactStatement ; sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ] ) ;
+  sh:or ( [ sh:path security:justificationType ; sh:minCount 1 ] [ sh:path security:impactStatement ; sh:qualifiedValueShape vex:StatedReason ; sh:qualifiedMinCount 1 ] ) ;
   sh:message "a not_affected statement needs a justification or an impact statement"@en .
 
 vex:NotAffectedJustification a sh:NodeShape ;
@@ -173,5 +193,9 @@ vex:AffectedAction a sh:NodeShape ;
   sh:targetClass security:VexAffectedVulnAssessmentRelationship ;
   sh:property [
     sh:path security:actionStatement ;
-    sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ;
+    sh:qualifiedValueShape vex:StatedReason ; sh:qualifiedMinCount 1 ;
     sh:message "the affected statement has no action statement"@en ] .
+
+# The conversion of CycloneDX writes this text when the analysis has no detail, because SPDX 3 needs a statement.
+vex:StatedReason
+  sh:not [ sh:pattern "^\\s*(NOASSERTION|CycloneDX analysis state: [a-z_]*)?\\s*$" ] .

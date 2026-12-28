@@ -87,20 +87,22 @@ pub(crate) fn agent_iri(
 }
 
 fn tool_names(tools: &Json) -> Vec<String> {
-    let with_version = |name: &str, version: &Option<String>| match version {
-        Some(version) => format!("{name}-{version}"),
-        None => name.to_owned(),
+    let with_version = |name: &str, version: &Option<String>| {
+        (!is_blank(name)).then(|| match version {
+            Some(version) => format!("{name}-{version}"),
+            None => name.to_owned(),
+        })
     };
     match read_as::<Tools>(tools) {
         Some(Tools::Array(tools)) => tools
             .iter()
-            .filter_map(|tool| Some(with_version(tool.name.as_ref()?, &tool.version)))
+            .filter_map(|tool| with_version(tool.name.as_ref()?, &tool.version))
             .collect(),
         Some(Tools::Object(tools)) => tools
             .components
             .unwrap_or_default()
             .iter()
-            .map(|component| with_version(&component.name, &component.version))
+            .filter_map(|component| with_version(&component.name, &component.version))
             .collect(),
         None => Vec::new(),
     }

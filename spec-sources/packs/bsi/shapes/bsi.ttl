@@ -28,10 +28,10 @@ bsi:SbomCreator a sh:NodeShape ;
             ?agent <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id .
             ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/email> ;
                 <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?email .
-            FILTER (!REGEX(STR(?email), "^\\\\s*$"))
+            FILTER (!REGEX(STR(?email), "^\\\\s*(NOASSERTION)?\\\\s*$"))
           } UNION {
             ?agent <https://spdx.org/rdf/3.0.1/terms/Core/externalRef>/<https://spdx.org/rdf/3.0.1/terms/Core/locator> ?url .
-            FILTER (!REGEX(STR(?url), "^\\\\s*$"))
+            FILTER (!REGEX(STR(?url), "^\\\\s*(NOASSERTION)?\\\\s*$"))
           }
         }
       }""" ] .
@@ -88,13 +88,13 @@ bsi:Filename a sh:NodeShape ;
             $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty> ?p .
             ?p <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bsi:component:filename" ;
                <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropValue> ?stated .
-            FILTER (!REGEX(STR(?stated), "^\\\\s*$"))
+            FILTER (!REGEX(STR(?stated), "^\\\\s*(NOASSERTION)?\\\\s*$"))
           } UNION {
             $this ?r ?file .
             FILTER (?r IN (<urn:bomsmith:rel:contains>, <urn:bomsmith:rel:hasDistributionArtifact>))
             ?file a <https://spdx.org/rdf/3.0.1/terms/Software/File> ;
                   <https://spdx.org/rdf/3.0.1/terms/Core/name> ?name .
-            FILTER (!REGEX(STR(?name), "^\\\\s*$"))
+            FILTER (!REGEX(STR(?name), "^\\\\s*(NOASSERTION)?\\\\s*$"))
           }
         }
       }""" ] .
@@ -112,6 +112,7 @@ bsi:DependenciesWithCompleteness a sh:NodeShape ;
           ?rel <https://spdx.org/rdf/3.0.1/terms/Core/from> $this ;
                <https://spdx.org/rdf/3.0.1/terms/Core/relationshipType> <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/dependsOn> ;
                <https://spdx.org/rdf/3.0.1/terms/Core/completeness> ?completeness .
+          FILTER (?completeness != <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipCompleteness/noAssertion>)
         }
       }""" ] .
 
@@ -140,7 +141,7 @@ bsi:Hash a sh:NodeShape ;
           ?h a <https://spdx.org/rdf/3.0.1/terms/Core/Hash> ;
              <https://spdx.org/rdf/3.0.1/terms/Core/algorithm> ?alg ;
              <https://spdx.org/rdf/3.0.1/terms/Core/hashValue> ?digest .
-          FILTER (!REGEX(STR(?digest), "^\\\\s*$"))
+          FILTER (!REGEX(STR(?digest), "^\\\\s*(NOASSERTION)?\\\\s*$"))
           FILTER (<urn:bomsmith:fn:set.contains>("hash-algorithms", STRAFTER(STR(?alg), "/HashAlgorithm/")))
         }
         FILTER NOT EXISTS {
@@ -149,7 +150,7 @@ bsi:Hash a sh:NodeShape ;
           ?h a <https://spdx.org/rdf/3.0.1/terms/Core/Hash> ;
              <https://spdx.org/rdf/3.0.1/terms/Core/algorithm> ?alg ;
              <https://spdx.org/rdf/3.0.1/terms/Core/hashValue> ?digest .
-          FILTER (!REGEX(STR(?digest), "^\\\\s*$"))
+          FILTER (!REGEX(STR(?digest), "^\\\\s*(NOASSERTION)?\\\\s*$"))
           FILTER (<urn:bomsmith:fn:set.contains>("hash-algorithms", STRAFTER(STR(?alg), "/HashAlgorithm/")))
         }
       }""" ] .
@@ -168,7 +169,7 @@ bsi:ExecutableProperty a sh:NodeShape ;
             $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty> ?p .
             ?p <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bsi:component:executable" ;
                <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropValue> ?stated .
-            FILTER (!REGEX(STR(?stated), "^\\\\s*$"))
+            FILTER (!REGEX(STR(?stated), "^\\\\s*(NOASSERTION)?\\\\s*$"))
           } UNION {
             $this <https://spdx.org/rdf/3.0.1/terms/Software/primaryPurpose>|<https://spdx.org/rdf/3.0.1/terms/Software/additionalPurpose> <https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/executable> .
           }
@@ -189,7 +190,7 @@ bsi:ArchiveProperty a sh:NodeShape ;
             $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty> ?p .
             ?p <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bsi:component:archive" ;
                <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropValue> ?stated .
-            FILTER (!REGEX(STR(?stated), "^\\\\s*$"))
+            FILTER (!REGEX(STR(?stated), "^\\\\s*(NOASSERTION)?\\\\s*$"))
           } UNION {
             $this <https://spdx.org/rdf/3.0.1/terms/Software/primaryPurpose>|<https://spdx.org/rdf/3.0.1/terms/Software/additionalPurpose> <https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/archive> .
           }
@@ -209,6 +210,6 @@ bsi:StructuredProperty a sh:NodeShape ;
           $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty> ?p .
           ?p <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bsi:component:structured" ;
              <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropValue> ?stated .
-          FILTER (!REGEX(STR(?stated), "^\\\\s*$"))
+          FILTER (!REGEX(STR(?stated), "^\\\\s*(NOASSERTION)?\\\\s*$"))
         }
       }""" ] .

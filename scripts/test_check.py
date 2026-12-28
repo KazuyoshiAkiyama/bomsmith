@@ -297,7 +297,7 @@ class Packs(unittest.TestCase):
             return rule in self.rules_that_fail(pack, *nodes, **fields)
         for rule, pack in (("ComponentName", "ntia"), ("ComponentVersion", "ntia"), ("SupplierName", "ntia"), ("ComponentProducer", "cisa"),
                            ("ComponentLicense", "cisa"), ("ComponentHash", "cisa"), ("ComponentIdentifiers", "cisa")):
-            for text, says_nothing in (("", True), (" \n", True), ("NOASSERTION", True), ("NONE", False), (" a\n", False)):
+            for text, says_nothing in (("", True), (" \n", True), ("NOASSERTION", True), ("NOASSERTION\n", True), ("NONE", False), (" a\n", False)):
                 with self.subTest(rule, text=text):
                     self.assertEqual(fails(rule, pack, text), says_nothing)
 
@@ -306,6 +306,55 @@ class Packs(unittest.TestCase):
             to = relationship("https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/" + name, relationshipType="hasConcludedLicense")
             for pack, rule in (("cisa", "ComponentLicense"), ("bsi-tr-03183-2", "DistributionLicences")):
                 self.assertEqual(rule in self.rules_that_fail(pack, to), says_nothing)
+
+    def test_a_license_expression_of_only_noassertion_states_no_license(self):
+        for text, says_nothing in (("(NOASSERTION)", True), ("NOASSERTION AND NOASSERTION", True), ("NOASSERTION AND MIT", False)):
+            nodes = [{"type": "simplelicensing_LicenseExpression", "spdxId": NS + "l", "simplelicensing_licenseExpression": text}, relationship(NS + "l", relationshipType="hasDeclaredLicense")]
+            self.assertEqual("ComponentLicense" in self.rules_that_fail("cisa", *nodes), says_nothing)
+
+    def test_a_supplier_has_a_name_or_an_identifier_or_is_in_another_document(self):
+        email = [{"type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": "a@e.org"}]
+        for fields, to, says_nothing in (({}, NS + "s", True), ({"externalIdentifier": email}, NS + "s", False), ({"name": "S"}, NS + "s", False),
+                                         ({}, "https://e.org/other#s", False), ({}, CORE + "NoAssertionElement", True)):
+            with self.subTest(fields, to=to):
+                supplier = {"type": "Organization", "spdxId": NS + "s", **fields}
+                self.assertEqual("SupplierName" in self.rules_that_fail("ntia", supplier, suppliedBy=to), says_nothing)
+                vex = {"type": "security_VexFixedVulnAssessmentRelationship", "spdxId": NS + "v", "from": NS + "w", "to": [NS + "p"], "relationshipType": "fixedIn", "suppliedBy": to}
+                found = results(document(vex, supplier, {"type": "security_Vulnerability", "spdxId": NS + "w"}), "cisa-vex")
+                self.assertEqual(any(r[0] == "sparql" and r[1] == "v" for r in found), says_nothing)
+
+    def test_a_relationship_to_no_assertion_states_no_dependency(self):
+        for target, says_nothing in (("NoAssertionElement", True), ("NoneElement", False)):
+            for pack, rule in (("ntia", "DependencyRelationship"), ("cisa", "ComponentDependencyRelationship")):
+                self.assertEqual(rule in self.rules_that_fail(pack, relationship(CORE + target)), says_nothing)
+        for completeness, says_nothing in (("noAssertion", True), ("incomplete", False)):
+            failed = self.rules_that_fail("bsi-tr-03183-2", relationship(NS + "a", completeness=completeness))
+            self.assertEqual("DependenciesWithCompleteness" in failed, says_nothing)
+
+    def test_the_bsi_rules_read_no_assertion_as_the_other_packs_do(self):
+        for text, says_nothing in (("NOASSERTION", True), ("", True), ("a", False)):
+            failed = self.rules_that_fail("bsi-tr-03183-2", verifiedUsing=[{"type": "Hash", "algorithm": "sha512", "hashValue": text}])
+            self.assertEqual("Hash" in failed, says_nothing)
+
+    def test_the_text_that_the_conversion_writes_for_an_analysis_is_no_reason(self):
+        def failed(state, **analysis):
+            bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "bom-ref": "p", "name": "p"}],
+                   "vulnerabilities": [{"id": "CVE-2026-1", "analysis": {"state": state, **analysis}, "affects": [{"ref": "p"}]}]}
+            _, [found] = bomsmith(bom, "--pack", "cisa-vex", format="cdx")
+            return {r["rule"].rsplit(":", 1)[-1] for r in found["results"]}
+        for state, rule in (("exploitable", "AffectedAction"), ("not_affected", "NotAffectedReason")):
+            self.assertIn(rule, failed(state))
+            self.assertIn(rule, failed(state, detail=""))
+            self.assertNotIn(rule, failed(state, detail="Update to 2."))
+
+    def test_a_cyclonedx_license_and_tool_without_a_real_name(self):
+        def failed(name):
+            component = {"type": "library", "bom-ref": "p", "name": "p", "licenses": [{"license": {"name": name}}]}
+            bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "metadata": {"tools": [{"name": name, "version": "1"}]}, "components": [component]}
+            _, [found] = bomsmith(bom, "--pack", "cisa", format="cdx")
+            return {r["rule"].rsplit(":", 1)[-1] for r in found["results"]} & {"ComponentLicense", "SbomToolName"}
+        self.assertEqual((failed(""), failed("Own")), ({"ComponentLicense", "SbomToolName"}, set()))
+        self.assertIn("ComponentLicense", failed("NOASSERTION"))
 
     def test_a_vex_supplier_without_a_name_in_its_text_is_no_supplier(self):
         def warnings(name):

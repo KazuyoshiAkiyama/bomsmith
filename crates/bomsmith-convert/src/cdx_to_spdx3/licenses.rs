@@ -76,7 +76,7 @@ fn license_text(choice: &LicenseChoice) -> Option<LicenseText> {
     let content = text
         .as_ref()
         .and_then(|text| text.get("content")?.as_text());
-    if is_blank(name) && content.is_none_or(is_blank) {
+    if (is_blank(name) || is_keyword(name)) && content.is_none_or(is_blank) {
         return Some(of_expression(name, false));
     }
     Some(LicenseText {

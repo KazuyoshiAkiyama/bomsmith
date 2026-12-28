@@ -1395,7 +1395,7 @@ A review of `check` on 2026-12-28 found that an empty version and a license `NOA
 
 What states nothing:
 
-- **A blank text and `NOASSERTION` in every rule of `ntia`, `cisa`, `cisa-vex`, and `bsi-tr-03183-2` (adopted).** It also applies to the name of an agent and to the value of a hash. SPDX 3.0.1 describes `NoAssertionLicense` as a value with no meaning for the reader.
+- **A blank text and `NOASSERTION` in every rule of `ntia`, `cisa`, `cisa-vex`, and `bsi-tr-03183-2` (adopted).** It also applies to the name of an agent and to the value of a hash. The same holds for a relationship to `NoAssertionElement`, the completeness `noAssertion`, and the text `CycloneDX analysis state: ...`, which the conversion writes for an analysis without a detail. An agent counts when it has a name or an identifier, or when another document describes it. SPDX 3.0.1 describes `NoAssertionLicense` as a value with no meaning for the reader.
 - `NONE` too. SPDX 3.0.1 describes `NoneLicense` as the finding that there is no license, so it is data, and it counts.
 - Only the version and the license, which the decision names. The rules for a name or a supplier would then accept a value that these two refuse.
 - Do nothing. An SBOM can pass a pack without the data that the standard asks for.
@@ -1405,6 +1405,8 @@ What the rules read:
 - **Static and dynamic links, and optional, provided, and prerequisite dependencies, are dependency relationships in `ntia` and `cisa` (adopted).** SPDX 3.0.1 defines each as a form of dependency or link.
 - **An external reference of the type `npm`, `nuget`, `mavenCentral`, or `bower` is an identifier (adopted).** Its locator names a package and its version.
 - The rule of `bsi-tr-03183-2` for the completeness of the dependencies stays with `dependsOn`, because a statement of completeness is about that relationship.
+
+These values still count, because the rules do not look for them: a license set whose members are all `NoAssertionLicense`, a custom license with a blank text, a tool with the name `NOASSERTION-1.0`, and `noassertion` in lower case.
 
 The pack `core` does not change. Its rules repeat SPDX 3.0.1, which accepts these values.
 
