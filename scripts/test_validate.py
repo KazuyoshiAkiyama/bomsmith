@@ -195,10 +195,10 @@ class Validate(unittest.TestCase):
         other_bom = "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x"
         def change(d):
             d["dependencies"] = [{"ref": known, "dependsOn": ["a/b"]}]
-            d["compositions"] = [{"aggregate": "complete", "assemblies": [known, other_bom, "gone"]}]
+            d["compositions"] = [{"aggregate": "complete", "assemblies": [known, other_bom, "gone"], "vulnerabilities": ["cve"]}]
         p, found = validate("cdx", changed(CYCLONEDX, change))
         self.assertEqual((p.returncode, sorted((r["severity"], r["location"], r["value"]) for r in found["core"])),
-                         (0, [("warning", "/compositions/0/assemblies/2", "gone"), ("warning", "/dependencies/0/dependsOn/0", "a/b")]))
+                         (0, [("warning", "/compositions/0/assemblies/2", "gone"), ("warning", "/compositions/0/vulnerabilities/0", "cve"), ("warning", "/dependencies/0/dependsOn/0", "a/b")]))
 
     def test_a_tag_value_line_that_is_not_read_is_a_violation(self):
         one_comment = TAG_VALUE.replace("DocumentComment: first\n", "")

@@ -9,7 +9,7 @@ use bomsmith_model::json::{Json, pointer_key};
 use super::found::Found;
 
 /// In the schema, a text with one of these keys, or in a list with one of them, is always a reference.
-const REFERENCES: [&str; 27] = [
+const REFERENCES: [&str; 28] = [
     "algorithmRef",
     "algorithms",
     "assemblies",
@@ -37,6 +37,7 @@ const REFERENCES: [&str; 27] = [
     "subjects",
     "target",
     "tools",
+    "vulnerabilities",
 ];
 
 #[derive(Clone, Copy)]
@@ -52,7 +53,6 @@ struct Path<'a> {
 }
 
 impl<'a> Path<'a> {
-    /// The key of the value, or of the list that holds it.
     fn key(&self) -> &'a str {
         match (self.step, self.parent) {
             (Step::Key(key), _) => key,
