@@ -1,6 +1,6 @@
 [doctype.reference]
-reason = "The conversion rules are lists and tables, and reports, tests, and other documents cite their section numbers."
+reason = "The conversion rules and the report on real SBOMs are lists and tables, and reports, tests, and other documents cite their section numbers."
 rules = ["maint/numbered-heading"]
 
 [doctype.reference.thresholds."ja.prose_ratio"]
-value = 0.35
+value = 0.2

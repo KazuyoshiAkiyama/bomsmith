@@ -1,0 +1,134 @@
+# Check with real SBOMs
+
+This report says which real SBOMs bomsmith was tested with on 2026-12-29, what the checks found, and which problems come from the source data. [A Japanese version](real-sboms.ja.md) exists.
+
+## Result
+
+- 524 files from 14 sources were read. No command crashed, and none ran longer than 250 seconds.
+- bomsmith converted 518 of them. It refused 6, and each refusal has a cause in the file.
+- Every valid SPDX 2 or CycloneDX file gave valid SPDX 3.0.1. Converted further, every one gave valid SPDX 2.3 and valid CycloneDX 1.6.
+- The check found five defects in bomsmith. Four are corrected, and one remains (see "Defects of bomsmith").
+- Most files do not meet the NTIA, CISA, and BSI rules, because the generators do not write the fields.
+
+Before this check, the Rust version had been tested only with the official examples of SPDX and CycloneDX and with generated documents. The older surveys in `inherited/notes/` are about version 0.1.
+
+## Data
+
+| Source | Files | Format | Origin |
+| --- | --- | --- | --- |
+| Android | 2 | SPDX 2.3 | `sbom.spdx.json` of two Cuttlefish targets, build 17174557 of the branch `aosp-android-latest-release` on `ci.android.com` |
+| Zephyr | 20 | SPDX 2.2, 2.3, 3.0.1 | Releases `v3.7.0` and `v4.3.0`, and own builds of `hello_world` from `v4.5.1` with `west spdx` |
+| Xen | 6 | SPDX 3.0.1 | `harunobukurokawa/sbom-generate-workspace` on GitHub, commit `eb88427`, a third party and not the Xen Project |
+| Xen of AMD | 3 | SPDX 2.2 | Yocto recipes of Xen, releases 2024.2, 2025.2, and 2026.1 |
+| Eclipse S-CORE | 6 | SPDX 2.3, CycloneDX | `reference_integration` 1.0.0, `persistency` 1.1.0, `kyron` 1.0.1 |
+| Yocto 5.3.4 | 2 | SPDX 3.0.1 | Two images for `qemux86-64` |
+| Yocto 5.0.14 | 249 | SPDX 2.2 | The archive of `core-image-minimal-dev` |
+| syft 1.58.0 | 24 | SPDX 2.3, CycloneDX 1.6 | Own scans of 8 container images |
+| Trivy 0.77.0 | 24 | SPDX 2.3, CycloneDX | Own scans of the same 8 images |
+| Releases | 4 | SPDX 2.2, 2.3 | Kubernetes 1.34.0, CPython 3.13.1, the manifest of Microsoft sbom-tool 4.1.5, and the file `.sbom` of syft 1.58.0 |
+| GitHub | 10 | SPDX 2.3 | The dependency graph of 10 public repositories, such as `kubernetes/kubernetes` and `torvalds/linux` |
+| bom-shelter | 52 | SPDX 2.2, 2.3, CycloneDX | The directory `in-the-wild` of `chainguard-dev/bom-shelter`, commit `89ed494` |
+| spdx-examples | 56 | SPDX 2, SPDX 3 | `spdx/spdx-examples`, commit `08a3552` |
+| bom-examples | 66 | CycloneDX | `CycloneDX/bom-examples`, commit `7d9172d` |
+
+The largest file is an SBOM of Android with 36 MB. The SBOMs themselves are not in this repository.
+
+## Method
+
+Each file went through these steps, with a time limit of 250 seconds for each step.
+
+1. `validate` on the file.
+2. `check` with the packs `core`, `ntia`, `cisa`, and `bsi-tr-03183-2`. For SPDX 2 and CycloneDX, `check` converts the file to SPDX 3.0.1 first.
+3. For SPDX 2 and CycloneDX, `convert` to SPDX 3.0.1, and `validate` on the output.
+4. `convert` of the SPDX 3.0.1 document to SPDX 2.3 and to CycloneDX 1.6, and `validate` on both outputs.
+
+A file "passes" when the step finds no violation. The problems in the source data were then confirmed in the files themselves.
+
+## Results for each source
+
+The columns "SPDX 3", "SPDX 2.3", and "CycloneDX" give the outputs that pass `validate`, out of the outputs that exist.
+
+| Source | Input passes | SPDX 3 | SPDX 2.3 | CycloneDX | NTIA | CISA | BSI |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Android | 0 of 2 | 0 of 2 | 2 of 2 | 2 of 2 | 0 | 0 | 0 |
+| Zephyr | 18 of 20 | 13 of 15 | 16 of 20 | 18 of 20 | 4 | 0 | 0 |
+| Xen | 0 of 6 | input | 6 of 6 | 6 of 6 | 0 | 0 | 0 |
+| Xen of AMD | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 | 0 | 0 | 0 |
+| Eclipse S-CORE | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 | 0 | 0 | 0 |
+| Yocto 5.3.4 | 2 of 2 | input | 2 of 2 | 2 of 2 | 0 | 0 | 0 |
+| Yocto 5.0.14 | 246 of 249 | 248 of 248 | 248 of 248 | 248 of 248 | 72 | 0 | 0 |
+| syft | 24 of 24 | 24 of 24 | 24 of 24 | 24 of 24 | 0 | 0 | 0 |
+| Trivy | 24 of 24 | 24 of 24 | 24 of 24 | 24 of 24 | 0 | 0 | 0 |
+| Releases | 2 of 4 | 2 of 3 | 2 of 3 | 2 of 3 | 2 | 0 | 0 |
+| GitHub | 3 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | 0 | 0 | 0 |
+| bom-shelter | 12 of 52 | 17 of 48 | 21 of 48 | 18 of 48 | 2 | 0 | 1 |
+| spdx-examples | 40 of 56 | 30 of 30 | 56 of 56 | 56 of 56 | 5 | 0 | 1 |
+| bom-examples | 59 of 66 | 66 of 66 | 66 of 66 | 59 of 66 | 0 | 0 | 0 |
+
+Two valid SPDX 3 inputs of Zephyr give SPDX 2.3 that does not pass. They import other documents without a hash, and SPDX 2.3 needs a checksum in each entry of `externalDocumentRefs`.
+
+The rules that fail most often are these:
+
+- NTIA: another unique identifier (347 files), the supplier (326), and the version (227).
+- CISA: the context of the generation (507 files), the producer (425), and the hash (417).
+- BSI: the creator of the SBOM with an email or a URL (477 files), and the properties for executable, archive, and structured files (432 each).
+
+## Problems in the source data
+
+### Android
+
+- Two pairs of files share one `SPDXID` in each SBOM. The generator replaces `_` with `-` in a path, so `kotlinx_coroutines_android` and `kotlinx-coroutines-android` become one identifier. SPDX 2.3 needs a unique identifier.
+- 2,876 of the 8,588 files in the x86-64 SBOM have the SHA1 of an empty file.
+- 55 of the 853 packages have no `versionInfo`, and 804 have no external reference such as a Package URL.
+
+### Zephyr
+
+- `zephyr-v3.7.0.spdx` writes the relationship type as `describes` in 35,873 lines. The enumeration of SPDX 2.3 has only `DESCRIBES`.
+- `zephyr-v3.7.0.spdx` uses the license `UNLICENSED`, and `zephyr-v4.3.0.spdx` has `LicenseInfoInFile: tag.`. Neither is a license identifier. The second one seems to be a word of a sentence in a source file.
+- The creators are `Person: Anonymous ()` and `Organization: Anonymous ()`, the default values of the tool `reuse`.
+
+### Xen (third party)
+
+- The five generated files give a bare SHA1 as the value of the type `gitoid`, 2,433 times. A gitoid has the form `gitoid:blob:sha1:…`.
+- Their `@context` is a list with extra prefixes. The JSON Schema of SPDX 3.0.1 allows only the official context there.
+- `xen-safety-case-relationships.example.spdx.json` uses the class `Artifact`, which is abstract.
+
+### Eclipse S-CORE
+
+The files are valid. In the SBOM of `reference_integration`, 187 of 422 packages have no version, and 188 have no Package URL.
+
+### Yocto
+
+- In 5.0.14, two of the 248 documents have an `SPDXID` with `_`, such as `SPDXRef-Recipe-gcc-cross-x86_64`. SPDX 2 allows letters, digits, `.`, and `-`.
+- The archive also has `index.json`, which is an index and no SPDX document. bomsmith refuses it.
+- In 5.3.4, both SPDX 3 files are valid.
+
+### Releases and GitHub
+
+- The manifest of sbom-tool uses `OTHER` as a license in 21 places and does not define two `LicenseRef-` names. One Package URL is `https://github.com/actions/virtual-environments`, which has no `pkg:` scheme.
+- The file `.sbom` in the release of syft has the JSON format of syft itself. bomsmith refuses it.
+- In 7 of the 10 SBOMs of GitHub, packages use `LicenseRef-scancode-…` names that `hasExtractedLicensingInfos` does not define.
+
+### Public collections
+
+- bom-shelter collects SBOMs as they were found, so many are invalid on purpose. 18 files have 767 CPE names with a wrong form, such as an unescaped `/` in `cpe:2.3:a:golang:x/oauth2:…`. 37 files have a value with a wrong pattern, such as a time with fractions of a second.
+- bomsmith refuses 4 files of bom-shelter. `maubot-spdx.json` is a list of license texts, and `bashrc2-sbom-cdx.json` is the output of a scanner, so neither is an SBOM. In `powershell.spdx.json`, `hasFiles` is no array. `powershell-2.2.6.spdx.json` has the text of a web page after the document.
+- 16 SPDX 3 files of spdx-examples use `NOASSERTION` as a license expression. SPDX 3.0.1 has `NoAssertionLicense` for this.
+- 7 files of bom-examples do not follow the schema of 1.6. For example, four have a URL that is no IRI reference.
+
+## Defects of bomsmith
+
+| Defect | Found in | State |
+| --- | --- | --- |
+| Relationships that differ only in the comment became one element with several comments, which is invalid SPDX 3 | 28 files of Yocto 5.0.14 | Corrected (B66) |
+| The file type `IMAGE` became the media type `image/*`, which CycloneDX 1.6 refuses | Android, Zephyr | Corrected |
+| `validate` refused license names that are newer than SPDX License List 3.24.0, such as `DocBook-XML` | syft, Trivy | Corrected (B68) |
+| A violation of a rule of the SPDX 3.0.1 model had an empty message | Several | Corrected |
+| Two elements with one `SPDXID` become one SPDX 3 element with two names | Android | Open. The input is invalid, and `validate` reports it |
+
+## Limits
+
+- The Xen files with SPDX 3 come from a third party. No SBOM that the Xen Project publishes was found.
+- The CISA and BSI packs are drafts, and a person who knows the standards has not reviewed them.
+- The Android SBOMs come from a build server, not from a device in a shop.
+- `restore` was not run on these files.

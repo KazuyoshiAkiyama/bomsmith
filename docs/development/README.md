@@ -7,6 +7,7 @@ These documents are for people who change bomsmith. The documents for users are 
 - [rust-implementation.md](rust-implementation.md) describes the structure of the code and connects the theorems of the Lean model to the tests.
 - [open-questions.md](open-questions.md) records each decision with its options.
 - [ambiguities.md](ambiguities.md) lists the places where SPDX 3 or the mapping has two readings.
+- [real-sboms.md](real-sboms.md) reports a check with real SBOMs, and the problems that it found in the source data.
 - [terms.md](terms.md) defines the terms and labels of these records.
 - [mapping/](mapping/) holds the mappings between the formats.
 - [p0/](p0/) and [p1/](p1/) hold the contracts and reports of the Lean model.
