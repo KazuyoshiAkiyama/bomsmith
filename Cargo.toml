@@ -18,7 +18,7 @@ bomsmith-fmt-spdx3 = { path = "crates/bomsmith-fmt-spdx3", version = "0.1.0" }
 bomsmith-model = { path = "crates/bomsmith-model", version = "0.1.0" }
 regex = "1"
 sha2 = "0.10"
-spdx3-rs = { git = "https://github.com/KazuyoshiAkiyama/spdx3-rs", rev = "91b7f18", version = "0.0.2" }
+spdx3-rs = "0.1.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

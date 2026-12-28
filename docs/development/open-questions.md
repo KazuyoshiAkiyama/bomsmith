@@ -993,7 +993,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J57. How bomsmith uses `spdx3-rs`
 
 - Problem. `spdx3-rs` is not on crates.io, and its API can change.
-- Adopted. `Cargo.toml` names the repository and one commit. One module of bomsmith uses it. The module `json` of bomsmith parses the same input first, for the limits and the lone surrogates.
+- Adopted. `Cargo.toml` named the repository and one commit until 2026-12-28. Since then it names version 0.1.0 of crates.io, and `Cargo.lock` holds the exact version and its checksum. One module of bomsmith uses it. The module `json` of bomsmith parses the same input first, for the limits and the lone surrogates.
 - Reason. Each build uses the same code, and a new version changes one module. The cost is a second parse of each SPDX 3 input.
 - Other options. Wait for a publication on crates.io. `cargo install` from crates.io then works. Copy the code. The build needs no second repository.
 
@@ -1142,11 +1142,9 @@ Decided on 2026-12-27. The maintainer decided to publish all seven crates on cra
 
 The publication has these steps:
 
-1. Publish a version of `spdx3-rs` with the interface that bomsmith uses. On 2026-12-27, crates.io had only version 0.0.1, which reserves the name.
-2. Set `version` of `spdx3-rs` in `Cargo.toml` to that version, and remove `git` and `rev`.
-3. Change `publish = false` in `[workspace.package]` to `publish = true`.
-4. Run `cargo publish --workspace --exclude xtask`. Cargo uploads each crate after its dependencies.
-5. If crates.io refuses the last crates, publish each one with `cargo publish -p` after the wait that the message gives. crates.io [limits the number of new crates](https://github.com/rust-lang/crates.io/blob/main/src/rate_limiter.rs) from one account: five at once, and then one every ten minutes.
+1. Change `publish = false` in `[workspace.package]` to `publish = true`.
+2. Run `cargo publish --workspace --exclude xtask`. Cargo uploads each crate after its dependencies.
+3. If crates.io refuses the last crates, publish each one with `cargo publish -p` after the wait that the message gives. crates.io [limits the number of new crates](https://github.com/rust-lang/crates.io/blob/main/src/rate_limiter.rs) from one account: five at once, and then one every ten minutes.
 
 ## B45. The license in the specification
 
