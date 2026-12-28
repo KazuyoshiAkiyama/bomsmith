@@ -30,7 +30,6 @@ def names(out):
     return sorted(p["name"] for p in nodes(out, "software_Package"))
 
 
-#   app -> lib -> base,  app -> tool (build),  other -> lib
 PRODUCT = spdx2(*(package(n, "1", id=n) for n in ("app", "lib", "base", "tool", "other")), relationships=[
     ("DOCUMENT", "DESCRIBES", "app"), ("DOCUMENT", "DESCRIBES", "other"), ("app", "DEPENDS_ON", "lib"), ("app", "CONTAINS", "base"),
     ("lib", "DEPENDS_ON", "base"), ("tool", "BUILD_TOOL_OF", "app"), ("other", "DEPENDS_ON", "lib")])

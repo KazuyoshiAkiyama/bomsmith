@@ -283,7 +283,7 @@ pub(super) fn slice(
     print(&slice.summary())
 }
 
-/// The text files of a directory by the identifier in lower case. A license has no case in an expression.
+/// A license has no case in an expression.
 fn listed_texts(directory: &str) -> Result<HashMap<String, PathBuf>, String> {
     let at = |e| format!("{directory}: {e}");
     let mut found = HashMap::new();

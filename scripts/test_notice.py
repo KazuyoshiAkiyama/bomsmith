@@ -82,7 +82,7 @@ class Notice(unittest.TestCase):
         for i in (1, 2):
             elements += [
                 {"type": "simplelicensing_SimpleLicensingText", "spdxId": f"urn:t{i}", "simplelicensing_licenseText": f"text {i}"},
-                {"type": "simplelicensing_LicenseExpression", "spdxId": f"urn:e{i}", "simplelicensing_licenseExpression": "LicenseRef-1",
+                {"type": "simplelicensing_LicenseExpression", "spdxId": f"urn:e{i}", "simplelicensing_licenseExpression": "licenseref-1",
                  "simplelicensing_customIdToUri": [{"type": "DictionaryEntry", "key": "LicenseRef-1", "value": f"urn:t{i}"}]},
                 {"type": "Relationship", "spdxId": f"urn:r{i}", "from": "urn:p", "relationshipType": "hasDeclaredLicense", "to": [f"urn:e{i}"]}]
         out, _ = self.notice(spdx3(*elements))
@@ -128,7 +128,7 @@ class Notice(unittest.TestCase):
 
     def test_hidden_characters_are_left_out(self):
         for form in ("text", "markdown", "html"):
-            out, _ = self.notice(spdx2(package("a\u202egpj\u200b", licenseDeclared="MIT", copyrightText="x\u202ey\u2028z")), "--format", form)
+            out, _ = self.notice(spdx2(package("a\u061c\u202egpj\u200b", licenseDeclared="MIT", copyrightText="x\u202ey\u2028z")), "--format", form)
             self.assertIn("agpj", out)
             self.assertIn("xy\nz", out)
 

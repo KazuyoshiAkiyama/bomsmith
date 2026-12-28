@@ -26,17 +26,13 @@ struct Entry {
     package_url: Option<String>,
     copyright: Option<String>,
     attributions: BTreeSet<String>,
-    /// The headings of its license texts that say more than the license.
-    texts: BTreeSet<String>,
+    text_headings: BTreeSet<String>,
 }
 
 pub struct Notice {
     title: String,
-    /// How many components say the same.
     entries: BTreeMap<Entry, usize>,
-    /// Each license text under a heading that no other text has.
     texts: BTreeMap<String, Rc<str>>,
-    /// The heading of each text, by the license.
     headings: HashMap<String, HashMap<Rc<str>, String>>,
     missing: BTreeMap<&'static str, BTreeSet<String>>,
 }
@@ -83,7 +79,12 @@ pub fn notice(
         }
         let kept = kept_texts(graph, properties);
         let mut headings = BTreeSet::new();
-        for LicenseText { id, name, text } in terms.into_iter().flatten().flat_map(|of| &of.texts) {
+        for LicenseText {
+            id,
+            custom_name,
+            text,
+        } in terms.into_iter().flatten().flat_map(|of| &of.texts)
+        {
             let text = match text {
                 Source::Own(own) => kept.get(&**own).cloned().unwrap_or(Some(own.clone())),
                 Source::Listed => match kept.get(&**id) {
@@ -96,7 +97,7 @@ pub fn notice(
                 notice.miss("licenseText", id);
                 continue;
             };
-            let title = match name {
+            let title = match custom_name {
                 Some(name) => format!("{id}: {name}"),
                 None => id.clone(),
             };
@@ -117,15 +118,13 @@ pub fn notice(
             package_url: component.shown(Field::PackageUrl).map(str::to_owned),
             copyright,
             attributions: texts(properties, "software_attributionText").collect(),
-            texts: headings,
+            text_headings: headings,
         };
         *notice.entries.entry(entry).or_default() += 1;
     }
     notice
 }
 
-/// The license texts that the CycloneDX file has and SPDX 3 does not, by the identifier of the license or by the text
-/// before it is decoded. A text that is no UTF-8 is `None`.
 fn kept_texts(graph: &Graph, properties: &Properties) -> HashMap<String, Option<Rc<str>>> {
     let entries = objects(properties, "extension").filter_map(|node| graph.nodes.get(node));
     let entries = entries.flat_map(|extension| objects(extension, "extension_cdxProperty"));
@@ -246,7 +245,7 @@ impl Notice {
             if *count > 1 {
                 page.line("Components", &count.to_string());
             }
-            for text in &entry.texts {
+            for text in &entry.text_headings {
                 page.line("License text", text);
             }
             match &entry.copyright {
@@ -332,7 +331,6 @@ impl Page {
         };
     }
 
-    /// A text of an SBOM, with its own line breaks.
     fn block(&mut self, text: &str) {
         let is_shown = |c: &char| !is_hidden(*c) && (!c.is_control() || matches!(c, '\n' | '\t'));
         let text = text

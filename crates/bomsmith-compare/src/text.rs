@@ -86,7 +86,6 @@ fn parsed(expression: &str, rename: Rename) -> Option<String> {
     parser.tokens.is_empty().then(|| canonical.text())
 }
 
-/// The licenses and exceptions of an expression, or nothing when the text is no expression.
 pub(crate) fn names_in(expression: &str) -> Option<Vec<String>> {
     let names = RefCell::new(Vec::new());
     parsed(expression, &|name| {
@@ -96,7 +95,6 @@ pub(crate) fn names_in(expression: &str) -> Option<Vec<String>> {
     Some(names.into_inner())
 }
 
-/// `one AND other`, with parentheses around a part that has an `OR`.
 pub(crate) fn joined(parts: &[&str], operator: &str) -> String {
     let in_parentheses = |part: &&str| {
         let mut words = part.split_whitespace();

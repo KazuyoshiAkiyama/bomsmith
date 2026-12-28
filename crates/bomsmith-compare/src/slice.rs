@@ -14,7 +14,6 @@ use crate::identity::package_of;
 use crate::merge::Settings;
 use crate::text::{canonical_purl, digest};
 
-/// `from` is made of `to`, or needs it.
 const PARTS: [&str; 28] = [
     "contains",
     "dependsOn",
@@ -55,8 +54,7 @@ const ASSESSMENTS: [&str; 5] = [
     "hasAssessmentFor",
     "underInvestigationFor",
 ];
-/// `to` is another component, and neither is a part of the other.
-const RELATIVES: [&str; 3] = ["amendedBy", "hasVariant", "packagedBy"];
+const NOT_FOLLOWED: [&str; 3] = ["amendedBy", "hasVariant", "packagedBy"];
 const SCOPES: [&str; 6] = ["build", "design", "development", "other", "runtime", "test"];
 const COLLECTIONS: [&str; 5] = [
     "SpdxDocument",
@@ -121,7 +119,6 @@ fn edge(properties: &Properties) -> Option<Edge<'_>> {
 }
 
 struct Parts<'g> {
-    /// Components and builds, also those of another file. A slice can cut them, and everything else belongs to one of them.
     parts: HashSet<&'g Term>,
     collections: HashSet<&'g Term>,
 }
@@ -130,7 +127,6 @@ struct Slicer<'g> {
     graph: &'g Graph,
     parts: Parts<'g>,
     chosen: HashSet<&'g Term>,
-    /// Creators, licenses, vulnerabilities, relationships, and annotations.
     attached: HashSet<&'g Term>,
 }
 
@@ -191,7 +187,7 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
             if !is_assessment {
                 parts.parts.extend(Some(edge.from).filter(is_external));
             }
-            let kinds = [&PARTS[..], &PRODUCTS[..], &RELATIVES[..]];
+            let kinds = [&PARTS[..], &PRODUCTS[..], &NOT_FOLLOWED[..]];
             if is_assessment || kinds.iter().any(|kinds| kinds.contains(&edge.kind)) {
                 parts.parts.extend(edge.to.into_iter().filter(is_external));
             }
@@ -308,10 +304,8 @@ fn objects_in<'p>(pairs: &'p [(Iri, Term)], property: &str) -> impl Iterator<Ite
     pairs.map(|(_, value)| value)
 }
 
-/// What a slice writes, and what it could not keep.
 struct Out {
     graph: Graph,
-    /// Elements that the slice names and does not have.
     references: BTreeSet<Term>,
     dropped_references: usize,
     shortened: usize,
@@ -383,7 +377,6 @@ impl<'g> Slicer<'g> {
         self.chosen.extend(file);
     }
 
-    /// The relationship that an annotation was about can be left out.
     fn remove_annotations_without_subject(&self, out: &mut Graph) {
         loop {
             let has_no_subject = |properties: &Properties| {
@@ -412,7 +405,6 @@ impl<'g> Slicer<'g> {
         self.chosen.contains(node) || self.attached.contains(node)
     }
 
-    /// Adds what the chosen components need, until nothing is missing.
     fn attach(&mut self) {
         let mut open: Vec<&'g Term> = self.chosen.union(&self.attached).copied().collect();
         loop {
@@ -448,7 +440,6 @@ impl<'g> Slicer<'g> {
         }
     }
 
-    /// Whether a relationship or an annotation says something about a kept element.
     fn belongs(&self, properties: &Properties) -> bool {
         if let Some(subject) = objects(properties, "subject").next() {
             return self.is_kept(subject);
@@ -532,7 +523,7 @@ impl<'g> Slicer<'g> {
                     Term::Blank(_) => self.graph.nodes.get(object),
                     _ => None,
                 };
-                if let Some(json) = nested.filter(|_| out.is_cut).and_then(vulnerability) {
+                if let Some(json) = nested.filter(|_| out.is_cut).and_then(without_affects) {
                     let value = iri("extension_cdxPropValue");
                     for (of, objects) in nested.into_iter().flatten() {
                         for of_entry in objects.iter().filter(|_| *of != value) {
@@ -543,8 +534,8 @@ impl<'g> Slicer<'g> {
                     out.graph.insert(node, property, object.clone());
                     continue;
                 }
-                let kept_json = nested.filter(|_| out.is_cut).and_then(kept_json);
-                if let Some(name) = kept_json {
+                let left_out_entry = nested.filter(|_| out.is_cut).and_then(left_out_entry);
+                if let Some(name) = left_out_entry {
                     out.left_out.insert(name);
                     continue;
                 }
@@ -620,8 +611,7 @@ impl<'g> Slicer<'g> {
     }
 }
 
-/// The CycloneDX JSON of a vulnerability without the components that it affects, which the relationships name.
-fn vulnerability(properties: &Properties) -> Option<String> {
+fn without_affects(properties: &Properties) -> Option<String> {
     let text = |property| Some(key(objects(properties, property).next()?));
     text("extension_cdxPropName").filter(|name| name == "bomsmith:cdx:vulnerability")?;
     let json = json::parse(text("extension_cdxPropValue")?.as_bytes()).ok()?;
@@ -630,9 +620,7 @@ fn vulnerability(properties: &Properties) -> Option<String> {
     Some(Json::Object(fields).to_string())
 }
 
-/// The name of an entry that bomsmith keeps from the input and that can name other components.
-/// Only a single value, such as the scope, is about its own component.
-fn kept_json(properties: &Properties) -> Option<String> {
+fn left_out_entry(properties: &Properties) -> Option<String> {
     let text = |property| Some(key(objects(properties, property).next()?));
     let name = text("extension_cdxPropName").filter(|name| name.starts_with("bomsmith:"))?;
     let value = text("extension_cdxPropValue").unwrap_or_default();

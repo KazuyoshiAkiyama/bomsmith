@@ -340,22 +340,24 @@ impl<'g> Licenses<'g> {
         }
     }
 
-    /// The element that the SBOM has for an identifier in the expression of `license`.
     fn elements_of(&self, license: &Properties) -> impl Fn(&str) -> Option<Term> {
         let entries = objects(license, "simplelicensing_customIdToUri");
         let elements = entries.filter_map(|entry| {
             let entry = self.graph.nodes.get(entry)?;
             let uri = texts(entry, "value").next()?;
-            Some((texts(entry, "key").next()?, Term::Iri(uri.into())))
+            let id = texts(entry, "key").next()?.to_ascii_lowercase();
+            Some((id, Term::Iri(uri.into())))
         });
         let elements: HashMap<String, Term> = elements.collect();
         move |id| {
             let custom = || self.expressions.custom.get(id);
-            elements.get(id).or_else(custom).cloned()
+            elements
+                .get(&id.to_ascii_lowercase())
+                .or_else(custom)
+                .cloned()
         }
     }
 
-    /// The expression of a license, and the text of each license and exception in it.
     pub(crate) fn terms(&self, license: &Term, path: &mut Vec<Term>) -> Terms {
         let id = key(license);
         let kind = short(&id);
@@ -443,7 +445,7 @@ impl<'g> Licenses<'g> {
                     && !is_a(of, "expandedlicensing_ListedLicenseException")
             });
         LicenseText {
-            name: properties
+            custom_name: properties
                 .and_then(|of| texts(of, "name").next())
                 .filter(|name| is_custom && *name != id),
             text: match own {
@@ -497,15 +499,13 @@ pub(crate) struct Terms {
 #[derive(Clone)]
 pub(crate) struct LicenseText {
     pub(crate) id: String,
-    /// The name of a license that is not on the SPDX License List.
-    pub(crate) name: Option<String>,
+    pub(crate) custom_name: Option<String>,
     pub(crate) text: Source,
 }
 
 #[derive(Clone)]
 pub(crate) enum Source {
     Own(Rc<str>),
-    /// The SPDX License List has the text.
     Listed,
     Missing,
 }
@@ -514,7 +514,7 @@ impl LicenseText {
     fn missing(id: &str) -> LicenseText {
         LicenseText {
             id: id.to_owned(),
-            name: None,
+            custom_name: None,
             text: Source::Missing,
         }
     }
