@@ -308,11 +308,14 @@ impl<'a> Converter<'a> {
             return;
         }
         let synthesized = self.out.synthesized.entry(subject.clone()).or_default();
-        let is_last = synthesized
-            .origins
-            .last()
-            .is_some_and(|last| Rc::ptr_eq(last, &self.place));
-        if !is_last && self.origins.insert((subject.clone(), self.place.clone())) {
+        let is_new = match synthesized.origins.as_slice() {
+            // Most nodes have one place, which stays out of `origins`.
+            [] => true,
+            [first, .., last] if Rc::ptr_eq(last, &self.place) || *first == self.place => false,
+            [only] if *only == self.place => false,
+            _ => self.origins.insert((subject.clone(), self.place.clone())),
+        };
+        if is_new {
             synthesized.origins.push(self.place.clone());
         }
     }
