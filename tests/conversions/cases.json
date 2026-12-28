@@ -3015,6 +3015,63 @@
    }
   },
   {
+   "id": "D41",
+   "group": "Rule packs",
+   "title": "Fields that are present and state nothing",
+   "situation": "The package `app` has an empty `versionInfo`, and its license is `NOASSERTION`. It links `lib` with `STATIC_LINK`.",
+   "result": "`bomsmith check --pack cisa` reports that `app` has no version and no license. The static link counts as a dependency relationship.",
+   "reason": "The minimum elements ask for data about the component. An empty text and `NOASSERTION` give none.",
+   "look": "The results name the rules `ComponentVersion` and `ComponentLicense` for `app`. The package `lib` has a version and a license, so it has no result. The third result is about the document, because this SBOM does not say in which phase it was made.",
+   "record": "B64",
+   "input": "d41.spdx.json",
+   "steps": [
+    "check"
+   ],
+   "packs": [
+    "cisa"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "pack:cisa:ComponentVersion"
+    ],
+    [
+     "output",
+     "has",
+     "pack:cisa:ComponentLicense"
+    ],
+    [
+     "output",
+     "lacks",
+     "ComponentDependencyRelationship"
+    ],
+    [
+     "output",
+     "lacks",
+     "d41#SPDXRef-lib"
+    ]
+   ],
+   "marks": {
+    "input": [
+     [
+      "\"name\": \"app\"",
+      "\"versionInfo\""
+     ],
+     "\"licenseDeclared\": \"NOASSERTION\"",
+     "STATIC_LINK"
+    ],
+    "steps": [
+     {
+      "output": [
+       "cisa:ComponentVersion",
+       "cisa:ComponentLicense"
+      ]
+     }
+    ]
+   }
+  },
+  {
    "id": "J36",
    "group": "Rule packs",
    "title": "A result that has several causes",

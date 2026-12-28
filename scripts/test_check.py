@@ -254,8 +254,8 @@ class HostFunctions(unittest.TestCase):
 class Packs(unittest.TestCase):
     def test_ntia_requires_a_supplier_and_a_version(self):
         missing = results(document(), "ntia")
-        self.assertIn(("minCount", "p", "suppliedBy", ""), missing)
-        self.assertIn(("minCount", "p", "packageVersion", ""), missing)
+        self.assertIn(("qualifiedMinCount", "p", "suppliedBy", ""), missing)
+        self.assertIn(("qualifiedMinCount", "p", "packageVersion", ""), missing)
         complete = results(document(suppliedBy=NS + "a", software_packageVersion="1"), "ntia")
         self.assertFalse([r for r in complete if r[2]])
 
@@ -274,6 +274,59 @@ class Packs(unittest.TestCase):
         self.assertEqual(without_file_name(), [NS + "p"])
         file = {"type": "software_File", "spdxId": NS + "f", "name": "p.so"}
         self.assertEqual(without_file_name(file, relationship(NS + "f", relationshipType="contains")), [])
+
+    def rules_that_fail(self, pack, *nodes, **fields):
+        _, [result] = bomsmith(document(*nodes, **fields), "--pack", pack)
+        return {r["rule"].rsplit(":", 1)[-1] for r in result["results"] if r["focus"] == NS + "p"}
+
+    def test_a_blank_text_and_noassertion_state_nothing(self):
+        agent = {"type": "Organization", "spdxId": NS + "s"}
+        license = {"type": "simplelicensing_LicenseExpression", "spdxId": NS + "l"}
+        of_license = relationship(NS + "l", relationshipType="hasDeclaredLicense")
+        def fails(rule, pack, text):
+            identifier = {"type": "ExternalIdentifier", "externalIdentifierType": "other", "identifier": text}
+            nodes, fields = {
+                "ComponentName": ([], {"name": text}),
+                "ComponentVersion": ([], {"software_packageVersion": text}),
+                "SupplierName": ([{**agent, "name": text}], {"suppliedBy": NS + "s"}),
+                "ComponentProducer": ([{**agent, "name": text}], {"originatedBy": [NS + "s"]}),
+                "ComponentLicense": ([{**license, "simplelicensing_licenseExpression": text}, of_license], {}),
+                "ComponentHash": ([], {"verifiedUsing": [{"type": "Hash", "algorithm": "sha256", "hashValue": text}]}),
+                "ComponentIdentifiers": ([], {"externalIdentifier": [identifier]}),
+            }[rule]
+            return rule in self.rules_that_fail(pack, *nodes, **fields)
+        for rule, pack in (("ComponentName", "ntia"), ("ComponentVersion", "ntia"), ("SupplierName", "ntia"), ("ComponentProducer", "cisa"),
+                           ("ComponentLicense", "cisa"), ("ComponentHash", "cisa"), ("ComponentIdentifiers", "cisa")):
+            for text, says_nothing in (("", True), (" \n", True), ("NOASSERTION", True), ("NONE", False), (" a\n", False)):
+                with self.subTest(rule, text=text):
+                    self.assertEqual(fails(rule, pack, text), says_nothing)
+
+    def test_the_license_individual_for_no_assertion_states_no_license(self):
+        for name, says_nothing in (("NoAssertionLicense", True), ("NoneLicense", False)):
+            to = relationship("https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/" + name, relationshipType="hasConcludedLicense")
+            for pack, rule in (("cisa", "ComponentLicense"), ("bsi-tr-03183-2", "DistributionLicences")):
+                self.assertEqual(rule in self.rules_that_fail(pack, to), says_nothing)
+
+    def test_a_vex_supplier_without_a_name_in_its_text_is_no_supplier(self):
+        def warnings(name):
+            vex = {"type": "security_VexFixedVulnAssessmentRelationship", "spdxId": NS + "v", "from": NS + "w", "to": [NS + "p"], "relationshipType": "fixedIn", "suppliedBy": NS + "s"}
+            nodes = [vex, {"type": "security_Vulnerability", "spdxId": NS + "w"}, {"type": "Organization", "spdxId": NS + "s", "name": name}]
+            return [r for r in results(document(*nodes), "cisa-vex") if r[0] == "sparql" and r[1] == "v"]
+        self.assertTrue(warnings(" "))
+        self.assertFalse(warnings("S"))
+
+    def test_a_link_is_a_dependency_relationship(self):
+        library = {"type": "software_Package", "spdxId": NS + "q", "name": "q"}
+        for kind, is_dependency in (("hasStaticLink", True), ("hasDynamicLink", True), ("hasOptionalDependency", True), ("hasExample", False)):
+            with self.subTest(kind):
+                failed = self.rules_that_fail("ntia", library, relationship(NS + "q", relationshipType=kind))
+                self.assertEqual("DependencyRelationship" not in failed, is_dependency)
+
+    def test_a_reference_of_a_package_manager_is_an_identifier(self):
+        for kind, locator, is_identifier in (("npm", "a@1", True), ("npm", "", False), ("vcs", "a@1", False)):
+            with self.subTest(kind, locator=locator):
+                failed = self.rules_that_fail("ntia", externalRef=[{"type": "ExternalRef", "externalRefType": kind, "locator": [locator]}])
+                self.assertEqual("OtherUniqueIdentifiers" not in failed, is_identifier)
 
     def test_an_external_id_that_is_a_blank_node_declares_no_element(self):
         spdx_document = {"type": "SpdxDocument", "spdxId": NS + "d", "import": [{"type": "ExternalMap", "externalSpdxId": {"@id": "_:b"}}]}

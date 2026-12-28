@@ -12,7 +12,7 @@ NAMES = {definition["@id"]: name for name, definition in CONTEXT.items() if isin
 SUPER_CLASSES = {}
 for name, above in re.findall(r'\("([^"]+)", "([^"]+)"\)', RULES.partition("INDIVIDUALS")[0]):
     SUPER_CLASSES.setdefault(name, []).append(above)
-TEXTS = ("", "a", "0", "1", "2", "-1", "0.5", "1.0", "7.25", "true", "false", "1e3", "2026-01-01T00:00:00Z", "2026-02-30T00:00:00Z", "2024-02-29T24:00:00Z",
+TEXTS = ("", " ", "\n a", "NOASSERTION", "a", "0", "1", "2", "-1", "0.5", "1.0", "7.25", "true", "false", "1e3", "2026-01-01T00:00:00Z", "2026-02-30T00:00:00Z", "2024-02-29T24:00:00Z",
          "2026-03-01T00:00:00+09:00", "2025-12-31T23:59:59.5Z", "3.0.1", "2.0.0-rc.1+b", "pkg:npm/a@1", "pkg:npm", "cpe:2.3:a:b:c:1:*:*:*:*:*:*:*", "cpe:/a:b:c", "MIT", "MIT OR",
          "GPL-2.0-only WITH Classpath-exception-2.0", "LicenseRef-x", "a@b.org", "ab" * 32, "AB" * 20, "gitoid:blob:sha1:" + "ab" * 20, "swh:1:cnt:" + "ab" * 20, "CVE-2026-12345", "text/plain", "\u0660",
          "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "https://e.org/x", "{?value}")
@@ -75,7 +75,9 @@ def random_checked(seed):
             suffix = name.rsplit("/", 1)[-1]
             kinds = [t[1] for t in sorted(SHAPES[CORE + "Relationship"].get(CORE + "relationshipType", ())) if t[0] == "In"]
             likely = [k for k in kinds if k.rsplit("/", 1)[-1] in {"VexAffected": ["affects"], "VexFixed": ["fixedIn"], "VexNotAffected": ["doesNotAffect"],
-                      "VexUnderInvestigation": ["underInvestigationFor"]}.get(suffix.removesuffix("VulnAssessmentRelationship"), ["hasAssessmentFor", "hasDeclaredLicense", "hasConcludedLicense", "contains", "dependsOn"])]
+                      "VexUnderInvestigation": ["underInvestigationFor"]}.get(suffix.removesuffix("VulnAssessmentRelationship"), ["hasAssessmentFor", "hasDeclaredLicense", "hasConcludedLicense", "contains", "dependsOn", "hasStaticLink", "hasDistributionArtifact"])]
             fields[CORE + "relationshipType"] = {"@id": rng.choice(likely or kinds or ["urn:x"])}
+            if "License" in str(fields[CORE + "relationshipType"]) and rng.random() < 0.3:
+                fields[CORE + "to"] = [{"@id": TERMS + "ExpandedLicensing/NoAssertionLicense"}]
         graph.append({NAMES.get(key, key): value for key, value in fields.items()})
     return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": graph}

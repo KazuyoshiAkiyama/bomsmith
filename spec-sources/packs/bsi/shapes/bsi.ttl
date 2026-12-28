@@ -8,6 +8,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix core: <https://spdx.org/rdf/3.0.1/terms/Core/> .
 @prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix bsm: <urn:bomsmith:sh:> .
 @prefix bsi: <urn:bomsmith:pack:bsi-tr-03183-2:> .
 
 # --- §5.2.1 SBOM ----------------------------------------------------------
@@ -25,9 +26,12 @@ bsi:SbomCreator a sh:NodeShape ;
           $this <https://spdx.org/rdf/3.0.1/terms/Core/creationInfo>/<https://spdx.org/rdf/3.0.1/terms/Core/createdBy> ?agent .
           {
             ?agent <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id .
-            ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/email> .
+            ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/email> ;
+                <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?email .
+            FILTER (!REGEX(STR(?email), "^\\\\s*$"))
           } UNION {
             ?agent <https://spdx.org/rdf/3.0.1/terms/Core/externalRef>/<https://spdx.org/rdf/3.0.1/terms/Core/locator> ?url .
+            FILTER (!REGEX(STR(?url), "^\\\\s*$"))
           }
         }
       }""" ] .
@@ -51,14 +55,14 @@ bsi:ComponentCreator a sh:NodeShape ;
   sh:targetClass software:Package ;
   sh:property [
     sh:path core:originatedBy ;
-    sh:minCount 1 ;
+    sh:qualifiedValueShape bsm:StatedAgent ; sh:qualifiedMinCount 1 ;
     sh:message "the component has no creator (originatedBy)"@en ] .
 
 bsi:ComponentName a sh:NodeShape ;
   rdfs:label "Component name (5.2.2)" ;
   rdfs:seeAlso <https://www.bsi.bund.de/dok/TR-03183> ;
   sh:targetClass software:Package ;
-  sh:property [ sh:path core:name ; sh:minCount 1 ; sh:message "the component has no name"@en ] .
+  sh:property [ sh:path core:name ; sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ; sh:message "the component has no name"@en ] .
 
 bsi:ComponentVersion a sh:NodeShape ;
   rdfs:label "Component version (5.2.2)" ;
@@ -67,7 +71,7 @@ bsi:ComponentVersion a sh:NodeShape ;
   sh:targetClass software:Package ;
   sh:property [
     sh:path software:packageVersion ;
-    sh:minCount 1 ;
+    sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ;
     sh:message "the component has no version (packageVersion)"@en ] .
 
 bsi:Filename a sh:NodeShape ;
@@ -82,12 +86,15 @@ bsi:Filename a sh:NodeShape ;
         FILTER NOT EXISTS {
           {
             $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty> ?p .
-            ?p <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bsi:component:filename" .
+            ?p <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bsi:component:filename" ;
+               <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropValue> ?stated .
+            FILTER (!REGEX(STR(?stated), "^\\\\s*$"))
           } UNION {
             $this ?r ?file .
             FILTER (?r IN (<urn:bomsmith:rel:contains>, <urn:bomsmith:rel:hasDistributionArtifact>))
             ?file a <https://spdx.org/rdf/3.0.1/terms/Software/File> ;
                   <https://spdx.org/rdf/3.0.1/terms/Core/name> ?name .
+            FILTER (!REGEX(STR(?name), "^\\\\s*$"))
           }
         }
       }""" ] .
@@ -114,8 +121,8 @@ bsi:DistributionLicences a sh:NodeShape ;
   rdfs:seeAlso <https://www.bsi.bund.de/dok/TR-03183> ;
   sh:targetClass software:Package ;
   sh:or (
-    [ sh:path <urn:bomsmith:rel:hasDeclaredLicense> ; sh:minCount 1 ]
-    [ sh:path <urn:bomsmith:rel:hasConcludedLicense> ; sh:minCount 1 ]
+    [ sh:path <urn:bomsmith:rel:hasDeclaredLicense> ; sh:qualifiedValueShape bsm:StatedLicense ; sh:qualifiedMinCount 1 ]
+    [ sh:path <urn:bomsmith:rel:hasConcludedLicense> ; sh:qualifiedValueShape bsm:StatedLicense ; sh:qualifiedMinCount 1 ]
   ) ;
   sh:message "the component has no distribution licence (declared or concluded license)"@en .
 
@@ -131,14 +138,18 @@ bsi:Hash a sh:NodeShape ;
         FILTER NOT EXISTS {
           $this <https://spdx.org/rdf/3.0.1/terms/Core/verifiedUsing> ?h .
           ?h a <https://spdx.org/rdf/3.0.1/terms/Core/Hash> ;
-             <https://spdx.org/rdf/3.0.1/terms/Core/algorithm> ?alg .
+             <https://spdx.org/rdf/3.0.1/terms/Core/algorithm> ?alg ;
+             <https://spdx.org/rdf/3.0.1/terms/Core/hashValue> ?digest .
+          FILTER (!REGEX(STR(?digest), "^\\\\s*$"))
           FILTER (<urn:bomsmith:fn:set.contains>("hash-algorithms", STRAFTER(STR(?alg), "/HashAlgorithm/")))
         }
         FILTER NOT EXISTS {
           $this <urn:bomsmith:rel:hasDistributionArtifact> ?file .
           ?file <https://spdx.org/rdf/3.0.1/terms/Core/verifiedUsing> ?h .
           ?h a <https://spdx.org/rdf/3.0.1/terms/Core/Hash> ;
-             <https://spdx.org/rdf/3.0.1/terms/Core/algorithm> ?alg .
+             <https://spdx.org/rdf/3.0.1/terms/Core/algorithm> ?alg ;
+             <https://spdx.org/rdf/3.0.1/terms/Core/hashValue> ?digest .
+          FILTER (!REGEX(STR(?digest), "^\\\\s*$"))
           FILTER (<urn:bomsmith:fn:set.contains>("hash-algorithms", STRAFTER(STR(?alg), "/HashAlgorithm/")))
         }
       }""" ] .
@@ -155,7 +166,9 @@ bsi:ExecutableProperty a sh:NodeShape ;
         FILTER NOT EXISTS {
           {
             $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty> ?p .
-            ?p <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bsi:component:executable" .
+            ?p <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bsi:component:executable" ;
+               <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropValue> ?stated .
+            FILTER (!REGEX(STR(?stated), "^\\\\s*$"))
           } UNION {
             $this <https://spdx.org/rdf/3.0.1/terms/Software/primaryPurpose>|<https://spdx.org/rdf/3.0.1/terms/Software/additionalPurpose> <https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/executable> .
           }
@@ -174,7 +187,9 @@ bsi:ArchiveProperty a sh:NodeShape ;
         FILTER NOT EXISTS {
           {
             $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty> ?p .
-            ?p <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bsi:component:archive" .
+            ?p <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bsi:component:archive" ;
+               <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropValue> ?stated .
+            FILTER (!REGEX(STR(?stated), "^\\\\s*$"))
           } UNION {
             $this <https://spdx.org/rdf/3.0.1/terms/Software/primaryPurpose>|<https://spdx.org/rdf/3.0.1/terms/Software/additionalPurpose> <https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/archive> .
           }
@@ -192,6 +207,8 @@ bsi:StructuredProperty a sh:NodeShape ;
       SELECT $this WHERE {
         FILTER NOT EXISTS {
           $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty> ?p .
-          ?p <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bsi:component:structured" .
+          ?p <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bsi:component:structured" ;
+             <https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropValue> ?stated .
+          FILTER (!REGEX(STR(?stated), "^\\\\s*$"))
         }
       }""" ] .

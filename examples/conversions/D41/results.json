@@ -1,0 +1,48 @@
+{
+  "checks": [
+    {
+      "id": "cisa",
+      "violations": 3,
+      "warnings": 0,
+      "results": [
+        {
+          "rule": "urn:bomsmith:pack:cisa:ComponentLicense",
+          "severity": "violation",
+          "component": "or",
+          "focus": "https://example.org/d41#SPDXRef-app",
+          "location": "/packages/0",
+          "line": 15,
+          "column": 5,
+          "path": [],
+          "value": "https://example.org/d41#SPDXRef-app",
+          "message": "the component has no declared or concluded license"
+        },
+        {
+          "rule": "urn:bomsmith:pack:cisa:ComponentVersion",
+          "severity": "violation",
+          "component": "qualifiedMinCount",
+          "focus": "https://example.org/d41#SPDXRef-app",
+          "location": "/packages/0",
+          "line": 15,
+          "column": 5,
+          "path": [
+            "https://spdx.org/rdf/3.0.1/terms/Software/packageVersion"
+          ],
+          "message": "the component has no version (packageVersion)"
+        },
+        {
+          "rule": "urn:bomsmith:pack:cisa:SbomGenerationContext",
+          "severity": "violation",
+          "component": "sparql",
+          "focus": "https://example.org/d41#SPDXRef-DOCUMENT",
+          "location": "",
+          "line": 1,
+          "column": 1,
+          "path": [],
+          "value": "https://example.org/d41#SPDXRef-DOCUMENT",
+          "message": "no Sbom element states the generation context (sbomType)"
+        }
+      ]
+    }
+  ]
+}

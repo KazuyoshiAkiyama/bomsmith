@@ -410,5 +410,10 @@
  "A person removed the statement about `lib` from the SPDX 3 document. In the new CycloneDX file, `affects` names `old` only, although the kept JSON still names both.": "人が、SPDX 3 文書から `lib` についての記述を削除した。保存した JSON は両方を指しているが、新しい CycloneDX ファイルの `affects` は `old` だけを指す。",
  "Only `old` has an `affects` relationship. The status of `lib` is in the kept JSON only, because each version of it is unaffected.": "`affects` の関係を持つのは `old` だけである。`lib` はどのバージョンも影響を受けないので、その状態は保存した JSON だけにある。",
  "The homepage has no URI scheme, so the reverse conversion does not write it. It is a loss, although the other package has this text as its name.": "この homepage には URI スキームがないので、逆変換はこの値を書かない。別のパッケージの名前が同じ文字列であっても、損失になる。",
- "SPDX 3.0.1 defines `NoAssertionLicense` for a license with no information, and it reads an empty `copyrightText` as `NOASSERTION`.": "SPDX 3.0.1 は、情報のないライセンスのために `NoAssertionLicense` を定義し、空の `copyrightText` を `NOASSERTION` と同じ意味で扱うためである。"
+ "SPDX 3.0.1 defines `NoAssertionLicense` for a license with no information, and it reads an empty `copyrightText` as `NOASSERTION`.": "SPDX 3.0.1 は、情報のないライセンスのために `NoAssertionLicense` を定義し、空の `copyrightText` を `NOASSERTION` と同じ意味で扱うためである。",
+ "Fields that are present and state nothing": "項目があっても内容がない場合",
+ "The package `app` has an empty `versionInfo`, and its license is `NOASSERTION`. It links `lib` with `STATIC_LINK`.": "`app` パッケージは `versionInfo` が空で、ライセンスは `NOASSERTION` である。`lib` とは `STATIC_LINK` で結び付いている。",
+ "`bomsmith check --pack cisa` reports that `app` has no version and no license. The static link counts as a dependency relationship.": "`bomsmith check --pack cisa` は、`app` にバージョンとライセンスがないと報告する。静的リンクは依存関係として数える。",
+ "The minimum elements ask for data about the component. An empty text and `NOASSERTION` give none.": "最小要素は、コンポーネントについての情報を求めている。空の文字列と `NOASSERTION` は、その情報を示さないためである。",
+ "The results name the rules `ComponentVersion` and `ComponentLicense` for `app`. The package `lib` has a version and a license, so it has no result. The third result is about the document, because this SBOM does not say in which phase it was made.": "`app` に対して、`ComponentVersion` と `ComponentLicense` の規則が結果に現れる。`lib` にはバージョンとライセンスがあるので、結果はない。3つ目の結果は文書全体についてのもので、この SBOM がライフサイクルのどこで作られたかを示していないためである。"
 }

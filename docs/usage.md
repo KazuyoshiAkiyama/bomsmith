@@ -125,7 +125,7 @@ A rule pack is a set of SHACL rules. For `spdx3`, bomsmith applies `spdx-3.0.1` 
 
 The rules are for SPDX 3.0.1, so bomsmith first converts another format in memory. Each `focus` in the report is therefore the IRI of an element in the converted document. `location`, `line`, and `column` name the element in the input. They are absent when bomsmith cannot find the element, for example a component without a `bom-ref`, and for `tv`. `check` does not add the time of the run to a CycloneDX document without a timestamp, so the rules for the timestamp still find that it is absent.
 
-A pack tells whether a field is present, and not whether its value is useful: an empty version or a license `NOASSERTION` is present. Run `validate` first, because it finds the mistakes of the format, such as two packages with one identifier.
+In the packs for a standard, a blank text and `NOASSERTION` do not count as a value. `NONE` counts, because it says that there is none. Run `validate` first, because it finds the mistakes of the format, such as two packages with one identifier.
 
 The packs for a standard are drafts, and a person who knows the standard has not reviewed them yet.
 

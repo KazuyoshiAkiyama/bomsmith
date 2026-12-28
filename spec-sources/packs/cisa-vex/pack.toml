@@ -10,7 +10,7 @@
 # document times against statement times.
 [pack]
 id = "cisa-vex"
-version = "2023.0.1"
+version = "2023.0.2"
 title = "CISA Minimum Requirements for VEX (2023)"
 status = "draft"
 shapes = ["shapes/*.ttl"]

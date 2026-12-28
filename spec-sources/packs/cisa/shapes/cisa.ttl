@@ -5,6 +5,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix core: <https://spdx.org/rdf/3.0.1/terms/Core/> .
 @prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix bsm: <urn:bomsmith:sh:> .
 @prefix cisa: <urn:bomsmith:pack:cisa:> .
 
 # --- SBOM metadata --------------------------------------------------------
@@ -16,7 +17,7 @@ cisa:SbomAuthor a sh:NodeShape ;
   sh:targetClass core:SpdxDocument ;
   sh:property [
     sh:path ( core:creationInfo core:createdBy ) ;
-    sh:qualifiedValueShape [ sh:or ( [ sh:class core:Person ] [ sh:class core:Organization ] ) ] ;
+    sh:qualifiedValueShape [ sh:and ( bsm:StatedAgent [ sh:or ( [ sh:class core:Person ] [ sh:class core:Organization ] ) ] ) ] ;
     sh:qualifiedMinCount 1 ;
     sh:message "no person or organization is named as the SBOM author (creationInfo/createdBy)"@en ] .
 
@@ -37,7 +38,7 @@ cisa:SbomToolName a sh:NodeShape ;
   sh:targetClass core:SpdxDocument ;
   sh:property [
     sh:path ( core:creationInfo core:createdUsing core:name ) ;
-    sh:minCount 1 ;
+    sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ;
     sh:message "no tool is named (creationInfo/createdUsing with a name)"@en ] .
 
 cisa:SbomGenerationContext a sh:NodeShape ;
@@ -64,7 +65,7 @@ cisa:ComponentProducer a sh:NodeShape ;
   sh:targetClass software:Package ;
   sh:property [
     sh:path core:originatedBy ;
-    sh:minCount 1 ;
+    sh:qualifiedValueShape bsm:StatedAgent ; sh:qualifiedMinCount 1 ;
     sh:message "the component does not name its producer (originatedBy)"@en ] .
 
 cisa:ComponentName a sh:NodeShape ;
@@ -72,7 +73,7 @@ cisa:ComponentName a sh:NodeShape ;
   rdfs:comment "Field 'Component Name'." ;
   rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
   sh:targetClass software:Package ;
-  sh:property [ sh:path core:name ; sh:minCount 1 ; sh:message "the component has no name"@en ] .
+  sh:property [ sh:path core:name ; sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ; sh:message "the component has no name"@en ] .
 
 cisa:ComponentVersion a sh:NodeShape ;
   rdfs:label "Component version" ;
@@ -81,7 +82,7 @@ cisa:ComponentVersion a sh:NodeShape ;
   sh:targetClass software:Package ;
   sh:property [
     sh:path software:packageVersion ;
-    sh:minCount 1 ;
+    sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ;
     sh:message "the component has no version (packageVersion)"@en ] .
 
 cisa:ComponentIdentifiers a sh:NodeShape ;
@@ -89,12 +90,8 @@ cisa:ComponentIdentifiers a sh:NodeShape ;
   rdfs:comment "Field 'Component Identifiers': at least one common identifier such as a Package URL or a CPE." ;
   rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
   sh:targetClass software:Package ;
-  sh:or (
-    [ sh:path software:packageUrl ; sh:minCount 1 ]
-    [ sh:path core:externalIdentifier ; sh:minCount 1 ]
-    [ sh:path software:contentIdentifier ; sh:minCount 1 ]
-  ) ;
-  sh:message "the component has no identifier (packageUrl, externalIdentifier or contentIdentifier)"@en .
+  sh:or ( bsm:HasIdentifier ) ;
+  sh:message "the component has no identifier (packageUrl, externalIdentifier, contentIdentifier, or an externalRef of a package manager)"@en .
 
 cisa:ComponentHash a sh:NodeShape ;
   rdfs:label "Component hash" ;
@@ -102,8 +99,8 @@ cisa:ComponentHash a sh:NodeShape ;
   rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
   sh:targetClass software:Package ;
   sh:or (
-    [ sh:path core:verifiedUsing ; sh:qualifiedValueShape [ sh:class core:Hash ] ; sh:qualifiedMinCount 1 ]
-    [ sh:path ( <urn:bomsmith:rel:hasDistributionArtifact> core:verifiedUsing ) ; sh:qualifiedValueShape [ sh:class core:Hash ] ; sh:qualifiedMinCount 1 ]
+    [ sh:path core:verifiedUsing ; sh:qualifiedValueShape bsm:StatedHash ; sh:qualifiedMinCount 1 ]
+    [ sh:path ( <urn:bomsmith:rel:hasDistributionArtifact> core:verifiedUsing ) ; sh:qualifiedValueShape bsm:StatedHash ; sh:qualifiedMinCount 1 ]
   ) ;
   sh:message "neither the component nor its distribution artifact has a hash (verifiedUsing a Hash)"@en .
 
@@ -113,22 +110,23 @@ cisa:ComponentLicense a sh:NodeShape ;
   rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
   sh:targetClass software:Package ;
   sh:or (
-    [ sh:path <urn:bomsmith:rel:hasDeclaredLicense> ; sh:minCount 1 ]
-    [ sh:path <urn:bomsmith:rel:hasConcludedLicense> ; sh:minCount 1 ]
+    [ sh:path <urn:bomsmith:rel:hasDeclaredLicense> ; sh:qualifiedValueShape bsm:StatedLicense ; sh:qualifiedMinCount 1 ]
+    [ sh:path <urn:bomsmith:rel:hasConcludedLicense> ; sh:qualifiedValueShape bsm:StatedLicense ; sh:qualifiedMinCount 1 ]
   ) ;
   sh:message "the component has no declared or concluded license"@en .
 
 cisa:ComponentDependencyRelationship a sh:NodeShape ;
   rdfs:label "Component dependency relationship" ;
-  rdfs:comment "Field 'Component Dependency Relationship': each component takes part in a contains or dependsOn relationship." ;
+  rdfs:comment "Field 'Component Dependency Relationship': each component takes part in a contains, link, or dependency relationship." ;
   rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
   sh:targetClass software:Package ;
   sh:sparql [
-    sh:message "the component is not part of any contains or dependsOn relationship"@en ;
+    sh:message "the component is not part of any contains, link, or dependency relationship"@en ;
     sh:select """
       SELECT $this WHERE {
         FILTER NOT EXISTS {
           { $this ?r ?other } UNION { ?other ?r $this }
-          FILTER (?r IN (<urn:bomsmith:rel:dependsOn>, <urn:bomsmith:rel:contains>))
+          FILTER (?r IN (<urn:bomsmith:rel:dependsOn>, <urn:bomsmith:rel:contains>,
+            <urn:bomsmith:rel:hasStaticLink>, <urn:bomsmith:rel:hasDynamicLink>, <urn:bomsmith:rel:hasOptionalDependency>, <urn:bomsmith:rel:hasProvidedDependency>, <urn:bomsmith:rel:hasPrerequisite>))
         }
       }""" ] .

@@ -4,7 +4,7 @@
 # unknowns, distribution, access control) are not checkable on a document.
 [pack]
 id = "ntia"
-version = "2021.0.1"
+version = "2021.0.2"
 title = "NTIA Minimum Elements (2021), data fields"
 status = "draft"
 shapes = ["shapes/*.ttl"]

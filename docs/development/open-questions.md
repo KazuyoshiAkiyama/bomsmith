@@ -1389,12 +1389,23 @@ Decided on 2026-12-28. Section 10 of `docs/development/spec.md` asks for a JSON 
 
 A blank node without a name, a part of CycloneDX without a `bom-ref`, and an identifier that the conversion changes have no place in the report. `--sarif FILE` writes SARIF next to the report of bomsmith.
 
-## B64. What the packs accept as present (needs review)
+## B64. What the packs accept as present
 
-A review of `check` on 2026-12-28 found these cases. The packs are drafts, and their rules stay until a person who knows the standards decides.
+A review of `check` on 2026-12-28 found that an empty version and a license `NOASSERTION` satisfied the rules of the packs, and that the rules did not see some fields. The maintainer decided on 2026-12-28 to correct both.
 
-- An empty name, version, or Package URL satisfies the rules of `ntia` and `cisa`.
-- A license `NOASSERTION` or `NONE` satisfies the license rules, and a supplier `NOASSERTION` does not satisfy the supplier rule. The conversion writes an element for the first and nothing for the second.
-- The rules do not read the email of a CycloneDX author without a name, `swid`, `author` and `publisher` of a component, `STATIC_LINK` and `DYNAMIC_LINK` of SPDX 2.3, and an external reference of the type `npm`.
+What states nothing:
 
-One case is decided. The conversion moves the checksums of an SPDX 2.3 package with a `packageFileName` to its distribution file. The hash rules of `cisa` and `bsi-tr-03183-2` now also accept the hash of that file, because BSI TR-03183-2 asks for the hash of the deployable form.
+- **A blank text and `NOASSERTION` in every rule of `ntia`, `cisa`, `cisa-vex`, and `bsi-tr-03183-2` (adopted).** It also applies to the name of an agent and to the value of a hash. SPDX 3.0.1 describes `NoAssertionLicense` as a value with no meaning for the reader.
+- `NONE` too. SPDX 3.0.1 describes `NoneLicense` as the finding that there is no license, so it is data, and it counts.
+- Only the version and the license, which the decision names. The rules for a name or a supplier would then accept a value that these two refuse.
+- Do nothing. An SBOM can pass a pack without the data that the standard asks for.
+
+What the rules read:
+
+- **Static and dynamic links, and optional, provided, and prerequisite dependencies, are dependency relationships in `ntia` and `cisa` (adopted).** SPDX 3.0.1 defines each as a form of dependency or link.
+- **An external reference of the type `npm`, `nuget`, `mavenCentral`, or `bower` is an identifier (adopted).** Its locator names a package and its version.
+- The rule of `bsi-tr-03183-2` for the completeness of the dependencies stays with `dependsOn`, because a statement of completeness is about that relationship.
+
+The pack `core` does not change. Its rules repeat SPDX 3.0.1, which accepts these values.
+
+The conversion moves the checksums of an SPDX 2.3 package with a `packageFileName` to its distribution file. The hash rules of `cisa` and `bsi-tr-03183-2` accept the hash of that file, because BSI TR-03183-2 asks for the hash of the deployable form.

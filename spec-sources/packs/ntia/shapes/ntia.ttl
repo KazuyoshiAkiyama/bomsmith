@@ -5,6 +5,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix core: <https://spdx.org/rdf/3.0.1/terms/Core/> .
 @prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix bsm: <urn:bomsmith:sh:> .
 @prefix ntia: <urn:bomsmith:pack:ntia:> .
 
 ntia:SupplierName a sh:NodeShape ;
@@ -14,7 +15,7 @@ ntia:SupplierName a sh:NodeShape ;
   sh:targetClass software:Package ;
   sh:property [
     sh:path core:suppliedBy ;
-    sh:minCount 1 ;
+    sh:qualifiedValueShape bsm:StatedAgent ; sh:qualifiedMinCount 1 ;
     sh:message "the component has no supplier (suppliedBy)"@en ] .
 
 ntia:ComponentName a sh:NodeShape ;
@@ -24,7 +25,7 @@ ntia:ComponentName a sh:NodeShape ;
   sh:targetClass software:Package ;
   sh:property [
     sh:path core:name ;
-    sh:minCount 1 ;
+    sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ;
     sh:message "the component has no name"@en ] .
 
 ntia:ComponentVersion a sh:NodeShape ;
@@ -34,7 +35,7 @@ ntia:ComponentVersion a sh:NodeShape ;
   sh:targetClass software:Package ;
   sh:property [
     sh:path software:packageVersion ;
-    sh:minCount 1 ;
+    sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ;
     sh:message "the component has no version (packageVersion)"@en ] .
 
 ntia:OtherUniqueIdentifiers a sh:NodeShape ;
@@ -42,25 +43,22 @@ ntia:OtherUniqueIdentifiers a sh:NodeShape ;
   rdfs:comment "Data field 'Other Unique Identifiers': at least one identifier such as a Package URL, a CPE or a content identifier." ;
   rdfs:seeAlso <https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom> ;
   sh:targetClass software:Package ;
-  sh:or (
-    [ sh:path software:packageUrl ; sh:minCount 1 ]
-    [ sh:path core:externalIdentifier ; sh:minCount 1 ]
-    [ sh:path software:contentIdentifier ; sh:minCount 1 ]
-  ) ;
-  sh:message "the component has no unique identifier (packageUrl, externalIdentifier or contentIdentifier)"@en .
+  sh:or ( bsm:HasIdentifier ) ;
+  sh:message "the component has no unique identifier (packageUrl, externalIdentifier, contentIdentifier, or an externalRef of a package manager)"@en .
 
 ntia:DependencyRelationship a sh:NodeShape ;
   rdfs:label "Dependency relationship" ;
-  rdfs:comment "Data field 'Dependency Relationship': each component takes part in an inclusion (contains) or dependency (dependsOn) relationship." ;
+  rdfs:comment "Data field 'Dependency Relationship': each component takes part in an inclusion (contains), link (hasStaticLink, hasDynamicLink), or dependency (dependsOn, hasOptionalDependency, hasProvidedDependency, hasPrerequisite) relationship." ;
   rdfs:seeAlso <https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom> ;
   sh:targetClass software:Package ;
   sh:sparql [
-    sh:message "the component is not part of any contains or dependsOn relationship"@en ;
+    sh:message "the component is not part of any contains, link, or dependency relationship"@en ;
     sh:select """
       SELECT $this WHERE {
         FILTER NOT EXISTS {
           { $this ?r ?other } UNION { ?other ?r $this }
-          FILTER (?r IN (<urn:bomsmith:rel:dependsOn>, <urn:bomsmith:rel:contains>))
+          FILTER (?r IN (<urn:bomsmith:rel:dependsOn>, <urn:bomsmith:rel:contains>,
+            <urn:bomsmith:rel:hasStaticLink>, <urn:bomsmith:rel:hasDynamicLink>, <urn:bomsmith:rel:hasOptionalDependency>, <urn:bomsmith:rel:hasProvidedDependency>, <urn:bomsmith:rel:hasPrerequisite>))
         }
       }""" ] .
 
@@ -71,7 +69,7 @@ ntia:AuthorOfSbomData a sh:NodeShape ;
   sh:targetClass core:SpdxDocument ;
   sh:property [
     sh:path ( core:creationInfo core:createdBy ) ;
-    sh:qualifiedValueShape [ sh:or ( [ sh:class core:Person ] [ sh:class core:Organization ] ) ] ;
+    sh:qualifiedValueShape [ sh:and ( bsm:StatedAgent [ sh:or ( [ sh:class core:Person ] [ sh:class core:Organization ] ) ] ) ] ;
     sh:qualifiedMinCount 1 ;
     sh:message "no person or organization is named as the author of the SBOM (creationInfo/createdBy)"@en ] .
 

@@ -5,6 +5,10 @@
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix core: <https://spdx.org/rdf/3.0.1/terms/Core/> .
+@prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix sl: <https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/> .
+@prefix el: <https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/> .
 @prefix bsm: <urn:bomsmith:sh:> .
 
 bsm:PurlConstraintComponent a sh:ConstraintComponent ;
@@ -55,3 +59,33 @@ bsm:LicensesWithinConstraintComponent a sh:ConstraintComponent ;
   sh:validator [ a sh:SPARQLAskValidator ;
     sh:message "'{$value}' uses a license outside the allowed list"@en ;
     sh:ask """ASK { FILTER (isLiteral($value) && <urn:bomsmith:fn:license.within>(str($value), $licensesWithin)) }""" ] .
+
+# Shapes for a value that states something. A blank text and NOASSERTION do not.
+
+bsm:Stated
+  sh:not [ sh:pattern "^(\\s*|NOASSERTION)$" ] .
+
+bsm:StatedAgent
+  sh:property [ sh:path core:name ; sh:not [ sh:pattern "^(\\s*|NOASSERTION)$" ] ] .
+
+bsm:StatedLicense
+  sh:not [ sh:in ( el:NoAssertionLicense ) ] ;
+  sh:property [ sh:path sl:licenseExpression ; sh:not [ sh:pattern "^(\\s*|NOASSERTION)$" ] ] .
+
+bsm:StatedHash
+  sh:class core:Hash ;
+  sh:property [ sh:path core:hashValue ; sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ] .
+
+bsm:PackageManagerReference
+  sh:property [ sh:path core:externalRefType ; sh:minCount 1 ; sh:in (
+    <https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/bower> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/mavenCentral>
+    <https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/npm> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/nuget> ) ] ;
+  sh:property [ sh:path core:locator ; sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ] .
+
+bsm:HasIdentifier
+  sh:or (
+    [ sh:path software:packageUrl ; sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ]
+    [ sh:path ( core:externalIdentifier core:identifier ) ; sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ]
+    [ sh:path ( software:contentIdentifier software:contentIdentifierValue ) ; sh:qualifiedValueShape bsm:Stated ; sh:qualifiedMinCount 1 ]
+    [ sh:path core:externalRef ; sh:qualifiedValueShape bsm:PackageManagerReference ; sh:qualifiedMinCount 1 ]
+  ) .

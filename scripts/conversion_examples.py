@@ -5,7 +5,7 @@ cases.json says which conversion each example shows. For each case this writes
 <out>/<id>/ with the input, and for each step the output, the loss list, the
 report, and the restored document, as run.json lists them. The restoration goes
 through the steps in reverse. The step "check" writes only the results of the
-rule packs. A "change" of a case edits the output or the loss
+rule packs, which "packs" can name. A "change" of a case edits the output or the loss
 list of one step before the restoration, as a person would. "checks" are the
 statements of the caption about the last step, and a false one is an error.
 
@@ -57,9 +57,10 @@ def run(folder, *args):
     return {"exit": p.returncode, "message": (p.stdout + p.stderr).strip()}
 
 
-def check(folder, current):
+def check(folder, current, packs):
     step = {"direction": "check", "from": current, "output": "results.json", "losses": None}
-    return step | run(folder, "check", "spdx3", CONTEXT, current, step["output"])
+    format = {"spdx": "json", "cdx": "cdx", "spdx3": "spdx3"}[current.split(".")[1]]
+    return step | run(folder, "check", format, CONTEXT, current, step["output"], *(x for pack in packs for x in ("--pack", pack)))
 
 
 def edited(folder, name, edit):
@@ -89,7 +90,7 @@ def build(case, folder):
     record = {"input": current, "steps": []}
     edit = case.get("change", {})
     if case["steps"] == ["check"]:
-        record["steps"].append(check(folder, current))
+        record["steps"].append(check(folder, current, case.get("packs", [])))
         (folder / "run.json").write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         return failed_checks_of_last_step(case, folder, record)
     for i, direction in enumerate(case["steps"]):

@@ -165,7 +165,8 @@ def component(iri):
 
 def expected(document, data, rules):
     _, report, _ = pyshacl.validate(data, shacl_graph=rules, advanced=False, inference="none", meta_shacl=False)
-    described = {*document.subjects(), *document.objects()}
+    individuals = {i for i in data.subjects(RDF.type) if (i, RDF.type, None) not in document}
+    described = {*document.subjects(), *document.objects()} - individuals
     declared = {str(o) for o in document.objects(None, URIRef(CORE + "externalSpdxId")) if (URIRef(str(o)), RDF.type, None) not in document}
 
     def path(node):

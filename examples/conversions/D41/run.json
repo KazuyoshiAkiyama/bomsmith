@@ -1,0 +1,13 @@
+{
+ "input": "input.spdx.json",
+ "steps": [
+  {
+   "direction": "check",
+   "from": "input.spdx.json",
+   "output": "results.json",
+   "losses": null,
+   "exit": 1,
+   "message": "cisa\tviolations=3\twarnings=0"
+  }
+ ]
+}

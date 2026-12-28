@@ -6,7 +6,7 @@
 # and SBOM Tool Version (no dedicated SPDX 3 property), and the practices.
 [pack]
 id = "cisa"
-version = "2026.0.2"
+version = "2026.0.3"
 title = "CISA 2026 Minimum Elements, data fields"
 status = "draft"
 shapes = ["shapes/*.ttl"]
