@@ -13,7 +13,6 @@ const LEVELS_AROUND_BLANK_NODES: usize = 3;
 const LEVELS_OF_A_NODE_IN_AN_ARRAY: usize = 2;
 const LEVEL_THAT_STAYS_IN_GRAPH: usize =
     (json::DEPTH - LEVELS_AROUND_BLANK_NODES) / LEVELS_OF_A_NODE_IN_AN_ARRAY;
-const SEE_ALSO: &str = "https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/seeAlso";
 
 #[derive(Debug, Clone, PartialEq)]
 enum Coercion {
@@ -270,24 +269,26 @@ impl Reader<'_> {
     }
 }
 
-/// The properties that hold an array also for one value.
-struct Lists(HashSet<String>);
+/// What the official JSON Schema asks of the JSON and the context does not say.
+struct Forms {
+    /// The properties that hold an array also for one value.
+    lists: HashSet<Iri>,
+    /// The classes whose identifier is `@id`, not `spdxId`.
+    not_elements: HashSet<Iri>,
+}
 
-impl Lists {
-    fn from_model(model: &Json) -> Lists {
-        let classes = model
-            .get("classes")
-            .and_then(Json::as_array)
-            .unwrap_or_default()
-            .iter();
-        let shapes = classes
-            .filter_map(|class| class.get("shapes")?.as_array())
-            .flatten();
-        let one = Json::Number(Number::from_json("1"));
-        let of_model = shapes
-            .filter(|shape| shape.get("maxCount") != Some(&one))
-            .filter_map(|shape| shape.get("path")?.as_text());
-        Lists(of_model.chain([SEE_ALSO]).map(str::to_owned).collect())
+impl Forms {
+    fn from_model(model: &Json) -> Forms {
+        let iris = |key: &str| {
+            let iris = model.get(key).and_then(Json::as_array).unwrap_or_default();
+            iris.iter()
+                .filter_map(|iri| Some(iri.as_text()?.into()))
+                .collect()
+        };
+        Forms {
+            lists: iris("lists"),
+            not_elements: iris("notElements"),
+        }
     }
 }
 
@@ -307,7 +308,7 @@ const MODEL: &[u8] = include_bytes!("../spdx3-model.json");
 pub struct Model {
     pub context: Context,
     pub classes: HashSet<Iri>,
-    lists: Lists,
+    forms: Forms,
 }
 
 impl Model {
@@ -316,24 +317,24 @@ impl Model {
         Ok(Model {
             context: Context::from_json(file)?,
             classes: classes(&model),
-            lists: Lists::from_model(&model),
+            forms: Forms::from_model(&model),
         })
     }
 
     /// Whether SPDX 3 allows only one value of the property.
     pub fn has_one_value(&self, property: &str) -> bool {
-        !self.lists.0.contains(property)
+        !self.forms.lists.contains(property)
     }
 
     pub fn write(&self, graph: &Graph) -> Json {
-        write(&self.context, &self.lists, graph)
+        write(&self.context, &self.forms, graph)
     }
 
     /// The text that `pretty` gives for the result of `write`. It holds the JSON of one node at a time.
     pub fn write_text(&self, graph: &Graph) -> String {
         let mut text = format!("{{\n  \"@context\": \"{CONTEXT_URL}\",\n  \"@graph\": [");
         let mut end = "]\n}\n";
-        for (i, node) in Writer::new(&self.context, &self.lists, graph)
+        for (i, node) in Writer::new(&self.context, &self.forms, graph)
             .nodes()
             .enumerate()
         {
@@ -347,8 +348,8 @@ impl Model {
 }
 
 /// The written form of `docs/loss-list.md`, section "The JSON form".
-fn write(context: &Context, lists: &Lists, graph: &Graph) -> Json {
-    let nodes = Writer::new(context, lists, graph).nodes().collect();
+fn write(context: &Context, forms: &Forms, graph: &Graph) -> Json {
+    let nodes = Writer::new(context, forms, graph).nodes().collect();
     Json::Object(Object::from([
         ("@context".to_owned(), Json::Text(CONTEXT_URL.to_owned())),
         ("@graph".to_owned(), Json::Array(nodes)),
@@ -407,16 +408,16 @@ fn nested_nodes(graph: &Graph) -> HashSet<&Term> {
 
 struct Writer<'a> {
     context: &'a Context,
-    lists: &'a Lists,
+    forms: &'a Forms,
     graph: &'a Graph,
     nested: HashSet<&'a Term>,
 }
 
 impl<'a> Writer<'a> {
-    fn new(context: &'a Context, lists: &'a Lists, graph: &'a Graph) -> Self {
+    fn new(context: &'a Context, forms: &'a Forms, graph: &'a Graph) -> Self {
         Writer {
             context,
-            lists,
+            forms,
             graph,
             nested: nested_nodes(graph),
         }
@@ -424,7 +425,13 @@ impl<'a> Writer<'a> {
 
     fn nodes(&self) -> impl Iterator<Item = Json> {
         self.graph.nodes.iter().filter_map(|(node, properties)| {
+            let is_not_element = |class: &Term| match class {
+                Term::Iri(class) => self.forms.not_elements.contains(class),
+                _ => false,
+            };
+            let mut classes = properties.get(RDF_TYPE).into_iter().flat_map(Objects::iter);
             let (key, id) = match node {
+                Term::Iri(iri) if classes.any(is_not_element) => ("@id", str::to_owned(iri)),
                 Term::Iri(iri) => ("spdxId", str::to_owned(iri)),
                 Term::Blank(label) if !self.nested.contains(node) => ("@id", format!("_:{label}")),
                 _ => return None,
@@ -451,7 +458,7 @@ impl<'a> Writer<'a> {
             }
             let name = self.context.name_of(predicate);
             let coercion = self.context.coercion(name);
-            let is_list = self.lists.0.contains(&**predicate) || !objects.is_one();
+            let is_list = self.forms.lists.contains(&**predicate) || !objects.is_one();
             let values = objects.iter().map(|object| self.value(coercion, object));
             fields.insert(name.to_owned(), packed(is_list, values.collect()));
         }
@@ -532,7 +539,7 @@ mod tests {
         let model = Model {
             context: context()?,
             classes: HashSet::new(),
-            lists: Lists::from_model(&Json::Null),
+            forms: Forms::from_model(&Json::Null),
         };
         let graph = read_text(text)?;
         let whole = model.write(&graph).pretty(&KEY_ORDER);
@@ -594,10 +601,17 @@ mod tests {
     }
 
     #[test]
-    fn a_property_is_a_list_when_one_class_allows_many_values() -> Result<(), String> {
-        let model = r#"{"classes":[{"shapes":[{"path":"urn:p","maxCount":null}]},{"shapes":[{"path":"urn:p","maxCount":1},{"path":"urn:q","maxCount":1}]}]}"#;
-        let lists = Lists::from_model(&json::parse(model.as_bytes())?);
-        assert!(lists.0.contains("urn:p") && !lists.0.contains("urn:q"));
+    fn the_forms_of_every_profile() -> Result<(), String> {
+        let forms = Forms::from_model(&json::parse(MODEL)?);
+        let term = |name: &str| format!("https://spdx.org/rdf/3.0.1/terms/{name}");
+        for list in ["Core/to", "Build/parameter", "AI/trainingEnergyConsumption"] {
+            assert!(forms.lists.contains(&*term(list)), "{list}");
+        }
+        for one in ["Core/from", "Core/name"] {
+            assert!(!forms.lists.contains(&*term(one)), "{one}");
+        }
+        assert!(forms.not_elements.contains(&*term("Core/CreationInfo")));
+        assert!(!forms.not_elements.contains(&*term("Build/Build")));
         Ok(())
     }
 
