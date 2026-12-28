@@ -17,7 +17,7 @@
             "https://spdx.org/rdf/3.0.1/terms/Core/suppliedBy"
           ],
           "value": "https://example.org/sample#SPDXRef-app",
-          "message": ""
+          "message": "the value is not of the class Agent"
         }
       ]
     },

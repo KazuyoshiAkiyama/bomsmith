@@ -16,7 +16,7 @@
           "path": [
             "https://spdx.org/rdf/3.0.1/terms/Core/to"
           ],
-          "message": ""
+          "message": "the number of values is 0, and the rule needs at least 1"
         }
       ]
     },
