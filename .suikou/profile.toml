@@ -4,3 +4,7 @@ rules = ["maint/numbered-heading"]
 
 [doctype.reference.thresholds."ja.prose_ratio"]
 value = 0.2
+
+[doctype.reference.thresholds."en.prose_ratio"]
+value = 0.6
+reason = "docs/loss-list.md measures 0.614. It defines a file format, and its lists hold the allowed differences and the kinds of facts one by one."

@@ -45,7 +45,7 @@ bomsmith converts between SPDX 2.3, SPDX 3.0.1, and CycloneDX, and checks SPDX 3
 - [Conversion rules](conversion-rules.html) are the reference for SPDX 2.3 and SPDX 3.0.1.
 - [Loss list and restoration](loss-list.html) specifies the loss list for programs that read or write one.
 - [Custom rule packs](custom-packs.html) shows how to add the rules of your organization to `bomsmith check`.
-- [Roadmap](roadmap.html) lists the functions that come next.
+- [Roadmap](roadmap.html) describes the functions that build on conversion and validation, and their state.
 
 ## Examples of SPDX 2.3 to SPDX 3.0.1
 

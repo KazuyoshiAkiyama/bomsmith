@@ -326,7 +326,7 @@ pub fn one_line(text: &str) -> String {
         .collect()
 }
 
-/// Such characters change the order or the look of the text around them.
+/// These characters change the order or the look of the text around them.
 pub(crate) fn is_hidden(c: char) -> bool {
     matches!(c, '\u{061C}' | '\u{200B}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}')
 }

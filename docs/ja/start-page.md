@@ -7,7 +7,7 @@ bomsmith は、SPDX 2.3、SPDX 3.0.1、CycloneDX の間で SBOM を変換する�
 - [変換規則](conversion-rules.html)は、SPDX 2.3 と SPDX 3.0.1 の間の変換のリファレンスである。
 - [損失リストと復元](loss-list.html)は、損失リストを読み書きするプログラムのための仕様である。
 - [規則パックの書き方](custom-packs.html)は、組織の規則を `bomsmith check` に追加する方法を示す。
-- [ロードマップ](roadmap.html)は、次に追加する機能を示す。
+- [ロードマップ](roadmap.html)は、変換と検証を土台とする機能とその状態を示す。
 
 ## SPDX 2.3 から SPDX 3.0.1 への変換の例
 

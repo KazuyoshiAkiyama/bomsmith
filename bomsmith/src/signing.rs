@@ -100,7 +100,7 @@ pub(super) fn verify(input: &str, bundle: &str, key: &str) -> Result<ExitCode, S
             "the signature is not from this key, or somebody changed the signature file".to_owned(),
         )
     } else {
-        // Nothing of the payload is read before its signature is valid.
+        // DSSE requires a valid signature before the payload is parsed.
         let statement = json::parse(&payload).map_err(|e| format!("{bundle}: {e}"))?;
         let is =
             |name: &str, wanted: &str| statement.get(name).and_then(Json::as_text) == Some(wanted);

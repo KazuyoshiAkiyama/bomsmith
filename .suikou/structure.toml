@@ -1,3 +1,4 @@
 [paths]
 "docs/ja/conversion-rules.md" = "reference"
 "docs/development/real-sboms.ja.md" = "reference"
+"docs/loss-list.md" = "reference"

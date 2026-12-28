@@ -2,9 +2,9 @@
 
 [Japanese](ja/roadmap.md)
 
-bomsmith converts, validates, and checks SBOMs. This page lists the functions that come next, in the order of the work. The order can change.
+bomsmith converts, validates, and checks SBOMs. This page lists the functions that build on these, and their state.
 
-Each function reads SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6. It converts the input to SPDX 3.0.1 first, so it also works on files of different formats.
+`diff`, `drift`, `merge`, `slice`, and `notice` read SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6. They convert the input to SPDX 3.0.1 first, so they also work on files of different formats. `sign` and `verify` work on any file.
 
 | Order | Command | What it is for | State |
 | --- | --- | --- | --- |
@@ -31,15 +31,15 @@ Each function reads SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6. It converts the inp
 
 ### `slice`
 
-`slice` starts at the components that you name and follows their dependencies. It keeps the creators, licenses, annotations, and VEX statements of the components that stay. The output says that it is incomplete, and it can leave out the names of the parts that were cut.
+`slice` starts at the components that you name and follows their dependencies. It keeps the creators, licenses, annotations, and VEX statements of the components that stay. The output says that it is a part of a larger SBOM, and `slice` can leave out the identifiers of the parts that were cut.
 
 ### `notice`
 
-`notice` collects the name, version, copyright text, and license text of each component into a text, Markdown, or HTML file. It lists what is missing and does not guess. The file is no legal advice.
+`notice` collects the name, version, copyright text, and license text of each component into a text, Markdown, or HTML file. It lists what is missing and does not guess. The file is not legal advice.
 
 ### `sign` and `verify`
 
-`sign` writes a signature into a separate file and does not change the SBOM. `verify` checks the signature and names the file that it belongs to. A conversion, a merge, or a slice gives a new file, which needs a new signature.
+`sign` writes a signature into a separate file and does not change the SBOM. `verify` checks the signature and says whether it fits the file. A conversion, a merge, or a slice gives a new file, which needs a new signature.
 
 ## When a function is done
 
@@ -47,7 +47,7 @@ A function is done when all of these points are met:
 
 - Tests fail when its behavior breaks.
 - It gives a correct result for SBOMs of real tools, and its time and memory on an SBOM of 48 MB are known.
-- The usage page and the examples describe it in English and in Japanese.
+- The usage page describes it in English and in Japanese.
 
 ## What bomsmith does not do
 

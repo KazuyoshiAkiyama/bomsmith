@@ -2,7 +2,7 @@
 
 [Japanese](ja/usage.md)
 
-bomsmith converts an SBOM, restores the input of a conversion, validates an SBOM, checks an SBOM against rule packs, compares two SBOMs, and finds changes that nobody approved. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, `check`, `diff`, and `drift` print a summary on standard output.
+bomsmith converts an SBOM, restores the input of a conversion, validates an SBOM, checks an SBOM against rule packs, compares two SBOMs, and finds changes that nobody approved. It also merges SBOMs, takes a part of an SBOM, writes third-party notices, and signs a file. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, `check`, `diff`, `drift`, `merge`, `slice`, `notice`, `sign`, and `verify` print a summary on standard output.
 
 `CONTEXT` is the JSON-LD context file of SPDX 3.0.1. The repository has it as `spec-sources/spdx-context.jsonld`, and SPDX publishes it at <https://spdx.org/rdf/3.0.1/spdx-context.jsonld>. bomsmith does not use the network, so every command takes the file as an argument.
 
@@ -228,16 +228,16 @@ An unknown key or a wrong value is an error, so a typing mistake does not allow 
 bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
 ```
 
-`merge` makes one SPDX 3.0.1 SBOM from two or more SBOMs, such as the ones of the parts of a product. The inputs can have different formats. Each component, relationship, and license of the inputs is in the output, and a component that occurs in several inputs is there once, with the relationships of all of them.
+`merge` makes one SPDX 3.0.1 SBOM from two or more SBOMs, such as the SBOMs of the parts of a product. The inputs can have different formats. The output has each component and relationship of the inputs. When `merge` finds a component in several inputs, it writes the component once, with the relationships of all inputs.
 
-Two components are the same when one of these rules pairs them. Their other values can differ.
+`merge` takes components of two inputs as the same when a rule of this list pairs them. Their other values can differ.
 
 1. The same Package URL and version
 2. The same SPDX 3 IRI, name, and version
 3. The same hash and name, except weak hashes such as MD5 and SHA-1
 4. The same name, version, and supplier
 
-A name without a version is not enough, so `merge` can write one component twice when an input says little about it. Two versions of a component stay two components. Put the SBOM that says the most about its components first, because the order of the inputs can change which components pair.
+A name without a version is not enough, so `merge` can write one component twice when an input says little about it. Two versions of a component stay two components. The order of the inputs can change which components pair, so put the SBOM that says the most about its components first.
 
 When two inputs give one component different values for a field that can have only one, `merge` lists the disagreement, writes no output, and exits with 1. A field without a value, or with `NOASSERTION`, does not disagree. A policy is a TOML file that says which input decides:
 
@@ -259,13 +259,13 @@ reason = "Only a note of the tool"
 | `field` | The field, with the name that the report uses. `*` stands for every field. Required. |
 | `use` | `first` for the value of the earlier input on the command line, or `last` for the later one. Required. |
 | `reason` | Why this input decides. Required. |
-| `name` | The name and the version of the component, such as `openssl 3.0.11`. A `*` at the end stands for any rest. The name in either input fits. Without `name`, the entry is for every component. |
+| `name` | The name and the version of the component, such as `openssl 3.0.11`. A `*` at the end stands for any rest. The name in either input matches. Without `name`, the entry is for every component. |
 
-The first entry that fits decides. The report lists each disagreement with both values, also when the policy decides it, so a value that is not in the output is still in the report.
+The first matching entry decides. The report lists every disagreement with both values, even when the policy decides it. A value that is not in the output is therefore still in the report.
 
-The output has a new document and one new `software_Sbom` with the root elements of all inputs. bomsmith is their creator, and an element keeps the creator and the time of its first input. `--name` sets the name of the new document, and `--namespace` sets the start of its identifiers. Without them, the name is the names of the inputs, and the identifiers come from those of the input documents. `leftOut` in the report names what the new document does not keep, such as the comment of an input document, or a profile that another input does not conform to.
+The output has a new document and one new `software_Sbom` with the root elements of all inputs. bomsmith is the creator of both. Every other element keeps the creator and the time of its first input. `--name` sets the name of the new document, and `--namespace` sets the start of its identifiers. Without them, `merge` joins the names of the inputs and derives the identifiers from the input documents. `leftOut` in the report names what the new document does not keep, such as the comment of an input document, or a profile that another input does not conform to.
 
-The inputs become SPDX 3 before the merge. A warning names the kinds of SPDX 2.3 values that SPDX 3 does not have. When you convert a merge of CycloneDX SBOMs back to CycloneDX, two services or vulnerabilities can have the same `bom-ref`, and `validate cdx` reports it.
+The inputs become SPDX 3 before the merge. A warning names the kinds of SPDX 2.3 values that SPDX 3 does not have. When you merge CycloneDX SBOMs and convert the result back to CycloneDX, two services or vulnerabilities can have the same `bom-ref`. `validate cdx` reports this.
 
 When one IRI names different elements in two inputs, `merge` exits with 2. Change the namespace of one of the inputs.
 
@@ -278,7 +278,7 @@ bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N
 
 `slice` writes an SPDX 3.0.1 SBOM of the components that you name with `--root` and of everything that they are made of or depend on. Use it to give a customer the part of an SBOM that concerns one product.
 
-A `COMPONENT` is a name such as `openssl`, a name with a version such as `openssl 3.0.11`, a Package URL such as `pkg:deb/debian/openssl`, or the IRI of the element. A `*` at the end stands for any rest, and a Package URL without a version stands for every version. When several components fit, `slice` takes all of them, and the report lists them in `roots`. When none fits, it exits with 2.
+A `COMPONENT` is a name such as `openssl`, a name with a version such as `openssl 3.0.11`, a Package URL such as `pkg:deb/debian/openssl`, or the IRI of the element. A `*` at the end stands for any rest, and a Package URL without a version stands for every version. When several components match, `slice` takes all of them, and the report lists them in `roots`. When none matches, `slice` exits with 2.
 
 | Option | Meaning |
 | --- | --- |
@@ -290,13 +290,13 @@ A `COMPONENT` is a name such as `openssl`, a name with a version such as `openss
 
 `--root`, `--type`, and `--scope` can occur several times.
 
-The creators, licenses, annotations, vulnerabilities, and VEX statements of the components that stay are in the output. It does not name a component that uses them. When a VEX statement or another relationship also named components that are not in the output, it keeps only the others, and its completeness is `incomplete`.
+The output has the creators, licenses, annotations, vulnerabilities, and VEX statements of the components that stay. It has no relationship that names a component that uses them. A VEX statement or another relationship can also name components that are not in the output. It then keeps only the components in the output, and its completeness is `incomplete`.
 
 `--depth`, `--type`, `--scope`, and `--up` can leave out a part of a component that stays. The relationship then still has the identifier of the part, and an `ExternalMap` says that the element is not in this file. `--drop-references` removes these identifiers, and the report counts what it removed in `referencesDropped`.
 
-`slice` does not change free text or the identifiers of the elements that stay, and an identifier can contain the name of a product. Read the output before you give it away. The creators of the elements that stay are also in it, such as the manufacturer in a CycloneDX file.
+`slice` does not change free text or the identifiers of the elements that stay, and an identifier can contain the name of a product. Read the output before you pass it on. The output also has the creators of the elements that stay, such as the manufacturer in a CycloneDX file.
 
-When something is left out, the output also loses the CycloneDX data that SPDX 3 does not have and that can name other components, such as the pedigree. `leftOut` in the report names it.
+When something is left out, `slice` also removes CycloneDX data that SPDX 3 does not have and that can name other components. The pedigree is an example. `leftOut` in the report names the removed data.
 
 The output has a new document with bomsmith as its creator, and its comment says that it is a part of a larger SBOM. `--name` and `--namespace` work as in `merge`.
 
@@ -307,9 +307,9 @@ bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (text|markdown|html)] [--l
   [--files] [--fail-on-missing]
 ```
 
-`notice` writes the file that a release needs to name the software of others: the name, the version, the license, the copyright text, and the attribution texts of each package, and the text of each license once. The format is plain text unless you choose another one.
+`notice` writes the file that a release needs to name the software of others. For each package, the file has the name, the version, the license, the copyright text, and the attribution texts. It has each license text once.
 
-The license is the concluded one, or the declared one when there is no concluded one. A text in the SBOM goes first. For the licenses of the SPDX License List that have no text in the SBOM, download [license-list-data](https://github.com/spdx/license-list-data) and give its directory `text` as `--license-texts`:
+`notice` uses the concluded license, or the declared license when there is no concluded one. It uses the license text in the SBOM when there is one. For licenses of the SPDX License List without a text in the SBOM, download [license-list-data](https://github.com/spdx/license-list-data) and give its directory `text` as `--license-texts`:
 
 ```sh
 git clone --depth 1 --branch v3.29.0 https://github.com/spdx/license-list-data
@@ -319,12 +319,16 @@ bomsmith notice spdx-context.jsonld app.spdx.json NOTICE.html report.json --form
 
 | Option | Meaning |
 | --- | --- |
+| `--format FORMAT` | Write `text`, `markdown`, or `html`. Without the option, the format is `text`. |
+| `--license-texts DIR` | Read the license texts that the SBOM does not have from this directory. |
 | `--files` | Also list each file and snippet, which can have a license and a copyright text of its own. |
 | `--fail-on-missing` | Exit with 3 when something is missing. |
 
-`notice` does not guess. `missing` in the report lists the packages without a license or a copyright text, and the licenses without a text. Most scanners write no copyright texts, so this list is often long. Add the texts to the SBOM, or take them from the source of the package. A license that is not written as a license expression, such as `Not MIT licensed`, is in `missing` as a whole, because it does not say which texts it needs.
+`notice` does not guess. `missing` in the report lists the packages without a license or a copyright text, and the licenses without a text. Most scanners write no copyright texts, so this list is often long. Take the missing texts from the source of the package, and add them to the SBOM.
 
-The notices list every package of the SBOM, also the ones that you need only for the build. Use [`slice`](#take-a-part-of-an-sbom) with `--scope runtime` first when the release has fewer packages. The file is no legal advice, and it does not say that the obligations of a license are met.
+A license that is not written as a license expression, such as `Not MIT licensed`, does not say which texts it needs. `missing` lists it as a whole.
+
+The file lists every package of the SBOM, including the packages that you need only for the build. Use [`slice`](#take-a-part-of-an-sbom) with `--scope runtime` first when the release has fewer packages. The file is not legal advice, and it does not show that you meet the obligations of a license.
 
 ## Sign an SBOM
 
@@ -333,9 +337,9 @@ bomsmith sign INPUT SIGNATURE --key FILE
 bomsmith verify INPUT SIGNATURE --key FILE
 ```
 
-`sign` writes a signature of the file `INPUT` into the new file `SIGNATURE`. It does not change `INPUT`, which can have any format. `verify` checks that the signature is from the owner of the key and that nobody changed the file. It exits with 0 when both are true, and with 1 when not.
+`sign` writes a signature of the file `INPUT` into the new file `SIGNATURE`. It does not change `INPUT`, which can have any format. `verify` checks that the signature was made with the private key that belongs to the public key, and that nobody changed the file. It exits with 0 when both are true. Otherwise, it exits with 1.
 
-`sign` needs a private P-256 key in PKCS #8 PEM without a password, and `verify` the public key. You can make them with OpenSSL:
+`--key` names the key file. `sign` needs a private P-256 key in PKCS #8 PEM without a password, and `verify` needs the public key. You can make them with OpenSSL:
 
 ```sh
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out sbom.key
@@ -344,15 +348,15 @@ bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key sbom.key
 bomsmith verify app.spdx.json app.spdx.json.sigstore.json --key sbom.pub
 ```
 
-Keep the private key secret. To use a key with a password, let OpenSSL read it, so that no open key is on the disk:
+Keep the private key secret. To use a key with a password, let OpenSSL read it. The key is then never on the disk without its password:
 
 ```sh
 openssl pkey -in locked.key | bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key /dev/stdin
 ```
 
-Give the public key to the recipients in another way than the SBOM. Somebody who can replace the SBOM, the signature, and the key can replace all of them together.
+Send the public key to the recipients through a different channel than the SBOM. If all three files travel together, somebody can replace the SBOM, the signature, and the key at once.
 
-The signature belongs to the bytes of the file. After a conversion, a merge, a slice, or a change of the white space, sign the new file again. The signature has no time, and bomsmith does not know whether a key was withdrawn.
+The signature covers the exact bytes of the file. After a conversion, a merge, a slice, or a change of white space, sign the new file again. The signature has no time, and bomsmith does not check whether a key was revoked.
 
 The signature file is a [Sigstore bundle](https://docs.sigstore.dev/about/bundle/), so a recipient can also check it with [cosign](https://github.com/sigstore/cosign) 3:
 

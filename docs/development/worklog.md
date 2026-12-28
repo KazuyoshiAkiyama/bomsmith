@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-29 | Ran suikou, no-prose, deslop, unslop, and technical-writing over the comments and user documents of `merge`, `slice`, `notice`, and `sign`. `scripts/test_usage.py` now compares the usage page with the usage text of the program, and it found that the page did not describe `--key` and `--format`. suikou keeps two notes on `docs/loss-list.md` about the endings of list items, because each item states one exact rule. |
 | 2026-12-29 | `gen-rust` refuses 15 more mistakes that give a rule that never applies, such as a shape that uses itself, a rule without a target, and `sh:minCount` without `sh:path`. A second review of the pack guide found them. It does not find a query that compares an IRI with a text, or a path that the target class cannot have. |
 | 2026-12-29 | Published the roadmap (B69) and wrote `bomsmith diff` in the new crate `bomsmith-compare` (B70). |
 | 2026-12-29 | Wrote `bomsmith sign` and `bomsmith verify` (B75). This completes the roadmap. |

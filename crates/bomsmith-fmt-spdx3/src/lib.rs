@@ -269,7 +269,7 @@ impl Reader<'_> {
     }
 }
 
-/// What the official JSON Schema asks of the JSON and the context does not say.
+/// Requirements of the official JSON Schema that the context file does not state.
 struct Forms {
     /// The properties that hold an array also for one value.
     lists: HashSet<Iri>,

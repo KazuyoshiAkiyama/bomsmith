@@ -2,7 +2,7 @@
 
 [English](../usage.md)
 
-bomsmith は、SBOM の変換、変換の入力の復元、SBOM の検証、規則パックによる SBOM のチェック、2つの SBOM の比較、承認されていない変更の検出をするプログラムである。どのコマンドも、ファイルを読んでファイルを書く。警告とエラーは標準エラー出力に出る。`convert spdx3`、`restore`、`validate`、`check`、`diff`、`drift` は、標準出力に要約を表示する。
+bomsmith は、SBOM の変換、変換の入力の復元、SBOM の検証、規則パックによる SBOM のチェック、2つの SBOM の比較、承認されていない変更の検出をするプログラムである。SBOM のマージ、一部の取り出し、ライセンス掲示の作成、ファイルへの署名もできる。どのコマンドも、ファイルを読んでファイルを書く。警告とエラーは標準エラー出力に出る。`convert spdx3`、`restore`、`validate`、`check`、`diff`、`drift`、`merge`、`slice`、`notice`、`sign`、`verify` は、標準出力に要約を表示する。
 
 `CONTEXT` は、SPDX 3.0.1 の JSON-LD コンテキストファイルである。リポジトリの `spec-sources/spdx-context.jsonld` にあり、SPDX も <https://spdx.org/rdf/3.0.1/spdx-context.jsonld> で公開している。bomsmith はネットワークを使わないので、どのコマンドでもこのファイルを引数で指定する。
 
@@ -228,7 +228,7 @@ reason = "Ticket 1234"
 bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
 ```
 
-`merge` は、製品の各部分の SBOM のような2つ以上の SBOM から、1つの SPDX 3.0.1 の SBOM を作成する。入力の形式は異なっていてもよい。入力のコンポーネント、関係、ライセンスはすべて出力に含まれる。複数の入力に現れるコンポーネントは1つにまとめ、すべての入力の関係を付ける。
+`merge` は、製品の各部分の SBOM のような2つ以上の SBOM から、1つの SPDX 3.0.1 の SBOM を作成する。入力の形式は異なっていてもよい。入力のコンポーネントと関係は、すべて出力に含まれる。`merge` が複数の入力に同じコンポーネントを見つけた場合は、1つにまとめて、すべての入力の関係を付ける。
 
 次の規則のいずれかで対応するコンポーネントを、同じものと判定する。それ以外の値は異なっていてもよい。
 
@@ -263,7 +263,7 @@ reason = "Only a note of the tool"
 
 一致する項目が複数ある場合は、最初の項目に従う。報告には、ポリシーで決まったものも含めて、すべての相違を両方の値とともに示す。これにより、出力に含まれない値も報告には残る。
 
-出力は、新しい文書と、すべての入力のルート要素を持つ1つの新しい `software_Sbom` を含む。この2つの作成者は bomsmith であり、ほかの要素は、最初に現れた入力での作成者と日時を維持する。新しい文書の名前は `--name` で、識別子の先頭は `--namespace` で指定する。省略した場合は、入力の名前を並べたものが名前になり、識別子は入力の文書の識別子から作られる。新しい文書に残らないものは、報告の `leftOut` に示す。例えば、入力の文書のコメントと、ほかの入力が適合しないプロファイルがこれにあたる。
+出力は、新しい文書と、すべての入力のルート要素を持つ1つの新しい `software_Sbom` を含む。この2つの作成者は bomsmith であり、ほかの要素は、最初に現れた入力での作成者と日時を維持する。新しい文書の名前は `--name` で、識別子の先頭は `--namespace` で指定する。省略した場合、`merge` は入力の名前を並べて名前とし、入力の文書から識別子を作る。新しい文書に残らないものは、報告の `leftOut` に示す。例えば、入力の文書のコメントと、ほかの入力が適合しないプロファイルがこれにあたる。
 
 入力は、マージの前に SPDX 3 へ変換される。SPDX 2.3 の値のうち SPDX 3 にないものは、その種類を警告に示す。CycloneDX の SBOM をマージした結果を CycloneDX へ戻すと、2つのサービスや脆弱性の `bom-ref` が同じになることがある。この重複は `validate cdx` で検出できる。
 
@@ -290,13 +290,13 @@ bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N
 
 `--root`、`--type`、`--scope` は複数回指定できる。
 
-残ったコンポーネントの作成者、ライセンス、注釈、脆弱性、VEX の記述は出力に含まれる。一方、そのコンポーネントを使用している側のコンポーネントは、出力に現れない。VEX の記述などの関係が、出力に含まれないコンポーネントも指していた場合は、その関係は残ったものだけを指す。このとき、完全性は `incomplete` になる。
+残ったコンポーネントの作成者、ライセンス、注釈、脆弱性、VEX の記述は出力に含まれる。一方、そのコンポーネントを使用している側のコンポーネントを指す関係は、出力に含まれない。VEX の記述などの関係が、出力に含まれないコンポーネントも指していた場合は、その関係は残ったものだけを指す。このとき、完全性は `incomplete` になる。
 
 `--depth`、`--type`、`--scope`、`--up` を指定すると、残ったコンポーネントの構成要素が出力に含まれないことがある。その場合も、関係には構成要素の識別子が残る。要素がこのファイルにないことは、`ExternalMap` で示す。`--drop-references` は、これらの識別子を除く。除いた数は、報告の `referencesDropped` に示す。
 
 `slice` は、自由記述の文章と、残った要素の識別子を変更しない。識別子は製品の名前を含むことがあるため、出力を渡す前に内容を確認する。残った要素の作成者も出力に含まれる。例えば、CycloneDX のファイルに書かれた製造者がこれにあたる。
 
-出力に含まれないものがある場合は、CycloneDX のデータのうち、SPDX 3 になく、ほかのコンポーネントを指す可能性があるものも除く。例えば、pedigree がこれにあたる。除いたものは、報告の `leftOut` に示す。
+出力に含まれないものがある場合、`slice` は、CycloneDX のデータのうち、SPDX 3 になく、ほかのコンポーネントを指す可能性があるものも除く。例えば、pedigree がこれにあたる。除いたものは、報告の `leftOut` に示す。
 
 出力は、bomsmith を作成者とする新しい文書を持つ。文書のコメントは、より大きな SBOM の一部であることを示す。`--name` と `--namespace` の働きは `merge` と同じである。
 
@@ -307,9 +307,9 @@ bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (text|markdown|html)] [--l
   [--files] [--fail-on-missing]
 ```
 
-`notice` は、第三者のソフトウェアを示すためにリリースに添付するファイルを作成する。このファイルは、各パッケージの名前、バージョン、ライセンス、著作権表示、帰属表示と、ライセンスの本文を含む。同じ本文は1回だけ載せる。形式を指定しない場合は、プレーンテキストで書く。
+`notice` は、第三者のソフトウェアを示すためにリリースに添付するファイルを作成する。このファイルは、各パッケージの名前、バージョン、ライセンス、著作権表示、帰属表示と、ライセンスの本文を含む。同じ本文は1回だけ載せる。
 
-ライセンスは、結論されたもの（concluded）を使用し、それがない場合は宣言されたもの（declared）を使用する。本文が SBOM にあれば、それを使用する。SPDX License List のライセンスの本文が SBOM にない場合は、[license-list-data](https://github.com/spdx/license-list-data) をダウンロードして、そのディレクトリ `text` を `--license-texts` で指定する。
+`notice` は、結論されたライセンス（concluded）を使用し、それがない場合は宣言されたライセンス（declared）を使用する。本文が SBOM にあれば、それを使用する。SPDX License List のライセンスの本文が SBOM にない場合は、[license-list-data](https://github.com/spdx/license-list-data) をダウンロードして、そのディレクトリ `text` を `--license-texts` で指定する。
 
 ```sh
 git clone --depth 1 --branch v3.29.0 https://github.com/spdx/license-list-data
@@ -319,10 +319,14 @@ bomsmith notice spdx-context.jsonld app.spdx.json NOTICE.html report.json --form
 
 | オプション | 意味 |
 | --- | --- |
+| `--format FORMAT` | `text`、`markdown`、`html` のいずれかの形式で書く。省略した場合は `text` になる。 |
+| `--license-texts DIR` | SBOM にないライセンスの本文を、このディレクトリから読む。 |
 | `--files` | ファイルとスニペットも載せる。これらは独自のライセンスと著作権表示を持つことがある。 |
 | `--fail-on-missing` | 不足がある場合は3で終わる。 |
 
-`notice` は推測で補わない。ライセンスか著作権表示のないパッケージと、本文のないライセンスは、報告の `missing` に示す。多くのスキャナーは著作権表示を書かないので、このリストは長くなることが多い。不足している文章は、SBOM に追加するか、パッケージのソースから取得する。`Not MIT licensed` のように、ライセンス式の形で書かれていないライセンスは、全体を1つの名前として `missing` に示す。必要な本文を判断できないためである。
+`notice` は推測で補わない。ライセンスか著作権表示のないパッケージと、本文のないライセンスは、報告の `missing` に示す。多くのスキャナーは著作権表示を書かないので、このリストは長くなることが多い。不足している文章は、パッケージのソースから取得して SBOM に追加する。
+
+`Not MIT licensed` のように、ライセンス式の形で書かれていないライセンスは、全体を1つの名前として `missing` に示す。必要な本文を判断できないためである。
 
 掲示には、ビルドだけに必要なものも含めて、SBOM のすべてのパッケージが載る。リリースに含まれるパッケージがそれより少ない場合は、先に [`slice`](#sbom-の一部の取り出し) を `--scope runtime` を付けて実行する。このファイルは法的な助言ではなく、ライセンスの義務を満たすことを保証しない。
 
@@ -333,9 +337,9 @@ bomsmith sign INPUT SIGNATURE --key FILE
 bomsmith verify INPUT SIGNATURE --key FILE
 ```
 
-`sign` は、ファイル `INPUT` の署名を新しいファイル `SIGNATURE` に書く。`INPUT` は変更せず、その形式は問わない。`verify` は、署名が鍵の所有者によるものであることと、ファイルが変更されていないことを検査する。両方を満たす場合は0で、満たさない場合は1で終わる。
+`sign` は、ファイル `INPUT` の署名を新しいファイル `SIGNATURE` に書く。`INPUT` は変更せず、その形式は問わない。`verify` は、公開鍵と対になる秘密鍵で署名が作られたことと、ファイルが変更されていないことを検査する。両方を満たす場合は0で、満たさない場合は1で終わる。
 
-`sign` にはパスワードのない P-256 の秘密鍵（PKCS #8 の PEM 形式）が、`verify` には公開鍵が必要である。これらの鍵は OpenSSL で作成できる。
+鍵のファイルは `--key` で指定する。`sign` にはパスワードのない P-256 の秘密鍵（PKCS #8 の PEM 形式）が、`verify` には公開鍵が必要である。これらの鍵は OpenSSL で作成できる。
 
 ```sh
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out sbom.key
@@ -350,7 +354,7 @@ bomsmith verify app.spdx.json app.spdx.json.sigstore.json --key sbom.pub
 openssl pkey -in locked.key | bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key /dev/stdin
 ```
 
-公開鍵は、SBOM とは別の経路で受信者に渡す。SBOM、署名、鍵を同じ経路で渡すと、3つをまとめて差し替えられる可能性がある。
+公開鍵は、SBOM とは別の経路で受信者に渡す。3つのファイルを同じ経路で渡すと、SBOM、署名、鍵をまとめて差し替えられる可能性がある。
 
 署名の対象は、ファイルのバイト列である。変換、マージ、スライス、空白の変更をした場合は、新しいファイルに署名し直す。署名は時刻を含まない。また、bomsmith は鍵が失効したかどうかを確認しない。
 

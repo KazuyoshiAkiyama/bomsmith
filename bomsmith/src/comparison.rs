@@ -283,7 +283,7 @@ pub(super) fn slice(
     print(&slice.summary())
 }
 
-/// A license has no case in an expression.
+/// License identifiers ignore case in an expression.
 fn listed_texts(directory: &str) -> Result<HashMap<String, PathBuf>, String> {
     let at = |e| format!("{directory}: {e}");
     let mut found = HashMap::new();

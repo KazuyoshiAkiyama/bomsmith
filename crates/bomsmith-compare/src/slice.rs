@@ -78,7 +78,7 @@ pub struct Choice<'s> {
     pub roots: Vec<&'s str>,
     pub direction: Direction,
     pub depth: Option<usize>,
-    /// The relationship types to follow, or every one that names a part.
+    /// The relationship types to follow. When empty, every type that names a part is followed.
     pub types: Vec<&'s str>,
     /// The scopes to follow. A relationship without a scope is always followed.
     pub scopes: Vec<&'s str>,
