@@ -17,7 +17,7 @@ PREFIX_TO_SPDX2 = "spdx3-to-spdx2/"
 
 HEAD = """# Conversion examples: SPDX 2.3 to SPDX 3.0.1 to SPDX 2.3
 
-Each directory holds one conversion by bomsmith, and the conversion of its output to SPDX 2.3.
+Each directory in the table below holds one conversion by bomsmith, and the conversion of its output to SPDX 2.3. `conversions/` holds the files of the [conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/) of the site.
 
 - `input.spdx.json` is the SPDX 2.3 input.
 - `output.spdx3.json` is the SPDX 3.0.1 JSON-LD output.
@@ -29,7 +29,7 @@ Each directory holds one conversion by bomsmith, and the conversion of its outpu
 
 ## Where the inputs come from
 
-The bomsmith project wrote every input. No input comes from a third party. The first seven are test inputs of bomsmith 0.1, kept under `tests/regression/`. The last two are test inputs of the conversion. `lossy` is malformed on purpose, so its output is not valid SPDX 3.0.1. bomsmith produced `roundtrip.spdx.json` and `roundtrip.report.json` from the outputs. The inputs, the outputs, the reports, and the converted SPDX 2.3 documents are under the license of this repository, Apache-2.0.
+The bomsmith project wrote every input. No input comes from a third party. `lossy` is malformed on purpose, so its output is not valid SPDX 3.0.1. bomsmith produced `roundtrip.spdx.json` and `roundtrip.report.json` from the outputs. The inputs, the outputs, the reports, and the converted SPDX 2.3 documents are under the license of this repository, Apache-2.0.
 
 ## The examples
 

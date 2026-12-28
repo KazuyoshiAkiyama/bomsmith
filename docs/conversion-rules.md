@@ -5,9 +5,9 @@ This page states what bomsmith writes when it converts an SPDX 2.3 document to S
 - The input is SPDX 2.3 JSON or tag-value. SPDX 2.2 documents are read the same way.
 - The output is one SPDX 3.0.1 JSON-LD document and one report in JSON.
 - The commands `bomsmith rules` and `bomsmith tables` print the tables of this page.
-- Where the guidance of SPDX leaves a choice, bomsmith makes one, and [development/ambiguities.md](development/ambiguities.md) lists each choice with its reason.
+- Where the guidance of SPDX leaves a choice, bomsmith makes one. These choices can still change after a review. [development/ambiguities.md](development/ambiguities.md) lists most of them.
 
-Every field of the input gives at least one triple of the output, or a loss in the report, or is in the list of section 9. No field is dropped silently.
+Every field that the reader reads gives at least one triple of the output, or a loss in the report, or is in the list of section 9. Section 8 says how the report lists input that the reader does not read. It leaves out a key with an empty array and a comment line of tag-value. Every triple of the output comes from the fixed structure of section 2, or from the rule of one input field.
 
 ## 1. Identifiers
 
@@ -545,7 +545,7 @@ Any other field that would write nothing is declared as `unmapped-field`. On a w
 
 ## 10. Limits
 
-- The output is valid SPDX 3.0.1 when the input is valid SPDX 2.3. The conversion keeps a malformed date, an empty creator list, or a repeated `SPDXID` as it is, and the output is then invalid in the matching place. A repeated `SPDXID` is also the loss `repeated-identifier` (section 7).
+- The output is valid SPDX 3.0.1 when the input is valid SPDX 2.3. The conversion keeps a malformed date, an empty creator list, or a repeated `SPDXID` as it is, and the output is then invalid in the matching place. A repeated `SPDXID` is also the loss `repeated-identifier` (section 8).
 - An annotation or a review with no annotator gives a `CreationInfo` with no `createdBy`, which SPDX 3.0.1 validation rejects. SPDX 2.3 requires the annotator.
 - Among equal tag-value lines, the report declares the earlier ones as the lines the reader did not keep. When an annotation that the reader did not attach repeats lines of an attached annotation before it, the line numbers in the report are those of the attached annotation. The count and the text of the losses are correct.
 - A tag-value `<text>` that is not closed runs to the end of the input. The report names the line where it opens, and every later line is part of that one loss.
@@ -572,7 +572,7 @@ The subsection on limits names the known exceptions to these rules.
 
 ### The validity step
 
-The last step of the conversion makes the document satisfy these conditions. The document and each element have the fields that SPDX 2.3 requires. Every reference in the document names an element of the document or of a listed external document. Every `LicenseRef-` and `DocumentRef-` that a license expression uses is defined. No identifier repeats.
+The last step of the conversion makes the document satisfy these conditions. The document and each element have the fields that SPDX 2.3 requires, except the checksum of an external document, and the byte range and the name of a snippet. Every reference in the document names an element of the document or of a listed external document. Every `LicenseRef-` and `DocumentRef-` that a license expression uses is defined. No identifier repeats.
 
 The validity step fills each required field that is absent or empty. It lists each filled field in `synthesized`, with the reason `SPDX 2.3 requires this field, and the node has no value for it.` It removes or replaces each value that would break a condition, and declares the loss `invalid-output` at the document node. The detail is the location of the field as JSON text, `: `, and the change. The rules of this section leave the validity step nothing to remove, and no known input gives `invalid-output`.
 
@@ -605,15 +605,14 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 - With `--tv FILE`, the command also writes the document as tag-value to `FILE`. When tag-value cannot hold the document, the command writes no file at `FILE` and removes a file that is already there. It then prints `FILE: the document cannot be written as tag-value` on standard error. A license expression that holds a line break and `</text>` is one such case.
 - With `--verify`, the command reads the written JSON text back and compares it with the document. When tag-value can hold the document, the command also reads the tag-value text back. The command prints each difference on standard error.
 - `--loss-list FILE` and `--fail-on-loss` work as [loss-list.md](loss-list.md) says.
-- The command prints one line on standard output. The line holds `valid2=`, `tvOk=`, `losses=`, and `synthesized=`, each with its value, separated by tabs. `valid2` says whether the document satisfies the conditions of the validity step, and it is always `true`. `tvOk` says whether tag-value can hold the document. `losses` and `synthesized` count the entries of the report.
+- The command prints one line on standard output. The line holds `valid2=`, `tvOk=`, `losses=`, and `synthesized=`, each with its value, separated by tabs. `valid2` says whether the document satisfies the conditions of the validity step, and it is always `true`. It does not mean that the document is valid against the SPDX 2.3 JSON Schema. `tvOk` says whether tag-value can hold the document. `losses` and `synthesized` count the entries of the report.
 
 | Exit code | Condition |
 | --- | --- |
 | 0 | The command wrote the document and the report, and no condition of exit code 1 holds. |
 | 3 | `--fail-on-loss` is given, the `total` of the loss list is not 0, and no condition of exit code 1 holds. The command has written the document, the report, and the loss list file. |
 | 1 | `--tv` is given and tag-value cannot hold the document, or `--verify` finds a difference. The command has written the document and the report. |
-| 1 | A subject of the input graph is a literal, or the context file cannot be read. The command writes nothing. |
-| 2 | The arguments do not match the usage, the input file cannot be read, the input is over a limit of section 13, or the JSON-LD reader rejects the input. The command writes nothing. |
+| 2 | The arguments do not match the usage, the context file or the input file cannot be read, a subject of the input graph is a literal, the input is over a limit of section 13, or the JSON-LD reader rejects the input. The command writes nothing. |
 
 ### The document
 
@@ -905,7 +904,7 @@ A snippet has these fields.
 - `ranges` holds one range for each `software_byteRange`, then one range for each `software_lineRange`. Two ranges of one kind are in the code point order of their blank nodes, which is not the order of their numbers. For example, a byte range from 10 to 30 comes before a byte range from 9 to 20. Both pointers of a range hold `reference`, the `SPDXID` of the file. A byte range gives `offset` values, and a line range gives `lineNumber` values. A range without two numbers is `unsupported-property`, with the detail `<property> <begin>-<end>`. A value of `beginIntegerRange` or `endIntegerRange` that is not a number is also `unsupported-property`, with the detail `<property>/<number property> <value>`, such as `software_byteRange/beginIntegerRange +5` or `software_byteRange/beginIntegerRange https://ex.org/5`.
 - A value of `software_byteRange` or `software_lineRange` that is not a `PositiveIntegerRange` node, such as a node with no type, is not a range. In a written snippet it is `unsupported-property` by the rule for a child node in the subsection on which nodes are written.
 - A snippet that is not written declares the losses of the two items above for each value of `software_byteRange` or `software_lineRange` that gives no range. Such a value is a range without two numbers, or a value that is not a `PositiveIntegerRange` node. A blank node of such a value has no `unsupported-element` loss of its own there, because the loss of the snippet says that no part of the snippet is written. For the same reason, a range with two numbers has no loss there. A further value of its `beginIntegerRange` or of its `endIntegerRange`, and any other property of the range, such as a `comment`, is then in no loss of its own, although a written snippet declares each.
-- `name`, `copyrightText`, `comment`, and `attributionTexts` follow the text rules of a package. A `name` that is `""` is written as it is, because SPDX 2.3 requires no name of a snippet.
+- `name`, `copyrightText`, `comment`, and `attributionTexts` follow the text rules of a package. A `name` that is `""` is written as it is, because clause 9.9 of SPDX 2.3 makes the name of a snippet optional. The SPDX 2.3 JSON Schema requires it, so it rejects the output for a snippet with no `name` in the input.
 - `licenseConcluded` and `licenseInfoInSnippets` come from license relationships, as the subsection on licenses states.
 
 A `contains` relationship from the file to the snippet is not written when it has one `from`, one `to`, and no other property except `creationInfo`. The `snippetFromFile` of the snippet already says it.
@@ -1394,9 +1393,9 @@ Both lists are sorted by the compact JSON text of their entries, and no entry oc
 
 ### What a round trip changes
 
-A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document again, with four kinds of exception: the fields with a loss in either report, the fields of section 9, the values in the `synthesized` list of the report of the conversion to SPDX 2.3, and the nine rewrites below. In each rewrite, the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion to SPDX 2.3 returns one of the two. For a relationship, a loss in the first report at a relationship with the same two ends, in either order, counts as its loss. So a relationship with no comment can come back with a comment, when the input holds that comment at a relationship with the same two ends and the first report holds a loss there. Sections 15 and 16 of `docs/development/p1/e4-contract.md` state the rule.
+A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document again, with four kinds of exception: the fields with a loss in either report, the fields of section 9, the values in the `synthesized` list of the report of the conversion to SPDX 2.3, and the nine rewrites below. In each rewrite, the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion to SPDX 2.3 returns one of the two. For a relationship, a loss in the first report at a relationship with the same two ends, in either order, counts as its loss. So a relationship with no comment can come back with a comment, when the input holds that comment at a relationship with the same two ends and the first report holds a loss there.
 
-When the report of the conversion to SPDX 2.3 holds `unsupported-element` at an element and the result does not hold that element, the checks leave out the fields of the element, and the relationships and the members of `documentDescribes` and `hasFiles` that name it. The result holds the element when it holds an element of the same kind with the same identifier. When the result holds the element, the checks compare its fields. The checks always compare the document.
+When the report of the conversion to SPDX 2.3 holds `unsupported-element` at an element and the result does not hold that element, this statement does not cover the fields of the element, or the relationships and the members of `documentDescribes` and `hasFiles` that name it. The result holds the element when it holds an element of the same kind with the same identifier. The statement then covers its fields. It always covers the document.
 
 1. A member of `documentDescribes` comes back as a member and also as a `DESCRIBES` relationship from the document. A `DESCRIBES` relationship from the document comes back the same way.
 2. A member of the `hasFiles` of a package comes back as a `CONTAINS` relationship from the package.
@@ -1417,7 +1416,7 @@ Rewrites 1 to 3 can give one relationship for two fields of the input, such as a
 - The conversion copies a malformed value as it is: a license expression with a line break, a hash value that is not hexadecimal, or a `created` that is not a date. The SPDX 2.3 JSON Schema accepts the output. Section 10 states the same limit for the conversion to SPDX 3.
 - The JSON-LD reader reads a value object, `{"@value": …}` with or without `@language`, as a blank node. The conversion then sees no literal. The property is `unsupported-property`, and the blank node is `unsupported-element`.
 - The JSON-LD reader reads the members of `@graph`. Everything else is `unread-input` at the document, with the JSON Pointer and the value as detail: a key beside `@graph`, a `@context` other than `https://spdx.org/rdf/3.0.1/spdx-context.jsonld`, a term that `@context` defines in the file, a second identifier of a node, a node that has only an identifier that nothing else names, and a member of `type` that is not a string. A key whose value is an empty array is not reported.
-- A string or a key with a lone surrogate is `lone-surrogate` at the document, as in section 7.
+- A string or a key with a lone surrogate is `lone-surrogate` at the document, as in section 8.
 - Some inputs differ only in form, and they give one output and one report. The conversion declares nothing for them, because such inputs say the same thing. The conversion does not tell apart:
   - Values of a property that differ in order or are repeated.
   - A number and the string of the same digits, and a range `007` and `7`.
@@ -1506,7 +1505,7 @@ The context file of SPDX 3.0.1 defines more than 256 terms. An input whose `@con
 
 ## 14. Routes between SPDX and CycloneDX
 
-SPDX 3.0.1 is converted to CycloneDX 1.6 directly. The other route goes to SPDX 2.3 first, then back to SPDX 3.0.1, and then to CycloneDX, because bomsmith has no rules of its own from SPDX 2.3 to CycloneDX. The direct route loses less. On 2026-12-26, the SPDX 3 documents of `tests/` and `examples/` gave these numbers:
+SPDX 3.0.1 is converted to CycloneDX 1.6 directly. The other route goes to SPDX 2.3 first, then back to SPDX 3.0.1, and then to CycloneDX, because bomsmith has no rules of its own from SPDX 2.3 to CycloneDX. The direct route loses less. For 38 SPDX 3 documents, the losses were these:
 
 | | Direct | Through SPDX 2.3 |
 | --- | --- | --- |

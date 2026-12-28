@@ -229,7 +229,21 @@ An SPDX 3 document is a graph, and one graph has many JSON-LD texts. The compari
 
 ### The triples
 
-The [JSON-LD contract](development/p1/jsonld-contract.md) defines how a document becomes triples. The datatype of a value is part of the label, so these rules matter here:
+The reader takes the members of `@graph` of a document and uses the context file of SPDX 3.0.1. `spdxId` or `@id` names a node object, and `type` or `@type` gives its classes. A node object gives one triple for each class, and one for each member of each property. The context file says whether a text is an IRI, a name of the vocabulary, or a literal.
+
+The reader differs from [JSON-LD 1.1](https://www.w3.org/TR/2020/REC-json-ld11-20200716/) in these cases:
+
+| Input | The reader | JSON-LD 1.1 |
+| --- | --- | --- |
+| A key that is not in the context and is no IRI | A triple with the key as its predicate | No triple |
+| A name of the vocabulary under `spdxId`, such as `Agent` | The IRI of that name | An IRI relative to the base |
+| Any other relative IRI under `spdxId` | The text as it is | An IRI relative to the base |
+| A number with a fraction, or from 10^21 on, with no datatype in the context | `xsd:decimal`, or `xsd:integer` when it is whole | `xsd:double` |
+| `null`, or a list in a list, as the value of a property | Refuses the document | Drops the `null`, or flattens the list |
+| A value of `type` that is no text | No triple | Drops a `null`, and refuses other values |
+| `@value`, `@set`, and the other keywords inside a node object, a context inside the document, and a compact IRI | Ordinary properties and texts | Their own meaning |
+
+The datatype of a value is part of the label of a blank node. These rules give the datatype:
 
 - The `@type` of the property in the context file is the datatype, except for `@id` and `@vocab`.
 - With no such datatype, a text is `xsd:string`, a boolean is `xsd:boolean`, a number with a fraction is `xsd:decimal`, and any other number is `xsd:integer`. For example, `5.0` is the integer `5`.

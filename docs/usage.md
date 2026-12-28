@@ -1,6 +1,6 @@
 # Usage
 
-bomsmith converts an SBOM, restores the input of a conversion, and checks an SPDX 3.0.1 document. Each command reads files and writes files. A message goes to standard error.
+bomsmith converts an SBOM, restores the input of a conversion, and checks an SPDX 3.0.1 document. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, and `check` print a summary on standard output.
 
 `CONTEXT` is the JSON-LD context file of SPDX 3.0.1. The repository has it as `spec-sources/spdx-context.jsonld`, and SPDX publishes it at <https://spdx.org/rdf/3.0.1/spdx-context.jsonld>. bomsmith does not use the network, so every command takes the file as an argument.
 
@@ -23,8 +23,8 @@ bomsmith convert FORMAT CONTEXT INPUT OUTPUT REPORT
 | Option | Effect |
 | --- | --- |
 | `--loss-list FILE` | Writes the lost values to `FILE`, so that `bomsmith restore` can give the input back. The conversion then takes longer. |
-| `--fail-on-loss` | Exits with 3 when the conversion loses a value. The output is still written. |
-| `--tv FILE` | With `spdx3`, also writes the document as tag-value. |
+| `--fail-on-loss` | Exits with 3 when the output alone does not give a value of the input back. This is the case when `summary.total` of the [loss list](loss-list.md) is not 0, and it can differ from the number of losses in `REPORT`. The output is still written. |
+| `--tv FILE` | With `spdx3`, also writes the document as tag-value. When tag-value cannot hold the document, the command removes an existing `FILE` and exits with 1. |
 | `--nt FILE` | With `json`, `tv`, and `cdx`, also writes the output as N-Triples. |
 | `--verify` | With every format except `spdx3-to-cdx`, reads the output again and compares it with the converted document. |
 
@@ -61,10 +61,10 @@ A rule pack is a set of SHACL rules. Without `--pack`, bomsmith applies `spdx-3.
 
 | Code | Meaning |
 | --- | --- |
-| 0 | The command succeeded. |
+| 0 | The command succeeded. `restore` exits with 0 also when `givesInputBack` is `false`. |
 | 1 | `check` found a violation, `--verify` found a difference, or tag-value cannot hold the document of `--tv`. |
 | 2 | The arguments are wrong, or a file cannot be read or written, or the input is over a [limit](conversion-rules.md#13-input-limits). |
-| 3 | `--fail-on-loss` is given and the conversion lost a value. |
+| 3 | `--fail-on-loss` is given and `summary.total` of the loss list is not 0. |
 
 ## Print the rules
 

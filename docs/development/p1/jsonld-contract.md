@@ -8,17 +8,7 @@ The Lean files, the commands of `oracle`, and the scripts for them that this doc
 
 The document has one `@graph`, and its context is `spec-sources/spdx-context.jsonld`. `spdxId` or `@id` names a node object, and `type` or `@type` gives its classes. The value of a property is one member or a list of members. A member is a node object, a text, a number, or a boolean. The context says whether a text is an IRI, a name of a vocabulary, or a literal with a datatype.
 
-The reader differs from JSON-LD 1.1 in the following cases (J47 of B43 in `docs/development/open-questions.md`).
-
-| Input | The reader | JSON-LD 1.1 |
-| --- | --- | --- |
-| A key that is not in the context and is no IRI | A triple with the key as its predicate | No triple |
-| A name of the vocabulary under `spdxId`, such as `Agent` | The IRI of that name | An IRI relative to the base |
-| Any other relative IRI under `spdxId` | The text as it is | An IRI relative to the base |
-| A number with a fraction, or from 10^21 on, with no datatype in the context | `xsd:decimal`, or `xsd:integer` when it is whole | `xsd:double` |
-| `null`, or a list in a list, as the value of a property | Refuses the document | Drops the `null`, or flattens the list |
-| A value of `type` that is no text | Nothing, so `oracle check` does not find the class of the element | Drops a `null`, and refuses other values |
-| `@value`, `@set`, and the other keywords inside a node object, a context inside the document, and a compact IRI | Ordinary properties and texts | Their own meaning |
+[loss-list.md](../../loss-list.md), "The triples", lists where the reader differs from JSON-LD 1.1 (J47 of B43 in `docs/development/open-questions.md`). For a value of `type` that is no text, `oracle check` does not find the class of the element.
 
 Section 11 of `docs/conversion-rules.md` says which loss a conversion declares for such input.
 

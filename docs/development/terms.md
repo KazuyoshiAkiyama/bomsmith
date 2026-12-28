@@ -46,3 +46,23 @@ The terms for users are in section 12 of [conversion-rules.md](../conversion-rul
 | loss list, loss list file | loss file; loss files; loss-schema |
 | synthesized | defaulted |
 | seeded defect | planted failure; planted defect |
+
+## Renamed commands, files, and values
+
+These names changed on 2026-12-25. The old names no longer work.
+
+| Old name | New name |
+| --- | --- |
+| `--loss-report` | `--loss-list` |
+| `schema/loss-report.schema.json` | `schema/loss-list.schema.json` |
+| `oracle loss-schema` | `oracle loss-list-schema` |
+| `oracle rules-back` | `oracle rules-to-spdx2` |
+| `oracle back-fuzz`, `oracle back-orders` | `oracle to-spdx2-fuzz`, `oracle to-spdx2-orders` |
+| `oracle roundtrip --allow-back-loss` | `oracle roundtrip --allow-loss-to-spdx2` |
+| the modes `r7` and `r8` of `oracle compare-docs` | `strict` and `allowed-losses` |
+| the printed counters `losses-back`, `synthesized-back`, `with-back-loss`, and `seal-repairs` | `losses-to-spdx2`, `synthesized-to-spdx2`, `with-loss-to-spdx2`, and `validity-changes` |
+| the side `back-loss` that `oracle roundtrip` and `oracle compare-docs` print | `loss-to-spdx2` |
+| the loss kind `element-id` | `generated-identifier` |
+| the loss list action `defaulted` | `synthesized` |
+| `back.spdx.json` and `back.report.json` in `examples/` | `roundtrip.spdx.json` and `roundtrip.report.json` |
+| `scripts/check_back.sh` and `scripts/check_back.py` | `scripts/check_to_spdx2.sh` and `scripts/check_to_spdx2.py` |

@@ -10,8 +10,8 @@ A rule pack is a set of SHACL rules that `bomsmith check --pack ID` applies to a
 | `cisa-vex` | `cisa-vex/` | CISA Minimum Requirements for VEX (2023), document and statement elements |
 | `bsi-tr-03183-2` | `bsi/` | BSI TR-03183-2 2.1.0, required fields (sections 5.2.1 and 5.2.2) |
 
-The pack `spdx-3.0.1` comes from the official model, `spec-sources/spdx-model.ttl`. `lib/` holds the parts that all packs use.
+The pack `spdx-3.0.1` comes from the official model, `spec-sources/spdx-model.ttl`. `lib/` holds constraint components that a pack can use.
 
-The packs are drafts. A person who knows the standard has not reviewed them yet. A pack has its own version, which starts with the version of its standard.
+The packs for a standard are drafts. A person who knows the standard has not reviewed them yet. The version of such a pack starts with the year or the version of its standard.
 
-Each rule has a stable IRI, which the report of `bomsmith check` gives, and a reference to the clause of its standard.
+Each rule has a stable IRI, which the report of `bomsmith check` gives. In the Turtle files, each rule of a standard also links to that standard.

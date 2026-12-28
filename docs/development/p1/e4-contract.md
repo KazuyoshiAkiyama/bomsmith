@@ -366,7 +366,7 @@ The maintainer decided on 2026-12-25 that no loss stays undeclared, and approved
 
 The maintainer approved the exception of R8 in the second row on 2026-12-25 (B36 of `docs/development/open-questions.md`). It covers only the loss of an `externalSpdxId` that no written part names. `test_roundtrip_compare.py` tests that the comparison fails with another IRI, with no lost relationship, and with a written part that names the same IRI: a relationship, a member of `documentDescribes` or `hasFiles`, a snippet, or a license.
 
-The names of the commands, the files, and the loss kind `element-id` changed on the same day. Section 12 of `docs/conversion-rules.md` lists them. The earlier sections use the new names.
+The names of the commands, the files, and the loss kind `element-id` changed on the same day. `docs/development/terms.md` lists them. The earlier sections use the new names.
 
 ## 22. The amendment that declares the parts of a node and of the input
 
