@@ -1,6 +1,8 @@
 use std::process::ExitCode;
 
-use bomsmith_compare::{self as compare, Part, Policy, Resolutions, Sbom, Settings};
+use bomsmith_compare::{
+    self as compare, Choice, Direction, Part, Policy, Resolutions, Sbom, Settings,
+};
 use bomsmith_fmt_spdx3::Model;
 use bomsmith_model::graph::Graph;
 use bomsmith_model::json;
@@ -217,4 +219,62 @@ pub(super) fn merge(
         }
         None => Ok(ExitCode::from(1)),
     }
+}
+
+pub(super) fn slice(
+    context: &str,
+    input: &str,
+    output: &str,
+    report: &str,
+    mut rest: &[&str],
+) -> Result<(), String> {
+    let mut choice = Choice {
+        roots: Vec::new(),
+        direction: Direction::Down,
+        depth: None,
+        types: Vec::new(),
+        scopes: Vec::new(),
+        drops_references: false,
+    };
+    let (mut name, mut namespace) = (None, None);
+    while let [option, others @ ..] = rest {
+        rest = others;
+        match *option {
+            "--up" => choice.direction = Direction::Up,
+            "--drop-references" => choice.drops_references = true,
+            _ => {
+                let (value, others) = rest.split_first().ok_or(USAGE)?;
+                rest = others;
+                match *option {
+                    "--root" => choice.roots.push(value),
+                    "--type" => choice.types.push(value),
+                    "--scope" => choice.scopes.push(value),
+                    "--depth" => {
+                        let depth = value.parse().map_err(|_| format!("--depth {value}"))?;
+                        choice.depth = Some(depth);
+                    }
+                    "--name" => name = Some(*value),
+                    "--namespace" => namespace = Some(*value),
+                    _ => return Err(USAGE.to_owned()),
+                }
+            }
+        }
+    }
+    if choice.roots.is_empty() {
+        return Err(USAGE.to_owned());
+    }
+    let model = read_model(context)?;
+    let time = time_of_run()?;
+    let settings = Settings {
+        name,
+        namespace,
+        time: &time,
+        classes: &model.classes,
+        has_one_value: &|property| model.has_one_value(property),
+    };
+    let (_, graph) = read_graph(input, file_name(input), Some(&time), &model)?;
+    let slice = compare::slice(&graph, &choice, &settings)?;
+    write_file(output, &model.write_text(&slice.graph))?;
+    write_file(report, &slice.report())?;
+    print(&slice.summary())
 }

@@ -35,6 +35,7 @@ const USAGE: &str = "usage:
   bomsmith diff CONTEXT OLD NEW REPORT
   bomsmith drift CONTEXT APPROVED CURRENT REPORT [--policy FILE] [--sarif FILE]
   bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
+  bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N] [--type TYPE...] [--scope SCOPE...] [--drop-references] [--name NAME] [--namespace IRI]
   bomsmith loss-list-schema
   bomsmith tables
   bomsmith cdx-json FILE...
@@ -156,6 +157,9 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
             ref options @ ..,
         ] => {
             return comparison::drift(context, approved, current, report, options);
+        }
+        ["slice", context, input, output, report, ref rest @ ..] => {
+            comparison::slice(context, input, output, report, rest)
         }
         ["merge", context, output, report, ref rest @ ..] => {
             return comparison::merge(context, output, report, rest);

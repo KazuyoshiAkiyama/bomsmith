@@ -269,6 +269,37 @@ The inputs become SPDX 3 before the merge. A warning names the kinds of SPDX 2.3
 
 When one IRI names different elements in two inputs, `merge` exits with 2. Change the namespace of one of the inputs.
 
+## Take a part of an SBOM
+
+```sh
+bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N] [--type TYPE...]
+  [--scope SCOPE...] [--drop-references] [--name NAME] [--namespace IRI]
+```
+
+`slice` writes an SPDX 3.0.1 SBOM of the components that you name with `--root` and of everything that they are made of or depend on. Use it to give a customer the part of an SBOM that concerns one product.
+
+A `COMPONENT` is a name such as `openssl`, a name with a version such as `openssl 3.0.11`, a Package URL such as `pkg:deb/debian/openssl`, or the IRI of the element. A `*` at the end stands for any rest, and a Package URL without a version stands for every version. When several components fit, `slice` takes all of them, and the report lists them in `roots`. When none fits, it exits with 2.
+
+| Option | Meaning |
+| --- | --- |
+| `--up` | Take the components that use the named ones, in place of their parts. |
+| `--depth N` | Follow at most `N` relationships from a named component. |
+| `--type TYPE` | Follow only relationships of this SPDX 3 type, such as `dependsOn`. |
+| `--scope SCOPE` | Follow only relationships of this scope, such as `runtime`, and those without a scope. |
+| `--drop-references` | Leave out the identifiers of the parts that are not in the output. |
+
+`--root`, `--type`, and `--scope` can occur several times.
+
+The creators, licenses, annotations, vulnerabilities, and VEX statements of the components that stay are in the output. It does not name a component that uses them. When a VEX statement or another relationship also named components that are not in the output, it keeps only the others, and its completeness is `incomplete`.
+
+`--depth`, `--type`, `--scope`, and `--up` can leave out a part of a component that stays. The relationship then still has the identifier of the part, and an `ExternalMap` says that the element is not in this file. `--drop-references` removes these identifiers, and the report counts what it removed in `referencesDropped`.
+
+`slice` does not change free text or the identifiers of the elements that stay, and an identifier can contain the name of a product. Read the output before you give it away. The creators of the elements that stay are also in it, such as the manufacturer in a CycloneDX file.
+
+When something is left out, the output also loses the CycloneDX data that SPDX 3 does not have and that can name other components, such as the pedigree. `leftOut` in the report names it.
+
+The output has a new document with bomsmith as its creator, and its comment says that it is a part of a larger SBOM. `--name` and `--namespace` work as in `merge`.
+
 ## Write the results as SARIF
 
 `--sarif FILE` of `validate`, `check`, and `drift` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.

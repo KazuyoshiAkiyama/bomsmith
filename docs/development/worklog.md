@@ -18,7 +18,8 @@ A new session reads this file first and resumes from "What to do next". The desi
 | --- | --- |
 | 2026-12-29 | `gen-rust` refuses 15 more mistakes that give a rule that never applies, such as a shape that uses itself, a rule without a target, and `sh:minCount` without `sh:path`. A second review of the pack guide found them. It does not find a query that compares an IRI with a text, or a path that the target class cannot have. |
 | 2026-12-29 | Published the roadmap (B69) and wrote `bomsmith diff` in the new crate `bomsmith-compare` (B70). |
-| 2026-12-29 | Wrote `bomsmith merge` (B72). `slice` is the next function. |
+| 2026-12-29 | Wrote `bomsmith slice` (B73). `notice` is the next function. |
+| 2026-12-29 | Wrote `bomsmith merge` (B72). |
 | 2026-12-29 | Wrote `bomsmith drift` (B71). |
 | 2026-12-29 | Checked 524 real SBOMs, among them Android, Zephyr, Xen, Eclipse S-CORE, and Yocto, with `validate`, `check`, and every conversion. [real-sboms.md](real-sboms.md) is the report. It led to B66, B68, a stricter form of the CycloneDX media type, and a message in each finding of `check`. |
 | 2026-12-29 | Wrote `docs/custom-packs.md` and its Japanese version, a guide for organizations that write their own rule pack (B67). `gen-rust` compiles each directory of `spec-sources/packs/`. A review found that it accepted many mistakes that give a rule that never applies, so `xtask/src/pack_lint.rs` now refuses them, with a test for each. A test of `xtask` generates the example of the guide. In a separate checkout, the example pack was built and run on a document that satisfies it and on one that breaks each rule. |
