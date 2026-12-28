@@ -130,7 +130,7 @@ The proof of `toSpdx2_valid` rests on a last step, the validity step `makeValid`
 
 ## Speed and memory
 
-The table shows one run each on an SPDX 2.3 document of 48 MB, the result of `document(100000)` of `scripts/test_large_sbom.py`. It has 100,000 packages, 100,000 files, and 100,000 relationships. For documents like this one, the time and the memory grow in proportion to the size of the input. The list below gives inputs that need more. No tool is known to write them.
+The table shows one run each on 2026-12-28, on a computer that also did other work, on an SPDX 2.3 document of 48 MB, the result of `document(100000)` of `scripts/test_large_sbom.py`. It has 100,000 packages, 100,000 files, and 100,000 relationships. For documents like this one, the time and the memory grow in proportion to the size of the input. The list below gives inputs that need more. No tool is known to write them.
 
 - Many packages with one `SPDXID`, and many tag-value annotations for that identifier. Each package gets each annotation, as in the model. One thousand of both make one million annotations, which need 1.8 s and 0.3 GB, or 7.9 s and 2.9 GB with `--loss-list`. The report has 125 MB, because it holds the whole text of each repeated package.
 - A long chain of blank nodes in SPDX 3 below an element that SPDX 2.3 keeps. The report names each node of the chain by the whole path to it. 4,000 nodes give a report of 153 MB in 0.6 s, with 0.3 GB of memory. B52 of `docs/development/open-questions.md` records why this stays.
@@ -142,10 +142,21 @@ The table shows one run each on an SPDX 2.3 document of 48 MB, the result of `do
 
 | Command | Time | Memory |
 | --- | --- | --- |
-| `convert json` | 10 s | 1.6 GB |
-| `convert spdx3` on the result | 21 s | 2.5 GB |
-| `convert spdx3-to-cdx` on the result | 38 s | 3.2 GB |
+| `convert json` | 14 s | 1.6 GB |
+| `convert spdx3` on the result | 26 s | 2.2 GB |
+| `convert spdx3-to-cdx` on the result | 46 s | 3.2 GB |
 
-The option `--loss-list` adds the largest part of the time of a conversion from SPDX 3, because it converts the output back and compares it with the input. Two threads do this work, one for the input and one for the converted output (B48 of `docs/development/open-questions.md`). When the system refuses a thread, one thread does all of it. For a document with 5,000 packages, 5,000 files, and 5,000 relationships, `convert spdx3` needs 3.9 s and 333 MB with the option. `convert spdx3-to-cdx` needs 5.9 s and 399 MB.
+The version before the changes of 2026-12-28 needed 21 s, 36 s, and 57 s on the same computer at the same time.
+
+The option `--loss-list` adds the largest part of the time of a conversion from SPDX 3, because it converts the output back and compares it with the input. Two threads do this work, one for the input and one for the converted output (B48 of `docs/development/open-questions.md`). When the system refuses a thread, one thread does all of it. For a document with 5,000 packages, 5,000 files, and 5,000 relationships, `convert spdx3` needs 3.8 s and 319 MB with the option. `convert spdx3-to-cdx` needs 6.0 s and 385 MB.
 
 The objects of `Json`, the properties of `Graph`, and the properties of the nodes that a conversion reads are in a `SmallMap`, a sorted `Vec`. J72 of `docs/development/open-questions.md` gives the reason and the numbers before and after. A conversion writes its report one entry at a time (J73). The text of an SPDX 3 document is made one node at a time, without a JSON tree of the whole document.
+
+The reader of SPDX 3 applies the limits of section 13 of `docs/conversion-rules.md` with `skim_sbom`, which builds no tree. When it refuses an input, `parse_sbom` reads the input again and gives the message. A test compares the two functions at each limit, so a change of a limit must change both.
+
+These changes were tried on 2026-12-28 and left out, because the number of instructions did not fall by 2 % or grew:
+
+- A comparison of the pointers before the texts in the order of `Term`. The commands needed 5 % to 13 % more instructions.
+- Borrowed keys, or a sorted `Vec` of keys, in the JSON parser.
+- A linear search in the properties of a node.
+- `write_pretty` without a sort of the keys.
