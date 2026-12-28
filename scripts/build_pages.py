@@ -396,7 +396,7 @@ def page_head(tr, title: str, links) -> str:
 
 def example_of_conversion(tr, case, other_language: str) -> str:
     parts = [page_head(tr, tr(case["title"]), [f'[{tr("Conversion examples")}](index.html)', other_language]),
-             f'- **{tr("Input.")}** {tr(case["situation"])}\n- **{tr("Conversion.")}** {tr(case["result"])}\n- **{tr("Reason.")}** {tr(case["reason"])}\n',
+             f'- **{tr("Input:")}** {tr(case["situation"])}\n- **{tr("Conversion:")}** {tr(case["result"])}\n- **{tr("Reason:")}** {tr(case["reason"])}\n',
              f'## {tr("What to look at")}\n\n{tr(case["look"])}\n\n'
              + tr("The files below are excerpts. The colored lines are the lines to look at, and `⋮` stands for lines that are left out.") + f"\n\n{STYLE}"]
     folder = CONVERSIONS / case["id"]
