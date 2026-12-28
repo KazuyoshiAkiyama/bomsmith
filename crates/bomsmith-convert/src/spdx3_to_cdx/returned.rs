@@ -433,20 +433,24 @@ pub(super) fn losses(plan: &Plan, fields: &Object, vulnerabilities: &[(&Term, Ob
     let creation = plan.creation().map(|creation| &creation.subject);
     let blanks = blank_names(plan.source.graph, &names, creation);
     let blanks_of_back = blank_names(&graph, &Names::new(), Some(&creation_info()));
-    let with_blanks: HashSet<(&Term, &Iri, &Term)> = triples(&graph)
+    let mut with_blanks: Vec<(&Term, &Iri, &Term)> = triples(&graph)
         .filter(|(subject, _, object)| is_blank(subject) || is_blank(object))
         .map(|(s, p, o)| (renamed(&blanks_of_back, s), p, renamed(&blanks_of_back, o)))
         .collect();
-    let blank_subjects: HashSet<&Term> = with_blanks.iter().map(|(s, _, _)| *s).collect();
+    with_blanks.sort_unstable();
     let is_in_back = |subject: &Term, property: &Iri, object: &Term| {
         if is_blank(subject) || is_blank(object) {
-            return with_blanks.contains(&(subject, property, object));
+            return with_blanks
+                .binary_search(&(subject, property, object))
+                .is_ok();
         }
         let objects = graph.nodes.get(subject).and_then(|node| node.get(property));
         objects.is_some_and(|objects| objects.contains(object))
     };
     let is_subject_in_back = |term: &Term| match term {
-        Term::Blank(_) => blank_subjects.contains(term),
+        Term::Blank(_) => with_blanks
+            .binary_search_by_key(&term, |(s, _, _)| *s)
+            .is_ok(),
         _ => graph.nodes.contains_key(term),
     };
     let root = plan
