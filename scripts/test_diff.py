@@ -144,14 +144,14 @@ class Diff(unittest.TestCase):
             return {"SPDXID": f"SPDXRef-{name.strip('./')}{digit}", "fileName": name, "checksums": [{"algorithm": "SHA1", "checksumValue": str(digit) * 40}]}
         old = spdx2(files=[file("./a", 1), file("./b", 2)])
         new = spdx2(files=[file("./a", 3), file("./moved", 2)], namespace="https://e.org/2")
-        self.assertEqual(changes(self.diff(old, new)), [("a", {"hashes": (["sha1:" + "1" * 40], ["sha1:" + "3" * 40])}), ("b", {"name": (["b"], ["moved"])})])
+        self.assertEqual(changes(self.diff(old, new)), [("./a", {"hashes": (["sha1:" + "1" * 40], ["sha1:" + "3" * 40])}), ("./b", {"name": (["./b"], ["./moved"])})])
 
     def test_many_files_with_one_content_are_not_ambiguous(self):
         def file(name):
             return {"SPDXID": f"SPDXRef-{name}", "fileName": f"./{name}", "checksums": [{"algorithm": "SHA1", "checksumValue": "d" * 40}]}
         report = self.diff(spdx2(files=[file("a"), file("b"), file("c")]), spdx2(files=[file("a"), file("x"), file("y")], namespace="https://e.org/2"))
         found = report["components"]
-        self.assertEqual((names(found["added"]), names(found["removed"]), found["ambiguous"]), ([("x", None), ("y", None)], [("b", None), ("c", None)], []))
+        self.assertEqual((names(found["added"]), names(found["removed"]), found["ambiguous"]), ([("./x", None), ("./y", None)], [("./b", None), ("./c", None)], []))
 
     def test_a_random_edit_is_found(self):
         for seed in range(40):
@@ -164,6 +164,79 @@ class Diff(unittest.TestCase):
             with self.subTest(seed=seed):
                 found = self.diff(old, new)["components"]["changed"]
                 self.assertEqual([c["new"]["version"] for c in found], ["a new version"])
+
+    def assert_same(self, old, new):
+        self.assertEqual(self.diff(old, new), NOTHING)
+
+    def test_an_identifier_that_another_component_uses_again_is_no_evidence(self):
+        old = spdx2(package("a", "1", "pkg:npm/a@1", id="1"), package("b", "1", id="2"))
+        new = spdx2(package("new", "1", "pkg:npm/new@1", id="1"), package("a", "1", "pkg:npm/a@1", id="2"), package("b", "1", id="3"))
+        found = self.diff(old, new)["components"]
+        self.assertEqual((names(found["added"]), found["removed"], found["changed"]), ([("new", "1")], [], []))
+
+    def test_a_custom_license_is_its_text(self):
+        def document(id, text, namespace="https://e.org/1"):
+            return {**spdx2(package("a", licenseDeclared=f"MIT AND {id}"), namespace=namespace),
+                    "hasExtractedLicensingInfos": [{"licenseId": id, "extractedText": text}]}
+        self.assert_same(document("LicenseRef-1", "text"), document("LicenseRef-7", "text", "https://e.org/2"))
+        found = changes(self.diff(document("LicenseRef-1", "text"), document("LicenseRef-1", "other")))
+        self.assertEqual(list(found[0][1]), ["declaredLicense"])
+        self.assertNotEqual(*found[0][1]["declaredLicense"])
+
+    def test_the_order_of_a_license_expression_is_no_difference(self):
+        self.assert_same(spdx2(package("a", licenseDeclared="MIT OR (ISC AND 0BSD)")), spdx2(package("a", licenseDeclared="0BSD AND ISC OR MIT")))
+
+    def test_equal_components_with_other_relationships_in_a_renamed_copy(self):
+        def document(first, second, namespace):
+            packages = [package("x"), package("y"), package("dup", id=first), package("dup", id=second)]
+            return spdx2(*packages, namespace=namespace, relationships=[("x", "DEPENDS_ON", first), ("y", "DEPENDS_ON", second)])
+        self.assert_same(document("1", "2", "https://e.org/1"), document("2", "1", "https://e.org/2"))
+
+    def test_a_relationship_to_something_that_is_no_component(self):
+        def rows(old, new):
+            old, new = (spdx2(package("a"), package("b"), relationships=r) for r in (old, new))
+            for document in (old, new):
+                document["externalDocumentRefs"] = [{"externalDocumentId": "DocumentRef-x", "spdxDocument": "https://e.org/x",
+                                                     "checksum": {"algorithm": "SHA1", "checksumValue": "0" * 40}}]
+                for r in document["relationships"]:
+                    r["relatedSpdxElement"] = r["relatedSpdxElement"].removeprefix("SPDXRef-!")
+            found = self.diff(old, new)["relationships"]
+            return [[r["type"] for r in found[side]] for side in ("removed", "added")]
+        root = ("DOCUMENT", "DESCRIBES", "a")
+        self.assertEqual(rows([root], [root, ("a", "DEPENDS_ON", "!DocumentRef-x:SPDXRef-q")]), [[], ["dependsOn"]])
+        self.assertEqual(rows([root, ("a", "DEPENDS_ON", "!NONE")], [root]), [["dependsOn"], []])
+        self.assertEqual(rows([root, ("b", "DEV_DEPENDENCY_OF", "a")], [root, ("b", "TEST_DEPENDENCY_OF", "a")]), [["dependsOn (development)"], ["dependsOn (test)"]])
+
+    def test_every_package_url_of_a_component_is_compared(self):
+        def document(*purls):
+            references = [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": purl} for purl in purls]
+            return spdx2(package("a", "1", externalRefs=references))
+        old = document("pkg:npm/a@1", "pkg:npm/b@1")
+        self.assertEqual(changes(self.diff(old, document("pkg:npm/b@1"))), [("a", {"purl": (["pkg:npm/a@1", "pkg:npm/b@1"], ["pkg:npm/b@1"])})])
+        self.assertEqual(len(self.diff(old, document("pkg:npm/x@1", "pkg:npm/y@1"))["components"]["added"]), 1)
+
+    def test_a_package_is_never_a_file(self):
+        checksums = [{"algorithm": "SHA256", "checksumValue": "1" * 64}]
+        file = {"SPDXID": "SPDXRef-f", "fileName": "./a.tgz", "checksums": checksums, "copyrightText": "NOASSERTION", "licenseConcluded": "NOASSERTION"}
+        found = self.diff(spdx2(package("a", checksums=checksums)), spdx2(files=[file]))["components"]
+        self.assertEqual([len(found[k]) for k in ("added", "removed", "changed")], [1, 1, 0])
+
+    def test_the_hash_of_an_empty_file_is_no_evidence(self):
+        def document(name):
+            return spdx2(files=[{"SPDXID": "SPDXRef-f", "fileName": name, "checksums": [{"algorithm": "SHA1", "checksumValue": "da39a3ee5e6b4b0d3255bfef95601890afd80709"}],
+                                 "copyrightText": "NOASSERTION", "licenseConcluded": "NOASSERTION"}])
+        self.assertEqual(self.diff(document("./a"), document("./b"))["components"]["changed"], [])
+
+    def test_two_spellings_of_a_path_and_a_package_url(self):
+        def file(name):
+            return {"SPDXID": "SPDXRef-f", "fileName": name, "checksums": [{"algorithm": "SHA1", "checksumValue": "1" * 40}], "copyrightText": "NONE", "licenseConcluded": "MIT"}
+        self.assert_same(spdx2(package("x", "1", "pkg:npm/%40x/a@1?b=1&a=2"), files=[file("./usr/a")]), spdx2(package("x", "1", "pkg:npm/@x/a@1?a=2&b=1"), files=[file("/usr/a")]))
+
+    def test_relationships_that_one_format_does_not_have_are_not_compared(self):
+        old = spdx2(package("a", "1"), package("b", "1"), relationships=[("DOCUMENT", "DESCRIBES", "a"), ("a", "CONTAINS", "b")])
+        report = self.diff(old, cyclonedx({"name": "a", "version": "1"}, {"name": "b", "version": "1"}))
+        self.assertNotIn("contains", [r["type"] for r in report["relationships"]["removed"]])
+        self.assertGreater(report["notCompared"]["relationships"], 0)
 
     def test_a_control_character_does_not_reach_the_terminal(self):
         self.diff(spdx2(), spdx2(package("a\n+ fake\x1b[31m", id="a")))

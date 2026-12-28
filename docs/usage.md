@@ -157,22 +157,31 @@ relationships: added=1 removed=1
 not compared: relationships=4
 ```
 
-`-` is a removed component, `+` an added one, `~` a changed one, and `?` a group in which bomsmith cannot tell which component became which. The last line counts the relationships of such components. `REPORT` has the same content as JSON, and also the identifiers, the Package URLs, and each relationship. `diff` exits with 0 also when the SBOMs differ.
+`-` is a removed component, `+` an added one, `~` a changed one, and `?` a group in which bomsmith cannot tell which component became which. The last line counts what bomsmith cannot compare, such as the relationships of such components. `REPORT` has the same content as JSON, and also the identifiers, the Package URLs, and each relationship. `diff` exits with 0 also when the SBOMs differ.
 
-A component is a package, a file, or a snippet. bomsmith compares its name, version, Package URL, supplier, declared and concluded license, and hashes. A blank text and `NOASSERTION` count as no value. New identifiers, a new order, and a new creation time are no difference.
+A component is a package, a file, or a snippet. bomsmith compares these fields:
+
+- name, version, Package URLs, supplier, and hashes
+- declared and concluded license
+- class, such as `Package` or `AIPackage`
+
+For a custom license, bomsmith compares the text and not the identifier. A blank text and `NOASSERTION` count as no value. New identifiers, a new order, and a new creation time are no difference. bomsmith does not compare other fields, such as the download location, the originator, the CycloneDX `group`, and the line range of a snippet.
+
+bomsmith also compares each relationship by its two ends, its type, and its scope, such as `dependsOn (test)`. When components have the same values in every compared field, bomsmith does not say which of them a relationship belongs to.
 
 bomsmith uses the first of these that finds one counterpart:
 
-1. The same SPDX 3 IRI, which a conversion makes from the identifiers of the input
+1. The same SPDX 3 IRI, name, and version. A conversion makes the IRI from the identifiers of the input
 2. The same Package URL with its version
-3. The same hash, except MD5
+3. The same hash, except weak ones such as MD5 and the hash of an empty file
 4. The same name, version, and supplier
-5. The same Package URL without its version
-6. The same name
+5. The same SPDX 3 IRI and name
+6. The same Package URL without its version
+7. The same name
 
-Two components whose Package URLs name different packages are the same only by rule 1. A CPE is no evidence, because one CPE can stand for several packages.
+Two components are never the same when their Package URLs name different packages, or when one is a package and the other a file. A CPE is no evidence, because one CPE can stand for several packages.
 
-When the formats differ, a value that only one file has may be a value that the other format or tool does not write. The report counts such values under `notCompared` and does not show them as changes. Two tools can also describe the same software in different ways, so compare SBOMs of one tool when you can.
+When the formats differ, a value that only one file has may be a value that the other format or tool does not write. The report counts such values under `notCompared` and does not show them as changes. It does the same with a type of relationship that only one file has. Two tools can also describe the same software in different ways, so compare SBOMs of one tool when you can.
 
 ## Fail on a change that is not approved
 
@@ -182,7 +191,7 @@ bomsmith drift CONTEXT APPROVED CURRENT REPORT [--policy FILE] [--sarif FILE]
 
 `drift` compares the SBOM that you approved with a new SBOM of the same software. It exits with 1 when it finds a change that the policy does not allow, so a build can stop there. bomsmith does not scan a system. Make the new SBOM with the tool that made the approved one.
 
-Without `--policy`, each change is a violation. A policy is a TOML file with one entry for each change that you allow:
+Without `--policy`, each change that `diff` finds is a violation. `drift` does not see a change of a field that `diff` does not compare, such as the download location. A policy is a TOML file with one entry for each change that you allow:
 
 ```toml
 [[allow]]
@@ -202,15 +211,15 @@ reason = "Ticket 1234"
 | Key | Meaning |
 | --- | --- |
 | `change` | `added`, `removed`, `changed`, `ambiguous`, `relationship-added`, or `relationship-removed`. Required. |
-| `name`, `purl` | The component. One of them is required, and a component must fit both when both are there. A `*` at the end stands for any rest. A `purl` without a version fits every version. For a changed component, the approved SBOM decides. For a relationship, the component is the one that it starts from. |
+| `name`, `purl` | The component. One of them is required, and a component must fit both when both are there. A `*` at the end stands for any rest. A `purl` without a version fits every version. A `purl` without `?` does not fit a Package URL with `repository_url`, `download_url`, or `vcs_url`, because these name another source. A changed component must fit in the approved SBOM, and its new name and package must be the same or fit too. For `ambiguous`, every component of the group must fit. For a relationship, the component is the one that it starts from. |
 | `reason` | Why the change is allowed. Required. |
 | `fields` | Only for `changed`: the fields that may change, with the names of the report of `diff`. Without it, every field may change. |
-| `update` | Only for `changed`: `patch` when the first two numbers of the version must stay the same, or `minor` for the first number. The version must become newer. Any other form of version does not fit. |
+| `update` | Only for `changed`: `patch` when the first two numbers of the version must stay the same, or `minor` for the first number. The version must become newer, and the version in the Package URL too. bomsmith compares numbers, so a version that differs in letters or in a commit hash does not fit. |
 | `expires` | The last day of the entry, in UTC. After it, the change is a violation again. |
 
 An unknown key or a wrong value is an error, so a typing mistake does not allow a change. `drift` uses the same rules as `diff` to find the same component. A relationship of an added or a removed component gives no violation of its own.
 
-`REPORT` and the SARIF file have the same form as those of `check`. A warning names the fields that bomsmith cannot compare because the formats differ, and an entry that fits no change appears as information. When `SOURCE_DATE_EPOCH` is set, `drift` uses its day instead of today.
+`REPORT` and the SARIF file have the same form as those of `check`. A warning names the fields and counts the relationships that bomsmith cannot compare, and an entry that fits no change appears as information. When `SOURCE_DATE_EPOCH` is set, `drift` uses its day instead of today.
 
 ## Write the results as SARIF
 

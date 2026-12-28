@@ -4,6 +4,7 @@ mod component;
 mod diff;
 mod drift;
 mod identity;
+mod text;
 
 pub use component::Sbom;
 pub use diff::{Change, Changed, Diff, diff};

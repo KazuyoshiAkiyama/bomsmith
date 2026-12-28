@@ -1,22 +1,22 @@
-//! Which component of one SBOM is which component of another.
-
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::Hash;
 
-use crate::component::{Component, Field};
+use bomsmith_model::graph::key;
 
-const STRONG_HASHES: [&str; 8] = [
-    "sha512:",
-    "sha384:",
-    "sha256:",
-    "sha3_512:",
-    "sha3_384:",
-    "sha3_256:",
-    "blake2b512:",
-    "sha1:",
+use crate::component::{Component, Field, Value};
+
+const WEAK_HASHES: [&str; 7] = [
+    "adler32:",
+    "md2:",
+    "md4:",
+    "md5:",
+    "md6:",
+    "other:",
+    "packageVerificationCode:",
 ];
+/// SHA-1, SHA-256, and SHA-512 of an empty file, which many unrelated files share.
+const OF_NOTHING: [&str; 3] = ["sha1:da39a3ee", "sha256:e3b0c442", "sha512:cf83e135"];
 
-/// A Package URL without its version, qualifiers, and subpath.
 pub(crate) fn package_of(purl: &str) -> &str {
     let end = purl.find(['?', '#']).unwrap_or(purl.len());
     let purl = &purl[..end];
@@ -32,7 +32,6 @@ pub(crate) struct Group {
 }
 
 pub(crate) struct Match {
-    /// The place in the new SBOM of each old component.
     pub new_of_old: Vec<Option<usize>>,
     pub ambiguous: Vec<Group>,
 }
@@ -56,22 +55,36 @@ pub(crate) fn matches(old: &[Component], new: &[Component]) -> Match {
         is_new_open: vec![true; new.len()],
         ambiguous: Vec::new(),
     };
-    matcher.pass(false, |c| Some(vec![bomsmith_model::graph::key(&c.node)]));
-    matcher.pass(false, |c| Some(vec![c.value(Field::PackageUrl)?]));
-    for algorithm in STRONG_HASHES {
-        matcher.pass(false, |c| {
-            Some(c.hashes().filter(|h| h.starts_with(algorithm)).collect())
-        });
-    }
+    let name = |c: &'_ Component| c.compared(Field::Name).map(str::to_owned);
+    let version = |c: &'_ Component| c.compared(Field::Version).map(str::to_owned);
+    // SPDX 2 and CycloneDX use an identifier such as `1` again for another component.
+    matcher.pass(false, |c| vec![(key(&c.node), name(c), version(c))]);
+    matcher.pass(false, |c| c.all(Field::PackageUrl).collect());
     matcher.pass(false, |c| {
-        let version = c.value(Field::Version)?;
-        let supplier = c.value(Field::Supplier)?;
-        Some(vec![(&c.class, c.value(Field::Name)?, version, supplier)])
+        let starts = |hash: &Value, starts: &[&str]| {
+            starts.iter().any(|start| hash.compared.starts_with(start))
+        };
+        if c.all(Field::Hashes).any(|hash| starts(hash, &OF_NOTHING)) {
+            return Vec::new();
+        }
+        let strong = c.all(Field::Hashes).filter(|h| !starts(h, &WEAK_HASHES));
+        strong.map(|hash| (c.kind, hash)).collect()
     });
+    matcher.pass(false, |c| {
+        let supplier = c.compared(Field::Supplier).map(str::to_owned);
+        let key = name(c).zip(version(c)).zip(supplier);
+        key.map(|key| (c.kind, key)).into_iter().collect()
+    });
+    matcher.pass(false, |c| vec![(key(&c.node), name(c))]);
+    matcher.pass(true, |c| packages(c).into_iter().collect());
     matcher.pass(true, |c| {
-        Some(vec![package_of(c.value(Field::PackageUrl)?)])
+        let name = name(c).map(|name| (c.kind, name));
+        name.into_iter().collect()
     });
-    matcher.pass(true, |c| Some(vec![(&c.class, c.value(Field::Name)?)]));
+    matcher.pass(false, |c| match name(c) {
+        None => vec![(c.kind, &c.values)],
+        Some(_) => Vec::new(),
+    });
     Match {
         new_of_old: matcher.new_of_old,
         ambiguous: matcher.ambiguous,
@@ -79,16 +92,12 @@ pub(crate) fn matches(old: &[Component], new: &[Component]) -> Match {
 }
 
 impl<'c> Matcher<'c> {
-    fn pass<K: Ord>(
-        &mut self,
-        reports_ambiguous: bool,
-        keys: impl Fn(&'c Component) -> Option<Vec<K>>,
-    ) {
+    fn pass<K: Ord>(&mut self, reports_ambiguous: bool, keys: impl Fn(&'c Component) -> Vec<K>) {
         let mut groups: BTreeMap<K, Group> = BTreeMap::new();
         let sides = [(self.old, &self.is_old_open), (self.new, &self.is_new_open)];
         for (side, (components, is_open)) in sides.into_iter().enumerate() {
             for (place, component) in components.iter().enumerate().filter(|(p, _)| is_open[*p]) {
-                for key in keys(component).into_iter().flatten() {
+                for key in keys(component) {
                     let group = groups.entry(key).or_insert(Group {
                         old: Vec::new(),
                         new: Vec::new(),
@@ -108,12 +117,12 @@ impl<'c> Matcher<'c> {
     }
 
     fn settle(&mut self, mut group: Group, reports_ambiguous: bool) {
-        self.pair_by(&mut group, true, |c| Some((&c.class, &c.values)));
+        self.pair_by(&mut group, true, |c| Some((c.kind, &c.values)));
         self.pair_by(&mut group, false, |c| c.values.get(&Field::Hashes));
         self.pair_by(&mut group, false, |c| {
-            Some((c.value(Field::Name)?, c.value(Field::Version)))
+            Some((c.compared(Field::Name)?, c.compared(Field::Version)))
         });
-        self.pair_by(&mut group, false, |c| c.value(Field::Name));
+        self.pair_by(&mut group, false, |c| c.compared(Field::Name));
         self.retain_open(&mut group);
         let (old, new) = (self.old, self.new);
         match (&group.old[..], &group.new[..]) {
@@ -124,17 +133,12 @@ impl<'c> Matcher<'c> {
                 }
             }
             (of_old, of_new) => {
-                let packages = |components: &'c [Component], places: &[usize]| {
-                    let purls = places
-                        .iter()
-                        .map(|p| components[*p].value(Field::PackageUrl));
-                    purls
-                        .map(|purl| purl.map(package_of))
-                        .collect::<HashSet<_>>()
-                };
-                let (a, b) = (packages(old, of_old), packages(new, of_new));
-                let is_possible = a.contains(&None) || b.contains(&None) || !a.is_disjoint(&b);
-                if reports_ambiguous && is_possible {
+                let mut pairs = of_old
+                    .iter()
+                    .flat_map(|a| of_new.iter().map(move |b| (a, b)));
+                let is_possible =
+                    reports_ambiguous && pairs.any(|(a, b)| can_be_same(&old[*a], &new[*b]));
+                if is_possible {
                     of_old.iter().for_each(|a| self.is_old_open[*a] = false);
                     of_new.iter().for_each(|b| self.is_new_open[*b] = false);
                     self.ambiguous.push(group);
@@ -193,15 +197,18 @@ impl<'c> Matcher<'c> {
     }
 }
 
-/// Two Package URLs that name different packages contradict every other evidence but the identifier.
+pub(crate) fn packages(component: &Component) -> BTreeSet<&str> {
+    let purls = component.all(Field::PackageUrl);
+    purls.map(|purl| package_of(&purl.compared)).collect()
+}
+
+/// Two Package URLs that name different packages contradict every other evidence.
 fn can_be_same(a: &Component, b: &Component) -> bool {
-    if a.node == b.node {
-        return true;
-    }
-    match (a.value(Field::PackageUrl), b.value(Field::PackageUrl)) {
-        (Some(a), Some(b)) => package_of(a) == package_of(b),
-        _ => true,
-    }
+    let (packages_of_a, packages_of_b) = (packages(a), packages(b));
+    let is_one_package = packages_of_a.is_empty()
+        || packages_of_b.is_empty()
+        || !packages_of_a.is_disjoint(&packages_of_b);
+    a.kind == b.kind && is_one_package
 }
 
 #[cfg(test)]

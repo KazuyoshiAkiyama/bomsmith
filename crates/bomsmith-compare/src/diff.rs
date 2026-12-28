@@ -1,22 +1,22 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use bomsmith_model::graph::key;
 use bomsmith_model::json::{Json, Number};
 
-use crate::component::{Component, End, Field, Relationship, Sbom, Values};
+use crate::component::{Component, End, Field, Relationship, Sbom, Value, Values};
 use crate::identity::matches;
 
 pub struct Change {
     pub field: Field,
-    pub old: BTreeSet<String>,
-    pub new: BTreeSet<String>,
+    pub old: BTreeSet<Value>,
+    pub new: BTreeSet<Value>,
 }
 
 impl Change {
     pub(crate) fn text(&self) -> String {
-        let join = |values: &BTreeSet<String>| match values.len() {
+        let join = |values: &BTreeSet<Value>| match values.len() {
             0 => "(none)".to_owned(),
-            _ => Vec::from_iter(values.iter().map(String::as_str)).join(", "),
+            _ => Vec::from_iter(values.iter().map(|value| &*value.shown)).join(", "),
         };
         let (old, new) = (join(&self.old), join(&self.new));
         format!("{}: {old} -> {new}", self.field.name())
@@ -37,21 +37,108 @@ pub struct Diff<'s> {
     pub removed: Vec<&'s Component>,
     pub changed: Vec<Changed<'s>>,
     pub ambiguous: Vec<(Vec<&'s Component>, Vec<&'s Component>)>,
-    pub added_relationships: Vec<Row<'s>>,
-    pub removed_relationships: Vec<Row<'s>>,
+    pub(crate) added_relationships: Vec<Row<'s>>,
+    pub(crate) removed_relationships: Vec<Row<'s>>,
     pub(crate) not_compared: NotCompared,
     pub(crate) relationships_not_compared: usize,
 }
 
-/// `None` is the document.
-pub(crate) type Row<'s> = (Option<&'s Component>, String, Option<&'s Component>);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Identity {
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum RowEnd<'s> {
     Document,
-    Both(usize),
-    Old(usize),
-    New(usize),
+    Component(&'s Component),
+    Other(&'s str),
+}
+
+impl RowEnd<'_> {
+    pub(crate) fn label(&self) -> String {
+        match self {
+            RowEnd::Document => "the document".to_owned(),
+            RowEnd::Component(component) => label(component),
+            RowEnd::Other(name) => (*name).to_owned(),
+        }
+    }
+}
+
+pub(crate) type Row<'s> = (RowEnd<'s>, &'s str, RowEnd<'s>);
+
+/// Components that nothing but their identifiers tells apart have one number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Identity<'s> {
+    Document,
+    Component(usize),
+    Other(&'s str),
+}
+
+type Rows<'s> = BTreeMap<(Identity<'s>, &'s str, Identity<'s>), usize>;
+
+struct Side<'s> {
+    sbom: &'s Sbom,
+    /// `None` for an ambiguous component.
+    numbers: Vec<Option<usize>>,
+    /// A component of each number, if possible one that only this side has.
+    examples: HashMap<usize, &'s Component>,
+}
+
+impl<'s> Side<'s> {
+    fn new(sbom: &'s Sbom, numbers: Vec<Option<usize>>, is_only_here: &[bool]) -> Side<'s> {
+        let mut examples = HashMap::new();
+        for wanted in [true, false] {
+            for (place, number) in numbers.iter().enumerate() {
+                if let (Some(number), true) = (number, is_only_here[place] == wanted) {
+                    examples.entry(*number).or_insert(&sbom.components[place]);
+                }
+            }
+        }
+        Side {
+            sbom,
+            numbers,
+            examples,
+        }
+    }
+
+    fn rows(&self, not_compared: &mut usize) -> Rows<'s> {
+        let identity = |end: &'s End| match end {
+            End::Document => Some(Identity::Document),
+            End::Component(place) => self.numbers[*place].map(Identity::Component),
+            End::Other(name) => Some(Identity::Other(name)),
+            End::Nameless => None,
+        };
+        let mut seen = HashSet::new();
+        let mut rows = Rows::new();
+        for relationship in &self.sbom.relationships {
+            let Relationship { from, kind, to } = relationship;
+            if !seen.insert((from, kind, to)) {
+                continue;
+            }
+            match (identity(from), identity(to)) {
+                (Some(from), Some(to)) => *rows.entry((from, &**kind, to)).or_default() += 1,
+                _ => *not_compared += 1,
+            }
+        }
+        rows
+    }
+
+    /// The rows that `other` does not have.
+    fn only_here(&self, rows: &Rows<'s>, other: &Rows<'s>) -> Vec<Row<'s>> {
+        let end = |identity: &Identity<'s>| match identity {
+            Identity::Document => RowEnd::Document,
+            Identity::Component(number) => RowEnd::Component(self.examples[number]),
+            Identity::Other(name) => RowEnd::Other(name),
+        };
+        let mut found = Vec::new();
+        for (row, count) in rows {
+            let missing = count.saturating_sub(other.get(row).copied().unwrap_or(0));
+            let (from, kind, to) = row;
+            found.extend(std::iter::repeat_n((end(from), *kind, end(to)), missing));
+        }
+        let order = |end: &RowEnd| match end {
+            RowEnd::Component(component) => (1, order(component)),
+            end => (0, (Some(end.label()), None, String::new())),
+        };
+        found.sort_by_cached_key(|(from, kind, to)| (order(from), *kind, order(to)));
+        found
+    }
 }
 
 fn changes(
@@ -67,7 +154,8 @@ fn changes(
         if a == b {
             continue;
         }
-        if !is_one_format && (a.is_empty() || b.is_empty()) {
+        // Only some formats can say that a package is an AI model or a dataset.
+        if !is_one_format && (a.is_empty() || b.is_empty() || *field == Field::Class) {
             *skipped.entry(*field).or_default() += 1;
         } else {
             changes.push(Change {
@@ -82,18 +170,25 @@ fn changes(
 
 pub fn diff<'s>(old: &'s Sbom, new: &'s Sbom, is_one_format: bool) -> Diff<'s> {
     let found = matches(&old.components, &new.components);
-    let mut identity_of_new: Vec<Option<Identity>> = (0..new.components.len())
-        .map(|b| Some(Identity::New(b)))
-        .collect();
-    let mut identity_of_old: Vec<Option<Identity>> = (0..old.components.len())
-        .map(|a| Some(Identity::Old(a)))
-        .collect();
+    let mut number_of_content = HashMap::new();
+    let mut numbers = |components: &'s [Component]| -> Vec<Option<usize>> {
+        let numbers = components.iter().map(|component| {
+            let next = number_of_content.len();
+            let content = (component.kind, &component.values);
+            Some(*number_of_content.entry(content).or_insert(next))
+        });
+        numbers.collect()
+    };
+    let mut numbers_of_old = numbers(&old.components);
+    let mut numbers_of_new = numbers(&new.components);
+    let mut is_only_old = vec![true; old.components.len()];
+    let mut is_only_new = vec![true; new.components.len()];
     let mut not_compared = NotCompared::new();
     let mut changed = Vec::new();
     for (a, b) in found.new_of_old.iter().enumerate() {
         let Some(b) = *b else { continue };
-        identity_of_old[a] = Some(Identity::Both(a));
-        identity_of_new[b] = Some(Identity::Both(a));
+        numbers_of_new[b] = numbers_of_old[a];
+        (is_only_old[a], is_only_new[b]) = (false, false);
         let (old, new) = (&old.components[a], &new.components[b]);
         let changes = changes(&old.values, &new.values, is_one_format, &mut not_compared);
         if !changes.is_empty() {
@@ -101,52 +196,46 @@ pub fn diff<'s>(old: &'s Sbom, new: &'s Sbom, is_one_format: bool) -> Diff<'s> {
         }
     }
     for group in &found.ambiguous {
-        group.old.iter().for_each(|a| identity_of_old[*a] = None);
-        group.new.iter().for_each(|b| identity_of_new[*b] = None);
+        for a in &group.old {
+            (numbers_of_old[*a], is_only_old[*a]) = (None, false);
+        }
+        for b in &group.new {
+            (numbers_of_new[*b], is_only_new[*b]) = (None, false);
+        }
     }
     let of = |components: &'s [Component], places: &[usize]| -> Vec<&'s Component> {
         sorted(places.iter().map(|place| &components[*place]).collect())
     };
-    let only = |components: &'s [Component], identities: &[Option<Identity>]| {
-        let places = identities
-            .iter()
-            .enumerate()
-            .filter_map(|(place, identity)| {
-                matches!(identity, Some(Identity::Old(_) | Identity::New(_))).then_some(place)
-            });
-        of(components, &places.collect::<Vec<_>>())
+    let only = |components: &'s [Component], is_only_here: &[bool]| {
+        let components = components.iter().zip(is_only_here);
+        sorted(components.filter(|(_, is)| **is).map(|(c, _)| c).collect())
     };
+    let added = only(&new.components, &is_only_new);
+    let removed = only(&old.components, &is_only_old);
+    let old_side = Side::new(old, numbers_of_old, &is_only_old);
+    let new_side = Side::new(new, numbers_of_new, &is_only_new);
     let mut relationships_not_compared = 0;
-    let mut identified = |relationships: &[Relationship], identities: &[Option<Identity>]| {
-        let identity = |end: &End| match end {
-            End::Document => Some(Identity::Document),
-            End::Component(place) => identities[*place],
+    let mut rows_of_old = old_side.rows(&mut relationships_not_compared);
+    let mut rows_of_new = new_side.rows(&mut relationships_not_compared);
+    if !is_one_format {
+        let kinds = |rows: &Rows<'s>| {
+            rows.keys()
+                .map(|(_, kind, _)| *kind)
+                .collect::<HashSet<_>>()
         };
-        let mut rows = BTreeSet::new();
-        for Relationship { from, kind, to } in relationships {
-            match (identity(from), identity(to)) {
-                (Some(from), Some(to)) => drop(rows.insert((from, kind.clone(), to))),
-                _ => relationships_not_compared += 1,
-            }
+        let (kinds_of_old, kinds_of_new) = (kinds(&rows_of_old), kinds(&rows_of_new));
+        let sides = [
+            (&mut rows_of_old, kinds_of_new),
+            (&mut rows_of_new, kinds_of_old),
+        ];
+        for (rows, kinds) in sides {
+            rows.retain(|(_, kind, _), count| {
+                let is_compared = kinds.contains(kind);
+                relationships_not_compared += if is_compared { 0 } else { *count };
+                is_compared
+            });
         }
-        rows
-    };
-    let of_old = identified(&old.relationships, &identity_of_old);
-    let of_new = identified(&new.relationships, &identity_of_new);
-    let rows = |rows: Vec<&(Identity, String, Identity)>, is_added: bool| {
-        let component = |identity: Identity| match identity {
-            Identity::Document => None,
-            Identity::Both(a) if is_added => new.components.get(found.new_of_old[a]?),
-            Identity::Both(a) | Identity::Old(a) => old.components.get(a),
-            Identity::New(b) => new.components.get(b),
-        };
-        let mut rows: Vec<Row> = rows
-            .into_iter()
-            .map(|(from, kind, to)| (component(*from), kind.clone(), component(*to)))
-            .collect();
-        rows.sort_by_cached_key(|(from, kind, to)| (from.map(order), kind.clone(), to.map(order)));
-        rows
-    };
+    }
     changed.sort_by_cached_key(|changed| order(changed.old));
     let ambiguous = found.ambiguous.iter();
     let mut ambiguous: Vec<_> = ambiguous
@@ -159,12 +248,12 @@ pub fn diff<'s>(old: &'s Sbom, new: &'s Sbom, is_one_format: bool) -> Diff<'s> {
         .collect();
     ambiguous.sort_by_cached_key(|(old, _)| old.first().map(|component| order(component)));
     Diff {
-        added: only(&new.components, &identity_of_new),
-        removed: only(&old.components, &identity_of_old),
+        added,
+        removed,
         changed,
         ambiguous,
-        added_relationships: rows(of_new.difference(&of_old).collect(), true),
-        removed_relationships: rows(of_old.difference(&of_new).collect(), false),
+        added_relationships: new_side.only_here(&rows_of_new, &rows_of_old),
+        removed_relationships: old_side.only_here(&rows_of_old, &rows_of_new),
         not_compared,
         relationships_not_compared,
     }
@@ -173,7 +262,7 @@ pub fn diff<'s>(old: &'s Sbom, new: &'s Sbom, is_one_format: bool) -> Diff<'s> {
 type Order = (Option<String>, Option<String>, String);
 
 fn order(component: &Component) -> Order {
-    let value = |field| component.value(field).map(str::to_owned);
+    let value = |field| component.shown(field).map(str::to_owned);
     let id = key(&component.node).into_owned();
     (value(Field::Name), value(Field::Version), id)
 }
@@ -188,7 +277,7 @@ fn row(component: &Component) -> Json {
     let fields = [Field::Name, Field::Version, Field::PackageUrl];
     let fields = fields
         .into_iter()
-        .filter_map(|field| Some((field.name().to_owned(), component.value(field)?.into())));
+        .filter_map(|field| Some((field.name().to_owned(), component.shown(field)?.into())));
     Json::Object(
         [("id".to_owned(), (&*id).into())]
             .into_iter()
@@ -201,19 +290,23 @@ fn rows(components: &[&Component]) -> Json {
     Json::Array(components.iter().map(|component| row(component)).collect())
 }
 
-fn texts(values: &BTreeSet<String>) -> Json {
-    Json::Array(values.iter().map(|value| value.as_str().into()).collect())
+fn texts(values: &BTreeSet<Value>) -> Json {
+    Json::Array(
+        values
+            .iter()
+            .map(|value| value.shown.as_str().into())
+            .collect(),
+    )
 }
 
 fn count(count: usize) -> Json {
     Json::Number(Number::from_count(count))
 }
 
-/// A name with its version, for a person.
 pub(crate) fn label(component: &Component) -> String {
     let id = key(&component.node);
-    let name = component.value(Field::Name).unwrap_or(&id);
-    match component.value(Field::Version) {
+    let name = component.shown(Field::Name).unwrap_or(&id);
+    match component.shown(Field::Version) {
         Some(version) => format!("{name} {version}"),
         None => name.to_owned(),
     }
@@ -256,11 +349,15 @@ impl Diff<'_> {
         let ambiguous =
             ambiguous.map(|(old, new)| Json::object([("old", rows(old)), ("new", rows(new))]));
         let relationships = |rows: &[Row]| {
-            let end = |end: &Option<&Component>| end.map_or("document".into(), row);
+            let end = |end: &RowEnd| match end {
+                RowEnd::Document => "document".into(),
+                RowEnd::Component(component) => row(component),
+                RowEnd::Other(name) => Json::object([("name", (*name).into())]),
+            };
             let rows = rows.iter().map(|(from, kind, to)| {
                 Json::object([
                     ("from", end(from)),
-                    ("type", kind.as_str().into()),
+                    ("type", (*kind).into()),
                     ("to", end(to)),
                 ])
             });
@@ -319,7 +416,6 @@ impl Diff<'_> {
         ])
     }
 
-    /// One line for each component, and then the counts.
     pub fn summary(&self) -> String {
         let mut out = String::new();
         let mut line = |text: String| {

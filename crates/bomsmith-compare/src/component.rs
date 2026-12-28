@@ -1,19 +1,23 @@
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 
-use bomsmith_convert::spdx3_to_spdx2::license_expressions;
+use bomsmith_convert::spdx3_to_spdx2::{Expressions, license_expressions};
 use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, key};
 use bomsmith_model::vocabulary::{iri, member, short};
 
-const CLASSES: [&str; 5] = [
-    "software_Package",
-    "software_File",
-    "software_Snippet",
-    "ai_AIPackage",
-    "dataset_DatasetPackage",
+use crate::text::{canonical_expression, canonical_purl, digest};
+
+const PACKAGE: &str = "package";
+const CLASSES: [(&str, &str); 5] = [
+    ("software_Package", PACKAGE),
+    ("software_File", "file"),
+    ("software_Snippet", "snippet"),
+    ("ai_AIPackage", PACKAGE),
+    ("dataset_DatasetPackage", PACKAGE),
 ];
 const DOCUMENTS: [&str; 4] = ["SpdxDocument", "software_Sbom", "Bom", "Bundle"];
 
-/// The compared fields, in the order of the report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Field {
     Name,
@@ -23,10 +27,11 @@ pub enum Field {
     DeclaredLicense,
     ConcludedLicense,
     Hashes,
+    Class,
 }
 
 impl Field {
-    pub(crate) const ALL: [Field; 7] = [
+    pub(crate) const ALL: [Field; 8] = [
         Field::Name,
         Field::Version,
         Field::PackageUrl,
@@ -34,6 +39,7 @@ impl Field {
         Field::DeclaredLicense,
         Field::ConcludedLicense,
         Field::Hashes,
+        Field::Class,
     ];
 
     pub fn name(self) -> &'static str {
@@ -45,26 +51,74 @@ impl Field {
             Field::DeclaredLicense => "declaredLicense",
             Field::ConcludedLicense => "concludedLicense",
             Field::Hashes => "hashes",
+            Field::Class => "class",
         }
     }
 }
 
-pub type Values = BTreeMap<Field, BTreeSet<String>>;
+/// Two values are equal when `compared` is equal. `shown` is what the SBOM says.
+#[derive(Debug, Clone)]
+pub struct Value {
+    pub compared: String,
+    pub shown: String,
+}
+
+impl Value {
+    fn plain(text: String) -> Value {
+        Value {
+            compared: text.clone(),
+            shown: text,
+        }
+    }
+}
+
+impl PartialEq for Value {
+    fn eq(&self, other: &Value) -> bool {
+        self.compared == other.compared
+    }
+}
+
+impl Eq for Value {}
+
+impl PartialOrd for Value {
+    fn partial_cmp(&self, other: &Value) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Value {
+    fn cmp(&self, other: &Value) -> Ordering {
+        self.compared.cmp(&other.compared)
+    }
+}
+
+impl Hash for Value {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.compared.hash(state);
+    }
+}
+
+pub type Values = BTreeMap<Field, BTreeSet<Value>>;
 
 #[derive(Debug)]
 pub struct Component {
     pub node: Term,
-    pub class: String,
+    /// `package`, `file`, or `snippet`.
+    pub kind: &'static str,
     pub values: Values,
 }
 
 impl Component {
-    pub fn value(&self, field: Field) -> Option<&str> {
-        self.values.get(&field)?.first().map(String::as_str)
+    pub(crate) fn all(&self, field: Field) -> impl Iterator<Item = &Value> {
+        self.values.get(&field).into_iter().flatten()
     }
 
-    pub(crate) fn hashes(&self) -> impl Iterator<Item = &String> {
-        self.values.get(&Field::Hashes).into_iter().flatten()
+    pub fn shown(&self, field: Field) -> Option<&str> {
+        self.all(field).next().map(|value| &*value.shown)
+    }
+
+    pub(crate) fn compared(&self, field: Field) -> Option<&str> {
+        self.all(field).next().map(|value| &*value.compared)
     }
 }
 
@@ -72,6 +126,10 @@ impl Component {
 pub(crate) enum End {
     Document,
     Component(usize),
+    /// Something that is no component, such as a vulnerability.
+    Other(String),
+    /// Nothing but the identifier tells it apart, and a new SBOM has new identifiers.
+    Nameless,
 }
 
 pub(crate) struct Relationship {
@@ -80,7 +138,6 @@ pub(crate) struct Relationship {
     pub to: End,
 }
 
-/// The parts of an SBOM that a comparison reads.
 pub struct Sbom {
     pub(crate) components: Vec<Component>,
     pub(crate) relationships: Vec<Relationship>,
@@ -93,36 +150,34 @@ fn objects<'g>(properties: &'g Properties, property: &str) -> impl Iterator<Item
 
 fn texts(properties: &Properties, property: &str) -> impl Iterator<Item = String> {
     objects(properties, property).filter_map(|term| match term {
-        Term::Literal { text, .. } if !text.is_empty() && **text != *"NOASSERTION" => {
-            Some(text.to_string())
+        Term::Literal { text, .. } if !matches!(text.trim(), "" | "NOASSERTION") => {
+            Some(text.trim().to_owned())
         }
         _ => None,
     })
 }
 
-fn class_of(properties: &Properties, classes: &[(Iri, &'static str)]) -> Option<&'static str> {
+fn class_of<T: Copy>(properties: &Properties, classes: &[(Iri, T)]) -> Option<T> {
     let types = properties.get(RDF_TYPE)?;
     let class = classes
         .iter()
         .find(|(class, _)| types.contains(&Term::Iri(class.clone())));
-    class.map(|(_, name)| *name)
+    class.map(|(_, value)| *value)
 }
 
 impl Sbom {
     pub fn new(graph: &Graph, classes: &HashSet<Iri>) -> Sbom {
-        let named = |names: &[&'static str]| -> Vec<(Iri, &'static str)> {
-            names.iter().map(|name| (iri(name), *name)).collect()
-        };
-        let (component_classes, document_classes) = (named(&CLASSES), named(&DOCUMENTS));
+        let component_classes = CLASSES.map(|(name, kind)| (iri(name), (name, kind)));
+        let document_classes = DOCUMENTS.map(|name| (iri(name), ()));
         let mut ends = HashMap::new();
         let mut components = Vec::new();
         for (node, properties) in &graph.nodes {
-            if let Some(class) = class_of(properties, &component_classes) {
+            if let Some((class, kind)) = class_of(properties, &component_classes) {
                 ends.insert(node, End::Component(components.len()));
                 components.push(Component {
                     node: node.clone(),
-                    class: class.to_owned(),
-                    values: values(graph, properties),
+                    kind,
+                    values: values(graph, properties, class, kind),
                 });
             } else if class_of(properties, &document_classes).is_some() {
                 ends.insert(node, End::Document);
@@ -132,7 +187,8 @@ impl Sbom {
             components,
             relationships: Vec::new(),
         };
-        sbom.read_relationships(graph, &ends, &license_expressions(graph, classes));
+        let expressions = license_expressions(graph, classes);
+        sbom.read_relationships(graph, &ends, &licenses(graph, &expressions));
         sbom
     }
 
@@ -140,7 +196,7 @@ impl Sbom {
         &mut self,
         graph: &Graph,
         ends: &HashMap<&Term, End>,
-        licenses: &HashMap<Term, String>,
+        licenses: &HashMap<&Term, Value>,
     ) {
         for (document, properties) in &graph.nodes {
             if ends.get(document) == Some(&End::Document) {
@@ -163,30 +219,87 @@ impl Sbom {
                 "hasConcludedLicense" => Some(Field::ConcludedLicense),
                 _ => None,
             };
-            for from in objects(properties, "from").filter_map(|from| ends.get(from)) {
-                for to in objects(properties, "to") {
-                    match (field, from, ends.get(to)) {
-                        (Some(field), End::Component(place), _) => {
-                            let license = licenses.get(to).cloned();
-                            let license = license.unwrap_or_else(|| short(&key(to)));
-                            if !["NOASSERTION", "expandedlicensing_NoAssertionLicense"]
-                                .contains(&&*license)
-                            {
-                                let values = &mut self.components[*place].values;
-                                values.entry(field).or_default().insert(license);
-                            }
+            if let Some(field) = field {
+                for from in objects(properties, "from") {
+                    let Some(End::Component(place)) = ends.get(from) else {
+                        continue;
+                    };
+                    let values = &mut self.components[*place].values;
+                    for to in objects(properties, "to") {
+                        let license = licenses.get(to).cloned();
+                        let license = license.unwrap_or_else(|| Value::plain(short(&key(to))));
+                        if !NO_ASSERTIONS.contains(&&*license.compared) {
+                            values.entry(field).or_default().insert(license);
                         }
-                        (None, from, Some(to)) => self.relationships.push(Relationship {
-                            from: from.clone(),
-                            kind: kind.to_owned(),
-                            to: to.clone(),
-                        }),
-                        _ => {}
+                    }
+                }
+                continue;
+            }
+            let scope = objects(properties, "scope").find_map(|scope| match scope {
+                Term::Iri(scope) => member("LifecycleScopeType", scope),
+                _ => None,
+            });
+            let kind = scope.map_or(kind.to_owned(), |scope| format!("{kind} ({scope})"));
+            for from in objects(properties, "from") {
+                for to in objects(properties, "to") {
+                    let ends = [from, to].map(|end| match ends.get(end) {
+                        Some(end) => Some(end.clone()),
+                        None => other_end(graph, end),
+                    });
+                    if let [Some(from), Some(to)] = ends {
+                        self.relationships.push(Relationship {
+                            from,
+                            kind: kind.clone(),
+                            to,
+                        });
                     }
                 }
             }
         }
     }
+}
+
+const NO_ASSERTIONS: [&str; 4] = [
+    "NOASSERTION",
+    "expandedlicensing_NoAssertionLicense",
+    "NoAssertionElement",
+    "IndividualElement/NoAssertionElement",
+];
+
+/// `None` when the relationship says nothing.
+fn other_end(graph: &Graph, end: &Term) -> Option<End> {
+    let Some(properties) = graph.nodes.get(end) else {
+        let name = short(&key(end));
+        return (!NO_ASSERTIONS.contains(&&*name)).then_some(End::Other(name));
+    };
+    let name = texts(properties, "name").next();
+    Some(name.map_or(End::Nameless, End::Other))
+}
+
+/// The value of each license element. A custom license is its text, because its identifier is only for one document.
+fn licenses<'e>(graph: &Graph, expressions: &'e Expressions) -> HashMap<&'e Term, Value> {
+    let text = |id: &str| {
+        let license = graph.nodes.get(expressions.custom.get(id)?)?;
+        texts(license, "simplelicensing_licenseText").next()
+    };
+    let digests: HashMap<&str, String> = expressions
+        .custom
+        .keys()
+        .filter_map(|id| Some((&**id, digest(&text(id)?))))
+        .collect();
+    let value = |expression: &str| Value {
+        compared: canonical_expression(expression, &|id| {
+            digests.get(id).map(|digest| format!("text:{digest}"))
+        }),
+        shown: canonical_expression(expression, &|id| {
+            let digest = digests.get(id)?.get(..8)?;
+            Some(format!("{id} (text {digest})"))
+        }),
+    };
+    let licenses = expressions.of_license.iter();
+    licenses
+        .map(|(node, expression)| (node, value(expression)))
+        .collect()
 }
 
 /// CycloneDX has one text for a publisher, such as `Ann <ann@example.org>`.
@@ -196,16 +309,24 @@ fn without_email(name: &str) -> &str {
     parts.map_or(name, |(name, _)| name.trim_end())
 }
 
-fn values(graph: &Graph, properties: &Properties) -> Values {
+fn values(
+    graph: &Graph,
+    properties: &Properties,
+    class: &'static str,
+    kind: &'static str,
+) -> Values {
     let nodes = |property| objects(properties, property).map(|node| (node, graph.nodes.get(node)));
     let supplier = |(node, agent): (&Term, Option<&Properties>)| {
-        agent
-            .and_then(|agent| texts(agent, "name").next())
-            .map(|name| without_email(&name).to_owned())
-            .unwrap_or_else(|| match node {
-                Term::Iri(iri) => iri.to_string(),
-                _ => String::new(),
-            })
+        let Some(agent) = agent else {
+            return Value::plain(key(node).into_owned());
+        };
+        match texts(agent, "name").next() {
+            Some(name) => Value::plain(without_email(&name).to_owned()),
+            None => Value {
+                compared: String::new(),
+                shown: "(no name)".to_owned(),
+            },
+        }
     };
     let hash = |(_, hash): (&Term, Option<&Properties>)| {
         let hash = hash?;
@@ -215,37 +336,58 @@ fn values(graph: &Graph, properties: &Properties) -> Values {
         })?;
         let value = texts(hash, "hashValue").next()?;
         let of_files = Term::Iri(iri("PackageVerificationCode"));
-        if hash
+        let is_of_files = hash
             .get(RDF_TYPE)
-            .is_some_and(|types| types.contains(&of_files))
-        {
-            return Some(format!("packageVerificationCode:{value}"));
-        }
-        Some(format!("{algorithm}:{}", value.to_ascii_lowercase()))
+            .is_some_and(|types| types.contains(&of_files));
+        Some(Value::plain(if is_of_files {
+            format!("packageVerificationCode:{value}")
+        } else {
+            format!("{algorithm}:{}", value.to_ascii_lowercase())
+        }))
     };
-    let mut values = Values::new();
-    let mut add = |field, found: &mut dyn Iterator<Item = String>| {
-        let found: BTreeSet<String> = found.filter(|value| !value.is_empty()).collect();
-        if !found.is_empty() {
-            values.insert(field, found);
-        }
+    // Tools write the path of one file as `./usr/a`, `/usr/a`, and `usr/a`.
+    let name = |shown: String| Value {
+        compared: match kind {
+            "file" => shown
+                .trim_start_matches("./")
+                .trim_start_matches('/')
+                .to_owned(),
+            _ => shown.clone(),
+        },
+        shown,
     };
-    // SPDX 2 starts the name of a file with `./`, and SPDX 3 and CycloneDX do not.
-    let is_file = class_of(properties, &[(iri("software_File"), "")]).is_some();
-    let name = |name: String| match name.strip_prefix("./") {
-        Some(rest) if is_file => rest.to_owned(),
-        _ => name,
+    let purl = |shown: String| Value {
+        compared: canonical_purl(&shown),
+        shown,
     };
-    add(Field::Name, &mut texts(properties, "name").map(name));
-    add(
-        Field::Version,
-        &mut texts(properties, "software_packageVersion"),
-    );
-    add(
-        Field::PackageUrl,
-        &mut texts(properties, "software_packageUrl"),
-    );
-    add(Field::Supplier, &mut nodes("suppliedBy").map(supplier));
-    add(Field::Hashes, &mut nodes("verifiedUsing").filter_map(hash));
-    values
+    let identifiers = nodes("externalIdentifier").filter_map(|(_, identifier)| {
+        let identifier = identifier?;
+        let is_purl = Term::Iri(iri("ExternalIdentifierType/packageUrl"));
+        let kinds = identifier.get(&iri("externalIdentifierType"))?;
+        let value = texts(identifier, "identifier").next()?;
+        kinds.contains(&is_purl).then_some(value)
+    });
+    let purls = texts(properties, "software_packageUrl").chain(identifiers);
+    let class = class.rsplit('_').next().unwrap_or(class);
+    let values = [
+        (Field::Name, texts(properties, "name").map(name).collect()),
+        (
+            Field::Version,
+            texts(properties, "software_packageVersion")
+                .map(Value::plain)
+                .collect(),
+        ),
+        (Field::PackageUrl, purls.map(purl).collect()),
+        (Field::Supplier, nodes("suppliedBy").map(supplier).collect()),
+        (
+            Field::Hashes,
+            nodes("verifiedUsing").filter_map(hash).collect(),
+        ),
+        (
+            Field::Class,
+            BTreeSet::from([Value::plain(class.to_owned())]),
+        ),
+    ];
+    let has_value = |(_, values): &(Field, BTreeSet<Value>)| !values.is_empty();
+    values.into_iter().filter(has_value).collect()
 }

@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 bomsmith-convert.workspace = true
 bomsmith-model.workspace = true
+sha2.workspace = true
 toml.workspace = true
 
 [lints]

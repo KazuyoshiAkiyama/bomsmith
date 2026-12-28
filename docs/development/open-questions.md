@@ -1462,13 +1462,17 @@ The maintainer named six missing functions on 2026-12-29: merge, diff, drift det
 
 `diff` needs one rule for "the same component", and `drift` and `merge` will use it too. Section 4 of `spec.md` prefers a Package URL and then a name with a version.
 
-- **Several passes from strong to weak evidence, and no guess (adopted).** The passes are the IRI, the Package URL, a hash, the name with version and supplier, the Package URL without its version, and the name. A pass pairs two components only when they are the only candidates, or when nothing tells the candidates apart. The rest of the last two passes is reported as ambiguous. The same rule finds a new version of a component. A real SBOM of npm packages can have one package several times, so some groups stay ambiguous.
+- **Several passes from strong to weak evidence, and no guess (adopted).** The passes are the IRI with name and version, the Package URL, a hash, the name with version and supplier, the IRI with the name, the Package URL without its version, and the name. A pass pairs two components only when they are the only candidates, or when nothing tells the candidates apart. The rest of the last two passes is reported as ambiguous. The same rule finds a new version of a component. A real SBOM of npm packages can have one package several times, so some groups stay ambiguous.
 - One composite key of name, version, supplier, type, and architecture. It is simple, but a new version is then a removed and an added component, and a supplier that only one tool writes breaks the match.
 - Do nothing. Users compare the texts of the files, where each new identifier is a difference.
 
-The passes 5 and 6 find versions of one component. `merge` must not use them, because it would make one component of two versions.
+The passes 5 to 7 find versions of one component. `merge` must not use them, because it would make one component of two versions.
 
-A hash that several files share, such as the one of an empty file, pairs only files that nothing else tells apart, and it gives no ambiguous group.
+The IRI alone is no evidence. Files that count their components, such as `SPDXRef-1` or a `bom-ref` of `1`, give one IRI to different components in two versions of an SBOM. A component that keeps its IRI and gets another name is therefore a removed and an added component.
+
+Components whose compared values are all equal count as one group in the relationships. Without this, a copy with new identifiers shows differences that no reader can use.
+
+A hash that several files share pairs only files that nothing else tells apart, and it gives no ambiguous group. The hash of an empty file is no evidence.
 
 `diff` exits with 0 when the SBOMs differ, because `drift` is the command that fails.
 
@@ -1481,3 +1485,5 @@ A hash that several files share, such as the one of an empty file, pairs only fi
 - Do nothing. Users read the output of `diff` and decide by hand, so a build cannot stop.
 
 `update = "patch"` compares numbers and does not follow the version rules of each package system, which differ. A version that starts with an epoch, such as `1:2.3`, does not fit.
+
+An entry judges both sides of a change, so `pkg:deb/debian/*` does not allow that a Debian package becomes an npm package. `SOURCE_DATE_EPOCH` decides the day of the expiry. A build that sets it to the time of an old commit does not see that an entry expired later.

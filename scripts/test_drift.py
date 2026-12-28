@@ -84,6 +84,36 @@ class Drift(unittest.TestCase):
         old, new = (spdx2(package("a", "1.2.3", checksums=[{"algorithm": "SHA256", "checksumValue": d * 64}])) for d in "01")
         self.assertEqual(self.judged(old, new, ANY + 'change = "changed"\nname = "*"\nupdate = "patch"'), ["changed"])
 
+    def test_an_entry_does_not_allow_another_package_in_the_same_place(self):
+        policy = ANY + 'change = "changed"\npurl = "pkg:deb/debian/*"\nfields = ["version", "purl"]\nupdate = "patch"'
+        approved = spdx2(package("openssl", "3.0.1", "pkg:deb/debian/openssl@3.0.1"))
+        for purl, is_allowed in (("pkg:deb/debian/openssl@3.0.2", True), ("pkg:deb/debian/openssl@9.9.9", False), ("pkg:npm/evil@3.0.2", False), (None, False),
+                                 ("pkg:deb/debian/openssl@3.0.2?repository_url=https://evil.example", False)):
+            for namespace in ("https://e.org/1", NEW):
+                with self.subTest(purl=purl, namespace=namespace):
+                    found = self.judged(approved, spdx2(package("openssl", "3.0.2", purl), namespace=namespace), policy)
+                    self.assertEqual(not found, is_allowed)
+
+    def test_another_source_needs_an_entry_that_names_it(self):
+        new = spdx2(package("a", "1", "pkg:npm/a@1?repository_url=https://r.example"))
+        for purl, wanted in (("pkg:npm/a@1", ["added"]), ("pkg:npm/*", ["added"]), ("pkg:npm/a?repository_url=https://r.example", []), ("pkg:npm/a@1?repository_url=https://o.example", ["added"])):
+            with self.subTest(purl=purl):
+                self.assertEqual(self.judged(spdx2(), new, f'{ANY}change = "added"\npurl = "{purl}"'), wanted)
+
+    def test_an_ambiguous_entry_must_fit_the_whole_group(self):
+        def group(*packages, **options):
+            return spdx2(package("x"), *(package(n, v, f"pkg:npm/k@{v}") for n, v in packages), **options)
+        old = group(("a", "1"), ("b", "2"))
+        new = group(("c", "3"), ("d", "4"), ("evil", "5"), namespace=NEW, relationships=[("x", "DEPENDS_ON", "c")])
+        for entry, wanted in (('name = "a"', ["ambiguous"]), ('purl = "pkg:npm/k@1"', ["ambiguous"]), ('purl = "pkg:npm/k"', [])):
+            with self.subTest(entry=entry):
+                p, report, _ = run(old, new, f'{ANY}change = "ambiguous"\n{entry}')
+                self.assertEqual([r for r in rules(report) if r == "ambiguous"], wanted)
+                self.assertIn("not-compared", rules(report, "warning"))
+
+    def test_a_package_url_of_an_entry_needs_a_package_url(self):
+        self.assertEqual(self.judged(spdx2(), spdx2(package("b")), ANY + 'change = "added"\npurl = "*"'), ["added"])
+
     def test_an_entry_applies_until_the_end_of_its_last_day(self):
         policy = ANY + 'change = "added"\nname = "b"\nexpires = 2026-12-29'
         old, new = spdx2(), spdx2(package("b"))

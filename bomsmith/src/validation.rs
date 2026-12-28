@@ -51,22 +51,26 @@ pub(super) fn check_packs(
         }
         packs = check::default_packs();
     }
-    let graph = read_as_spdx3(format, input, &read_model(context)?)?;
+    let graph = match format {
+        "spdx3" => read_spdx3(input, &read_model(context)?)?,
+        _ => read_as_spdx3(format, input)?,
+    };
     let outcomes = check::check(&graph, &packs).map_err(|e| format!("{input}: {e}"))?;
     files.write(outcomes, sarif)
 }
 
-pub(super) fn read_as_spdx3(format: &str, input: &str, model: &Model) -> Result<Graph, String> {
+pub(super) fn read_spdx3(input: &str, model: &Model) -> Result<Graph, String> {
+    let bytes = file_bytes(input)?;
+    let bytes = json::parse_sbom(&bytes)
+        .ok()
+        .and_then(with_graph)
+        .map_or(bytes, |json| json.to_string().into_bytes());
+    spdx3::read(&model.context, &bytes).map_err(|e| format!("{input}: {e}"))
+}
+
+/// Converts SPDX 2 or CycloneDX.
+pub(super) fn read_as_spdx3(format: &str, input: &str) -> Result<Graph, String> {
     Ok(match format {
-        "spdx3" => {
-            let at_input = |e| format!("{input}: {e}");
-            let bytes = file_bytes(input)?;
-            let bytes = json::parse_sbom(&bytes)
-                .ok()
-                .and_then(with_graph)
-                .map_or(bytes, |json| json.to_string().into_bytes());
-            spdx3::read(&model.context, &bytes).map_err(at_input)?
-        }
         "cdx" => {
             let read = cdx::read(&file_bytes(input)?).map_err(|e| format!("{input}: {e}"))?;
             // The time of the run would hide that the input has no time.

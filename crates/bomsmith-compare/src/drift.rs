@@ -1,13 +1,14 @@
 use std::cmp::Ordering;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use bomsmith_model::diagnostic::{Diagnostic, Outcome, Severity, Subject};
 use bomsmith_model::graph::{Term, key};
 use toml::{Table, Value};
 
 use crate::component::{Component, Field};
-use crate::diff::{Diff, label, one_line};
-use crate::identity::package_of;
+use crate::diff::{Diff, RowEnd, label, one_line};
+use crate::identity::{package_of, packages};
+use crate::text::canonical_purl;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -40,7 +41,6 @@ impl Kind {
 /// How many of the leading numbers of a version stay the same.
 const UPDATES: [(&str, usize); 2] = [("minor", 1), ("patch", 2)];
 
-/// One change that the policy allows.
 #[derive(Debug)]
 struct Allow {
     change: Kind,
@@ -120,20 +120,61 @@ impl Allow {
     }
 
     fn is_for(&self, component: Option<&Component>) -> bool {
-        let value = |field| component.and_then(|component| component.value(field));
-        let is_name = |pattern: &String| fits(pattern, value(Field::Name));
-        let is_purl = |pattern: &String| {
-            let purl = value(Field::PackageUrl);
-            let version = purl.map(|purl| purl.split(['?', '#']).next().unwrap_or(purl));
-            fits(pattern, purl) || fits(pattern, version) || fits(pattern, purl.map(package_of))
+        let is_name =
+            |pattern: &String| fits(pattern, component.and_then(|c| c.shown(Field::Name)));
+        self.name.as_ref().is_none_or(is_name) && self.fits_purl(component)
+    }
+
+    /// An entry for a component does not allow that it becomes another one.
+    fn is_for_change(&self, old: &Component, new: &Component) -> bool {
+        let is_one = |field| old.compared(field) == new.compared(field);
+        let is_name = is_one(Field::Name)
+            || (self.name.as_ref()).is_none_or(|pattern| fits(pattern, new.shown(Field::Name)));
+        let is_purl = self.purl.is_none()
+            || self.fits_purl(Some(new))
+            || (packages(old) == packages(new) && sources(old) == sources(new));
+        self.is_for(Some(old)) && is_name && is_purl
+    }
+
+    fn fits_purl(&self, component: Option<&Component>) -> bool {
+        let Some(pattern) = &self.purl else {
+            return true;
         };
-        self.name.as_ref().is_none_or(is_name) && self.purl.as_ref().is_none_or(is_purl)
+        let pattern = canonical_purl(pattern);
+        let mut purls = component
+            .into_iter()
+            .flat_map(|c| c.all(Field::PackageUrl))
+            .peekable();
+        purls.peek().is_some()
+            && purls.all(|purl| {
+                let purl = &*purl.compared;
+                let version = purl.split(['?', '#']).next().unwrap_or(purl);
+                let without_version = format!("{}{}", package_of(purl), &purl[version.len()..]);
+                let forms = [purl, version, package_of(purl), &without_version];
+                let names_source = pattern.contains('?') || source_of(purl).is_empty();
+                names_source && forms.into_iter().any(|form| fits(&pattern, Some(form)))
+            })
     }
 
     fn is_expired(&self, now: &str) -> bool {
         let day = now.get(..10).unwrap_or(now);
         self.expires.as_deref().is_some_and(|expires| expires < day)
     }
+}
+
+/// The qualifiers that say from where the package comes.
+fn source_of(purl: &str) -> Vec<&str> {
+    let qualifiers = purl.split_once('?').map_or("", |(_, rest)| rest);
+    let qualifiers = qualifiers.split('#').next().unwrap_or("").split('&');
+    let names = ["repository_url=", "download_url=", "vcs_url="];
+    qualifiers
+        .filter(|qualifier| names.iter().any(|name| qualifier.starts_with(name)))
+        .collect()
+}
+
+fn sources(component: &Component) -> BTreeSet<&str> {
+    let purls = component.all(Field::PackageUrl);
+    purls.flat_map(|purl| source_of(&purl.compared)).collect()
 }
 
 /// A `*` at the end stands for any rest.
@@ -146,7 +187,6 @@ fn fits(pattern: &str, value: Option<&str>) -> bool {
     }
 }
 
-/// Whether `new` is newer than `old` and has the same first `kept` numbers.
 fn is_update(old: &str, new: &str, kept: usize) -> bool {
     let numbers = |version: &str| -> Option<Vec<u64>> {
         let version = version.strip_prefix('v').unwrap_or(version);
@@ -157,6 +197,28 @@ fn is_update(old: &str, new: &str, kept: usize) -> bool {
         return false;
     };
     a.len() == kept && a == b && compared_numbers(old, new) == Some(Ordering::Less)
+}
+
+/// The version is in its own field and in the Package URL.
+fn are_updated(old: &Component, new: &Component, kept: usize) -> bool {
+    let version = |component: &Component| component.shown(Field::Version).map(str::to_owned);
+    let purl_version = |component: &Component| {
+        let purl = component.compared(Field::PackageUrl)?;
+        let purl = purl.split(['?', '#']).next()?;
+        let version = purl.strip_prefix(package_of(purl))?.strip_prefix('@')?;
+        Some(version.to_owned())
+    };
+    let versions = [
+        (version(old), version(new)),
+        (purl_version(old), purl_version(new)),
+    ];
+    let has_version = versions.iter().any(|(old, _)| old.is_some());
+    has_version
+        && versions.iter().all(|pair| match pair {
+            (Some(old), Some(new)) => is_update(old, new, kept),
+            (None, None) => true,
+            _ => false,
+        })
 }
 
 /// The order of the first numbers that differ, when the texts are the same up to them.
@@ -171,7 +233,9 @@ fn compared_numbers(a: &str, b: &str) -> Option<Ordering> {
         let digits = text
             .find(|c: char| !c.is_ascii_digit())
             .unwrap_or(text.len());
-        text[..digits].parse().ok()
+        // `g1abc` is a commit, and commits have no order.
+        let is_number = !text[digits..].starts_with(char::is_alphanumeric);
+        text[..digits].parse().ok().filter(|_| is_number)
     };
     Some(number(a)?.cmp(&number(b)?)).filter(|order| order.is_ne())
 }
@@ -207,18 +271,16 @@ struct Judge<'p> {
 }
 
 impl Judge<'_> {
-    /// Reports the change unless an entry that is not expired fits.
     fn judge(
         &mut self,
         kind: Kind,
-        component: Option<&Component>,
         subject: Option<&Component>,
         fits: impl Fn(&Allow) -> bool,
         message: String,
     ) {
         let entries = self.policy.allow.iter().enumerate();
         let entries: Vec<(usize, &Allow)> = entries
-            .filter(|(_, allow)| allow.change == kind && allow.is_for(component) && fits(allow))
+            .filter(|(_, allow)| allow.change == kind && fits(allow))
             .collect();
         self.used.extend(entries.iter().map(|(place, _)| place));
         if entries.iter().any(|(_, allow)| !allow.is_expired(self.now)) {
@@ -257,49 +319,28 @@ pub fn drift(diff: &Diff, policy: &Policy, now: &str) -> Outcome {
         used: HashSet::new(),
         diagnostics: Vec::new(),
     };
-    for component in &diff.removed {
-        let message = format!("{} is gone", label(component));
-        judge.judge(
-            Kind::Removed,
-            Some(component),
-            Some(component),
-            |_| true,
-            message,
-        );
-    }
-    for component in &diff.added {
-        let message = format!("{} is new", label(component));
-        judge.judge(
-            Kind::Added,
-            Some(component),
-            Some(component),
-            |_| true,
-            message,
-        );
+    let sides = [
+        (Kind::Removed, &diff.removed, "is gone"),
+        (Kind::Added, &diff.added, "is new"),
+    ];
+    for (kind, components, what) in sides {
+        for component in components {
+            let at = Some(*component);
+            let message = format!("{} {what}", label(component));
+            judge.judge(kind, at, |allow| allow.is_for(at), message);
+        }
     }
     for changed in &diff.changed {
+        let (old, new) = (changed.old, changed.new);
         for change in &changed.changes {
-            let versions = (
-                changed.old.value(Field::Version),
-                changed.new.value(Field::Version),
-            );
             let fits = |allow: &Allow| {
-                let is_update = |kept| match versions {
-                    (Some(old), Some(new)) => is_update(old, new, kept),
-                    _ => false,
-                };
                 let fields = allow.fields.as_ref();
                 fields.is_none_or(|fields| fields.contains(&change.field))
-                    && allow.kept_numbers.is_none_or(is_update)
+                    && allow.is_for_change(old, new)
+                    && (allow.kept_numbers).is_none_or(|kept| are_updated(old, new, kept))
             };
-            let message = format!("{}: {}", label(changed.old), change.text());
-            judge.judge(
-                Kind::Changed,
-                Some(changed.old),
-                Some(changed.new),
-                fits,
-                message,
-            );
+            let message = format!("{}: {}", label(old), change.text());
+            judge.judge(Kind::Changed, Some(new), fits, message);
         }
     }
     for (old, new) in &diff.ambiguous {
@@ -311,8 +352,8 @@ pub fn drift(diff: &Diff, policy: &Policy, now: &str) -> Outcome {
             labels(old),
             labels(new)
         );
-        let (first, at) = (old.first().copied(), new.first().copied());
-        judge.judge(Kind::Ambiguous, first, at, |_| true, message);
+        let fits = |allow: &Allow| old.iter().chain(new).all(|c| allow.is_for(Some(c)));
+        judge.judge(Kind::Ambiguous, new.first().copied(), fits, message);
     }
     let relationships = [
         (
@@ -332,19 +373,34 @@ pub fn drift(diff: &Diff, policy: &Policy, now: &str) -> Outcome {
         let only_here: HashSet<&Term> = only_here.iter().map(|c| &c.node).collect();
         for (from, name, to) in rows {
             // The finding about the component says it already.
-            let mut ends = [from, to].into_iter().flatten();
-            if ends.any(|end| only_here.contains(&end.node)) {
+            let ends = [from, to].map(|end| match end {
+                RowEnd::Component(component) => Some(*component),
+                _ => None,
+            });
+            let mut components = ends.iter().flatten();
+            if components.any(|end| only_here.contains(&end.node)) {
                 continue;
             }
-            let end = |end: &Option<&Component>| end.map_or("the document".to_owned(), label);
-            let message = format!("the relationship {} {name} {} {what}", end(from), end(to));
-            judge.judge(kind, *from, from.or(*to), |_| true, message);
+            let [first, second] = ends;
+            let message = format!(
+                "the relationship {} {name} {} {what}",
+                from.label(),
+                to.label()
+            );
+            judge.judge(kind, first.or(second), |allow| allow.is_for(first), message);
         }
     }
     for (field, components) in &diff.not_compared {
         let message = format!(
             "the formats differ, and only one SBOM has the {} of {components} components",
             field.name()
+        );
+        judge.report(Severity::Warning, "not-compared", None, message);
+    }
+    if diff.relationships_not_compared > 0 {
+        let message = format!(
+            "bomsmith cannot compare {} relationships, because a component is ambiguous, an end has no name, or only one format has the type",
+            diff.relationships_not_compared
         );
         judge.report(Severity::Warning, "not-compared", None, message);
     }
@@ -384,6 +440,8 @@ mod tests {
             ("1:1.2.3", "1:1.2.4", 2, false),
             ("20260101", "20260102", 1, false),
             ("1.2é", "1.2è", 1, false),
+            ("1.2.3-g1abc", "1.2.3-g2def", 2, false),
+            ("1.2.3+g9f", "1.2.3+g12", 2, false),
         ] {
             assert_eq!(is_update(old, new, kept), wanted, "{old} {new} {kept}");
         }

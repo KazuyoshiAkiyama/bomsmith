@@ -95,6 +95,7 @@ version = "0.1.0"
 dependencies = [
  "bomsmith-convert",
  "bomsmith-model",
+ "sha2",
  "toml",
 ]
 

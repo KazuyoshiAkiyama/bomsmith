@@ -4,7 +4,7 @@ use bomsmith_compare::{self as compare, Policy, Sbom};
 use bomsmith_fmt_spdx3::Model;
 use bomsmith_model::json;
 
-use super::validation::{Files, read_as_spdx3};
+use super::validation::{Files, read_as_spdx3, read_spdx3};
 use super::{USAGE, file_bytes, print, read_model, time_of_run, write_file};
 
 /// The usual size for the main thread, because a reader calls itself for nested values.
@@ -15,7 +15,13 @@ fn format_of(path: &str) -> Result<&'static str, String> {
     let bytes = file_bytes(path)?;
     let first = bytes.iter().find(|byte| !byte.is_ascii_whitespace());
     if first != Some(&b'{') {
-        let is_tag_value = bytes.windows(12).any(|part| part == b"SPDXVersion:");
+        let text = String::from_utf8_lossy(&bytes);
+        let version = text.lines().find_map(|line| {
+            let (tag, value) = line.split_once(':')?;
+            let tag = tag.trim_start_matches('\u{feff}').trim();
+            (tag == "SPDXVersion").then(|| value.trim())
+        });
+        let is_tag_value = version.is_some_and(|version| version.starts_with("SPDX-2."));
         return if is_tag_value {
             Ok("tv")
         } else {
@@ -24,17 +30,23 @@ fn format_of(path: &str) -> Result<&'static str, String> {
     }
     let json = json::parse_sbom(&bytes).map_err(|e| format!("{path}: {e}"))?;
     let formats = [
-        ("spdxVersion", "json"),
-        ("bomFormat", "cdx"),
-        ("@context", "spdx3"),
+        ("spdxVersion", "\"SPDX-2.", "json"),
+        ("bomFormat", "\"CycloneDX\"", "cdx"),
+        ("@context", "spdx", "spdx3"),
     ];
-    let format = formats.iter().find(|(key, _)| json.get(key).is_some());
-    format.map(|(_, format)| *format).ok_or_else(unknown)
+    let format = formats.iter().find(|(key, part, _)| {
+        let value = json.get(key);
+        value.is_some_and(|value| value.to_string().contains(part))
+    });
+    format.map(|(_, _, format)| *format).ok_or_else(unknown)
 }
 
 fn read(path: &str, model: &Model) -> Result<(&'static str, Sbom), String> {
     let format = format_of(path)?;
-    let graph = read_as_spdx3(format, path, model)?;
+    let graph = match format {
+        "spdx3" => read_spdx3(path, model)?,
+        _ => read_as_spdx3(format, path)?,
+    };
     Ok((format, Sbom::new(&graph, &model.classes)))
 }
 
