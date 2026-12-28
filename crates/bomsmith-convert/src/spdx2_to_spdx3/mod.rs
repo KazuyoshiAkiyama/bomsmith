@@ -165,13 +165,17 @@ fn version_that_comes_back(version: &str) -> String {
     }
 }
 
+fn states_license(text: &str) -> bool {
+    !mapping::is_keyword(text) && !mapping::is_blank(text)
+}
+
 pub(crate) fn joined_licenses(licenses: &[String]) -> String {
     let stated: Vec<&String> = licenses
         .iter()
-        .filter(|license| !mapping::is_keyword(license))
+        .filter(|license| states_license(license))
         .collect();
     if stated.is_empty() {
-        let is_unknown = licenses.iter().any(|license| license == "NOASSERTION");
+        let is_unknown = licenses.iter().any(|license| license != "NONE");
         return if is_unknown { "NOASSERTION" } else { "NONE" }.to_owned();
     }
     let operand = |license: &&String| {
@@ -481,10 +485,23 @@ impl<'a> Converter<'a> {
         self.at(site, key);
         match value {
             Some(value) if mapping::is_keyword(value) => self.lose(LossKind::NoAssertion, value),
+            Some(value) if mapping::is_blank(value) => self.lose(LossKind::EmptyValue, value),
             value => value
                 .iter()
                 .for_each(|value| self.typed(&site.node, predicate, value, "anyURI")),
         }
+    }
+
+    fn copyright_text(&mut self, site: &Site, value: &Option<String>) {
+        self.at(site, "copyrightText");
+        let Some(value) = value else { return };
+        let text = if mapping::is_blank(value) {
+            self.lose(LossKind::EmptyValue, value);
+            "NOASSERTION"
+        } else {
+            value
+        };
+        self.text(&site.node, "software_copyrightText", text);
     }
 
     fn lose_field(&mut self, site: &Site, key: &'static str, kind: LossKind, text: Option<String>) {
@@ -699,7 +716,7 @@ impl<'a> Converter<'a> {
             .chain(of_packages)
             .chain(of_files)
             .chain(of_snippets);
-        all.filter(|expression| !mapping::is_keyword(expression))
+        all.filter(|expression| states_license(expression))
             .map(|expression| self.license_node(&expression))
             .collect()
     }
@@ -715,6 +732,10 @@ impl<'a> Converter<'a> {
         match expression {
             "NOASSERTION" => return Term::Iri(iri("expandedlicensing_NoAssertionLicense")),
             "NONE" => return Term::Iri(iri("expandedlicensing_NoneLicense")),
+            blank if mapping::is_blank(blank) => {
+                self.lose(LossKind::EmptyValue, blank);
+                return Term::Iri(iri("expandedlicensing_NoAssertionLicense"));
+            }
             _ => {}
         }
         if let Some(converted) = self.converted_licenses.get(expression).cloned() {
@@ -808,12 +829,18 @@ impl<'a> Converter<'a> {
             return;
         }
         self.at(site, key);
-        self.license_relationship(&site.node, "hasDeclaredLicense", &joined_licenses(licenses));
-        let (keywords, stated): (Vec<&String>, Vec<&String>) = licenses
+        let written = joined_licenses(licenses);
+        self.license_relationship(&site.node, "hasDeclaredLicense", &written);
+        let (blanks, others): (Vec<&String>, Vec<&String>) = licenses
             .iter()
+            .partition(|license| mapping::is_blank(license));
+        if !blanks.is_empty() {
+            self.lose(LossKind::EmptyValue, joined(blanks));
+        }
+        let (keywords, stated): (Vec<&String>, Vec<&String>) = others
+            .into_iter()
             .partition(|license| mapping::is_keyword(license));
-        let is_mixed = keywords.iter().any(|keyword| *keyword != keywords[0]);
-        if !keywords.is_empty() && (!stated.is_empty() || is_mixed) {
+        if keywords.iter().any(|keyword| **keyword != written) {
             self.lose(LossKind::NoAssertion, joined(keywords));
         }
         if stated.len() > 1 {
@@ -905,6 +932,9 @@ impl<'a> Converter<'a> {
         let Some(value) = value else { return };
         if value == "NOASSERTION" {
             return self.lose(LossKind::NoAssertion, value);
+        }
+        if mapping::is_blank(value) {
+            return self.lose(LossKind::EmptyValue, value);
         }
         match Actor::from_text(value).filter(|actor| actor.kind != ActorKind::Tool) {
             None => self.lose(LossKind::Actor, value),
@@ -1171,13 +1201,7 @@ impl<'a> Converter<'a> {
             LossKind::LicenseComments,
             license_comments.clone(),
         );
-        self.copy(
-            &site,
-            "copyrightText",
-            "software_copyrightText",
-            "string",
-            copyright_text,
-        );
+        self.copyright_text(&site, copyright_text);
         self.copy(&site, "summary", "summary", "string", summary);
         self.copy(&site, "description", "description", "string", description);
         self.copy(&site, "comment", "comment", "string", comment);
@@ -1414,13 +1438,7 @@ impl<'a> Converter<'a> {
             LossKind::LicenseComments,
             license_comments.clone(),
         );
-        self.copy(
-            &site,
-            "copyrightText",
-            "software_copyrightText",
-            "string",
-            copyright_text,
-        );
+        self.copyright_text(&site, copyright_text);
         self.copy(&site, "comment", "comment", "string", comment);
         self.lose_field(
             &site,
@@ -1545,13 +1563,7 @@ impl<'a> Converter<'a> {
             LossKind::LicenseComments,
             license_comments.clone(),
         );
-        self.copy(
-            &site,
-            "copyrightText",
-            "software_copyrightText",
-            "string",
-            copyright_text,
-        );
+        self.copyright_text(&site, copyright_text);
         self.copy(&site, "comment", "comment", "string", comment);
         self.copy(&site, "name", "name", "string", name);
         self.copy(

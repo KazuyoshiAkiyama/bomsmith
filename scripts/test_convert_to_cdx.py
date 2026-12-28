@@ -218,6 +218,15 @@ class ConvertToCdx(Conversion):
             c, losses = self.component(package(extension=extension(bomsmith__cdx__name=value)))
             self.assertEqual((c["name"], [p for _, p, _ in losses]), ("n", ["extension"]))
 
+    def test_a_copyright_wins_over_a_kept_empty_one(self):
+        kept = [{"type": "extension_CdxPropertiesExtension", "extension_cdxProperty": [
+            {"type": "extension_CdxPropertyEntry", "extension_cdxPropName": "bomsmith:cdx:copyright", "extension_cdxPropValue": '""'}]}]
+        for written, back in (("NOASSERTION", ""), ("(c) New", "(c) New")):
+            with self.subTest(written=written):
+                d, losses = self.out(package(software_copyrightText=written, extension=kept))
+                self.assertIn(f'"copyright": {json.dumps(back)}', json.dumps(d))
+                self.assertNotIn("software_copyrightText", {name for _, name, _ in losses})
+
     def test_an_empty_list_of_the_extension_removes_nothing(self):
         entry = {"type": "extension_CdxPropertyEntry", "extension_cdxPropName": "bomsmith:cdx:hashes", "extension_cdxPropValue": "[]"}
         c, _ = self.component(package(verifiedUsing=[{"type": "Hash", "algorithm": "md5", "hashValue": "aa"}],

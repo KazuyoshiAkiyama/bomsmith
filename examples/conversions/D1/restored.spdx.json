@@ -12,9 +12,11 @@
   "packages": [
     {
       "SPDXID": "SPDXRef-app",
+      "copyrightText": "",
       "downloadLocation": "https://example.org/app.tar.gz",
       "filesAnalyzed": false,
       "homepage": "",
+      "licenseDeclared": "",
       "name": "app"
     }
   ],

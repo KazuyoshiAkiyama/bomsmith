@@ -23,6 +23,7 @@
         "https://example.org/sample#SPDXRef-Actor-Tool-10b29dac",
         "https://example.org/sample#SPDXRef-LicenseExpression-2254407e0c6b0121",
         "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee",
+        "https://example.org/sample#SPDXRef-Relationship-542f64613b6ec9d3",
         "https://example.org/sample#SPDXRef-app",
         "https://example.org/sample#sbom"
       ],
@@ -48,12 +49,22 @@
       ]
     },
     {
+      "type": "Relationship",
+      "spdxId": "https://example.org/sample#SPDXRef-Relationship-542f64613b6ec9d3",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/sample#SPDXRef-app",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "expandedlicensing_NoAssertionLicense"
+      ]
+    },
+    {
       "type": "software_Package",
       "spdxId": "https://example.org/sample#SPDXRef-app",
       "creationInfo": "_:creationinfo",
       "name": "app",
-      "software_downloadLocation": "https://example.org/app.tar.gz",
-      "software_homePage": ""
+      "software_copyrightText": "NOASSERTION",
+      "software_downloadLocation": "https://example.org/app.tar.gz"
     },
     {
       "type": "software_Sbom",

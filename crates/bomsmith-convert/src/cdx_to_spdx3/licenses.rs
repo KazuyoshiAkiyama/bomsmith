@@ -1,6 +1,6 @@
 use super::input::digest;
 use super::{Converter, only_keys, read_as};
-use crate::mapping::is_keyword;
+use crate::mapping::{is_blank, is_keyword};
 use crate::spdx2_to_spdx3::joined_licenses;
 use bomsmith_fmt_cdx::{License, LicenseChoice};
 use bomsmith_model::graph::Term;
@@ -47,7 +47,7 @@ fn license_text(choice: &LicenseChoice) -> Option<LicenseText> {
     let license = match (&choice.expression, &choice.license) {
         (Some(expression), None) => {
             let holds_value =
-                !expression.is_empty() && !is_one_id(expression) && choice.bom_ref.is_none();
+                !is_blank(expression) && !is_one_id(expression) && choice.bom_ref.is_none();
             return Some(of_expression(expression, holds_value));
         }
         (None, Some(license)) => license,
@@ -76,6 +76,9 @@ fn license_text(choice: &LicenseChoice) -> Option<LicenseText> {
     let content = text
         .as_ref()
         .and_then(|text| text.get("content")?.as_text());
+    if is_blank(name) && content.is_none_or(is_blank) {
+        return Some(of_expression(name, false));
+    }
     Some(LicenseText {
         expression: license_ref(name, content),
         custom: Some(CustomLicense {

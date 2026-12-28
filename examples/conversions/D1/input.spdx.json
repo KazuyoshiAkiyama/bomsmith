@@ -16,7 +16,9 @@
       "name": "app",
       "downloadLocation": "https://example.org/app.tar.gz",
       "filesAnalyzed": false,
-      "homepage": ""
+      "homepage": "",
+      "licenseDeclared": "",
+      "copyrightText": ""
     }
   ],
   "relationships": [

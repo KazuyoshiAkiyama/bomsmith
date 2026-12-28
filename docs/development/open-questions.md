@@ -337,7 +337,7 @@ Problem. The review of the E4 implementation wrote SPDX 2.3 documents by hand th
 
 | Input | What the round trip gives | Where the difference starts |
 | --- | --- | --- |
-| A package with `homepage` `""` | The field does not come back. The conversion to SPDX 2.3 declares `unsupported-property`, because the value has no URI scheme. The conversion to SPDX 3 declares nothing. | Both conversions follow their rule, and this is the decided state. On 2026-12-22 the maintainer chose that the conversion to SPDX 3 drops the value and declares a new loss `invalid-value`. On 2026-12-25 the maintainer replaced that decision by the policy of B35: the official converters write the value, so the conversion to SPDX 3 writes it, and the kind `invalid-value` is gone. |
+| A package with `homepage` `""` | The field does not come back. The conversion to SPDX 2.3 declares `unsupported-property`, because the value has no URI scheme. The conversion to SPDX 3 declares nothing. | Both conversions follow their rule, and this is the decided state. On 2026-12-22 the maintainer chose that the conversion to SPDX 3 drops the value and declares a new loss `invalid-value`. On 2026-12-25 the maintainer replaced that decision by the policy of B35: the official converters write the value, so the conversion to SPDX 3 writes it, and the kind `invalid-value` is gone. On 2026-12-28 the maintainer replaced this by B55: the property is left out, with the loss `empty-value`. |
 | A package with a `homepage` that has no URI scheme, such as `www.example.org` or one space; a `downloadLocation` that is empty or has no URI scheme; an external reference whose locator is empty or holds white space | The value does not come back. The conversion to SPDX 2.3 declares `unsupported-property`. The conversion to SPDX 3 writes the value and declares nothing, so `oracle roundtrip` reports an undeclared loss. | The same cause as the empty `homepage`. Decided on 2026-12-25 by the policy of B35. The Java library and the Python tools of SPDX write a `homepage` with no check, so the conversion to SPDX 3 keeps the value, and the loss is declared by the conversion to SPDX 2.3, which cannot write it. |
 | A supplier `Person: ()`, or a creator `Organization: (info@x.example)` | `Person: ` with a final space, and `Organization:  (info@x.example)` with two spaces. No loss in either report. | An actor with an empty name. SPDX 2.3 requires a name. Resolved on 2026-12-22. The conversion to SPDX 3 declares `spelling`. |
 | A supplier `Organization: Acme(info@acme.example)` | `Organization: Acme (info@acme.example)`. No loss in either report. | The conversion to SPDX 3 reads both spellings as one actor. Resolved on 2026-12-22. The conversion to SPDX 3 declares `spelling`. |
@@ -486,7 +486,7 @@ Decision. The maintainer decided on 2026-12-25 how to choose a rule. The first l
 - Do not reread the meaning of a value to make a conversion look lossless. Different data models lose some information, and the loss list file says so.
 - Lossless means that bomsmith converts the result back. A conversion that also reads the loss list file may restore more, and nothing guarantees it.
 - A route through another format, such as SPDX 3 to SPDX 2.3 to CycloneDX, is used when it loses less than the direct route. The choice needs the loss lists of both routes, with the number and the kinds of the losses, and `docs/conversion-rules.md` records the comparison. No conversion to CycloneDX exists in `formal/`, so no route has been compared yet. The loss list file has no member for a route, and a change of its format needs the maintainer's decision.
-- Applied on 2026-12-25, with the maintainer's approval. An empty `homepage` is written (B29). `licenseInfoFromFiles` is the annotation of the SPDX guide. Three conversions that only the Java library makes are not followed, because they reread a meaning: `noticeText` as attribution text, `licenseComments` joined to `comment`, and an unlisted reference type as `buildSystem` or `securityOther` by its category. These values keep the losses `notice-text`, `license-comments`, and `external-ref-type`.
+- Applied on 2026-12-25, with the maintainer's approval. An empty `homepage` is written (B29) until B55. `licenseInfoFromFiles` is the annotation of the SPDX guide. Three conversions that only the Java library makes are not followed, because they reread a meaning: `noticeText` as attribution text, `licenseComments` joined to `comment`, and an unlisted reference type as `buildSystem` or `securityOther` by its category. These values keep the losses `notice-text`, `license-comments`, and `external-ref-type`.
 - When an earlier decision about one case contradicts this policy, report it and keep the earlier decision until the maintainer changes it.
 
 Sources read on 2026-12-25 for lines 1 and 3.
@@ -1223,7 +1223,6 @@ The decisions B1, B2, B25, B35 to B40, and the rule for `affects` had other opti
 
 | Number | Question | Decision | Other options |
 | --- | --- | --- | --- |
-| D1 | An empty homepage | B35 | Leave it out and declare a loss. The output then holds only URLs. |
 | D2 | The licenses that the files of a package have | B35 | Declare a loss. The output has no annotation that a program must read. Write one license relationship for each file. The value would say more than the input does. |
 | D3 | Three values that only one tool converts | B35 | Follow the Java library. The values stay in the SPDX 3 file, as attribution text, as a comment, and as `securityOther` or `buildSystem`. |
 | D4 | The email of a file contributor | B37 | Never split. A name is never cut at the wrong place. Also split `<email>`. More addresses are found, but SPDX 2.3 defines no such form. |
@@ -1260,3 +1259,22 @@ The examples are at `/conversion-examples/`, with the Japanese pages at `/conver
 - **`/judgments/` leads to the new index (adopted).** A saved link to the index still works, for one small file.
 - A redirect for each old page. Each saved link works, but the site keeps 97 files for addresses that were public for two days.
 - No redirect. Nothing is left of the old name, but a saved link gives an error.
+
+## B55. Empty texts in the input
+
+A tool can write a field with no value as an empty text. The conversion to SPDX 3 copied the text, so the output had an empty license expression, which is not valid, or an empty URL.
+
+Decided on 2026-12-28. The maintainer asked for the exact SPDX 3 form where there is one, and accepts that a round trip gives the exact form and not the empty text. A text of only white space counts as empty, as SPDX 3.0.1 states for `copyrightText`.
+
+- **`NoAssertionLicense` for a license, `NOASSERTION` for a copyright text, and no property for a homepage, a download location, a supplier, or an originator (adopted).** The output says exactly what the input says. The new loss `empty-value` names each field, and the loss list restores the text. From CycloneDX, the extension keeps the original JSON, so nothing is lost.
+- Copy the empty text. A round trip gives the same text, but the output can be invalid.
+- Write `NOASSERTION` as the homepage. A reader sees the word, but the range of `homePage` is `xsd:anyURI`, and the word reads as a relative URL there.
+- Write `NONE`. The word is short to check for, but it says that there is no homepage or no license, and the input does not say so.
+- Do nothing. No work, but the output stays invalid for an empty license.
+
+The conversion to SPDX 2.3 writes no `homepage` when SPDX 3 has none.
+
+- **Leave the field out (adopted).** SPDX 2.3 makes the field optional, and no document gets a value that nobody wrote.
+- Write `homepage: NOASSERTION` for each package with no homepage. The field is always there, but each SPDX 3 document gets a new value for each such package.
+
+The rule replaces the line about an empty `homepage` in B29 and B35. A `homepage` with no URI scheme, such as `www.example.org`, is still copied.

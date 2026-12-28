@@ -44,7 +44,7 @@
 | `licenses` whose `acknowledgement` is concluded | A `hasConcludedLicense` relationship |
 | Other `licenses` | A `hasDeclaredLicense` relationship. `expression` is kept as it is. A list of `license.id` is joined with `AND`. `license.name` becomes a `CustomLicense` of `LicenseRef-<name>`. |
 | When the license correspondence is not exact (several entries of the same kind, no `acknowledgement`, a `text` or a `url` or similar, or an empty array) | In addition to the relationship above, keep the original JSON in the extension property `bomsmith:cdx:licenses`. |
-| `copyright` | `software_copyrightText` |
+| `copyright` | `software_copyrightText`. An empty text is `NOASSERTION`, and `bomsmith:cdx:copyright` keeps the original (B55). |
 | `purl` | `software_packageUrl` (on a `file`, the extension property `bomsmith:cdx:purl`) |
 | `cpe` | `externalIdentifier` (cpe23 when it starts with `cpe:2.3:`, cpe22 when it starts with `cpe:/`). In the reverse direction, when there are several CPEs, the first in document order becomes `cpe`. Yocto puts the CPE that matches NVD first, and a scanner reads only `cpe`. Choosing by dictionary order turned curl into `curl:curl`, and Grype's findings fell from 40 to 0. A second or later CPE 2.3 becomes the property `syft:cpe23` (the form Syft writes, and that Syft and Grype read as a CPE. On read, `syft:cpe23` is also a CPE). A second or later CPE 2.2 is a loss. |
 | `omniborId[]` and `swhid[]` | `software_contentIdentifier` (gitoid and swhid) |
@@ -123,4 +123,4 @@ The maintainer approved the text above on 2026-12-26, and with it the points bel
 4. A VEX `actionStatement` with neither `detail` nor `response` is `CycloneDX analysis state: exploitable`.
 5. A service is a `software_Package` (ADR 0004).
 6. A document whose source was 1.7 is written back as 1.7.
-7. A value in an extension entry is written back in preference to the value of the hub. When somebody edits the hub, the old value of the extension wins.
+7. A value in an extension entry is written back in preference to the value of the hub. When somebody edits the hub, the old value of the extension wins. The exception is an empty `bomsmith:cdx:copyright`: a `software_copyrightText` other than `NOASSERTION` wins over it (B55).

@@ -9,6 +9,7 @@ use crate::cdx_to_spdx3::relationships::{states_relationship, vex_status};
 use crate::cdx_to_spdx3::{
     CONTAINED_BY, KEPT_TYPE, SYFT_CPE, cpe_type, is_media_type, is_security_txt, purl_uses_group,
 };
+use crate::mapping::is_blank;
 use crate::spdx3_to_spdx2::context::{SharedExpression, read_license};
 use crate::spdx3_to_spdx2::nodes::{Node, key, sorted};
 use bomsmith_fmt_cdx::tables::{self, VexStatus};
@@ -609,6 +610,10 @@ impl<'g> Plan<'g> {
         ]);
         let kept = self.source.kept(node).iter();
         let kept = kept.filter(|(name, _)| !name.starts_with(DEPENDENCY));
+        let states_copyright = node.text("software_copyrightText") != Some("NOASSERTION");
+        let kept = kept.filter(|(name, value)| {
+            !(states_copyright && name == "copyright" && value.as_text().is_some_and(is_blank))
+        });
         let kept = kept.map(|(name, value)| (name.as_str(), value));
         Json::Object(with_kept::<Component>(fields, &["type", "name"], kept))
     }

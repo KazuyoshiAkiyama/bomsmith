@@ -26,6 +26,8 @@ macro_rules! loss_kinds {
 loss_kinds! {
     NoAssertion "no-assertion"
     "A NONE or NOASSERTION keyword has no SPDX 3 property to hold it, so it is dropped."
+    EmptyValue "empty-value"
+    "The value is empty or only white space, so it states nothing. SPDX 3 gets NoAssertionLicense for a license and NOASSERTION for a copyright text, and no property for the other fields, so the empty text does not come back."
     FilesAnalyzed "files-analyzed"
     "SPDX 3 has no property for filesAnalyzed, so the value false is dropped."
     LicenseInfoFromFiles "license-info-from-files"

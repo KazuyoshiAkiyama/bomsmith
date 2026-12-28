@@ -9,6 +9,7 @@ mod time;
 
 use std::collections::HashSet;
 
+use crate::mapping::is_blank;
 use bomsmith_fmt_cdx::tables::{self, REFERENCES};
 use bomsmith_fmt_cdx::{
     Contact, ExternalReference, Hash, Lifecycle, Organization, Property, Tools,
@@ -546,6 +547,10 @@ impl<'a> Converter<'a> {
             "name" => self.text(&element, "name", &component_name(component, text)),
             "version" if !is_file => self.text(&element, "software_packageVersion", text),
             "description" => self.text(&element, "description", text),
+            "copyright" if is_blank(text) => {
+                self.text(&element, "software_copyrightText", "NOASSERTION");
+                return false;
+            }
             "copyright" => self.text(&element, "software_copyrightText", text),
             "purl" if !is_file => self.typed(&element, "software_packageUrl", text, "anyURI"),
             "mime-type" if is_file && is_media_type(text) => {
@@ -653,7 +658,10 @@ impl<'a> Converter<'a> {
                 ("website", "software_homePage"),
                 ("distribution", "software_downloadLocation"),
             ] {
-                if let Some(first) = references.iter().find(|reference| reference.kind == kind) {
+                if let Some(first) = references
+                    .iter()
+                    .find(|reference| reference.kind == kind && !is_blank(&reference.url))
+                {
                     self.typed(&owner, property, &first.url, "anyURI");
                 }
             }

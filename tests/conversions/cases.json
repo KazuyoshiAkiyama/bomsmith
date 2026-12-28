@@ -4,12 +4,12 @@
   {
    "id": "D1",
    "group": "SPDX 2.3 and SPDX 3",
-   "title": "An empty homepage",
-   "situation": "SPDX 2.3 JSON can hold `homepage` as an empty text, which is no URL.",
-   "result": "The conversion writes the empty text to `software_homePage`.",
-   "reason": "The converter of the SPDX Java library copies the field with no check.",
-   "look": "The output has `software_homePage` with an empty text. The reverse conversion leaves it out, so the loss list has it as `not-returned`.",
-   "record": "B53",
+   "title": "Empty texts",
+   "situation": "SPDX 2.3 JSON can hold a field as an empty text. The text states nothing.",
+   "result": "An empty license becomes `NoAssertionLicense`, and an empty `copyrightText` becomes `NOASSERTION`. An empty `homepage` is left out, because SPDX 3 has no such value for a URL. A field that is absent makes no assertion.",
+   "reason": "SPDX 3.0.1 defines `NoAssertionLicense` for a license with no information, and it reads an empty `copyrightText` as `NOASSERTION`.",
+   "look": "The relationship `hasDeclaredLicense` leads to `NoAssertionLicense`, and `software_copyrightText` is `NOASSERTION`. A conversion back to SPDX 2.3 writes `NOASSERTION` for both, and no `homepage`. The loss list has the three empty texts as `empty-value`, so `bomsmith restore` gives them back.",
+   "record": "B55",
    "input": "d1.spdx.json",
    "steps": [
     "json"
@@ -18,20 +18,44 @@
     [
      "output",
      "has",
-     "\"software_homePage\":\"\""
+     "expandedlicensing_NoAssertionLicense"
+    ],
+    [
+     "output",
+     "has",
+     "\"software_copyrightText\":\"NOASSERTION\""
+    ],
+    [
+     "output",
+     "lacks",
+     "software_homePage"
+    ],
+    [
+     "losses",
+     "has",
+     "\"kind\":\"empty-value\""
     ]
    ],
    "marks": {
     "input": [
-     "\"homepage\""
+     "\"homepage\"",
+     "\"licenseDeclared\"",
+     "\"copyrightText\""
     ],
     "steps": [
      {
       "output": [
-       "software_homePage"
+       "hasDeclaredLicense",
+       "expandedlicensing_NoAssertionLicense",
+       "software_copyrightText"
       ],
       "lossRows": [
-       "/homepage"
+       "empty-value"
+      ],
+      "restored": [
+       "\"homepage\"",
+       "\"licenseDeclared\"",
+       "\"copyrightText\""
       ]
      }
     ]

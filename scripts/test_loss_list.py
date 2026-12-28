@@ -356,7 +356,7 @@ class Entries(unittest.TestCase):
         source["packages"][0]["homepage"] = "www.example.org"
         r = Run("not-returned", "json", source, "--fail-on-loss")
         self.assertEqual(r.code, 3)
-        self.assertEqual({e["location"]["field"]: e["kind"] for e in r.list["losses"] if "original" in e}, {"/homepage": "not-returned"})
+        self.assertEqual({e["location"]["field"]: e["kind"] for e in r.list["losses"] if "original" in e}, {**dict.fromkeys(["/licenseDeclared", "/copyrightText"], "empty-value"), "/homepage": "not-returned"})
 
     def test_the_same_text_at_another_place_does_not_hide_a_loss(self):
         source = doc(packages=[pkg("SPDXRef-p", homepage="www.example.org"), {**pkg("SPDXRef-q"), "name": "www.example.org"}])
@@ -407,8 +407,11 @@ class Entries(unittest.TestCase):
 
     def test_an_empty_text_has_no_kind_of_the_document(self):
         source = json.loads((ROOT / "tests" / "conversions" / "d1.spdx.json").read_text())
-        r = Run("empty-text", "json", source)
-        self.assertEqual({e["location"]["field"]: e["kind"] for e in r.list["losses"] if "original" in e}, {"/homepage": "not-returned"})
+        source["packages"][0]["externalRefs"] = [{"referenceCategory": "SECURITY", "referenceType": "cpe23Type", "referenceLocator": ""}]
+        r = Run("empty-text", "json", source).restore()
+        self.assertEqual({e["location"]["field"]: e["kind"] for e in r.list["losses"] if "original" in e},
+                         {**dict.fromkeys(["/homepage", "/licenseDeclared", "/copyrightText"], "empty-value"), "/externalRefs/-": "not-returned"})
+        self.assertEqual((r.report["givesInputBack"], r.restored), (True, source))
 
     def test_an_empty_graph(self):
         source = {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": []}

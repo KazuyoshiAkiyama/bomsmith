@@ -706,27 +706,56 @@ class ExternalRefComment(unittest.TestCase):
                 self.assertComeBack(refs, "separator-" + name)
 
 
-class Homepage(unittest.TestCase):
-    """The official converters of SPDX write a `homepage` with no check (B35 of `docs/development/open-questions.md`)."""
+class EmptyValues(unittest.TestCase):
+    KIND = "spdx2-to-spdx3/empty-value"
 
-    def convert(self, homepage, name):
-        d = doc(packages=[pkg(homepage=homepage)], documentDescribes=["SPDXRef-p1"])
+    def convert(self, name, **fields):
+        d = doc(packages=[pkg(**fields)], documentDescribes=["SPDXRef-p1"])
         source, e, a, b = real_reports(d, name)
         load = lambda path: json.loads(pathlib.Path(path).read_text())
         graph = load(source.replace(".d.spdx.json", ".spdx3.json"))["@graph"]
-        written = [n["software_homePage"] for n in graph if "software_homePage" in n]
-        losses = [l for l in load(a)["losses"] if l["location"].get("field") == "homepage"]
-        back = [l["pattern"] for l in load(b)["losses"]]
-        return written, losses, back, load(e)["packages"][0].get("homepage")
+        lost = {l["location"]["field"]: l["detail"] for l in load(a)["losses"] if l["pattern"] == self.KIND}
+        return graph, lost, load(b)["losses"], load(e)["packages"][0]
 
-    def test_an_empty_homepage_is_written_and_the_conversion_to_spdx2_declares_it(self):
-        written, losses, back, homepage = self.convert("", "homepage-empty")
-        self.assertEqual((written, losses, back, homepage),
-                         ([""], [], ["spdx3-to-spdx2/unsupported-property"], None))
+    def test_empty_licenses_and_copyright_become_no_assertion(self):
+        fields = ("licenseConcluded", "licenseDeclared", "copyrightText")
+        for name, text in (("empty", ""), ("spaces", " \t")):
+            with self.subTest(name):
+                graph, lost, back, package = self.convert(f"{name}-license", **dict.fromkeys(fields, text))
+                licenses = {n["relationshipType"]: n["to"] for n in graph if "License" in n.get("relationshipType", "")}
+                self.assertEqual(licenses, dict.fromkeys(["hasConcludedLicense", "hasDeclaredLicense"], ["expandedlicensing_NoAssertionLicense"]))
+                self.assertEqual([n["software_copyrightText"] for n in graph if "software_copyrightText" in n], ["NOASSERTION"])
+                self.assertEqual((lost, back), (dict.fromkeys(fields, text), []))
+                self.assertEqual({k: package[k] for k in fields}, dict.fromkeys(fields, "NOASSERTION"))
+
+    def test_an_empty_url_or_actor_is_left_out(self):
+        fields = ("homepage", "downloadLocation", "supplier", "originator")
+        graph, lost, back, package = self.convert("empty-url", **dict.fromkeys(fields, ""))
+        written = {"software_homePage", "software_downloadLocation", "suppliedBy", "originatedBy"} & {k for n in graph for k in n}
+        self.assertEqual((written, lost, back), (set(), dict.fromkeys(fields, ""), []))
+        self.assertEqual({k: package[k] for k in fields if k in package}, {"downloadLocation": "NOASSERTION"})
+
+    def test_empty_members_of_the_licenses_of_a_file(self):
+        for name, members, back, lost in [
+            ("only-empty", ["", ""], ["NOASSERTION"], {"empty-value": ", "}),
+            ("with-license", ["", "MIT"], ["MIT"], {"empty-value": ""}),
+            ("with-none", ["", "NONE"], ["NOASSERTION"], {"empty-value": "", "no-assertion": "NONE"}),
+            ("with-noassertion", ["", "NOASSERTION"], ["NOASSERTION"], {"empty-value": ""}),
+        ]:
+            with self.subTest(name):
+                file = {"SPDXID": "SPDXRef-f", "fileName": "./f", "licenseInfoInFiles": members,
+                        "checksums": [{"algorithm": "SHA1", "checksumValue": "a" * 40}]}
+                source, e, a, b = real_reports(doc(packages=[pkg()], files=[file]), "file-license-" + name)
+                load = lambda path: json.loads(pathlib.Path(path).read_text())
+                self.assertEqual(load(e)["files"][0]["licenseInfoInFiles"], back)
+                self.assertEqual({l["pattern"].split("/")[1]: l["detail"] for l in load(a)["losses"]
+                                  if l["location"].get("field") == "licenseInfoInFiles"}, lost)
 
     def test_a_homepage_with_a_url_comes_back_with_no_loss(self):
-        self.assertEqual(self.convert("https://example.org/p", "homepage-url"),
-                         (["https://example.org/p"], [], [], "https://example.org/p"))
+        url = "https://example.org/p"
+        graph, lost, back, package = self.convert("homepage-url", homepage=url)
+        self.assertEqual([n["software_homePage"] for n in graph if "software_homePage" in n], [url])
+        self.assertEqual((lost, back, package["homepage"]), ({}, [], url))
 
 
 class LicenseInfoFromFiles(unittest.TestCase):

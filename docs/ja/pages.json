@@ -46,11 +46,10 @@
  "The VEX statement about `lib` was removed.": "`lib` についての VEX の記述を削除した。",
  "`software_homePage` of `SPDXRef-app` was set to `https://example.org/new`.": "`SPDXRef-app` の `software_homePage` を `https://example.org/new` に設定した。",
  "`verifiedUsing` of `SPDXRef-app` was set to `[{'type': 'Hash', 'algorithm': 'sha1', 'hashValue': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'}, {'type': 'Hash', 'algorithm': 'sha256', 'hashValue': 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'}]`.": "`SPDXRef-app` の `verifiedUsing` を `[{'type': 'Hash', 'algorithm': 'sha1', 'hashValue': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'}, {'type': 'Hash', 'algorithm': 'sha256', 'hashValue': 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'}]` に設定した。",
- "An empty homepage": "空の homepage",
- "SPDX 2.3 JSON can hold `homepage` as an empty text, which is no URL.": "SPDX 2.3 の JSON は `homepage` に空の文字列を持てるが、空の文字列は URL ではない。",
- "The conversion writes the empty text to `software_homePage`.": "変換は、空の文字列を `software_homePage` にそのまま書く。",
- "The converter of the SPDX Java library copies the field with no check.": "SPDX Java ライブラリの変換が、このフィールドをチェックせずにコピーするためである。",
- "The output has `software_homePage` with an empty text. The reverse conversion leaves it out, so the loss list has it as `not-returned`.": "出力の `software_homePage` は空の文字列である。逆変換はこの値を書かないので、損失リストに `not-returned` として記録される。",
+ "Empty texts": "空の文字列",
+ "SPDX 2.3 JSON can hold a field as an empty text. The text states nothing.": "SPDX 2.3 の JSON は、フィールドに空の文字列を持てる。この文字列は何の情報も示さない。",
+ "An empty license becomes `NoAssertionLicense`, and an empty `copyrightText` becomes `NOASSERTION`. An empty `homepage` is left out, because SPDX 3 has no such value for a URL. A field that is absent makes no assertion.": "空のライセンスは `NoAssertionLicense` になり、空の `copyrightText` は `NOASSERTION` になる。SPDX 3 の URL にはこれに当たる値がないので、空の `homepage` は出力に書かない。フィールドがないことは、何も表明しないことを意味する。",
+ "The relationship `hasDeclaredLicense` leads to `NoAssertionLicense`, and `software_copyrightText` is `NOASSERTION`. A conversion back to SPDX 2.3 writes `NOASSERTION` for both, and no `homepage`. The loss list has the three empty texts as `empty-value`, so `bomsmith restore` gives them back.": "`hasDeclaredLicense` の関係は `NoAssertionLicense` を指し、`software_copyrightText` は `NOASSERTION` である。SPDX 2.3 へ再変換すると、この2つは `NOASSERTION` になり、`homepage` は書かれない。損失リストには3つの空の文字列が `empty-value` として記録されるので、`bomsmith restore` で元に戻る。",
  "The licenses that the files of a package have": "パッケージのファイルが持つライセンス",
  "SPDX 3 has no property for `licenseInfoFromFiles`.": "SPDX 3 には、`licenseInfoFromFiles` に対応するプロパティがない。",
  "The list becomes an `Annotation`.": "このリストを `Annotation` にする。",
@@ -409,5 +408,6 @@
  "`CreationInfo` has the time 1970-01-01 and `bomsmith`. In the extension of the document, `metadata.authors` and `metadata.timestamp` are `null`.": "`CreationInfo` の時刻は 1970-01-01 で、作成者は `bomsmith` である。文書の拡張では、`metadata.authors` と `metadata.timestamp` が `null` である。",
  "A person removed the statement about `lib` from the SPDX 3 document. In the new CycloneDX file, `affects` names `old` only, although the kept JSON still names both.": "人が、SPDX 3 文書から `lib` についての記述を削除した。保存した JSON は両方を指しているが、新しい CycloneDX ファイルの `affects` は `old` だけを指す。",
  "Only `old` has an `affects` relationship. The status of `lib` is in the kept JSON only, because each version of it is unaffected.": "`affects` の関係を持つのは `old` だけである。`lib` はどのバージョンも影響を受けないので、その状態は保存した JSON だけにある。",
- "The homepage has no URI scheme, so the reverse conversion does not write it. It is a loss, although the other package has this text as its name.": "この homepage には URI スキームがないので、逆変換はこの値を書かない。別のパッケージの名前が同じ文字列であっても、損失になる。"
+ "The homepage has no URI scheme, so the reverse conversion does not write it. It is a loss, although the other package has this text as its name.": "この homepage には URI スキームがないので、逆変換はこの値を書かない。別のパッケージの名前が同じ文字列であっても、損失になる。",
+ "SPDX 3.0.1 defines `NoAssertionLicense` for a license with no information, and it reads an empty `copyrightText` as `NOASSERTION`.": "SPDX 3.0.1 は、情報のないライセンスのために `NoAssertionLicense` を定義し、空の `copyrightText` を `NOASSERTION` と同じ意味で扱うためである。"
 }

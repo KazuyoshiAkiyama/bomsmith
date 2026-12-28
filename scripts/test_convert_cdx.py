@@ -493,6 +493,21 @@ class ConvertCdx(unittest.TestCase):
         self.assertEqual((custom["name"], custom["simplelicensing_licenseText"]), ("Own", "T"))
         self.assertIn("licenses", o.kept(n))
 
+    def test_empty_texts_become_no_assertion_and_stay_in_the_kept_json(self):
+        for license in ({"expression": ""}, {"license": {"id": " "}}, {"license": {"name": ""}}, {"license": {"name": "", "text": {"content": ""}}}):
+            with self.subTest(license=license):
+                o, n = self.one(licenses=[license])
+                self.assertEqual(o.target_iris(n, "hasDeclaredLicense"), ["expandedlicensing_NoAssertionLicense"])
+                self.assertEqual(o.kept(n)["licenses"], [license])
+        o, n = self.one(copyright="")
+        self.assertEqual((n["software_copyrightText"], o.kept(n)["copyright"]), ("NOASSERTION", ""))
+        o, n = self.one(externalReferences=[{"type": "website", "url": ""}, {"type": "distribution", "url": ""}])
+        self.assertFalse({"software_homePage", "software_downloadLocation"} & set(n))
+
+    def test_a_license_with_a_text_and_no_name_keeps_its_text(self):
+        o, n = self.one(licenses=[{"license": {"name": "", "text": {"content": "T"}}}])
+        self.assertEqual([x["simplelicensing_licenseText"] for x in o.of_type("expandedlicensing_CustomLicense")], ["T"])
+
     def test_the_spdx_value_of_a_field_that_is_also_kept(self):
         for fields, expected in (
                 ({"supplier": {"name": "S", "url": []}}, lambda o, n: o.nodes[n["suppliedBy"]]["name"] == "S"),

@@ -14,32 +14,54 @@
   },
   "input": {
     "documentId": "https://example.org/sample",
-    "sha256": "ca883f69d5a4988c3dc30f861c34fcc93c41f7cee58931076a7c0e8349ddeb17",
-    "contentSha256": "3a56b9a1c94ad0c952c3d4d15b948e76f59d6125f2525bc8a829be544b5b6011"
+    "sha256": "063788700dd72333c11a7c50d75974db952354b2bedb3cfa5a4c5821bcf44179",
+    "contentSha256": "80bbeea1b20d48b1eae81215a510967499da1a7587cad2004bad97d632ccb4d4"
   },
   "output": {
     "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
-    "sha256": "78c64d62a1be2fbffc807f6f0ecdf62f9c39721dca4b92ca531f99813d88b377"
+    "sha256": "f3ef5c3f966a2df3fc7b3410fe8312cd6a5d5b76a60b2e7feded7d0593b88c2e"
   },
   "givesInputBack": true,
   "summary": {
-    "total": 1,
+    "total": 3,
     "byKind": {
-      "not-returned": 1
+      "empty-value": 3
     }
   },
   "renamed": [],
   "convertedOnly": [],
   "losses": [
     {
-      "kind": "not-returned",
+      "kind": "empty-value",
+      "action": "rewritten",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/copyrightText"
+      },
+      "original": "",
+      "converted": "NOASSERTION",
+      "detail": "The value is empty or only white space, so it states nothing. SPDX 3 gets NoAssertionLicense for a license and NOASSERTION for a copyright text, and no property for the other fields, so the empty text does not come back."
+    },
+    {
+      "kind": "empty-value",
       "action": "dropped",
       "location": {
         "element": "SPDXRef-app",
         "field": "/homepage"
       },
       "original": "",
-      "detail": "The reverse conversion writes no text of this value."
+      "detail": "The value is empty or only white space, so it states nothing. SPDX 3 gets NoAssertionLicense for a license and NOASSERTION for a copyright text, and no property for the other fields, so the empty text does not come back."
+    },
+    {
+      "kind": "empty-value",
+      "action": "rewritten",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/licenseDeclared"
+      },
+      "original": "",
+      "converted": "NOASSERTION",
+      "detail": "The value is empty or only white space, so it states nothing. SPDX 3 gets NoAssertionLicense for a license and NOASSERTION for a copyright text, and no property for the other fields, so the empty text does not come back."
     },
     {
       "kind": "synthesized",

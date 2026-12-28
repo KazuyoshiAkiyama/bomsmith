@@ -62,7 +62,7 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `spdxVersion` | (none) | `unknown-value` |
 | `SPDXID` | (none) |  |
 | `documentNamespace` | (none) | `spelling` |
-| `dataLicense` | dataLicense (a LicenseExpression) |  |
+| `dataLicense` | dataLicense (a LicenseExpression) | `empty-value` |
 | `name` | name |  |
 | `externalDocumentRefs` | import (ExternalMap), namespaceMap (NamespaceMap) | `spelling`, `unknown-value` |
 | `comment` | comment |  |
@@ -103,19 +103,19 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `name` | name |  |
 | `versionInfo` | software_packageVersion |  |
 | `packageFileName` | software_File, hasDistributionArtifact relationship |  |
-| `supplier` | suppliedBy | `spelling`, `no-assertion`, `actor` |
-| `originator` | originatedBy | `spelling`, `no-assertion`, `actor` |
-| `downloadLocation` | software_downloadLocation | `no-assertion` |
+| `supplier` | suppliedBy | `spelling`, `no-assertion`, `empty-value`, `actor` |
+| `originator` | originatedBy | `spelling`, `no-assertion`, `empty-value`, `actor` |
+| `downloadLocation` | software_downloadLocation | `no-assertion`, `empty-value` |
 | `filesAnalyzed` | (none) | `files-analyzed` |
 | `packageVerificationCode` | verifiedUsing (PackageVerificationCode) |  |
 | `checksums` | verifiedUsing (Hash) | `spelling`, `unknown-value` |
-| `homepage` | software_homePage | `no-assertion` |
+| `homepage` | software_homePage | `no-assertion`, `empty-value` |
 | `sourceInfo` | software_sourceInfo |  |
-| `licenseConcluded` | relationship hasConcludedLicense to a LicenseExpression |  |
+| `licenseConcluded` | relationship hasConcludedLicense to a LicenseExpression | `empty-value` |
 | `licenseInfoFromFiles` | Annotation (other) | `license-info-from-files` |
-| `licenseDeclared` | relationship hasDeclaredLicense to a LicenseExpression |  |
+| `licenseDeclared` | relationship hasDeclaredLicense to a LicenseExpression | `empty-value` |
 | `licenseComments` | (none) | `license-comments` |
-| `copyrightText` | software_copyrightText |  |
+| `copyrightText` | software_copyrightText | `empty-value` |
 | `summary` | summary |  |
 | `description` | description |  |
 | `comment` | comment |  |
@@ -138,10 +138,10 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `fileName` | name, software_fileKind |  |
 | `fileTypes` | software_primaryPurpose, software_additionalPurpose, contentType | `spelling`, `file-content-type`, `unknown-value` |
 | `checksums` | verifiedUsing (Hash) | `spelling`, `unknown-value` |
-| `licenseConcluded` | relationship hasConcludedLicense to a LicenseExpression |  |
-| `licenseInfoInFiles` | relationship hasDeclaredLicense to a LicenseExpression | `no-assertion`, `license-info-joined` |
+| `licenseConcluded` | relationship hasConcludedLicense to a LicenseExpression | `empty-value` |
+| `licenseInfoInFiles` | relationship hasDeclaredLicense to a LicenseExpression | `no-assertion`, `empty-value`, `license-info-joined` |
 | `licenseComments` | (none) | `license-comments` |
-| `copyrightText` | software_copyrightText |  |
+| `copyrightText` | software_copyrightText | `empty-value` |
 | `comment` | comment |  |
 | `noticeText` | (none) | `notice-text` |
 | `fileContributors` | originatedBy (Person) |  |
@@ -158,10 +158,10 @@ Each table lists every field the SPDX 2.3 model has. A field that is absent from
 | `SPDXID` | (none) |  |
 | `snippetFromFile` | software_snippetFromFile, contains relationship | `unresolved-reference`, `snippet-range` |
 | `ranges` | software_byteRange, software_lineRange | `snippet-range` |
-| `licenseConcluded` | relationship hasConcludedLicense to a LicenseExpression |  |
-| `licenseInfoInSnippets` | relationship hasDeclaredLicense to a LicenseExpression | `no-assertion`, `license-info-joined` |
+| `licenseConcluded` | relationship hasConcludedLicense to a LicenseExpression | `empty-value` |
+| `licenseInfoInSnippets` | relationship hasDeclaredLicense to a LicenseExpression | `no-assertion`, `empty-value`, `license-info-joined` |
 | `licenseComments` | (none) | `license-comments` |
-| `copyrightText` | software_copyrightText |  |
+| `copyrightText` | software_copyrightText | `empty-value` |
 | `comment` | comment |  |
 | `name` | name |  |
 | `attributionTexts` | software_attributionText |  |
@@ -279,7 +279,7 @@ An actor string has the form `Person: name (email)`, `Organization: name (email)
 
 `creators` fills the `CreationInfo`. Each person and organization is an element in `createdBy`. Each tool is a `Tool` element in `createdUsing`. When the list names no person and no organization, each tool is also a `SoftwareAgent` of the same name in `createdBy`, because SPDX 3.0.1 requires an `Agent` there.
 
-`supplier` and `originator` accept a person or an organization. `NOASSERTION` is the loss `no-assertion`. A tool, or a string of another form, is the loss `actor`.
+`supplier` and `originator` accept a person or an organization. `NOASSERTION` is the loss `no-assertion`, and an empty value is the loss `empty-value`. A tool, or a string of another form, is the loss `actor`.
 
 Each `fileContributors` member is a `Person`. SPDX 2.3 gives the field no form. The conversion reads a name and an email only out of a string `<name> (<email>)` that meets each of these conditions.
 
@@ -308,15 +308,17 @@ A license field holds an SPDX license expression as a string. The conversion kee
 - An expression becomes one `simplelicensing_LicenseExpression` element. The same string anywhere in the document is the same element.
 - `licenseConcluded` and `licenseDeclared` become a `hasConcludedLicense` or `hasDeclaredLicense` relationship from the owner to that element.
 - `NOASSERTION` and `NONE` are not expressions. The relationship points at `expandedlicensing_NoAssertionLicense` or `expandedlicensing_NoneLicense`.
+- An empty value points at `expandedlicensing_NoAssertionLicense` too, with the loss `empty-value`. Section 7 gives the rule for empty values.
 - For each operand of the expression that starts with `LicenseRef-`, and each operand `DocumentRef-d:LicenseRef-x` whose document is declared, the element gets a `simplelicensing_customIdToUri` entry from the operand to its IRI.
 - `licenseListVersion` is written on every license expression element. A value with one `.`, such as `3.21`, gets `.0` appended, because SPDX 3.0.1 requires three parts. A document with no license expression element has no place for the version, and section 9 gives the result.
 - `dataLicense` becomes a license expression element, and the document points at it with `dataLicense`.
 
-`licenseInfoInFiles` and `licenseInfoInSnippets` are lists, and SPDX 3 has one declared license. The conversion removes `NONE` and `NOASSERTION` from the list and joins the remaining members with ` AND `. When it joins two or more members, it first wraps a member that holds a space in parentheses.
+`licenseInfoInFiles` and `licenseInfoInSnippets` are lists, and SPDX 3 has one declared license. The conversion removes `NONE`, `NOASSERTION`, and each empty member from the list and joins the remaining members with ` AND `. When it joins two or more members, it first wraps a member that holds a space in parentheses.
 
 - Two or more joined members declare `license-info-joined`. The member boundaries are not in the output.
 - A keyword removed beside other members declares `no-assertion`. So does a list with both `NONE` and `NOASSERTION`, because the output keeps only `NOASSERTION`.
-- A list of only keywords points at `expandedlicensing_NoAssertionLicense` when it holds `NOASSERTION`, and at `expandedlicensing_NoneLicense` otherwise.
+- The empty members declare `empty-value`.
+- A list of only keywords and empty members points at `expandedlicensing_NoAssertionLicense` when it holds `NOASSERTION` or an empty member, and at `expandedlicensing_NoneLicense` otherwise.
 
 ## 6. Relationships and annotations
 
@@ -416,18 +418,29 @@ An annotation becomes an `Annotation` element. `comment` is `statement`. `annota
 
 The `licenseInfoFromFiles` of a package becomes one `Annotation` of type `other` on the package, in the form that the SPDX guide from 2.3 to 3.0 recommends. The `statement` is `SPDX 2.X LicenseInfoInFiles: ` and the members in their order, joined by `, `. The annotation has the `CreationInfo` of the document, because no annotator wrote it. A list with a member that is empty, that holds `, `, or that has a `DocumentRef-` name that `externalDocumentRefs` does not give a namespace is not written. It has the loss `license-info-from-files`, because the conversion to SPDX 2.3 would not read the same list.
 
-## 7. NOASSERTION, NONE, and absent fields
+## 7. NOASSERTION, NONE, empty, and absent fields
 
-| Field | `NOASSERTION` | `NONE` | Absent |
-| --- | --- | --- | --- |
-| `downloadLocation`, `homepage` | Not written. Loss `no-assertion`. | Not written. Loss `no-assertion`. | Not written. |
-| `supplier`, `originator` | Not written. Loss `no-assertion`. | Loss `actor`. | Not written. |
-| `licenseConcluded`, `licenseDeclared`, `dataLicense` | `expandedlicensing_NoAssertionLicense` | `expandedlicensing_NoneLicense` | No relationship. |
-| `licenseInfoInFiles`, `licenseInfoInSnippets` | Section 5. | Section 5. | No relationship. |
-| `copyrightText` | Kept as the string. | Kept as the string. | Not written. |
-| `relatedSpdxElement` | `NoAssertionElement`, `completeness` `noAssertion` | `NoneElement`, `completeness` `complete` | Not possible. |
+| Field | `NOASSERTION` | `NONE` | Empty | Absent |
+| --- | --- | --- | --- | --- |
+| `downloadLocation`, `homepage` | Not written. Loss `no-assertion`. | Not written. Loss `no-assertion`. | Not written. Loss `empty-value`. | Not written. |
+| `supplier`, `originator` | Not written. Loss `no-assertion`. | Loss `actor`. | Not written. Loss `empty-value`. | Not written. |
+| `licenseConcluded`, `licenseDeclared` | `expandedlicensing_NoAssertionLicense` | `expandedlicensing_NoneLicense` | `expandedlicensing_NoAssertionLicense`. Loss `empty-value`. | No relationship. |
+| `dataLicense` | `expandedlicensing_NoAssertionLicense` | `expandedlicensing_NoneLicense` | `expandedlicensing_NoAssertionLicense`. Loss `empty-value`. | Tag-value: the same as empty. JSON: an error. |
+| `licenseInfoInFiles`, `licenseInfoInSnippets` | Section 5. | Section 5. | Section 5. | No relationship. |
+| `copyrightText` | Kept as the string. | Kept as the string. | `NOASSERTION`. Loss `empty-value`. | Not written. |
+| `relatedSpdxElement` | `NoAssertionElement`, `completeness` `noAssertion` | `NoneElement`, `completeness` `complete` | Written as it is, and not valid. | Not possible. |
 
-A `homepage` or a `downloadLocation` that is empty or has no URI scheme is written as it is, as the official converters of SPDX write it. The conversion to SPDX 2.3 cannot write such a value and declares `unsupported-property`. The report of the first conversion declares nothing.
+A value is empty when it has no character or only white space. An empty value states nothing, and SPDX 3 has exact terms for that:
+
+- [`NoAssertionLicense`](https://github.com/spdx/spdx-3-model/blob/3.0.1/model/ExpandedLicensing/Individuals/NoAssertionLicense.md) is the license to use when the creator provides no information.
+- [`copyrightText`](https://github.com/spdx/spdx-3-model/blob/3.0.1/model/Software/Properties/copyrightText.md) gives an empty text the meaning of `NOASSERTION`.
+- A URL, a supplier, or an originator has no such term. The property is left out, which makes no assertion.
+
+The empty text is not in the output, and the round trip through SPDX 3 does not give it back. The conversion to SPDX 2.3 writes `NOASSERTION` for the license of a package, a file, or a snippet, for a `copyrightText`, and for a `downloadLocation`. It writes `CC0-1.0` for `dataLicense`, the only value that SPDX 2.3 allows, and no `homepage`, `supplier`, or `originator`. SPDX 2.3 allows each of these forms. The report and the loss list have the loss `empty-value`, and `bomsmith restore` with the loss list gives the empty text back. `--fail-on-loss` counts it.
+
+An empty value of any other field, such as `versionInfo` or `comment`, is a plain text and is written as it is.
+
+A `homepage` or a `downloadLocation` that has no URI scheme is written as it is, as the official converters of SPDX write it. The conversion to SPDX 2.3 cannot write such a value and declares `unsupported-property`. The report of the first conversion declares nothing.
 
 The conversion never fills an absent field with `NOASSERTION`. SPDX 3.0.1 expresses "no assertion" by leaving the property out.
 
@@ -467,6 +480,7 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | Pattern | Meaning |
 | --- | --- |
 | `spdx2-to-spdx3/no-assertion` | A NONE or NOASSERTION keyword has no SPDX 3 property to hold it, so it is dropped. |
+| `spdx2-to-spdx3/empty-value` | The value is empty or only white space, so it states nothing. SPDX 3 gets NoAssertionLicense for a license and NOASSERTION for a copyright text, and no property for the other fields, so the empty text does not come back. |
 | `spdx2-to-spdx3/files-analyzed` | SPDX 3 has no property for filesAnalyzed, so the value false is dropped. |
 | `spdx2-to-spdx3/license-info-from-files` | A member of licenseInfoFromFiles is empty, holds the separator of the list, or names a DocumentRef- that the document does not list with a namespace, so the list would not come back from its annotation and is dropped. |
 | `spdx2-to-spdx3/license-comments` | SPDX 3 has no property for licenseComments, so the text is dropped. |
@@ -541,7 +555,7 @@ These fields write nothing and declare nothing. This is the complete list.
 | `package:filesAnalyzed` | the value is true | true is the default (SPDX 2.3 clause 7.8). |
 <!-- /generated -->
 
-Any other field that would write nothing is declared as `unmapped-field`. On a well-formed input it happens in one case: `licenseListVersion` in a document for which the conversion writes no license expression element. Such a document has a `dataLicense` of `NONE` or `NOASSERTION` and no license field that holds an expression.
+Any other field that would write nothing is declared as `unmapped-field`. On a well-formed input it happens in one case: `licenseListVersion` in a document for which the conversion writes no license expression element. Such a document has a `dataLicense` that is empty, `NONE`, or `NOASSERTION`, and no license field that holds an expression.
 
 ## 10. Limits
 

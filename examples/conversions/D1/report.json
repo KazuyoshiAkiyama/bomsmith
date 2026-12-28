@@ -10,6 +10,33 @@
       "detail": "false"
     },
     {
+      "pattern": "spdx2-to-spdx3/empty-value",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-app",
+        "field": "homepage"
+      },
+      "detail": ""
+    },
+    {
+      "pattern": "spdx2-to-spdx3/empty-value",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-app",
+        "field": "licenseDeclared"
+      },
+      "detail": ""
+    },
+    {
+      "pattern": "spdx2-to-spdx3/empty-value",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-app",
+        "field": "copyrightText"
+      },
+      "detail": ""
+    },
+    {
       "pattern": "spdx2-to-spdx3/relationship-source",
       "location": {
         "kind": "document",
@@ -85,6 +112,19 @@
           "relatedSpdxElement": "SPDXRef-app",
           "relationshipType": "DESCRIBES",
           "spdxElementId": "SPDXRef-DOCUMENT"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Relationship-542f64613b6ec9d3",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "package",
+          "id": "SPDXRef-app",
+          "field": "licenseDeclared"
         }
       ]
     },

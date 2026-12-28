@@ -212,6 +212,10 @@ pub(crate) fn is_keyword(id: &str) -> bool {
     id == "NONE" || id == "NOASSERTION"
 }
 
+pub(crate) fn is_blank(text: &str) -> bool {
+    text.trim().is_empty()
+}
+
 /// The rows of a type and scope. A scope that has no row is left out when the type has a row with no scope (G26 of `docs/development/ambiguities.md`).
 pub(crate) fn relationship_rows(
     spdx3: &str,
