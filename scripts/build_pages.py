@@ -37,8 +37,6 @@ INDEX = """---
 title: bomsmith
 ---
 
-# bomsmith
-
 bomsmith converts between SPDX 2.3, SPDX 3.0.1, and CycloneDX, and checks SPDX 3 documents. Each conversion can write a loss list of the values that the output cannot give back. `bomsmith restore` uses the loss list to restore the input.
 
 - [Usage](usage.html) describes each command, its files, and its exit codes.
@@ -231,8 +229,6 @@ def example_page(name: str) -> str:
 title: "Example: {name}"
 ---
 
-# Example: {name}
-
 SPDX 2.3 in, SPDX 3.0.1 out. {len(losses)} losses. The
 [conversion rules](../conversion-rules.html) explain each row.
 [Standalone viewer]({name}-viewer.html).
@@ -357,7 +353,7 @@ def step_title(tr, direction: str) -> str:
 
 
 def page_head(tr, title: str, links) -> str:
-    return f"---\ntitle: {json.dumps(title, ensure_ascii=False)}\nlang: {tr.tag}\n---\n\n# {title}\n\n{' · '.join(links)}\n"
+    return f"---\ntitle: {json.dumps(title, ensure_ascii=False)}\nlang: {tr.tag}\n---\n\n{' · '.join(links)}\n"
 
 
 def example_of_conversion(tr, case, other_language: str) -> str:
@@ -433,7 +429,8 @@ def page_with_site_links(path: str) -> str:
             return m.group(0)
         file = os.path.normpath(os.path.join(os.path.dirname(path), target))
         return "](" + PUBLISHED.get(file, f"{REPOSITORY}/{file}") + ("#" + anchor if anchor else "") + ")"
-    title = next(line[2:] for line in text.splitlines() if line.startswith("# "))
+    heading, text = text.split("\n", 1)
+    title = heading.removeprefix("# ")
     return f"---\ntitle: {json.dumps(title)}\n---\n\n" + raw(re.sub(r"\]\(([^)\s]+)\)", link, text)) + "\n"
 
 

@@ -24,6 +24,13 @@ class ConversionExamples(unittest.TestCase):
             with self.subTest(page=page):
                 self.assertEqual([((page.parent / f"{path}.md").resolve(), tag) for path, tag in links], [(other.resolve(), "en" if is_japanese else "ja")])
 
+    def test_no_page_repeats_the_title_that_the_theme_writes(self):
+        documents = [build_pages.page_with_site_links(path) for path in build_pages.PUBLISHED]
+        for text in [build_pages.INDEX, *documents, *(page.read_text(encoding="utf-8") for page in self.pages)]:
+            title = re.search(r'(?m)^title: "?(.*?)"?$', text)[1]
+            with self.subTest(title=title):
+                self.assertNotIn(f"\n# {title}\n", text)
+
     def test_each_index_lists_each_example(self):
         for folder in (self.site, self.site / "ja"):
             listed = re.findall(r"\]\((\w+)\.html\)", (folder / "index.md").read_text(encoding="utf-8"))
