@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
+import json
 import re
 import tempfile
 import unittest
 from pathlib import Path
 
 import build_pages
+import conversion_examples
 import excerpts
 from excerpts import LEFT_OUT
 
@@ -37,6 +39,16 @@ class ConversionExamples(unittest.TestCase):
         for folder in (self.site, self.site / "ja"):
             listed = re.findall(r"\]\((\w+)\.html\)", (folder / "index.md").read_text(encoding="utf-8"))
             self.assertEqual(sorted(listed), sorted(p.stem for p in folder.glob("*.md") if p.stem != "index"))
+
+    def test_the_section_of_a_conversion_has_only_its_direction(self):
+        directions = {"SPDX 2.3 to SPDX 3": {"json", "tv"}, "SPDX 3 to SPDX 2.3": {"spdx3"},
+                      "CycloneDX to SPDX 3": {"cdx"}, "SPDX 3 to CycloneDX": {"spdx3-to-cdx"}}
+        cases = json.loads((conversion_examples.CASES / "cases.json").read_text(encoding="utf-8"))["cases"]
+        self.assertLessEqual(set(directions), {case["group"] for case in cases})
+        for case in cases:
+            if case["group"] in directions:
+                with self.subTest(case["id"]):
+                    self.assertIn(case["steps"][-1], directions[case["group"]])
 
     def test_each_example_colors_lines_of_its_input_in_both_languages(self):
         for page in self.pages:

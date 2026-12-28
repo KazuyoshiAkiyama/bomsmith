@@ -3,7 +3,7 @@
  "cases": [
   {
    "id": "D1",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 2.3 to SPDX 3",
    "title": "Empty texts",
    "situation": "SPDX 2.3 JSON can hold a field as an empty text. The text states nothing.",
    "result": "An empty license becomes `NoAssertionLicense`, and an empty `copyrightText` becomes `NOASSERTION`. An empty `homepage` is left out, because SPDX 3 has no such value for a URL. A field that is absent makes no assertion.",
@@ -63,7 +63,7 @@
   },
   {
    "id": "D2",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 2.3 to SPDX 3",
    "title": "The licenses that the files of a package have",
    "situation": "SPDX 3 has no property for `licenseInfoFromFiles`.",
    "result": "The list becomes an `Annotation`.",
@@ -103,7 +103,7 @@
   },
   {
    "id": "D3",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 2.3 to SPDX 3",
    "title": "Three values that only one tool converts",
    "situation": "SPDX 3 has no property for `noticeText`, `licenseComments`, and a reference type outside the table. The SPDX Java library writes them to properties with another meaning.",
    "result": "Each one is a declared loss.",
@@ -153,7 +153,7 @@
   },
   {
    "id": "D4",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 2.3 to SPDX 3",
    "title": "The email of a file contributor",
    "situation": "`fileContributors` holds free text, and SPDX 3 separates the name from the email.",
    "result": "The conversion finds the email in each text, in parentheses, in angle brackets, or as a word of its own. The rest of the text is the name. A text with no email is a name.",
@@ -220,7 +220,7 @@
   },
   {
    "id": "D5",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 2.3 to SPDX 3",
    "title": "Entries whose form SPDX 3 changes",
    "situation": "SPDX 3 writes `DEPENDENCY_OF` as `dependsOn` with the ends swapped, and `revieweds` as an annotation. The reverse conversion would give another entry.",
    "result": "The conversion keeps the original entry in an extension of the node.",
@@ -286,7 +286,7 @@
   },
   {
    "id": "D6",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 2.3 to SPDX 3",
    "title": "Members that become relationships",
    "situation": "`documentDescribes` and `hasFiles` say the same as a relationship, and SPDX 3 has only the relationship.",
    "result": "The relationship is written, and the report declares that its source was the member.",
@@ -335,7 +335,7 @@
   },
   {
    "id": "D7",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 2.3 to SPDX 3",
    "title": "NOASSERTION and NONE",
    "situation": "SPDX 3 has individuals for these two words in licenses, and nothing for a supplier or a URL.",
    "result": "A word with no place is a declared loss.",
@@ -384,7 +384,7 @@
   },
   {
    "id": "D8",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 2.3 to SPDX 3",
    "title": "Half of a surrogate pair",
    "situation": "JSON can write `\\ud800` with no second half. No Unicode text can hold it.",
    "result": "The conversion goes on and declares the value.",
@@ -426,7 +426,7 @@
   },
   {
    "id": "D9",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 3 to SPDX 2.3",
    "title": "An IRI outside the namespace of the document",
    "situation": "SPDX 2.3 names an element by the namespace of the document and a local name.",
    "result": "The element gets an identifier from a hash of its IRI, and the loss list keeps the IRI.",
@@ -474,7 +474,7 @@
   },
   {
    "id": "D10",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 3 to SPDX 2.3",
    "title": "The text `_:c` in place of a node",
    "situation": "The SPDX 3.0.1 context gives some properties a type under which JSON-LD reads a text as a text, and not as the name of a node.",
    "result": "The conversion reads the text as JSON-LD 1.1 defines it.",
@@ -2530,7 +2530,7 @@
   },
   {
    "id": "J62",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 3 to SPDX 2.3",
    "title": "A snippet range with a number of more than 64 digits",
    "situation": "An SPDX 3 file can state the end of a range as a text of more than 64 digits.",
    "result": "bomsmith reports the range as a loss. Zeros at the start of the number do not count.",
@@ -2577,7 +2577,7 @@
   },
   {
    "id": "J60",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 2.3 to SPDX 3",
    "title": "A document that describes itself through an external name",
    "situation": "`externalDocumentRefs` can hold the namespace of the document itself, and `documentDescribes` can then name the document as `DocumentRef-x:SPDXRef-DOCUMENT`.",
    "result": "bomsmith knows by the IRI that this is the document itself. Every package then becomes a root.",
@@ -2875,7 +2875,7 @@
   },
   {
    "id": "J71",
-   "group": "SPDX 2.3 and SPDX 3",
+   "group": "SPDX 3 to SPDX 2.3",
    "title": "An element with more than one class",
    "situation": "An SPDX 3 element can have several types, and one of them can be an IRI that SPDX 3 does not define or a blank node.",
    "result": "The conversion to SPDX 2.3 uses the class that SPDX 3 defines. The report names every class that is not written.",
