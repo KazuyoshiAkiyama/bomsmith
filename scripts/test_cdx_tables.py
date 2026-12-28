@@ -5,7 +5,7 @@ import unittest
 
 from binary import BOMSMITH, ROOT
 
-MAPPING = (ROOT / "docs" / "mapping" / "spdx3-cdx16.md").read_text()
+MAPPING = (ROOT / "docs" / "development" / "mapping" / "spdx3-cdx16.md").read_text()
 
 
 def printed_tables():
