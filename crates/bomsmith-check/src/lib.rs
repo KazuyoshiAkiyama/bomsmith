@@ -31,38 +31,7 @@ pub struct Pack {
     sets: Sets,
 }
 
-pub static PACKS: [Pack; 6] = [
-    Pack {
-        id: "spdx-3.0.1",
-        rules: generated::MODEL,
-        sets: &[],
-    },
-    Pack {
-        id: "core",
-        rules: generated::CORE,
-        sets: &[],
-    },
-    Pack {
-        id: "ntia",
-        rules: generated::NTIA,
-        sets: &[],
-    },
-    Pack {
-        id: "cisa",
-        rules: generated::CISA,
-        sets: &[],
-    },
-    Pack {
-        id: "cisa-vex",
-        rules: generated::CISA_VEX,
-        sets: &[],
-    },
-    Pack {
-        id: "bsi-tr-03183-2",
-        rules: generated::BSI,
-        sets: &[("hash-algorithms", generated::HASH_ALGORITHMS)],
-    },
-];
+pub use generated::PACKS;
 
 pub fn default_packs() -> Vec<&'static Pack> {
     PACKS.iter().take(2).collect()

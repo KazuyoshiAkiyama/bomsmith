@@ -32,7 +32,7 @@ CASES = ROOT / "tests" / "conversions" / "cases.json"
 RECORD = "docs/development/open-questions.md"
 TRANSLATIONS = ROOT / "docs" / "ja" / "pages.json"
 REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith/blob/main"
-DOCUMENTS = {"usage": "Usage", "conversion-rules": "Conversion rules", "loss-list": "Loss list and restoration"}
+DOCUMENTS = {"usage": "Usage", "conversion-rules": "Conversion rules", "loss-list": "Loss list and restoration", "custom-packs": "Custom rule packs"}
 PUBLISHED = {f"docs/{folder}{name}.md": f"{folder}{name}.html" for folder in ("", "ja/") for name in DOCUMENTS}
 JAPANESE_INDEX = ROOT / "docs" / "ja" / "start-page.md"
 
@@ -44,6 +44,7 @@ bomsmith converts between SPDX 2.3, SPDX 3.0.1, and CycloneDX, and checks SPDX 3
 - [Conversion examples](conversion-examples/index.html) show with real files how bomsmith converts each kind of value.
 - [Conversion rules](conversion-rules.html) are the reference for SPDX 2.3 and SPDX 3.0.1.
 - [Loss list and restoration](loss-list.html) specifies the loss list for programs that read or write one.
+- [Custom rule packs](custom-packs.html) shows how to add the rules of your organization to `bomsmith check`.
 
 ## Examples of SPDX 2.3 to SPDX 3.0.1
 
@@ -62,6 +63,7 @@ header_pages:
   - usage.md
   - conversion-rules.md
   - loss-list.md
+  - custom-packs.md
   - ja/index.md
 """
 

@@ -48,6 +48,7 @@ bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.js
 - [Conversion rules](docs/conversion-rules.md) are the reference for SPDX 2.3 and SPDX 3.0.1.
 - [Loss list and restoration](docs/loss-list.md) specifies the loss list for programs that read or write one.
 - [Rule packs](spec-sources/packs/README.md) lists the rules that `bomsmith check` can apply.
+- [Write a rule pack](docs/custom-packs.md) shows how to add the rules of your organization to `bomsmith check`.
 
 To work on bomsmith, start with [docs/development/](docs/development/README.md).
 

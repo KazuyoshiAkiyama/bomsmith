@@ -131,6 +131,8 @@ bomsmith check cdx spec-sources/spdx-context.jsonld bom.cdx.json report.json --p
 
 標準のためのパックは草案であり、その標準に詳しい人のレビューをまだ受けていない。
 
+自分の組織の規則でチェックする場合は、[規則パックを書く](custom-packs.md)。
+
 ## SARIF 形式での結果の出力
 
 `validate` と `check` で `--sarif FILE` を指定すると、結果を SARIF 2.1.0 でも書く。GitHub などのコードスキャンのサービスは、このファイルを SBOM の該当する行に表示できる。違反は `error`、警告は `warning` になる。ファイルには `INPUT` のパスがそのまま入るので、リポジトリのルートからのパスで指定する。位置のない結果は1行目になる。GitHub が1つのファイルで受け付ける結果は、25,000件までである。

@@ -1433,3 +1433,11 @@ The conversion to SPDX 3 gave them one element with several comments, and SPDX 3
 - Do nothing. The conversion of these Yocto documents stays invalid.
 
 A relationship with a comment gets another IRI than before. bomsmith has no release yet, so no document outside of the repository depends on the old one. The conversion to SPDX 2.3 no longer reads the entries that the former version kept for a relationship with several comments, and it reports them as losses.
+
+## B67. Where the rules of an organization enter bomsmith
+
+Organizations write their own rules for `bomsmith check`. Section 7 of `docs/development/spec.md` describes packs that bomsmith loads at run time, and bomsmith compiles its packs into the program.
+
+- **Compile a pack at build time (adopted for now).** `cargo run -p xtask -- gen-rust` finds each directory of `spec-sources/packs/` with a `pack.toml`. `xtask/src/pack_lint.rs` refuses a mistake that would give a rule that never applies, such as an unknown name, a missing path, or a file in the wrong directory. The user needs a Rust toolchain.
+- Load a pack at run time, such as with `--pack-dir`. The user needs no toolchain. The program would then need the Turtle and SPARQL readers of `xtask`, and the same checks at each start. This is the recommended next step, because the specification asks for it.
+- Do nothing. A new pack needs changes in the Rust code of two crates.

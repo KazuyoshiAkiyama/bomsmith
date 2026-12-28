@@ -131,6 +131,8 @@ In the packs for a standard, a blank text and `NOASSERTION` do not count as a va
 
 The packs for a standard are drafts, and a person who knows the standard has not reviewed them yet.
 
+To check the rules of your own organization, [write a rule pack](custom-packs.md).
+
 ## Write the results as SARIF
 
 `--sarif FILE` of `validate` and `check` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.

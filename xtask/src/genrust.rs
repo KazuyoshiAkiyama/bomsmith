@@ -1,20 +1,22 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use oxttl::TurtleParser;
+use regex::Regex;
 use regex_syntax::hir::{Hir, HirKind, Look};
 use spargebra::algebra::{Expression, Function, GraphPattern, PropertyPathExpression};
 use spargebra::term::{Literal, NamedNodePattern, TermPattern};
 use spargebra::{Query, SparqlParser};
 
 use crate::model::{Graph, MODEL, Node, OWL, RDF, RDFS, SH, node_kind};
+use crate::pack_lint::Lint;
 
 const PACKS: &str = "spec-sources/packs";
 const OUT: &str = "crates/bomsmith-check/src/generated.rs";
-const HOST: &str = "urn:bomsmith:fn:";
-const SPDX: &str = "https://spdx.org/rdf/3.0.1/terms/";
+pub(crate) const HOST: &str = "urn:bomsmith:fn:";
+pub(crate) const SPDX: &str = "https://spdx.org/rdf/3.0.1/terms/";
 
 fn text(s: &str) -> String {
     format!("{s:?}")
@@ -51,12 +53,21 @@ fn query_literal(l: &Literal) -> Result<String, String> {
 #[derive(Default)]
 struct QueryWriter {
     blanks: BTreeMap<String, usize>,
+    bound: HashSet<String>,
+    used: BTreeSet<String>,
+    /// The check compiles each pattern before it runs, so each one is a text of the query.
+    patterns: BTreeSet<String>,
+    has_other_pattern: bool,
+    sets: BTreeSet<String>,
 }
 
 impl QueryWriter {
     fn slot(&mut self, t: &TermPattern) -> Result<String, String> {
         Ok(match t {
-            TermPattern::Variable(v) => format!("Slot::Variable({:?})", v.as_str()),
+            TermPattern::Variable(v) => {
+                self.bound.insert(v.as_str().to_owned());
+                format!("Slot::Variable({:?})", v.as_str())
+            }
             TermPattern::NamedNode(n) => format!("Slot::Constant({})", iri(n.as_str())),
             TermPattern::Literal(l) => format!("Slot::Constant({})", query_literal(l)?),
             TermPattern::BlankNode(b) => {
@@ -97,6 +108,7 @@ impl QueryWriter {
                             format!("Verb::AnyOf(&[{:?}])", n.as_str())
                         }
                         NamedNodePattern::Variable(x) => {
+                            self.bound.insert(x.as_str().to_owned());
                             format!("Verb::Variable({:?})", x.as_str())
                         }
                     };
@@ -137,17 +149,24 @@ impl QueryWriter {
                 inner,
                 variable,
                 expression,
-            } => format!(
-                "Pattern::Extend(&{}, {:?}, {})",
-                self.pattern(inner)?,
-                variable.as_str(),
-                self.expr(expression)?
-            ),
-            GraphPattern::Project { inner, variables } => format!(
-                "Pattern::Project({}, &{})",
-                list(variables, |v| text(v.as_str())),
-                self.pattern(inner)?
-            ),
+            } => {
+                self.bound.insert(variable.as_str().to_owned());
+                format!(
+                    "Pattern::Extend(&{}, {:?}, {})",
+                    self.pattern(inner)?,
+                    variable.as_str(),
+                    self.expr(expression)?
+                )
+            }
+            GraphPattern::Project { inner, variables } => {
+                self.used
+                    .extend(variables.iter().map(|v| v.as_str().to_owned()));
+                format!(
+                    "Pattern::Project({}, &{})",
+                    list(variables, |v| text(v.as_str())),
+                    self.pattern(inner)?
+                )
+            }
             // J36: solutions are a set.
             GraphPattern::Distinct { inner } => self.pattern(inner)?,
             _ => return Err(format!("unknown operator in {g}")),
@@ -186,9 +205,17 @@ impl QueryWriter {
             ))
         };
         Ok(match e {
-            Expression::Variable(v) => format!("Expression::Variable({:?})", v.as_str()),
+            Expression::Variable(v) => {
+                self.used.insert(v.as_str().to_owned());
+                format!("Expression::Variable({:?})", v.as_str())
+            }
             Expression::NamedNode(n) => format!("Expression::Constant({})", iri(n.as_str())),
-            Expression::Literal(l) => format!("Expression::Constant({})", query_literal(l)?),
+            Expression::Literal(l) => {
+                if l.value().starts_with('^') {
+                    self.patterns.insert(l.value().to_owned());
+                }
+                format!("Expression::Constant({})", query_literal(l)?)
+            }
             Expression::Not(a) => format!("Expression::Not(&{})", self.expr(a)?),
             Expression::And(a, b) => two(self, "And", a, b)?,
             Expression::Or(a, b) => two(self, "Or", a, b)?,
@@ -211,6 +238,21 @@ impl QueryWriter {
                 format!("Expression::IsIn(&{}, &[{}])", self.expr(a)?, v.join(", "))
             }
             Expression::FunctionCall(f, args) => {
+                match (f, args.as_slice()) {
+                    (Function::Regex, [_, Expression::Literal(pattern)]) => {
+                        self.patterns.insert(pattern.value().to_owned());
+                    }
+                    (Function::Regex, _) => self.has_other_pattern = true,
+                    (Function::Custom(n), [set, _])
+                        if n.as_str().strip_prefix(HOST) == Some("set.contains") =>
+                    {
+                        let Expression::Literal(set) = set else {
+                            return Err("set.contains takes the name of a set in quotes".to_owned());
+                        };
+                        self.sets.insert(set.value().to_owned());
+                    }
+                    _ => {}
+                }
                 let arity = if args.len() == 1 { "Unary" } else { "Binary" };
                 let name = match f {
                     Function::Str => "Unary::Str".to_owned(),
@@ -244,19 +286,44 @@ impl QueryWriter {
     }
 }
 
-fn query(text: &str) -> Result<String, String> {
+/// A query, and the names in it.
+pub(crate) struct UserQuery {
+    source: String,
+    pub(crate) iris: Vec<String>,
+    pub(crate) sets: BTreeSet<String>,
+    pub(crate) patterns: BTreeSet<String>,
+    /// The variables that the query uses and that neither it nor its caller gives a value.
+    pub(crate) unbound: Vec<String>,
+}
+
+pub(crate) fn query(text: &str, given: &[&str]) -> Result<UserQuery, String> {
     let q = SparqlParser::new()
         .parse_query(text)
         .map_err(|e| format!("{e}\n{text}"))?;
-    match &q {
-        Query::Select { pattern, .. } | Query::Ask { pattern, .. } => {
-            QueryWriter::default().pattern(pattern)
-        }
-        _ => Err("only SELECT and ASK are used by SHACL-SPARQL".to_owned()),
+    let (Query::Select { pattern, .. } | Query::Ask { pattern, .. }) = &q else {
+        return Err("only SELECT and ASK are used by SHACL-SPARQL".to_owned());
+    };
+    let mut writer = QueryWriter::default();
+    let source = writer.pattern(pattern)?;
+    if writer.has_other_pattern && writer.patterns.is_empty() {
+        return Err("no pattern in quotes for REGEX that starts with ^".to_owned());
     }
+    let iri = Regex::new(r"<([^<>\s]+)>").map_err(|e| e.to_string())?;
+    let is_given = |name: &String| writer.bound.contains(name) || given.contains(&name.as_str());
+    let unbound = writer.used.iter().filter(|name| !is_given(name)).cloned();
+    Ok(UserQuery {
+        source,
+        iris: iri
+            .captures_iter(&q.to_string())
+            .map(|c| c[1].to_owned())
+            .collect(),
+        unbound: unbound.collect(),
+        sets: writer.sets,
+        patterns: writer.patterns,
+    })
 }
 
-fn check_that_it_matches_whole_texts(pattern: &str) -> Result<(), String> {
+pub(crate) fn check_that_it_matches_whole_texts(pattern: &str) -> Result<(), String> {
     let hir = regex_syntax::parse(pattern).map_err(|e| format!("{pattern}: {e}"))?;
     let looks = |part: &Hir, look| *part.kind() == HirKind::Look(look);
     match hir.kind() {
@@ -268,28 +335,6 @@ fn check_that_it_matches_whole_texts(pattern: &str) -> Result<(), String> {
         }
         _ => Err(format!("{pattern}: not anchored at both ends")),
     }
-}
-
-fn strings_that_start_with_anchor(query: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut chars = query.chars();
-    while let Some(c) = chars.next() {
-        if c != '"' {
-            continue;
-        }
-        let mut s = String::new();
-        while let Some(c) = chars.next() {
-            match c {
-                '"' => break,
-                '\\' => s.extend(chars.next()),
-                c => s.push(c),
-            }
-        }
-        if s.starts_with('^') {
-            out.push(s);
-        }
-    }
-    out
 }
 
 struct Shapes<'a> {
@@ -348,6 +393,12 @@ impl Shapes<'_> {
         Ok(format!("&[{}]", v.join(", ")))
     }
 
+    fn query(&mut self, text: &str) -> Result<String, String> {
+        let mut query = query(text, &[])?;
+        self.patterns.append(&mut query.patterns);
+        Ok(query.source)
+    }
+
     fn component(&mut self, s: &Node, key: &str, value: &Node) -> Result<String, String> {
         let component = self
             .g
@@ -375,7 +426,7 @@ impl Shapes<'_> {
             return Ok(format!(
                 "Constraint::Select(Select {{ component: {name:?}, message: {}, parameters: {parameters}, query: {} }})",
                 self.message(v)?,
-                query(&text)?
+                self.query(&text)?
             ));
         }
         let v = self
@@ -385,7 +436,7 @@ impl Shapes<'_> {
         Ok(format!(
             "Constraint::Value(ValueTest::Ask(Select {{ component: {name:?}, message: {}, parameters: {parameters}, query: {} }}))",
             self.message(v)?,
-            query(&text)?
+            self.query(&text)?
         ))
     }
 
@@ -409,7 +460,7 @@ impl Shapes<'_> {
                         constraints.push(self.component(s, p, &v)?);
                     }
                 } else if !p.starts_with(RDF) && !p.starts_with(RDFS) {
-                    return Err(format!("{rule}: unknown key {p}"));
+                    return Err(format!("unknown key {p}"));
                 }
                 continue;
             };
@@ -417,12 +468,12 @@ impl Shapes<'_> {
                 let iri = || {
                     v.iri()
                         .map(text)
-                        .ok_or_else(|| format!("{rule}: sh:{key} is no IRI"))
+                        .ok_or_else(|| format!("sh:{key} is no IRI"))
                 };
                 let number = || {
                     v.literal()
                         .and_then(|l| l.parse::<u64>().ok())
-                        .ok_or_else(|| format!("{rule}: sh:{key} is no number"))
+                        .ok_or_else(|| format!("sh:{key} is no number"))
                 };
                 constraints.push(match key {
                     "path" | "message" | "severity" | "qualifiedMinCount" => continue,
@@ -469,14 +520,13 @@ impl Shapes<'_> {
                         let text = self
                             .text(&v, "select")?
                             .ok_or("sh:sparql without sh:select")?;
-                        self.patterns.extend(strings_that_start_with_anchor(&text));
                         format!(
                             "Constraint::Select(Select {{ component: \"sparql\", message: {}, parameters: &[], query: {} }})",
                             self.message(&v)?,
-                            query(&text).map_err(|e| format!("{rule}: {e}"))?
+                            self.query(&text)?
                         )
                     }
-                    _ => return Err(format!("{rule}: unknown key sh:{key}")),
+                    _ => return Err(format!("unknown key sh:{key}")),
                 });
             }
         }
@@ -488,10 +538,12 @@ impl Shapes<'_> {
         ))
     }
 
-    fn rules(&mut self, name: &str, out: &mut String) -> Result<(), String> {
+    /// Writes the rules and returns their names.
+    fn rules(&mut self, name: &str, out: &mut String) -> Result<Vec<String>, String> {
         let class_name = format!("{OWL}Class");
         let class = Node::Iri(class_name.clone());
         let mut rules = Vec::new();
+        let mut names = Vec::new();
         let mut shapes: Vec<Node> = self.g.subjects_of_type(&format!("{SH}NodeShape"));
         // J44: some classes of the model have constraints and no type `sh:NodeShape`.
         shapes.extend(
@@ -544,18 +596,20 @@ impl Shapes<'_> {
                 }
                 return Err(format!("{iri} selects no element"));
             }
-            let shape = self.shape(&iri, s)?;
+            let shape = self.shape(&iri, s).map_err(|e| format!("{iri}: {e}"))?;
             rules.push(format!(
                 "\n  Rule {{ targets: &[{}], shape: {shape} }}",
                 targets.join(", ")
             ));
+            names.push(iri);
         }
         write!(
             out,
             "pub(super) static {name}: &[Rule] = &[{}];\n\n",
             rules.join(",")
         )
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+        Ok(names)
     }
 }
 
@@ -595,15 +649,153 @@ fn individuals(g: &Graph) -> Vec<(String, String)> {
     v
 }
 
-fn pack_graph(root: &Path, files: &[PathBuf]) -> Result<Graph, String> {
+fn read(file: &Path) -> Result<String, String> {
+    fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+fn entries_of(directory: &Path) -> Result<Vec<PathBuf>, String> {
+    let entries = fs::read_dir(directory).map_err(|e| format!("{}: {e}", directory.display()))?;
+    let mut paths = Vec::new();
+    for entry in entries {
+        paths.push(entry.map_err(|e| e.to_string())?.path());
+    }
+    paths.sort();
+    Ok(paths)
+}
+
+/// The files of a directory of a pack. A file with another extension is a mistake that the user does not see.
+fn files_with(directory: &Path, extension: &str) -> Result<Vec<PathBuf>, String> {
+    if !directory.is_dir() {
+        return Ok(Vec::new());
+    }
+    let files = entries_of(directory)?;
+    match files
+        .iter()
+        .find(|file| file.extension().is_none_or(|e| e != extension))
+    {
+        Some(file) => Err(format!("{} is no .{extension} file", file.display())),
+        None => Ok(files),
+    }
+}
+
+/// `core` comes first, because `check` applies the model and `core` when the user names no pack.
+fn pack_directories(packs: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut directories = entries_of(packs)?;
+    directories.retain(|directory| directory.is_dir() && !directory.ends_with("lib"));
+    directories.sort_by_key(|directory| !directory.ends_with("core"));
+    Ok(directories)
+}
+
+fn pack_id(settings: &str) -> Result<String, String> {
+    let line = Regex::new(r#"(?m)^\s*id\s*=\s*(?:"([^"]+)"|'([^']+)')\s*(?:#.*)?$"#)
+        .map_err(|e| e.to_string())?;
+    line.captures(settings)
+        .and_then(|c| c.get(1).or(c.get(2)))
+        .map(|id| id.as_str().to_owned())
+        .ok_or_else(|| "pack.toml has no line `id = \"...\"`".to_owned())
+}
+
+fn set_members(text: &str) -> impl Iterator<Item = &str> {
+    let lines = text.lines().map(str::trim);
+    lines.filter(|line| !line.is_empty() && !line.starts_with('#'))
+}
+
+fn pack_graph(files: &[PathBuf]) -> Result<Graph, String> {
     let mut triples = Vec::new();
     for f in files {
-        let bytes = fs::read(root.join(f)).map_err(|e| format!("{}: {e}", f.display()))?;
+        let bytes = fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
         for t in TurtleParser::new().for_slice(&bytes) {
             triples.push(t.map_err(|e| format!("{}: {e}", f.display()))?);
         }
     }
     Graph::from_triples(triples.into_iter().map(Ok::<_, String>), &PACKS)
+}
+
+struct PackSource {
+    id: String,
+    names: Vec<String>,
+    rules: String,
+    entry: String,
+}
+
+fn pack(
+    directory: &Path,
+    library: &Path,
+    model: &Graph,
+    patterns: &mut BTreeSet<String>,
+) -> Result<PackSource, String> {
+    let name = directory.file_name().and_then(|name| name.to_str());
+    let is_name = |name: &&str| {
+        name.starts_with(|c: char| c.is_ascii_lowercase())
+            && name
+                .chars()
+                .all(|c| matches!(c, 'a'..='z' | '0'..='9' | '-'))
+            && !["individuals", "model", "packs", "patterns", "super-classes"].contains(name)
+    };
+    let constant = name
+        .filter(is_name)
+        .ok_or("the name of the directory needs lowercase letters, digits, and `-`, and must not be individuals, model, packs, patterns, or super-classes")?
+        .to_uppercase()
+        .replace('-', "_");
+    let id = pack_id(&read(&directory.join("pack.toml"))?)?;
+    if let Some(file) = entries_of(directory)?
+        .iter()
+        .find(|file| file.extension().is_some_and(|e| e == "ttl"))
+    {
+        return Err(format!("{} is not in shapes/", file.display()));
+    }
+    let mut files = files_with(&directory.join("shapes"), "ttl")?;
+    if files.is_empty() {
+        return Err("shapes/ has no Turtle file".to_owned());
+    }
+    let mut sets = Vec::new();
+    let mut set_names = Vec::new();
+    for file in files_with(&directory.join("sets"), "txt")? {
+        let set = file.file_stem().and_then(|stem| stem.to_str());
+        let set = set.ok_or("a set with no name")?;
+        let members = list(set_members(&read(&file)?), text);
+        sets.push(format!("({set:?}, {members})"));
+        set_names.push(set.to_owned());
+    }
+    let mut written = BTreeMap::new();
+    for file in &files {
+        for subject in pack_graph(std::slice::from_ref(file))?.subjects() {
+            let Some(iri) = subject.iri() else { continue };
+            if let Some(other) = written.insert(iri.to_owned(), file) {
+                return Err(format!(
+                    "{iri} is in {} and in {}",
+                    other.display(),
+                    file.display()
+                ));
+            }
+        }
+    }
+    let own = pack_graph(&files)?;
+    files.push(library.to_owned());
+    let all = pack_graph(&files)?;
+    let lint = Lint {
+        model,
+        all: &all,
+        sets: &set_names,
+    };
+    lint.check(&own)?;
+    let mut shapes = Shapes {
+        g: &all,
+        patterns: BTreeSet::new(),
+    };
+    let mut rules = String::new();
+    let names = shapes.rules(&constant, &mut rules)?;
+    patterns.append(&mut shapes.patterns);
+    let entry = format!(
+        "\n  Pack {{ id: {id:?}, rules: {constant}, sets: &[{}] }},",
+        sets.join(", ")
+    );
+    Ok(PackSource {
+        id,
+        names,
+        rules,
+        entry,
+    })
 }
 
 pub fn run() -> Result<(), String> {
@@ -615,7 +807,7 @@ pub fn run() -> Result<(), String> {
     let (model, _) = Graph::load(&root.join(MODEL))?;
     let table = |rows: Vec<(String, String)>| list(rows, |(a, b)| format!("\n  ({a:?}, {b:?})"));
     let mut out = format!(
-        "//! Generated by `cargo run -p xtask -- gen-rust` from `{MODEL}` and `{PACKS}`. Do not edit.\n\nuse super::rules::*;\n\npub(super) static SUPER_CLASSES: &[(&str, &str)] = {};\n\npub(super) static INDIVIDUALS: &[(&str, &str)] = {};\n\n",
+        "//! Generated by `cargo run -p xtask -- gen-rust` from `{MODEL}` and `{PACKS}`. Do not edit.\n\nuse super::Pack;\nuse super::rules::*;\n\npub(super) static SUPER_CLASSES: &[(&str, &str)] = {};\n\npub(super) static INDIVIDUALS: &[(&str, &str)] = {};\n\n",
         table(super_classes(&model)),
         table(individuals(&model))
     );
@@ -626,40 +818,186 @@ pub fn run() -> Result<(), String> {
     shapes.rules("MODEL", &mut out)?;
     patterns.append(&mut shapes.patterns);
 
-    let components = PathBuf::from(PACKS).join("lib/components.ttl");
-    for pack in ["core", "ntia", "cisa", "cisa-vex", "bsi"] {
-        let file = PathBuf::from(PACKS)
-            .join(pack)
-            .join("shapes")
-            .join(format!("{pack}.ttl"));
-        let g = pack_graph(&root, &[file, components.clone()])?;
-        let mut shapes = Shapes {
-            g: &g,
-            patterns: BTreeSet::new(),
-        };
-        shapes
-            .rules(&pack.to_uppercase().replace('-', "_"), &mut out)
-            .map_err(|e| format!("{pack}: {e}"))?;
-        patterns.append(&mut shapes.patterns);
+    let mut packs = String::new();
+    let mut names = HashSet::new();
+    let library = root.join(PACKS).join("lib/components.ttl");
+    for directory in pack_directories(&root.join(PACKS))? {
+        let made = pack(&directory, &library, &model, &mut patterns)
+            .map_err(|e| format!("{}: {e}", directory.display()))?;
+        if packs.contains(&format!("id: {:?},", made.id)) || made.id == "spdx-3.0.1" {
+            return Err(format!("two packs have the id {:?}", made.id));
+        }
+        for name in made.names {
+            if names.contains(&name) {
+                return Err(format!(
+                    "{}: another pack has the rule {name}",
+                    directory.display()
+                ));
+            }
+            names.insert(name);
+        }
+        out += &made.rules;
+        packs += &made.entry;
     }
-    let set = "bsi/sets/hash-algorithms.txt";
-    let algorithms =
-        fs::read_to_string(root.join(PACKS).join(set)).map_err(|e| format!("{set}: {e}"))?;
-    let members = algorithms
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'));
     for p in &patterns {
         check_that_it_matches_whole_texts(p)?;
     }
     write!(
         out,
-        "pub(super) static HASH_ALGORITHMS: &[&str] = {};\n\npub(super) static PATTERNS: &[&str] = {};\n",
-        list(members, text),
+        "pub static PACKS: &[Pack] = &[\n  Pack {{ id: \"spdx-3.0.1\", rules: MODEL, sets: &[] }},{packs}\n];\n\npub(super) static PATTERNS: &[&str] = {};\n",
         list(&patterns, |p| format!("\n  {p:?}"))
     )
     .map_err(|e| e.to_string())?;
     fs::write(root.join(OUT), out).map_err(|e| format!("{OUT}: {e}"))?;
     eprintln!("wrote {OUT}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_id_of_a_pack_comes_from_its_settings() {
+        assert_eq!(
+            pack_id("[pack]\nversion = \"1\"\nid = \"acme\"\n"),
+            Ok("acme".to_owned())
+        );
+        assert_eq!(pack_id("id = 'acme' # our name"), Ok("acme".to_owned()));
+        assert!(pack_id("[pack]\nid = \"\"").is_err());
+        assert!(pack_id("[pack]").is_err());
+    }
+
+    fn made(name: &str, files: &[(&str, &str)]) -> Result<PackSource, String> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let directory = root.join("target/packs-of-tests").join(name);
+        if directory.exists() {
+            fs::remove_dir_all(&directory).map_err(|e| e.to_string())?;
+        }
+        for (name, text) in files {
+            let file = directory.join(name);
+            fs::create_dir_all(file.parent().ok_or("no parent")?).map_err(|e| e.to_string())?;
+            fs::write(file, text).map_err(|e| e.to_string())?;
+        }
+        let (model, _) = Graph::load(&root.join(MODEL))?;
+        let library = root.join(PACKS).join("lib/components.ttl");
+        pack(&directory, &library, &model, &mut BTreeSet::new())
+    }
+
+    const HEAD: &str = "@prefix sh: <http://www.w3.org/ns/shacl#> .
+        PREFIX core: <https://spdx.org/rdf/3.0.1/terms/Core/>
+        @prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> . @prefix bsm: <urn:bomsmith:sh:> .
+        @prefix xsd: <http://www.w3.org/2001/XMLSchema#> . @prefix a: <urn:acme:> .\n";
+
+    fn error_of(name: &str, rule: &str) -> String {
+        let shapes = format!("{HEAD}{rule}");
+        let files = [
+            ("pack.toml", "id = \"acme\""),
+            ("shapes/a.ttl", &shapes),
+            ("sets/s.txt", "x"),
+        ];
+        made(name, &files).err().unwrap_or_default()
+    }
+
+    #[test]
+    fn a_rule_that_would_never_apply_is_an_error() {
+        let rule = "a:R a sh:NodeShape ; sh:targetClass software:Package ;";
+        let select = |text: &str| {
+            format!(
+                "{rule} sh:sparql [ sh:select 'SELECT $this ?v WHERE {{ $this <https://spdx.org/rdf/3.0.1/terms/Core/name> ?v . {text} }}' ] ."
+            )
+        };
+        let cases = [
+            ("a:R a sh:NodeShape ; sh:targetClass software:Pakage ; sh:property [ sh:path core:name ; sh:minCount 1 ] .".to_owned(), "Pakage is no class"),
+            ("a:R a sh:NodeShape ; sh:targetClass core:name ; sh:property [ sh:path core:name ; sh:minCount 1 ] .".to_owned(), "name is no class"),
+            ("a:R a sh:NodeShape ; sh:targetSubjectsOf software:Package ; sh:property [ sh:path core:name ; sh:minCount 1 ] .".to_owned(), "Package is no property"),
+            (format!("{rule} sh:property [ sh:path core:nmae ; sh:minCount 1 ] ."), "nmae is no property"),
+            (format!("{rule} sh:property [ sh:path ( core:name core:nmae ) ; sh:minCount 1 ] ."), "nmae is no property"),
+            (format!("{rule} sh:property [ sh:minCount 1 ] ."), "no sh:path"),
+            (format!("{rule} sh:property [ sh:path core:name ] ."), "no constraint"),
+            (format!("{rule} sh:property [ sh:path core:name ; sh:qualifiedMinCount 1 ] ."), "without sh:qualifiedValueShape"),
+            (format!("{rule} sh:property [ sh:path core:name ; sh:qualifiedValueShape bsm:Statd ; sh:qualifiedMinCount 1 ] ."), "bsm:Statd does not exist"),
+            (format!("{rule} sh:and ( a:Nope ) ."), "urn:acme:Nope does not exist"),
+            (format!("{rule} sh:message \"m\" ."), "no constraint"),
+            (format!("{rule} sh:property [ sh:path core:name ; sh:severity \"Warning\" ; sh:minCount 1 ] ."), "\"Warning\" is none of"),
+            (format!("{rule} sh:property [ sh:path core:name ; sh:message \"a\"@en, \"b\"@ja ; sh:minCount 1 ] ."), "more than one sh:message"),
+            (format!("{rule} sh:property [ sh:path core:name ; sh:nodeKind sh:IRIOrLiteral ] ."), "sh:IRIOrLiteral is none of"),
+            (format!("{rule} sh:property [ sh:path core:name ; sh:datatype xsd:strng ] ."), "xsd:strng is none of"),
+            (format!("{rule} sh:property [ sh:path core:name ; sh:pattern \"x\" ] ."), "urn:acme:R: sh:property: sh:pattern: x: not anchored"),
+            (format!("{rule} sh:property [ sh:path core:builtTime ; sh:minInclusive \"2025-01-01T00:00:00+09:00\"^^xsd:dateTimeStamp ] ."), "no time such as"),
+            (format!("{rule} sh:property [ sh:path core:relationshipType ; sh:in ( <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/uses> ) ] ."), "the SPDX 3.0.1 model has no"),
+            (format!("{rule} sh:sparql [ sh:severity sh:Warning ; sh:select 'SELECT $this WHERE {{ $this a ?c }}' ] ."), "sh:severity goes beside"),
+            (select("FILTER(REGEX(?v, \"bad\"))"), "not anchored"),
+            (select("BIND(\"bad\" AS ?p) FILTER(REGEX(?v, ?p))"), "no pattern in quotes"),
+            (select("FILTER(?w = \"bad\")"), "gives ?w a value"),
+            (select("FILTER(!<urn:bomsmith:fn:set.contains>(\"t\", ?v))"), "no sets/t.txt"),
+            (select("FILTER(<urn:bomsmith:fn:purl.vald>(?v))"), "unknown function"),
+            (select("$this <urn:bomsmith:rel:dependsOnn> ?w"), "no relationship type dependsOnn"),
+            (select("$this <https://spdx.org/rdf/3.0.1/term/Core/name> ?w"), "the SPDX 3.0.1 model has no"),
+            ("a:R sh:property [ sh:path core:name ; sh:minCount 1 ] .".to_owned(), "urn:acme:R"),
+            ("[] sh:path core:name ; sh:minCount 1 .".to_owned(), "no name"),
+            ("a:R a core:X .".to_owned(), "no rule"),
+        ];
+        for (n, (rule, wanted)) in cases.iter().enumerate() {
+            let error = error_of(&format!("never-{n}"), rule);
+            assert!(error.contains(wanted), "{rule}\n  gave: {error}");
+        }
+    }
+
+    #[test]
+    fn a_file_that_the_generator_would_skip_is_an_error() {
+        let rule = |name: &str| {
+            format!(
+                "{HEAD}a:{name} a sh:NodeShape ; sh:targetClass software:Package ; sh:property [ sh:path core:name ; sh:minCount 1 ] ."
+            )
+        };
+        let (r, id) = (rule("R"), ("pack.toml", "id = \"acme\""));
+        for (name, other, text) in [
+            ("extension", "shapes/b.TTL", rule("S")),
+            ("place", "b.ttl", rule("S")),
+            ("set", "sets/s.text", "x".to_owned()),
+            ("again", "shapes/b.ttl", rule("R")),
+        ] {
+            assert!(
+                made(name, &[id, ("shapes/a.ttl", &r), (other, &text)]).is_err(),
+                "{name}"
+            );
+        }
+        assert!(made("no-settings", &[("shapes/a.ttl", &r)]).is_err());
+        assert!(
+            made(
+                "both",
+                &[id, ("shapes/a.ttl", &r), ("shapes/b.ttl", &rule("S"))]
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn a_text_or_a_comment_with_another_name_is_no_error() {
+        let rule = "# see core:foo\na:R a sh:NodeShape ; sh:targetClass software:Package ;
+            sh:property [ sh:path core:name ; sh:minCount 1 ; sh:message \"give core:supplier here\" ] .";
+        assert_eq!(error_of("comment", rule), "");
+    }
+
+    #[test]
+    fn the_generator_accepts_the_example_of_the_guide() -> Result<(), String> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let guide = read(&root.join("docs/custom-packs.md"))?;
+        let mut files = Vec::new();
+        for name in ["pack.toml", "shapes/acme.ttl", "sets/hash-algorithms.txt"] {
+            let (_, rest) = guide
+                .split_once(&format!("### `{name}`\n"))
+                .ok_or(format!("the guide has no {name}"))?;
+            let block = rest.split("```").nth(1).ok_or("no code block")?;
+            files.push((name, block.split_once('\n').ok_or("an empty code block")?.1));
+        }
+        let made = made("guide", &files)?;
+        assert_eq!(made.id, "acme");
+        assert!(made.entry.contains("hash-algorithms"));
+        let names =
+            ["HashAlgorithm", "License", "Supplier"].map(|rule| format!("urn:acme:sbom:{rule}"));
+        assert_eq!(made.names, names);
+        Ok(())
+    }
 }

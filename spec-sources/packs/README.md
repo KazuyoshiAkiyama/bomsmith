@@ -12,7 +12,7 @@ A rule pack is a set of SHACL rules that `bomsmith check --pack ID` applies to a
 | `cisa-vex` | `cisa-vex/` | CISA Minimum Requirements for VEX (2023), document and statement elements |
 | `bsi-tr-03183-2` | `bsi/` | BSI TR-03183-2 2.1.0, required fields (sections 5.2.1 and 5.2.2) |
 
-The pack `spdx-3.0.1` comes from the official model, `spec-sources/spdx-model.ttl`. `lib/` holds constraint components and shapes that a pack can use.
+The pack `spdx-3.0.1` comes from the official model, `spec-sources/spdx-model.ttl`. `lib/` holds constraint components and shapes that a pack can use. [Write a rule pack](../../docs/custom-packs.md) shows how to add a pack of your own.
 
 The packs for a standard are drafts. A person who knows the standard has not reviewed them yet. The version of such a pack starts with the year or the version of its standard.
 

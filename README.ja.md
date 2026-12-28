@@ -48,6 +48,7 @@ bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.js
 - [変換規則](docs/ja/conversion-rules.md)は、SPDX 2.3 と SPDX 3.0.1 の間の変換のリファレンスである。
 - [損失リストと復元](docs/ja/loss-list.md)は、損失リストを読み書きするプログラムのための仕様である。
 - [規則パック](spec-sources/packs/README.ja.md)は、`bomsmith check` で適用できる規則を示す。
+- [規則パックの書き方](docs/ja/custom-packs.md)は、組織の規則を `bomsmith check` に追加する方法を示す。
 
 bomsmith の開発に参加する場合は、[docs/development/](docs/development/README.md)（英語）から読む。
 
