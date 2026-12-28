@@ -50,6 +50,17 @@ fn of_document(key: &'static str) -> Place {
     field(Owner::Document, "", key)
 }
 
+/// The SPDX license expression of each license element that has one. `classes` as in `convert`.
+pub fn license_expressions(graph: &Graph, classes: &HashSet<Iri>) -> HashMap<Term, String> {
+    let nodes = nodes::in_order(graph);
+    let context = Context::new(&nodes, classes);
+    let expressions = nodes.iter().filter_map(|node| {
+        let license = context.license(&node.subject)?;
+        Some((node.subject.clone(), license.expression.to_string()))
+    });
+    expressions.collect()
+}
+
 /// `classes` has the IRI of each class of the SPDX 3 model.
 pub fn convert(graph: &Graph, classes: &HashSet<Iri>) -> Conversion {
     let nodes = nodes::relabeled(graph);

@@ -2,7 +2,7 @@
 
 [English](../usage.md)
 
-bomsmith は、SBOM の変換、変換の入力の復元、SBOM の検証、規則パックによる SBOM のチェックをするプログラムである。どのコマンドも、ファイルを読んでファイルを書く。警告とエラーは標準エラー出力に出る。`convert spdx3`、`restore`、`validate`、`check` は、標準出力に要約を表示する。
+bomsmith は、SBOM の変換、変換の入力の復元、SBOM の検証、規則パックによる SBOM のチェックをするプログラムである。どのコマンドも、ファイルを読んでファイルを書く。警告とエラーは標準エラー出力に出る。`convert spdx3`、`restore`、`validate`、`check`、`diff` は、標準出力に要約を表示する。
 
 `CONTEXT` は、SPDX 3.0.1 の JSON-LD コンテキストファイルである。リポジトリの `spec-sources/spdx-context.jsonld` にあり、SPDX も <https://spdx.org/rdf/3.0.1/spdx-context.jsonld> で公開している。bomsmith はネットワークを使わないので、どのコマンドでもこのファイルを引数で指定する。
 
@@ -132,6 +132,47 @@ bomsmith check cdx spec-sources/spdx-context.jsonld bom.cdx.json report.json --p
 標準のためのパックは草案であり、その標準に詳しい人のレビューをまだ受けていない。
 
 自分の組織の規則でチェックする場合は、[規則パックを書く](custom-packs.md)。
+
+## 2つの SBOM の比較
+
+```sh
+bomsmith diff CONTEXT OLD NEW REPORT
+```
+
+`OLD` と `NEW` の形式は異なっていてもよい。各ファイルの形式は、bomsmith が判定する。例えば次のコマンドは、2つのリリースを比較する。
+
+```sh
+bomsmith diff spec-sources/spdx-context.jsonld app-1.0.spdx.json app-1.1.cdx.json diff.json
+```
+
+このコマンドは、差分のあるコンポーネントを1行ずつ表示してから、件数を表示する。
+
+```text
+- left-pad 1.3.0
++ zlib 1.3.1
+~ openssl 3.0.1: version: 3.0.1 -> 3.0.2; concludedLicense: Apache-2.0 -> (none)
+? lodash 3.0.0, lodash 4.0.0 -> lodash 4.1.0, lodash 5.0.0
+components: added=1 removed=1 changed=1 ambiguous=1
+relationships: added=1 removed=1
+not compared: relationships=4
+```
+
+`-` は削除、`+` は追加、`~` は変更されたコンポーネントを示す。`?` は、どのコンポーネントがどれに変わったかを bomsmith が決められないグループである。最後の行は、このグループのコンポーネントが持つ関係の数である。`REPORT` は、同じ内容の JSON に、識別子、Package URL、個々の関係を加えたものである。SBOM に差分があっても、`diff` は0で終わる。
+
+コンポーネントは、パッケージ、ファイル、スニペットのいずれかである。bomsmith は、名前、バージョン、Package URL、供給者、宣言されたライセンス、結論のライセンス、ハッシュを比較する。空の文字列と `NOASSERTION` は、値がないものとして扱う。識別子、並び順、作成日時だけの違いは、差分として扱わない。
+
+同じコンポーネントかどうかは、次の順に調べて、対応する相手が1つに決まった最初の規則で判定する。
+
+1. SPDX 3 の IRI が同じ。変換した場合の IRI は、入力の識別子から作られる。
+2. バージョンを含む Package URL が同じ。
+3. ハッシュが同じ。ただし、MD5 は使わない。
+4. 名前、バージョン、供給者が同じ。
+5. バージョンを除いた Package URL が同じ。
+6. 名前が同じ。
+
+Package URL が別のパッケージを指す2つのコンポーネントは、規則1の場合だけ同じとみなす。CPE は、1つで複数のパッケージを表すことがあるので、判定に使わない。
+
+形式が異なる場合、片方のファイルにしかない値は、もう片方の形式やツールが書かない値かもしれない。報告では、このような値を変更として示さずに、`notCompared` に件数を示す。また、同じソフトウェアでも、ツールが異なれば SBOM の書き方も異なる。できるだけ、同じツールで作成した SBOM を比較する。
 
 ## SARIF 形式での結果の出力
 

@@ -1,0 +1,15 @@
+[package]
+name = "bomsmith-compare"
+version.workspace = true
+description = "Compares two SBOMs in the SPDX 3.0.1 model. The interface can change in any version."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+bomsmith-convert.workspace = true
+bomsmith-model.workspace = true
+
+[lints]
+workspace = true

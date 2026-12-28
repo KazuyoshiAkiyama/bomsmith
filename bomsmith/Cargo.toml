@@ -10,6 +10,7 @@ readme = "../README.md"
 
 [dependencies]
 bomsmith-check.workspace = true
+bomsmith-compare.workspace = true
 bomsmith-convert.workspace = true
 bomsmith-fmt-cdx.workspace = true
 bomsmith-fmt-spdx2.workspace = true

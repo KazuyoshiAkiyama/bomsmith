@@ -8,8 +8,8 @@ bomsmith は、SBOM の変換、妥当性の検証、規則への適合のチェ
 
 | 順序 | コマンド | 用途 | 状態 |
 | --- | --- | --- | --- |
-| 1 | `bomsmith diff` | 2つの SBOM の間で何が変わったかを確認する | 作業中 |
-| 2 | `bomsmith drift` | SBOM が承認済みの状態から変わったときに、ビルドを失敗させる | 予定 |
+| 1 | `bomsmith diff` | 2つの SBOM の間で何が変わったかを確認する | [利用できる](usage.md#2つの-sbom-の比較) |
+| 2 | `bomsmith drift` | SBOM が承認済みの状態から変わったときに、ビルドを失敗させる | 作業中 |
 | 3 | `bomsmith merge` | 製品の各部分の SBOM から、1つの SBOM を作成する | 予定 |
 | 4 | `bomsmith slice` | SBOM のうち1つの製品に関係する部分だけを、顧客に渡す | 予定 |
 | 5 | `bomsmith notice` | リリースに添付する、ライセンスと著作権表示のファイルを作成する | 予定 |

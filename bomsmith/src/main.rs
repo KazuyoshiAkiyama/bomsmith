@@ -1,3 +1,4 @@
+mod comparison;
 mod validation;
 
 use bomsmith_convert::{cdx_to_spdx3, mapping, spdx3_to_cdx, spdx3_to_spdx2};
@@ -31,6 +32,7 @@ const USAGE: &str = "usage:
   bomsmith validate (json|tv|cdx|spdx3) CONTEXT INPUT REPORT [--sarif FILE]
   bomsmith check (json|tv|cdx) CONTEXT INPUT REPORT --pack ID... [--sarif FILE]
   bomsmith check spdx3 CONTEXT INPUT REPORT [--pack ID]... [--sarif FILE]
+  bomsmith diff CONTEXT OLD NEW REPORT
   bomsmith loss-list-schema
   bomsmith tables
   bomsmith cdx-json FILE...
@@ -142,6 +144,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
             };
             return validation::check_packs(&files, context, options);
         }
+        ["diff", context, old, new, report] => comparison::diff(context, old, new, report),
         ["loss-list-schema"] => print(LOSS_LIST_SCHEMA),
         ["cdx-json", ref files @ ..] => return read_and_write_cyclonedx(files),
         ["cdx-tables"] => print(&cdx::tables::tables()),

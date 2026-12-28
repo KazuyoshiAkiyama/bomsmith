@@ -11,6 +11,7 @@ repository = "https://github.com/KazuyoshiAkiyama/bomsmith"
 
 [workspace.dependencies]
 bomsmith-check = { path = "crates/bomsmith-check", version = "0.1.0" }
+bomsmith-compare = { path = "crates/bomsmith-compare", version = "0.1.0" }
 bomsmith-convert = { path = "crates/bomsmith-convert", version = "0.1.0" }
 bomsmith-fmt-cdx = { path = "crates/bomsmith-fmt-cdx", version = "0.1.0" }
 bomsmith-fmt-spdx2 = { path = "crates/bomsmith-fmt-spdx2", version = "0.1.0" }

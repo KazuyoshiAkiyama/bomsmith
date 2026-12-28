@@ -8,8 +8,9 @@ use bomsmith_convert::spdx2_to_spdx3::{self, Loss};
 use bomsmith_fmt_cdx as cdx;
 use bomsmith_fmt_spdx2::document::Value;
 use bomsmith_fmt_spdx2::tag_value;
-use bomsmith_fmt_spdx3 as spdx3;
+use bomsmith_fmt_spdx3::{self as spdx3, Model};
 use bomsmith_model::diagnostic::{self, Diagnostic, Outcome, Position, Severity, Subject};
+use bomsmith_model::graph::Graph;
 use bomsmith_model::json::{self, Json};
 use bomsmith_validate::{Format, add_places, check_cyclonedx, check_schema, check_spdx2};
 
@@ -50,7 +51,13 @@ pub(super) fn check_packs(
         }
         packs = check::default_packs();
     }
-    let graph = match format {
+    let graph = read_as_spdx3(format, input, &read_model(context)?)?;
+    let outcomes = check::check(&graph, &packs).map_err(|e| format!("{input}: {e}"))?;
+    files.write(outcomes, sarif)
+}
+
+pub(super) fn read_as_spdx3(format: &str, input: &str, model: &Model) -> Result<Graph, String> {
+    Ok(match format {
         "spdx3" => {
             let at_input = |e| format!("{input}: {e}");
             let bytes = file_bytes(input)?;
@@ -58,7 +65,7 @@ pub(super) fn check_packs(
                 .ok()
                 .and_then(with_graph)
                 .map_or(bytes, |json| json.to_string().into_bytes());
-            spdx3::read(&read_model(context)?.context, &bytes).map_err(at_input)?
+            spdx3::read(&model.context, &bytes).map_err(at_input)?
         }
         "cdx" => {
             let read = cdx::read(&file_bytes(input)?).map_err(|e| format!("{input}: {e}"))?;
@@ -74,9 +81,7 @@ pub(super) fn check_packs(
             }
             spdx2_to_spdx3::convert(&read.document).graph
         }
-    };
-    let outcomes = check::check(&graph, &packs).map_err(|e| format!("{input}: {e}"))?;
-    files.write(outcomes, sarif)
+    })
 }
 
 pub(super) fn validate(files: &Files, context: &str, options: &[&str]) -> Result<ExitCode, String> {

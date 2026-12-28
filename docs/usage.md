@@ -2,7 +2,7 @@
 
 [Japanese](ja/usage.md)
 
-bomsmith converts an SBOM, restores the input of a conversion, validates an SBOM, and checks an SBOM against rule packs. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, and `check` print a summary on standard output.
+bomsmith converts an SBOM, restores the input of a conversion, validates an SBOM, checks an SBOM against rule packs, and compares two SBOMs. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, `check`, and `diff` print a summary on standard output.
 
 `CONTEXT` is the JSON-LD context file of SPDX 3.0.1. The repository has it as `spec-sources/spdx-context.jsonld`, and SPDX publishes it at <https://spdx.org/rdf/3.0.1/spdx-context.jsonld>. bomsmith does not use the network, so every command takes the file as an argument.
 
@@ -132,6 +132,47 @@ In the packs for a standard, a blank text and `NOASSERTION` do not count as a va
 The packs for a standard are drafts, and a person who knows the standard has not reviewed them yet.
 
 To check the rules of your own organization, [write a rule pack](custom-packs.md).
+
+## Compare two SBOMs
+
+```sh
+bomsmith diff CONTEXT OLD NEW REPORT
+```
+
+`OLD` and `NEW` can have different formats. bomsmith finds the format of each file itself. For example, this command compares two releases:
+
+```sh
+bomsmith diff spec-sources/spdx-context.jsonld app-1.0.spdx.json app-1.1.cdx.json diff.json
+```
+
+The command prints one line for each component that differs, and then the counts:
+
+```text
+- left-pad 1.3.0
++ zlib 1.3.1
+~ openssl 3.0.1: version: 3.0.1 -> 3.0.2; concludedLicense: Apache-2.0 -> (none)
+? lodash 3.0.0, lodash 4.0.0 -> lodash 4.1.0, lodash 5.0.0
+components: added=1 removed=1 changed=1 ambiguous=1
+relationships: added=1 removed=1
+not compared: relationships=4
+```
+
+`-` is a removed component, `+` an added one, `~` a changed one, and `?` a group in which bomsmith cannot tell which component became which. The last line counts the relationships of such components. `REPORT` has the same content as JSON, and also the identifiers, the Package URLs, and each relationship. `diff` exits with 0 also when the SBOMs differ.
+
+A component is a package, a file, or a snippet. bomsmith compares its name, version, Package URL, supplier, declared and concluded license, and hashes. A blank text and `NOASSERTION` count as no value. New identifiers, a new order, and a new creation time are no difference.
+
+bomsmith uses the first of these that finds one counterpart:
+
+1. The same SPDX 3 IRI, which a conversion makes from the identifiers of the input
+2. The same Package URL with its version
+3. The same hash, except MD5
+4. The same name, version, and supplier
+5. The same Package URL without its version
+6. The same name
+
+Two components whose Package URLs name different packages are the same only by rule 1. A CPE is no evidence, because one CPE can stand for several packages.
+
+When the formats differ, a value that only one file has may be a value that the other format or tool does not write. The report counts such values under `notCompared` and does not show them as changes. Two tools can also describe the same software in different ways, so compare SBOMs of one tool when you can.
 
 ## Write the results as SARIF
 

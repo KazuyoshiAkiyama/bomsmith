@@ -8,8 +8,8 @@ Each function reads SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6. It converts the inp
 
 | Order | Command | What it is for | State |
 | --- | --- | --- | --- |
-| 1 | `bomsmith diff` | See what changed between two SBOMs | In progress |
-| 2 | `bomsmith drift` | Fail a build when an SBOM leaves the approved state | Planned |
+| 1 | `bomsmith diff` | See what changed between two SBOMs | [Available](usage.md#compare-two-sboms) |
+| 2 | `bomsmith drift` | Fail a build when an SBOM leaves the approved state | In progress |
 | 3 | `bomsmith merge` | Make one SBOM from the SBOMs of the parts of a product | Planned |
 | 4 | `bomsmith slice` | Give a customer the part of an SBOM that concerns one product | Planned |
 | 5 | `bomsmith notice` | Write the file with the licenses and copyright texts for a release | Planned |

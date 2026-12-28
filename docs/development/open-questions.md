@@ -1457,3 +1457,17 @@ The maintainer named six missing functions on 2026-12-29: merge, diff, drift det
 - **Start with diff, and put signing in scope (adopted by the maintainer).** `diff` needs the rule for "the same component" and changes no document, so a mistake in the rule is cheap to correct before `merge` uses it. Section 2 of `spec.md` listed signing as out of scope and now has it as a function.
 - Start with merge, in the order of the list. The first function is then the one that most users of several tools need, but a wrong match loses data in the output.
 - Do nothing. Users combine and compare SBOMs with other tools, which do not read all three formats.
+
+## B70. Which components of two SBOMs are the same
+
+`diff` needs one rule for "the same component", and `drift` and `merge` will use it too. Section 4 of `spec.md` prefers a Package URL and then a name with a version.
+
+- **Several passes from strong to weak evidence, and no guess (adopted).** The passes are the IRI, the Package URL, a hash, the name with version and supplier, the Package URL without its version, and the name. A pass pairs two components only when they are the only candidates, or when nothing tells the candidates apart. The rest of the last two passes is reported as ambiguous. The same rule finds a new version of a component. A real SBOM of npm packages can have one package several times, so some groups stay ambiguous.
+- One composite key of name, version, supplier, type, and architecture. It is simple, but a new version is then a removed and an added component, and a supplier that only one tool writes breaks the match.
+- Do nothing. Users compare the texts of the files, where each new identifier is a difference.
+
+The passes 5 and 6 find versions of one component. `merge` must not use them, because it would make one component of two versions.
+
+A hash that several files share, such as the one of an empty file, pairs only files that nothing else tells apart, and it gives no ambiguous group.
+
+`diff` exits with 0 when the SBOMs differ, because `drift` is the command that fails.

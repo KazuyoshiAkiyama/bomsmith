@@ -73,6 +73,7 @@ name = "bomsmith"
 version = "0.1.0"
 dependencies = [
  "bomsmith-check",
+ "bomsmith-compare",
  "bomsmith-convert",
  "bomsmith-fmt-cdx",
  "bomsmith-fmt-spdx2",
@@ -87,6 +88,14 @@ version = "0.1.0"
 dependencies = [
  "bomsmith-model",
  "regex",
+]
+
+[[package]]
+name = "bomsmith-compare"
+version = "0.1.0"
+dependencies = [
+ "bomsmith-convert",
+ "bomsmith-model",
 ]
 
 [[package]]
