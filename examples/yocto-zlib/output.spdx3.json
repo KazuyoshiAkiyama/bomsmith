@@ -34,10 +34,10 @@
         "http://spdx.org/spdxdocs/zlib-1#SPDXRef-PackagedFile-zlib-1",
         "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-2f7e38666d13f0ef",
         "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-32af00c239f59fcd",
-        "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-3b1a3a9206996f7c",
         "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-5397104d73c9f729",
         "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-5409bca853f4d46e",
         "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-ab63916ddc05d4f1",
+        "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-e8b9915d46fcf68e",
         "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-f7a3548063bc7203",
         "http://spdx.org/spdxdocs/zlib-1#sbom"
       ],
@@ -148,18 +148,6 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-3b1a3a9206996f7c",
-      "comment": "/usr/src/debug/zlib/adler32.c",
-      "completeness": "noAssertion",
-      "creationInfo": "_:creationinfo",
-      "from": "NoAssertionElement",
-      "relationshipType": "generates",
-      "to": [
-        "http://spdx.org/spdxdocs/zlib-1#SPDXRef-PackagedFile-zlib-1"
-      ]
-    },
-    {
-      "type": "Relationship",
       "spdxId": "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-5397104d73c9f729",
       "creationInfo": "_:creationinfo",
       "from": "http://spdx.org/spdxdocs/zlib-1#SPDXRef-DOCUMENT",
@@ -186,6 +174,18 @@
       "relationshipType": "hasConcludedLicense",
       "to": [
         "expandedlicensing_NoAssertionLicense"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-e8b9915d46fcf68e",
+      "comment": "/usr/src/debug/zlib/adler32.c",
+      "completeness": "noAssertion",
+      "creationInfo": "_:creationinfo",
+      "from": "NoAssertionElement",
+      "relationshipType": "generates",
+      "to": [
+        "http://spdx.org/spdxdocs/zlib-1#SPDXRef-PackagedFile-zlib-1"
       ]
     },
     {

@@ -122,6 +122,9 @@ struct ConvertedLicense {
     entries_with_the_same_origins: Vec<Term>,
 }
 
+/// The `from`, the type, and the `to` of a relationship without a scope.
+type RelationshipKey = (String, &'static str, String);
+
 struct Converter<'a> {
     document: &'a Document,
     ids: Identifiers<'a>,
@@ -132,7 +135,8 @@ struct Converter<'a> {
     converted_annotations: HashMap<(Owner, &'a str), ConvertedAnnotations<'a>>,
     converted_licenses: HashMap<String, Rc<ConvertedLicense>>,
     written_licenses: HashSet<Term>,
-    described_by_relationships: HashSet<String>,
+    /// Whether one of the entries that give the relationship has no comment.
+    has_plain_entry: HashMap<RelationshipKey, bool>,
     described_by_members: HashSet<String>,
     keeps_origins: bool,
 }
@@ -242,11 +246,11 @@ fn converted(document: &Document, keeps_origins: bool) -> Conversion {
         })
         .collect();
     let retreated = ids.retreated_relationships(&nodes);
-    let described_by_relationships = nodes
-        .iter()
-        .filter(|(node, _)| ids.describes_from_document(node))
-        .map(|(node, _)| node.to.clone())
-        .collect();
+    let mut has_plain_entry = HashMap::new();
+    for (node, r) in nodes.iter().filter(|(node, _)| node.row.scope.is_none()) {
+        let key = (node.from.clone(), node.row.spdx3, node.to.clone());
+        *has_plain_entry.entry(key).or_default() |= r.comment.is_none();
+    }
     drop(nodes);
     let packages = document.packages.iter().map(|p| &p.id);
     let files = document.files.iter().map(|f| &f.id);
@@ -278,7 +282,7 @@ fn converted(document: &Document, keeps_origins: bool) -> Conversion {
         converted_annotations: HashMap::new(),
         converted_licenses: HashMap::new(),
         written_licenses: HashSet::new(),
-        described_by_relationships,
+        has_plain_entry,
         described_by_members,
         keeps_origins,
     };
@@ -599,14 +603,24 @@ impl<'a> Converter<'a> {
             return;
         };
         let (document, sbom) = (self.ids.document.clone(), node(&self.ids.sbom));
-        self.relationship(&document, "describes", None, &target);
+        let has_entry = self.relationship_of_field(&document, "describes", &target);
         if target != document {
             self.link(&sbom, "rootElement", &target);
         }
-        if !self.described_by_relationships.contains(&target) {
+        if !has_entry {
             self.lose(LossKind::RelationshipSource, member);
         }
         self.spelling(&self.ids.reference_that_comes_back(member), member);
+    }
+
+    /// Returns whether an entry of `relationships` gives the relationship too.
+    fn relationship_of_field(&mut self, from: &str, kind: &'static str, to: &str) -> bool {
+        let key = (from.to_owned(), kind, to.to_owned());
+        let has_plain_entry = self.has_plain_entry.get(&key).copied();
+        if has_plain_entry != Some(false) {
+            self.relationship(from, kind, to);
+        }
+        has_plain_entry.is_some()
     }
 
     fn target(&mut self, reference: &str) -> Option<String> {
@@ -823,7 +837,7 @@ impl<'a> Converter<'a> {
 
     fn license_relationship(&mut self, owner: &Term, kind: &str, expression: &str) {
         let license = self.license_expression(expression);
-        self.relationship(&key(owner), kind, None, &key(&license));
+        self.relationship(&key(owner), kind, &key(&license));
     }
 
     fn license_field(
@@ -863,8 +877,19 @@ impl<'a> Converter<'a> {
         }
     }
 
-    fn relationship(&mut self, from: &str, kind: &str, scope: Option<&str>, to: &str) -> Term {
-        let relationship = node(&self.ids.relationship(from, kind, scope, to));
+    fn relationship(&mut self, from: &str, kind: &str, to: &str) -> Term {
+        self.relationship_with(from, kind, None, to, None)
+    }
+
+    fn relationship_with(
+        &mut self,
+        from: &str,
+        kind: &str,
+        scope: Option<&str>,
+        to: &str,
+        comment: Option<&str>,
+    ) -> Term {
+        let relationship = node(&self.ids.relationship(from, kind, scope, to, comment));
         self.element(
             &relationship,
             if scope.is_some() {
@@ -886,6 +911,9 @@ impl<'a> Converter<'a> {
                 "scope",
                 &format!("LifecycleScopeType/{scope}"),
             );
+        }
+        if let Some(comment) = comment {
+            self.text(&relationship, "comment", comment);
         }
         relationship
     }
@@ -1149,7 +1177,7 @@ impl<'a> Converter<'a> {
             let file = self.ids.package_file(id, file_name);
             self.element(&node(&file), "software_File");
             self.text(&node(&file), "name", file_name);
-            self.relationship(&element, "hasDistributionArtifact", None, &file);
+            self.relationship(&element, "hasDistributionArtifact", &file);
         }
         self.actor_field(&site, "supplier", "suppliedBy", supplier);
         self.actor_field(&site, "originator", "originatedBy", originator);
@@ -1242,7 +1270,7 @@ impl<'a> Converter<'a> {
         self.at(&site, "hasFiles");
         for member in has_files {
             if let Some(target) = self.target(member) {
-                self.relationship(&element, "contains", None, &target);
+                self.relationship_of_field(&element, "contains", &target);
                 self.lose(LossKind::RelationshipSource, member);
                 self.spelling(&self.ids.reference_that_comes_back(member), member);
             }
@@ -1537,7 +1565,7 @@ impl<'a> Converter<'a> {
         self.at(&site, "snippetFromFile");
         if let Some(file) = self.target(from_file) {
             self.link(&site.node, "software_snippetFromFile", &file);
-            self.relationship(&file, "contains", None, &element);
+            self.relationship(&file, "contains", &element);
             if from_file.starts_with("DocumentRef-") {
                 self.lose(LossKind::SnippetRange, from_file);
             }
@@ -1677,13 +1705,12 @@ impl<'a> Converter<'a> {
         };
         self.external_map(&entry.element);
         self.external_map(&entry.related);
-        let relationship = self.relationship(&entry.from, row.spdx3, row.scope, &entry.to);
+        let comment = r.comment.as_deref();
+        let relationship =
+            self.relationship_with(&entry.from, row.spdx3, row.scope, &entry.to, comment);
         if let Some(completeness) = completeness(&r.related) {
             let completeness = format!("RelationshipCompleteness/{completeness}");
             self.value(&relationship, "completeness", &completeness);
-        }
-        if let Some(comment) = &r.comment {
-            self.text(&relationship, "comment", comment);
         }
         if retreated.contains(&entry.iri) {
             self.retreat(&relationship, RETREATED_RELATIONSHIP, &r.to_json());

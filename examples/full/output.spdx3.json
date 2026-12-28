@@ -259,7 +259,6 @@
         "https://example.org/spdx/full#SPDXRef-LicenseExpression-60ac10b30f393138",
         "https://example.org/spdx/full#SPDXRef-LicenseExpression-baf38c746e843d8c",
         "https://example.org/spdx/full#SPDXRef-Pkg",
-        "https://example.org/spdx/full#SPDXRef-Relationship-18cc71ba3e91fca6",
         "https://example.org/spdx/full#SPDXRef-Relationship-3c8eca6ed2291a54",
         "https://example.org/spdx/full#SPDXRef-Relationship-4c8338e97272f669",
         "https://example.org/spdx/full#SPDXRef-Relationship-6b514de83b2c44cf",
@@ -271,6 +270,7 @@
         "https://example.org/spdx/full#SPDXRef-Relationship-babb966fca43cef6",
         "https://example.org/spdx/full#SPDXRef-Relationship-db55064bd596cfeb",
         "https://example.org/spdx/full#SPDXRef-Relationship-e8e9ba35f9591781",
+        "https://example.org/spdx/full#SPDXRef-Relationship-f310e99b511d58e0",
         "https://example.org/spdx/full#SPDXRef-Relationship-f6df50cd886f6016",
         "https://example.org/spdx/full#SPDXRef-Relationship-fb6db9c6e4a45d89",
         "https://example.org/spdx/full#SPDXRef-Snip",
@@ -470,18 +470,6 @@
       ]
     },
     {
-      "type": "LifecycleScopedRelationship",
-      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-18cc71ba3e91fca6",
-      "comment": "MARK-rel-comment",
-      "creationInfo": "_:creationinfo",
-      "from": "https://example.org/spdx/full#SPDXRef-Pkg",
-      "relationshipType": "dependsOn",
-      "scope": "build",
-      "to": [
-        "https://example.org/spdx/full#SPDXRef-File"
-      ]
-    },
-    {
       "type": "Relationship",
       "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-3c8eca6ed2291a54",
       "creationInfo": "_:creationinfo",
@@ -614,6 +602,18 @@
       "relationshipType": "generates",
       "to": [
         "https://example.org/spdx/full#SPDXRef-Pkg"
+      ]
+    },
+    {
+      "type": "LifecycleScopedRelationship",
+      "spdxId": "https://example.org/spdx/full#SPDXRef-Relationship-f310e99b511d58e0",
+      "comment": "MARK-rel-comment",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/spdx/full#SPDXRef-Pkg",
+      "relationshipType": "dependsOn",
+      "scope": "build",
+      "to": [
+        "https://example.org/spdx/full#SPDXRef-File"
       ]
     },
     {

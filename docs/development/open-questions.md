@@ -1422,3 +1422,14 @@ The conversion kept these fields only as extension properties, so the rule packs
 - Do nothing. The packs report a missing supplier for a component with a publisher.
 
 `supplier` wins over `publisher`, because SPDX 3.0.1 allows one `suppliedBy`. An author with only an email becomes a `Person` without a name, because `name` is optional in SPDX 3.0.1. SPDX 2.3 needs the kind and the name of an actor, so a conversion on to SPDX 2.3 reports these agents as losses.
+
+## B66. Relationships that differ only in the comment
+
+The conversion to SPDX 3 gave them one element with several comments, and SPDX 3.0.1 allows one comment. A check with real SBOMs on 2026-12-29 found that 28 of the 248 documents of the Yocto 5.0.14 image `core-image-minimal-dev` became invalid SPDX 3 this way. Yocto writes one `GENERATED_FROM` relationship with `NOASSERTION` for each source file that it cannot find, and puts the path in the comment.
+
+- **One element for each comment (adopted).** The comment is part of the hash of the relationship IRI. The output is valid, and each path stays apart. A relationship without a comment keeps its IRI. The maintainer decided this on 2026-12-29.
+- Join the comments in one text. The IRIs stay, but the conversion to SPDX 2.3 cannot tell where one comment ends.
+- Keep the first comment and report the others as losses. The output is valid, but it says less than the input.
+- Do nothing. The conversion of these Yocto documents stays invalid.
+
+A relationship with a comment gets another IRI than before. bomsmith has no release yet, so no document outside of the repository depends on the old one. The conversion to SPDX 2.3 no longer reads the entries that the former version kept for a relationship with several comments, and it reports them as losses.

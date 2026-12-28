@@ -26,7 +26,7 @@ Some SPDX 3 elements have no SPDX 2.3 identifier. The conversion generates an IR
 | Element | IRI | Hash input |
 | --- | --- | --- |
 | The Sbom | `<base>sbom` | none |
-| Relationship | `<base>SPDXRef-Relationship-<16 hex>` | `from` IRI, SPDX 3 relationship type, lifecycle scope or the empty string, `to` IRI |
+| Relationship | `<base>SPDXRef-Relationship-<16 hex>` | `from` IRI, SPDX 3 relationship type, lifecycle scope or the empty string, `to` IRI, and the comment if there is one |
 | License expression | `<base>SPDXRef-LicenseExpression-<16 hex>` | the expression string |
 | Person, Organization, Tool, SoftwareAgent | `<base>SPDXRef-Actor-<kind>-<8 hex>` | name, email or the empty string |
 | Annotation | `<base>SPDXRef-Annotation-<16 hex>` | subject IRI, date, type, annotator, comment |
@@ -37,7 +37,7 @@ The hash is FNV-1a, 64 bits. The offset basis is `0xcbf29ce484222325` and the pr
 
 An actor IRI collides when two actors of one kind have the same `<8 hex>`, or when an `SPDXID` or a reference of the input is that IRI. Then each actor of that IRI adds `-1`, `-2`, and so on, in the order of name and then email. The numbering skips a number whose IRI is an identifier of the input. An actor IRI that does not collide has no suffix.
 
-Two inputs that hash the same fields share one element. For example, `A DEPENDS_ON B` and `B DEPENDENCY_OF A` give one `dependsOn` relationship.
+Two inputs that hash the same fields share one element. For example, `A DEPENDS_ON B` and `B DEPENDENCY_OF A` give one `dependsOn` relationship. Different fields with the same hash also share one element. This does not happen by accident in practice, but someone can construct such an input. The output then has an element with two comments, and `bomsmith validate` reports it.
 
 A hash, an external identifier, an external map, and a range are not elements. Each is a blank node. The JSON-LD output nests each one inside its owner.
 
@@ -410,7 +410,7 @@ The key `*` stands for one entry of `relationships`.
 The conversion keeps the entries of `relationships` that give a relationship node when the conversion to SPDX 2.3 cannot write those entries from the node alone. That is the case in two ways.
 
 - The name of an end is ambiguous. SPDX 3 has one IRI for an element, so an IRI does not say which of two names an entry used. The name of an end is ambiguous when two or more of the bases of section 1 (the base of the document and the base of each `externalDocumentRefs` entry) equal the base of that end. A base that is only the start of another base does not make a name ambiguous.
-- The entries that give the node are not the entries that section 11 writes for it. Section 11 chooses one row of the relationship table and one order of the ends, and writes one entry for each comment of the node, or one entry with no comment. So an entry with another row or order, such as `CONTAINED_BY`, `DEPENDENCY_OF`, or `PATCH_APPLIED`, is kept. Entries with a comment and entries with none that give one node are kept too. So is a `CONTAINS` entry with no comment from the file of a snippet to the snippet: section 11 reads its node as `snippetFromFile` and writes no relationship for it.
+- The entries that give the node are not the entries that section 11 writes for it. Section 11 chooses one row of the relationship table and one order of the ends, and writes one entry for each comment of the node, or one entry with no comment. So an entry with another row or order, such as `CONTAINED_BY`, `DEPENDENCY_OF`, or `PATCH_APPLIED`, is kept. The same holds for a `CONTAINS` entry with no comment from the file of a snippet to the snippet: section 11 reads its node as `snippetFromFile` and writes no relationship for it.
 
 - The relationship has an `extension`, a `CdxPropertiesExtension` of the Extension profile.
 - Each entry of `relationships` that gives the node is one `CdxPropertyEntry` in its `cdxProperty`. The JSON-LD file writes `extension_cdxProperty` as an array also when it holds one entry. The `cdxPropName` is `bomsmith:spdx2:relationship`. The `cdxPropValue` is the compact JSON text of the whole entry.
@@ -420,7 +420,7 @@ The conversion keeps the entries of `relationships` that give a relationship nod
 
 Fields that name other elements become relationships of the same form: `hasFiles` and `snippetFromFile` give `contains`, `documentDescribes` gives `describes`, and `packageFileName` gives `hasDistributionArtifact`.
 
-The output does not say whether a `describes` or a `contains` relationship came from a field or from an entry of `relationships`, because the conversion writes the same relationship for both. These nodes keep no retreated entries. The report declares `relationship-source` where the conversion to SPDX 2.3 writes something that the input did not have (section 11).
+The output does not say whether a `describes` or a `contains` relationship came from a field or from an entry of `relationships`, because the conversion writes one relationship for both. When each entry that gives the relationship has a comment, the field adds no relationship of its own. These nodes keep no retreated entries. The report declares `relationship-source` where the conversion to SPDX 2.3 writes something that the input did not have (section 11).
 
 - A member of `documentDescribes` with no entry that gives the same `describes` relationship from the document has the loss at `documentDescribes`, with the member as the detail. The conversion to SPDX 2.3 adds a `DESCRIBES` relationship for it.
 - An entry that gives a `describes` relationship from the document to an element with no member in `documentDescribes` has the loss at `documentDescribes`, with that element as the detail. The conversion to SPDX 2.3 adds the member. An entry whose other end is the document, `NONE`, or `NOASSERTION` has no such loss, because the conversion to SPDX 2.3 adds no member for it.
@@ -581,7 +581,6 @@ Any other field that would write nothing is declared as `unmapped-field`. On a w
 - An annotation or a review with no annotator gives a `CreationInfo` with no `createdBy`, which SPDX 3.0.1 validation rejects. SPDX 2.3 requires the annotator.
 - Among equal tag-value lines, the report declares the earlier ones as the lines the reader did not keep. When an annotation that the reader did not attach repeats lines of an attached annotation before it, the line numbers in the report are those of the attached annotation. The count and the text of the losses are correct.
 - A tag-value `<text>` that is not closed runs to the end of the input. The report names the line where it opens, and every later line is part of that one loss.
-- Two relationships with the same ends and type but different comments share one IRI and get both comments. SPDX 3.0.1 allows one comment.
 - A reference `SPDXRef-x` that no element of the input has is written as `<base>SPDXRef-x` without a check. The output then points at a node that it does not describe.
 - A reference to an external element has no type in this output. A validator that requires a type on every `to` reports it, although SPDX 3 permits the reference through the `ExternalMap`.
 
@@ -1425,7 +1424,7 @@ Both lists are sorted by the compact JSON text of their entries, and no entry oc
 
 ### What a round trip changes
 
-A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document again, with four kinds of exception: the fields with a loss in either report, the fields of section 9, the values in the `synthesized` list of the report of the conversion to SPDX 2.3, and the nine rewrites below. In each rewrite, the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion to SPDX 2.3 returns one of the two. For a relationship, a loss in the first report at a relationship with the same two ends, in either order, counts as its loss. So a relationship with no comment can come back with a comment, when the input holds that comment at a relationship with the same two ends and the first report holds a loss there.
+A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document again, with four kinds of exception: the fields with a loss in either report, the fields of section 9, the values in the `synthesized` list of the report of the conversion to SPDX 2.3, and the eight rewrites below. In each rewrite, the conversion to SPDX 3 gives one output for two inputs and declares no loss, so the conversion to SPDX 2.3 returns one of the two. For a relationship, a loss in the first report at a relationship with the same two ends, in either order, counts as its loss.
 
 When the report of the conversion to SPDX 2.3 holds `unsupported-element` at an element and the result does not hold that element, this statement does not cover the fields of the element, or the relationships and the members of `documentDescribes` and `hasFiles` that name it. The result holds the element when it holds an element of the same kind with the same identifier. The statement then covers its fields. It always covers the document.
 
@@ -1435,11 +1434,10 @@ When the report of the conversion to SPDX 2.3 holds `unsupported-element` at an 
 4. An entry of `revieweds` comes back as an annotation of the document with the type `REVIEW`. The reviewer is the annotator, the review date is the date, and the comment is the same. A loss covers a member of the rewritten `revieweds` only at the field that the member comes from: `revieweds` for an entry of `revieweds`, and `annotations` for an annotation of type `REVIEW`. A review that the document holds in both fields needs a loss at both.
 5. A `CONTAINS` relationship with no comment, from the file of the `snippetFromFile` of a snippet to that snippet, does not come back.
 6. A range whose pointers hold both an `offset` and a `lineNumber` comes back as two ranges, one with the offsets and one with the line numbers.
-7. Of two relationships that differ only in that one has a comment, only the one with the comment comes back.
-8. A value comes back in one spelling. `fileTypes`, `primaryPackagePurpose`, and `referenceCategory` are in upper case, and `primaryPackagePurpose` and `referenceCategory` use `-` and not `_`. `licenseListVersion` has no final `.0`. A `Person` or an `Organization` has no final empty `()` when the text before it does not end in `)`. `documentNamespace` and `spdxDocument` have no final `#`. A `checksumValue` is in lowercase.
-9. A range pointer with no `reference` comes back with the `reference` that names the file of `snippetFromFile`.
+7. A value comes back in one spelling. `fileTypes`, `primaryPackagePurpose`, and `referenceCategory` are in upper case, and `primaryPackagePurpose` and `referenceCategory` use `-` and not `_`. `licenseListVersion` has no final `.0`. A `Person` or an `Organization` has no final empty `()` when the text before it does not end in `)`. `documentNamespace` and `spdxDocument` have no final `#`. A `checksumValue` is in lowercase.
+8. A range pointer with no `reference` comes back with the `reference` that names the file of `snippetFromFile`.
 
-A relationship that keeps its retreated entries (section 6) comes back as those entries, so rewrites 3 and 7 do not change it. An entry of `revieweds` that its annotation keeps comes back as itself, so rewrite 4 does not change it.
+A relationship that keeps its retreated entries (section 6) comes back as those entries, so rewrite 3 does not change it. An entry of `revieweds` that its annotation keeps comes back as itself, so rewrite 4 does not change it.
 
 Rewrites 1 to 3 can give one relationship for two fields of the input, such as a member of `documentDescribes` beside the `DESCRIBES` relationship from the document. A loss of the conversion to SPDX 3 covers that relationship only when the report holds a loss at each of the two fields.
 

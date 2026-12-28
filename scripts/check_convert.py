@@ -332,6 +332,7 @@ def predicted_iri(node):
         if not isinstance(frm, str) or not isinstance(node.get("relationshipType"), str):
             raise Failed(f"{node.get('spdxId')}: from or relationshipType is not a string")
         fields = [full_iri(frm), node["relationshipType"], node.get("scope", ""), full_iri(to[0])]
+        fields += members(node.get("comment"))
         return IriSpec("SPDXRef-Relationship-", fields, 16)
     if "simplelicensing_LicenseExpression" in types:
         return IriSpec("SPDXRef-LicenseExpression-", [node.get("simplelicensing_licenseExpression", "")], 16)

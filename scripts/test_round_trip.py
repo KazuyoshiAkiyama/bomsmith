@@ -392,6 +392,20 @@ class RetreatedRelationship(unittest.TestCase):
         self.restored(self.with_snippet(rel("SPDXRef-f1", "CONTAINS", "SPDXRef-s1", comment="why")), "snippet-comment")
         self.assertNotIn("extension", (WORK / "snippet-comment.spdx3.json").read_text())
 
+    def test_each_comment_gives_its_own_valid_relationship(self):
+        why = [rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2", comment=c) for c in ("one", "two")]
+        self.restored(self.plain(rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2"), *why), "one-node-per-comment")
+        nodes = json.loads((WORK / "one-node-per-comment.spdx3.json").read_text())["@graph"]
+        comments = [n.get("comment") for n in nodes if n.get("relationshipType") == "dependsOn"]
+        self.assertCountEqual(comments, [None, "one", "two"])
+
+    def test_a_field_beside_a_commented_entry_adds_no_relationship(self):
+        describes = rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1", comment="why")
+        contained = rel("SPDXRef-f1", "CONTAINED_BY", "SPDXRef-p1", comment="why")
+        document = doc(packages=[{**pkg(), "hasFiles": ["SPDXRef-f1"]}], files=FILES, documentDescribes=["SPDXRef-p1"], relationships=[describes, contained])
+        _, returned, _, _ = real_reports(document, "fields-beside-comments")
+        self.assertCountEqual(json.loads(pathlib.Path(returned).read_text())["relationships"], [describes, contained])
+
     def test_entries_that_spdx2_writes_back_are_not_kept(self):
         for name, relationships in [
             ("written-back", [rel("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-p2", comment="why")]),

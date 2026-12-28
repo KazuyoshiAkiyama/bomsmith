@@ -884,20 +884,6 @@
       ]
     },
     {
-      "node": "https://example.org/spdx/full#SPDXRef-Relationship-18cc71ba3e91fca6",
-      "type": [
-        "LifecycleScopedRelationship"
-      ],
-      "from": [
-        {
-          "kind": "relationship",
-          "relatedSpdxElement": "SPDXRef-Pkg",
-          "relationshipType": "BUILD_DEPENDENCY_OF",
-          "spdxElementId": "SPDXRef-File"
-        }
-      ]
-    },
-    {
       "node": "https://example.org/spdx/full#SPDXRef-Relationship-3c8eca6ed2291a54",
       "type": [
         "Relationship"
@@ -1045,6 +1031,20 @@
           "relatedSpdxElement": "DocumentRef-other:SPDXRef-Recipe",
           "relationshipType": "GENERATED_FROM",
           "spdxElementId": "SPDXRef-Pkg"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/spdx/full#SPDXRef-Relationship-f310e99b511d58e0",
+      "type": [
+        "LifecycleScopedRelationship"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-Pkg",
+          "relationshipType": "BUILD_DEPENDENCY_OF",
+          "spdxElementId": "SPDXRef-File"
         }
       ]
     },

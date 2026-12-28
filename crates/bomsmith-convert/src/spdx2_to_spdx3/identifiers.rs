@@ -549,11 +549,11 @@ impl<'a> Identifiers<'a> {
         kind: &str,
         scope: Option<&str>,
         to: &str,
+        comment: Option<&str>,
     ) -> String {
-        self.iri(&format!(
-            "SPDXRef-Relationship-{}",
-            hash16(&[from, kind, scope.unwrap_or(""), to])
-        ))
+        let mut parts = vec![from, kind, scope.unwrap_or(""), to];
+        parts.extend(comment);
+        self.iri(&format!("SPDXRef-Relationship-{}", hash16(&parts)))
     }
 
     pub(crate) fn relationship_node(
@@ -566,7 +566,7 @@ impl<'a> Identifiers<'a> {
         if row.is_swapped {
             std::mem::swap(&mut from, &mut to);
         }
-        let iri = self.relationship(&from, row.spdx3, row.scope, &to);
+        let iri = self.relationship(&from, row.spdx3, row.scope, &to, r.comment.as_deref());
         Some(RelationshipNode {
             row,
             element,
@@ -603,15 +603,9 @@ impl<'a> Identifiers<'a> {
         &self,
         nodes: &[(RelationshipNode, &Relationship)],
     ) -> HashSet<String> {
-        let mut has_comment = HashMap::new();
         let mut retreated = HashSet::new();
         for (node, r) in nodes {
-            let is_mixed = *has_comment
-                .entry(node.iri.as_str())
-                .or_insert(r.comment.is_some())
-                != r.comment.is_some();
-            if is_mixed
-                || self.shares_namespace(&node.element)
+            if self.shares_namespace(&node.element)
                 || self.shares_namespace(&node.related)
                 || !self.comes_back(node, r)
             {

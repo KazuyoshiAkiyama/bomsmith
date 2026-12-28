@@ -250,20 +250,6 @@
       ]
     },
     {
-      "node": "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-3b1a3a9206996f7c",
-      "type": [
-        "Relationship"
-      ],
-      "from": [
-        {
-          "kind": "relationship",
-          "relatedSpdxElement": "NOASSERTION",
-          "relationshipType": "GENERATED_FROM",
-          "spdxElementId": "SPDXRef-PackagedFile-zlib-1"
-        }
-      ]
-    },
-    {
       "node": "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-5397104d73c9f729",
       "type": [
         "Relationship"
@@ -300,6 +286,20 @@
           "kind": "file",
           "id": "SPDXRef-PackagedFile-zlib-1",
           "field": "licenseConcluded"
+        }
+      ]
+    },
+    {
+      "node": "http://spdx.org/spdxdocs/zlib-1#SPDXRef-Relationship-e8b9915d46fcf68e",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "NOASSERTION",
+          "relationshipType": "GENERATED_FROM",
+          "spdxElementId": "SPDXRef-PackagedFile-zlib-1"
         }
       ]
     },

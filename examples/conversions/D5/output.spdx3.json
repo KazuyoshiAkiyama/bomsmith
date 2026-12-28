@@ -58,7 +58,7 @@
         "https://example.org/sample#SPDXRef-Annotation-3a8d09f92e51ee25",
         "https://example.org/sample#SPDXRef-LicenseExpression-2254407e0c6b0121",
         "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee",
-        "https://example.org/sample#SPDXRef-Relationship-4c2129d00e0ad366",
+        "https://example.org/sample#SPDXRef-Relationship-eef41a9f5729d917",
         "https://example.org/sample#SPDXRef-app",
         "https://example.org/sample#SPDXRef-lib",
         "https://example.org/sample#sbom"
@@ -86,7 +86,7 @@
     },
     {
       "type": "Relationship",
-      "spdxId": "https://example.org/sample#SPDXRef-Relationship-4c2129d00e0ad366",
+      "spdxId": "https://example.org/sample#SPDXRef-Relationship-eef41a9f5729d917",
       "comment": "from the lock file",
       "creationInfo": "_:creationinfo",
       "extension": [

@@ -111,7 +111,7 @@ On read, case is not distinguished. SPDX 3 `sha3_224`, `crystalsDilithium`, `cry
 
 ## 6. Relationship
 
-`spdxElementId` is `from`, and `relatedSpdxElement` is `to`. When the Swap column is Y, `from` and `to` are swapped. When the Lifecycle column has a value, it becomes `scope` of a `LifecycleScopedRelationship`. A relationship IRI is `<namespace>#SPDXRef-Relationship-<16 hex digits of a hash of from, the type, and to>`. This is a judgment. `comment` is kept as it is.
+`spdxElementId` is `from`, and `relatedSpdxElement` is `to`. When the Swap column is Y, `from` and `to` are swapped. When the Lifecycle column has a value, it becomes `scope` of a `LifecycleScopedRelationship`. A relationship IRI is `<namespace>#SPDXRef-Relationship-<16 hex digits of a hash of from, the type, the scope, to, and the comment if there is one>`. This is a judgment. `comment` is kept as it is.
 
 When `relatedSpdxElement` is `NONE`, `to` is `NoneElement` and `completeness` is `complete`. When it is `NOASSERTION`, `to` is `NoAssertionElement` and `completeness` is `noAssertion`. This is migration.
 

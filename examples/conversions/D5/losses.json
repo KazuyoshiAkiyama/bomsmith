@@ -19,7 +19,7 @@
   },
   "output": {
     "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
-    "sha256": "e38f43706bb7df2917312fefab5c8c157a93c54eef79c29c6f628516eb7a8490"
+    "sha256": "ac5b64f88b31facd63d65ee5fbf4b9336591861e72ff596e4be47d6c62214ac4"
   },
   "givesInputBack": true,
   "summary": {
