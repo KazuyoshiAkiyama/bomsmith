@@ -17,7 +17,7 @@
 | 提供元 | ファイル数 | 形式 | 入手元 |
 | --- | --- | --- | --- |
 | Android | 2 | SPDX 2.3 | `ci.android.com` のブランチ `aosp-android-latest-release`、ビルド17174557にある、Cuttlefish の2つのターゲットの `sbom.spdx.json` |
-| Zephyr | 20 | SPDX 2.2、2.3、3.0.1 | リリース `v3.7.0` と `v4.3.0`、および `v4.5.1` の `hello_world` を `west spdx` でビルドしたもの |
+| Zephyr | 20 | SPDX 2.1、2.3、3.0.1 | リリース `v3.7.0` と `v4.3.0` の2ファイル、`v4.5.1` の `hello_world` を自分でビルドして `west spdx` で作成した10ファイル、GitHub の `smhasan94/rollcall` のテストデータにある `west spdx` の8ファイル |
 | Xen | 6 | SPDX 3.0.1 | GitHub の `harunobukurokawa/sbom-generate-workspace`、コミット `eb88427`。Xen Project ではなく第三者のものである |
 | AMD の Xen | 3 | SPDX 2.2 | Xen の Yocto レシピ、リリース2024.2、2025.2、2026.1 |
 | Eclipse S-CORE | 6 | SPDX 2.3、CycloneDX | `reference_integration` 1.0.0、`persistency` 1.1.0、`kyron` 1.0.1 |
@@ -27,7 +27,7 @@
 | Trivy 0.77.0 | 24 | SPDX 2.3、CycloneDX | 同じ8つのイメージを自分でスキャンしたもの |
 | リリース | 4 | SPDX 2.2、2.3 | Kubernetes 1.34.0、CPython 3.13.1、Microsoft sbom-tool 4.1.5 のマニフェスト、syft 1.58.0 のファイル `.sbom` |
 | GitHub | 10 | SPDX 2.3 | `kubernetes/kubernetes` や `torvalds/linux` など、10の公開リポジトリの依存関係グラフ |
-| bom-shelter | 52 | SPDX 2.2、2.3、CycloneDX | `chainguard-dev/bom-shelter` のディレクトリ `in-the-wild`、コミット `89ed494` |
+| bom-shelter | 52 | SPDX 2.1、2.2、2.3、CycloneDX | `chainguard-dev/bom-shelter` のディレクトリ `in-the-wild`、コミット `89ed494` |
 | spdx-examples | 56 | SPDX 2、SPDX 3 | `spdx/spdx-examples`、コミット `08a3552` |
 | bom-examples | 66 | CycloneDX | `CycloneDX/bom-examples`、コミット `7d9172d` |
 
@@ -71,7 +71,7 @@ Zephyr の妥当な SPDX 3 のうち2つは、変換した SPDX 2.3 が合格し
 
 - NTIA: ほかの一意な識別子（347ファイル）、供給者（326）、バージョン（227）。
 - CISA: 生成のコンテキスト（507ファイル）、製造者（425）、ハッシュ（417）。
-- BSI: メールアドレスまたは URL を持つ SBOM の作成者（477ファイル）、実行可能、アーカイブ、構造化の各プロパティ（それぞれ432）。
+- BSI: メールアドレスまたは URL を持つ SBOM の作成者（477ファイル）、実行可能、アーカイブ、構造化の各プロパティと、依存関係の完全性（それぞれ432）。
 
 ## 元データの問題
 
@@ -111,7 +111,7 @@ Zephyr の妥当な SPDX 3 のうち2つは、変換した SPDX 2.3 が合格し
 
 ### 公開コレクション
 
-- bom-shelter は、見つかった SBOM をそのまま集めたものなので、妥当でないファイルが多い。18ファイルに、誤った形式の CPE 名が767件ある。例えば `cpe:2.3:a:golang:x/oauth2:…` では、`/` がエスケープされていない。37ファイルには、秒の小数部を持つ時刻のように、パターンに合わない値がある。
+- bom-shelter は、見つかった SBOM をそのまま集めたものなので、妥当でないファイルが多い。18ファイルに、誤った形式の CPE 名が767件ある。例えば `cpe:2.3:a:golang:x/oauth2:…` では、`/` がエスケープされていない。21ファイルでは、秒の小数部を持つなど、作成日時の形式が誤っている。15ファイルには、誤った `SPDXID` がある。
 - bomsmith は、bom-shelter の4ファイルの読み取りを拒否する。`maubot-spdx.json` はライセンス本文のリスト、`bashrc2-sbom-cdx.json` はスキャナーの出力なので、どちらも SBOM ではない。`powershell.spdx.json` では、`hasFiles` が配列ではない。`powershell-2.2.6.spdx.json` では、文書の後に Web ページの文字列が続いている。
 - spdx-examples の SPDX 3 の16ファイルは、ライセンス式に `NOASSERTION` を使用している。SPDX 3.0.1 には、このための `NoAssertionLicense` がある。
 - bom-examples の7ファイルは、1.6 のスキーマに合わない。例えば4ファイルには、IRI 参照ではない URL がある。

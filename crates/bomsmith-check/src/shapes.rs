@@ -124,8 +124,8 @@ fn default_message(constraint: &Constraint, count: usize) -> String {
             ValueTest::Kind(NodeKind::BlankNodeOrIri) => "the value is a literal".to_owned(),
             ValueTest::IsIn(_) => "the value is not one of the allowed values".to_owned(),
             ValueTest::Pattern(pattern) => format!("the value does not match {pattern}"),
-            ValueTest::AtLeast(least) => format!("the value is less than {}", bound(least)),
-            ValueTest::AtMost(most) => format!("the value is greater than {}", bound(most)),
+            ValueTest::AtLeast(least) => format!("the value is not at least {}", bound(least)),
+            ValueTest::AtMost(most) => format!("the value is not at most {}", bound(most)),
             ValueTest::Ask(_) => "the value does not satisfy the rule".to_owned(),
         },
         Constraint::MinCount(least) => {
@@ -136,7 +136,7 @@ fn default_message(constraint: &Constraint, count: usize) -> String {
         }
         Constraint::HasValue(wanted) => format!("the value {} is absent", bound(wanted)),
         Constraint::LessThanOrEquals(property) => {
-            format!("the value is greater than the value of {}", name(property))
+            format!("the value is not at most the value of {}", name(property))
         }
         Constraint::QualifiedMin(_, least) => {
             format!("fewer than {least} of the {count} values satisfy the rule")

@@ -17,7 +17,7 @@ Before this check, the Rust version had been tested only with the official examp
 | Source | Files | Format | Origin |
 | --- | --- | --- | --- |
 | Android | 2 | SPDX 2.3 | `sbom.spdx.json` of two Cuttlefish targets, build 17174557 of the branch `aosp-android-latest-release` on `ci.android.com` |
-| Zephyr | 20 | SPDX 2.2, 2.3, 3.0.1 | Releases `v3.7.0` and `v4.3.0`, and own builds of `hello_world` from `v4.5.1` with `west spdx` |
+| Zephyr | 20 | SPDX 2.1, 2.3, 3.0.1 | 2 files of the releases `v3.7.0` and `v4.3.0`, 10 files of own builds of `hello_world` from `v4.5.1` with `west spdx`, and 8 files of `west spdx` from the test data of `smhasan94/rollcall` on GitHub |
 | Xen | 6 | SPDX 3.0.1 | `harunobukurokawa/sbom-generate-workspace` on GitHub, commit `eb88427`, a third party and not the Xen Project |
 | Xen of AMD | 3 | SPDX 2.2 | Yocto recipes of Xen, releases 2024.2, 2025.2, and 2026.1 |
 | Eclipse S-CORE | 6 | SPDX 2.3, CycloneDX | `reference_integration` 1.0.0, `persistency` 1.1.0, `kyron` 1.0.1 |
@@ -27,7 +27,7 @@ Before this check, the Rust version had been tested only with the official examp
 | Trivy 0.77.0 | 24 | SPDX 2.3, CycloneDX | Own scans of the same 8 images |
 | Releases | 4 | SPDX 2.2, 2.3 | Kubernetes 1.34.0, CPython 3.13.1, the manifest of Microsoft sbom-tool 4.1.5, and the file `.sbom` of syft 1.58.0 |
 | GitHub | 10 | SPDX 2.3 | The dependency graph of 10 public repositories, such as `kubernetes/kubernetes` and `torvalds/linux` |
-| bom-shelter | 52 | SPDX 2.2, 2.3, CycloneDX | The directory `in-the-wild` of `chainguard-dev/bom-shelter`, commit `89ed494` |
+| bom-shelter | 52 | SPDX 2.1, 2.2, 2.3, CycloneDX | The directory `in-the-wild` of `chainguard-dev/bom-shelter`, commit `89ed494` |
 | spdx-examples | 56 | SPDX 2, SPDX 3 | `spdx/spdx-examples`, commit `08a3552` |
 | bom-examples | 66 | CycloneDX | `CycloneDX/bom-examples`, commit `7d9172d` |
 
@@ -71,7 +71,7 @@ The rules that fail most often are these:
 
 - NTIA: another unique identifier (347 files), the supplier (326), and the version (227).
 - CISA: the context of the generation (507 files), the producer (425), and the hash (417).
-- BSI: the creator of the SBOM with an email or a URL (477 files), and the properties for executable, archive, and structured files (432 each).
+- BSI: the creator of the SBOM with an email or a URL (477 files), and the properties for executable, archive, and structured files and the completeness of the dependencies (432 each).
 
 ## Problems in the source data
 
@@ -111,7 +111,7 @@ The files are valid. In the SBOM of `reference_integration`, 187 of 422 packages
 
 ### Public collections
 
-- bom-shelter collects SBOMs as they were found, so many are invalid on purpose. 18 files have 767 CPE names with a wrong form, such as an unescaped `/` in `cpe:2.3:a:golang:x/oauth2:…`. 37 files have a value with a wrong pattern, such as a time with fractions of a second.
+- bom-shelter collects SBOMs as they were found, so many are invalid. 18 files have 767 CPE names with a wrong form, such as an unescaped `/` in `cpe:2.3:a:golang:x/oauth2:…`. 21 files have a creation time with a wrong form, such as fractions of a second, and 15 files have a wrong `SPDXID`.
 - bomsmith refuses 4 files of bom-shelter. `maubot-spdx.json` is a list of license texts, and `bashrc2-sbom-cdx.json` is the output of a scanner, so neither is an SBOM. In `powershell.spdx.json`, `hasFiles` is no array. `powershell-2.2.6.spdx.json` has the text of a web page after the document.
 - 16 SPDX 3 files of spdx-examples use `NOASSERTION` as a license expression. SPDX 3.0.1 has `NoAssertionLicense` for this.
 - 7 files of bom-examples do not follow the schema of 1.6. For example, four have a URL that is no IRI reference.
