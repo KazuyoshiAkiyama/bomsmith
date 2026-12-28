@@ -1,5 +1,3 @@
-//! The results of a check, and their report.
-
 use std::collections::BTreeSet;
 
 use crate::json::{Json, Number};
@@ -135,7 +133,6 @@ pub fn report(outcomes: &[Outcome]) -> String {
     report.pretty(&keys)
 }
 
-/// The path of a file as a URI reference.
 fn uri(path: &str) -> String {
     let mut uri = String::from(if path.starts_with('/') { "file://" } else { "" });
     for byte in path.bytes() {
@@ -160,18 +157,18 @@ fn sarif_result(diagnostic: &Diagnostic, artifact: &str) -> Json {
         diagnostic.message.clone()
     };
     let subject = &diagnostic.subject;
-    let mut physical = vec![("artifactLocation", Json::object([("uri", artifact.into())]))];
-    if let Some(Position { line, column }) = subject.position {
-        let region = Json::object([("startLine", count(line)), ("startColumn", count(column))]);
-        physical.push(("region", region));
-    }
-    let physical = physical
-        .into_iter()
-        .map(|(key, value)| (key.to_owned(), value));
+    // GitHub code scanning refuses a result without a region.
+    let first = Position { line: 1, column: 1 };
+    let Position { line, column } = subject.position.unwrap_or(first);
+    let region = Json::object([("startLine", count(line)), ("startColumn", count(column))]);
+    let physical = Json::object([
+        ("artifactLocation", Json::object([("uri", artifact.into())])),
+        ("region", region),
+    ]);
     let logical = subject.focus.iter().chain(&subject.location);
     let logical = logical.map(|name| Json::object([("fullyQualifiedName", name.as_str().into())]));
     let location = Json::object([
-        ("physicalLocation", Json::Object(physical.collect())),
+        ("physicalLocation", physical),
         ("logicalLocations", Json::Array(logical.collect())),
     ]);
     Json::object([
@@ -187,9 +184,12 @@ pub fn sarif(outcomes: &[Outcome], input: &str, version: &str) -> String {
     let artifact = uri(input);
     let diagnostics = || outcomes.iter().flat_map(|outcome| &outcome.diagnostics);
     let rules: BTreeSet<&str> = diagnostics().map(|d| d.rule.as_str()).collect();
-    let rules = rules
-        .into_iter()
-        .map(|rule| Json::object([("id", rule.into())]));
+    let rules = rules.into_iter().map(|rule| {
+        Json::object([
+            ("id", rule.into()),
+            ("shortDescription", Json::object([("text", rule.into())])),
+        ])
+    });
     let driver = Json::object([
         ("name", "bomsmith".into()),
         ("version", version.into()),

@@ -30,7 +30,8 @@ pub(crate) fn items<'a>(fields: &'a Object, key: &str) -> &'a [Json] {
 }
 
 /// RFC 3986 section 2.1. Only an unreserved character stays, so two names give two texts.
-pub(crate) fn percent_encode(text: &str) -> String {
+/// The form of a `bom-ref` at the end of an IRI.
+pub fn percent_encode(text: &str) -> String {
     let encoded = text.bytes().map(|byte| match byte {
         b'-' | b'.' | b'_' | b'~' => char::from(byte).to_string(),
         byte if byte.is_ascii_alphanumeric() => char::from(byte).to_string(),

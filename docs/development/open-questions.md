@@ -1388,3 +1388,13 @@ Decided on 2026-12-28. Section 10 of `docs/development/spec.md` asks for a JSON 
 - Do nothing. A user searches a large file for an identifier.
 
 A blank node without a name, a part of CycloneDX without a `bom-ref`, and an identifier that the conversion changes have no place in the report. `--sarif FILE` writes SARIF next to the report of bomsmith.
+
+## B64. What the packs accept as present (needs review)
+
+A review of `check` on 2026-12-28 found these cases. The packs are drafts, and their rules stay until a person who knows the standards decides.
+
+- An empty name, version, or Package URL satisfies the rules of `ntia` and `cisa`.
+- A license `NOASSERTION` or `NONE` satisfies the license rules, and a supplier `NOASSERTION` does not satisfy the supplier rule. The conversion writes an element for the first and nothing for the second.
+- The rules do not read the email of a CycloneDX author without a name, `swid`, `author` and `publisher` of a component, `STATIC_LINK` and `DYNAMIC_LINK` of SPDX 2.3, and an external reference of the type `npm`.
+
+One case is decided. The conversion moves the checksums of an SPDX 2.3 package with a `packageFileName` to its distribution file. The hash rules of `cisa` and `bsi-tr-03183-2` now also accept the hash of that file, because BSI TR-03183-2 asks for the hash of the deployable form.

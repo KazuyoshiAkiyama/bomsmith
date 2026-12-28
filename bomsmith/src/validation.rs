@@ -13,7 +13,7 @@ use bomsmith_model::diagnostic::{self, Diagnostic, Outcome, Position, Severity, 
 use bomsmith_model::json::{self, Json};
 use bomsmith_validate::{Format, add_places, check_cyclonedx, check_schema, check_spdx2};
 
-use super::{USAGE, file_bytes, print, read_graph, read_model, read_spdx2, write_file};
+use super::{USAGE, file_bytes, file_name, print, read_model, read_spdx2, write_file};
 
 pub(super) fn check_packs(
     files: &Files,
@@ -32,14 +32,17 @@ pub(super) fn check_packs(
     let mut sarif = None;
     for option in options.chunks(2) {
         let pack = match option {
-            ["--sarif", file] => {
+            ["--sarif", file] if sarif.is_none() => {
                 sarif = Some(*file);
                 continue;
             }
             ["--pack", id] => PACKS.iter().find(|pack| pack.id == *id),
             _ => None,
         };
-        packs.push(pack.ok_or_else(|| format!("{USAGE}\npacks: {}", ids()))?);
+        let pack = pack.ok_or_else(|| format!("{USAGE}\npacks: {}", ids()))?;
+        if !packs.iter().any(|p: &&check::Pack| p.id == pack.id) {
+            packs.push(pack);
+        }
     }
     if packs.is_empty() {
         if format != "spdx3" {
@@ -48,13 +51,29 @@ pub(super) fn check_packs(
         packs = check::default_packs();
     }
     let graph = match format {
-        "spdx3" => read_graph(&read_model(context)?, input)?,
+        "spdx3" => {
+            let at_input = |e| format!("{input}: {e}");
+            let bytes = file_bytes(input)?;
+            let bytes = json::parse_sbom(&bytes)
+                .ok()
+                .and_then(with_graph)
+                .map_or(bytes, |json| json.to_string().into_bytes());
+            spdx3::read(&read_model(context)?.context, &bytes).map_err(at_input)?
+        }
         "cdx" => {
             let read = cdx::read(&file_bytes(input)?).map_err(|e| format!("{input}: {e}"))?;
             // The time of the run would hide that the input has no time.
-            cdx_to_spdx3::convert(&read.fields, input, None)
+            cdx_to_spdx3::convert(&read.fields, file_name(input), None)
         }
-        _ => spdx2_to_spdx3::convert(&read_spdx2(format, input)?.document).graph,
+        _ => {
+            let read = read_spdx2(format, input)?;
+            if read.losses.iter().any(|loss| loss.unread_part().is_some()) {
+                eprintln!(
+                    "{input}: warning: bomsmith did not read each line; `validate tv` names them"
+                );
+            }
+            spdx2_to_spdx3::convert(&read.document).graph
+        }
     };
     let outcomes = check::check(&graph, &packs).map_err(|e| format!("{input}: {e}"))?;
     files.write(outcomes, sarif)
@@ -187,7 +206,6 @@ fn with_graph(document: Json) -> Option<Json> {
     Some(Json::object([("@context", context), ("@graph", graph)]))
 }
 
-/// The format and the files of `validate` and `check`.
 pub(super) struct Files<'a> {
     pub(super) format: &'a str,
     pub(super) input: &'a str,
@@ -200,11 +218,8 @@ impl Files<'_> {
             let bytes = file_bytes(self.input)?;
             let at_input = |e| format!("{}: {e}", self.input);
             let text = std::str::from_utf8(&bytes).map_err(|e| at_input(e.to_string()))?;
-            add_places(
-                &mut outcomes,
-                &json::parse_sbom(&bytes).map_err(at_input)?,
-                text,
-            );
+            let json = json::parse_sbom(&bytes).map_err(at_input)?;
+            add_places(&mut outcomes, &json, text, cdx_to_spdx3::percent_encode);
         }
         write_file(self.report, &diagnostic::report(&outcomes))?;
         if let Some(path) = sarif {

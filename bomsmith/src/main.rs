@@ -260,11 +260,8 @@ impl Convert<'_> {
                 self.input, input.spec_version
             );
         }
-        let name = Path::new(self.input)
-            .file_name()
-            .and_then(OsStr::to_str)
-            .unwrap_or(self.input);
-        let graph = cdx_to_spdx3::convert(&input.fields, name, Some(&time_of_run()?));
+        let graph =
+            cdx_to_spdx3::convert(&input.fields, file_name(self.input), Some(&time_of_run()?));
         let output = self.model.write_text(&graph);
         let loss = |(path, value): &(String, Json)| {
             Json::object([
@@ -461,6 +458,11 @@ fn file_bytes(path: &str) -> Result<Vec<u8>, String> {
 
 fn read_model(path: &str) -> Result<Model, String> {
     Model::with_context(&json::parse(&file_bytes(path)?)?).map_err(|e| format!("{path}: {e}"))
+}
+
+fn file_name(path: &str) -> &str {
+    let name = Path::new(path).file_name().and_then(OsStr::to_str);
+    name.unwrap_or(path)
 }
 
 fn read_graph(model: &Model, path: &str) -> Result<Graph, String> {

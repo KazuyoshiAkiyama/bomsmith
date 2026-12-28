@@ -72,31 +72,47 @@ pub(super) fn visit<'a>(
     }
 }
 
-/// Finds the object of each node: `spdxId` and `@id` are its name, and a conversion to SPDX 3 ends its IRI with `SPDXID` or `bom-ref`.
-fn locations_of_nodes(document: &Json, nodes: HashSet<&str>) -> HashMap<String, String> {
+/// A conversion to SPDX 3 ends the IRI of a node with `SPDXID`, or with `bom-ref` in the form of `encode`.
+fn locations_of_nodes(
+    document: &Json,
+    nodes: &HashSet<&str>,
+    encode: fn(&str) -> String,
+) -> HashMap<String, String> {
     let mut by_ending: HashMap<&str, Vec<&str>> = HashMap::new();
-    for node in &nodes {
+    for node in nodes {
         if let Some((_, ending)) = node.rsplit_once('#') {
             by_ending.entry(ending).or_default().push(node);
         }
     }
     let mut found: HashMap<String, String> = HashMap::new();
-    visit(document, None, &mut |value, path| {
-        let (Json::Text(id), Step::Key(key)) = (value, path.step) else {
+    let mut seen = |value: &Json, path: Option<&Path>| {
+        let id = |key| value.get(key).and_then(Json::as_text);
+        let is_reference = value
+            .as_object()
+            .is_some_and(|object| object.into_iter().count() == 1);
+        let named: &[&str] = if let Some(id) = id("spdxId").or(id("@id")).filter(|_| !is_reference)
+        {
+            nodes.get(id).map(std::slice::from_ref).unwrap_or_default()
+        } else if let Some(id) = id("SPDXID") {
+            by_ending.get(id).map(Vec::as_slice).unwrap_or_default()
+        } else if let Some(id) = id("bom-ref") {
+            let ending = encode(id);
+            by_ending
+                .get(ending.as_str())
+                .map(Vec::as_slice)
+                .unwrap_or_default()
+        } else {
             return;
         };
-        let named = match key {
-            "spdxId" | "@id" => nodes.get(id.as_str()).map(std::slice::from_ref),
-            "SPDXID" | "bom-ref" => by_ending.get(id.as_str()).map(Vec::as_slice),
-            _ => None,
-        };
-        for node in named.unwrap_or_default() {
+        for node in named {
             if !found.contains_key(*node) {
-                let owner = path.parent.map(Path::pointer).unwrap_or_default();
-                found.insert((*node).to_owned(), owner);
+                let location = path.map(Path::pointer).unwrap_or_default();
+                found.insert((*node).to_owned(), location);
             }
         }
-    });
+    };
+    seen(document, None);
+    visit(document, None, &mut |value, path| seen(value, Some(path)));
     found
 }
 
@@ -227,8 +243,12 @@ fn positions<'p>(
     positions
 }
 
-/// Adds the location of each focus node, and the line and column of each location.
-pub fn add_places(outcomes: &mut [Outcome], document: &Json, text: &str) {
+pub fn add_places(
+    outcomes: &mut [Outcome],
+    document: &Json,
+    text: &str,
+    encode: fn(&str) -> String,
+) {
     let subjects = || {
         outcomes
             .iter()
@@ -237,7 +257,7 @@ pub fn add_places(outcomes: &mut [Outcome], document: &Json, text: &str) {
     };
     let nodes: HashSet<&str> = subjects().filter_map(|s| s.focus.as_deref()).collect();
     if !nodes.is_empty() {
-        let locations = locations_of_nodes(document, nodes);
+        let locations = locations_of_nodes(document, &nodes, encode);
         for diagnostic in outcomes.iter_mut().flat_map(|o| &mut o.diagnostics) {
             let subject = &mut diagnostic.subject;
             if let Some(focus) = &subject.focus {

@@ -123,13 +123,15 @@ A rule pack is a set of SHACL rules. For `spdx3`, bomsmith applies `spdx-3.0.1` 
 | `cisa-vex` | The CISA Minimum Requirements for VEX (2023) |
 | `bsi-tr-03183-2` | The required data fields of BSI TR-03183-2 2.1.0 |
 
-The rules are for SPDX 3.0.1, so bomsmith first converts another format in memory. Each `focus` in the report is therefore the IRI of an element in the converted document. `location`, `line`, and `column` name the element in the input. They are absent when the element has no identifier in the input, and for `tv`. `check` does not add the time of the run to a CycloneDX document without a timestamp, so the rules for the timestamp still find that it is absent.
+The rules are for SPDX 3.0.1, so bomsmith first converts another format in memory. Each `focus` in the report is therefore the IRI of an element in the converted document. `location`, `line`, and `column` name the element in the input. They are absent when bomsmith cannot find the element, for example a component without a `bom-ref`, and for `tv`. `check` does not add the time of the run to a CycloneDX document without a timestamp, so the rules for the timestamp still find that it is absent.
+
+A pack tells whether a field is present, and not whether its value is useful: an empty version or a license `NOASSERTION` is present. Run `validate` first, because it finds the mistakes of the format, such as two packages with one identifier.
 
 The packs for a standard are drafts, and a person who knows the standard has not reviewed them yet.
 
 ## Write the results as SARIF
 
-`--sarif FILE` of `validate` and `check` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path.
+`--sarif FILE` of `validate` and `check` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.
 
 ## Exit codes
 

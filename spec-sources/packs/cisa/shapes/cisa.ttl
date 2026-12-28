@@ -98,14 +98,14 @@ cisa:ComponentIdentifiers a sh:NodeShape ;
 
 cisa:ComponentHash a sh:NodeShape ;
   rdfs:label "Component hash" ;
-  rdfs:comment "Fields 'Component Hash Value' and 'Component Hash Algorithm': a cryptographic hash of the component." ;
+  rdfs:comment "Fields 'Component Hash Value' and 'Component Hash Algorithm': a cryptographic hash of the component, or of the file that a hasDistributionArtifact relationship names." ;
   rdfs:seeAlso <https://www.cisa.gov/sites/default/files/2026-07/2026_cisa_sbom_minimum_elements_508c.pdf> ;
   sh:targetClass software:Package ;
-  sh:property [
-    sh:path core:verifiedUsing ;
-    sh:qualifiedValueShape [ sh:class core:Hash ] ;
-    sh:qualifiedMinCount 1 ;
-    sh:message "the component has no hash (verifiedUsing a Hash)"@en ] .
+  sh:or (
+    [ sh:path core:verifiedUsing ; sh:qualifiedValueShape [ sh:class core:Hash ] ; sh:qualifiedMinCount 1 ]
+    [ sh:path ( <urn:bomsmith:rel:hasDistributionArtifact> core:verifiedUsing ) ; sh:qualifiedValueShape [ sh:class core:Hash ] ; sh:qualifiedMinCount 1 ]
+  ) ;
+  sh:message "neither the component nor its distribution artifact has a hash (verifiedUsing a Hash)"@en .
 
 cisa:ComponentLicense a sh:NodeShape ;
   rdfs:label "Component license" ;

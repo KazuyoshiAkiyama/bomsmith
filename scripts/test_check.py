@@ -76,6 +76,52 @@ class Command(unittest.TestCase):
         self.assertEqual(ntia("cdx", dict(bom, metadata=author, components=[component, dict(component, **{"bom-ref": "b", "name": "b"})],
                                           dependencies=[{"ref": "a", "dependsOn": ["b"]}])), [])
 
+    def test_a_line_that_is_not_read_gives_a_warning(self):
+        with tempfile.TemporaryDirectory() as d:
+            source = pathlib.Path(d, "in.spdx")
+            source.write_text("no tag\n", encoding="utf-8")
+            p = subprocess.run([BOMSMITH, "check", "tv", CONTEXT, source, pathlib.Path(d, "r.json"), "--pack", "core"], capture_output=True, text=True)
+            self.assertIn("did not read each line", p.stderr)
+
+    def test_the_hash_of_the_distribution_file_is_a_hash_of_the_package(self):
+        def rules(**fields):
+            package = {"SPDXID": "SPDXRef-a", "name": "a", "downloadLocation": "NONE", **fields}
+            document = {"spdxVersion": "SPDX-2.3", "dataLicense": "CC0-1.0", "SPDXID": "SPDXRef-DOCUMENT", "name": "d", "documentNamespace": "https://e.org/d",
+                        "creationInfo": {"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t"]}, "packages": [package]}
+            _, packs = bomsmith(document, "--pack", "cisa", "--pack", "bsi-tr-03183-2", format="json")
+            return [r["rule"].rsplit(":", 1)[-1] for p in packs for r in p["results"] if r["rule"].endswith("Hash")]
+        checksums = [{"algorithm": "SHA512", "checksumValue": "a" * 128}]
+        self.assertEqual(rules(packageFileName="a.tgz"), ["ComponentHash", "Hash"])
+        self.assertEqual(rules(checksums=checksums), [])
+        self.assertEqual(rules(checksums=checksums, packageFileName="a.tgz"), [])
+
+    def test_a_result_has_the_place_of_the_element_and_not_of_a_reference(self):
+        doc = document({**relationship(NS + "a"), "from": {"@id": NS + "p"}})
+        doc["@graph"].reverse()
+        _, [pack] = bomsmith(doc, "--pack", "ntia")
+        at = next(i for i, n in enumerate(doc["@graph"]) if n["type"] == "software_Package")
+        self.assertEqual({r["location"] for r in pack["results"] if r["focus"] == NS + "p"}, {f"/@graph/{at}"})
+        refs = ["a b", "a%20b", "pkg:npm/l@1#x"]
+        bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "name": "n", "bom-ref": ref} for ref in refs]}
+        _, [pack] = bomsmith(bom, "--pack", "ntia", format="cdx")
+        found = {r["focus"].rsplit("#", 1)[-1]: r["location"] for r in pack["results"] if r["rule"].endswith("ComponentVersion")}
+        self.assertEqual(found, {"a%20b": "/components/0", "a%2520b": "/components/1", "pkg%3Anpm%2Fl%401%23x": "/components/2"})
+
+    def test_an_option_that_is_given_twice(self):
+        _, packs = bomsmith(document(), "--pack", "core", "--pack", "core")
+        self.assertEqual([p["id"] for p in packs], ["core"])
+        self.assertEqual(bomsmith(document(), "--sarif", "a", "--sarif", "b"), (2, None))
+
+    def test_a_document_of_one_element_needs_no_graph(self):
+        whole = document()
+        [info, agent, _] = whole["@graph"]
+        doc = {"@context": whole["@context"], **agent, "creationInfo": {k: v for k, v in info.items() if k != "@id"}}
+        self.assertEqual(bomsmith(doc)[0], 0)
+
+    def test_the_report_does_not_depend_on_the_folder_of_the_input(self):
+        bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "name": "a"}]}
+        self.assertEqual(*(bomsmith(bom, "--pack", "ntia", format="cdx") for _ in range(2)))
+
     def test_a_warning_alone_exits_with_0(self):
         person = {"type": "Person", "spdxId": NS + "b", "name": "B",
                   "externalIdentifier": [{"type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": "no address"}]}
