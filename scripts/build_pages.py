@@ -268,6 +268,8 @@ STYLE = """<style>
 pre.excerpt mark { display: inline-block; min-width: 100%; background: #fff3b0; color: #111; font-weight: bold; }
 pre.excerpt .number, pre.excerpt .gap { color: #6a6a6a; font-weight: normal; user-select: none; }
 pre.file { max-height: 32em; overflow: auto; }
+table.examples { table-layout: fixed; width: 100%; overflow-wrap: anywhere; }
+table.examples th:first-child { width: 30%; }
 </style>
 """
 
@@ -432,13 +434,13 @@ def example_of_conversion(tr, case, other_language: str) -> str:
 def index_of_conversions(tr, cases, other_language: str) -> str:
     parts = [page_head(tr, tr("Conversion examples"), [other_language]),
              tr("SPDX 2.3, SPDX 3.0.1, and CycloneDX hold different data. Each page shows with real files how bomsmith converts one kind of value: the input, the output, the loss list, and the restored document.") + "\n",
-             tr("The loss list holds each value that the output cannot give back, and `bomsmith restore` uses it to restore the input.") + "\n"]
+             tr("The loss list holds each value that the output cannot give back, and `bomsmith restore` uses it to restore the input.") + "\n", STYLE]
     groups = {}
     for case in cases:
         groups.setdefault(case["group"], []).append(case)
     for group, members in groups.items():
         parts.append(f'## {tr(group)}\n\n| {tr("Example")} | {tr("What bomsmith does")} |\n| --- | --- |\n' + "\n".join(
-            f'| [{tr(c["title"])}]({c["id"]}.html) | {tr(c["result"]).replace("|", chr(92) + "|")} |' for c in members) + "\n")
+            f'| [{tr(c["title"])}]({c["id"]}.html) | {tr(c["result"]).replace("|", chr(92) + "|")} |' for c in members) + "\n{: .examples}\n")
     return "\n".join(parts)
 
 

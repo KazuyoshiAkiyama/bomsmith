@@ -40,6 +40,13 @@ class ConversionExamples(unittest.TestCase):
             listed = re.findall(r"\]\((\w+)\.html\)", (folder / "index.md").read_text(encoding="utf-8"))
             self.assertEqual(sorted(listed), sorted(p.stem for p in folder.glob("*.md") if p.stem != "index"))
 
+    def test_each_table_of_the_index_has_the_same_columns(self):
+        for page in (self.site / "index.md", self.site / "ja" / "index.md"):
+            text = page.read_text(encoding="utf-8")
+            with self.subTest(page=page):
+                self.assertEqual(text.count("| --- | --- |"), text.count("|\n{: .examples}\n"))
+                self.assertIn("table.examples { table-layout: fixed;", text)
+
     def test_the_section_of_a_conversion_has_only_its_direction(self):
         directions = {"SPDX 2.3 to SPDX 3": {"json", "tv"}, "SPDX 3 to SPDX 2.3": {"spdx3"},
                       "CycloneDX to SPDX 3": {"cdx"}, "SPDX 3 to CycloneDX": {"spdx3-to-cdx"}}
