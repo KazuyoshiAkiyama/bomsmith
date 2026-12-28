@@ -1,5 +1,5 @@
 {
- "about": "Each case shows how bomsmith converts one kind of value. scripts/conversion_examples.py converts and restores the inputs, and scripts/build_pages.py makes a page of each case in English and in Japanese. docs/ja/pages.json has the Japanese texts.",
+ "about": "Each case shows how bomsmith converts one kind of value. scripts/conversion_examples.py converts and restores the inputs, and scripts/build_pages.py makes a page of each case in English and in Japanese. docs/ja/pages.json has the Japanese texts. The marks of a case name the lines that its page colors, and scripts/excerpts.py gives their form. The lossRows and notApplied are texts of the entries that the tables show.",
  "cases": [
   {
    "id": "D1",
@@ -20,7 +20,22 @@
      "has",
      "\"software_homePage\":\"\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"homepage\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "software_homePage"
+      ],
+      "lossRows": [
+       "/homepage"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D2",
@@ -41,7 +56,26 @@
      "has",
      "SPDX 2.X LicenseInfoInFiles: MIT, Apache-2.0"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "licenseInfoFromFiles"
+    ],
+    "steps": [
+     {
+      "output": [
+       [
+        "LicenseInfoInFiles",
+        "\"statement\""
+       ],
+       [
+        "LicenseInfoInFiles",
+        "\"subject\""
+       ]
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D3",
@@ -72,7 +106,26 @@
      "has",
      "\"external-ref-type\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "licenseComments",
+     "noticeText",
+     "\"referenceType\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "externalRefType"
+      ],
+      "lossRows": [
+       "license-comments",
+       "notice-text",
+       "external-ref-type"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D4",
@@ -103,7 +156,22 @@
      "has",
      "\"name\":\"Carl <carl@example.org>\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "fileContributors"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"name\": \"Bob\"",
+       "bob@example.org",
+       "\"name\": \"Ann (ACME",
+       "\"name\": \"Carl <"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D5",
@@ -134,7 +202,42 @@
      "lacks",
      "\"original\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     [
+      "DEPENDENCY_OF",
+      "\"spdxElementId\""
+     ],
+     "DEPENDENCY_OF",
+     [
+      "DEPENDENCY_OF",
+      "\"relatedSpdxElement\""
+     ],
+     "revieweds"
+    ],
+    "steps": [
+     {
+      "output": [
+       "bomsmith:spdx2:",
+       "extension_cdxPropValue",
+       [
+        "from the lock file",
+        "\"from\""
+       ],
+       [
+        "from the lock file",
+        "\"relationshipType\""
+       ],
+       [
+        "from the lock file",
+        "\"to\""
+       ],
+       "\"annotationType\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D6",
@@ -143,7 +246,7 @@
    "situation": "`documentDescribes` and `hasFiles` say the same as a relationship, and SPDX 3 has only the relationship.",
    "result": "The relationship is written, and the report declares that its source was the member.",
    "reason": "The reverse conversion cannot tell the two forms apart.",
-   "look": "The report has `relationship-source`. The reverse conversion writes `documentDescribes` again, so the loss list has no entry for it. It never writes `hasFiles`, so `hasFiles` is a loss.",
+   "look": "The report has `relationship-source`. The reverse conversion writes `documentDescribes` again, so the loss list has no entry for it.",
    "record": "B53",
    "input": "d6.spdx.json",
    "steps": [
@@ -165,7 +268,25 @@
      "has",
      "\"documentDescribes\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "documentDescribes"
+    ],
+    "steps": [
+     {
+      "output": [
+       [
+        "#sbom\"",
+        "rootElement"
+       ]
+      ],
+      "report": [
+       "relationship-source"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D7",
@@ -196,7 +317,25 @@
      "lacks",
      "licenseDeclared"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "NOASSERTION",
+     "NONE"
+    ],
+    "steps": [
+     {
+      "output": [
+       "hasDeclaredLicense",
+       "NoAssertionLicense"
+      ],
+      "lossRows": [
+       "/homepage",
+       "/supplier"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D8",
@@ -222,7 +361,23 @@
      "has",
      "\"givesInputBack\":false"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "broken"
+    ],
+    "steps": [
+     {
+      "output": [
+       "broken"
+      ],
+      "losses": [
+       "givesInputBack",
+       "\"unread\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D9",
@@ -248,7 +403,29 @@
      "has",
      "urn:other:file-1"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"spdxId\": \"urn:other:file-1\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"SPDXID\": \"SPDXRef-68b3ae0edee12326\""
+      ],
+      "losses": [
+       [
+        "\"original\": \"urn:other:file-1\"",
+        "SPDXRef-68b3"
+       ],
+       [
+        "\"original\": \"urn:other:file-1\"",
+        "\"original\""
+       ]
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D10",
@@ -274,7 +451,23 @@
      "has",
      "\"original\":\"_:c\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"_:h\"",
+     "\"_:c\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "checksums"
+      ],
+      "lossRows": [
+       "contentIdentifier"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D20",
@@ -300,7 +493,31 @@
      "has",
      "bomsmith"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"metadata\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"created\"",
+       "\"createdBy\"",
+       "\"name\": \"bomsmith\"",
+       "metadata.authors",
+       [
+        "metadata.authors",
+        "PropValue"
+       ],
+       "metadata.timestamp",
+       [
+        "metadata.timestamp",
+        "PropValue"
+       ]
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D21",
@@ -326,7 +543,24 @@
      "has",
      "bomsmith:cdx:metadata.lifecycles"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "lifecycles"
+    ],
+    "steps": [
+     {
+      "output": [
+       "software_sbomType",
+       "metadata.lifecycles",
+       [
+        "metadata.lifecycles",
+        "PropValue"
+       ]
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D22",
@@ -362,7 +596,39 @@
      "has",
      "bomsmith:cdx:externalReferences"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     [
+      "https://example.org/vulnerability-assertion",
+      "\"type\""
+     ],
+     [
+      "https://example.org/attestation",
+      "\"type\""
+     ],
+     [
+      "https://example.org/quality-metrics",
+      "\"type\""
+     ],
+     [
+      "https://example.org/security-contact",
+      "\"type\""
+     ]
+    ],
+    "steps": [
+     {
+      "output": [
+       "externalRefType",
+       "cdx:externalReferences",
+       [
+        "cdx:externalReferences",
+        "PropValue"
+       ]
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D23",
@@ -383,7 +649,19 @@
      "has",
      "CycloneDX analysis state: exploitable"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"analysis\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "security_actionStatement"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D24",
@@ -404,7 +682,19 @@
      "has",
      "\"annotationType\":\"other\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"annotations\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "annotationType"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D25",
@@ -430,7 +720,52 @@
      "has",
      "\"completeness\":\"complete\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"services\"",
+     "\"dependsOn\": []"
+    ],
+    "steps": [
+     {
+      "output": [
+       [
+        "CycloneDX service",
+        "\"type\": \"software_Package\""
+       ],
+       [
+        "CycloneDX service",
+        "\"name\""
+       ],
+       [
+        "CycloneDX service",
+        "\"spdxId\""
+       ],
+       [
+        "\"complete\"",
+        "completeness"
+       ],
+       [
+        "\"complete\"",
+        "\"from\""
+       ],
+       [
+        "\"complete\"",
+        "relationshipType"
+       ],
+       [
+        "\"complete\"",
+        "\"to\""
+       ],
+       "bomsmith:cdx:service",
+       [
+        "bomsmith:cdx:service",
+        "PropValue"
+       ]
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D30",
@@ -456,7 +791,25 @@
      "has",
      "\"original\":\"archive\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"archive\""
+    ],
+    "steps": [
+     {
+      "output": [
+       [
+        "sources",
+        "\"type\""
+       ]
+      ],
+      "lossRows": [
+       "archive"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D31",
@@ -487,7 +840,35 @@
      "has",
      "\"lifecycles\":[{\"name\":\"runtime\"}]"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "software_sbomType",
+     "externalRefType"
+    ],
+    "steps": [
+     {
+      "output": [
+       [
+        "security.txt",
+        "\"type\""
+       ],
+       [
+        "https://example.org/policy",
+        "\"type\""
+       ],
+       [
+        "https://example.org/metrics",
+        "\"type\""
+       ],
+       "\"lifecycles\""
+      ],
+      "lossRows": [
+       "/externalRef/"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D32",
@@ -513,7 +894,21 @@
      "has",
      "\"state\":\"resolved\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"completeness\"",
+     "\"fixedIn\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"aggregate\"",
+       "\"state\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "D26",
@@ -539,7 +934,28 @@
      "lacks",
      "\"to\":[\"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib\"]"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"versions\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"relationshipType\": \"affects\"",
+       [
+        "\"affects\"",
+        "\"to\""
+       ],
+       "cdx:vulnerability",
+       [
+        "cdx:vulnerability",
+        "PropValue"
+       ]
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J11",
@@ -570,7 +986,35 @@
      "has",
      "ai_domain"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "ai_AIPackage",
+     "ai_domain",
+     "dataset_DatasetPackage",
+     "datasetType"
+    ],
+    "steps": [
+     {
+      "output": [
+       [
+        "classifier",
+        "\"type\""
+       ],
+       [
+        "images",
+        "\"type\""
+       ]
+      ],
+      "lossRows": [
+       "ai_AIPackage",
+       "ai_domain",
+       "dataset_DatasetPackage",
+       "datasetType"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J12",
@@ -591,7 +1035,26 @@
      "has",
      "\"name\":\"https://example.org/sample#SPDXRef-app\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     [
+      "\"software_Package\"",
+      "\"type\""
+     ],
+     [
+      "\"software_Package\"",
+      "\"spdxId\""
+     ]
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"name\": \"https://example.org/sample#SPDXRef-app\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J13",
@@ -617,7 +1080,20 @@
      "has",
      "\"expression\":\"LicenseRef-own\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "simplelicensing_licenseExpression"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"id\": \"MIT\"",
+       "\"expression\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J14",
@@ -643,7 +1119,23 @@
      "has",
      "https://example.net/other#SPDXRef-lib"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "https://example.net/other",
+     "urn:cdx:"
+    ],
+    "steps": [
+     {
+      "output": [
+       "urn:cdx:"
+      ],
+      "lossRows": [
+       "https://example.net/other"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J15",
@@ -669,7 +1161,25 @@
      "has",
      "\"name\":\"cdx-gen\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "syft-1.0",
+     "cdx-gen"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"syft\"",
+       [
+        "\"syft\"",
+        "\"version\""
+       ],
+       "cdx-gen"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J17",
@@ -700,7 +1210,62 @@
      "has",
      "SPDXRef-shared"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     [
+      "#SPDXRef-r1\"",
+      "\"from\""
+     ],
+     [
+      "#SPDXRef-r1\"",
+      "\"relationshipType\""
+     ],
+     [
+      "#SPDXRef-r1\"",
+      "\"to\""
+     ],
+     [
+      "#SPDXRef-r2\"",
+      "\"from\""
+     ],
+     [
+      "#SPDXRef-r2\"",
+      "\"relationshipType\""
+     ],
+     [
+      "#SPDXRef-r2\"",
+      "\"to\""
+     ],
+     [
+      "#SPDXRef-r0\"",
+      "\"from\""
+     ],
+     [
+      "#SPDXRef-r0\"",
+      "\"relationshipType\""
+     ],
+     [
+      "#SPDXRef-r0\"",
+      "\"to\""
+     ]
+    ],
+    "steps": [
+     {
+      "output": [
+       [
+        "\"SPDXRef-app\"",
+        "\"components\""
+       ],
+       "\"bom-ref\": \"SPDXRef-shared\"",
+       "\"name\": \"shared\""
+      ],
+      "lossRows": [
+       "contains"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J18",
@@ -731,7 +1296,25 @@
      "has",
      "MIT AND Apache-2.0"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "simplelicensing_licenseExpression",
+     "hasDeclaredLicense",
+     "hasConcludedLicense"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"licenses\""
+      ],
+      "lossRows": [
+       "MIT AND Apache-2.0",
+       "hasConcludedLicense"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J19",
@@ -757,7 +1340,23 @@
      "has",
      "\"state\":\"resolved\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "security_VexAffected",
+     "security_VexFixed",
+     "\"affects\"",
+     "\"fixedIn\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"id\": \"CVE-2026-0001\"",
+       "\"analysis\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J20",
@@ -783,7 +1382,24 @@
      "has",
      "security_CvssV3VulnAssessmentRelationship"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "security_score",
+     "security_severity",
+     "security_vectorString"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"vulnerabilities\""
+      ],
+      "lossRows": [
+       "security_score"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J21",
@@ -814,7 +1430,23 @@
      "has",
      "CVE-2026-0001"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"ExampleBleed\"",
+     "\"externalIdentifier\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"ExampleBleed\""
+      ],
+      "lossRows": [
+       "/externalIdentifier"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J22",
@@ -841,7 +1473,33 @@
      "has",
      "\"affects\":[{\"ref\":\"old\"}]"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"affects\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"relationshipType\": \"affects\"",
+       [
+        "\"affects\"",
+        "\"to\""
+       ],
+       "cdx:vulnerability",
+       [
+        "cdx:vulnerability",
+        "PropValue"
+       ]
+      ]
+     },
+     {
+      "output": [
+       "\"affects\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J2",
@@ -862,7 +1520,20 @@
      "has",
      "\"identifier\":\"id-3\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"identifier\""
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "/externalIdentifier"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J3",
@@ -883,7 +1554,29 @@
      "has",
      "CycloneDX"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"supportLevel\""
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "supportLevel"
+      ],
+      "losses": [
+       "\"from\": {",
+       "\"to\": {",
+       [
+        "\"support\"",
+        "\"field\""
+       ],
+       "\"original\": \"support\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J4",
@@ -899,7 +1592,39 @@
     "cdx",
     "spdx3"
    ],
-   "checks": []
+   "checks": [],
+   "marks": {
+    "input": [
+     "\"components\""
+    ],
+    "steps": [
+     {
+      "output": [
+       [
+        "#lib\"",
+        "\"name\": \"lib\""
+       ]
+      ],
+      "losses": [
+       [
+        "#SPDXRef-DOCUMENT",
+        "\"sha256\""
+       ]
+      ]
+     },
+     {
+      "output": [
+       "\"name\": \"lib\""
+      ],
+      "losses": [
+       [
+        "#SPDXRef-DOCUMENT\"",
+        "\"sha256\""
+       ]
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J5",
@@ -925,7 +1650,29 @@
      "has",
      "\"supplier\":\"NOASSERTION\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "supplier"
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "/supplier"
+      ],
+      "losses": [
+       "givesInputBack"
+      ],
+      "restored": [
+       "supplier"
+      ],
+      "restoreReport": [
+       "givesInputBack"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J7",
@@ -945,7 +1692,20 @@
     "part": "losses",
     "nest": 200
    },
-   "checks": []
+   "checks": [],
+   "marks": {
+    "input": [
+     "supplier"
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "/supplier"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J23",
@@ -966,7 +1726,20 @@
      "has",
      "\"original\":\"blue\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "vendorKey"
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "vendorKey"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J24",
@@ -987,7 +1760,33 @@
      "has",
      "\"/checksums/-\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "WHIRLPOOL",
+     [
+      "WHIRLPOOL",
+      "checksumValue"
+     ]
+    ],
+    "steps": [
+     {
+      "output": [
+       [
+        "\"other\"",
+        "\"algorithm\""
+       ],
+       [
+        "\"other\"",
+        "\"hashValue\""
+       ]
+      ],
+      "lossRows": [
+       "/checksums/-"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J25",
@@ -1008,7 +1807,31 @@
      "has",
      "\"givesInputBack\":true"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"confidence\"",
+     "\"name\": \"a\"",
+     "\"name\": \"b\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"name\": \"a\"",
+       "\"name\": \"b\"",
+       "confidence"
+      ],
+      "restored": [
+       "\"confidence\"",
+       "\"name\": \"a\"",
+       "\"name\": \"b\""
+      ],
+      "restoreReport": [
+       "givesInputBack"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J26",
@@ -1048,7 +1871,31 @@
      "has",
      "\"/homepage\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "homepage",
+     "supplier"
+    ],
+    "steps": [
+     {
+      "output": [
+       "software_homePage"
+      ],
+      "lossRows": [
+       "/homepage",
+       "/supplier"
+      ],
+      "restored": [
+       "homepage",
+       "supplier"
+      ],
+      "notApplied": [
+       "/homepage"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J27",
@@ -1069,7 +1916,28 @@
      "has",
      "\"other-form\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     [
+      "\"SpdxDocument\"",
+      "rootElement"
+     ]
+    ],
+    "steps": [
+     {
+      "output": [
+       "documentDescribes"
+      ],
+      "lossRows": [
+       "/rootElement"
+      ],
+      "losses": [
+       "\"total\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J29",
@@ -1095,7 +1963,19 @@
      "lacks",
      "hashValue"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "_:shared"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"checksums\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J30",
@@ -1116,7 +1996,23 @@
      "has",
      "\"givesInputBack\":false"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "DocumentComment"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"second\""
+      ],
+      "losses": [
+       "givesInputBack",
+       "\"unread\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J31",
@@ -1132,7 +2028,24 @@
     "json"
    ],
    "options": [],
-   "checks": []
+   "checks": [],
+   "marks": {
+    "input": [
+     "supplier"
+    ],
+    "steps": [
+     {
+      "output": [],
+      "report": [
+       "spdx2-to-spdx3/no-assertion",
+       [
+        "spdx2-to-spdx3/no-assertion",
+        "\"field\""
+       ]
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J32",
@@ -1160,7 +2073,38 @@
      "has",
      "summary"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "availableFrom",
+     "builtTime",
+     "summary"
+    ],
+    "steps": [
+     {
+      "output": [
+       "builtDate",
+       "summary"
+      ],
+      "lossRows": [
+       "availableFrom"
+      ]
+     },
+     {
+      "output": [
+       "builtTime",
+       "summary"
+      ]
+     },
+     {
+      "output": [],
+      "lossRows": [
+       "/builtTime",
+       "/summary"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J33",
@@ -1186,7 +2130,24 @@
      "has",
      "\"givesInputBack\":false"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "supplier"
+    ],
+    "steps": [
+     {
+      "output": [],
+      "losses": [
+       "\"losses\"",
+       "\"contentSha256\""
+      ],
+      "restoreReport": [
+       "givesInputBack"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J34",
@@ -1212,7 +2173,25 @@
      "lacks",
      "contentSha256"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"x\"",
+     "\"@id\": \"_:r"
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "\"x\""
+      ],
+      "losses": [
+       "givesInputBack",
+       "\"input\": {"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J48",
@@ -1238,7 +2217,23 @@
      "has",
      "\"example_value\":1"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "example_value"
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "example_value"
+      ],
+      "restored": [
+       "example_value"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J49",
@@ -1269,7 +2264,23 @@
      "has",
      "\"note\":[\"b\",\"a\",\"b\"]"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"note\""
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "/note"
+      ],
+      "losses": [
+       "contentSha256"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J51",
@@ -1290,7 +2301,23 @@
      "has",
      "\"example_value\":[1.5,5]"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "5.0"
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "\"original\": 5"
+      ],
+      "restored": [
+       "        5"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J53",
@@ -1341,7 +2368,28 @@
      "has",
      "\"extra\":\"F\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"checksums\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "verifiedUsing"
+      ],
+      "lossRows": [
+       "/checksums"
+      ],
+      "restored": [
+       "\"checksums\""
+      ],
+      "notApplied": [
+       "unread-input"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J52",
@@ -1367,7 +2415,36 @@
      "has",
      "\"givesInputBack\":true"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "_:kind",
+     "\"hashValue\": \"aa\""
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "#SPDXRef-x",
+       "_:b38dd03b"
+      ],
+      "restored": [
+       [
+        "\"hashValue\": \"aa\"",
+        "\"@id\""
+       ],
+       [
+        "\"hashValue\": \"aa\"",
+        "\"hashValue\""
+       ],
+       [
+        "\"name\": \"x\"",
+        "\"type\""
+       ]
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J59",
@@ -1388,7 +2465,23 @@
      "has",
      "\"endIntegerRange\":\"7777777777777777777777777777777777777777777777777777777777777777777777\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "endIntegerRange"
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "endIntegerRange"
+      ],
+      "restored": [
+       "endIntegerRange"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J62",
@@ -1419,7 +2512,23 @@
      "lacks",
      "7777777777"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "software_byteRange",
+     "software_lineRange"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"ranges\""
+      ],
+      "lossRows": [
+       "software_lineRange"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J60",
@@ -1440,7 +2549,27 @@
      "has",
      "\"rootElement\":[\"https://example.org/sample#SPDXRef-app\",\"https://example.org/sample#SPDXRef-lib\"]"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "externalDocumentId",
+     "\"spdxDocument\"",
+     "DocumentRef-self:"
+    ],
+    "steps": [
+     {
+      "output": [
+       [
+        "#sbom\"",
+        "rootElement"
+       ]
+      ],
+      "lossRows": [
+       "DocumentRef-self"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J61",
@@ -1466,7 +2595,27 @@
      "lacks",
      "software_primaryPurpose"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"spdxId\": \"https://example.org/sample#SPDXRef-lib\"",
+     [
+      "\"name\": \"lib\"",
+      "software_primaryPurpose"
+     ]
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"name\": \"lib\"",
+       [
+        "\"name\": \"lib\"",
+        "\"type\""
+       ]
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J63",
@@ -1487,7 +2636,35 @@
      "has",
      "\"givesInputBack\":true"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"@id\": \"_:n0\"",
+     "\"@id\": \"_:n1\"",
+     "\"@id\": \"_:n69\""
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "/@graph/-"
+      ],
+      "losses": [
+       "givesInputBack"
+      ],
+      "restored": [
+       [
+        "\"comment\": \"41\"",
+        "\"@id\": \"_:b99d"
+       ],
+       [
+        "\"comment\": \"11\"",
+        "\"@id\": \"_:ba416"
+       ]
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J64",
@@ -1513,7 +2690,27 @@
      "has",
      "\"givesInputBack\":true"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "Example Inc.",
+     "suppliedBy"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"supplier\""
+      ],
+      "lossRows": [
+       "/suppliedBy",
+       "Example Inc."
+      ],
+      "losses": [
+       "e94fdbb74db0cfab"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J66",
@@ -1529,7 +2726,31 @@
     "cdx",
     "spdx3-to-cdx"
    ],
-   "checks": []
+   "checks": [],
+   "marks": {
+    "input": [
+     "zlib",
+     "brotli"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"name\": \"brotli\"",
+       "\"name\": \"zlib\"",
+       "#bomsmith-e15ce"
+      ]
+     },
+     {
+      "output": [
+       "\"name\": \"brotli\"",
+       "\"name\": \"zlib\""
+      ],
+      "losses": [
+       "\"renamed\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J67",
@@ -1550,7 +2771,26 @@
      "has",
      "\"givesInputBack\":false"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "Core/suppliedBy"
+    ],
+    "steps": [
+     {
+      "output": [],
+      "lossRows": [
+       "/suppliedBy"
+      ],
+      "losses": [
+       "givesInputBack"
+      ],
+      "restored": [
+       "suppliedBy"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J68",
@@ -1571,7 +2811,22 @@
      "has",
      "\"kind\":\"not-returned\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "www.example.org"
+    ],
+    "steps": [
+     {
+      "output": [
+       "www.example.org"
+      ],
+      "lossRows": [
+       "/homepage"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J71",
@@ -1597,7 +2852,34 @@
      "has",
      "type sha256:aa"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"type\": [",
+     "\"@id\": \"_:kind\"",
+     [
+      "\"@id\": \"_:kind\"",
+      "\"hashValue\""
+     ]
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"SPDXID\": \"SPDXRef-app\"",
+       "\"SPDXID\": \"SPDXRef-lib\""
+      ],
+      "lossRows": [
+       "\"original\": \"https://example.org/Kind\"",
+       "\"original\": \"_:b38dd03b",
+       "\"@id\": \"_:b38dd03b"
+      ],
+      "report": [
+       "https://example.org/Kind",
+       "type sha256:aa"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J1",
@@ -1612,7 +2894,15 @@
    "steps": [
     "json"
    ],
-   "checks": []
+   "checks": [],
+   "marks": {
+    "input": [
+     "1e100000"
+    ],
+    "steps": [
+     {}
+    ]
+   }
   },
   {
    "id": "J47",
@@ -1627,7 +2917,15 @@
    "steps": [
     "spdx3"
    ],
-   "checks": []
+   "checks": [],
+   "marks": {
+    "input": [
+     "\"summary\": null"
+    ],
+    "steps": [
+     {}
+    ]
+   }
   },
   {
    "id": "D40",
@@ -1642,7 +2940,15 @@
    "steps": [
     "spdx3"
    ],
-   "checks": []
+   "checks": [],
+   "marks": {
+    "input": [
+     "\"type\": ["
+    ],
+    "steps": [
+     {}
+    ]
+   }
   },
   {
    "id": "J36",
@@ -1663,7 +2969,20 @@
      "has",
      "\"warnings\":1"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"hashValue\": \"0\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "HashValueLength",
+       "\"message\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J38",
@@ -1689,7 +3008,19 @@
      "lacks",
      "\"component\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "NoneElement"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"results\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J39",
@@ -1715,7 +3046,20 @@
      "lacks",
      "pkg:npm/@scope"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "software_packageUrl"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"value\"",
+       "\"message\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J40",
@@ -1746,7 +3090,20 @@
      "lacks",
      "GPL-2.0"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "simplelicensing_licenseExpression"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"value\"",
+       "\"message\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J41",
@@ -1767,7 +3124,21 @@
      "has",
      "\"component\":\"minCount\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "\"type\": \"Relationship\"",
+     "\"relationshipType\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"violations\": 1",
+       "Core/to"
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J42",
@@ -1788,7 +3159,20 @@
      "has",
      "\"component\":\"pattern\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "builtTime"
+    ],
+    "steps": [
+     {
+      "output": [
+       "Core/builtTime",
+       "\"value\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J44",
@@ -1809,7 +3193,20 @@
      "has",
      "AnyLicenseInfo"
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "simplelicensing_AnyLicenseInfo"
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"focus\"",
+       "\"message\""
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "J46",
@@ -1830,7 +3227,25 @@
      "has",
      "\"component\":\"class\""
     ]
-   ]
+   ],
+   "marks": {
+    "input": [
+     "externalSpdxId",
+     "suppliedBy",
+     [
+      "\"spdxId\": \"https://example.org/sample#SPDXRef-app\"",
+      "\"type\""
+     ]
+    ],
+    "steps": [
+     {
+      "output": [
+       "Core/suppliedBy",
+       "\"value\""
+      ]
+     }
+    ]
+   }
   }
  ]
 }

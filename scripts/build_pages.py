@@ -23,6 +23,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import excerpts
+
 ROOT = Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
 
@@ -262,6 +264,14 @@ every loss is listed here.
 """
 
 
+STYLE = """<style>
+pre.excerpt mark { display: inline-block; min-width: 100%; background: #fff3b0; color: #111; font-weight: bold; }
+pre.excerpt .number, pre.excerpt .gap { color: #6a6a6a; font-weight: normal; user-select: none; }
+pre.file { max-height: 32em; overflow: auto; }
+</style>
+"""
+
+
 class Language:
     def __init__(self, tag, texts=None):
         self.tag = tag
@@ -281,11 +291,29 @@ def raw(text: str) -> str:
     return "{% raw %}" + text + "{% endraw %}"
 
 
-def file_block(folder: Path, name: str, title: str, opened=False) -> str:
-    text = html.escape((folder / name).read_text(encoding="utf-8"))
-    link = f"{REPOSITORY}/examples/conversions/{folder.name}/{name}"
-    return (f'<details{" open" if opened else ""}><summary>{title} (<a href="{link}"><code>{name}</code></a>)</summary>\n'
-            f'<pre style="max-height:32em;overflow:auto">{raw(text)}</pre></details>\n')
+def file_link(folder: Path, name: str) -> str:
+    return f'<a href="{REPOSITORY}/examples/conversions/{folder.name}/{name}"><code>{name}</code></a>'
+
+
+def excerpt_and_whole_file(tr, folder: Path, name: str, marks) -> str:
+    text = (folder / name).read_text(encoding="utf-8")
+    whole = (f'<details><summary>{tr("The whole file")} ({file_link(folder, name)})</summary>\n'
+             f'<pre class="file">{raw(html.escape(text))}</pre></details>\n')
+    if not marks:
+        return whole
+    lines = text.splitlines()
+    try:
+        marked = excerpts.marked_lines(lines, marks)
+    except ValueError as error:
+        raise SystemExit(f"{folder.name}/{name}: {error}")
+    rows = []
+    for i in excerpts.excerpt(lines, marked):
+        if i is excerpts.LEFT_OUT:
+            rows.append('<span class="gap">   ⋮</span>')
+        else:
+            line = f'<span class="number">{i + 1:4}</span> {html.escape(lines[i])}'
+            rows.append(f"<mark>{line}</mark>" if i in marked else line)
+    return f'<pre class="excerpt">{raw(chr(10).join(rows))}</pre>\n\n{whole}'
 
 
 def code(value) -> str:
@@ -297,20 +325,26 @@ def code(value) -> str:
     return f"<code>{html.escape(text)}</code>"
 
 
-def loss_rows(tr, entries) -> str:
+def loss_rows(tr, entries, marks=()) -> str:
     """An HTML table, because the values hold characters that Markdown reads."""
     head = "".join(f"<th>{tr(h)}</th>" for h in ("Kind", "Place", "Value of the input", "Value after the reverse conversion"))
+    texts = [json.dumps(e, ensure_ascii=False) for e in entries]
+    for mark in marks:
+        if not any(mark in text for text in texts):
+            raise SystemExit(f"no loss for the mark {mark}")
+    shown = [e for e, text in zip(entries, texts) if not marks or any(mark in text for mark in marks)]
     rows = "".join(
         "<tr>" + "".join(f"<td>{c}</td>" for c in (
             html.escape(e["kind"]),
             f'<code>{html.escape(short_id(e["location"]["element"]) or "document")}</code> <code>{html.escape(e["location"]["field"])}</code>',
             code(e.get("original", e.get("originalElement"))),
             code(e.get("converted", e.get("convertedElement"))),
-        )) + "</tr>\n" for e in entries)
-    return raw(f"<table><thead><tr>{head}</tr></thead>\n<tbody>\n{rows}</tbody></table>") + "\n"
+        )) + "</tr>\n" for e in shown)
+    return raw(f"<table><thead><tr>{head}</tr></thead>\n<tbody>\n{rows}</tbody></table>") + "\n" + (
+        "\n" + tr("Entries that this table leaves out: {count}.").format(count=len(entries) - len(shown)) + "\n\n" if len(shown) < len(entries) else "")
 
 
-def loss_section(tr, folder: Path, step) -> str:
+def loss_section(tr, folder: Path, step, marks) -> str:
     if not step["losses"]:
         return tr("This run writes no loss list.") + "\n"
     data = json.loads((folder / step["losses"]).read_text(encoding="utf-8"))
@@ -318,15 +352,15 @@ def loss_section(tr, folder: Path, step) -> str:
         count=data["summary"]["total"], value=str(data["givesInputBack"]).lower()) + "\n"]
     lost = [e for e in data["losses"] if "original" in e or "originalElement" in e]
     if lost:
-        parts.append(loss_rows(tr, lost))
+        parts.append(loss_rows(tr, lost, marks.get("lossRows", ())))
     if data["unread"]:
         parts.append(tr("Parts of the input that the conversion does not read:") + "\n")
         parts += [f'- `{u["kind"]}`: `{u.get("location") or "/"}`' for u in data["unread"]] + [""]
-    parts.append(file_block(folder, step["losses"], tr("The whole loss list")))
+    parts.append(excerpt_and_whole_file(tr, folder, step["losses"], marks.get("losses")))
     return "\n".join(parts)
 
 
-def restore_section(tr, folder: Path, step) -> str:
+def restore_section(tr, folder: Path, step, marks) -> str:
     done = step.get("restore")
     if not done:
         return ""
@@ -337,8 +371,10 @@ def restore_section(tr, folder: Path, step) -> str:
         "The restored document does not have the content of the input.")
     parts = [said + "\n"]
     if report["notApplied"]:
-        parts += [tr("Entries that were not applied:") + "\n", loss_rows(tr, report["notApplied"])]
-    parts.append(file_block(folder, step["restored"], tr("Restored document")))
+        parts += [tr("Entries that were not applied:") + "\n", loss_rows(tr, report["notApplied"], marks.get("notApplied", ()))]
+    parts.append(excerpt_and_whole_file(tr, folder, step["restored"], marks.get("restored")))
+    if "restoreReport" in marks:
+        parts.append(tr("The report of the restoration:") + "\n\n" + excerpt_and_whole_file(tr, folder, step["restoreReport"], marks["restoreReport"]))
     return "\n".join(parts)
 
 
@@ -359,26 +395,36 @@ def page_head(tr, title: str, links) -> str:
 def example_of_conversion(tr, case, other_language: str) -> str:
     parts = [page_head(tr, tr(case["title"]), [f'[{tr("Conversion examples")}](index.html)', other_language]),
              f'- **{tr("Input.")}** {tr(case["situation"])}\n- **{tr("Conversion.")}** {tr(case["result"])}\n- **{tr("Reason.")}** {tr(case["reason"])}\n',
-             f'## {tr("What to look at")}\n\n{tr(case["look"])}\n']
+             f'## {tr("What to look at")}\n\n{tr(case["look"])}\n\n'
+             + tr("The files below are excerpts. The colored lines are the lines to look at, and `⋮` stands for lines that are left out.") + f"\n\n{STYLE}"]
     folder = CONVERSIONS / case["id"]
     run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-    parts.append(f'## {tr("Input")}\n\n' + file_block(folder, run["input"], tr("Input"), opened=True))
+    marks = case["marks"]
+    parts.append(f'## {tr("Input")}\n\n' + excerpt_and_whole_file(tr, folder, run["input"], marks["input"]))
     several = len(run["steps"]) > 1
-    for i, step in enumerate(run["steps"], 1):
+    for i, (step, marks_of_step) in enumerate(zip(run["steps"], marks["steps"], strict=True), 1):
         number = tr("Step {number}: ").format(number=i) if several else ""
         parts.append(f'## {number}{step_title(tr, step["direction"])}\n')
         if step["message"] and not step["losses"]:
             parts.append(tr("The command exits with {code}:").format(code=step["exit"]) + f'\n\n```\n{step["message"]}\n```\n')
         if not step["output"]:
             continue
-        parts.append(file_block(folder, step["output"], tr("Output"), opened=True))
+        change = case.get("change", {})
+        change_note = tr("A change by hand: {change}").format(change=tr(run["change"])) + "\n" if change.get("after") == i - 1 else ""
+        if change_note and change["part"] == "output":
+            parts.append(change_note)
+        if not marks_of_step["output"]:
+            parts.append(tr("No line of the output is about this example.") + "\n")
+        parts.append(excerpt_and_whole_file(tr, folder, step["output"], marks_of_step["output"]))
+        if "report" in marks_of_step:
+            parts.append(tr("The conversion report:") + "\n\n" + excerpt_and_whole_file(tr, folder, step["report"], marks_of_step["report"]))
         if step["direction"] == "check":
             continue
-        if i == case.get("change", {}).get("after", -1) + 1:
-            parts.append(tr("A change by hand: {change}").format(change=tr(run["change"])) + "\n")
-        parts.append(f'### {tr("Loss list")}\n\n{loss_section(tr, folder, step)}')
+        if change_note and change["part"] == "losses":
+            parts.append(change_note)
+        parts.append(f'### {tr("Loss list")}\n\n{loss_section(tr, folder, step, marks_of_step)}')
         if "restore" in step:
-            parts.append(f'### {tr("Restoration")}\n\n{restore_section(tr, folder, step)}')
+            parts.append(f'### {tr("Restoration")}\n\n{restore_section(tr, folder, step, marks_of_step)}')
     parts.append(tr("Decision {record} in the [decision record]({link}) lists the other options.").format(record=case["record"], link=f"{REPOSITORY}/{RECORD}") + "\n")
     return "\n".join(parts)
 

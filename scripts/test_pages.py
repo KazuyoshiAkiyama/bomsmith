@@ -5,6 +5,8 @@ import unittest
 from pathlib import Path
 
 import build_pages
+import excerpts
+from excerpts import LEFT_OUT
 
 
 class ConversionExamples(unittest.TestCase):
@@ -36,9 +38,62 @@ class ConversionExamples(unittest.TestCase):
             listed = re.findall(r"\]\((\w+)\.html\)", (folder / "index.md").read_text(encoding="utf-8"))
             self.assertEqual(sorted(listed), sorted(p.stem for p in folder.glob("*.md") if p.stem != "index"))
 
+    def test_each_example_colors_lines_of_its_input_in_both_languages(self):
+        for page in self.pages:
+            if page.stem != "index":
+                text = page.read_text(encoding="utf-8")
+                with self.subTest(page=page):
+                    self.assertIn("<mark>", text[text.index('<pre class="excerpt">'):text.index("</pre>")])
+
+    def test_a_loss_table_shows_only_the_marked_entries(self):
+        entries = [{"kind": kind, "location": {"element": "e", "field": "/f"}, "original": 1} for kind in ("one", "two")]
+        table = build_pages.loss_rows(build_pages.Language("en"), entries, ["two"])
+        self.assertIn("two", table)
+        self.assertNotIn("one", table)
+        self.assertIn("leaves out: 1.", table)
+        with self.assertRaisesRegex(SystemExit, "no loss for the mark three"):
+            build_pages.loss_rows(build_pages.Language("en"), entries, ["three"])
+
     def test_an_english_text_without_a_translation_stops_the_build(self):
         with self.assertRaisesRegex(SystemExit, "no text for: A new text"):
             build_pages.Language("ja", {"An old text": "x"})("A new text")
+
+
+class Excerpts(unittest.TestCase):
+    LINES = """{
+  "packages": [
+    {
+      "name": "a",
+      "comment": "x"
+    },
+    {
+      "name": "b",
+      "comment": "x"
+    }
+  ],
+  "tail": 1
+}""".splitlines()
+
+    def excerpt(self, *marks):
+        marked = excerpts.marked_lines(self.LINES, marks)
+        return sorted(marked), excerpts.excerpt(self.LINES, marked)
+
+    def test_a_marked_line_comes_with_the_objects_that_hold_it(self):
+        self.assertEqual(self.excerpt('"b"'), ([7], [0, 1, LEFT_OUT, 6, 7, 8, 9, 10, LEFT_OUT, 12]))
+
+    def test_a_pair_marks_only_the_object_with_its_first_text(self):
+        self.assertEqual(self.excerpt(['"b"', '"comment"'])[0], [8])
+
+    def test_a_mark_of_an_opening_line_covers_the_whole_value(self):
+        self.assertEqual(self.excerpt('"packages"')[0], list(range(1, 11)))
+
+    def test_a_mark_that_fits_no_line_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "no line for the mark missing"):
+            self.excerpt("missing")
+
+    def test_plain_text_comes_with_the_lines_around(self):
+        lines = [f"line {i}" for i in range(9)]
+        self.assertEqual(excerpts.excerpt(lines, excerpts.marked_lines(lines, ["line 4"])), [LEFT_OUT, 2, 3, 4, 5, 6, LEFT_OUT])
 
 
 if __name__ == "__main__":
