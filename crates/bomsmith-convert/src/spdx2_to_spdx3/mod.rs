@@ -208,7 +208,6 @@ pub fn convert(document: &Document) -> Conversion {
     converted(document, true)
 }
 
-/// The graph of `convert`, with no places of its nodes.
 pub(crate) fn graph_of(document: &Document) -> Graph {
     converted(document, false).graph
 }

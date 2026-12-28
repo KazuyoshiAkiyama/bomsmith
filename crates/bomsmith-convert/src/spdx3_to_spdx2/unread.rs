@@ -17,7 +17,6 @@ struct Unread<'a, F> {
 }
 
 impl<'a, F: FnOnce() -> HashSet<&'a Term>> Unread<'a, F> {
-    /// `path` is one buffer for all nodes, because most parts are read and keep no path.
     fn value(&mut self, path: &mut String, value: &'a Json) {
         match value {
             Json::Array(items) => {
