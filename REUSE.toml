@@ -98,4 +98,4 @@ path = [
 precedence = "override"
 SPDX-FileCopyrightText = "NOASSERTION"
 SPDX-License-Identifier = "Apache-2.0"
-SPDX-FileComment = "Retrieved from the folder schema of https://github.com/CycloneDX/specification at tag 1.6.2. The license is that of the repository."
+SPDX-FileComment = "Retrieved from the folder schema of https://github.com/CycloneDX/specification at tag 1.6.2, and cyclonedx-spdx.schema.json at tag 1.7.2. The license is that of the repository."

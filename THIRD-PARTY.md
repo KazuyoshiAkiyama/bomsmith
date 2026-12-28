@@ -12,7 +12,8 @@ copyright holder and the license of each file, by path.
 | `spec-sources/spdx-context.jsonld` (SPDX 3.0.1 JSON-LD context) | SPDX Project, https://spdx.org/rdf/3.0.1/ | Community Specification License 1.0 (`LICENSES/Community-Spec-1.0.txt`) |
 | `spec-sources/schemas/spdx-3.0.1.schema.json` (SPDX 3.0.1 JSON Schema) | SPDX Project, https://spdx.org/schema/3.0.1/spdx-json-schema.json | Community Specification License 1.0 (`LICENSES/Community-Spec-1.0.txt`) |
 | `spec-sources/schemas/spdx-2.3.1.schema.json` (SPDX 2.3.1 JSON Schema) | SPDX Project, https://github.com/spdx/spdx-spec, commit `6f2cb47` (tag `v2.3.1`) | CC-BY-3.0 (`LICENSES/CC-BY-3.0.txt`) |
-| `cyclonedx-1.6.schema.json`, `cyclonedx-spdx.schema.json`, and `jsf-0.82.schema.json` in `spec-sources/schemas/` (CycloneDX 1.6 JSON Schemas) | OWASP CycloneDX, https://github.com/CycloneDX/specification, commit `e833d73` (tag `1.6.2`) | Apache-2.0 |
+| `cyclonedx-1.6.schema.json` and `jsf-0.82.schema.json` in `spec-sources/schemas/` (CycloneDX 1.6 JSON Schemas) | OWASP CycloneDX, https://github.com/CycloneDX/specification, commit `e833d73` (tag `1.6.2`) | Apache-2.0 |
+| `spec-sources/schemas/cyclonedx-spdx.schema.json` (the license names of SPDX License List 3.29.0) | OWASP CycloneDX, https://github.com/CycloneDX/specification, commit `349314a` (tag `1.7.2`) | Apache-2.0 |
 | Tables of `docs/diffs-from-previous-editions.md`, in `docs/development/mapping/spdx2-spdx3.md`, `docs/conversion-rules.md`, `docs/ja/conversion-rules.md`, `crates/bomsmith-convert/src/mapping.rs`, and `tests/convert/tables.baseline.tsv` | SPDX "Using SPDX", https://github.com/spdx/using, commit `10e4b14` | Community Specification License 1.0 |
 | Values of examples in the OpenVEX specification, in `example.openvex.json`, `app.openvex.json`, and `app.csaf.json` under `tests/regression/files/` | OpenVEX, `OPENVEX-SPEC.md` in https://github.com/openvex/spec, commit `93139bd` | CC0-1.0 (`LICENSES/CC0-1.0.txt`) |
 

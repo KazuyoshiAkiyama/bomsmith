@@ -1441,3 +1441,11 @@ Organizations write their own rules for `bomsmith check`. Section 7 of `docs/dev
 - **Compile a pack at build time (adopted for now).** `cargo run -p xtask -- gen-rust` finds each directory of `spec-sources/packs/` with a `pack.toml`. `xtask/src/pack_lint.rs` refuses a mistake that would give a rule that never applies, such as an unknown name, a missing path, or a file in the wrong directory. The user needs a Rust toolchain.
 - Load a pack at run time, such as with `--pack-dir`. The user needs no toolchain. The program would then need the Turtle and SPARQL readers of `xtask`, and the same checks at each start. This is the recommended next step, because the specification asks for it.
 - Do nothing. A new pack needs changes in the Rust code of two crates.
+
+## B68. The license names that validate accepts in CycloneDX 1.6
+
+The schema of CycloneDX 1.6 refers to `spdx.schema.json`, a separate file with the names of the SPDX License List. The file of tag `1.6.2` has version 3.24.0 with 729 names. A check with real SBOMs on 2026-12-29 found that syft 1.58.0 and Trivy 0.77.0 write newer names, such as `DocBook-XML`, and that `convert spdx3-to-cdx` writes them too, because bomsmith knows version 3.29.0.
+
+- **Take `spdx.schema.json` of the CycloneDX tag `1.7.2` (adopted).** It has version 3.29.0 with 826 names, the same list as `spec-sources/spdx-license-ids.json`, and it removes no name. A test compares the two lists. Another validator with the older file can still refuse a newer name.
+- Keep the file of tag `1.6.2`, and write a newer name as `license.name`. Every validator accepts the output, but `validate` still refuses the output of the common tools.
+- Do nothing. `validate` reports a valid license name as a violation.

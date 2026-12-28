@@ -107,6 +107,11 @@ class Validate(unittest.TestCase):
         document = changed(CYCLONEDX, lambda d: d["components"][0].update(licenses=[{"license": {"id": "Nope"}}]))
         self.assertEqual([r["rule"] for r in validate("cdx", document)[1]["json-schema"]], ["cyclonedx-spdx.schema.json#/enum"])
 
+    def test_each_name_of_the_license_list_is_allowed(self):
+        names = json.loads((ROOT / "spec-sources/spdx-license-ids.json").read_text())
+        schema = json.loads((ROOT / "spec-sources/schemas/cyclonedx-spdx.schema.json").read_text())
+        self.assertEqual({*names["licenses"], *names["exceptions"]}, set(schema["enum"]))
+
     def test_packs_that_cannot_run_are_named(self):
         p, found = validate("spdx3", changed(SPDX3, lambda d: node(d, "software_Package").update(summary=None)))
         self.assertEqual((p.returncode, list(found)), (1, ["json-schema"]))
