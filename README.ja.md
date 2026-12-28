@@ -1,0 +1,56 @@
+# bomsmith
+
+[![CI](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
+[English](README.md)
+
+bomsmith は、SBOM を SPDX 2.3、SPDX 3.0.1、CycloneDX 1.6 の間で変換するコマンドラインプログラムである。SBOM を検証する機能と、規則パックでチェックする機能も持つ。
+
+3つの形式は持てるデータが異なるので、変換によって値が失われることがある。bomsmith は、出力が持てない値をすべて報告する。これらの値を損失リストに保存することもでき、`bomsmith restore` はこのリストを使って入力を元に戻す。
+
+## インストール
+
+Rust のツールチェーンが必要である。bomsmith は crates.io にないので、リポジトリからインストールする。
+
+```sh
+git clone https://github.com/KazuyoshiAkiyama/bomsmith
+cd bomsmith
+cargo install --path bomsmith
+```
+
+## 変換、復元、検証、チェック
+
+次のコマンドは、リポジトリの中で実行する。リポジトリにある SPDX 3.0.1 のコンテキストファイルと実例を使う。
+
+```sh
+# SPDX 2.3 JSON to SPDX 3.0.1
+bomsmith convert json spec-sources/spdx-context.jsonld examples/full/input.spdx.json \
+	output.spdx3.json report.json --loss-list losses.json
+
+# The SPDX 2.3 document again
+bomsmith restore spec-sources/spdx-context.jsonld output.spdx3.json losses.json \
+	restored.spdx.json restore-report.json
+
+# Validate the SPDX 3.0.1 document against the official schema and model
+bomsmith validate spdx3 spec-sources/spdx-context.jsonld output.spdx3.json validation.json
+
+# Check it against the NTIA Minimum Elements
+bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.json --pack ntia
+```
+
+復元した文書が入力と同じ内容を持つ場合、`restore` は `givesInputBack=true` と表示する。
+
+## 文書
+
+- [使い方](docs/ja/usage.md)は、各コマンドとそのファイル、終了コードを説明する。
+- [変換の実例](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/)は、値がどのように変換されるかを、実際のファイルで種類ごとに示す。[英語版](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/)もある。
+- [変換規則](docs/ja/conversion-rules.md)は、SPDX 2.3 と SPDX 3.0.1 の間の変換のリファレンスである。
+- [損失リストと復元](docs/ja/loss-list.md)は、損失リストを読み書きするプログラムのための仕様である。
+- [規則パック](spec-sources/packs/README.ja.md)は、`bomsmith check` で適用できる規則を示す。
+
+bomsmith の開発に参加する場合は、[docs/development/](docs/development/README.md)（英語）から読む。
+
+## ライセンス
+
+bomsmith のライセンスは [Apache-2.0](LICENSE) である。ほかの提供元に由来するファイルのライセンスは、[THIRD-PARTY.md](THIRD-PARTY.md) と `REUSE.toml` に示す。

@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Build the GitHub Pages site into a directory.
 
-The site holds the conversion rules, the specification of the loss list,
-the conversion examples in English and in Japanese (the texts of
-tests/conversions/cases.json and docs/ja/pages.json, with the files of
-examples/conversions/), and one comparison page per whole document: where each SPDX 2.3 element
+The site holds the documents of PUBLISHED and the conversion examples in English
+and in Japanese (the texts of tests/conversions/cases.json and docs/ja/pages.json,
+with the files of examples/conversions/), and one comparison page per whole document: where each SPDX 2.3 element
 went in the SPDX 3.0.1 output, and the losses. Each example also gets
 a read-only spdx3tohtml viewer page, embedded in the comparison page. Jekyll on
 GitHub Pages renders the Markdown; the viewer pages are static HTML.
@@ -33,16 +32,16 @@ CASES = ROOT / "tests" / "conversions" / "cases.json"
 RECORD = "docs/development/open-questions.md"
 TRANSLATIONS = ROOT / "docs" / "ja" / "pages.json"
 REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith/blob/main"
-PUBLISHED = {"docs/usage.md": "usage.html", "docs/conversion-rules.md": "conversion-rules.html", "docs/loss-list.md": "loss-list.html"}
+DOCUMENTS = {"usage": "Usage", "conversion-rules": "Conversion rules", "loss-list": "Loss list and restoration"}
+PUBLISHED = {f"docs/{folder}{name}.md": f"{folder}{name}.html" for folder in ("", "ja/") for name in DOCUMENTS}
+JAPANESE_INDEX = ROOT / "docs" / "ja" / "start-page.md"
 
-INDEX = """---
-title: bomsmith
----
+INDEX = """# bomsmith
 
 bomsmith converts between SPDX 2.3, SPDX 3.0.1, and CycloneDX, and checks SPDX 3 documents. Each conversion can write a loss list of the values that the output cannot give back. `bomsmith restore` uses the loss list to restore the input.
 
 - [Usage](usage.html) describes each command, its files, and its exit codes.
-- [Conversion examples](conversion-examples/index.html) show with real files how bomsmith converts each kind of value ({japanese}).
+- [Conversion examples](conversion-examples/index.html) show with real files how bomsmith converts each kind of value.
 - [Conversion rules](conversion-rules.html) are the reference for SPDX 2.3 and SPDX 3.0.1.
 - [Loss list and restoration](loss-list.html) specifies the loss list for programs that read or write one.
 
@@ -60,10 +59,10 @@ description: Conversions between SBOM formats, with a list of every loss
 theme: minima
 header_pages:
   - conversion-examples/index.md
-  - conversion-examples/ja/index.md
   - usage.md
   - conversion-rules.md
   - loss-list.md
+  - ja/index.md
 """
 
 def cell(value) -> str:
@@ -391,12 +390,16 @@ def step_title(tr, direction: str) -> str:
     return tr("{before} to {after}").format(before=FORMATS[direction][0], after=FORMATS[direction][1])
 
 
-def page_head(tr, title: str, links) -> str:
+def page_head(tr, title: str, links, to_documents=None) -> str:
+    """A Japanese page links to the Japanese documents, because the header of the theme has the English ones."""
+    if tr.tag == "ja":
+        names = {"index": "Documents", **DOCUMENTS}
+        links = [*(f"[{tr(text)}]({to_documents}{name}.html)" for name, text in names.items()), *links]
     return f"---\ntitle: {json.dumps(title, ensure_ascii=False)}\nlang: {tr.tag}\n---\n\n{' · '.join(links)}\n"
 
 
 def example_of_conversion(tr, case, other_language: str) -> str:
-    parts = [page_head(tr, tr(case["title"]), [f'[{tr("Conversion examples")}](index.html)', other_language]),
+    parts = [page_head(tr, tr(case["title"]), [f'[{tr("Conversion examples")}](index.html)', other_language], "../../ja/"),
              f'- **{tr("Input:")}** {tr(case["situation"])}\n- **{tr("Conversion:")}** {tr(case["result"])}\n- **{tr("Reason:")}** {tr(case["reason"])}\n',
              f'## {tr("What to look at")}\n\n{tr(case["look"])}\n{{: .look}}\n\n'
              + tr("The files below are excerpts. The colored lines are the lines to look at, and `⋮` stands for lines that are left out.") + f"\n\n{STYLE}"]
@@ -433,7 +436,7 @@ def example_of_conversion(tr, case, other_language: str) -> str:
 
 
 def index_of_conversions(tr, cases, other_language: str) -> str:
-    parts = [page_head(tr, tr("Conversion examples"), [other_language]),
+    parts = [page_head(tr, tr("Conversion examples"), [other_language], "../../ja/"),
              tr("SPDX 2.3, SPDX 3.0.1, and CycloneDX hold different data. Each page shows with real files how bomsmith converts one kind of value: the input, the output, the loss list, and the restored document.") + "\n",
              tr("The loss list holds each value that the output cannot give back, and `bomsmith restore` uses it to restore the input.") + "\n", STYLE]
     groups = {}
@@ -445,14 +448,22 @@ def index_of_conversions(tr, cases, other_language: str) -> str:
     return "\n".join(parts)
 
 
+def languages():
+    return Language("en"), Language("ja", json.loads(TRANSLATIONS.read_text(encoding="utf-8")))
+
+
+def language_link(japanese, target: str, tag: str) -> str:
+    return f'<a href="{target}" lang="{tag}" hreflang="{tag}">{japanese("Japanese") if tag == "ja" else "English"}</a>'
+
+
 def build_conversions(out: Path) -> int:
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
-    english, japanese = Language("en"), Language("ja", json.loads(TRANSLATIONS.read_text(encoding="utf-8")))
+    english, japanese = languages()
     (out / "ja").mkdir(parents=True)
     for name, page in [("index", index_of_conversions), *((c["id"], example_of_conversion) for c in cases)]:
         content = cases if name == "index" else next(c for c in cases if c["id"] == name)
-        to_japanese = f'<a href="ja/{name}.html" lang="ja" hreflang="ja">{japanese("Japanese")}</a>'
-        to_english = f'<a href="../{name}.html" lang="en" hreflang="en">English</a>'
+        to_japanese = language_link(japanese, f"ja/{name}.html", "ja")
+        to_english = language_link(japanese, f"../{name}.html", "en")
         (out / f"{name}.md").write_text(page(english, content, to_japanese), encoding="utf-8")
         (out / "ja" / f"{name}.md").write_text(page(japanese, content, to_english), encoding="utf-8")
     unused = sorted(set(japanese.translation_by_english) - japanese.used)
@@ -467,20 +478,38 @@ def redirect(target: str) -> str:
             f'<body><a href="{target}">{target}</a></body></html>\n')
 
 
+def document_head(heading: str, target: str) -> str:
+    english, japanese = languages()
+    name = os.path.basename(target)
+    title = heading.removeprefix("# ")
+    if target.startswith("ja/"):
+        examples = f'[{japanese("Conversion examples")}](../conversion-examples/ja/index.html)'
+        return page_head(japanese, title, [examples, language_link(japanese, f"../{name}", "en")], "")
+    return page_head(english, title, [language_link(japanese, f"ja/{name}", "ja")])
+
+
 def page_with_site_links(path: str) -> str:
     # Generated tables follow HTML comments with no blank line; kramdown
     # then swallows the table into the comment block. Drop the markers.
     text = "\n".join(line for line in (ROOT / path).read_text(encoding="utf-8").splitlines() if not line.startswith("<!--"))
+    page = PUBLISHED[path]
 
     def link(m):
         target, _, anchor = m.group(1).partition("#")
         if not target or ":" in target:
             return m.group(0)
         file = os.path.normpath(os.path.join(os.path.dirname(path), target))
-        return "](" + PUBLISHED.get(file, f"{REPOSITORY}/{file}") + ("#" + anchor if anchor else "") + ")"
+        url = os.path.relpath(PUBLISHED[file], os.path.dirname(page) or ".") if file in PUBLISHED else f"{REPOSITORY}/{file}"
+        return f"]({url}" + ("#" + anchor if anchor else "") + ")"
+    heading, text = re.fullmatch(r"(# .+)\n\n\[(?:Japanese|English)\]\(\S+\)\n?(.*)", text, re.S).groups()
+    return document_head(heading, page) + "\n" + raw(re.sub(r"\]\(([^)\s]+)\)", link, text)) + "\n"
+
+
+def index_page(text: str, target: str, names) -> str:
     heading, text = text.split("\n", 1)
-    title = heading.removeprefix("# ")
-    return f"---\ntitle: {json.dumps(title)}\n---\n\n" + raw(re.sub(r"\]\(([^)\s]+)\)", link, text)) + "\n"
+    to_examples = "../examples/" if target.startswith("ja/") else "examples/"
+    links = "\n".join(f"- [{name}]({to_examples}{name}.html)" for name in names)
+    return document_head(heading, target) + text.format(links=links)
 
 
 def main() -> int:
@@ -516,13 +545,14 @@ def main() -> int:
             check=True,
         )
 
+    (out / "ja").mkdir()
     for path, name in PUBLISHED.items():
         (out / name.replace(".html", ".md")).write_text(page_with_site_links(path), encoding="utf-8")
     conversions = build_conversions(out / "conversion-examples")
     (out / "judgments").mkdir()
     (out / "judgments" / "index.html").write_text(redirect("../conversion-examples/"), encoding="utf-8")
-    links = "\n".join(f"- [{name}](examples/{name}.html)" for name in names)
-    (out / "index.md").write_text(INDEX.format(links=links, japanese='<a href="conversion-examples/ja/index.html" lang="ja" hreflang="ja">' + json.loads(TRANSLATIONS.read_text(encoding="utf-8"))["Japanese"] + "</a>"), encoding="utf-8")
+    (out / "index.md").write_text(index_page(INDEX, "index.html", names), encoding="utf-8")
+    (out / "ja" / "index.md").write_text(index_page(JAPANESE_INDEX.read_text(encoding="utf-8"), "ja/index.html", names), encoding="utf-8")
     (out / "_config.yml").write_text(CONFIG, encoding="utf-8")
     print(f"built {out} with {len(names)} examples and {conversions} conversion examples in each language")
     return 0

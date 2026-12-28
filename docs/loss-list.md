@@ -1,5 +1,7 @@
 # Loss list and restoration
 
+[Japanese](ja/loss-list.md)
+
 A loss list is a JSON file that `bomsmith convert` writes next to its output. It holds each value of the input that the output cannot give back, with the place of the value. `bomsmith restore` reads the output and the loss list, and gives the input back.
 
 SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6 have different data models, so some values have no place in the other format. The conversion does not force a value into a place with another meaning. It declares the value as a loss, and the loss list keeps it.

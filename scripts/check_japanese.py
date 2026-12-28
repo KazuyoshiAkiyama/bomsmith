@@ -22,7 +22,8 @@ def write_prose() -> None:
 
 def main() -> int:
     write_prose()
-    return subprocess.run(["suikou", "check", str(PROSE), "--lang", "ja", "--format", "text", "--fail-on", "warning"], cwd=ROOT).returncode
+    documents = sorted([*(p for p in (ROOT / "docs" / "ja").glob("*.md") if p.name != "examples-head.md"), *(ROOT / path for path in ("README.ja.md", "examples/README.ja.md", "spec-sources/packs/README.ja.md"))])
+    return subprocess.run(["suikou", "check", str(PROSE), *map(str, documents), "--lang", "ja", "--format", "text", "--fail-on", "warning"], cwd=ROOT).returncode
 
 
 if __name__ == "__main__":

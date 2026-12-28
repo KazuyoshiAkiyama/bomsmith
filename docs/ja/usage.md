@@ -1,0 +1,149 @@
+# 使い方
+
+[English](../usage.md)
+
+bomsmith は、SBOM の変換、変換の入力の復元、SBOM の検証、規則パックによる SBOM のチェックをするプログラムである。どのコマンドも、ファイルを読んでファイルを書く。警告とエラーは標準エラー出力に出る。`convert spdx3`、`restore`、`validate`、`check` は、標準出力に要約を表示する。
+
+`CONTEXT` は、SPDX 3.0.1 の JSON-LD コンテキストファイルである。リポジトリの `spec-sources/spdx-context.jsonld` にあり、SPDX も <https://spdx.org/rdf/3.0.1/spdx-context.jsonld> で公開している。bomsmith はネットワークを使わないので、どのコマンドでもこのファイルを引数で指定する。
+
+## SBOM の変換
+
+```sh
+bomsmith convert FORMAT CONTEXT INPUT OUTPUT REPORT
+```
+
+| `FORMAT` | 入力 | 出力 |
+| --- | --- | --- |
+| `json` | SPDX 2.3 JSON | SPDX 3.0.1 JSON-LD |
+| `tv` | SPDX 2.3 tag-value | SPDX 3.0.1 JSON-LD |
+| `cdx` | CycloneDX 1.6 JSON | SPDX 3.0.1 JSON-LD |
+| `spdx3` | SPDX 3.0.1 JSON-LD | SPDX 2.3 JSON |
+| `spdx3-to-cdx` | SPDX 3.0.1 JSON-LD | CycloneDX 1.6 JSON |
+
+`REPORT` は、損失を記録する JSON ファイルである。損失とは、`OUTPUT` が持たない値を指す。SPDX 2.3 と CycloneDX の間で変換する場合は、先に SPDX 3.0.1 へ変換する。
+
+| オプション | 効果 |
+| --- | --- |
+| `--loss-list FILE` | `bomsmith restore` で入力を元に戻せるように、失われた値を `FILE` に書く。変換にかかる時間は長くなる。 |
+| `--fail-on-loss` | 出力だけでは入力の値が元に戻らない場合に、終了コード3で終わる。これは[損失リスト](loss-list.md)の `summary.total` が0でない場合であり、`REPORT` の損失の件数とは異なることがある。この場合も出力は書かれる。 |
+| `--tv FILE` | `spdx3` で使うと、文書を tag-value でも書く。文書を tag-value で表せない場合は、すでにある `FILE` を削除して、終了コード1で終わる。 |
+| `--nt FILE` | `json`、`tv`、`cdx` で使うと、出力を N-Triples でも書く。 |
+| `--verify` | `spdx3-to-cdx` 以外の形式で使うと、出力を読み直して、変換した文書と比較する。 |
+
+CycloneDX の入力に `metadata.timestamp` がない場合は、実行時の時刻が `created` になる。環境変数 [`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/specs/source-date-epoch/) に1970年からの秒数を設定すると、別の時刻を指定できる。これにより、ビルドで同じ出力を再現できる。
+
+## 入力の復元
+
+```sh
+bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
+```
+
+`OUTPUT` と `LOSSES` は、変換の出力と損失リストである。`RESTORED` には元に戻した入力が書かれ、`REPORT` はそれが入力と同じ内容を持つかどうかを示す。入力が tag-value の場合、`RESTORED` は同じ文書の SPDX 2.3 JSON になる。
+
+復元の前に `OUTPUT` を編集してもよい。その場合は編集した内容が損失リストより優先され、当てはまらなくなった失われた値が `REPORT` に記録される。正確な保証は、[損失リストと復元](loss-list.md)に示す。
+
+2つのステップで変換した場合は、最後のステップから先に復元する。
+
+## SBOM の検証
+
+```sh
+bomsmith validate FORMAT CONTEXT INPUT REPORT [--sarif FILE]
+```
+
+`validate` は、文書がその形式の仕様に従っているかどうかを判定する。判定には、プログラムに組み込まれた公式の規則を使う。
+
+| `FORMAT` | 入力 | 規則 |
+| --- | --- | --- |
+| `json` | SPDX 2.3 JSON | SPDX 2.3.1 の JSON Schema と、それに続く SPDX 2.3 用の規則 `core` |
+| `tv` | SPDX 2.3 tag-value | 同じ規則を、文書の JSON 形式に適用する |
+| `cdx` | CycloneDX 1.6 JSON | CycloneDX 1.6 の JSON Schema と、それに続く CycloneDX 用の規則 `core` |
+| `spdx3` | SPDX 3.0.1 JSON-LD | SPDX 3.0.1 の JSON Schema と、それに続く `bomsmith check` の規則パック `spdx-3.0.1` と `core` |
+
+SPDX 2.3.1 は SPDX 2.3 の誤りを訂正したバージョンであり、形式は変わらない。CycloneDX 1.5 のように別のバージョンを示す文書には警告が出るが、表の規則はその文書にも適用される。
+
+SPDX 2.3 用の規則 `core` は、JSON Schema では検出できない誤りを検出する。
+
+| 規則 | 結果の意味 |
+| --- | --- |
+| `spdx2/duplicate-id` | 2つの要素、2つの抽出されたライセンス、または2つの外部文書が、同じ識別子を持つ。 |
+| `spdx2/undefined-reference` | 文書にない要素または外部文書を参照している。 |
+| `spdx2/license-expression` | ライセンスが正しいライセンス式でないか、その識別子が SPDX License List にない。 |
+| `spdx2/undefined-license` | 文書が `LicenseRef-` を定義していないか、その `DocumentRef-` を宣言していない。 |
+| `spdx2/package-url`、`spdx2/cpe` | ロケーターが、その種類の構文に従っていない。 |
+| `spdx2/checksum-length` | チェックサムの長さが、アルゴリズムの長さと異なる。これは警告である。 |
+| `spdx2/file-checksum` | ファイルに SHA1 のチェックサムがない。これは警告である。 |
+
+CycloneDX 用の規則 `core` も、これに近い。
+
+| 規則 | 結果の意味 |
+| --- | --- |
+| `cyclonedx/duplicate-id` | 文書の2つの部分が、同じ `bom-ref` を持つ。 |
+| `cyclonedx/undefined-reference` | 文書にない `bom-ref` を参照している。これは警告である。 |
+| `cyclonedx/license-expression` | `expression` が正しいライセンス式でない。 |
+| `cyclonedx/package-url`、`cyclonedx/cpe` | `purl` または `cpe` が、その構文に従っていない。 |
+| `cyclonedx/checksum-length` | ハッシュの長さが、アルゴリズムの長さと異なる。これは警告である。 |
+
+`tv` の場合、報告には規則の集まり `tag-value` も加わる。これは bomsmith が読めない行を、メンバー `line` で1行ずつ示す。形式に反する行は違反になる。2つある `DocumentComment` の1つ目のように、それ以外の理由で読まれない行は警告になる。ほかの結果が持つのは、文書の JSON 形式での JSON Pointer であり、行番号はない。
+
+このコマンドは規則の集まりごとに1行を表示して、違反が見つかった場合は終了コード1で終わる。`REPORT` の形式は、`check` の報告と同じである。それぞれの結果は、規則、`location` の JSON Pointer、その行と桁、メッセージを持つ。
+
+```json
+{
+  "rule": "spdx-3.0.1.schema.json#/$defs/prop_Annotation_annotationType/enum",
+  "severity": "violation",
+  "component": "enum",
+  "location": "/@graph/5/annotationType",
+  "line": 87,
+  "column": 25,
+  "value": "nice",
+  "message": "the value is not one of \"other\" or \"review\""
+}
+```
+
+SPDX 3 のオブジェクトに許可されないプロパティがあり、そのオブジェクトまたはその一部に別の違反もある場合、報告には別の違反だけが出ることがある。その違反を修正してから、もう一度検証する。
+
+## 標準に基づく SBOM のチェック
+
+```sh
+bomsmith check FORMAT CONTEXT INPUT REPORT [--pack ID]... [--sarif FILE]
+```
+
+`FORMAT` は、`validate` と同じく `json`、`tv`、`cdx`、`spdx3` のいずれかである。例えば、次のコマンドは CycloneDX の文書を NTIA Minimum Elements に照らしてチェックする。
+
+```sh
+bomsmith check cdx spec-sources/spdx-context.jsonld bom.cdx.json report.json --pack ntia
+```
+
+規則パックは、SHACL の規則の集まりである。`spdx3` で `--pack` を指定しない場合は、`spdx-3.0.1` と `core` を適用する。ほかの形式では `--pack` が必須である。このコマンドはパックごとに1行を表示して、違反が見つかったパックがある場合は終了コード1で終わる。`REPORT` には、それぞれの違反が要素と規則とともに記録される。
+
+| パック | 規則 |
+| --- | --- |
+| `spdx-3.0.1` | SPDX 3.0.1 の公式モデル |
+| `core` | ライセンス式の構文など、モデルでは表せないチェック |
+| `ntia` | NTIA Minimum Elements（2021）のデータフィールド |
+| `cisa` | CISA 2026 Minimum Elements のデータフィールド |
+| `cisa-vex` | CISA Minimum Requirements for VEX（2023） |
+| `bsi-tr-03183-2` | BSI TR-03183-2 2.1.0 の必須データフィールド |
+
+規則は SPDX 3.0.1 を対象とするので、bomsmith はほかの形式を先にメモリ上で変換する。そのため、報告の `focus` は変換後の文書にある要素の IRI である。入力での要素の位置は、`location`、`line`、`column` が示す。`bom-ref` のないコンポーネントのように要素の位置が見つからない場合と、`tv` の場合は、これらのメンバーがない。`check` は、タイムスタンプのない CycloneDX の文書に実行時の時刻を追加しない。したがって、タイムスタンプの規則は、タイムスタンプがないことを検出できる。
+
+標準のためのパックでは、空白だけの文字列と `NOASSERTION` を値とみなさない。`NONE` は、ないことを述べているので値とみなす。同じ識別子を持つ2つのパッケージのような形式の誤りは `validate` が検出するので、先に `validate` を実行する。
+
+標準のためのパックは草案であり、その標準に詳しい人のレビューをまだ受けていない。
+
+## SARIF 形式での結果の出力
+
+`validate` と `check` で `--sarif FILE` を指定すると、結果を SARIF 2.1.0 でも書く。GitHub などのコードスキャンのサービスは、このファイルを SBOM の該当する行に表示できる。違反は `error`、警告は `warning` になる。ファイルには `INPUT` のパスがそのまま入るので、リポジトリのルートからのパスで指定する。位置のない結果は1行目になる。GitHub が1つのファイルで受け付ける結果は、25,000件までである。
+
+## 終了コード
+
+| コード | 意味 |
+| --- | --- |
+| 0 | コマンドが成功した。`restore` は、`givesInputBack` が `false` の場合も0で終わる。 |
+| 1 | `validate` または `check` が違反を検出したか、`--verify` が違いを検出したか、`--tv` の文書を tag-value で表せない。 |
+| 2 | 引数が誤っているか、ファイルを読み書きできないか、入力が[上限](conversion-rules.md#13-入力の上限)を超えている。 |
+| 3 | `--fail-on-loss` の指定があり、損失リストの `summary.total` が0でない。 |
+
+## 規則の表示
+
+`bomsmith rules` と `bomsmith rules-to-spdx2` は、SPDX 2.3 と SPDX 3.0.1 の間の規則を表示する。`bomsmith tables` は値の対応表を、`bomsmith cdx-tables` は CycloneDX の対応表を表示する。`bomsmith loss-list-schema` は、損失リストの JSON Schema を表示する。

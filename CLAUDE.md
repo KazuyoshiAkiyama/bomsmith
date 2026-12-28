@@ -37,4 +37,5 @@ python3 scripts/expected_results.py --write      # Record the results after a ch
 
 ## Language
 
+- A change of an English user document needs the same change in its Japanese version (`docs/ja/` or `README.ja.md`). `scripts/test_pages.py` compares their structure.
 - Write commit messages in English.

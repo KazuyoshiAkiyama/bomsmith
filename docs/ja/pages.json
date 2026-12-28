@@ -1,6 +1,10 @@
 {
  "Japanese": "日本語",
  "Conversion examples": "変換の実例",
+ "Documents": "日本語の文書",
+ "Usage": "使い方",
+ "Conversion rules": "変換規則",
+ "Loss list and restoration": "損失リストと復元",
  "Kind": "種類",
  "Place": "位置",
  "Value of the input": "入力の値",

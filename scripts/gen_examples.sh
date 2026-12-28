@@ -1,7 +1,7 @@
 #!/bin/sh
 # Regenerate examples/: convert each sample of tests/convert/samples.tsv and
 # the two conversion fixtures to SPDX 3.0.1 JSON-LD with a report, convert
-# each output back to SPDX 2.3 with a report, and rewrite examples/README.md. Then build
+# each output back to SPDX 2.3 with a report, and rewrite README.md and README.ja.md of examples/. Then build
 # examples/conversions/ from tests/conversions/.
 set -eu
 cd "$(dirname "$0")/.."
@@ -30,6 +30,6 @@ while IFS='	' read -r name input; do
 		"$out/$name/roundtrip.spdx.json" "$out/$name/roundtrip.report.json" --verify >/dev/null
 done <"$out/.index"
 
-python3 scripts/examples_readme.py "$out/.index" >"$out/README.md"
+python3 scripts/examples_readme.py "$out/.index"
 rm "$out/.index"
 python3 scripts/conversion_examples.py "$out/conversions"

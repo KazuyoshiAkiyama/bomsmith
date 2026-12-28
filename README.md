@@ -3,6 +3,8 @@
 [![CI](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
+[Japanese](README.ja.md)
+
 bomsmith is a command-line program that converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, validates them, and checks them against rule packs.
 
 The three formats hold different data, so a conversion can lose values. bomsmith reports each value that the output cannot hold. It can also save these values in a loss list, and `bomsmith restore` uses the list to give the input back.

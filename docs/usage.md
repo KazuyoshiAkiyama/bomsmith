@@ -1,5 +1,7 @@
 # Usage
 
+[Japanese](ja/usage.md)
+
 bomsmith converts an SBOM, restores the input of a conversion, validates an SBOM, and checks an SBOM against rule packs. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, and `check` print a summary on standard output.
 
 `CONTEXT` is the JSON-LD context file of SPDX 3.0.1. The repository has it as `spec-sources/spdx-context.jsonld`, and SPDX publishes it at <https://spdx.org/rdf/3.0.1/spdx-context.jsonld>. bomsmith does not use the network, so every command takes the file as an argument.

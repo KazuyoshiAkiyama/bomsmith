@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write examples/README.md from the converted examples.
+"""Write README.md and README.ja.md of the examples from the converted examples.
 
 The argument is an index file with one line per example: the directory name,
 a tab, and the path of the input in the repository.
@@ -12,10 +12,14 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+JAPANESE_HEAD = Path(__file__).resolve().parent.parent / "docs" / "ja" / "examples-head.md"
+
 PREFIX = "spdx2-to-spdx3/"
 PREFIX_TO_SPDX2 = "spdx3-to-spdx2/"
 
 HEAD = """# Conversion examples: SPDX 2.3 to SPDX 3.0.1 to SPDX 2.3
+
+[Japanese](README.ja.md)
 
 Each directory in the table below holds one conversion by bomsmith, and the conversion of its output to SPDX 2.3. `conversions/` holds the files of the [conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/) of the site.
 
@@ -57,10 +61,9 @@ def row(root: Path, name: str, source: str) -> str:
 def main() -> int:
     index = Path(sys.argv[1])
     root = index.parent
-    sys.stdout.write(HEAD)
-    for line in index.read_text(encoding="utf-8").splitlines():
-        name, source = line.split("\t")
-        sys.stdout.write(row(root, name, source))
+    rows = "".join(row(root, *line.split("\t")) for line in index.read_text(encoding="utf-8").splitlines())
+    (root / "README.md").write_text(HEAD + rows, encoding="utf-8")
+    (root / "README.ja.md").write_text(JAPANESE_HEAD.read_text(encoding="utf-8") + rows, encoding="utf-8")
     return 0
 
 

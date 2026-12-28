@@ -1,5 +1,7 @@
 # Conversion rules: SPDX 2.3 to SPDX 3.0.1
 
+[Japanese](ja/conversion-rules.md)
+
 This page states what bomsmith writes when it converts an SPDX 2.3 document to SPDX 3.0.1 JSON-LD. The rules are exact. Given an input, you can predict every node, every identifier, and every entry of the report. Sections 1 to 10 state that conversion. Section 11 states the conversion from SPDX 3.0.1 to SPDX 2.3. Section 12 defines the terms that bomsmith uses in a sense of its own. Section 13 gives the input limits.
 
 - The input is SPDX 2.3 JSON or tag-value. SPDX 2.2 documents are read the same way.
