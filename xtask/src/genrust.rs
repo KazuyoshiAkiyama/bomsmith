@@ -3,6 +3,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use oxrdf::{BlankNode, NamedOrBlankNode, Term};
 use oxttl::TurtleParser;
 use regex::Regex;
 use regex_syntax::hir::{Hir, HirKind, Look};
@@ -59,6 +60,8 @@ struct QueryWriter {
     patterns: BTreeSet<String>,
     has_other_pattern: bool,
     sets: BTreeSet<String>,
+    verbs: BTreeSet<String>,
+    calls: BTreeSet<(String, usize)>,
 }
 
 impl QueryWriter {
@@ -105,6 +108,7 @@ impl QueryWriter {
                 for t in patterns {
                     let verb = match &t.predicate {
                         NamedNodePattern::NamedNode(n) => {
+                            self.verbs.insert(n.as_str().to_owned());
                             format!("Verb::AnyOf(&[{:?}])", n.as_str())
                         }
                         NamedNodePattern::Variable(x) => {
@@ -121,7 +125,9 @@ impl QueryWriter {
                 path,
                 object,
             } => {
-                let verb = format!("Verb::AnyOf({})", list(Self::path(path)?, |i| text(&i)));
+                let path = Self::path(path)?;
+                let verb = format!("Verb::AnyOf({})", list(&path, |i| text(i)));
+                self.verbs.extend(path);
                 format!(
                     "Pattern::Triples(&[{}])",
                     self.triple(subject, &verb, object)?
@@ -173,6 +179,18 @@ impl QueryWriter {
         })
     }
 
+    /// A variable that only the pattern of EXISTS binds has no value outside it.
+    fn exists(&mut self, pattern: &GraphPattern) -> Result<String, String> {
+        let bound = std::mem::take(&mut self.bound);
+        let used = std::mem::take(&mut self.used);
+        let written = self.pattern(pattern)?;
+        let inner = std::mem::replace(&mut self.bound, bound);
+        let of_inner = std::mem::replace(&mut self.used, used);
+        self.used
+            .extend(of_inner.into_iter().filter(|name| !inner.contains(name)));
+        Ok(written)
+    }
+
     fn filter(&mut self, e: &Expression, inner: String) -> Result<String, String> {
         Ok(match e {
             Expression::And(a, b) => {
@@ -181,13 +199,13 @@ impl QueryWriter {
             }
             Expression::Exists(p) => format!(
                 "Pattern::FilterExists(true, &{}, &{inner})",
-                self.pattern(p)?
+                self.exists(p)?
             ),
             Expression::Not(n) => match &**n {
                 Expression::Exists(p) => {
                     format!(
                         "Pattern::FilterExists(false, &{}, &{inner})",
-                        self.pattern(p)?
+                        self.exists(p)?
                     )
                 }
                 _ => format!("Pattern::Filter({}, &{inner})", self.expr(e)?),
@@ -253,6 +271,9 @@ impl QueryWriter {
                     }
                     _ => {}
                 }
+                if let Function::Custom(n) = f {
+                    self.calls.insert((n.as_str().to_owned(), args.len()));
+                }
                 let arity = if args.len() == 1 { "Unary" } else { "Binary" };
                 let name = match f {
                     Function::Str => "Unary::Str".to_owned(),
@@ -286,11 +307,13 @@ impl QueryWriter {
     }
 }
 
-/// A query, and the names in it.
 pub(crate) struct UserQuery {
     source: String,
     pub(crate) iris: Vec<String>,
     pub(crate) sets: BTreeSet<String>,
+    pub(crate) verbs: BTreeSet<String>,
+    /// Each function with the number of its arguments.
+    pub(crate) calls: BTreeSet<(String, usize)>,
     pub(crate) patterns: BTreeSet<String>,
     /// The variables that the query uses and that neither it nor its caller gives a value.
     pub(crate) unbound: Vec<String>,
@@ -319,6 +342,8 @@ pub(crate) fn query(text: &str, given: &[&str]) -> Result<UserQuery, String> {
             .collect(),
         unbound: unbound.collect(),
         sets: writer.sets,
+        verbs: writer.verbs,
+        calls: writer.calls,
         patterns: writer.patterns,
     })
 }
@@ -702,10 +727,19 @@ fn set_members(text: &str) -> impl Iterator<Item = &str> {
 
 fn pack_graph(files: &[PathBuf]) -> Result<Graph, String> {
     let mut triples = Vec::new();
-    for f in files {
+    for (n, f) in files.iter().enumerate() {
         let bytes = fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        // The label of a blank node belongs to its file.
+        let own = |b: &BlankNode| BlankNode::new_unchecked(format!("f{n}-{}", b.as_str()));
         for t in TurtleParser::new().for_slice(&bytes) {
-            triples.push(t.map_err(|e| format!("{}: {e}", f.display()))?);
+            let mut t = t.map_err(|e| format!("{}: {e}", f.display()))?;
+            if let NamedOrBlankNode::BlankNode(b) = &t.subject {
+                t.subject = own(b).into();
+            }
+            if let Term::BlankNode(b) = &t.object {
+                t.object = own(b).into();
+            }
+            triples.push(t);
         }
     }
     Graph::from_triples(triples.into_iter().map(Ok::<_, String>), &PACKS)
@@ -753,7 +787,11 @@ fn pack(
     for file in files_with(&directory.join("sets"), "txt")? {
         let set = file.file_stem().and_then(|stem| stem.to_str());
         let set = set.ok_or("a set with no name")?;
-        let members = list(set_members(&read(&file)?), text);
+        let words = read(&file)?;
+        if set_members(&words).next().is_none() {
+            return Err(format!("{} has no member", file.display()));
+        }
+        let members = list(set_members(&words), text);
         sets.push(format!("({set:?}, {members})"));
         set_names.push(set.to_owned());
     }
@@ -913,7 +951,7 @@ mod tests {
             ("a:R a sh:NodeShape ; sh:targetSubjectsOf software:Package ; sh:property [ sh:path core:name ; sh:minCount 1 ] .".to_owned(), "Package is no property"),
             (format!("{rule} sh:property [ sh:path core:nmae ; sh:minCount 1 ] ."), "nmae is no property"),
             (format!("{rule} sh:property [ sh:path ( core:name core:nmae ) ; sh:minCount 1 ] ."), "nmae is no property"),
-            (format!("{rule} sh:property [ sh:minCount 1 ] ."), "no sh:path"),
+            (format!("{rule} sh:property [ sh:minCount 1 ] ."), "without sh:path"),
             (format!("{rule} sh:property [ sh:path core:name ] ."), "no constraint"),
             (format!("{rule} sh:property [ sh:path core:name ; sh:qualifiedMinCount 1 ] ."), "without sh:qualifiedValueShape"),
             (format!("{rule} sh:property [ sh:path core:name ; sh:qualifiedValueShape bsm:Statd ; sh:qualifiedMinCount 1 ] ."), "bsm:Statd does not exist"),
@@ -935,6 +973,24 @@ mod tests {
             (select("$this <urn:bomsmith:rel:dependsOnn> ?w"), "no relationship type dependsOnn"),
             (select("$this <https://spdx.org/rdf/3.0.1/term/Core/name> ?w"), "the SPDX 3.0.1 model has no"),
             ("a:R sh:property [ sh:path core:name ; sh:minCount 1 ] .".to_owned(), "urn:acme:R"),
+            (format!("{rule} sh:not a:R ."), "uses itself"),
+            (format!("{rule} sh:not a:S . a:S sh:not a:R ."), "uses itself"),
+            (format!("{rule} sh:minCount 1 ."), "sh:minCount without sh:path"),
+            (format!("{rule} sh:property [ sh:path core:name ; sh:minCount 0 ] ."), "always true"),
+            (format!("{rule} sh:and () ."), "empty list"),
+            (format!("{rule} sh:property [ sh:path software:packageUrl ; bsm:purl false ] ."), "bsm:purl false checks nothing"),
+            (format!("{rule} sh:severity sh:Warning ; sh:property [ sh:path core:name ; sh:minCount 1 ] ."), "sh:severity has no effect"),
+            ("a:R a sh:PropertyShape ; sh:path core:summary ; sh:minCount 1 .".to_owned(), "no target"),
+            ("a:R a sh:NodeShape ; sh:property [ sh:path core:name ; sh:minCount 1 ] . a:S <urn:x> a:R .".to_owned(), "no target"),
+            ("a:R a <http://www.w3.org/2002/07/owl#Class>, sh:NodeShape ; sh:property [ sh:path core:name ; sh:minCount 1 ] .".to_owned(), "a class as a rule"),
+            ("a:R a sh:NodeShape ; sh:targetClass core:HashAlgorithm ; sh:property [ sh:path core:name ; sh:minCount 1 ] .".to_owned(), "is a vocabulary"),
+            (select("$this <https://spdx.org/rdf/3.0.1/terms/Software/Package> ?w"), "Package is no property"),
+            (select("$this <https://spdx.org/rdf/3.0.1/terms/Core/nmae/> ?w"), "is no property"),
+            (select("$this <http://www.w3.org/1999/02/22-rdf-syntax-ns#typ> ?w"), "is no property"),
+            (select("$this <urn:bomsmith:relation:dependsOn> ?w"), "bomsmith has no"),
+            (select("$this $PATH ?w"), "instead of $PATH"),
+            (select("FILTER(!<urn:bomsmith:fn:purl.valid>(?v, ?v))"), "takes 1 arguments"),
+            (select("FILTER EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/summary> ?w } FILTER(?w = \"a\")"), "gives ?w a value"),
             ("[] sh:path core:name ; sh:minCount 1 .".to_owned(), "no name"),
             ("a:R a core:X .".to_owned(), "no rule"),
         ];
@@ -957,6 +1013,7 @@ mod tests {
             ("place", "b.ttl", rule("S")),
             ("set", "sets/s.text", "x".to_owned()),
             ("again", "shapes/b.ttl", rule("R")),
+            ("empty-set", "sets/s.txt", "# nothing\n".to_owned()),
         ] {
             assert!(
                 made(name, &[id, ("shapes/a.ttl", &r), (other, &text)]).is_err(),
@@ -971,6 +1028,39 @@ mod tests {
             )
             .is_ok()
         );
+    }
+
+    #[test]
+    fn unusual_rules_are_no_error() {
+        let rule = "a:R a sh:NodeShape ; sh:targetClass software:Package ;";
+        let mit = "<https://spdx.org/licenses/MIT>";
+        for (n, rest) in [
+            format!("sh:not [ sh:path core:name ; sh:hasValue {mit} ] ."),
+            "sh:property [ sh:path core:name ; sh:hasValue \"a\", \"b\" ] .".to_owned(),
+            "sh:not a:S ; sh:or ( a:S a:T ) . a:S sh:property a:T . a:T sh:path core:name ; sh:minCount 1 .".to_owned(),
+            "sh:sparql [ sh:select 'SELECT $this ?v WHERE { $this <https://spdx.org/rdf/3.0.1/terms/Core/name> ?v . FILTER(STRSTARTS(STR(?v), \"^\")) FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/summary> ?v } }' ] .".to_owned(),
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert_eq!(error_of(&format!("unusual-{n}"), &format!("{rule} {rest}")), "", "{rest}");
+        }
+    }
+
+    #[test]
+    fn a_blank_node_belongs_to_its_file() {
+        let rule = |name: &str| {
+            format!(
+                "{HEAD}a:{name} a sh:NodeShape ; sh:targetClass software:Package ; sh:property _:p . _:p sh:path core:name ; sh:minCount 1 ."
+            )
+        };
+        let id = ("pack.toml", "id = \"acme\"");
+        let files = [
+            id,
+            ("shapes/a.ttl", &rule("R")),
+            ("shapes/b.ttl", &rule("S")),
+        ];
+        assert!(made("blank", &files).is_ok());
     }
 
     #[test]

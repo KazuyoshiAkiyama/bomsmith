@@ -12,16 +12,17 @@ use crate::model::{Graph, Node, OWL, RDF, RDFS, SH};
 const PARAMETER: &str = "urn:bomsmith:sh:";
 const RELATION: &str = "urn:bomsmith:rel:";
 const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
-const FUNCTIONS: [&str; 9] = [
-    "cpe.valid",
-    "hash.digits",
-    "hash.valid",
-    "license.problem",
-    "license.valid",
-    "license.within",
-    "purl.valid",
-    "semver.valid",
-    "set.contains",
+/// Each function with the number of its arguments.
+const FUNCTIONS: [(&str, usize); 9] = [
+    ("cpe.valid", 1),
+    ("hash.digits", 1),
+    ("hash.valid", 2),
+    ("license.problem", 1),
+    ("license.valid", 1),
+    ("license.within", 2),
+    ("purl.valid", 1),
+    ("semver.valid", 1),
+    ("set.contains", 2),
 ];
 const DATATYPES: [&str; 8] = [
     "anyURI",
@@ -49,13 +50,24 @@ impl Lint<'_> {
             if let Some(name) = shape.iri() {
                 rules += 1;
                 let types = pack.objects(shape, &format!("{RDF}type"));
-                if types.is_empty() && !pack.is_object(shape) {
+                if types
+                    .iter()
+                    .filter_map(Node::iri)
+                    .any(|t| t.starts_with(OWL))
+                {
                     return Err(format!(
-                        "{name}: no rule uses it, and it is no sh:NodeShape"
+                        "{name}: a class as a rule. Give the rule a sh:targetClass"
                     ));
                 }
-                self.shape(shape).map_err(|e| format!("{name}: {e}"))?;
-            } else if !pack.is_object(shape) {
+                let is_rule = has_key(pack, shape, |key| key.starts_with("target"));
+                if !is_rule && !is_used(pack, shape) {
+                    return Err(format!(
+                        "{name}: it has no target, such as sh:targetClass, and no rule uses it"
+                    ));
+                }
+                self.shape(shape, &mut Vec::new())
+                    .map_err(|e| format!("{name}: {e}"))?;
+            } else if !is_used(pack, shape) {
                 return Err(format!(
                     "a shape has no name and no rule uses it: {}",
                     summary(pack, shape)
@@ -108,19 +120,27 @@ impl Lint<'_> {
         }
         if let Some(function) = iri.strip_prefix(HOST) {
             return FUNCTIONS
-                .contains(&function)
+                .iter()
+                .any(|(name, _)| *name == function)
                 .then_some(())
                 .ok_or_else(|| format!("unknown function {iri}"));
         }
+        if iri.starts_with("urn:bomsmith:") && !iri.starts_with(PARAMETER) {
+            return Err(format!("bomsmith has no {iri}"));
+        }
         // A query can use a part of a name, such as the start of the names of a vocabulary.
         let is_start = iri.starts_with(SPDX) && iri.ends_with('/');
-        if iri.contains("spdx.org/") && !is_start && !in_model(iri) {
+        if iri.contains("spdx.org/rdf/") && !is_start && !in_model(iri) {
             return Err(format!("the SPDX 3.0.1 model has no {iri}"));
         }
         Ok(())
     }
 
-    fn shape(&self, shape: &Node) -> Result<(), String> {
+    /// `around` holds the shapes that lead to this one.
+    fn shape(&self, shape: &Node, around: &mut Vec<Node>) -> Result<(), String> {
+        if around.contains(shape) {
+            return Err(format!("{} uses itself", shown(shape)));
+        }
         let predicates: Vec<&String> = self.all.predicates(shape).collect();
         if predicates.is_empty() {
             return Err(format!("the shape {} does not exist", shown(shape)));
@@ -132,26 +152,81 @@ impl Lint<'_> {
         if !predicates.iter().any(|p| is_constraint(p)) {
             return Err(format!("no constraint in {}", summary(self.all, shape)));
         }
+        if !has("path") {
+            let needs_path = [
+                "minCount",
+                "maxCount",
+                "qualifiedValueShape",
+                "lessThanOrEquals",
+            ];
+            if let Some(key) = needs_path.iter().find(|key| has(key)) {
+                return Err(format!("sh:{key} without sh:path"));
+            }
+        }
+        // SHACL does not hand these two down to the shapes in sh:property.
+        let is_for_property_only = !predicates
+            .iter()
+            .any(|p| is_constraint(p) && p.strip_prefix(SH) != Some("property"));
+        if let Some(key) = ["severity", "message"].iter().find(|key| has(key))
+            && is_for_property_only
+        {
+            return Err(format!(
+                "sh:{key} has no effect here. Write it in the brackets of sh:property"
+            ));
+        }
+        around.push(shape.clone());
         for predicate in predicates {
+            let values = self.all.objects(shape, predicate);
             let Some(key) = predicate.strip_prefix(SH) else {
+                if predicate.starts_with(PARAMETER)
+                    && values.iter().any(|value| value.literal() == Some("false"))
+                {
+                    let key = shown(&Node::Iri(predicate.clone()));
+                    return Err(format!("{key} false checks nothing. Leave it out"));
+                }
                 continue;
             };
-            let values = self.all.objects(shape, predicate);
             if !key.starts_with("target")
-                && !matches!(key, "property" | "not" | "and" | "or" | "sparql" | "class")
+                && !matches!(
+                    key,
+                    "property" | "not" | "and" | "or" | "sparql" | "class" | "hasValue"
+                )
                 && values.len() > 1
             {
                 return Err(format!("more than one sh:{key}"));
             }
             for value in values {
-                self.value(key, value)
+                self.value(key, value, around)
                     .map_err(|e| format!("sh:{key}: {e}"))?;
             }
         }
+        around.pop();
         Ok(())
     }
 
-    fn value(&self, key: &str, value: &Node) -> Result<(), String> {
+    fn members(&self, list: &Node) -> Result<Vec<Node>, String> {
+        let members = self.all.list(list)?;
+        if members.is_empty() {
+            return Err("an empty list".to_owned());
+        }
+        Ok(members)
+    }
+
+    /// A vocabulary is a class too, but its values are IRIs and no elements.
+    fn target(&self, node: &Node) -> Result<(), String> {
+        self.class(node)?;
+        let start = format!("{}/", node.iri().unwrap_or_default());
+        let mut names = self.model.subjects().filter_map(Node::iri);
+        match names.any(|name| name.starts_with(&start)) {
+            true => Err(format!(
+                "{} is a vocabulary, and no element has this class",
+                shown(node)
+            )),
+            false => Ok(()),
+        }
+    }
+
+    fn value(&self, key: &str, value: &Node, around: &mut Vec<Node>) -> Result<(), String> {
         let one_of = |names: &[&str]| {
             let name = value.iri().and_then(|iri| iri.strip_prefix(SH));
             name.is_some_and(|name| names.contains(&name))
@@ -162,7 +237,11 @@ impl Lint<'_> {
                 })
         };
         match key {
-            "targetClass" | "class" => self.class(value),
+            "targetClass" => self.target(value),
+            "class" => self.class(value),
+            "minCount" | "qualifiedMinCount" if value.literal() == Some("0") => {
+                Err("0 is always true".to_owned())
+            }
             "targetSubjectsOf" | "targetObjectsOf" | "lessThanOrEquals" => self.property(value),
             "path" if value.iri().is_some() => self.property(value),
             "path" => {
@@ -191,23 +270,25 @@ impl Lint<'_> {
             "minInclusive" | "maxInclusive" => limit(value),
             "hasValue" => value.iri().map_or(Ok(()), |iri| self.name(iri)),
             "in" => {
-                let members = self.all.list(value)?;
+                let members = self.members(value)?;
                 members
                     .iter()
                     .filter_map(Node::iri)
                     .try_for_each(|iri| self.name(iri))
             }
             "property" => {
-                self.shape(value)?;
+                self.shape(value, around)?;
                 let path = self.all.objects(value, &format!("{SH}path"));
                 (!path.is_empty())
                     .then_some(())
                     .ok_or_else(|| "the brackets have no sh:path".to_owned())
             }
-            "not" | "qualifiedValueShape" => self.shape(value),
+            "not" | "qualifiedValueShape" => self.shape(value, around),
             "and" | "or" => {
-                let members = self.all.list(value)?;
-                members.iter().try_for_each(|member| self.shape(member))
+                let members = self.members(value)?;
+                members
+                    .iter()
+                    .try_for_each(|member| self.shape(member, around))
             }
             "sparql" => self.sparql(value),
             _ => Ok(()),
@@ -236,15 +317,35 @@ impl Lint<'_> {
         let text = text
             .and_then(Node::literal)
             .ok_or("the brackets have no sh:select")?;
+        if text.contains("$PATH") || text.contains("?PATH") {
+            return Err("write the property in the query instead of $PATH".to_owned());
+        }
         let UserQuery {
             iris,
             sets,
+            verbs,
+            calls,
             patterns,
             unbound,
             ..
         } = query(text, &["this"])?;
         iris.iter().try_for_each(|iri| self.name(iri))?;
-        patterns.iter().try_for_each(|p| check_pattern(p))?;
+        verbs
+            .into_iter()
+            .try_for_each(|verb| self.property(&Node::Iri(verb)))?;
+        for (function, count) in calls {
+            let known = FUNCTIONS
+                .iter()
+                .find(|(name, _)| function.strip_prefix(HOST) == Some(name));
+            if let Some((name, wanted)) = known
+                && *wanted != count
+            {
+                return Err(format!("{name} takes {wanted} arguments, and not {count}"));
+            }
+        }
+        if text.to_ascii_uppercase().contains("REGEX") {
+            patterns.iter().try_for_each(|p| check_pattern(p))?;
+        }
         if let Some(name) = unbound.first() {
             return Err(format!("nothing in the query gives ?{name} a value"));
         }
@@ -261,6 +362,18 @@ fn is_constraint(predicate: &str) -> bool {
             || matches!(key, "path" | "message" | "severity" | "qualifiedMinCount")
     };
     predicate.starts_with(PARAMETER) || predicate.strip_prefix(SH).is_some_and(|key| !is_other(key))
+}
+
+fn has_key(graph: &Graph, node: &Node, wanted: impl Fn(&str) -> bool) -> bool {
+    let mut keys = graph.predicates(node).filter_map(|p| p.strip_prefix(SH));
+    keys.any(wanted)
+}
+
+/// Whether a shape or a list has the node as a value.
+fn is_used(graph: &Graph, node: &Node) -> bool {
+    graph.edges.values().flatten().any(|(predicate, objects)| {
+        (predicate.starts_with(SH) || *predicate == format!("{RDF}first")) && objects.contains(node)
+    })
 }
 
 fn is_shape(graph: &Graph, node: &Node) -> bool {

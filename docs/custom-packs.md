@@ -108,7 +108,7 @@ A rule is a named `sh:NodeShape` with at least one target. The target selects th
 | `sh:targetSubjectsOf` | The elements that have the property |
 | `sh:targetObjectsOf` | The values of the property |
 
-The class or the property must be one of SPDX 3.0.1. `gen-rust` stops when a rule uses a name that does not exist, so a typing mistake does not become a rule that never applies.
+The class or the property must be one of SPDX 3.0.1. `gen-rust` stops when a rule uses a name that does not exist, so a typing mistake does not become a rule that never applies. It also stops at a rule without a target, a shape that uses itself, and a severity or a message in a place where SHACL ignores it. It cannot find every mistake, such as a query that compares an IRI with a text, so test each rule with an SBOM that breaks it.
 
 You can use these parts of SHACL. `gen-rust` stops at any other part.
 
