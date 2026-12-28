@@ -52,6 +52,12 @@ class Command(unittest.TestCase):
     def test_a_violation_exits_with_1(self):
         self.assertEqual(bomsmith(document(name=5, software_packageUrl="x"))[0], 1)
 
+    def test_a_rule_of_the_model_says_what_is_wrong(self):
+        _, packs = bomsmith(document(name=["a", "b"], verifiedUsing=[{"type": "Hash", "algorithm": "sha256"}]))
+        self.assertEqual({(r["component"], r["message"]) for r in packs[0]["results"]}, {
+            ("maxCount", "the number of values is 2, and the rule allows at most 1"),
+            ("minCount", "the number of values is 0, and the rule needs at least 1")})
+
     def test_the_other_formats_need_a_pack(self):
         for format in ("json", "tv", "cdx"):
             self.assertEqual(bomsmith("{}", format=format), (2, None))

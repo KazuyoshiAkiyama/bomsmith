@@ -11,6 +11,7 @@ use super::rules::{
     Constant, Constraint, NodeKind, Rule, Select, Severity, Shape, Target, ValueTest,
 };
 use bomsmith_model::graph::{Objects, Term, XSD, key};
+use bomsmith_model::vocabulary::short;
 
 pub(super) const LEXICAL_FORMS: [(&str, &str); 6] = [
     ("positiveInteger", r"^\+?0*[1-9][0-9]*$"),
@@ -107,6 +108,44 @@ fn component(test: &ValueTest) -> &'static str {
         ValueTest::AtLeast(_) => "minInclusive",
         ValueTest::AtMost(_) => "maxInclusive",
         ValueTest::Ask(ask) => ask.component,
+    }
+}
+
+/// The text for a finding of a shape that has no `sh:message`.
+fn default_message(constraint: &Constraint, count: usize) -> String {
+    let name = short;
+    let bound = |constant: &Constant| key(&constant.term()).into_owned();
+    match constraint {
+        Constraint::Value(test) => match test {
+            ValueTest::Class(class) => format!("the value is not of the class {}", name(class)),
+            ValueTest::Datatype(datatype) => format!("the value is not a valid {}", name(datatype)),
+            ValueTest::Kind(NodeKind::Iri) => "the value is not an IRI".to_owned(),
+            ValueTest::Kind(NodeKind::Literal) => "the value is not a literal".to_owned(),
+            ValueTest::Kind(NodeKind::BlankNodeOrIri) => "the value is a literal".to_owned(),
+            ValueTest::IsIn(_) => "the value is not one of the allowed values".to_owned(),
+            ValueTest::Pattern(pattern) => format!("the value does not match {pattern}"),
+            ValueTest::AtLeast(least) => format!("the value is less than {}", bound(least)),
+            ValueTest::AtMost(most) => format!("the value is greater than {}", bound(most)),
+            ValueTest::Ask(_) => "the value does not satisfy the rule".to_owned(),
+        },
+        Constraint::MinCount(least) => {
+            format!("the number of values is {count}, and the rule needs at least {least}")
+        }
+        Constraint::MaxCount(most) => {
+            format!("the number of values is {count}, and the rule allows at most {most}")
+        }
+        Constraint::HasValue(wanted) => format!("the value {} is absent", bound(wanted)),
+        Constraint::LessThanOrEquals(property) => {
+            format!("the value is greater than the value of {}", name(property))
+        }
+        Constraint::QualifiedMin(_, least) => {
+            format!("fewer than {least} of the {count} values satisfy the rule")
+        }
+        Constraint::Not(_) => "the value satisfies a rule that it must not satisfy".to_owned(),
+        Constraint::And(_) | Constraint::Property(_) | Constraint::Select(_) => {
+            "the value does not satisfy the rule".to_owned()
+        }
+        Constraint::Or(_) => "the value satisfies none of the rules".to_owned(),
     }
 }
 
@@ -229,6 +268,7 @@ impl<'i, 'g> Checker<'i, 'g> {
         found: &mut Vec<Finding>,
     ) {
         let (focus, _) = node;
+        let before = found.len();
         let mut each_that_fails = |component, fails: &dyn Fn(&'g Term) -> bool| {
             let failing = values.iter().filter(|value| fails(value));
             found.extend(failing.map(|value| shape.finding(component, focus, Some(value))));
@@ -290,6 +330,11 @@ impl<'i, 'g> Checker<'i, 'g> {
             Constraint::QualifiedMin(inner, least) => {
                 let count = values.iter().filter(|v| self.conforms(inner, v)).count();
                 found.extend((count < *least).then(|| of_focus("qualifiedMinCount")));
+            }
+        }
+        for finding in &mut found[before..] {
+            if finding.message.is_empty() {
+                finding.message = default_message(constraint, values.len());
             }
         }
     }
