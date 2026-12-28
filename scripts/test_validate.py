@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Tests of `bomsmith validate`."""
 
 import copy
 import json
@@ -247,6 +246,12 @@ class Validate(unittest.TestCase):
         for target, code in (("DocumentRef-x:SPDXRef-y", 0), ("SPDXRef-Gone", 1)):
             p, found = validate("tv", annotated(target))
             self.assertEqual(p.returncode, code, found)
+
+    def test_the_range_of_a_snippet_can_stand_before_its_file(self):
+        document = TAG_VALUE + "".join(line + "\n" for line in (
+            "FileName: ./f", "SPDXID: SPDXRef-F", "FileChecksum: SHA1: " + "a" * 40,
+            "SnippetSPDXID: SPDXRef-S", "SnippetByteRange: 1:2", "SnippetFromFileSPDXID: SPDXRef-F"))
+        self.assertEqual(validate("tv", document)[1]["core"], [])
 
     def test_a_mandatory_field_that_tag_value_leaves_out_is_a_violation(self):
         for tag, name in (("DataLicense", "dataLicense"), ("DocumentName", "name"), ("DocumentNamespace", "documentNamespace"), ("SPDXVersion", "spdxVersion")):

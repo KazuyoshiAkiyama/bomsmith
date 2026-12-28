@@ -165,7 +165,6 @@ fn unread_lines(losses: &[Loss], warnings: &[tag_value::Warning]) -> Outcome {
     }
 }
 
-/// The reader of tag-value gives an empty text for a mandatory field that is absent.
 fn without_absent_fields(json: Json) -> Json {
     const MANDATORY: [&str; 9] = [
         "SPDXID",

@@ -187,20 +187,27 @@ fn branches<'e>(error: &'e ValidationError) -> Option<&'e [Vec<ValidationError<'
     }
 }
 
-/// How well a branch of an `anyOf` fits: whether its type fits, and the depth of its first error.
-fn fit(branch: &[ValidationError], place: &str) -> (bool, usize) {
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Fit {
+    has_right_type: bool,
+    depth_of_first_error: usize,
+}
+
+fn fit(branch: &[ValidationError], place: &str) -> Fit {
     let fits = causes(branch.iter()).into_iter().map(|cause| {
         let inner = branches(cause).unwrap_or_default();
         let is_other_type = cause.instance_path().as_str() == place
             && matches!(cause.kind(), Kind::Type { .. } | Kind::Constant { .. });
         let depth = cause.instance_path().as_str().matches('/').count();
         let of_branches = inner.iter().map(|branch| fit(branch, place)).max();
-        of_branches.unwrap_or((!is_other_type, depth))
+        of_branches.unwrap_or(Fit {
+            has_right_type: !is_other_type,
+            depth_of_first_error: depth,
+        })
     });
     fits.min().unwrap_or_default()
 }
 
-/// Replaces the error of an `anyOf` with the errors of the branch that fits best, if one does.
 fn explain<'e, 'i>(error: &'e ValidationError<'i>, found: &mut Vec<&'e ValidationError<'i>>) {
     let place = error.instance_path().as_str();
     if dispatch::unknown_type(error).is_some() {
@@ -211,10 +218,10 @@ fn explain<'e, 'i>(error: &'e ValidationError<'i>, found: &mut Vec<&'e Validatio
     let mut fits: Vec<_> = fits.map(|branch| (fit(branch, place), branch)).collect();
     fits.sort_by_key(|(fit, _)| std::cmp::Reverse(*fit));
     match fits.as_slice() {
-        [((fits, depth), best), rest @ ..]
+        [(best_fit, best), rest @ ..]
             if rest
                 .first()
-                .is_none_or(|(next, _)| *fits && *next < (true, *depth)) =>
+                .is_none_or(|(next, _)| best_fit.has_right_type && next < best_fit) =>
         {
             for cause in causes(best.iter()) {
                 explain(cause, found);
@@ -257,7 +264,6 @@ fn message(error: &ValidationError) -> String {
     }
 }
 
-/// The parts of a schema are other files, which the location of the keyword names.
 fn rule(schema: &str, error: &ValidationError) -> String {
     let location = error.absolute_keyword_location().map(ToString::to_string);
     let part = CYCLONEDX_PARTS.iter().find_map(|(uri, file, _)| {

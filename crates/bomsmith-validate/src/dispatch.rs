@@ -1,5 +1,5 @@
 //! In the schema of SPDX 3.0.1, a place for an element is an `anyOf` of all classes, and each class is
-//! `{"if": {type is the class}, "then": ..., "else": false}`. A validator then tries every class for every element,
+//! `{"if": {type is the class}, "then": ..., "else": {no object}}`. A validator then tries every class for every element,
 //! and an invalid element fails in each of them. No element has the `type` of two classes, so this form is equal:
 //! every class with `if` and `then` but without `else`, and an `anyOf` of the `if` parts.
 

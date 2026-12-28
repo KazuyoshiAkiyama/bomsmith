@@ -1,5 +1,3 @@
-//! The rules of CycloneDX 1.6 that its JSON Schema does not state.
-
 use std::collections::HashSet;
 
 use bomsmith_check::syntax::{hash_digits, is_cpe_22, is_cpe_23, is_package_url, license_problem};

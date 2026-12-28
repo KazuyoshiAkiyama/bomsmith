@@ -42,7 +42,6 @@ pub(super) fn matches_pattern(pattern: &str, text: &str) -> Option<bool> {
     Some(regex.is_match(text))
 }
 
-/// The names are those of `HashAlgorithm` in SPDX 3.0.1.
 pub(super) fn digest_digits(name: &str) -> Option<usize> {
     Some(match name {
         "adler32" => 8,

@@ -1,5 +1,3 @@
-//! The places of results in the text of a JSON document.
-
 use std::collections::{HashMap, HashSet};
 
 use bomsmith_model::diagnostic::{Outcome, Position};
@@ -133,7 +131,6 @@ impl<'p> Wanted<'p> {
     }
 }
 
-/// Reads a text that is already known to be JSON.
 struct Scanner<'t, 'p> {
     text: &'t str,
     at: usize,

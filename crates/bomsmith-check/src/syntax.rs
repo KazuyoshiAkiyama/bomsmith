@@ -1,5 +1,3 @@
-//! The texts that have a syntax of their own in SPDX and in CycloneDX.
-
 use super::host::{CPE_22, CPE_23, PURL, digest_digits, matches_pattern};
 pub use super::license::problem as license_problem;
 

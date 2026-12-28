@@ -157,7 +157,8 @@ fn sarif_result(diagnostic: &Diagnostic, artifact: &str) -> Json {
         diagnostic.message.clone()
     };
     let subject = &diagnostic.subject;
-    // GitHub code scanning refuses a result without a region.
+    // GitHub code scanning requires `region.startLine`:
+    // https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning
     let first = Position { line: 1, column: 1 };
     let Position { line, column } = subject.position.unwrap_or(first);
     let region = Json::object([("startLine", count(line)), ("startColumn", count(column))]);

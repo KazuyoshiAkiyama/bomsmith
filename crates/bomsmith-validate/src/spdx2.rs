@@ -1,5 +1,3 @@
-//! The rules of SPDX 2.3 that its JSON Schema does not state.
-
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use bomsmith_check::syntax::{hash_digits, is_cpe_22, is_cpe_23, is_package_url, license_problem};
@@ -94,14 +92,6 @@ impl<'a> Checker<'a> {
         };
         self.found
             .violation("undefined-reference", at(), reference, problem);
-    }
-
-    /// In tag-value, these fields can also have the name of a file.
-    fn reference_or_name(&mut self, reference: Option<&str>, at: impl Fn() -> String) {
-        let is_reference = |text: &&str| text.starts_with("SPDXRef-") || text.contains(":SPDXRef-");
-        if let Some(reference) = reference.filter(is_reference) {
-            self.reference(reference, at);
-        }
     }
 
     fn license(&mut self, expression: &'a str, at: impl Fn() -> String) {
@@ -205,8 +195,13 @@ impl<'a> Checker<'a> {
             self.licenses(file, &at);
             self.checksums(file, &at);
             for (n, dependency) in items(file, "fileDependencies") {
-                let at = || format!("{at}/fileDependencies/{n}");
-                self.reference_or_name(dependency.as_text(), at);
+                // In tag-value, FileDependency has the name of a file: SPDX 2.3, clause 8.16.
+                let id = dependency
+                    .as_text()
+                    .filter(|text| text.contains("SPDXRef-"));
+                if let Some(id) = id {
+                    self.reference(id, || format!("{at}/fileDependencies/{n}"));
+                }
             }
             if !items(file, "checksums").any(|(_, c)| text(c, "algorithm") == Some("SHA1")) {
                 let message = "a file needs a SHA1 checksum";
@@ -222,9 +217,11 @@ impl<'a> Checker<'a> {
             }
             for (n, range) in items(snippet, "ranges") {
                 for end in ["startPointer", "endPointer"] {
-                    let reference = range.get(end).and_then(|end| text(end, "reference"));
-                    let at = || format!("{at}/ranges/{n}/{end}/reference");
-                    self.reference_or_name(reference, at);
+                    // The reader of tag-value leaves the text empty when the range stands before the file.
+                    let id = range.get(end).and_then(|end| text(end, "reference"));
+                    if let Some(id) = id.filter(|id| !id.is_empty()) {
+                        self.reference(id, || format!("{at}/ranges/{n}/{end}/reference"));
+                    }
                 }
             }
         }
