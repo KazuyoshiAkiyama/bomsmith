@@ -26,12 +26,10 @@ pub fn literal(text: &str, datatype: &str) -> Term {
     }
 }
 
-/// An input without its document and its root SBOM, whose properties go to the new ones.
 pub struct Rest {
     pub graph: Graph,
     pub of_document: Vec<(Iri, Term)>,
     pub of_sbom: Vec<(Iri, Term)>,
-    /// Properties of the document that the one new document cannot keep.
     pub left_out: BTreeSet<String>,
     pub names: Vec<String>,
     pub profiles: BTreeSet<Term>,
@@ -43,7 +41,6 @@ pub fn document_ids(graph: &Graph) -> impl Iterator<Item = String> {
     documents.map(|(node, _)| key(node).into_owned())
 }
 
-/// The document, the SBOM, and the creator that bomsmith adds to an SBOM that it makes from others.
 pub struct NewDocument {
     pub document: Term,
     pub sbom: Term,
@@ -62,7 +59,6 @@ impl NewDocument {
         }
     }
 
-    /// Takes the document and its one root SBOM out of the graph, because the output has its own.
     pub fn take_out(&self, prefix: &str, graph: &Graph) -> Rest {
         let is_document = |(_, properties): &(&Term, &Properties)| is_a(properties, "SpdxDocument");
         let documents: Vec<&Term> = graph
@@ -153,7 +149,6 @@ impl NewDocument {
         rest
     }
 
-    /// An element of one input that another input has is not external any more.
     fn remove_known_imports(&self, out: &mut Graph) {
         let property = iri("import");
         let imports: Vec<Term> = out
@@ -185,7 +180,6 @@ impl NewDocument {
         }
     }
 
-    /// Writes the document, the SBOM, and who created them into `out`, which has everything else.
     pub fn write(&self, name: &str, time: &str, out: &mut Graph) {
         let info = Term::Blank("creationinfo".into());
         let (agent, tool) = (self.agent.clone(), self.tool.clone());
@@ -202,7 +196,6 @@ impl NewDocument {
             add(&self.document, "name", string(name));
         }
         add(&self.document, "rootElement", self.sbom.clone());
-        // An input that bomsmith made with this namespace already has them.
         let creators = [(&agent, "SoftwareAgent"), (&tool, "Tool")];
         let creators = creators
             .into_iter()
@@ -238,7 +231,6 @@ impl NewDocument {
     }
 }
 
-/// Nodes without an identifier say nothing when no element uses them.
 pub fn remove_unused_nodes(graph: &mut Graph) {
     let is_named = |node: &&Term| matches!(node, Term::Iri(_));
     let mut open: Vec<&Term> = graph.nodes.keys().filter(is_named).collect();
@@ -258,7 +250,6 @@ pub fn remove_unused_nodes(graph: &mut Graph) {
     graph.subjects_in_insertion_order.retain(is_used);
 }
 
-/// Removes the values of a property that `is_kept` refuses.
 pub fn retain_objects(
     graph: &mut Graph,
     node: &Term,

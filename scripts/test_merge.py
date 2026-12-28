@@ -269,7 +269,6 @@ class Merge(unittest.TestCase):
         self.assertEqual(len(nodes(self.valid(of(1, "Alice"), of(2, "Alice"))[0], "Annotation")), 1)
 
     def numbered(self, i, *elements):
-        """`elements` get an identifier in the namespace of `i` when they have none."""
         ids = {"creationInfo": "_:c"}
         elements = [{"spdxId": f"https://e.org/{i}#{place}", **ids, **e} for place, e in enumerate(elements)]
         return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [

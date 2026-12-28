@@ -135,7 +135,6 @@ pub(super) fn drift(
     files.write(vec![outcome], sarif)
 }
 
-/// The start of an identifier must itself be an absolute IRI.
 fn check_namespace(namespace: Option<&str>) -> Result<(), String> {
     let is_iri = |iri: &str| {
         let scheme = iri.split_once(':').map(|(scheme, _)| scheme);

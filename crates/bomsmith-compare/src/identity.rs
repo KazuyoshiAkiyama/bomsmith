@@ -43,7 +43,6 @@ struct Matcher<'c> {
     is_old_open: Vec<bool>,
     is_new_open: Vec<bool>,
     ambiguous: Vec<Group>,
-    /// Whether a pair becomes one component.
     makes_one: bool,
 }
 
@@ -64,11 +63,9 @@ pub(crate) fn matches(old: &[Component], new: &[Component]) -> Match {
     }
 }
 
-/// Finds the place in `last` of each component of `first`, and never takes another version for the same component.
 pub(crate) fn same(first: &[Component], last: &[Component]) -> Vec<Option<usize>> {
     let mut matcher = Matcher::new(first, last);
     matcher.makes_one = true;
-    // Two files with one content and different paths are two files.
     matcher.pass_one_version(|c| c.compared(Field::Name));
     matcher.new_of_old
 }
@@ -86,7 +83,6 @@ impl<'c> Matcher<'c> {
         }
     }
 
-    /// `beside_hash` is what must also be equal when a hash is.
     fn pass_one_version(&mut self, beside_hash: impl Fn(&'c Component) -> Option<&'c str>) {
         let makes_one = self.makes_one;
         self.pass(false, |c| {

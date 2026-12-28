@@ -1505,7 +1505,7 @@ An adversarial review on 2026-12-29 changed these points:
 
 - A Package URL without a version pairs only two components of one version. Two components with one SHA-1 value stay apart, also with one name, because SHA-1 has known collisions.
 - A package and an AI package or a dataset pair, and the more exact class stays. Two of the exact classes do not pair.
-- A statement, which is an `Annotation` or a VEX relationship, keeps its author. Two authors who say the same make two statements.
+- A statement, which is an `Annotation` or a VEX relationship, keeps its author. Two authors who say the same make two statements. Two people with one name stay two when their identifiers, such as email addresses, differ.
 - The relationship of a losing license goes away with the annotations on it, and `leftOut` names them.
 - One IRI for two different elements without a name, such as two vulnerabilities, is an error. Two licenses are one when they say the same, because Yocto writes many copies of one license under different IRIs.
 - Different values that bomsmith keeps from CycloneDX, such as `scope`, are a disagreement with the name `cyclonedx.scope`.

@@ -69,8 +69,6 @@ pub(super) fn read_spdx3(input: &str, model: &Model) -> Result<Graph, String> {
     spdx3::read(&model.context, &bytes).map_err(|e| format!("{input}: {e}"))
 }
 
-/// Converts SPDX 2 or CycloneDX. `name` gives the namespace of a CycloneDX file without a serial number.
-/// `time` is for a CycloneDX file without a time. A check gives `None`, so that it can report the absent time.
 pub(super) fn read_as_spdx3(
     format: &str,
     input: &str,

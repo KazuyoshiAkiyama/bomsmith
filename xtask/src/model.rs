@@ -320,7 +320,6 @@ pub(crate) fn read_shape(g: &Graph, class_iri: &str, ps: &Node) -> Result<Option
     Ok(Some(shape))
 }
 
-/// The properties that can have several values, and the classes that are not elements, in every profile.
 fn json_forms(g: &Graph) -> Result<(BTreeSet<String>, BTreeSet<String>), String> {
     let (mut lists, mut not_elements) = (BTreeSet::new(), BTreeSet::new());
     let parent_key = format!("{RDFS}subClassOf");

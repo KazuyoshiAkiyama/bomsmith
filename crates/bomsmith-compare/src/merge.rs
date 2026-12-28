@@ -89,7 +89,6 @@ pub struct Settings<'s> {
     pub namespace: Option<&'s str>,
     pub time: &'s str,
     pub classes: &'s HashSet<Iri>,
-    /// Whether SPDX 3 allows only one value of a property.
     pub has_one_value: &'s dyn Fn(&str) -> bool,
 }
 
@@ -106,7 +105,6 @@ struct Input {
     name: String,
     components: usize,
     merged: usize,
-    /// Properties of the document that the one new document cannot keep.
     left_out: BTreeSet<String>,
 }
 
@@ -158,7 +156,6 @@ fn renamed(new_name: &HashMap<Term, Term>, property: &str, term: &Term) -> Term 
     new_name.get(term).unwrap_or(term).clone()
 }
 
-/// Two people can say the same about one element, and both statements count.
 fn is_statement(properties: &Properties) -> bool {
     let is_assessment = |class: &Term| key(class).ends_with("VulnAssessmentRelationship");
     is_a(properties, "Annotation") || types(properties).any(is_assessment)
@@ -172,11 +169,9 @@ fn is_license(properties: &Properties) -> bool {
     types(properties).any(is_of_profile)
 }
 
-/// A digest of what an element says, without its identifier. Only a statement has its creation information in it.
 struct Contents<'g> {
     graph: &'g Graph,
     new_name: &'g HashMap<Term, Term>,
-    /// Compares a license by what it says and not by its identifier. One SBOM can have many copies of one license.
     reads_licenses: bool,
 }
 
@@ -260,7 +255,6 @@ fn licensed(graph: &Graph) -> HashMap<LicenseOf, Vec<Term>> {
     found
 }
 
-/// The relationships in `dropped`, and the annotations on them.
 fn with_annotations(graph: &Graph, dropped: Vec<Term>) -> HashSet<Term> {
     let mut dropped: HashSet<Term> = dropped.into_iter().collect();
     loop {
@@ -279,7 +273,6 @@ fn with_annotations(graph: &Graph, dropped: Vec<Term>) -> HashSet<Term> {
     }
 }
 
-/// A pair of components to make one, with the values that `diff` compares.
 struct Pair<'c> {
     first: &'c Component,
     last: &'c Component,
@@ -421,7 +414,7 @@ impl Merger<'_> {
                 }
                 (true, None) => {
                     let own;
-                    let properties = if licenses.kept_of_first.contains(node) {
+                    let properties = if licenses.joins_first.contains(node) {
                         own = without(properties, "to");
                         &own
                     } else {
@@ -460,7 +453,6 @@ impl Merger<'_> {
         })
     }
 
-    /// An element that an input before imports can now have another IRI.
     fn rename_external(&mut self, new_name: &HashMap<Term, Term>) {
         let document = self.document_properties();
         let external = objects(&document, "import")
@@ -528,7 +520,6 @@ impl Merger<'_> {
         }
     }
 
-    /// One IRI for two elements would make one element of them.
     fn check_identifiers(
         &self,
         graph: &Graph,
@@ -592,7 +583,6 @@ impl Merger<'_> {
         Ok(())
     }
 
-    /// One component has one declared and one concluded license, in the relationship of its first input.
     fn decide_licenses(
         &mut self,
         graph: &Graph,
@@ -630,7 +620,7 @@ impl Merger<'_> {
                         continue;
                     };
                     if is_equal {
-                        licenses.kept_of_first.insert(last.clone());
+                        licenses.joins_first.insert(last.clone());
                     }
                     new_name.insert(last, target);
                 }
@@ -643,7 +633,6 @@ impl Merger<'_> {
         }
     }
 
-    /// Adds the elements that say the same, such as one license or one relationship in both.
     fn find_equal_elements(
         &self,
         graph: &Graph,
@@ -695,7 +684,6 @@ impl Merger<'_> {
         }
     }
 
-    /// Two people can have one name, so two different identifiers keep them apart.
     fn find_agents(&self, graph: &Graph, new_name: &mut HashMap<Term, Term>) {
         let agents = |graph: &Graph| -> BTreeMap<(String, String), Vec<Term>> {
             let mut agents: BTreeMap<_, Vec<Term>> = BTreeMap::new();
@@ -887,7 +875,6 @@ impl Merger<'_> {
         is_one_class && a.1 == b.1 && has_one_id
     }
 
-    /// bomsmith keeps a value that SPDX 3 cannot say, such as the scope of CycloneDX, in an extension.
     fn decide_kept_values(
         &mut self,
         copy: &mut Copy,
@@ -954,7 +941,6 @@ impl Merger<'_> {
         }
     }
 
-    /// Decides about two values of one algorithm, and gives the algorithms that have two.
     fn decide_hashes(
         &mut self,
         pair: &Pair,
@@ -999,7 +985,6 @@ impl Merger<'_> {
 }
 
 const ENTRIES: &str = "extension_cdxProperty";
-/// Two inputs can describe one element without a name in more or less detail.
 const CAN_DIFFER: [&str; 6] = [
     "comment",
     "completeness",
@@ -1013,8 +998,7 @@ const CAN_DIFFER: [&str; 6] = [
 struct Licenses {
     dropped_of_first: Vec<Term>,
     dropped_of_last: Vec<Term>,
-    /// Relationships that become the one of the first input, which has the license already.
-    kept_of_first: HashSet<Term>,
+    joins_first: HashSet<Term>,
 }
 
 struct KeptValue {
@@ -1055,7 +1039,6 @@ fn without(properties: &Properties, property: &str) -> Properties {
     properties
 }
 
-/// The names that a policy can use for a component.
 fn labels(pair: &Pair) -> Vec<String> {
     vec![label(pair.first), label(pair.last)]
 }
@@ -1124,11 +1107,9 @@ fn sorted_contents(contents: &Contents, objects: &Objects) -> Vec<String> {
     texts
 }
 
-/// Copies from an input to the output. A blank node comes with the element that uses it.
 struct Copy<'g> {
     graph: &'g Graph,
     new_name: &'g HashMap<Term, Term>,
-    /// Entries of an extension that the output has with the value of another input.
     skipped: HashSet<Term>,
 }
 
