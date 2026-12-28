@@ -210,7 +210,7 @@ class Validate(unittest.TestCase):
         self.assertEqual([r["value"] for r in found["core"]], ["SPDXRef-Gone"])
         self.assertEqual([(r["severity"], r["line"]) for r in validate("tv", TAG_VALUE)[1]["tag-value"]], [("warning", 8)])
 
-    def test_an_annotation_of_an_element_of_another_document_is_no_violation(self):
+    def test_an_annotation_of_an_external_element_is_no_violation(self):
         def annotated(target):
             return TAG_VALUE + f"Annotator: Person: Ann\nAnnotationDate: 2026-01-01T00:00:00Z\nAnnotationType: OTHER\nSPDXREF: {target}\nAnnotationComment: note\n"
         for target, code in (("DocumentRef-x:SPDXRef-y", 0), ("SPDXRef-Gone", 1)):

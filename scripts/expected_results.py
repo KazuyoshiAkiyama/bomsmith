@@ -57,7 +57,7 @@ COMMANDS = [
       for f, d, options in (("json", "json", ("--nt", "NT", "--verify")), ("tv", "tv", ("--nt", "NT", "--verify")), ("cdx", "cdx", ("--nt", "NT", "--verify")),
                             ("spdx3", "spdx3", ("--verify",)), ("spdx3", "spdx3-to-cdx", ()))),
     *(Command(f, ("validate", f, CONTEXT, "IN", "REPORT")) for f in ("json", "tv", "cdx", "spdx3")),
-    Command("spdx3", ("check", CONTEXT, "IN", "REPORT", *(x for pack in PACKS for x in ("--pack", pack)))),
+    *(Command(f, ("check", f, CONTEXT, "IN", "REPORT", *(x for pack in PACKS for x in ("--pack", pack)))) for f in ("json", "tv", "cdx", "spdx3")),
 ]
 
 

@@ -159,9 +159,9 @@ struct Converter<'a> {
 }
 
 /// `input_name` gives the namespace of a document that has no UUID.
-pub fn convert(fields: &Object, input_name: &str, time_of_run: &str) -> Graph {
+pub fn convert(fields: &Object, input_name: &str, time_of_run: Option<&str>) -> Graph {
     let base = input::namespace_base(fields, input_name);
-    convert_input(&Input::new(fields, base), Some(time_of_run))
+    convert_input(&Input::new(fields, base), time_of_run)
 }
 
 pub(crate) fn reconvert(input: &Input) -> Graph {

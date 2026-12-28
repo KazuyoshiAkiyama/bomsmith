@@ -229,7 +229,7 @@ def main():
             text = with_equal_reading(random_checked(seed))
             source.write_text(json.dumps(text), encoding="utf-8")
             arguments = [a for pack in PACKS for a in ("--pack", pack)]
-            done = subprocess.run([BOMSMITH, "check", SOURCES / "spdx-context.jsonld", source, report, *arguments], capture_output=True, text=True)
+            done = subprocess.run([BOMSMITH, "check", "spdx3", SOURCES / "spdx-context.jsonld", source, report, *arguments], capture_output=True, text=True)
             if done.returncode not in (0, 1):
                 raise SystemExit(f"seed {seed}: {done.stderr}")
             document = Graph().parse(data=json.dumps({**text, "@context": CONTEXT}), format="json-ld")

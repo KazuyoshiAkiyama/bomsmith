@@ -3,7 +3,7 @@
 [![CI](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-bomsmith is a command-line program that converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, validates them, and checks SPDX 3.0.1 documents against rule packs.
+bomsmith is a command-line program that converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, validates them, and checks them against rule packs.
 
 The three formats hold different data, so a conversion can lose values. bomsmith reports each value that the output cannot hold. It can also save these values in a loss list, and `bomsmith restore` uses the list to give the input back.
 
@@ -34,7 +34,7 @@ bomsmith restore spec-sources/spdx-context.jsonld output.spdx3.json losses.json 
 bomsmith validate spdx3 spec-sources/spdx-context.jsonld output.spdx3.json validation.json
 
 # Check it against the NTIA Minimum Elements
-bomsmith check spec-sources/spdx-context.jsonld output.spdx3.json check.json --pack ntia
+bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.json --pack ntia
 ```
 
 `restore` prints `givesInputBack=true` when the restored document has the content of the input.

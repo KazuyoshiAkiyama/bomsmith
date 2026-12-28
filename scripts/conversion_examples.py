@@ -59,7 +59,7 @@ def run(folder, *args):
 
 def check(folder, current):
     step = {"direction": "check", "from": current, "output": "results.json", "losses": None}
-    return step | run(folder, "check", CONTEXT, current, step["output"])
+    return step | run(folder, "check", "spdx3", CONTEXT, current, step["output"])
 
 
 def edited(folder, name, edit):

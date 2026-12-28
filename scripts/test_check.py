@@ -29,11 +29,11 @@ def expression(text):
     return document({"type": "simplelicensing_LicenseExpression", "spdxId": NS + "l", "simplelicensing_licenseExpression": text})
 
 
-def bomsmith(doc, *options):
+def bomsmith(doc, *options, format="spdx3"):
     with tempfile.TemporaryDirectory() as d:
         source, report = pathlib.Path(d, "in.json"), pathlib.Path(d, "report.json")
         source.write_text(doc if isinstance(doc, str) else json.dumps(doc), encoding="utf-8")
-        p = subprocess.run([BOMSMITH, "check", CONTEXT, source, report, *options], capture_output=True, text=True, timeout=60)
+        p = subprocess.run([BOMSMITH, "check", format, CONTEXT, source, report, *options], capture_output=True, text=True, timeout=60)
         packs = json.loads(report.read_text(encoding="utf-8"))["checks"] if report.exists() else None
         return p.returncode, packs
 
@@ -51,6 +51,28 @@ class Command(unittest.TestCase):
 
     def test_a_violation_exits_with_1(self):
         self.assertEqual(bomsmith(document(name=5, software_packageUrl="x"))[0], 1)
+
+    def test_the_other_formats_need_a_pack(self):
+        for format in ("json", "tv", "cdx"):
+            self.assertEqual(bomsmith("{}", format=format), (2, None))
+
+    def test_a_pack_finds_what_an_input_of_another_format_does_not_state(self):
+        def ntia(format, doc):
+            _, [pack] = bomsmith(doc, "--pack", "ntia", format=format)
+            return sorted(r["rule"].rsplit(":", 1)[-1] for r in pack["results"])
+        missing = ["AuthorOfSbomData", "ComponentVersion", "DependencyRelationship", "OtherUniqueIdentifiers", "SupplierName", "Timestamp"]
+        document = {"spdxVersion": "SPDX-2.3", "dataLicense": "CC0-1.0", "SPDXID": "SPDXRef-DOCUMENT", "name": "d", "documentNamespace": "https://e.org/d",
+                    "creationInfo": {"creators": ["Tool: t"]}, "packages": [{"SPDXID": "SPDXRef-a", "name": "a", "downloadLocation": "NONE"}]}
+        self.assertEqual(ntia("json", document), missing)
+        lines = ("SPDXVersion: SPDX-2.3", "DataLicense: CC0-1.0", "SPDXID: SPDXRef-DOCUMENT", "DocumentName: d", "DocumentNamespace: https://e.org/d",
+                 "Creator: Tool: t", "PackageName: a", "SPDXID: SPDXRef-a", "PackageDownloadLocation: NONE", "")
+        self.assertEqual(ntia("tv", "\n".join(lines)), missing)
+        bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "name": "a"}]}
+        self.assertEqual(ntia("cdx", bom), missing)
+        author = {"timestamp": "2026-01-01T00:00:00Z", "authors": [{"name": "Ann"}]}
+        component = {"type": "library", "name": "a", "bom-ref": "a", "version": "1", "purl": "pkg:npm/a@1", "supplier": {"name": "S"}}
+        self.assertEqual(ntia("cdx", dict(bom, metadata=author, components=[component, dict(component, **{"bom-ref": "b", "name": "b"})],
+                                          dependencies=[{"ref": "a", "dependsOn": ["b"]}])), [])
 
     def test_a_warning_alone_exits_with_0(self):
         person = {"type": "Person", "spdxId": NS + "b", "name": "B",

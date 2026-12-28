@@ -30,7 +30,8 @@ const USAGE: &str = "usage:
   bomsmith convert spdx3-to-cdx CONTEXT INPUT OUTPUT REPORT [--loss-list FILE] [--fail-on-loss]
   bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
   bomsmith validate (json|tv|cdx|spdx3) CONTEXT INPUT REPORT
-  bomsmith check CONTEXT INPUT REPORT [--pack ID]...
+  bomsmith check (json|tv|cdx) CONTEXT INPUT REPORT --pack ID...
+  bomsmith check spdx3 CONTEXT INPUT REPORT [--pack ID]...
   bomsmith loss-list-schema
   bomsmith tables
   bomsmith cdx-json FILE...
@@ -121,8 +122,15 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
         ] => {
             return validate(format, context, input, report);
         }
-        ["check", context, input, report, ref options @ ..] => {
-            return check_packs(context, input, report, options);
+        [
+            "check",
+            format @ ("json" | "tv" | "cdx" | "spdx3"),
+            context,
+            input,
+            report,
+            ref options @ ..,
+        ] => {
+            return check_packs(format, context, input, report, options);
         }
         ["loss-list-schema"] => print(LOSS_LIST_SCHEMA),
         ["cdx-json", ref files @ ..] => return read_and_write_cyclonedx(files),
@@ -246,7 +254,7 @@ impl Convert<'_> {
             .file_name()
             .and_then(OsStr::to_str)
             .unwrap_or(self.input);
-        let graph = cdx_to_spdx3::convert(&input.fields, name, &time_of_run()?);
+        let graph = cdx_to_spdx3::convert(&input.fields, name, Some(&time_of_run()?));
         let output = self.model.write_text(&graph);
         let loss = |(path, value): &(String, Json)| {
             Json::object([
@@ -424,30 +432,42 @@ fn restore(
 }
 
 fn check_packs(
+    format: &str,
     context: &str,
     input: &str,
     report: &str,
     options: &[&str],
 ) -> Result<ExitCode, String> {
+    let ids = || {
+        PACKS
+            .iter()
+            .map(|pack| pack.id)
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
     let mut packs = Vec::new();
     for option in options.chunks(2) {
         let pack = match option {
             ["--pack", id] => PACKS.iter().find(|pack| pack.id == *id),
             _ => None,
         };
-        let ids = || {
-            PACKS
-                .iter()
-                .map(|pack| pack.id)
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
         packs.push(pack.ok_or_else(|| format!("{USAGE}\npacks: {}", ids()))?);
     }
     if packs.is_empty() {
+        if format != "spdx3" {
+            return Err(format!("{USAGE}\n{format} needs --pack: {}", ids()));
+        }
         packs = check::default_packs();
     }
-    let graph = read_graph(&read_model(context)?, input)?;
+    let graph = match format {
+        "spdx3" => read_graph(&read_model(context)?, input)?,
+        "cdx" => {
+            let read = cdx::read(&file_bytes(input)?).map_err(|e| format!("{input}: {e}"))?;
+            // The time of the run would hide that the input has no time.
+            cdx_to_spdx3::convert(&read.fields, input, None)
+        }
+        _ => spdx2_to_spdx3::convert(&read_spdx2(format, input)?.document).graph,
+    };
     let outcomes = check::check(&graph, &packs).map_err(|e| format!("{input}: {e}"))?;
     write_outcomes(report, &outcomes)
 }

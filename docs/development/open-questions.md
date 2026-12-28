@@ -1368,3 +1368,13 @@ Decided on 2026-12-28. `validate` applies the rules of B60 to CycloneDX 1.6 as w
 - Do nothing. A user does not see that a dependency has no component.
 
 The verdict of the JSON Schema agrees with the names of all 70 examples, valid and invalid.
+
+## B62. `check` for SPDX 2.3 and CycloneDX
+
+Decided on 2026-12-28. Section 8 of `docs/development/spec.md` asks for conformance checks, and the packs exist only for SPDX 3.0.1.
+
+- **`check FORMAT` converts in memory and applies the same packs (adopted).** One set of rules covers each format, and SPDX 3 stays the axis. A result names an element of the converted document. A field that the conversion does not carry looks absent, so a pack can report a violation although the input has the field in a place that the mapping does not read.
+- A pack for each format. The results name a place in the input. Each standard needs three sets of rules that must stay equal.
+- Do nothing. The user runs `convert` and then `check`. For CycloneDX without a timestamp, the conversion writes the time of the run (B57), and the NTIA rule for the timestamp finds no mistake.
+
+`check` therefore converts CycloneDX without the time of the run. The packs `spdx-3.0.1` and `core` would test the converter and not the input, so `--pack` is mandatory for the other formats. `validate` has the rules for the format itself.

@@ -1,6 +1,6 @@
 # Usage
 
-bomsmith converts an SBOM, restores the input of a conversion, validates an SBOM, and checks an SPDX 3.0.1 document against rule packs. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, and `check` print a summary on standard output.
+bomsmith converts an SBOM, restores the input of a conversion, validates an SBOM, and checks an SBOM against rule packs. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, and `check` print a summary on standard output.
 
 `CONTEXT` is the JSON-LD context file of SPDX 3.0.1. The repository has it as `spec-sources/spdx-context.jsonld`, and SPDX publishes it at <https://spdx.org/rdf/3.0.1/spdx-context.jsonld>. bomsmith does not use the network, so every command takes the file as an argument.
 
@@ -98,13 +98,19 @@ The command prints one line for each set of rules and exits with 1 when it finds
 
 When an SPDX 3 object has a property that is not allowed, and the object or a part of it also has another violation, the report can name only the other violation. Validate again after you correct it.
 
-## Check an SPDX 3.0.1 document
+## Check an SBOM against a standard
 
 ```sh
-bomsmith check CONTEXT INPUT REPORT [--pack ID]...
+bomsmith check FORMAT CONTEXT INPUT REPORT [--pack ID]...
 ```
 
-A rule pack is a set of SHACL rules. Without `--pack`, bomsmith applies `spdx-3.0.1` and `core`. The command prints one line for each pack and exits with 1 when a pack finds a violation. `REPORT` lists each violation with the element and the rule.
+`FORMAT` is `json`, `tv`, `cdx`, or `spdx3`, as for `validate`. For example, this command checks a CycloneDX document against the NTIA Minimum Elements:
+
+```sh
+bomsmith check cdx spec-sources/spdx-context.jsonld bom.cdx.json report.json --pack ntia
+```
+
+A rule pack is a set of SHACL rules. For `spdx3`, bomsmith applies `spdx-3.0.1` and `core` when you give no `--pack`. The other formats need `--pack`. The command prints one line for each pack and exits with 1 when a pack finds a violation. `REPORT` lists each violation with the element and the rule.
 
 | Pack | Rules |
 | --- | --- |
@@ -114,6 +120,10 @@ A rule pack is a set of SHACL rules. Without `--pack`, bomsmith applies `spdx-3.
 | `cisa` | The data fields of the CISA 2026 Minimum Elements |
 | `cisa-vex` | The CISA Minimum Requirements for VEX (2023) |
 | `bsi-tr-03183-2` | The required data fields of BSI TR-03183-2 2.1.0 |
+
+The rules are for SPDX 3.0.1, so bomsmith first converts another format in memory. Each `focus` in the report is therefore the IRI of an element in the converted document. `bomsmith convert` with the same input writes this document. `check` does not add the time of the run to a CycloneDX document without a timestamp, so the rules for the timestamp still find that it is absent.
+
+The packs for a standard are drafts, and a person who knows the standard has not reviewed them yet.
 
 ## Exit codes
 

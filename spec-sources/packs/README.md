@@ -1,6 +1,6 @@
 # Rule packs
 
-A rule pack is a set of SHACL rules that `bomsmith check --pack ID` applies to an SPDX 3.0.1 document. The packs are built into the program.
+A rule pack is a set of SHACL rules that `bomsmith check --pack ID` applies to an SBOM. bomsmith converts SPDX 2.3 and CycloneDX to SPDX 3.0.1 before it applies the rules. The packs are built into the program.
 
 | ID | Directory | Rules |
 | --- | --- | --- |
