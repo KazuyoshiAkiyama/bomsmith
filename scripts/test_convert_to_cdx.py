@@ -728,9 +728,14 @@ class Merged(Conversion):
 
         def identifier(value):
             return {"externalIdentifier": [{"type": "ExternalIdentifier", "externalIdentifierType": "other", "identifier": value}]}
+
+        def chain(levels, end):
+            return {"https://e.org/next": chain(levels - 1, end) if levels else end}
         a, b = person("A"), person("B")
         for first, second, is_same in (([a], [b], False), ([a], [a], True), ([a, b], [b, a], True),
-                                       ([person("A", **identifier("1"))], [person("A", **identifier("2"))], False)):
+                                       ([person("A", **identifier("1"))], [person("A", **identifier("2"))], False),
+                                       ([person("A", **chain(6, "1"))], [person("A", **chain(6, "2"))], False),
+                                       ([person("A", **chain(6, "1"))], [person("A", **chain(6, "1"))], True)):
             agents = [{"@id": f"_:a{i}", **agent} for i, agent in enumerate([*first, *second])]
             names = [agent["@id"] for agent in agents]
             text = graph(package(creationInfo="_:d"), info={"createdBy": names[:len(first)]})

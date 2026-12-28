@@ -97,7 +97,11 @@ fn blank_names(graph: &Graph, names: &Names, creation: Option<&Term>) -> Names {
             .filter(|(_, content)| !content.blanks.is_empty());
         let next: Vec<(usize, String)> = holders
             .map(|(place, content)| (place, label(&labels, content)))
+            .filter(|(place, label)| labels[*place] != *label)
             .collect();
+        if next.is_empty() {
+            break;
+        }
         for (place, label) in next {
             labels[place] = label;
         }

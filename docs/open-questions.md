@@ -1209,3 +1209,10 @@ Decided on 2026-12-28. The maintainer decided to change nothing. About a fifth o
 
 - Other option. Use a faster hash function. Every command may get faster, but the change adds a dependency or loses a part of the protection.
 - Other option. Replace each name by a number. The protection stays and the maps get faster, but `Graph` needs a new design.
+
+## B52. The path to a deep blank node in the report of `convert spdx3`
+
+Decided on 2026-12-28. The maintainer decided to change nothing. The report names a blank node by the nearest element with an IRI and every property on the way to the node. For a long chain, the report grows with the square of the length. 8,000 nodes give a report of 610 MB, and 100,000 nodes need more than 12 GB of memory. No known tool writes such a chain. Each path in the report stays complete.
+
+- Other option. Write the first four and the last four steps of a path, and the number of the steps between them. A prototype converted 100,000 nodes in 2.9 s with 256 MB. The report then loses the names of the properties in the middle.
+- Other option. Name a deep blank node by a label in place of a path. The report is the smallest, but a reader cannot find the node from the report alone.
