@@ -12,6 +12,17 @@ pub struct Change {
     pub new: BTreeSet<String>,
 }
 
+impl Change {
+    pub(crate) fn text(&self) -> String {
+        let join = |values: &BTreeSet<String>| match values.len() {
+            0 => "(none)".to_owned(),
+            _ => Vec::from_iter(values.iter().map(String::as_str)).join(", "),
+        };
+        let (old, new) = (join(&self.old), join(&self.new));
+        format!("{}: {old} -> {new}", self.field.name())
+    }
+}
+
 pub struct Changed<'s> {
     pub old: &'s Component,
     pub new: &'s Component,
@@ -19,7 +30,7 @@ pub struct Changed<'s> {
 }
 
 /// The fields that one side does not have, with the number of components, when the formats differ.
-type NotCompared = BTreeMap<Field, usize>;
+pub(crate) type NotCompared = BTreeMap<Field, usize>;
 
 pub struct Diff<'s> {
     pub added: Vec<&'s Component>,
@@ -28,12 +39,12 @@ pub struct Diff<'s> {
     pub ambiguous: Vec<(Vec<&'s Component>, Vec<&'s Component>)>,
     pub added_relationships: Vec<Row<'s>>,
     pub removed_relationships: Vec<Row<'s>>,
-    not_compared: NotCompared,
-    relationships_not_compared: usize,
+    pub(crate) not_compared: NotCompared,
+    pub(crate) relationships_not_compared: usize,
 }
 
 /// `None` is the document.
-type Row<'s> = (Option<&'s Component>, String, Option<&'s Component>);
+pub(crate) type Row<'s> = (Option<&'s Component>, String, Option<&'s Component>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Identity {
@@ -199,13 +210,21 @@ fn count(count: usize) -> Json {
 }
 
 /// A name with its version, for a person.
-fn label(component: &Component) -> String {
+pub(crate) fn label(component: &Component) -> String {
     let id = key(&component.node);
     let name = component.value(Field::Name).unwrap_or(&id);
     match component.value(Field::Version) {
         Some(version) => format!("{name} {version}"),
         None => name.to_owned(),
     }
+}
+
+/// A line break or an escape of a terminal in a value must not look like a line of bomsmith.
+pub(crate) fn one_line(text: &str) -> String {
+    let characters = text.chars();
+    characters
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect()
 }
 
 impl Diff<'_> {
@@ -304,8 +323,7 @@ impl Diff<'_> {
     pub fn summary(&self) -> String {
         let mut out = String::new();
         let mut line = |text: String| {
-            // A line break or an escape of a terminal in a value must not look like a line of bomsmith.
-            out.extend(text.chars().map(|c| if c.is_control() { ' ' } else { c }));
+            out.push_str(&one_line(&text));
             out.push('\n');
         };
         for component in &self.removed {
@@ -315,21 +333,10 @@ impl Diff<'_> {
             line(format!("+ {}", label(component)));
         }
         for changed in &self.changed {
-            let join = |values: &BTreeSet<String>| match values.len() {
-                0 => "(none)".to_owned(),
-                _ => values
-                    .iter()
-                    .map(String::as_str)
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            };
             let has_new_version = changed.changes.iter().any(|c| c.field == Field::Version);
             let shown = changed.changes.iter();
             let shown = shown.filter(|c| !(has_new_version && c.field == Field::PackageUrl));
-            let changes = shown.map(|change| {
-                let name = change.field.name();
-                format!("{name}: {} -> {}", join(&change.old), join(&change.new))
-            });
+            let changes = shown.map(Change::text);
             let changes: Vec<String> = changes.collect();
             line(format!("~ {}: {}", label(changed.old), changes.join("; ")));
         }

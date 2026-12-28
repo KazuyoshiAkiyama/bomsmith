@@ -17,7 +17,7 @@ const STRONG_HASHES: [&str; 8] = [
 ];
 
 /// A Package URL without its version, qualifiers, and subpath.
-fn package_of(purl: &str) -> &str {
+pub(crate) fn package_of(purl: &str) -> &str {
     let end = purl.find(['?', '#']).unwrap_or(purl.len());
     let purl = &purl[..end];
     match purl.rfind('@') {

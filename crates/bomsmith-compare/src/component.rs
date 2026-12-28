@@ -26,6 +26,16 @@ pub enum Field {
 }
 
 impl Field {
+    pub(crate) const ALL: [Field; 7] = [
+        Field::Name,
+        Field::Version,
+        Field::PackageUrl,
+        Field::Supplier,
+        Field::DeclaredLicense,
+        Field::ConcludedLicense,
+        Field::Hashes,
+    ];
+
     pub fn name(self) -> &'static str {
         match self {
             Field::Name => "name",

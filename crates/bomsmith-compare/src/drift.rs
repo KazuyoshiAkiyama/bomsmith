@@ -1,0 +1,391 @@
+use std::cmp::Ordering;
+use std::collections::HashSet;
+
+use bomsmith_model::diagnostic::{Diagnostic, Outcome, Severity, Subject};
+use bomsmith_model::graph::{Term, key};
+use toml::{Table, Value};
+
+use crate::component::{Component, Field};
+use crate::diff::{Diff, label, one_line};
+use crate::identity::package_of;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Added,
+    Removed,
+    Changed,
+    Ambiguous,
+    RelationshipAdded,
+    RelationshipRemoved,
+}
+
+const KINDS: [(&str, Kind); 6] = [
+    ("added", Kind::Added),
+    ("removed", Kind::Removed),
+    ("changed", Kind::Changed),
+    ("ambiguous", Kind::Ambiguous),
+    ("relationship-added", Kind::RelationshipAdded),
+    ("relationship-removed", Kind::RelationshipRemoved),
+];
+
+impl Kind {
+    fn name(self) -> &'static str {
+        let mut kinds = KINDS.iter();
+        kinds
+            .find(|(_, kind)| *kind == self)
+            .map_or("", |(name, _)| name)
+    }
+}
+
+/// How many of the leading numbers of a version stay the same.
+const UPDATES: [(&str, usize); 2] = [("minor", 1), ("patch", 2)];
+
+/// One change that the policy allows.
+#[derive(Debug)]
+struct Allow {
+    change: Kind,
+    name: Option<String>,
+    purl: Option<String>,
+    fields: Option<Vec<Field>>,
+    kept_numbers: Option<usize>,
+    /// `YYYY-MM-DD`, the last day on which the entry applies.
+    expires: Option<String>,
+}
+
+#[derive(Debug, Default)]
+pub struct Policy {
+    allow: Vec<Allow>,
+}
+
+fn one_of<T: Copy>(table: &[(&str, T)], key: &str, value: &str) -> Result<T, String> {
+    let found = table.iter().find(|(name, _)| *name == value);
+    found.map(|(_, value)| *value).ok_or_else(|| {
+        let names: Vec<&str> = table.iter().map(|(name, _)| *name).collect();
+        format!("{key} is {value:?}, and not one of {}", names.join(", "))
+    })
+}
+
+fn text(entry: &mut Table, key: &str) -> Result<Option<String>, String> {
+    match entry.remove(key) {
+        None => Ok(None),
+        Some(Value::String(text)) if !text.trim().is_empty() => Ok(Some(text)),
+        Some(_) => Err(format!("{key} needs a text in quotes")),
+    }
+}
+
+impl Allow {
+    fn parse(mut entry: Table) -> Result<Allow, String> {
+        let change = text(&mut entry, "change")?.ok_or("change is absent")?;
+        let change = one_of(&KINDS, "change", &change)?;
+        let (name, purl) = (text(&mut entry, "name")?, text(&mut entry, "purl")?);
+        if name.is_none() && purl.is_none() {
+            return Err(
+                "name and purl are absent. `name = \"*\"` stands for every component".into(),
+            );
+        }
+        text(&mut entry, "reason")?.ok_or("reason is absent")?;
+        let fields = match entry.remove("fields") {
+            None => None,
+            Some(Value::Array(fields)) if !fields.is_empty() => {
+                let known = Field::ALL.map(|field| (field.name(), field));
+                let field =
+                    |field: &Value| one_of(&known, "a field", field.as_str().unwrap_or_default());
+                Some(fields.iter().map(field).collect::<Result<_, _>>()?)
+            }
+            Some(_) => return Err("fields needs a list such as [\"version\"]".into()),
+        };
+        let update = text(&mut entry, "update")?;
+        let kept_numbers = update
+            .map(|update| one_of(&UPDATES, "update", &update))
+            .transpose()?;
+        if change != Kind::Changed && (fields.is_some() || kept_numbers.is_some()) {
+            return Err("fields and update go only with change = \"changed\"".into());
+        }
+        let expires = match entry.remove("expires") {
+            None => None,
+            Some(Value::Datetime(day)) if day.time.is_none() => Some(day.to_string()),
+            Some(_) => return Err("expires needs a date without quotes, such as 2027-03-31".into()),
+        };
+        if let Some(key) = entry.keys().next() {
+            return Err(format!("unknown key {key}"));
+        }
+        Ok(Allow {
+            change,
+            name,
+            purl,
+            fields,
+            kept_numbers,
+            expires,
+        })
+    }
+
+    fn is_for(&self, component: Option<&Component>) -> bool {
+        let value = |field| component.and_then(|component| component.value(field));
+        let is_name = |pattern: &String| fits(pattern, value(Field::Name));
+        let is_purl = |pattern: &String| {
+            let purl = value(Field::PackageUrl);
+            let version = purl.map(|purl| purl.split(['?', '#']).next().unwrap_or(purl));
+            fits(pattern, purl) || fits(pattern, version) || fits(pattern, purl.map(package_of))
+        };
+        self.name.as_ref().is_none_or(is_name) && self.purl.as_ref().is_none_or(is_purl)
+    }
+
+    fn is_expired(&self, now: &str) -> bool {
+        let day = now.get(..10).unwrap_or(now);
+        self.expires.as_deref().is_some_and(|expires| expires < day)
+    }
+}
+
+/// A `*` at the end stands for any rest.
+fn fits(pattern: &str, value: Option<&str>) -> bool {
+    match (pattern.strip_suffix('*'), value) {
+        (Some(""), _) => true,
+        (Some(start), Some(value)) => value.starts_with(start),
+        (None, Some(value)) => value == pattern,
+        (_, None) => false,
+    }
+}
+
+/// Whether `new` is newer than `old` and has the same first `kept` numbers.
+fn is_update(old: &str, new: &str, kept: usize) -> bool {
+    let numbers = |version: &str| -> Option<Vec<u64>> {
+        let version = version.strip_prefix('v').unwrap_or(version);
+        let parts = version.split('.').take(kept);
+        parts.map(|part| part.parse().ok()).collect()
+    };
+    let (Some(a), Some(b)) = (numbers(old), numbers(new)) else {
+        return false;
+    };
+    a.len() == kept && a == b && compared_numbers(old, new) == Some(Ordering::Less)
+}
+
+/// The order of the first numbers that differ, when the texts are the same up to them.
+fn compared_numbers(a: &str, b: &str) -> Option<Ordering> {
+    let same = a.chars().zip(b.chars()).take_while(|(a, b)| a == b);
+    let end: usize = same.map(|(c, _)| c.len_utf8()).sum();
+    let start = a[..end]
+        .trim_end_matches(|c: char| c.is_ascii_digit())
+        .len();
+    let number = |text: &str| -> Option<u64> {
+        let text = &text[start..];
+        let digits = text
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(text.len());
+        text[..digits].parse().ok()
+    };
+    Some(number(a)?.cmp(&number(b)?)).filter(|order| order.is_ne())
+}
+
+impl Policy {
+    pub fn parse(text: &str) -> Result<Policy, String> {
+        let mut file: Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
+        let entries = match file.remove("allow") {
+            None => Vec::new(),
+            Some(Value::Array(entries)) => entries,
+            Some(_) => return Err("allow needs the form [[allow]]".to_owned()),
+        };
+        if let Some(key) = file.keys().next() {
+            return Err(format!("unknown key {key}"));
+        }
+        let entries = entries.into_iter().enumerate().map(|(place, entry)| {
+            let Value::Table(entry) = entry else {
+                return Err("allow needs the form [[allow]]".to_owned());
+            };
+            Allow::parse(entry).map_err(|e| format!("allow entry {}: {e}", place + 1))
+        });
+        Ok(Policy {
+            allow: entries.collect::<Result<_, _>>()?,
+        })
+    }
+}
+
+struct Judge<'p> {
+    policy: &'p Policy,
+    now: &'p str,
+    used: HashSet<usize>,
+    diagnostics: Vec<Diagnostic>,
+}
+
+impl Judge<'_> {
+    /// Reports the change unless an entry that is not expired fits.
+    fn judge(
+        &mut self,
+        kind: Kind,
+        component: Option<&Component>,
+        subject: Option<&Component>,
+        fits: impl Fn(&Allow) -> bool,
+        message: String,
+    ) {
+        let entries = self.policy.allow.iter().enumerate();
+        let entries: Vec<(usize, &Allow)> = entries
+            .filter(|(_, allow)| allow.change == kind && allow.is_for(component) && fits(allow))
+            .collect();
+        self.used.extend(entries.iter().map(|(place, _)| place));
+        if entries.iter().any(|(_, allow)| !allow.is_expired(self.now)) {
+            return;
+        }
+        let expired = entries.iter().find_map(|(place, allow)| {
+            let day = allow.expires.as_ref()?;
+            Some(format!(" (allow entry {} expired after {day})", place + 1))
+        });
+        let message = message + &expired.unwrap_or_default();
+        self.report(Severity::Violation, kind.name(), subject, message);
+    }
+
+    fn report(&mut self, severity: Severity, rule: &str, at: Option<&Component>, message: String) {
+        let focus = at.map(|component| key(&component.node).into_owned());
+        self.diagnostics.push(Diagnostic {
+            rule: format!("drift/{rule}"),
+            severity,
+            component: "drift".to_owned(),
+            subject: Subject {
+                focus,
+                ..Subject::default()
+            },
+            path: Vec::new(),
+            value: None,
+            message: one_line(&message),
+        });
+    }
+}
+
+/// `now` starts with the day of the run, as `YYYY-MM-DD`.
+pub fn drift(diff: &Diff, policy: &Policy, now: &str) -> Outcome {
+    let mut judge = Judge {
+        policy,
+        now,
+        used: HashSet::new(),
+        diagnostics: Vec::new(),
+    };
+    for component in &diff.removed {
+        let message = format!("{} is gone", label(component));
+        judge.judge(
+            Kind::Removed,
+            Some(component),
+            Some(component),
+            |_| true,
+            message,
+        );
+    }
+    for component in &diff.added {
+        let message = format!("{} is new", label(component));
+        judge.judge(
+            Kind::Added,
+            Some(component),
+            Some(component),
+            |_| true,
+            message,
+        );
+    }
+    for changed in &diff.changed {
+        for change in &changed.changes {
+            let versions = (
+                changed.old.value(Field::Version),
+                changed.new.value(Field::Version),
+            );
+            let fits = |allow: &Allow| {
+                let is_update = |kept| match versions {
+                    (Some(old), Some(new)) => is_update(old, new, kept),
+                    _ => false,
+                };
+                let fields = allow.fields.as_ref();
+                fields.is_none_or(|fields| fields.contains(&change.field))
+                    && allow.kept_numbers.is_none_or(is_update)
+            };
+            let message = format!("{}: {}", label(changed.old), change.text());
+            judge.judge(
+                Kind::Changed,
+                Some(changed.old),
+                Some(changed.new),
+                fits,
+                message,
+            );
+        }
+    }
+    for (old, new) in &diff.ambiguous {
+        let labels = |side: &[&Component]| {
+            Vec::from_iter(side.iter().map(|component| label(component))).join(", ")
+        };
+        let message = format!(
+            "bomsmith cannot tell which component became which: {} -> {}",
+            labels(old),
+            labels(new)
+        );
+        let (first, at) = (old.first().copied(), new.first().copied());
+        judge.judge(Kind::Ambiguous, first, at, |_| true, message);
+    }
+    let relationships = [
+        (
+            Kind::RelationshipRemoved,
+            &diff.removed_relationships,
+            &diff.removed,
+            "is gone",
+        ),
+        (
+            Kind::RelationshipAdded,
+            &diff.added_relationships,
+            &diff.added,
+            "is new",
+        ),
+    ];
+    for (kind, rows, only_here, what) in relationships {
+        let only_here: HashSet<&Term> = only_here.iter().map(|c| &c.node).collect();
+        for (from, name, to) in rows {
+            // The finding about the component says it already.
+            let mut ends = [from, to].into_iter().flatten();
+            if ends.any(|end| only_here.contains(&end.node)) {
+                continue;
+            }
+            let end = |end: &Option<&Component>| end.map_or("the document".to_owned(), label);
+            let message = format!("the relationship {} {name} {} {what}", end(from), end(to));
+            judge.judge(kind, *from, from.or(*to), |_| true, message);
+        }
+    }
+    for (field, components) in &diff.not_compared {
+        let message = format!(
+            "the formats differ, and only one SBOM has the {} of {components} components",
+            field.name()
+        );
+        judge.report(Severity::Warning, "not-compared", None, message);
+    }
+    for (place, allow) in policy.allow.iter().enumerate() {
+        if !judge.used.contains(&place) {
+            let message = format!(
+                "allow entry {} fits no change with change = {:?}",
+                place + 1,
+                allow.change.name()
+            );
+            judge.report(Severity::Info, "unused-entry", None, message);
+        }
+    }
+    Outcome {
+        id: "drift",
+        diagnostics: judge.diagnostics,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_update;
+
+    #[test]
+    fn an_update_goes_forward_and_keeps_the_first_numbers() {
+        for (old, new, kept, wanted) in [
+            ("1.2.3", "1.2.4", 2, true),
+            ("1.2.9", "1.2.10", 2, true),
+            ("1.2.3-r1", "1.2.3-r2", 2, true),
+            ("1.2.4", "1.2.3", 2, false),
+            ("1.2.3", "1.3.0", 2, false),
+            ("1.2.3", "1.3.0", 1, true),
+            ("1.2.3", "2.0.0", 1, false),
+            ("1.2.3", "1.2.3-rc1", 2, false),
+            ("1.2.3", "1.2.3.1", 2, false),
+            ("v1.2.3", "v1.2.4", 2, true),
+            ("1:1.2.3", "1:1.2.4", 2, false),
+            ("20260101", "20260102", 1, false),
+            ("1.2é", "1.2è", 1, false),
+        ] {
+            assert_eq!(is_update(old, new, kept), wanted, "{old} {new} {kept}");
+        }
+    }
+}

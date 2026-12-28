@@ -2,7 +2,7 @@
 
 [English](../usage.md)
 
-bomsmith は、SBOM の変換、変換の入力の復元、SBOM の検証、規則パックによる SBOM のチェックをするプログラムである。どのコマンドも、ファイルを読んでファイルを書く。警告とエラーは標準エラー出力に出る。`convert spdx3`、`restore`、`validate`、`check`、`diff` は、標準出力に要約を表示する。
+bomsmith は、SBOM の変換、変換の入力の復元、SBOM の検証、規則パックによる SBOM のチェック、2つの SBOM の比較、承認されていない変更の検出をするプログラムである。どのコマンドも、ファイルを読んでファイルを書く。警告とエラーは標準エラー出力に出る。`convert spdx3`、`restore`、`validate`、`check`、`diff`、`drift` は、標準出力に要約を表示する。
 
 `CONTEXT` は、SPDX 3.0.1 の JSON-LD コンテキストファイルである。リポジトリの `spec-sources/spdx-context.jsonld` にあり、SPDX も <https://spdx.org/rdf/3.0.1/spdx-context.jsonld> で公開している。bomsmith はネットワークを使わないので、どのコマンドでもこのファイルを引数で指定する。
 
@@ -174,16 +174,54 @@ Package URL が別のパッケージを指す2つのコンポーネントは、�
 
 形式が異なる場合、片方のファイルにしかない値は、もう片方の形式やツールが書かない値かもしれない。報告では、このような値を変更として示さずに、`notCompared` に件数を示す。また、同じソフトウェアでも、ツールが異なれば SBOM の書き方も異なる。できるだけ、同じツールで作成した SBOM を比較する。
 
+## 承認されていない変更の検出
+
+```sh
+bomsmith drift CONTEXT APPROVED CURRENT REPORT [--policy FILE] [--sarif FILE]
+```
+
+`drift` は、承認済みの SBOM と、同じソフトウェアの新しい SBOM を比較する。ポリシーで許可されていない変更があると1で終わるので、ビルドをそこで止められる。bomsmith はシステムをスキャンしない。新しい SBOM は、承認済みの SBOM と同じツールで作成する。
+
+`--policy` を指定しない場合は、すべての変更が違反になる。ポリシーは TOML ファイルであり、許可する変更ごとに1つの項目を書く。
+
+```toml
+[[allow]]
+change = "changed"
+purl = "pkg:deb/debian/*"
+fields = ["version", "purl", "hashes"]
+update = "patch"
+reason = "Security updates of Debian"
+expires = 2027-06-30
+
+[[allow]]
+change = "added"
+name = "ca-certificates"
+reason = "Ticket 1234"
+```
+
+| キー | 意味 |
+| --- | --- |
+| `change` | `added`、`removed`、`changed`、`ambiguous`、`relationship-added`、`relationship-removed` のいずれか。必須。 |
+| `name`、`purl` | 対象のコンポーネント。少なくとも一方が必須で、両方を書いた場合は両方に一致する必要がある。末尾の `*` は、任意の続きを表す。バージョンのない `purl` は、すべてのバージョンに一致する。変更されたコンポーネントは、承認済みの SBOM の値で判定する。関係の場合は、その起点のコンポーネントが対象になる。 |
+| `reason` | 変更を許可する理由。必須。 |
+| `fields` | `changed` だけで使う。変わってもよいフィールドを、`diff` の報告にある名前で指定する。省略した場合は、どのフィールドが変わってもよい。 |
+| `update` | `changed` だけで使う。`patch` ではバージョンの最初の2つの数、`minor` では最初の1つの数が同じでなければならない。バージョンは新しくなる必要がある。ほかの形式のバージョンには一致しない。 |
+| `expires` | 項目の有効期限の日付（UTC）。この日を過ぎると、変更は再び違反になる。 |
+
+知らないキーや誤った値はエラーになるので、入力の誤りによって変更が許可されることはない。同じコンポーネントかどうかは、`diff` と同じ規則で判定する。追加または削除されたコンポーネントの関係は、別の違反としては報告しない。
+
+`REPORT` と SARIF ファイルの形式は、`check` と同じである。形式が異なるために比較できないフィールドは警告で示し、どの変更にも一致しない項目は情報として示す。`SOURCE_DATE_EPOCH` が設定されている場合、`drift` は今日の代わりにその日付を使う。
+
 ## SARIF 形式での結果の出力
 
-`validate` と `check` で `--sarif FILE` を指定すると、結果を SARIF 2.1.0 でも書く。GitHub などのコードスキャンのサービスは、このファイルを SBOM の該当する行に表示できる。違反は `error`、警告は `warning` になる。ファイルには `INPUT` のパスがそのまま入るので、リポジトリのルートからのパスで指定する。位置のない結果は1行目になる。GitHub が1つのファイルで受け付ける結果は、25,000件までである。
+`validate`、`check`、`drift` で `--sarif FILE` を指定すると、結果を SARIF 2.1.0 でも書く。GitHub などのコードスキャンのサービスは、このファイルを SBOM の該当する行に表示できる。違反は `error`、警告は `warning` になる。ファイルには `INPUT` のパスがそのまま入るので、リポジトリのルートからのパスで指定する。位置のない結果は1行目になる。GitHub が1つのファイルで受け付ける結果は、25,000件までである。
 
 ## 終了コード
 
 | コード | 意味 |
 | --- | --- |
 | 0 | コマンドが成功した。`restore` は、`givesInputBack` が `false` の場合も0で終わる。 |
-| 1 | `validate` または `check` が違反を検出したか、`--verify` が違いを検出したか、`--tv` の文書を tag-value で表せない。 |
+| 1 | `validate`、`check`、`drift` のいずれかが違反を検出したか、`--verify` が違いを検出したか、`--tv` の文書を tag-value で表せない。 |
 | 2 | 引数が誤っているか、ファイルを読み書きできないか、入力が[上限](conversion-rules.md#13-入力の上限)を超えている。 |
 | 3 | `--fail-on-loss` の指定があり、損失リストの `summary.total` が0でない。 |
 

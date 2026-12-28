@@ -217,7 +217,11 @@ pub(super) struct Files<'a> {
 }
 
 impl Files<'_> {
-    fn write(&self, mut outcomes: Vec<Outcome>, sarif: Option<&str>) -> Result<ExitCode, String> {
+    pub(super) fn write(
+        &self,
+        mut outcomes: Vec<Outcome>,
+        sarif: Option<&str>,
+    ) -> Result<ExitCode, String> {
         if self.format != "tv" && outcomes.iter().any(|o| !o.diagnostics.is_empty()) {
             let bytes = file_bytes(self.input)?;
             let at_input = |e| format!("{}: {e}", self.input);

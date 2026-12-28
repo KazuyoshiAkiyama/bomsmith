@@ -2,7 +2,7 @@
 
 [Japanese](ja/usage.md)
 
-bomsmith converts an SBOM, restores the input of a conversion, validates an SBOM, checks an SBOM against rule packs, and compares two SBOMs. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, `check`, and `diff` print a summary on standard output.
+bomsmith converts an SBOM, restores the input of a conversion, validates an SBOM, checks an SBOM against rule packs, compares two SBOMs, and finds changes that nobody approved. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, `check`, `diff`, and `drift` print a summary on standard output.
 
 `CONTEXT` is the JSON-LD context file of SPDX 3.0.1. The repository has it as `spec-sources/spdx-context.jsonld`, and SPDX publishes it at <https://spdx.org/rdf/3.0.1/spdx-context.jsonld>. bomsmith does not use the network, so every command takes the file as an argument.
 
@@ -174,16 +174,54 @@ Two components whose Package URLs name different packages are the same only by r
 
 When the formats differ, a value that only one file has may be a value that the other format or tool does not write. The report counts such values under `notCompared` and does not show them as changes. Two tools can also describe the same software in different ways, so compare SBOMs of one tool when you can.
 
+## Fail on a change that is not approved
+
+```sh
+bomsmith drift CONTEXT APPROVED CURRENT REPORT [--policy FILE] [--sarif FILE]
+```
+
+`drift` compares the SBOM that you approved with a new SBOM of the same software. It exits with 1 when it finds a change that the policy does not allow, so a build can stop there. bomsmith does not scan a system. Make the new SBOM with the tool that made the approved one.
+
+Without `--policy`, each change is a violation. A policy is a TOML file with one entry for each change that you allow:
+
+```toml
+[[allow]]
+change = "changed"
+purl = "pkg:deb/debian/*"
+fields = ["version", "purl", "hashes"]
+update = "patch"
+reason = "Security updates of Debian"
+expires = 2027-06-30
+
+[[allow]]
+change = "added"
+name = "ca-certificates"
+reason = "Ticket 1234"
+```
+
+| Key | Meaning |
+| --- | --- |
+| `change` | `added`, `removed`, `changed`, `ambiguous`, `relationship-added`, or `relationship-removed`. Required. |
+| `name`, `purl` | The component. One of them is required, and a component must fit both when both are there. A `*` at the end stands for any rest. A `purl` without a version fits every version. For a changed component, the approved SBOM decides. For a relationship, the component is the one that it starts from. |
+| `reason` | Why the change is allowed. Required. |
+| `fields` | Only for `changed`: the fields that may change, with the names of the report of `diff`. Without it, every field may change. |
+| `update` | Only for `changed`: `patch` when the first two numbers of the version must stay the same, or `minor` for the first number. The version must become newer. Any other form of version does not fit. |
+| `expires` | The last day of the entry, in UTC. After it, the change is a violation again. |
+
+An unknown key or a wrong value is an error, so a typing mistake does not allow a change. `drift` uses the same rules as `diff` to find the same component. A relationship of an added or a removed component gives no violation of its own.
+
+`REPORT` and the SARIF file have the same form as those of `check`. A warning names the fields that bomsmith cannot compare because the formats differ, and an entry that fits no change appears as information. When `SOURCE_DATE_EPOCH` is set, `drift` uses its day instead of today.
+
 ## Write the results as SARIF
 
-`--sarif FILE` of `validate` and `check` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.
+`--sarif FILE` of `validate`, `check`, and `drift` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.
 
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | The command succeeded. `restore` exits with 0 also when `givesInputBack` is `false`. |
-| 1 | `validate` or `check` found a violation, `--verify` found a difference, or tag-value cannot hold the document of `--tv`. |
+| 1 | `validate`, `check`, or `drift` found a violation, `--verify` found a difference, or tag-value cannot hold the document of `--tv`. |
 | 2 | The arguments are wrong, or a file cannot be read or written, or the input is over a [limit](conversion-rules.md#13-input-limits). |
 | 3 | `--fail-on-loss` is given and `summary.total` of the loss list is not 0. |
 

@@ -1471,3 +1471,13 @@ The passes 5 and 6 find versions of one component. `merge` must not use them, be
 A hash that several files share, such as the one of an empty file, pairs only files that nothing else tells apart, and it gives no ambiguous group.
 
 `diff` exits with 0 when the SBOMs differ, because `drift` is the command that fails.
+
+## B71. The policy of `drift`
+
+`drift` needs a file that says which changes are allowed. B3 names TOML for a policy.
+
+- **A TOML file with one `[[allow]]` entry for each allowed change, a required reason, and an optional expiry date (adopted).** Everything else is a violation, so a new kind of change fails by default. An unknown key is an error. The crate `toml` is a new dependency.
+- A list of the fields and components to ignore, without reasons. The file is shorter, but nobody can tell later why an entry exists, and it does not end by itself.
+- Do nothing. Users read the output of `diff` and decide by hand, so a build cannot stop.
+
+`update = "patch"` compares numbers and does not follow the version rules of each package system, which differ. A version that starts with an epoch, such as `1:2.3`, does not fit.
