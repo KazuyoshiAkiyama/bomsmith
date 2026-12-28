@@ -12,7 +12,7 @@ Each function reads SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6. It converts the inp
 | 2 | `bomsmith drift` | Fail a build when an SBOM leaves the approved state | [Available](usage.md#fail-on-a-change-that-is-not-approved) |
 | 3 | `bomsmith merge` | Make one SBOM from the SBOMs of the parts of a product | [Available](usage.md#merge-sboms) |
 | 4 | `bomsmith slice` | Give a customer the part of an SBOM that concerns one product | [Available](usage.md#take-a-part-of-an-sbom) |
-| 5 | `bomsmith notice` | Write the file with the licenses and copyright texts for a release | Planned |
+| 5 | `bomsmith notice` | Write the file with the licenses and copyright texts for a release | [Available](usage.md#write-the-third-party-notices) |
 | 6 | `bomsmith sign` and `bomsmith verify` | Prove who published an SBOM, and that nobody changed it | Planned |
 
 ## What each function does

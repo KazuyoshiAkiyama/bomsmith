@@ -1527,3 +1527,15 @@ The completeness becomes `incomplete` only when a relationship lost an element. 
 bomsmith keeps CycloneDX data that SPDX 3 does not have as JSON in an extension. Such JSON can name other components in many places, such as the pedigree, the nested services, and the `affects` of a vulnerability. When something is cut, `slice` keeps only single values, such as the scope, and the JSON of a vulnerability without its `affects`, which the relationships give back. `leftOut` names the rest. Taking the names out of each kind of JSON would keep more, but one forgotten field gives a name away.
 
 An adversarial review on 2026-12-29 also found names in the document of the input, in its namespace maps, in `security_assessedElement`, and in relationships with a component of another file. The output has none of them now. The identifiers of the elements that stay are not changed, because `merge` and VEX statements of others need them.
+
+## B74. The license texts of `notice`
+
+A notice needs the text of each license, and most SBOMs have only the identifiers of the SPDX License List.
+
+- **Read the texts from a directory that the user downloads (adopted).** The 826 texts of `license-list-data` v3.29.0 have 5.1 MB, and its readme does not state a license for the texts. The user decides which version to use. A run without the directory reports every text as missing.
+- Put the texts into bomsmith. The command then works without a download, but the binary grows, each new version of the list needs a release, and somebody must first settle whether bomsmith may distribute the texts.
+- Do nothing, and write only the identifiers. The file is then no notice for a license that asks for its text.
+
+The concluded license goes before the declared one, because the author of the SBOM decided on it. A missing value is only reported, and `--fail-on-missing` makes it an error, because most scanners write no copyright text.
+
+An adversarial review on 2026-12-29 led to these rules. The text in the SBOM goes before the text of the directory, because it can name the holder of the copyright. A text that is not written as an expression, such as `Not MIT licensed`, gets no license text, because a word in it can mean something else. Components with the same label stay apart when their package URLs, licenses, or copyright texts differ, and equal ones are counted.

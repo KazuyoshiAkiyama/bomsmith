@@ -159,6 +159,7 @@ run python3 scripts/test_diff.py
 run python3 scripts/test_drift.py
 run python3 scripts/test_merge.py
 run python3 scripts/test_slice.py
+run python3 scripts/test_notice.py
 run python3 scripts/test_validate.py
 run python3 scripts/test_limits.py
 run python3 scripts/test_cdx_json.py
@@ -167,4 +168,4 @@ run python3 scripts/test_convert_cdx.py
 run python3 scripts/test_convert_to_cdx.py
 run python3 scripts/test_large_sbom.py
 run python3 scripts/test_model_json.py
-echo "tests ok: test_check_to_spdx2.py, test_check_spdx2_schema.py, test_round_trip.py, test_convert_to_spdx2.py, test_loss_list.py, test_loss_list_spec.py, test_spdx3_reader.py, test_limits.py, test_check.py, test_diff.py, test_drift.py, test_merge.py, test_slice.py, test_validate.py, test_cdx_json.py, test_cdx_tables.py, test_convert_cdx.py, test_convert_to_cdx.py, test_large_sbom.py, test_model_json.py"
+echo "tests ok: test_check_to_spdx2.py, test_check_spdx2_schema.py, test_round_trip.py, test_convert_to_spdx2.py, test_loss_list.py, test_loss_list_spec.py, test_spdx3_reader.py, test_limits.py, test_check.py, test_diff.py, test_drift.py, test_merge.py, test_slice.py, test_notice.py, test_validate.py, test_cdx_json.py, test_cdx_tables.py, test_convert_cdx.py, test_convert_to_cdx.py, test_large_sbom.py, test_model_json.py"

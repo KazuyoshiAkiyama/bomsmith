@@ -300,6 +300,32 @@ When something is left out, the output also loses the CycloneDX data that SPDX 3
 
 The output has a new document with bomsmith as its creator, and its comment says that it is a part of a larger SBOM. `--name` and `--namespace` work as in `merge`.
 
+## Write the third-party notices
+
+```sh
+bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (text|markdown|html)] [--license-texts DIR]
+  [--files] [--fail-on-missing]
+```
+
+`notice` writes the file that a release needs to name the software of others: the name, the version, the license, the copyright text, and the attribution texts of each package, and the text of each license once. The format is plain text unless you choose another one.
+
+The license is the concluded one, or the declared one when there is no concluded one. A text in the SBOM goes first. For the licenses of the SPDX License List that have no text in the SBOM, download [license-list-data](https://github.com/spdx/license-list-data) and give its directory `text` as `--license-texts`:
+
+```sh
+git clone --depth 1 --branch v3.29.0 https://github.com/spdx/license-list-data
+bomsmith notice spdx-context.jsonld app.spdx.json NOTICE.html report.json --format html \
+  --license-texts license-list-data/text
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--files` | Also list each file and snippet, which can have a license and a copyright text of its own. |
+| `--fail-on-missing` | Exit with 3 when something is missing. |
+
+`notice` does not guess. `missing` in the report lists the packages without a license or a copyright text, and the licenses without a text. Most scanners write no copyright texts, so this list is often long. Add the texts to the SBOM, or take them from the source of the package. A license that is not written as a license expression, such as `Not MIT licensed`, is in `missing` as a whole, because it does not say which texts it needs.
+
+The notices list every package of the SBOM, also the ones that you need only for the build. Use [`slice`](#take-a-part-of-an-sbom) with `--scope runtime` first when the release has fewer packages. The file is no legal advice, and it does not say that the obligations of a license are met.
+
 ## Write the results as SARIF
 
 `--sarif FILE` of `validate`, `check`, and `drift` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.
@@ -311,7 +337,7 @@ The output has a new document with bomsmith as its creator, and its comment says
 | 0 | The command succeeded. `restore` exits with 0 also when `givesInputBack` is `false`. |
 | 1 | `validate`, `check`, or `drift` found a violation, `--verify` found a difference, or tag-value cannot hold the document of `--tv`, or `merge` found a disagreement that the policy does not decide. |
 | 2 | The arguments are wrong, or a file cannot be read or written, or the input is over a [limit](conversion-rules.md#13-input-limits). |
-| 3 | `--fail-on-loss` is given and `summary.total` of the loss list is not 0. |
+| 3 | `--fail-on-loss` is given and `summary.total` of the loss list is not 0, or `--fail-on-missing` is given and `notice` misses something. |
 
 ## Print the rules
 

@@ -1,7 +1,11 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::process::ExitCode;
+use std::rc::Rc;
 
 use bomsmith_compare::{
-    self as compare, Choice, Direction, Part, Policy, Resolutions, Sbom, Settings,
+    self as compare, Choice, Direction, Form, Part, Policy, Resolutions, Sbom, Settings,
 };
 use bomsmith_fmt_spdx3::Model;
 use bomsmith_model::graph::Graph;
@@ -277,4 +281,92 @@ pub(super) fn slice(
     write_file(output, &model.write_text(&slice.graph))?;
     write_file(report, &slice.report())?;
     print(&slice.summary())
+}
+
+/// The text files of a directory by the identifier in lower case. A license has no case in an expression.
+fn listed_texts(directory: &str) -> Result<HashMap<String, PathBuf>, String> {
+    let at = |e| format!("{directory}: {e}");
+    let mut found = HashMap::new();
+    for file in std::fs::read_dir(directory).map_err(at)? {
+        let path = file.map_err(at)?.path();
+        let name = path.file_name().and_then(|name| name.to_str());
+        if let Some(id) = name.and_then(|name| name.strip_suffix(".txt")) {
+            let id = id.strip_prefix("deprecated_").unwrap_or(id);
+            found.insert(id.to_ascii_lowercase(), path);
+        }
+    }
+    Ok(found)
+}
+
+pub(super) fn notice(
+    context: &str,
+    input: &str,
+    output: &str,
+    report: &str,
+    mut rest: &[&str],
+) -> Result<ExitCode, String> {
+    let mut form = Form::Text;
+    let (mut texts, mut has_files, mut fails) = (None, false, false);
+    while let [option, others @ ..] = rest {
+        rest = match (*option, others) {
+            ("--files", _) => {
+                has_files = true;
+                others
+            }
+            ("--fail-on-missing", _) => {
+                fails = true;
+                others
+            }
+            ("--license-texts", [directory, others @ ..]) => {
+                texts = Some(listed_texts(directory)?);
+                others
+            }
+            ("--format", [name, others @ ..]) => {
+                form = match *name {
+                    "text" => Form::Text,
+                    "markdown" => Form::Markdown,
+                    "html" => Form::Html,
+                    _ => return Err(USAGE.to_owned()),
+                };
+                others
+            }
+            _ => return Err(USAGE.to_owned()),
+        };
+    }
+    let model = read_model(context)?;
+    let (_, graph) = read_graph(input, file_name(input), None, &model)?;
+    let paths = texts.unwrap_or_default();
+    let read: RefCell<HashMap<String, Rc<str>>> = RefCell::default();
+    let failure = RefCell::new(None);
+    let notice = compare::notice(&graph, &model.classes, has_files, &|id| {
+        let id = id.to_ascii_lowercase();
+        let path = paths
+            .get(&id)
+            .or_else(|| paths.get(id.strip_suffix('+')?))?;
+        if let Some(text) = read.borrow().get(&id) {
+            return Some(text.clone());
+        }
+        match std::fs::read(path) {
+            Ok(text) => {
+                let text: Rc<str> = String::from_utf8_lossy(&text).into();
+                read.borrow_mut().insert(id, text.clone());
+                Some(text)
+            }
+            Err(e) => {
+                failure.replace(Some(format!("{}: {e}", path.display())));
+                None
+            }
+        }
+    });
+    if let Some(e) = failure.take() {
+        return Err(e);
+    }
+    write_file(output, &notice.write(form))?;
+    write_file(report, &notice.report())?;
+    print(&notice.summary())?;
+    Ok(if fails && !notice.is_complete() {
+        ExitCode::from(3)
+    } else {
+        ExitCode::SUCCESS
+    })
 }

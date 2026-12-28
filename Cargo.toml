@@ -21,6 +21,7 @@ bomsmith-model = { path = "crates/bomsmith-model", version = "0.1.0" }
 jsonschema = { version = "0.68", default-features = false, features = ["arbitrary-precision"] }
 regex = "1"
 serde_json = "1"
+base64ct = { version = "1.8", features = ["alloc"] }
 sha2 = "0.10"
 spdx3-rs = "0.1.0"
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }

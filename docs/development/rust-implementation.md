@@ -51,7 +51,7 @@ Each function has one crate (J76). The binary `bomsmith` is in `bomsmith/`, and 
 | | `loss_list` | Compares two documents, writes the loss list, and restores |
 | `bomsmith-validate` | | The official JSON Schemas, with the crate `jsonschema` (B59). |
 | `bomsmith-check` | | The rule packs. `cargo run -p xtask -- gen-rust` writes `generated.rs` from `spec-sources`. |
-| `bomsmith-compare` | `component`, `identity`, `diff`, `drift`, `merge`, `slice` | Reads the components of an SBOM, finds the same component in two SBOMs, compares them (B70), applies a policy to the changes (B71), makes one SBOM of several (B72), and takes a part of an SBOM (B73) |
+| `bomsmith-compare` | `component`, `identity`, `diff`, `drift`, `merge`, `slice`, `notice` | Reads the components of an SBOM, finds the same component in two SBOMs, compares them (B70), applies a policy to the changes (B71), makes one SBOM of several (B72), takes a part of an SBOM (B73), and writes the third-party notices (B74) |
 | `bomsmith` | | The commands |
 
 ## Units of work

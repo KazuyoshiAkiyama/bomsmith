@@ -319,9 +319,16 @@ pub(crate) fn label(component: &Component) -> String {
 /// A line break or an escape of a terminal in a value must not look like a line of bomsmith.
 pub(crate) fn one_line(text: &str) -> String {
     let characters = text.chars();
+    let is_break = |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}');
     characters
-        .map(|c| if c.is_control() { ' ' } else { c })
+        .filter(|c| !is_hidden(*c))
+        .map(|c| if is_break(c) { ' ' } else { c })
         .collect()
+}
+
+/// Such characters change the order or the look of the text around them.
+pub(crate) fn is_hidden(c: char) -> bool {
+    matches!(c, '\u{200B}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}')
 }
 
 impl Diff<'_> {

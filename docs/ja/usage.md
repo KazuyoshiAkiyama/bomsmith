@@ -300,6 +300,32 @@ bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N
 
 出力は、bomsmith を作成者とする新しい文書を持つ。文書のコメントは、より大きな SBOM の一部であることを示す。`--name` と `--namespace` の働きは `merge` と同じである。
 
+## ライセンス掲示の作成
+
+```sh
+bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (text|markdown|html)] [--license-texts DIR]
+  [--files] [--fail-on-missing]
+```
+
+`notice` は、第三者のソフトウェアを示すためにリリースに添付するファイルを作成する。このファイルは、各パッケージの名前、バージョン、ライセンス、著作権表示、帰属表示と、ライセンスの本文を含む。同じ本文は1回だけ載せる。形式を指定しない場合は、プレーンテキストで書く。
+
+ライセンスは、結論されたもの（concluded）を使用し、それがない場合は宣言されたもの（declared）を使用する。本文が SBOM にあれば、それを使用する。SPDX License List のライセンスの本文が SBOM にない場合は、[license-list-data](https://github.com/spdx/license-list-data) をダウンロードして、そのディレクトリ `text` を `--license-texts` で指定する。
+
+```sh
+git clone --depth 1 --branch v3.29.0 https://github.com/spdx/license-list-data
+bomsmith notice spdx-context.jsonld app.spdx.json NOTICE.html report.json --format html \
+  --license-texts license-list-data/text
+```
+
+| オプション | 意味 |
+| --- | --- |
+| `--files` | ファイルとスニペットも載せる。これらは独自のライセンスと著作権表示を持つことがある。 |
+| `--fail-on-missing` | 不足がある場合は3で終わる。 |
+
+`notice` は推測で補わない。ライセンスか著作権表示のないパッケージと、本文のないライセンスは、報告の `missing` に示す。多くのスキャナーは著作権表示を書かないので、このリストは長くなることが多い。不足している文章は、SBOM に追加するか、パッケージのソースから取得する。`Not MIT licensed` のように、ライセンス式の形で書かれていないライセンスは、全体を1つの名前として `missing` に示す。必要な本文を判断できないためである。
+
+掲示には、ビルドだけに必要なものも含めて、SBOM のすべてのパッケージが載る。リリースに含まれるパッケージがそれより少ない場合は、先に [`slice`](#sbom-の一部の取り出し) を `--scope runtime` を付けて実行する。このファイルは法的な助言ではなく、ライセンスの義務を満たすことを保証しない。
+
 ## SARIF 形式での結果の出力
 
 `validate`、`check`、`drift` で `--sarif FILE` を指定すると、結果を SARIF 2.1.0 でも書く。GitHub などのコードスキャンのサービスは、このファイルを SBOM の該当する行に表示できる。違反は `error`、警告は `warning` になる。ファイルには `INPUT` のパスがそのまま入るので、リポジトリのルートからのパスで指定する。位置のない結果は1行目になる。GitHub が1つのファイルで受け付ける結果は、25,000件までである。
@@ -311,7 +337,7 @@ bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N
 | 0 | コマンドが成功した。`restore` は、`givesInputBack` が `false` の場合も0で終わる。 |
 | 1 | `validate`、`check`、`drift` のいずれかが違反を検出したか、`--verify` が違いを検出したか、`--tv` の文書を tag-value で表せないか、`merge` がポリシーで決まらない相違を検出した。 |
 | 2 | 引数が誤っているか、ファイルを読み書きできないか、入力が[上限](conversion-rules.md#13-入力の上限)を超えている。 |
-| 3 | `--fail-on-loss` の指定があり、損失リストの `summary.total` が0でない。 |
+| 3 | `--fail-on-loss` の指定があり、損失リストの `summary.total` が0でない。または、`--fail-on-missing` の指定があり、`notice` に不足がある。 |
 
 ## 規則の表示
 

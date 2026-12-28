@@ -3,10 +3,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 
 use bomsmith_convert::spdx3_to_spdx2::{Expressions, license_expressions};
+use std::rc::Rc;
+
 use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, key};
 use bomsmith_model::vocabulary::{iri, member, short};
 
-use crate::text::{canonical_expression, canonical_purl, digest, with_names};
+use crate::document::is_a;
+use crate::text::{canonical_expression, canonical_purl, digest, joined, names_in, with_names};
 
 const PACKAGE: &str = "package";
 const CLASSES: [(&str, &str); 5] = [
@@ -147,7 +150,7 @@ fn objects<'g>(properties: &'g Properties, property: &str) -> impl Iterator<Item
     objects.into_iter().flat_map(Objects::iter)
 }
 
-fn texts(properties: &Properties, property: &str) -> impl Iterator<Item = String> {
+pub(crate) fn texts(properties: &Properties, property: &str) -> impl Iterator<Item = String> {
     objects(properties, property).filter_map(|term| match term {
         Term::Literal { text, .. } if !matches!(text.trim(), "" | "NOASSERTION") => {
             Some(text.trim().to_owned())
@@ -194,10 +197,7 @@ impl Sbom {
             components,
             relationships: Vec::new(),
         };
-        let licenses = Licenses {
-            graph,
-            expressions: license_expressions(graph, classes),
-        };
+        let licenses = Licenses::new(graph, classes);
         sbom.read_relationships(graph, &ends, &licenses);
         sbom
     }
@@ -274,7 +274,7 @@ impl Sbom {
     }
 }
 
-const NO_ASSERTIONS: [&str; 4] = [
+pub(crate) const NO_ASSERTIONS: [&str; 4] = [
     "NOASSERTION",
     "expandedlicensing_NoAssertionLicense",
     "NoAssertionElement",
@@ -291,12 +291,19 @@ fn other_end(graph: &Graph, end: &Term) -> Option<End> {
 }
 
 /// The value of each license element. The identifier of a custom license is only for one document, so its content counts.
-struct Licenses<'g> {
+pub(crate) struct Licenses<'g> {
     graph: &'g Graph,
     expressions: Expressions,
 }
 
-impl Licenses<'_> {
+impl<'g> Licenses<'g> {
+    pub(crate) fn new(graph: &'g Graph, classes: &HashSet<Iri>) -> Licenses<'g> {
+        Licenses {
+            graph,
+            expressions: license_expressions(graph, classes),
+        }
+    }
+
     fn value(&self, license: &Term) -> Value {
         let Some(properties) = self.graph.nodes.get(license) else {
             let expression = self.expressions.of_license.get(license);
@@ -316,22 +323,8 @@ impl Licenses<'_> {
                 compared: format!("text:{content}"),
             };
         };
-        let mut elements: HashMap<String, Term> = HashMap::new();
-        for entry in objects(properties, "simplelicensing_customIdToUri") {
-            let Some(entry) = self.graph.nodes.get(entry) else {
-                continue;
-            };
-            let id = texts(entry, "key").next();
-            if let Some((id, uri)) = id.zip(texts(entry, "value").next()) {
-                elements.insert(id, Term::Iri(uri.into()));
-            }
-        }
-        let content = |id: &str| {
-            let element = elements
-                .get(id)
-                .or_else(|| self.expressions.custom.get(id))?;
-            self.text(element).map(|text| digest(&text))
-        };
+        let element_of = self.elements_of(properties);
+        let content = |id: &str| Some(digest(&self.text(&element_of(id)?)?));
         Value {
             compared: canonical_expression(expression, &|id| {
                 let is_custom = id.contains("Ref-");
@@ -347,6 +340,121 @@ impl Licenses<'_> {
         }
     }
 
+    /// The element that the SBOM has for an identifier in the expression of `license`.
+    fn elements_of(&self, license: &Properties) -> impl Fn(&str) -> Option<Term> {
+        let entries = objects(license, "simplelicensing_customIdToUri");
+        let elements = entries.filter_map(|entry| {
+            let entry = self.graph.nodes.get(entry)?;
+            let uri = texts(entry, "value").next()?;
+            Some((texts(entry, "key").next()?, Term::Iri(uri.into())))
+        });
+        let elements: HashMap<String, Term> = elements.collect();
+        move |id| {
+            let custom = || self.expressions.custom.get(id);
+            elements.get(id).or_else(custom).cloned()
+        }
+    }
+
+    /// The expression of a license, and the text of each license and exception in it.
+    pub(crate) fn terms(&self, license: &Term, path: &mut Vec<Term>) -> Terms {
+        let id = key(license);
+        let kind = short(&id);
+        if [
+            "expandedlicensing_NoneLicense",
+            "NoneElement",
+            "IndividualElement/NoneElement",
+        ]
+        .contains(&&*kind)
+        {
+            return Terms::plain("NONE");
+        }
+        if NO_ASSERTIONS.contains(&&*kind) {
+            return Terms::plain("NOASSERTION");
+        }
+        let known = self.expressions.of_license.get(license);
+        let of_expression = |expression: &str, element_of: &dyn Fn(&str) -> Option<Term>| {
+            let texts = match names_in(expression) {
+                None => vec![LicenseText::missing(expression)],
+                Some(names) => {
+                    let names = names.into_iter().filter(|name| !is_keyword(name));
+                    names
+                        .map(|name| self.license_text(name, element_of))
+                        .collect()
+                }
+            };
+            Terms {
+                expression: expression.to_owned(),
+                texts,
+            }
+        };
+        let Some(properties) = self.graph.nodes.get(license) else {
+            let listed = id.strip_prefix("https://spdx.org/licenses/");
+            return match known.map(String::as_str).or(listed) {
+                Some(expression) => of_expression(expression, &|_| None),
+                None => Terms {
+                    expression: id.clone().into_owned(),
+                    texts: vec![LicenseText::missing(&id)],
+                },
+            };
+        };
+        if let Some(expression) = texts(properties, "simplelicensing_licenseExpression").next() {
+            return of_expression(&expression, &self.elements_of(properties));
+        }
+        if path.contains(license) {
+            return Terms::plain("NOASSERTION");
+        }
+        path.push(license.clone());
+        let mut parts = |property: &str| -> Vec<Terms> {
+            let parts = objects(properties, property);
+            parts.map(|part| self.terms(part, path)).collect()
+        };
+        let members = parts("expandedlicensing_member");
+        let mut of_addition = parts("expandedlicensing_subjectExtendableLicense");
+        of_addition.extend(parts("expandedlicensing_subjectAddition"));
+        let later = parts("expandedlicensing_subjectLicense");
+        path.pop();
+        if !members.is_empty() {
+            let is_choice = is_a(properties, "expandedlicensing_DisjunctiveLicenseSet");
+            return Terms::joined(members, if is_choice { "OR" } else { "AND" });
+        }
+        if !of_addition.is_empty() {
+            return Terms::joined(of_addition, "WITH");
+        }
+        if let Some(mut license) = later.into_iter().next() {
+            license.expression.push('+');
+            return license;
+        }
+        let name = known.map_or(&*id, String::as_str);
+        Terms {
+            expression: name.to_owned(),
+            texts: vec![self.license_text(name.to_owned(), &|_| Some(license.clone()))],
+        }
+    }
+
+    fn license_text(&self, id: String, element_of: &dyn Fn(&str) -> Option<Term>) -> LicenseText {
+        let without_plus = id.strip_suffix('+').unwrap_or(&id);
+        let element = element_of(&id).or_else(|| element_of(without_plus));
+        let properties = element.as_ref().and_then(|node| self.graph.nodes.get(node));
+        let own = element.as_ref().and_then(|element| self.text(element));
+        let own = own.filter(|text| !text.trim().is_empty() && !is_keyword(text.trim()));
+        let is_custom = id.contains("Ref-")
+            || properties.is_some_and(|of| {
+                !is_a(of, "expandedlicensing_ListedLicense")
+                    && !is_a(of, "expandedlicensing_ListedLicenseException")
+            });
+        LicenseText {
+            name: properties
+                .and_then(|of| texts(of, "name").next())
+                .filter(|name| is_custom && *name != id),
+            text: match own {
+                Some(text) => Source::Own(text.into()),
+                None if is_custom => Source::Missing,
+                None => Source::Listed,
+            },
+            id,
+        }
+    }
+
     fn text(&self, license: &Term) -> Option<String> {
         let properties = self.graph.nodes.get(license)?;
         let texts_of = |name: &&str| texts(properties, name).next();
@@ -359,7 +467,7 @@ impl Licenses<'_> {
     }
 
     /// Everything that an element without a text says, except identifiers.
-    fn structure<'g>(&'g self, node: &'g Term, path: &mut Vec<&'g Term>) -> String {
+    fn structure<'n>(&'n self, node: &'n Term, path: &mut Vec<&'n Term>) -> String {
         let Some(properties) = self.graph.nodes.get(node).filter(|_| !path.contains(&node)) else {
             return format!("{node:?}");
         };
@@ -374,6 +482,58 @@ impl Licenses<'_> {
         path.pop();
         lines.sort_unstable();
         format!("[{}]", lines.join("\n"))
+    }
+}
+
+fn is_keyword(text: &str) -> bool {
+    matches!(text, "NONE" | "NOASSERTION")
+}
+
+pub(crate) struct Terms {
+    pub(crate) expression: String,
+    pub(crate) texts: Vec<LicenseText>,
+}
+
+#[derive(Clone)]
+pub(crate) struct LicenseText {
+    pub(crate) id: String,
+    /// The name of a license that is not on the SPDX License List.
+    pub(crate) name: Option<String>,
+    pub(crate) text: Source,
+}
+
+#[derive(Clone)]
+pub(crate) enum Source {
+    Own(Rc<str>),
+    /// The SPDX License List has the text.
+    Listed,
+    Missing,
+}
+
+impl LicenseText {
+    fn missing(id: &str) -> LicenseText {
+        LicenseText {
+            id: id.to_owned(),
+            name: None,
+            text: Source::Missing,
+        }
+    }
+}
+
+impl Terms {
+    fn plain(expression: &str) -> Terms {
+        Terms {
+            expression: expression.to_owned(),
+            texts: Vec::new(),
+        }
+    }
+
+    fn joined(parts: Vec<Terms>, operator: &str) -> Terms {
+        let expressions: Vec<&str> = parts.iter().map(|part| &*part.expression).collect();
+        Terms {
+            expression: joined(&expressions, operator),
+            texts: parts.iter().flat_map(|part| part.texts.clone()).collect(),
+        }
     }
 }
 
