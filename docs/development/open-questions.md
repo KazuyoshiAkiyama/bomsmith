@@ -545,7 +545,7 @@ Status: decided on 2026-12-26. The maintainer chose the recommended answer for e
 - A missing author is `bomsmith`, and an extension property records it. A missing time is the time of the run since B57.
 - The lifecycle `runtime`, `securityPolicy`, and a reference type with no row follow protobom. A type that becomes `other` is a loss.
 - When several CycloneDX values map to one SPDX 3 value, the conversion writes the most general one.
-- The conversion fills in `security_actionStatement` and `annotationType`, and adds no `compositions` entry for an empty `dependsOn`. The first value is the first in code point order, except for a CPE.
+- The conversion fills in `security_actionStatement` and `annotationType` (see B58), and adds no `compositions` entry for an empty `dependsOn`. The first value is the first in code point order, except for a CPE.
 
 The review of the decisions of B1 found these cases on 2026-12-26. The conversion meets each of them. The counts are of the 66 official CycloneDX samples of `docs/development/p1/stage1.md` section 7.
 
@@ -1234,7 +1234,6 @@ The decisions B1, B2, B25, B35 to B40, and the rule for `affects` had other opti
 | D21 | The lifecycle phases | B1 | `post-build` as `deployed`, `operations` as `runtime`, and `discovery` as `analyzed`. All three would have a type. |
 | D22 | Reference types with no exact match | B1 | The close names, such as `secureSoftwareAttestation`. A search in SPDX 3 by type finds the references. `other` for all four, as protobom writes. The rule is the same for every type. |
 | D23 | An exploitable vulnerability with no text | B40 | Leave it out. No value is invented, but the file is not valid SPDX 3. |
-| D24 | The type of an annotation | B40 | `review` for every annotation. A search for reviews finds them. |
 | D25 | Services and empty dependencies | B2 | Keep the service only as JSON. No package appears that is no package. |
 | D26 | A component of which no version is affected | The rule for `affects` in section 3 of `docs/development/p1/e5-contract.md` | Make one element for each version. SPDX 3 then shows the difference between the versions. Write the relationship from the state alone. There is one rule less. |
 | D30 | A purpose with no component type | B1 | Follow protobom, with `file` for `archive` and `data` for `other`. A part of the difference stays visible. |
@@ -1312,3 +1311,16 @@ Decided on 2026-12-28. The maintainer chose the time of the run. These options c
 - Do nothing. Every run gives the same output, but the time is false.
 
 A timestamp that is no RFC 3339 time, such as `yesterday`, also gives the time of the run. The text stays in the extension, and the conversion to CycloneDX writes the text, so `created` is a loss there.
+
+## B58. A review in a CycloneDX annotation
+
+The conversion wrote `annotationType` `other` for the annotation `Reviewed.` of a person. The person, the time, and the text were in the output, but SPDX 3 defines `other` as information that is not part of a review.
+
+Decided on 2026-12-28. The maintainer asked for the review to appear when that is possible.
+
+- **`review` when the first word of the text is `reviewed` and a person or an organization with a name wrote it (adopted).** The text states the review itself. An annotator with no name gives the creator `bomsmith`, and a program does not review, so the type stays `other`. The reverse conversion keeps the text, so the type comes back.
+- `review` for every annotation. A search for reviews finds them all, but a note such as `Built from a fork` is then a false review.
+- Look for more words, such as `approved`, or for words of other languages. It finds more reviews, but `Not approved` and similar texts need a rule each.
+- Do nothing. No text is interpreted, but a search for reviews does not find this one.
+
+An SPDX 3 annotation whose type does not fit its text, such as a `review` with the text `Fine.`, still has the loss `unsupported` in the conversion to CycloneDX.

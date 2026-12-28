@@ -167,12 +167,13 @@ pub fn with_content_labels(graph: &Graph) -> Graph {
     with_labels(graph, &labels_of(graph))
 }
 
-const IDENTIFYING_PROPERTIES: [&str; 7] = [
+const IDENTIFYING_PROPERTIES: [&str; 8] = [
     "name",
     "from",
     "relationshipType",
     "to",
     "subject",
+    "annotationType",
     "statement",
     "simplelicensing_licenseExpression",
 ];

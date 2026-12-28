@@ -298,6 +298,40 @@ class Entries(unittest.TestCase):
         self.assertEqual((entry["original"], "converted" in entry), ("1970-01-01T00:00:00Z", False))
         self.assertIn("created", [l.get("property") for l in json.loads(r.path("report").read_text())["losses"]])
 
+    def test_the_type_of_a_review_comes_back_from_its_text(self):
+        note = {"subjects": ["a"], "annotator": {"individual": {"name": "Ann"}}, "timestamp": "2026-01-02T00:00:00Z", "text": "Reviewed."}
+        metadata = {"timestamp": "2026-01-01T00:00:00Z", "authors": [{"name": "Bob"}]}
+        source = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+                  "metadata": metadata, "components": [{"type": "library", "bom-ref": "a", "name": "a"}], "annotations": [note]}
+        first = Run("review", "cdx", source)
+        self.assertIn('"review"', first.path("out").read_text())
+        back = Run("review-back", "spdx3-to-cdx", first.path("out"))
+        self.assertEqual((json.loads(back.path("out").read_text()), back.list["summary"]["total"]), (source, 0))
+
+    def test_reviews_with_the_same_text_keep_their_own_types(self):
+        note = lambda annotator: {"subjects": ["a"], "annotator": annotator, "timestamp": "2026-01-02T00:00:00Z", "text": "Reviewed."}
+        bob, tool = {"individual": {"name": "Bob", "email": "b@e.example"}}, {"component": {"type": "application", "name": "t"}}
+        source = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+                  "metadata": {"timestamp": "2026-01-01T00:00:00Z", "authors": [{"name": "Bob"}]},
+                  "components": [{"type": "library", "bom-ref": "a", "name": "a"}], "annotations": [note(bob), note(tool)]}
+        first = Run("same-review", "cdx", source)
+        back = Run("same-review-back", "spdx3", first.path("out"))
+        self.assertEqual([e for e in back.list["losses"] if e["location"]["field"] == "/annotationType"], [])
+
+    def test_a_review_with_two_creators_is_not_taken_for_the_note_of_a_tool(self):
+        info = lambda *by: {"type": "CreationInfo", "specVersion": "3.0.1", "created": "2026-01-02T00:00:00Z", "createdBy": [f"urn:x#{b}" for b in by]}
+        agent = lambda kind, name: {"type": kind, "spdxId": f"urn:x#{name}", "name": name, "creationInfo": "_:c"}
+        for kind, is_lost in (("review", False), ("other", True)):
+            with self.subTest(kind):
+                note = lambda n, kind, *by: {"type": "Annotation", "spdxId": f"urn:x#n{n}", "annotationType": kind, "statement": "Reviewed.",
+                                             "subject": "urn:x#p", "creationInfo": info(*by)}
+                graph = [{**info("Ann"), "@id": "_:c"}, agent("Person", "Ann"), agent("Person", "Zed"), agent("SoftwareAgent", "tool"),
+                         {"type": "software_Package", "spdxId": "urn:x#p", "name": "p", "creationInfo": "_:c"},
+                         note(1, kind, "Ann", "Zed"), note(2, "other", "tool")]
+                run = Run(f"two-creators-{kind}", "spdx3-to-cdx", {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": graph})
+                lost = [e for e in run.list["losses"] if e["location"]["field"] == "/annotationType"]
+                self.assertEqual([e["location"]["element"] for e in lost], ["urn:x#n1"] if is_lost else [])
+
     def test_an_annotation_that_loses_more_than_the_form_of_its_annotator_is_a_loss(self):
         note = {"annotationDate": "2026-01-01T00:00:00Z", "annotationType": "OTHER", "annotator": "Person: Gil <g@e.example>", "comment": "c"}
         for name, change, kind in (("key", {"zz": 1}, "unread-input"), ("type", {"annotationType": "ODD"}, "unknown-value")):

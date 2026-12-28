@@ -708,12 +708,12 @@
   {
    "id": "D24",
    "group": "CycloneDX to SPDX 3",
-   "title": "The type of an annotation",
-   "situation": "SPDX 3 requires `annotationType`, and CycloneDX has no such field.",
-   "result": "Every annotation is `other`.",
-   "reason": "The conversion does not guess that a text is a review.",
-   "look": "`annotationType` is `other`.",
-   "record": "B53",
+   "title": "A review in an annotation",
+   "situation": "An annotation of CycloneDX has a person, a time, and a text. SPDX 3 also requires `annotationType`, which is `review` or `other`.",
+   "result": "The person, the time, and the text become an `Annotation`. The type is `review` when the text of a person or an organization starts with the word `Reviewed`, and `other` in every other case.",
+   "reason": "SPDX 3 uses `review` when someone reviews the element, and a text such as `Reviewed.` says so. bomsmith does not guess from other texts, and the text always stays in `statement`.",
+   "look": "Ann's review of `lib` is in the output. `annotationType` is `review`, `statement` is `Reviewed.`, and `createdBy` names the person `Ann` with the time 2026-01-02.",
+   "record": "B58",
    "input": "d24.cdx.json",
    "steps": [
     "cdx"
@@ -722,7 +722,22 @@
     [
      "output",
      "has",
-     "\"annotationType\":\"other\""
+     "\"annotationType\":\"review\""
+    ],
+    [
+     "output",
+     "has",
+     "\"statement\":\"Reviewed.\""
+    ],
+    [
+     "output",
+     "has",
+     "\"name\":\"Ann\""
+    ],
+    [
+     "output",
+     "has",
+     "\"created\":\"2026-01-02T00:00:00Z\""
     ]
    ],
    "marks": {
@@ -732,7 +747,14 @@
     "steps": [
      {
       "output": [
-       "annotationType"
+       "annotationType",
+       "\"statement\"",
+       "\"created\": \"2026-01-02",
+       "\"name\": \"Ann\"",
+       [
+        "\"created\": \"2026-01-02",
+        "createdBy"
+       ]
       ]
      }
     ]

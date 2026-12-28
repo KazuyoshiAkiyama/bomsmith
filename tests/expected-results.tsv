@@ -604,7 +604,7 @@ damaged spdx3 of json 22.1	jsonld-roundtrip=0:7933e3f399cc	read-jsonld=0:2760c13
 damaged spdx3 of json 22.2	jsonld-roundtrip=0:54c16856d0d9	read-jsonld=0:8e0ec8aaffdc	convert spdx3=1:eda5ea76cbc3	convert spdx3-to-cdx=0:5cd6b26a6700	convert spdx3 --loss-list=3:bb9227777acd	convert spdx3-to-cdx --loss-list=3:f7a3dccfe111	check=1:e1858e7f4004
 damaged spdx3 of json 22.3	jsonld-roundtrip=0:c14a4b09c622	read-jsonld=0:33237fc507f2	convert spdx3=1:3bb9d41ec7aa	convert spdx3-to-cdx=0:df0f5d2b7b2a	convert spdx3 --loss-list=3:8f61fcd8ca6c	convert spdx3-to-cdx --loss-list=3:6fde0af40378	check=1:2fea4cc539d1
 damaged spdx3 of json 22.4	jsonld-roundtrip=0:565142e484cc	read-jsonld=0:cffc908e6948	convert spdx3=1:e5b89ed639e4	convert spdx3-to-cdx=0:acc1d7b5ee2a	convert spdx3 --loss-list=3:693472be07fb	convert spdx3-to-cdx --loss-list=3:9f1a33cfd489	check=1:a21597ae3e4c
-damaged spdx3 of json 23.0	jsonld-roundtrip=0:9572949be178	read-jsonld=0:a2346806f771	convert spdx3=1:ef55c9e6a961	convert spdx3-to-cdx=0:33aea9703c1e	convert spdx3 --loss-list=3:4a11523e9317	convert spdx3-to-cdx --loss-list=3:b3a5b7bfda4e	check=1:05a37968d24a
+damaged spdx3 of json 23.0	jsonld-roundtrip=0:9572949be178	read-jsonld=0:a2346806f771	convert spdx3=1:ef55c9e6a961	convert spdx3-to-cdx=0:33aea9703c1e	convert spdx3 --loss-list=3:aa42c9752ff6	convert spdx3-to-cdx --loss-list=3:b3a5b7bfda4e	check=1:05a37968d24a
 damaged spdx3 of json 23.1	jsonld-roundtrip=0:1c953b591ae3	read-jsonld=0:8dc27df76162	convert spdx3=1:bf652379bba1	convert spdx3-to-cdx=0:c66c76086bf9	convert spdx3 --loss-list=3:600cbebdcca2	convert spdx3-to-cdx --loss-list=3:ebf73304fa8d	check=1:ed95340a5050
 damaged spdx3 of json 23.2	jsonld-roundtrip=0:1c953b591ae3	read-jsonld=0:8dc27df76162	convert spdx3=1:99e6bf5d5d94	convert spdx3-to-cdx=0:8ba2f7b5afd6	convert spdx3 --loss-list=3:bd6e7ff96264	convert spdx3-to-cdx --loss-list=3:5cbc79514be3	check=1:ed95340a5050
 damaged spdx3 of json 23.3	jsonld-roundtrip=0:fda027b4cb98	read-jsonld=0:8dc27df76162	convert spdx3=1:b87022a0838e	convert spdx3-to-cdx=0:675a16725b07	convert spdx3 --loss-list=3:647afee7f023	convert spdx3-to-cdx --loss-list=3:96d3ebef3b56	check=1:df4e9a0beed6
@@ -2277,7 +2277,7 @@ tests/conversions/d20.cdx.json	cdx-json=0:83fcca918863	convert cdx=0:a02bbe0e778
 tests/conversions/d21.cdx.json	cdx-json=0:83fcca918863	convert cdx=0:1ca11cbf5e5a	convert cdx --loss-list=0:0d7160ca0ad5
 tests/conversions/d22.cdx.json	cdx-json=0:83fcca918863	convert cdx=0:b9d8b05fb33e	convert cdx --loss-list=0:63e4e7fc6706
 tests/conversions/d23.cdx.json	cdx-json=0:83fcca918863	convert cdx=0:8e478c803998	convert cdx --loss-list=0:b3a3d96935da
-tests/conversions/d24.cdx.json	cdx-json=0:83fcca918863	convert cdx=0:13d1572c7ff8	convert cdx --loss-list=0:ef7415ab910f
+tests/conversions/d24.cdx.json	cdx-json=0:83fcca918863	convert cdx=0:7f992c174445	convert cdx --loss-list=0:4ce75e51f800
 tests/conversions/d25.cdx.json	cdx-json=0:83fcca918863	convert cdx=0:a4f984d6832b	convert cdx --loss-list=0:47c883b2633a
 tests/conversions/d26.cdx.json	cdx-json=0:04eaddb173ae	convert cdx=0:4e5bb881e8c8	convert cdx --loss-list=0:e08ad58335d9
 tests/conversions/d3.spdx.json	spdx2-convert json json=0:8b31c1716cac	spdx2-convert json tv=0:1114e373a895	convert json=0:642e1f766c48	convert json --loss-list=3:79ddf45aa7e9

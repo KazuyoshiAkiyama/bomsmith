@@ -554,6 +554,16 @@ class ConvertCdx(unittest.TestCase):
         return [(r["from"].removeprefix(o.base), [t.removeprefix(o.base) for t in r["to"]], r.get("completeness"))
                 for r in o.of_type("Relationship") if r["relationshipType"] == "dependsOn"]
 
+    def test_an_annotation_that_starts_with_reviewed_is_a_review(self):
+        person, tool = {"individual": {"name": "Ann"}}, {"component": {"type": "application", "name": "t"}}
+        for text, annotator, expected in (("Reviewed.", person, "review"), ("reviewed by Ann", {"organization": {"name": "O"}}, "review"),
+                                          ("**REVIEWED**: fine", person, "review"), ("Reviewed.", tool, "other"), ("", person, "other"),
+                                          ("Not reviewed.", person, "other"), ("Reviewer: Ann", person, "other"), ("To be reviewed", person, "other")):
+            with self.subTest(text, annotator=annotator):
+                note = {"subjects": ["a"], "annotator": annotator, "timestamp": "2024-01-01T00:00:00Z", "text": text}
+                [a] = self.convert(bom(components=[{"type": "library", "name": "a", "bom-ref": "a"}], annotations=[note])).of_type("Annotation")
+                self.assertEqual((a["annotationType"], a["statement"]), (expected, text))
+
     def test_dependencies(self):
         parts = [{"type": "library", "name": n, "bom-ref": n} for n in "abc"]
         link = "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x"

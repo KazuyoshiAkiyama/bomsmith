@@ -65,6 +65,20 @@ struct AnnotationParts<'a> {
 }
 
 impl AnnotationParts<'_> {
+    fn annotation_type(&self) -> &'static str {
+        let is_reviewed = self
+            .annotation
+            .text
+            .split(|c: char| !c.is_alphanumeric())
+            .find(|word| !word.is_empty())
+            .is_some_and(|word| word.eq_ignore_ascii_case("reviewed"));
+        if is_reviewed && self.class != "SoftwareAgent" {
+            "AnnotationType/review"
+        } else {
+            "AnnotationType/other"
+        }
+    }
+
     fn key(&self) -> Vec<String> {
         let created = self.created.clone().unwrap_or_default();
         let kept = self.kept_annotator.map(Json::to_string);
@@ -486,7 +500,7 @@ impl Converter<'_> {
             self.link_agent(&info, "createdBy", parts.class, parts.name, parts.email);
             self.link(&annotation, "subject", &subject.iri);
             self.text(&annotation, "statement", &parts.annotation.text);
-            self.value(&annotation, "annotationType", "AnnotationType/other");
+            self.value(&annotation, "annotationType", parts.annotation_type());
             if let Some(annotator) = parts.kept_annotator {
                 self.keep(&iri, "annotator", annotator);
             }

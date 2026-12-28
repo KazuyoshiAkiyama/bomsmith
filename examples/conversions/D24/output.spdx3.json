@@ -78,7 +78,7 @@
     {
       "type": "Annotation",
       "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-98863b0aa4da496e",
-      "annotationType": "other",
+      "annotationType": "review",
       "creationInfo": {
         "type": "CreationInfo",
         "created": "2026-01-02T00:00:00Z",

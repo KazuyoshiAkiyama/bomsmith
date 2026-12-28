@@ -152,13 +152,13 @@ fn annotation_keys<'a>(
     statement: &'a Term,
     created: &[&'a Term],
     mut agents: Vec<&'a Term>,
-) -> [Vec<&'a Term>; 3] {
+) -> Vec<Vec<&'a Term>> {
     agents.sort_by(|a, b| key(a).cmp(&key(b)));
-    [
-        vec![annotation, subject, statement],
-        [&[subject, statement], created, &agents].concat(),
-        vec![subject, statement],
-    ]
+    let by = |agents: &[&'a Term]| [&[subject, statement], created, agents].concat();
+    let mut keys = vec![vec![annotation, subject, statement], by(&agents)];
+    keys.extend(agents.iter().map(|agent| by(&[*agent])));
+    keys.push(vec![subject, statement]);
+    keys
 }
 
 #[derive(Default)]
