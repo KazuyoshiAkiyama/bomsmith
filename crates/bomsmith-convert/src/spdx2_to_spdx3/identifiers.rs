@@ -27,7 +27,11 @@ impl Fnv {
 }
 
 pub(crate) fn hash16(fields: &[&str]) -> String {
-    Fnv::of(&fields.join("\u{1f}")).hex()
+    let mut fields = fields.iter();
+    let first = Fnv::of(fields.next().unwrap_or(&""));
+    fields
+        .fold(first, |hash, field| hash.then("\u{1f}").then(field))
+        .hex()
 }
 
 fn hash8(fields: &[&str]) -> String {

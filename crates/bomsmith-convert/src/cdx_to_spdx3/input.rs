@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::spdx2_to_spdx3::identifiers::{Fnv, hash16};
+use crate::spdx2_to_spdx3::identifiers::Fnv;
 use bomsmith_model::json::{ID_BYTES, Json, Object};
 
 const RESERVED: [&str; 3] = ["bomsmith-", "SPDXRef-", "LicenseRef-"];
@@ -11,11 +11,14 @@ fn with_length(part: &str) -> String {
 }
 
 pub(crate) fn digest<T: AsRef<str>>(parts: &[T]) -> String {
-    let parts: Vec<String> = parts
-        .iter()
-        .map(|part| with_length(part.as_ref()))
-        .collect();
-    hash16(&parts.iter().map(String::as_str).collect::<Vec<_>>())
+    let mut hash = Fnv::of("");
+    for (i, part) in parts.iter().map(AsRef::as_ref).enumerate() {
+        if i > 0 {
+            hash = hash.then("\u{1f}");
+        }
+        hash = hash.then(&part.len().to_string()).then(":").then(part);
+    }
+    hash.hex()
 }
 
 pub(crate) fn text<'a>(fields: &'a Object, key: &str) -> Option<&'a str> {
