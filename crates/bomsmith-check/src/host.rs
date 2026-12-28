@@ -12,11 +12,11 @@ use bomsmith_model::graph::{Term, xsd};
 pub(super) type Sets = &'static [(&'static str, &'static [&'static str])];
 
 /// SPDX 2.3 annex F.2. The published pattern of `CPE_23` has soft hyphens and line breaks, which are not in this one.
-const CPE_22: &str = "^c[pP][eE]:/[AHOaho]?(:[A-Za-z0-9._~%-]*){0,6}$";
-const CPE_23: &str = r##"^cpe:2[.]3:[aho*-](:(((\?*|\*?)([a-zA-Z0-9._-]|(\\[\\*?!"#$%&'()+,/:;<=>@\[\]^`{|}~]))+(\?*|\*?))|[*-])){5}(:(([a-zA-Z]{2,3}(-([a-zA-Z]{2}|[0-9]{3}))?)|[*-]))(:(((\?*|\*?)([a-zA-Z0-9._-]|(\\[\\*?!"#$%&'()+,/:;<=>@\[\]^`{|}~]))+(\?*|\*?))|[*-])){4}$"##;
+pub(super) const CPE_22: &str = "^c[pP][eE]:/[AHOaho]?(:[A-Za-z0-9._~%-]*){0,6}$";
+pub(super) const CPE_23: &str = r##"^cpe:2[.]3:[aho*-](:(((\?*|\*?)([a-zA-Z0-9._-]|(\\[\\*?!"#$%&'()+,/:;<=>@\[\]^`{|}~]))+(\?*|\*?))|[*-])){5}(:(([a-zA-Z]{2,3}(-([a-zA-Z]{2}|[0-9]{3}))?)|[*-]))(:(((\?*|\*?)([a-zA-Z0-9._-]|(\\[\\*?!"#$%&'()+,/:;<=>@\[\]^`{|}~]))+(\?*|\*?))|[*-])){4}$"##;
 
 /// `docs/specification/lenient-ABNF-grammar.md` of https://github.com/package-url/purl-spec at commit 7c32581.
-const PURL: &str = r"^pkg:/*[A-Za-z][A-Za-z0-9.-]*/([^?#]*/)?[^/?#@]+/*(@[^?#]*)?(\?([A-Za-z][A-Za-z0-9._-]*(=[^&#]*)?)?(&([A-Za-z][A-Za-z0-9._-]*(=[^&#]*)?)?)*)?(#[^\x00]*)?$";
+pub(super) const PURL: &str = r"^pkg:/*[A-Za-z][A-Za-z0-9.-]*/([^?#]*/)?[^/?#@]+/*(@[^?#]*)?(\?([A-Za-z][A-Za-z0-9._-]*(=[^&#]*)?)?(&([A-Za-z][A-Za-z0-9._-]*(=[^&#]*)?)?)*)?(#[^\x00]*)?$";
 
 const SEMVER: &str = r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$";
 
@@ -42,9 +42,9 @@ pub(super) fn matches_pattern(pattern: &str, text: &str) -> Option<bool> {
     Some(regex.is_match(text))
 }
 
-fn digest_digits(algorithm: &str) -> Option<usize> {
-    let name = algorithm.strip_prefix("https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/");
-    Some(match name? {
+/// The names are those of `HashAlgorithm` in SPDX 3.0.1.
+pub(super) fn digest_digits(name: &str) -> Option<usize> {
+    Some(match name {
         "adler32" => 8,
         "md2" | "md4" | "md5" => 32,
         "sha1" => 40,
@@ -56,6 +56,10 @@ fn digest_digits(algorithm: &str) -> Option<usize> {
     })
 }
 
+fn digits_of_iri(algorithm: &str) -> Option<usize> {
+    digest_digits(algorithm.strip_prefix("https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/")?)
+}
+
 pub(super) fn of_one(name: &str, text: &str) -> Option<Term> {
     Some(match name {
         "purl.valid" => boolean(matches_pattern(PURL, text)?),
@@ -64,7 +68,7 @@ pub(super) fn of_one(name: &str, text: &str) -> Option<Term> {
         "license.valid" => boolean(license::is_valid(text)),
         "license.problem" => string(&license::problem(text).unwrap_or_default()),
         "hash.digits" => Term::Literal {
-            text: digest_digits(text).unwrap_or(0).to_string().into(),
+            text: digits_of_iri(text).unwrap_or(0).to_string().into(),
             datatype: xsd("integer"),
         },
         _ => return None,
@@ -74,7 +78,7 @@ pub(super) fn of_one(name: &str, text: &str) -> Option<Term> {
 pub(super) fn of_two(sets: Sets, name: &str, a: &str, b: &str) -> Option<bool> {
     Some(match name {
         "hash.valid" => {
-            b.len() == digest_digits(a).unwrap_or(0)
+            b.len() == digits_of_iri(a).unwrap_or(0)
                 && b.bytes().all(|digit| digit.is_ascii_hexdigit())
         }
         "license.within" => license::is_within(a, b),

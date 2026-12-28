@@ -1348,3 +1348,23 @@ Decided on 2026-12-28. The maintainer asked for validation and conformance check
 The official schema tries each of 78 classes for each element. A document with 15,000 invalid elements needed 8.2 s and 4.4 GB, and each error named all classes. `dispatch.rs` rewrites the schema in memory so that `type` selects the class. The same document needs 1.7 s and 0.14 GB, and each error names a property. About 8,500 changed documents had the same verdict with both schemas.
 
 A review found that the format `idn-email` of CycloneDX was not checked. `jsonschema` checks it only with a feature that adds tables of Unicode names. `validate` requires an `@` with a text on both sides and no space, so it can accept an address that RFC 6531 refuses.
+
+## B60. The semantic rules of SPDX 2.3
+
+Decided on 2026-12-28. Section 7 of `docs/development/spec.md` asks for semantic checks as SHACL shapes in the pack `core`. The pack applies to an SPDX 3.0.1 graph.
+
+- **Rules in Rust on the JSON of the document (adopted).** Two packages with one `SPDXID` stay visible, and each result has a JSON Pointer. The syntax of licenses, Package URLs, and CPE names comes from the functions of the pack.
+- Convert the document to SPDX 3.0.1 and apply `core`. It needs no new rule. The conversion merges elements with one identifier and leaves out a reference without a target, so these mistakes disappear.
+- Do nothing. The JSON Schema accepts a reference without a target.
+
+A missing SHA1 of a file is a warning, as B19 says. A tag-value line that breaks the format is a violation. Another line that the reader does not keep is a warning, because it can be correct: clause 12.4 of SPDX 2.3 allows an annotation of an element in another document, and bomsmith has no place for it. The license check uses the grammar of SPDX 3.0.1 without `AdditionRef-`, so it accepts `and` and `or` in lower case. The official example of SPDX 2.3.1 has no result in both formats.
+
+## B61. A CycloneDX reference without a target
+
+Decided on 2026-12-28. `validate` applies the rules of B60 to CycloneDX 1.6 as well. The schema describes a reference as the `bom-ref` of an element in the same document, but it cannot check this.
+
+- **A warning (adopted).** Four of the 45 valid examples in the tests of CycloneDX 1.6.2 have such a reference, for example `valid-evidence-1.6.json`. The project therefore accepts these documents.
+- A violation, as for SPDX 2.3. It finds a mistake in a dependency graph with the exit code, and it refuses official examples.
+- Do nothing. A user does not see that a dependency has no component.
+
+The verdict of the JSON Schema agrees with the names of all 70 examples, valid and invalid.

@@ -12,7 +12,9 @@ from binary import BOMSMITH, ROOT
 
 CONTEXT = ROOT / "spec-sources/spdx-context.jsonld"
 SPDX2 = json.loads((ROOT / "examples/full/input.spdx.json").read_text(encoding="utf-8"))
+SPDX2["files"][0].pop("fileDependencies")
 SPDX3 = json.loads((ROOT / "examples/conversions/D24/output.spdx3.json").read_text(encoding="utf-8"))
+TAG_VALUE = (ROOT / "tests/conversions/j30.spdx").read_text(encoding="utf-8")
 CYCLONEDX = json.loads((ROOT / "examples/conversions/D24/input.cdx.json").read_text(encoding="utf-8"))
 
 
@@ -37,7 +39,7 @@ def node(document, kind):
 
 class Validate(unittest.TestCase):
     def test_a_valid_document_exits_with_0(self):
-        for format, document, checks in (("json", SPDX2, ["json-schema"]), ("cdx", CYCLONEDX, ["json-schema"]),
+        for format, document, checks in (("json", SPDX2, ["json-schema", "core"]), ("cdx", CYCLONEDX, ["json-schema", "core"]),
                                          ("spdx3", SPDX3, ["json-schema", "spdx-3.0.1", "core"])):
             with self.subTest(format):
                 p, found = validate(format, document)
@@ -117,6 +119,109 @@ class Validate(unittest.TestCase):
         for offset, expected in ((int("7" * 40), []), (1.5, ["type"])):
             _, found = validate("json", with_end(offset))
             self.assertEqual([r["component"] for r in found["json-schema"]], expected)
+
+    def assertFinds(self, change, *expected):
+        _, found = validate("json", changed(SPDX2, change))
+        self.assertEqual([(r["rule"].removeprefix("spdx2/"), r["severity"], r["location"], r["value"]) for r in found["core"]], list(expected))
+
+    def test_an_spdx_2_identifier_is_unique_and_a_reference_has_a_target(self):
+        first = SPDX2["packages"][0]["SPDXID"]
+        def add(d):
+            d["packages"].append(d["packages"][0])
+            d["documentDescribes"] = [first, "SPDXRef-Nowhere"]
+            d["packages"][0]["hasFiles"] = ["SPDXRef-NoFile"]
+            d["relationships"] = [{"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "OTHER", "relatedSpdxElement": to}
+                                  for to in ("NONE", "NOASSERTION", first, "DocumentRef-known:SPDXRef-x", "DocumentRef-other:SPDXRef-x", "SPDXRef-Gone", "DocumentRef-known:", "")]
+            d["files"][0]["fileDependencies"] = ["./name", "SPDXRef-NoDependency"]
+            d["externalDocumentRefs"] = [{"externalDocumentId": "DocumentRef-known", "spdxDocument": "https://e.org/d", "checksum": {"algorithm": "SHA1", "checksumValue": "a" * 40}}]
+            d["snippets"] = [{"SPDXID": "SPDXRef-Snippet", "snippetFromFile": "SPDXRef-Cut",
+                              "ranges": [{"startPointer": {"reference": "SPDXRef-Start", "offset": 1}, "endPointer": {"reference": d["files"][0]["SPDXID"], "offset": 2}}]}]
+        n = len(SPDX2["packages"])
+        shared = changed(SPDX2, lambda d: d["packages"][0].update(hasFiles=["SPDXRef-NoFile"]))["packages"][0]
+        expected = [("duplicate-id", f"/packages/{n}/SPDXID", shared["SPDXID"]), ("undefined-reference", "/documentDescribes/1", "SPDXRef-Nowhere"),
+                    ("undefined-reference", "/packages/0/hasFiles/0", "SPDXRef-NoFile"), ("undefined-reference", f"/packages/{n}/hasFiles/0", "SPDXRef-NoFile"),
+                    ("undefined-reference", "/files/0/fileDependencies/1", "SPDXRef-NoDependency"),
+                    ("undefined-reference", "/snippets/0/snippetFromFile", "SPDXRef-Cut"), ("undefined-reference", "/snippets/0/ranges/0/startPointer/reference", "SPDXRef-Start"),
+                    ("undefined-reference", "/relationships/4/relatedSpdxElement", "DocumentRef-other:SPDXRef-x"), ("undefined-reference", "/relationships/5/relatedSpdxElement", "SPDXRef-Gone"),
+                    ("undefined-reference", "/relationships/6/relatedSpdxElement", "DocumentRef-known:"), ("undefined-reference", "/relationships/7/relatedSpdxElement", "")]
+        self.assertFinds(add, *((rule, "violation", at, value) for rule, at, value in expected))
+
+    def test_the_licenses_of_spdx_2_are_valid_and_defined(self):
+        for license, expected in (("MIT OR Apache-2.0+", None), ("NOASSERTION", None), ("NONE", None), ("", None), ("LicenseRef-known AND MIT", None),
+                                  ("GPL-2.0-only WITH AdditionRef-x", "license-expression"), ("LicenseRef-gone OR LicenseRef-gone", "undefined-license"),
+                                  ("MIT OR", "license-expression"), ("Not-A-License", "license-expression"), ("(LicenseRef-gone)", "undefined-license"),
+                                  ("DocumentRef-gone:LicenseRef-known", "undefined-license")):
+            with self.subTest(license):
+                def change(d):
+                    d["hasExtractedLicensingInfos"] = [{"licenseId": "LicenseRef-known", "extractedText": "text"}]
+                    d["packages"][0]["licenseConcluded"] = license
+                self.assertFinds(change, *([(expected, "violation", "/packages/0/licenseConcluded", license)] if expected else []))
+
+    def test_the_identifiers_of_an_spdx_2_package_have_their_syntax(self):
+        for kind, locator, expected in (("purl", "pkg:npm/a@1", None), ("purl", "npm/a", "package-url"), ("cpe23Type", "cpe:2.3:a:b:c:1:*:*:*:*:*:*:*", None),
+                                        ("cpe23Type", "cpe:/a:b:c", "cpe"), ("cpe22Type", "cpe:/a:b:c", None), ("other", "npm/a", None)):
+            with self.subTest(kind, locator=locator):
+                change = lambda d: d["packages"][0].update(externalRefs=[{"referenceCategory": "OTHER", "referenceType": kind, "referenceLocator": locator}])
+                self.assertFinds(change, *([(expected, "violation", "/packages/0/externalRefs/0/referenceLocator", locator)] if expected else []))
+
+    def test_the_checksums_of_spdx_2_give_warnings(self):
+        def change(d):
+            d["files"].append({"SPDXID": "SPDXRef-F", "fileName": "f", "checksums": [{"algorithm": "SHA256", "checksumValue": "ab"}, {"algorithm": "SHA3-256", "checksumValue": "a" * 64}]})
+        n = len(SPDX2["files"])
+        self.assertFinds(change, ("checksum-length", "warning", f"/files/{n}/checksums/0/checksumValue", "ab"), ("file-checksum", "warning", f"/files/{n}", "f"))
+        self.assertEqual(validate("json", changed(SPDX2, change))[0].returncode, 0)
+
+    def test_the_rules_of_cyclonedx(self):
+        known = CYCLONEDX["components"][0].setdefault("bom-ref", "known")
+        hash = {"alg": "SHA-256", "content": "a" * 32}
+        for change, expected in (
+                ({"components": [{"type": "library", "name": "n", "bom-ref": known}]}, ("duplicate-id", "violation", "/components/0/components/0/bom-ref", known)),
+                ({"purl": "npm/a"}, ("package-url", "violation", "/components/0/purl", "npm/a")),
+                ({"purl": "pkg:npm/a@1", "cpe": "cpe:/a:b:c"}, None),
+                ({"cpe": "a:b"}, ("cpe", "violation", "/components/0/cpe", "a:b")),
+                ({"licenses": [{"expression": "MIT OR LicenseRef-x"}]}, None),
+                ({"licenses": [{"expression": "MIT OR"}]}, ("license-expression", "violation", "/components/0/licenses/0/expression", "MIT OR")),
+                ({"evidence": {"licenses": [{"expression": "No"}]}}, ("license-expression", "violation", "/components/0/evidence/licenses/0/expression", "No")),
+                ({"hashes": [hash]}, ("checksum-length", "warning", "/components/0/hashes/0/content", "a" * 32)),
+                ({"hashes": [dict(hash, content="a" * 64)]}, None)):
+            with self.subTest(change):
+                p, found = validate("cdx", changed(CYCLONEDX, lambda d: d["components"][0].update(change)))
+                results = [(r["rule"].removeprefix("cyclonedx/"), r["severity"], r["location"], r["value"]) for r in found["core"]]
+                self.assertEqual((results, found["json-schema"]), ([expected] if expected else [], []))
+                self.assertEqual(p.returncode, int(bool(expected) and expected[1] == "violation"))
+
+    def test_a_cyclonedx_reference_without_a_target_is_a_warning(self):
+        known = CYCLONEDX["components"][0].setdefault("bom-ref", "known")
+        other_bom = "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#x"
+        def change(d):
+            d["dependencies"] = [{"ref": known, "dependsOn": ["a/b"]}]
+            d["compositions"] = [{"aggregate": "complete", "assemblies": [known, other_bom, "gone"]}]
+        p, found = validate("cdx", changed(CYCLONEDX, change))
+        self.assertEqual((p.returncode, sorted((r["severity"], r["location"], r["value"]) for r in found["core"])),
+                         (0, [("warning", "/compositions/0/assemblies/2", "gone"), ("warning", "/dependencies/0/dependsOn/0", "a/b")]))
+
+    def test_a_tag_value_line_that_is_not_read_is_a_violation(self):
+        one_comment = TAG_VALUE.replace("DocumentComment: first\n", "")
+        self.assertNotEqual(one_comment, TAG_VALUE)
+        p, found = validate("tv", one_comment)
+        self.assertEqual((p.returncode, found), (0, {"tag-value": [], "json-schema": [], "core": []}))
+        p, found = validate("tv", one_comment + "no tag\n" + "Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Gone\n")
+        self.assertEqual((p.returncode, [r["line"] for r in found["tag-value"]]), (1, [one_comment.count("\n") + 1]))
+        self.assertEqual([r["value"] for r in found["core"]], ["SPDXRef-Gone"])
+        self.assertEqual([(r["severity"], r["line"]) for r in validate("tv", TAG_VALUE)[1]["tag-value"]], [("warning", 8)])
+
+    def test_an_annotation_of_an_element_of_another_document_is_no_violation(self):
+        def annotated(target):
+            return TAG_VALUE + f"Annotator: Person: Ann\nAnnotationDate: 2026-01-01T00:00:00Z\nAnnotationType: OTHER\nSPDXREF: {target}\nAnnotationComment: note\n"
+        for target, code in (("DocumentRef-x:SPDXRef-y", 0), ("SPDXRef-Gone", 1)):
+            p, found = validate("tv", annotated(target))
+            self.assertEqual(p.returncode, code, found)
+
+    def test_a_mandatory_field_that_tag_value_leaves_out_is_a_violation(self):
+        for tag, name in (("DataLicense", "dataLicense"), ("DocumentName", "name"), ("DocumentNamespace", "documentNamespace"), ("SPDXVersion", "spdxVersion")):
+            document = "".join(line for line in TAG_VALUE.splitlines(True) if not line.startswith(tag + ":"))
+            _, found = validate("tv", document)
+            self.assertEqual([(r["component"], r["message"]) for r in found["json-schema"]], [("required", f'"{name}" is a required property')])
 
     def test_the_rules_of_the_model_also_apply_to_spdx_3(self):
         def cut_relationship(document):

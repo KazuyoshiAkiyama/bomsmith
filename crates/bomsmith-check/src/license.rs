@@ -106,7 +106,7 @@ pub(super) fn is_valid(text: &str) -> bool {
     is_expression(&tokens(text))
 }
 
-pub(super) fn problem(text: &str) -> Option<String> {
+pub fn problem(text: &str) -> Option<String> {
     let tokens = tokens(text);
     if is_expression(&tokens) {
         return None;

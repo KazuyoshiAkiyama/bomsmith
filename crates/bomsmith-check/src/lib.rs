@@ -10,6 +10,7 @@ mod license;
 mod query;
 mod rules;
 mod shapes;
+pub mod syntax;
 
 use std::collections::HashSet;
 

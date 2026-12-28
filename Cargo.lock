@@ -130,6 +130,7 @@ version = "0.1.0"
 name = "bomsmith-validate"
 version = "0.1.0"
 dependencies = [
+ "bomsmith-check",
  "bomsmith-model",
  "jsonschema",
  "serde_json",

@@ -25,6 +25,8 @@ pub enum Subject {
     Node(String),
     /// A JSON Pointer.
     Location(String),
+    /// The number of a line. The first line is 1.
+    Line(usize),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +56,7 @@ fn row(diagnostic: &Diagnostic) -> Json {
     let subject = match &diagnostic.subject {
         Subject::Node(node) => ("focus", node.as_str().into()),
         Subject::Location(pointer) => ("location", pointer.as_str().into()),
+        Subject::Line(line) => ("line", Json::Number(Number::from_count(*line))),
     };
     let mut row = Json::object([
         ("rule", diagnostic.rule.as_str().into()),
@@ -99,6 +102,7 @@ pub fn report(outcomes: &[Outcome]) -> String {
         "component",
         "focus",
         "location",
+        "line",
         "path",
         "value",
         "message",

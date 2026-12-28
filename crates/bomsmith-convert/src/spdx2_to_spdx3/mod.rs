@@ -75,6 +75,23 @@ pub struct Loss {
     pub(crate) detail: String,
 }
 
+pub struct UnreadPart<'a> {
+    pub line: Option<usize>,
+    pub detail: &'a str,
+}
+
+impl Loss {
+    pub fn unread_part(&self) -> Option<UnreadPart<'_>> {
+        let line = match *self.place {
+            Place::InputLine(line) => Some(line),
+            Place::Input => None,
+            _ => return None,
+        };
+        let detail = &self.detail;
+        (self.kind == LossKind::UnreadInput).then_some(UnreadPart { line, detail })
+    }
+}
+
 /// A node that no element of the input is, and the places that gave its triples.
 #[derive(Debug, Default)]
 pub(crate) struct SynthesizedNode {

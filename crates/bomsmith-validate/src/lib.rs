@@ -1,7 +1,13 @@
 //! The check of a document against the official JSON Schema of its format.
 //! The interface of this crate can change in any version.
 
+mod cyclonedx;
 mod dispatch;
+mod found;
+mod spdx2;
+
+pub use cyclonedx::check as check_cyclonedx;
+pub use spdx2::check as check_spdx2;
 
 use std::borrow::Cow;
 use std::collections::HashSet;

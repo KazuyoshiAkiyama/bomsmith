@@ -52,11 +52,36 @@ bomsmith validate FORMAT CONTEXT INPUT REPORT
 
 | `FORMAT` | Input | Rules |
 | --- | --- | --- |
-| `json` | SPDX 2.3 JSON | The JSON Schema of SPDX 2.3.1 |
-| `cdx` | CycloneDX 1.6 JSON | The JSON Schema of CycloneDX 1.6 |
+| `json` | SPDX 2.3 JSON | The JSON Schema of SPDX 2.3.1, and then the rules `core` for SPDX 2.3 |
+| `tv` | SPDX 2.3 tag-value | The same rules, on the JSON form of the document |
+| `cdx` | CycloneDX 1.6 JSON | The JSON Schema of CycloneDX 1.6, and then the rules `core` for CycloneDX |
 | `spdx3` | SPDX 3.0.1 JSON-LD | The JSON Schema of SPDX 3.0.1, and then the rule packs `spdx-3.0.1` and `core` of `bomsmith check` |
 
 SPDX 2.3.1 corrects errors of SPDX 2.3, and it does not change the format. A document that states another version, such as CycloneDX 1.5, gets a warning, and the rules of the table still apply to it.
+
+The rules `core` of SPDX 2.3 find mistakes that a JSON Schema cannot find:
+
+| Rule | A result means |
+| --- | --- |
+| `spdx2/duplicate-id` | Two elements, two extracted licenses, or two external documents have the same identifier. |
+| `spdx2/undefined-reference` | A reference names an element or an external document that the document does not have. |
+| `spdx2/license-expression` | A license is not a valid license expression, or its identifier is not on the SPDX License List. |
+| `spdx2/undefined-license` | The document does not define a `LicenseRef-`, or does not declare its `DocumentRef-`. |
+| `spdx2/package-url`, `spdx2/cpe` | A locator does not have the syntax of its type. |
+| `spdx2/checksum-length` | A checksum does not have the length of its algorithm. This is a warning. |
+| `spdx2/file-checksum` | A file has no SHA1 checksum. This is a warning. |
+
+The rules `core` of CycloneDX are similar:
+
+| Rule | A result means |
+| --- | --- |
+| `cyclonedx/duplicate-id` | Two parts of the document have the same `bom-ref`. |
+| `cyclonedx/undefined-reference` | A reference names a `bom-ref` that the document does not have. This is a warning. |
+| `cyclonedx/license-expression` | An `expression` is not a valid license expression. |
+| `cyclonedx/package-url`, `cyclonedx/cpe` | A `purl` or a `cpe` does not have its syntax. |
+| `cyclonedx/checksum-length` | A hash does not have the length of its algorithm. This is a warning. |
+
+For `tv`, the report also has the set `tag-value`. It names each line that bomsmith cannot read, in the member `line`. A line that breaks the format is a violation. Another unread line gives a warning, such as the first of two `DocumentComment` lines. The other results have a JSON Pointer into the JSON form of the document, which `bomsmith validate` does not write.
 
 The command prints one line for each set of rules and exits with 1 when it finds a violation. `REPORT` has the same form as the report of `check`. A result of a JSON Schema has the rule, a JSON Pointer in `location`, and a message:
 
