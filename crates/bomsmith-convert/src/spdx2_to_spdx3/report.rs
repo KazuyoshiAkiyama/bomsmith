@@ -1,4 +1,5 @@
-use super::{Conversion, Loss, Place, key_of};
+use super::{Conversion, Loss, Place};
+use bomsmith_model::graph::key;
 use bomsmith_model::json::{Json, List, Number};
 
 pub const KEY_ORDER: [&str; 10] = [
@@ -60,12 +61,12 @@ pub fn report<'a>(conversion: &'a Conversion, of_reader: &'a [Loss]) -> Vec<List
     let mut nodes: Vec<_> = conversion
         .synthesized
         .iter()
-        .map(|(node, synthesized)| (key_of(node), synthesized))
+        .map(|(node, synthesized)| (key(node), synthesized))
         .collect();
     nodes.sort_by(|a, b| a.0.cmp(&b.0));
     let synthesized = nodes.into_iter().map(|(node, synthesized)| {
         Json::object([
-            ("node", node.as_str().into()),
+            ("node", (&*node).into()),
             (
                 "type",
                 Json::Array(

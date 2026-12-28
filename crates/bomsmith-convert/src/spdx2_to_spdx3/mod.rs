@@ -17,7 +17,7 @@ use bomsmith_fmt_spdx2::document::{
     Relationship, Review, Snippet, Value,
 };
 use bomsmith_fmt_spdx2::tag_value;
-use bomsmith_model::graph::{Graph, Iri, Term, rdf_type, xsd};
+use bomsmith_model::graph::{Graph, Iri, Term, key, rdf_type, xsd};
 use bomsmith_model::json::Json;
 use bomsmith_model::vocabulary::iri;
 use identifiers::{
@@ -130,14 +130,6 @@ fn blank(kind: &str, fields: &[&str]) -> Term {
 
 fn creation_info() -> Term {
     Term::Blank("creationinfo".into())
-}
-
-fn key_of(node: &Term) -> String {
-    match node {
-        Term::Iri(iri) => iri.to_string(),
-        Term::Blank(label) => format!("_:{label}"),
-        Term::Literal { text, .. } => text.to_string(),
-    }
 }
 
 fn is_same_name(a: &str, b: &str) -> bool {
@@ -628,10 +620,7 @@ impl<'a> Converter<'a> {
         let known = mapping::HASHES
             .iter()
             .find(|(name, _)| is_same_name(name, &checksum.algorithm));
-        let hash = blank(
-            "hash",
-            &[&key_of(owner), &checksum.algorithm, &checksum.value],
-        );
+        let hash = blank("hash", &[&key(owner), &checksum.algorithm, &checksum.value]);
         self.part(owner, "verifiedUsing", &hash, "Hash");
         self.value(
             &hash,
@@ -791,7 +780,7 @@ impl<'a> Converter<'a> {
             } else {
                 continue;
             };
-            let entry = blank("dict", &[&key_of(&license), operand]);
+            let entry = blank("dict", &[&key(&license), operand]);
             self.part(
                 &license,
                 "simplelicensing_customIdToUri",
@@ -818,7 +807,7 @@ impl<'a> Converter<'a> {
 
     fn license_relationship(&mut self, owner: &Term, kind: &str, expression: &str) {
         let license = self.license_expression(expression);
-        self.relationship(&key_of(owner), kind, None, &key_of(&license));
+        self.relationship(&key(owner), kind, None, &key(&license));
     }
 
     fn license_field(
@@ -890,7 +879,7 @@ impl<'a> Converter<'a> {
         self.element(&element, actor.kind.class());
         self.text(&element, "name", &actor.name);
         if let Some(email) = &actor.email {
-            let identifier = blank("extid", &[&key_of(&element), "email", email]);
+            let identifier = blank("extid", &[&key(&element), "email", email]);
             self.part(
                 &element,
                 "externalIdentifier",
@@ -950,7 +939,7 @@ impl<'a> Converter<'a> {
     }
 
     fn retreat(&mut self, element: &Term, name: &str, original: &Json) {
-        let (id, original) = (key_of(element), original.to_string());
+        let (id, original) = (key(element), original.to_string());
         let extension = blank("extension", &[&id]);
         let entry = blank("extprop", &[&id, name, &original]);
         self.part(
@@ -1030,7 +1019,7 @@ impl<'a> Converter<'a> {
                 "other"
             };
             let key = [
-                key_of(&site.node),
+                key(&site.node).into_owned(),
                 a.date.clone(),
                 a.kind.clone(),
                 a.annotator.clone(),
@@ -1130,7 +1119,7 @@ impl<'a> Converter<'a> {
             id,
             node: node(&self.ids.iri(id)),
         };
-        let element = key_of(&site.node);
+        let element = key(&site.node);
         self.copy(&site, "name", "name", "string", [name]);
         self.copy(
             &site,
@@ -1245,7 +1234,7 @@ impl<'a> Converter<'a> {
     }
 
     fn verification_code(&mut self, package: &Term, code: &PackageVerificationCode) {
-        let verification = blank("pvc", &[&key_of(package), &code.value]);
+        let verification = blank("pvc", &[&key(package), &code.value]);
         self.part(
             package,
             "verifiedUsing",
@@ -1277,7 +1266,7 @@ impl<'a> Converter<'a> {
         let annotation = node(
             &self
                 .ids
-                .annotation(&[key_of(&site.node), statement.clone()]),
+                .annotation(&[key(&site.node).into_owned(), statement.clone()]),
         );
         self.element(&annotation, "Annotation");
         self.add(&annotation, iri("subject"), site.node.clone());
@@ -1325,7 +1314,7 @@ impl<'a> Converter<'a> {
         let reference = Term::Blank(
             format!(
                 "{tag}-{}{of_comment}",
-                hash16(&[&key_of(package), value, &r.locator])
+                hash16(&[&key(package), value, &r.locator])
             )
             .into(),
         );
@@ -1528,7 +1517,7 @@ impl<'a> Converter<'a> {
             id,
             node: node(&self.ids.iri(id)),
         };
-        let element = key_of(&site.node);
+        let element = key(&site.node);
         self.at(&site, "snippetFromFile");
         if let Some(file) = self.target(from_file) {
             self.link(&site.node, "software_snippetFromFile", &file);
@@ -1646,7 +1635,7 @@ impl<'a> Converter<'a> {
 
     fn range(&mut self, snippet: &Term, kind: &str, first: &Natural, last: &Natural) {
         let (first, last) = (first.text(), last.text());
-        let range = blank("range", &[&key_of(snippet), kind, &first, &last]);
+        let range = blank("range", &[&key(snippet), kind, &first, &last]);
         self.part(
             snippet,
             &format!("software_{kind}Range"),
@@ -1747,7 +1736,7 @@ mod tests {
             Ok(graph
                 .nodes
                 .keys()
-                .map(key_of)
+                .map(|node| key(node).into_owned())
                 .filter(|node| node.contains("Actor-Person"))
                 .collect())
         };
@@ -1856,7 +1845,7 @@ mod tests {
                     .get(&iri("name"))
                     .into_iter()
                     .flat_map(|o| o.iter());
-                assert!(names.any(|n| key_of(n) == *name), "{name} {id}");
+                assert!(names.any(|n| key(n) == *name), "{name} {id}");
             }
         }
         Ok(())
