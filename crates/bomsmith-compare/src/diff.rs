@@ -4,7 +4,7 @@ use bomsmith_model::graph::key;
 use bomsmith_model::json::{Json, Number};
 
 use crate::component::{Component, End, Field, Relationship, Sbom, Value, Values};
-use crate::identity::matches;
+use crate::identity::{matches, packages};
 
 pub struct Change {
     pub field: Field,
@@ -62,7 +62,7 @@ impl RowEnd<'_> {
 
 pub(crate) type Row<'s> = (RowEnd<'s>, &'s str, RowEnd<'s>);
 
-/// Components that nothing but their identifiers tells apart have one number.
+/// Components of both SBOMs that nothing but their identifiers tells apart have one number, except a changed one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Identity<'s> {
     Document,
@@ -76,14 +76,14 @@ struct Side<'s> {
     sbom: &'s Sbom,
     /// `None` for an ambiguous component.
     numbers: Vec<Option<usize>>,
-    /// A component of each number, if possible one that only this side has.
+    /// A component of each number, if possible one that both sides have, so that `drift` does not skip its rows.
     examples: HashMap<usize, &'s Component>,
 }
 
 impl<'s> Side<'s> {
     fn new(sbom: &'s Sbom, numbers: Vec<Option<usize>>, is_only_here: &[bool]) -> Side<'s> {
         let mut examples = HashMap::new();
-        for wanted in [true, false] {
+        for wanted in [false, true] {
             for (place, number) in numbers.iter().enumerate() {
                 if let (Some(number), true) = (number, is_only_here[place] == wanted) {
                     examples.entry(*number).or_insert(&sbom.components[place]);
@@ -119,7 +119,6 @@ impl<'s> Side<'s> {
         rows
     }
 
-    /// The rows that `other` does not have.
     fn only_here(&self, rows: &Rows<'s>, other: &Rows<'s>) -> Vec<Row<'s>> {
         let end = |identity: &Identity<'s>| match identity {
             Identity::Document => RowEnd::Document,
@@ -170,6 +169,7 @@ fn changes(
 
 pub fn diff<'s>(old: &'s Sbom, new: &'s Sbom, is_one_format: bool) -> Diff<'s> {
     let found = matches(&old.components, &new.components);
+    let (old_components, new_components) = (old.components.len(), new.components.len());
     let mut number_of_content = HashMap::new();
     let mut numbers = |components: &'s [Component]| -> Vec<Option<usize>> {
         let numbers = components.iter().map(|component| {
@@ -187,12 +187,17 @@ pub fn diff<'s>(old: &'s Sbom, new: &'s Sbom, is_one_format: bool) -> Diff<'s> {
     let mut changed = Vec::new();
     for (a, b) in found.new_of_old.iter().enumerate() {
         let Some(b) = *b else { continue };
-        numbers_of_new[b] = numbers_of_old[a];
         (is_only_old[a], is_only_new[b]) = (false, false);
         let (old, new) = (&old.components[a], &new.components[b]);
         let changes = changes(&old.values, &new.values, is_one_format, &mut not_compared);
         if !changes.is_empty() {
             changed.push(Changed { old, new, changes });
+        }
+        if old.values == new.values {
+            numbers_of_new[b] = numbers_of_old[a];
+        } else {
+            let number = Some(old_components + new_components + a);
+            (numbers_of_old[a], numbers_of_new[b]) = (number, number);
         }
     }
     for group in &found.ambiguous {
@@ -431,7 +436,16 @@ impl Diff<'_> {
         for changed in &self.changed {
             let has_new_version = changed.changes.iter().any(|c| c.field == Field::Version);
             let shown = changed.changes.iter();
-            let shown = shown.filter(|c| !(has_new_version && c.field == Field::PackageUrl));
+            let is_same_package = changed
+                .old
+                .values
+                .get(&Field::PackageUrl)
+                .map(BTreeSet::len)
+                == Some(1)
+                && packages(changed.old) == packages(changed.new);
+            let is_said =
+                |c: &&Change| has_new_version && is_same_package && c.field == Field::PackageUrl;
+            let shown = shown.filter(|c| !is_said(c));
             let changes = shown.map(Change::text);
             let changes: Vec<String> = changes.collect();
             line(format!("~ {}: {}", label(changed.old), changes.join("; ")));

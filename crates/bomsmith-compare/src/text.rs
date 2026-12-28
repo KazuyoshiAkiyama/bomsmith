@@ -5,37 +5,68 @@ pub(crate) fn digest(text: &str) -> String {
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// Tools escape other characters, and write the qualifiers in another order.
+/// The one form of a Package URL whose tools escape, order, and capitalize it in different ways.
 pub(crate) fn canonical_purl(purl: &str) -> String {
-    const PLAIN: [(&str, &str); 5] = [
-        ("%40", "@"),
-        ("%3A", ":"),
-        ("%2B", "+"),
-        ("%2C", ","),
-        ("%7E", "~"),
-    ];
-    let mut text = purl.to_owned();
-    for (escaped, plain) in PLAIN {
-        text = text.replace(escaped, plain);
-        text = text.replace(&escaped.to_ascii_lowercase(), plain);
+    let (rest, subpath) = purl.split_once('#').unwrap_or((purl, ""));
+    let (package, qualifiers) = rest.split_once('?').unwrap_or((rest, ""));
+    let mut package = decode(package, "/?#%");
+    if let Some((kind, rest)) = package.split_once('/') {
+        let kind = kind.to_ascii_lowercase();
+        package = match &*kind {
+            // https://github.com/package-url/purl-spec/blob/main/types-doc/pypi-definition.md
+            "pkg:pypi" => {
+                let (name, version) = match rest.split_once('@') {
+                    Some((name, version)) => (name, format!("@{version}")),
+                    None => (rest, String::new()),
+                };
+                format!(
+                    "{kind}/{}{version}",
+                    name.to_ascii_lowercase().replace('_', "-")
+                )
+            }
+            _ => format!("{kind}/{rest}"),
+        };
     }
-    let (rest, subpath) = match text.split_once('#') {
-        Some((rest, subpath)) => (rest, format!("#{subpath}")),
-        None => (&*text, String::new()),
-    };
-    let Some((package, qualifiers)) = rest.split_once('?') else {
-        return text;
-    };
-    let mut qualifiers: Vec<&str> = qualifiers.split('&').collect();
+    let qualifiers = qualifiers.split('&').filter_map(|qualifier| {
+        let (name, value) = qualifier.split_once('=')?;
+        let value = decode(value, "&#%");
+        (!value.is_empty()).then(|| format!("{}={value}", name.to_ascii_lowercase()))
+    });
+    let mut qualifiers: Vec<String> = qualifiers.collect();
     qualifiers.sort_unstable();
-    format!("{package}?{}{subpath}", qualifiers.join("&"))
+    for (mark, part) in [("?", qualifiers.join("&")), ("#", decode(subpath, "%"))] {
+        if !part.is_empty() {
+            package.push_str(mark);
+            package.push_str(&part);
+        }
+    }
+    package
 }
 
+/// Decodes `%` and two digits, except for the characters in `kept`.
+fn decode(text: &str, kept: &str) -> String {
+    let mut out = Vec::with_capacity(text.len());
+    let mut rest = text.as_bytes();
+    while let Some((byte, after)) = rest.split_first() {
+        let digits = after.first_chunk::<2>().filter(|_| *byte == b'%');
+        let digits = digits.and_then(|digits| std::str::from_utf8(digits).ok());
+        let code = digits.and_then(|digits| u8::from_str_radix(digits, 16).ok());
+        match code {
+            Some(code) if kept.as_bytes().contains(&code) => {
+                out.extend(format!("%{code:02X}").bytes());
+            }
+            Some(code) => out.push(code),
+            None => out.push(*byte),
+        }
+        rest = if code.is_some() { &after[2..] } else { after };
+    }
+    String::from_utf8(out).unwrap_or_else(|_| text.to_owned())
+}
+
+pub(crate) type Rename<'r> = &'r dyn Fn(&str) -> Option<String>;
+
 /// `AND` and `OR` give the same license in any order. `rename` gives the text for an identifier.
-pub(crate) fn canonical_expression(
-    expression: &str,
-    rename: &dyn Fn(&str) -> Option<String>,
-) -> String {
+pub(crate) fn canonical_expression(expression: &str, rename: Rename) -> String {
     let spaced = expression.replace('(', " ( ").replace(')', " ) ");
     let tokens: Vec<&str> = spaced.split_whitespace().collect();
     let mut parser = Parser {
@@ -44,14 +75,45 @@ pub(crate) fn canonical_expression(
     };
     let parsed = parser.any_of(&["OR", "AND"]);
     match parsed {
-        Some(canonical) if parser.tokens.is_empty() => canonical,
-        _ => expression.to_owned(),
+        Some(canonical) if parser.tokens.is_empty() => canonical.text(),
+        _ => with_names(expression, rename),
+    }
+}
+
+/// Replaces each identifier, and keeps everything between them.
+pub(crate) fn with_names(expression: &str, rename: Rename) -> String {
+    let is_of_name = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+' | ':');
+    let mut out = String::new();
+    let mut rest = expression;
+    while let Some(first) = rest.chars().next() {
+        let is_name = is_of_name(first);
+        let end = rest
+            .find(|c| is_of_name(c) != is_name)
+            .unwrap_or(rest.len());
+        let (part, after) = rest.split_at(end);
+        out.push_str(&rename(part).unwrap_or_else(|| part.to_owned()));
+        rest = after;
+    }
+    out
+}
+
+enum Parsed<'t> {
+    One(String),
+    Many(&'t str, Vec<String>),
+}
+
+impl Parsed<'_> {
+    fn text(self) -> String {
+        match self {
+            Parsed::One(license) => license,
+            Parsed::Many(operator, parts) => format!("({})", parts.join(&format!(" {operator} "))),
+        }
     }
 }
 
 struct Parser<'t> {
     tokens: &'t [&'t str],
-    rename: &'t dyn Fn(&str) -> Option<String>,
+    rename: Rename<'t>,
 }
 
 impl<'t> Parser<'t> {
@@ -73,44 +135,54 @@ impl<'t> Parser<'t> {
     }
 
     /// `operators` starts with the operator that binds the least.
-    fn any_of(&mut self, operators: &[&str]) -> Option<String> {
+    fn any_of(&mut self, operators: &[&'static str]) -> Option<Parsed<'static>> {
         let Some((operator, tighter)) = operators.split_first() else {
             return self.license();
         };
-        let mut parts = vec![self.any_of(tighter)?];
+        let first = self.any_of(tighter)?;
+        let mut parts = vec![first];
         while self.next_is(operator) {
             parts.push(self.any_of(tighter)?);
         }
         if parts.len() == 1 {
             return parts.pop();
         }
-        parts.sort_unstable();
-        parts.dedup();
-        match &parts[..] {
-            [one] => Some(one.clone()),
-            _ => Some(format!("({})", parts.join(&format!(" {operator} ")))),
+        let mut texts = Vec::new();
+        for part in parts {
+            match part {
+                Parsed::Many(of, parts) if of == *operator => texts.extend(parts),
+                part => texts.push(part.text()),
+            }
         }
+        texts.sort_unstable();
+        texts.dedup();
+        Some(match &texts[..] {
+            [one] => Parsed::One(one.clone()),
+            _ => Parsed::Many(operator, texts),
+        })
     }
 
-    fn license(&mut self) -> Option<String> {
+    fn license(&mut self) -> Option<Parsed<'static>> {
         let token = self.next()?;
         if token == "(" {
             let inner = self.any_of(&["OR", "AND"])?;
             return (self.next()? == ")").then_some(inner);
         }
-        let is_word = |token: &str| {
-            !["(", ")"].contains(&token)
-                && !["AND", "OR", "WITH"].contains(&&*token.to_ascii_uppercase())
-        };
-        if !is_word(token) {
+        let license = self.name(token)?;
+        if self.next_is("WITH") {
+            let exception = self.next()?;
+            let exception = self.name(exception)?;
+            return Some(Parsed::One(format!("{license} WITH {exception}")));
+        }
+        Some(Parsed::One(license))
+    }
+
+    fn name(&self, token: &str) -> Option<String> {
+        let is_operator = ["AND", "OR", "WITH"].contains(&&*token.to_ascii_uppercase());
+        if is_operator || ["(", ")"].contains(&token) {
             return None;
         }
-        let license = (self.rename)(token).unwrap_or_else(|| token.to_owned());
-        if self.next_is("WITH") {
-            let exception = self.next().filter(|token| is_word(token))?;
-            return Some(format!("{license} WITH {exception}"));
-        }
-        Some(license)
+        Some((self.rename)(token).unwrap_or_else(|| token.to_owned()))
     }
 }
 
@@ -130,6 +202,7 @@ mod tests {
             ("A WITH B OR C", "C OR A WITH B", true),
             ("(MIT", "MIT", false),
             ("MIT ISC", "ISC MIT", false),
+            ("MIT OR (ISC OR 0BSD)", "(MIT OR ISC) OR 0BSD", true),
         ] {
             assert_eq!(form(a) == form(b), is_same, "{a} {b}");
         }
@@ -145,6 +218,16 @@ mod tests {
                 true,
             ),
             ("pkg:npm/a@1?x=1", "pkg:npm/a@1?x=2", false),
+            ("pkg:NPM/a%20b?", "pkg:npm/a b", true),
+            ("pkg:pypi/Foo_bar@1_A", "pkg:pypi/foo-bar@1_A", true),
+            (
+                "pkg:npm/a?Repository_URL=https:%2F%2fx",
+                "pkg:npm/a?repository_url=https://x",
+                true,
+            ),
+            ("pkg:golang/a%2fb", "pkg:golang/a%2Fb", true),
+            ("pkg:golang/a%2Fb", "pkg:golang/a/b", false),
+            ("pkg:npm/a%", "pkg:npm/a", false),
         ] {
             assert_eq!(canonical_purl(a) == canonical_purl(b), is_same, "{a} {b}");
         }

@@ -238,6 +238,37 @@ class Diff(unittest.TestCase):
         self.assertNotIn("contains", [r["type"] for r in report["relationships"]["removed"]])
         self.assertGreater(report["notCompared"]["relationships"], 0)
 
+    def test_components_that_swap_their_identifiers_are_no_difference(self):
+        for x, y in ((package("a", "3"), package("a", "4")), (package("a", "1", "pkg:deb/d/a@1?arch=x"), package("a", "1", "pkg:deb/d/a@1?arch=y"))):
+            old, new = (spdx2({**x, "SPDXID": f"SPDXRef-{i}"}, {**y, "SPDXID": f"SPDXRef-{j}"}) for i, j in ((1, 2), (2, 1)))
+            self.assert_same(old, new)
+
+    def test_a_relationship_beside_an_equal_component(self):
+        def document(*packages, relationships=()):
+            return spdx2(package("evil"), package("x"), *packages, relationships=[("DOCUMENT", "DESCRIBES", "x"), *relationships])
+        lib = [package("lib", v, id=i) for v, i in (("1", "a"), ("1", "b"), ("2", "a"))]
+        rows = self.diff(document(lib[0]), document(lib[0], lib[1], relationships=[("a", "DEPENDS_ON", "evil")]))["relationships"]
+        self.assertEqual([len(rows[side]) for side in ("removed", "added")], [0, 1])
+        old = document(lib[0], lib[1], relationships=[("a", "DEPENDS_ON", "x"), ("b", "DEPENDS_ON", "x")])
+        rows = self.diff(old, document(lib[2], lib[1], relationships=[("b", "DEPENDS_ON", "x")]))["relationships"]
+        self.assertEqual([[r["from"]["version"] for r in rows[side]] for side in ("removed", "added")], [["1"], []])
+
+    def test_a_custom_license_of_spdx_3_is_its_text(self):
+        def document(id, text, by):
+            element = {"creationInfo": "_:c"}
+            text_element = {**element, "type": "simplelicensing_SimpleLicensingText", "spdxId": f"https://e.org/{id}", "simplelicensing_licenseText": text}
+            expression = {**element, "type": "simplelicensing_LicenseExpression", "spdxId": "https://e.org/x", "simplelicensing_licenseExpression": f"MIT AND LicenseRef-{id}",
+                          "simplelicensing_customIdToUri": [{"type": "DictionaryEntry", "key": f"LicenseRef-{id}", "value": text_element["spdxId"]}]}
+            return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+                {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": ["https://e.org/p"]},
+                {**element, "type": "Person", "spdxId": "https://e.org/p", "name": "P"}, {**element, "type": "software_Package", "spdxId": "https://e.org/a", "name": "a"},
+                text_element, expression, {**element, "type": "Relationship", "spdxId": "https://e.org/r", "from": "https://e.org/a", "relationshipType": "hasDeclaredLicense",
+                                           "to": [expression["spdxId"] if by == "expression" else text_element["spdxId"]]}]}
+        for by in ("expression", "text"):
+            with self.subTest(by=by):
+                self.assert_same(document("1", "one", by), document("2", "one", by))
+                self.assertEqual(len(changes(self.diff(document("1", "one", by), document("1", "two", by)))), 1)
+
     def test_a_control_character_does_not_reach_the_terminal(self):
         self.diff(spdx2(), spdx2(package("a\n+ fake\x1b[31m", id="a")))
         self.assertIn("+ a + fake [31m\n", self.stdout)

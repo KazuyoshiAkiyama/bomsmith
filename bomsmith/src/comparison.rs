@@ -34,9 +34,11 @@ fn format_of(path: &str) -> Result<&'static str, String> {
         ("bomFormat", "\"CycloneDX\"", "cdx"),
         ("@context", "spdx", "spdx3"),
     ];
-    let format = formats.iter().find(|(key, part, _)| {
+    let format = formats.iter().find(|(key, part, format)| {
         let value = json.get(key);
-        value.is_some_and(|value| value.to_string().contains(part))
+        // The context can be a local file with any name.
+        let is_graph = || *format == "spdx3" && json.to_string().contains("\"CreationInfo\"");
+        value.is_some_and(|value| value.to_string().contains(part) || is_graph())
     });
     format.map(|(_, _, format)| *format).ok_or_else(unknown)
 }

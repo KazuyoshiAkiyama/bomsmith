@@ -1462,15 +1462,15 @@ The maintainer named six missing functions on 2026-12-29: merge, diff, drift det
 
 `diff` needs one rule for "the same component", and `drift` and `merge` will use it too. Section 4 of `spec.md` prefers a Package URL and then a name with a version.
 
-- **Several passes from strong to weak evidence, and no guess (adopted).** The passes are the IRI with name and version, the Package URL, a hash, the name with version and supplier, the IRI with the name, the Package URL without its version, and the name. A pass pairs two components only when they are the only candidates, or when nothing tells the candidates apart. The rest of the last two passes is reported as ambiguous. The same rule finds a new version of a component. A real SBOM of npm packages can have one package several times, so some groups stay ambiguous.
+- **Several passes from strong to weak evidence, and no guess (adopted).** The passes are equal values, the Package URL, the IRI with name and version, a hash, the name with version and supplier, the IRI with the name, the Package URL without its version, and the name. A pass pairs two components only when they are the only candidates, or when nothing tells the candidates apart. The rest of the last two passes is reported as ambiguous. The same rule finds a new version of a component. A real SBOM of npm packages can have one package several times, so some groups stay ambiguous.
 - One composite key of name, version, supplier, type, and architecture. It is simple, but a new version is then a removed and an added component, and a supplier that only one tool writes breaks the match.
 - Do nothing. Users compare the texts of the files, where each new identifier is a difference.
 
-The passes 5 to 7 find versions of one component. `merge` must not use them, because it would make one component of two versions.
+The passes 6 to 8 find versions of one component. `merge` must not use them, because it would make one component of two versions.
 
 The IRI alone is no evidence. Files that count their components, such as `SPDXRef-1` or a `bom-ref` of `1`, give one IRI to different components in two versions of an SBOM. A component that keeps its IRI and gets another name is therefore a removed and an added component.
 
-Components whose compared values are all equal count as one group in the relationships. Without this, a copy with new identifiers shows differences that no reader can use.
+Components whose compared values are all equal count as one group in the relationships, unless one of them changes. Without this, a copy with new identifiers shows differences that no reader can use.
 
 A hash that several files share pairs only files that nothing else tells apart, and it gives no ambiguous group. The hash of an empty file is no evidence.
 

@@ -6,7 +6,7 @@ use bomsmith_convert::spdx3_to_spdx2::{Expressions, license_expressions};
 use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, key};
 use bomsmith_model::vocabulary::{iri, member, short};
 
-use crate::text::{canonical_expression, canonical_purl, digest};
+use crate::text::{canonical_expression, canonical_purl, digest, with_names};
 
 const PACKAGE: &str = "package";
 const CLASSES: [(&str, &str); 5] = [
@@ -103,7 +103,6 @@ pub type Values = BTreeMap<Field, BTreeSet<Value>>;
 #[derive(Debug)]
 pub struct Component {
     pub node: Term,
-    /// `package`, `file`, or `snippet`.
     pub kind: &'static str,
     pub values: Values,
 }
@@ -187,8 +186,11 @@ impl Sbom {
             components,
             relationships: Vec::new(),
         };
-        let expressions = license_expressions(graph, classes);
-        sbom.read_relationships(graph, &ends, &licenses(graph, &expressions));
+        let licenses = Licenses {
+            graph,
+            expressions: license_expressions(graph, classes),
+        };
+        sbom.read_relationships(graph, &ends, &licenses);
         sbom
     }
 
@@ -196,17 +198,20 @@ impl Sbom {
         &mut self,
         graph: &Graph,
         ends: &HashMap<&Term, End>,
-        licenses: &HashMap<&Term, Value>,
+        licenses: &Licenses,
     ) {
+        let mut values_of_licenses: HashMap<&Term, Value> = HashMap::new();
         for (document, properties) in &graph.nodes {
             if ends.get(document) == Some(&End::Document) {
-                let roots = objects(properties, "rootElement").filter_map(|root| ends.get(root));
-                for root in roots.filter(|root| **root != End::Document) {
-                    self.relationships.push(Relationship {
-                        from: End::Document,
-                        kind: "describes".to_owned(),
-                        to: root.clone(),
-                    });
+                for root in objects(properties, "rootElement") {
+                    let root = ends.get(root).cloned().or_else(|| other_end(graph, root));
+                    if let Some(to) = root.filter(|root| *root != End::Document) {
+                        self.relationships.push(Relationship {
+                            from: End::Document,
+                            kind: "describes".to_owned(),
+                            to,
+                        });
+                    }
                 }
             }
             let kind = objects(properties, "relationshipType").find_map(|kind| match kind {
@@ -226,9 +231,11 @@ impl Sbom {
                     };
                     let values = &mut self.components[*place].values;
                     for to in objects(properties, "to") {
-                        let license = licenses.get(to).cloned();
-                        let license = license.unwrap_or_else(|| Value::plain(short(&key(to))));
-                        if !NO_ASSERTIONS.contains(&&*license.compared) {
+                        let license = values_of_licenses
+                            .entry(to)
+                            .or_insert_with(|| licenses.value(to))
+                            .clone();
+                        if !NO_ASSERTIONS.contains(&&*license.shown) {
                             values.entry(field).or_default().insert(license);
                         }
                     }
@@ -276,30 +283,91 @@ fn other_end(graph: &Graph, end: &Term) -> Option<End> {
     Some(name.map_or(End::Nameless, End::Other))
 }
 
-/// The value of each license element. A custom license is its text, because its identifier is only for one document.
-fn licenses<'e>(graph: &Graph, expressions: &'e Expressions) -> HashMap<&'e Term, Value> {
-    let text = |id: &str| {
-        let license = graph.nodes.get(expressions.custom.get(id)?)?;
-        texts(license, "simplelicensing_licenseText").next()
-    };
-    let digests: HashMap<&str, String> = expressions
-        .custom
-        .keys()
-        .filter_map(|id| Some((&**id, digest(&text(id)?))))
-        .collect();
-    let value = |expression: &str| Value {
-        compared: canonical_expression(expression, &|id| {
-            digests.get(id).map(|digest| format!("text:{digest}"))
-        }),
-        shown: canonical_expression(expression, &|id| {
-            let digest = digests.get(id)?.get(..8)?;
-            Some(format!("{id} (text {digest})"))
-        }),
-    };
-    let licenses = expressions.of_license.iter();
-    licenses
-        .map(|(node, expression)| (node, value(expression)))
-        .collect()
+/// The value of each license element. The identifier of a custom license is only for one document, so its content counts.
+struct Licenses<'g> {
+    graph: &'g Graph,
+    expressions: Expressions,
+}
+
+impl Licenses<'_> {
+    fn value(&self, license: &Term) -> Value {
+        let Some(properties) = self.graph.nodes.get(license) else {
+            let expression = self.expressions.of_license.get(license);
+            return Value::plain(expression.map_or_else(|| short(&key(license)), Clone::clone));
+        };
+        let expression = self.expressions.of_license.get(license);
+        let is_custom =
+            expression.is_some_and(|id| self.expressions.custom.get(id) == Some(license));
+        let own = texts(properties, "simplelicensing_licenseExpression").next();
+        let Some(expression) = own.as_ref().or(expression).filter(|_| !is_custom) else {
+            let content = self.text(license);
+            let content = content.unwrap_or_else(|| self.structure(license, &mut Vec::new()));
+            let content = digest(&content);
+            let name = expression.cloned().unwrap_or_else(|| short(&key(license)));
+            return Value {
+                shown: format!("{name} (text {})", content.get(..8).unwrap_or(&content)),
+                compared: format!("text:{content}"),
+            };
+        };
+        let mut elements: HashMap<String, Term> = HashMap::new();
+        for entry in objects(properties, "simplelicensing_customIdToUri") {
+            let Some(entry) = self.graph.nodes.get(entry) else {
+                continue;
+            };
+            let id = texts(entry, "key").next();
+            if let Some((id, uri)) = id.zip(texts(entry, "value").next()) {
+                elements.insert(id, Term::Iri(uri.into()));
+            }
+        }
+        let content = |id: &str| {
+            let element = elements
+                .get(id)
+                .or_else(|| self.expressions.custom.get(id))?;
+            self.text(element).map(|text| digest(&text))
+        };
+        Value {
+            compared: canonical_expression(expression, &|id| {
+                let is_custom = id.contains("Ref-");
+                let name = || (!is_custom).then(|| id.to_ascii_lowercase());
+                content(id)
+                    .map(|content| format!("text:{content}"))
+                    .or_else(name)
+            }),
+            shown: with_names(expression, &|id| {
+                let content = content(id)?;
+                Some(format!("{id} (text {})", content.get(..8)?))
+            }),
+        }
+    }
+
+    fn text(&self, license: &Term) -> Option<String> {
+        let properties = self.graph.nodes.get(license)?;
+        let texts_of = |name: &&str| texts(properties, name).next();
+        [
+            "simplelicensing_licenseText",
+            "expandedlicensing_additionText",
+        ]
+        .iter()
+        .find_map(texts_of)
+    }
+
+    /// Everything that an element without a text says, except identifiers.
+    fn structure<'g>(&'g self, node: &'g Term, path: &mut Vec<&'g Term>) -> String {
+        let Some(properties) = self.graph.nodes.get(node).filter(|_| !path.contains(&node)) else {
+            return format!("{node:?}");
+        };
+        path.push(node);
+        let mut lines = Vec::new();
+        for (property, objects) in properties {
+            if *property != iri("creationInfo") {
+                let line = |object| format!("{property} {}", self.structure(object, path));
+                lines.extend(objects.iter().map(line));
+            }
+        }
+        path.pop();
+        lines.sort_unstable();
+        format!("[{}]", lines.join("\n"))
+    }
 }
 
 /// CycloneDX has one text for a publisher, such as `Ann <ann@example.org>`.

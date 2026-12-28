@@ -57,9 +57,10 @@ pub(crate) fn matches(old: &[Component], new: &[Component]) -> Match {
     };
     let name = |c: &'_ Component| c.compared(Field::Name).map(str::to_owned);
     let version = |c: &'_ Component| c.compared(Field::Version).map(str::to_owned);
+    matcher.pass(false, |c| vec![(c.kind, &c.values)]);
+    matcher.pass(false, |c| c.all(Field::PackageUrl).collect());
     // SPDX 2 and CycloneDX use an identifier such as `1` again for another component.
     matcher.pass(false, |c| vec![(key(&c.node), name(c), version(c))]);
-    matcher.pass(false, |c| c.all(Field::PackageUrl).collect());
     matcher.pass(false, |c| {
         let starts = |hash: &Value, starts: &[&str]| {
             starts.iter().any(|start| hash.compared.starts_with(start))
@@ -80,10 +81,6 @@ pub(crate) fn matches(old: &[Component], new: &[Component]) -> Match {
     matcher.pass(true, |c| {
         let name = name(c).map(|name| (c.kind, name));
         name.into_iter().collect()
-    });
-    matcher.pass(false, |c| match name(c) {
-        None => vec![(c.kind, &c.values)],
-        Some(_) => Vec::new(),
     });
     Match {
         new_of_old: matcher.new_of_old,

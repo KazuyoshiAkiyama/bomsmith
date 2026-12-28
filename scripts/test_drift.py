@@ -114,6 +114,26 @@ class Drift(unittest.TestCase):
     def test_a_package_url_of_an_entry_needs_a_package_url(self):
         self.assertEqual(self.judged(spdx2(), spdx2(package("b")), ANY + 'change = "added"\npurl = "*"'), ["added"])
 
+    def test_an_entry_for_an_added_component_does_not_hide_a_relationship_of_an_equal_one(self):
+        lib = [package("lib", "1", id=i) for i in "ab"]
+        old = spdx2(package("evil"), lib[0], relationships=[("DOCUMENT", "DESCRIBES", "a")])
+        new = spdx2(package("evil"), *lib, relationships=[("DOCUMENT", "DESCRIBES", "a"), ("a", "DEPENDS_ON", "evil")])
+        self.assertEqual(self.judged(old, new, ANY + 'change = "added"\nname = "lib"'), ["relationship-added"])
+
+    def test_an_update_needs_every_package_url(self):
+        def document(*purls):
+            references = [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": purl} for purl in purls]
+            return spdx2(package("a", "1.2." + purls[0][-1], externalRefs=references))
+        old, policy = document("pkg:npm/a@1.2.3", "pkg:npm/b@1.2.3"), ANY + 'change = "changed"\npurl = "pkg:npm/*"\nupdate = "patch"'
+        self.assertEqual(self.judged(old, document("pkg:npm/a@1.2.4", "pkg:npm/b@1.2.4"), policy), [])
+        self.assertNotEqual(self.judged(old, document("pkg:npm/a@1.2.4", "pkg:npm/b@9.0.0"), policy), [])
+
+    def test_an_entry_with_a_name_does_not_allow_another_package_or_source(self):
+        policy = ANY + 'change = "changed"\nname = "a"'
+        for purl, is_allowed in (("pkg:npm/a@2", True), ("pkg:npm/evil@1", False), ("pkg:npm/a@1?Repository_URL=https://evil.example", False)):
+            with self.subTest(purl=purl):
+                self.assertEqual(not self.judged(spdx2(package("a", "1", "pkg:npm/a@1")), spdx2(package("a", "1", purl)), policy), is_allowed)
+
     def test_an_entry_applies_until_the_end_of_its_last_day(self):
         policy = ANY + 'change = "added"\nname = "b"\nexpires = 2026-12-29'
         old, new = spdx2(), spdx2(package("b"))

@@ -165,19 +165,20 @@ A component is a package, a file, or a snippet. bomsmith compares these fields:
 - declared and concluded license
 - class, such as `Package` or `AIPackage`
 
-For a custom license, bomsmith compares the text and not the identifier. A blank text and `NOASSERTION` count as no value. New identifiers, a new order, and a new creation time are no difference. bomsmith does not compare other fields, such as the download location, the originator, the CycloneDX `group`, and the line range of a snippet.
+For a custom license, bomsmith compares the text and not the identifier. For a supplier, it compares the name and not the email address. A blank text and `NOASSERTION` count as no value. New identifiers, a new order, and a new creation time are no difference. bomsmith does not compare other fields, such as the download location, the originator, the CycloneDX `group`, and the line range of a snippet.
 
 bomsmith also compares each relationship by its two ends, its type, and its scope, such as `dependsOn (test)`. When components have the same values in every compared field, bomsmith does not say which of them a relationship belongs to.
 
 bomsmith uses the first of these that finds one counterpart:
 
-1. The same SPDX 3 IRI, name, and version. A conversion makes the IRI from the identifiers of the input
+1. The same values in every compared field
 2. The same Package URL with its version
-3. The same hash, except weak ones such as MD5 and the hash of an empty file
-4. The same name, version, and supplier
-5. The same SPDX 3 IRI and name
-6. The same Package URL without its version
-7. The same name
+3. The same SPDX 3 IRI, name, and version. A conversion makes the IRI from the identifiers of the input
+4. The same hash, except weak ones such as MD5 and the hash of an empty file
+5. The same name, version, and supplier
+6. The same SPDX 3 IRI and name
+7. The same Package URL without its version
+8. The same name
 
 Two components are never the same when their Package URLs name different packages, or when one is a package and the other a file. A CPE is no evidence, because one CPE can stand for several packages.
 
@@ -214,10 +215,10 @@ reason = "Ticket 1234"
 | `name`, `purl` | The component. One of them is required, and a component must fit both when both are there. A `*` at the end stands for any rest. A `purl` without a version fits every version. A `purl` without `?` does not fit a Package URL with `repository_url`, `download_url`, or `vcs_url`, because these name another source. A changed component must fit in the approved SBOM, and its new name and package must be the same or fit too. For `ambiguous`, every component of the group must fit. For a relationship, the component is the one that it starts from. |
 | `reason` | Why the change is allowed. Required. |
 | `fields` | Only for `changed`: the fields that may change, with the names of the report of `diff`. Without it, every field may change. |
-| `update` | Only for `changed`: `patch` when the first two numbers of the version must stay the same, or `minor` for the first number. The version must become newer, and the version in the Package URL too. bomsmith compares numbers, so a version that differs in letters or in a commit hash does not fit. |
+| `update` | Only for `changed`: `patch` when the first two numbers of the version must stay the same, or `minor` for the first number. The version must become newer, and the version in each Package URL too. Only the numbers may differ, so `1.2.3` to `1.2.4-beta` does not fit. |
 | `expires` | The last day of the entry, in UTC. After it, the change is a violation again. |
 
-An unknown key or a wrong value is an error, so a typing mistake does not allow a change. `drift` uses the same rules as `diff` to find the same component. A relationship of an added or a removed component gives no violation of its own.
+An unknown key or a wrong value is an error, so a typing mistake does not allow a change. `drift` uses the same rules as `diff` to find the same component. A relationship of an added or a removed component gives no violation of its own, unless both SBOMs have another component with the same values.
 
 `REPORT` and the SARIF file have the same form as those of `check`. A warning names the fields and counts the relationships that bomsmith cannot compare, and an entry that fits no change appears as information. When `SOURCE_DATE_EPOCH` is set, `drift` uses its day instead of today.
 

@@ -1,5 +1,4 @@
-use std::cmp::Ordering;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use bomsmith_model::diagnostic::{Diagnostic, Outcome, Severity, Subject};
 use bomsmith_model::graph::{Term, key};
@@ -130,9 +129,9 @@ impl Allow {
         let is_one = |field| old.compared(field) == new.compared(field);
         let is_name = is_one(Field::Name)
             || (self.name.as_ref()).is_none_or(|pattern| fits(pattern, new.shown(Field::Name)));
-        let is_purl = self.purl.is_none()
-            || self.fits_purl(Some(new))
-            || (packages(old) == packages(new) && sources(old) == sources(new));
+        let is_new_purl = self.purl.is_none() && packages(old).is_empty();
+        let is_purl = (self.purl.is_some() && self.fits_purl(Some(new)))
+            || ((is_new_purl || packages(old) == packages(new)) && sources(old) == sources(new));
         self.is_for(Some(old)) && is_name && is_purl
     }
 
@@ -187,57 +186,56 @@ fn fits(pattern: &str, value: Option<&str>) -> bool {
     }
 }
 
+/// Two versions have an order only when nothing but their numbers differs.
 fn is_update(old: &str, new: &str, kept: usize) -> bool {
-    let numbers = |version: &str| -> Option<Vec<u64>> {
-        let version = version.strip_prefix('v').unwrap_or(version);
-        let parts = version.split('.').take(kept);
-        parts.map(|part| part.parse().ok()).collect()
+    let parts = |version: &str| -> (Vec<String>, Option<Vec<u64>>) {
+        let is_text = |c: char| !c.is_ascii_digit();
+        let texts = version.split(|c: char| c.is_ascii_digit());
+        let texts = texts.filter(|text| !text.is_empty()).map(str::to_owned);
+        let numbers = version.split(is_text).filter(|number| !number.is_empty());
+        (
+            texts.collect(),
+            numbers.map(|number| number.parse().ok()).collect(),
+        )
     };
-    let (Some(a), Some(b)) = (numbers(old), numbers(new)) else {
+    let starts_with_numbers = |version: &str| {
+        let version = version.strip_prefix('v').unwrap_or(version);
+        let mut numbers = version.split('.').take(kept);
+        let count = version.split('.').take(kept).count();
+        count == kept && numbers.all(|number| number.parse::<u64>().is_ok())
+    };
+    let ((texts_of_old, Some(a)), (texts_of_new, Some(b))) = (parts(old), parts(new)) else {
         return false;
     };
-    a.len() == kept && a == b && compared_numbers(old, new) == Some(Ordering::Less)
+    let is_one_form = texts_of_old == texts_of_new && a.len() == b.len();
+    let keeps_numbers = starts_with_numbers(old) && a.get(..kept) == b.get(..kept);
+    is_one_form && keeps_numbers && a < b
 }
 
-/// The version is in its own field and in the Package URL.
 fn are_updated(old: &Component, new: &Component, kept: usize) -> bool {
-    let version = |component: &Component| component.shown(Field::Version).map(str::to_owned);
-    let purl_version = |component: &Component| {
-        let purl = component.compared(Field::PackageUrl)?;
-        let purl = purl.split(['?', '#']).next()?;
-        let version = purl.strip_prefix(package_of(purl))?.strip_prefix('@')?;
-        Some(version.to_owned())
+    let versions = [old, new].map(|component| component.shown(Field::Version));
+    let is_version_updated = match versions {
+        [Some(old), Some(new)] => is_update(old, new, kept),
+        [old, new] => old == new,
     };
-    let versions = [
-        (version(old), version(new)),
-        (purl_version(old), purl_version(new)),
-    ];
-    let has_version = versions.iter().any(|(old, _)| old.is_some());
-    has_version
-        && versions.iter().all(|pair| match pair {
-            (Some(old), Some(new)) => is_update(old, new, kept),
-            (None, None) => true,
-            _ => false,
-        })
-}
-
-/// The order of the first numbers that differ, when the texts are the same up to them.
-fn compared_numbers(a: &str, b: &str) -> Option<Ordering> {
-    let same = a.chars().zip(b.chars()).take_while(|(a, b)| a == b);
-    let end: usize = same.map(|(c, _)| c.len_utf8()).sum();
-    let start = a[..end]
-        .trim_end_matches(|c: char| c.is_ascii_digit())
-        .len();
-    let number = |text: &str| -> Option<u64> {
-        let text = &text[start..];
-        let digits = text
-            .find(|c: char| !c.is_ascii_digit())
-            .unwrap_or(text.len());
-        // `g1abc` is a commit, and commits have no order.
-        let is_number = !text[digits..].starts_with(char::is_alphanumeric);
-        text[..digits].parse().ok().filter(|_| is_number)
+    let version_of_package = |component: &Component| -> BTreeMap<String, String> {
+        let purls = component.all(Field::PackageUrl).map(|purl| {
+            let purl = purl.compared.split(['?', '#']).next().unwrap_or("");
+            let package = package_of(purl);
+            (package.to_owned(), purl[package.len()..].to_owned())
+        });
+        purls.collect()
     };
-    Some(number(a)?.cmp(&number(b)?)).filter(|order| order.is_ne())
+    let (of_old, of_new) = (version_of_package(old), version_of_package(new));
+    let are_purls_updated = of_old.keys().eq(of_new.keys())
+        && of_old.iter().all(|(package, old)| {
+            let version = |version: &str| version.strip_prefix('@').map(str::to_owned);
+            match (version(old), version(&of_new[package])) {
+                (Some(old), Some(new)) => is_update(&old, &new, kept),
+                (old, new) => old == new,
+            }
+        });
+    is_version_updated && are_purls_updated
 }
 
 impl Policy {
@@ -435,6 +433,8 @@ mod tests {
             ("1.2.3", "1.3.0", 1, true),
             ("1.2.3", "2.0.0", 1, false),
             ("1.2.3", "1.2.3-rc1", 2, false),
+            ("1.2.3", "1.2.4-beta", 2, false),
+            ("3.0.11-1~deb12u2", "3.0.13-1~deb12u1", 2, true),
             ("1.2.3", "1.2.3.1", 2, false),
             ("v1.2.3", "v1.2.4", 2, true),
             ("1:1.2.3", "1:1.2.4", 2, false),
