@@ -2,7 +2,7 @@
 
 [English](../conversion-rules.md)
 
-このページは、bomsmith が SPDX 2.3 の文書を SPDX 3.0.1 の JSON-LD に変換するときに何を書くかを規定する。規則は厳密であり、入力が決まれば、すべてのノード、すべての識別子、報告のすべての項目を予測できる。第1節から第10節は、この変換を規定する。第11節は SPDX 3.0.1 から SPDX 2.3 への変換を規定する。第12節は bomsmith が独自の意味で使う用語を定義する。第13節は入力の制限を示す。
+このページは、bomsmith が SPDX 2.3 の文書を SPDX 3.0.1 の JSON-LD に変換するときに何を書くかを規定する。規則は厳密であり、入力が決まれば、すべてのノード、すべての識別子、報告のすべての項目を予測できる。第1節から第10節は、この変換を規定する。第11節は SPDX 3.0.1 から SPDX 2.3 への変換を規定する。第12節は bomsmith が独自の意味で使う用語を定義する。第13節は入力の上限を示す。
 
 - 入力は、SPDX 2.3 の JSON または tag-value である。SPDX 2.2 の文書も同じ方法で読む。
 - 出力は、1つの SPDX 3.0.1 JSON-LD 文書と、1つの JSON の報告である。
@@ -275,7 +275,7 @@ SPDX 3.0.1 では、1つのスニペットが持てるバイト範囲と行範�
 
 アクターの文字列は、`Person: name (email)`、`Organization: name (email)`、`Tool: name` のいずれかの形式である。
 
-- 人と組織では、末尾の `(email)` がメールアドレスであり、空の括弧はメールアドレスがないことを表す。このような括弧がない場合は、後述の任意の文字列の規則でメールアドレスを探す。
+- 人と組織では、末尾の `(email)` がメールアドレスであり、空の丸括弧はメールアドレスがないことを表す。このような丸括弧がない場合は、後述の任意の文字列の規則でメールアドレスを探す。
 - メールアドレスは、アクターが持つ種類 `email` の `externalIdentifier` になる。
 - これ以外の形式の文字列は、損失 `actor` になる。
 
@@ -283,7 +283,7 @@ SPDX 3.0.1 では、1つのスニペットが持てるバイト範囲と行範�
 
 `supplier` と `originator` には、人か組織を指定できる。`NOASSERTION` は損失 `no-assertion` になり、空の値は損失 `empty-value` になる。ツールと、ほかの形式の文字列は、損失 `actor` になる。
 
-`fileContributors` の各メンバーは `Person` になる。SPDX 2.3 はこのフィールドの形式を規定していないので、任意の文字列の規則を適用する。空の括弧は名前の一部とする。
+`fileContributors` の各メンバーは `Person` になる。SPDX 2.3 はこのフィールドの形式を規定していないので、任意の文字列の規則を適用する。空の丸括弧は名前の一部とする。
 
 ### 文字列からのメールアドレスの検出
 
@@ -327,7 +327,7 @@ SPDX 2.3 への変換は、`name (email)` を書く。名前がメールアド�
 - `licenseListVersion` は、すべてのライセンス式の要素に書く。`3.21` のように `.` が1つの値には、`.0` を付け加える。SPDX 3.0.1 が3つの部分を要求するためである。ライセンス式の要素がない文書には、このバージョンを書く場所がない。その結果は第9節に示す。
 - `dataLicense` はライセンス式の要素になり、文書は `dataLicense` でこれを指す。
 
-`licenseInfoInFiles` と `licenseInfoInSnippets` はリストだが、SPDX 3 の宣言されたライセンスは1つである。変換は、`NONE`、`NOASSERTION`、空のメンバーをリストから除き、残りのメンバーを ` AND ` で連結する。2つ以上のメンバーを連結する場合は、空白を含むメンバーを先に括弧で囲む。
+`licenseInfoInFiles` と `licenseInfoInSnippets` はリストだが、SPDX 3 の宣言されたライセンスは1つである。変換は、`NONE`、`NOASSERTION`、空のメンバーをリストから除き、残りのメンバーを ` AND ` で連結する。2つ以上のメンバーを連結する場合は、空白を含むメンバーを先に丸括弧で囲む。
 
 - 2つ以上のメンバーを連結した場合は、`license-info-joined` を宣言する。メンバーの境界は出力に残らない。
 - ほかのメンバーとともにあるキーワードを除いた場合は、`no-assertion` を宣言する。`NONE` と `NOASSERTION` の両方を持つリストも、出力が `NOASSERTION` だけを保持するので、同じ宣言になる。
@@ -407,7 +407,7 @@ SPDX 2.3 への変換は、`name (email)` を書く。名前がメールアド�
 
 ### 退避した項目
 
-変換は、関係のノードになる `relationships` の項目を、SPDX 2.3 への変換がそのノードだけからは書けない場合に保存する。これに該当するのは、次の場合である。
+変換は、関係のノードになる `relationships` の項目を、SPDX 2.3 への変換がそのノードだけからは書けない場合に保存する。次のいずれかに当たる場合である。
 
 - 端の名前が曖昧である。SPDX 3 では1つの要素の IRI は1つなので、項目が2つの名前のどちらを使っていたかは IRI からは分からない。第1節のベース（文書のベースと、`externalDocumentRefs` の各項目のベース）のうち2つ以上が端のベースと等しい場合に、その端の名前は曖昧である。あるベースが別のベースの先頭部分であるだけでは、名前は曖昧にならない。
 - ノードの元になった項目が、第11節に従ってそのノードから書く項目と異なる。第11節は、関係の表の1つの行と両端の1つの順序を選択して、ノードのコメントごとに1つの項目を書く。コメントがなければ、コメントのない項目を1つ書く。そのため、`CONTAINED_BY`、`DEPENDENCY_OF`、`PATCH_APPLIED` のように行や順序が異なる項目は保存する。コメントのある項目とない項目が1つのノードになる場合も、それらを保存する。スニペットのファイルからスニペットへの、コメントのない `CONTAINS` の項目も同様である。第11節はこのノードを `snippetFromFile` と読み、関係を書かない。
@@ -500,7 +500,7 @@ detail は、失われた値を入力の表記のまま示す。4つのパター
 | `spdx2-to-spdx3/no-assertion` | キーワード NONE または NOASSERTION を保持する SPDX 3 のプロパティがないので、削除する。 |
 | `spdx2-to-spdx3/empty-value` | 値が空か空白文字だけなので、何も主張していない。SPDX 3 では、ライセンスは NoAssertionLicense に、著作権表示は NOASSERTION になり、ほかのフィールドのプロパティは書かない。そのため、空の文字列は戻らない。 |
 | `spdx2-to-spdx3/files-analyzed` | SPDX 3 には filesAnalyzed のプロパティがないので、値 false を削除する。 |
-| `spdx2-to-spdx3/license-info-from-files` | licenseInfoFromFiles のメンバーが、空であるか、リストの区切り文字を含むか、文書が名前空間とともに列挙していない DocumentRef- を指している。リストが注釈から元に戻らないので、削除する。 |
+| `spdx2-to-spdx3/license-info-from-files` | licenseInfoFromFiles のメンバーが、空であるか、リストの区切り文字を含むか、externalDocumentRefs に名前空間とともに書かれていない DocumentRef- を指している。リストが注釈から元に戻らないので、削除する。 |
 | `spdx2-to-spdx3/license-comments` | SPDX 3 には licenseComments のプロパティがないので、文字列を削除する。 |
 | `spdx2-to-spdx3/external-ref-type` | 外部参照の種類が対応表にないので、種類が other の通常の外部参照として書く。または、種類は対応表にあるがカテゴリーが異なるので、種類に従って書き、カテゴリーだけを削除する。 |
 | `spdx2-to-spdx3/file-content-type` | ファイルに複数のコンテンツタイプがあり、SPDX 3 は最初の1つだけを保持する。 |
@@ -509,7 +509,7 @@ detail は、失われた値を入力の表記のまま示す。4つのパター
 | `spdx2-to-spdx3/relationship-type` | 関係の種類が対応表にないか、SPDX 3 では別の種類と区別できない（PATCH_APPLIED と PATCH_FOR）。 |
 | `spdx2-to-spdx3/relationship-source` | documentDescribes や hasFiles のメンバーと、関係の項目が、同じ1つの関係になる。そのため、SPDX 2.3 への変換は、入力になかった DESCRIBES 関係や documentDescribes のメンバーを加えるか、hasFiles を削除する。 |
 | `spdx2-to-spdx3/spelling` | SPDX 2.3 への変換は、SPDX 2.3 が定める表記で値を書く。そのため、detail が示す元の表記は戻らない。 |
-| `spdx2-to-spdx3/unresolved-reference` | 参照が、文書の要素も、列挙された外部文書の要素も指していない。そのため、参照先を指すはずのものを削除する。 |
+| `spdx2-to-spdx3/unresolved-reference` | 参照の DocumentRef- の名前が externalDocumentRefs にない。そのため、参照先を指すはずのものを削除する。 |
 | `spdx2-to-spdx3/unknown-value` | 列挙値が対応表にないので、other に置き換えるか、削除する。 |
 | `spdx2-to-spdx3/actor` | アクターの文字列が、Person、Organization、Tool のいずれかの後に名前が続く形ではないか、このフィールドでは許可されないので、削除する。 |
 | `spdx2-to-spdx3/license-info-joined` | 1つのファイルまたはスニペットの複数のライセンス式を、AND で1つの式に連結する。 |
@@ -539,7 +539,7 @@ detail は、失われた値を入力の表記のまま示す。4つのパター
 - リーダーが受け付けても保持しない tag-value の行は、その行の `unread-input` になる。detail はその行である。変換は、入力の行と、読み取った文書の行を比較して、このような行を検出する。各値は、リーダーが解析した結果で比較する。空白が2つある `Relationship` の行のように、書き出した形と表記だけが異なる行は、損失ではない。よくあるのは、1回しか使えないタグを繰り返した場合である。リーダーはこのようなタグの最後の値を保持するので、それより前の各行は、同じ値を持つ場合でも損失になる。
 - `<text>` で囲まれた値の detail は、値のすべての行を含む。
 - 同じ行の `</text>` の後にある文字列は、その行の `unread-input` になる。
-- SPDX 2.3 では、各要素が独自の `SPDXID` を持つ。パッケージ、ファイル、スニペット、抽出されたライセンスが1つの識別子を共有する場合と、そのいずれかが文書の識別子を持つ場合は、出力では1つのノードがこれらのすべての値を持つ。2つ目以降の各要素は、その JSON Pointer の位置の `repeated-identifier` になる。損失リストファイルの `original` は、リーダーが読み取った要素の全体である。リーダーが読まなかった部分は、別の損失になる。リーダーが最初の要素と同じ値を読み取った要素は、損失にならない。
+- SPDX 2.3 では、各要素が独自の `SPDXID` を持つ。パッケージ、ファイル、スニペット、抽出されたライセンスが1つの識別子を共有する場合と、そのいずれかが文書の識別子を持つ場合は、出力では1つのノードがこれらのすべての値を持つ。2つ目以降の各要素は、その JSON Pointer の位置の `repeated-identifier` になる。損失リストのファイルの `original` は、リーダーが読み取った要素の全体である。リーダーが読まなかった部分は、別の損失になる。リーダーが最初の要素と同じ値を読み取った要素は、損失にならない。
 - `externalDocumentRefs` の2つの項目は、名前が同じ場合も異なる場合も、同じ名前空間を持つことがある。1つの項目が `checksum` を持つ場合は、`checksum` のない各項目も `repeated-identifier` になる。入力にその項目があったことが、出力からは分からないためである。
 - 単独のサロゲートは、ペアになっていない `\ud800` から `\udfff` までの Unicode エスケープである。これを含む JSON の文字列とキーは、その JSON Pointer の位置の `lone-surrogate` になる。このエスケープは文字を表さないので、出力では U+FFFD に置き換わる。ポインター、detail、`original` の中では、単独のサロゲートを、バックスラッシュ、`u`、4桁の数字からなる文字列で表す。単独のサロゲートを含むキーは、その値の全体とともに1つの損失になる。この値の中のオブジェクトで、2つのキーがこの表記で等しくなる場合、`original` はその一方だけを持ち、同じ部分についての別の損失が両方を持つ。出力がこのエスケープを持たないので、`action` は `dropped` になる。この項目は復元できない。
 - `#` で始まる tag-value の行は、ファイルのコメントであって文書のフィールドではないので、報告しない。
@@ -547,11 +547,11 @@ detail は、失われた値を入力の表記のまま示す。4つのパター
 
 変換は損失を返すだけであり、損失に応じた処理はしない。特定のパターンで失敗させる、失われた値を注釈に残すといった方針は適用しない。唯一の例外は、次の小節で説明するコマンドのオプション `--fail-on-loss` で、このオプションは終了コードを変える。
 
-### 損失リストファイル
+### 損失リストのファイル
 
 `--loss-list FILE` は、失われた各値を記録したファイルを書く。`bomsmith restore` は、出力とこのファイルから入力を復元する。ファイルの形式、復元、`--fail-on-loss` は [loss-list.md](loss-list.md) で規定する。
 
-### 合成されたノード
+### 合成したノード
 
 `synthesized` は、識別子が入力の `SPDXID` にも `licenseId` にも由来しない、出力のすべてのノードのリストである。これには、生成した要素、Sbom、各 `CreationInfo` が該当する。`from` は、ノードを書いた規則の対象となった入力の位置を示す。第2節の構造の場合は `{"kind": "structure"}` を示す。`from` に複数の項目があるノードは、複数の入力フィールドを1つにまとめたものである。例えば、2つのパッケージの供給者である1つの `Organization` は、両方の `supplier` フィールドを示す。
 
@@ -604,9 +604,9 @@ detail は、失われた値を入力の表記のまま示す。4つのパター
 
 ### 妥当性ステップ
 
-変換の最後のステップは、文書が次の条件を満たすようにする。文書と各要素は、SPDX 2.3 が必須とするフィールドを持つ。ただし、外部文書のチェックサムと、スニペットのバイト範囲および名前を除く。文書内の参照はすべて、文書の要素か、リストにある外部文書の要素を指す。ライセンス式が使う `LicenseRef-` と `DocumentRef-` は、すべて定義されている。同じ識別子は2回現れない。
+変換の最後のステップは、文書が次の条件を満たすようにする。文書と各要素は、SPDX 2.3 が必須とするフィールドを持つ。ただし、外部文書のチェックサムと、スニペットのバイト範囲および名前を除く。文書内の参照はすべて、文書の要素か、externalDocumentRefs にある外部文書の要素を指す。ライセンス式が使う `LicenseRef-` と `DocumentRef-` は、すべて定義されている。同じ識別子は2回現れない。
 
-妥当性ステップは、必須フィールドがないか空である場合に、そのフィールドを補う。補ったフィールドは、理由 `SPDX 2.3 requires this field, and the node has no value for it.` とともに `synthesized` に記録する。条件に反する値は削除するか置き換えて、文書ノードの損失 `invalid-output` として宣言する。その詳細は、JSON テキストで表したフィールドの位置、`: `、変更内容を連結したものである。この節の規則に従えば、妥当性ステップが削除する値は残らない。`invalid-output` になる入力は知られていない。
+妥当性ステップは、必須フィールドがないか空である場合に、そのフィールドを補う。補ったフィールドは、理由 `SPDX 2.3 requires this field, and the node has no value for it.` とともに `synthesized` に記録する。条件に反する値は削除するか置き換えて、文書ノードの損失 `invalid-output` として宣言する。その detail は、JSON テキストで表したフィールドの位置、`: `、変更内容を連結したものである。この節の規則に従えば、妥当性ステップが削除する値は残らない。`invalid-output` になる入力は知られていない。
 
 入力のトリプルの順序を変えても、配列のメンバーの順序を除いて、出力は変わらない。
 
@@ -637,7 +637,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 - `--tv FILE` を指定すると、文書を tag-value でも `FILE` に書く。tag-value で文書を表せない場合は、`FILE` を書かず、すでにあるファイルは削除する。そのうえで、標準エラー出力に `FILE: the document cannot be written as tag-value` と表示する。改行と `</text>` を含むライセンス式は、この例である。
 - `--verify` を指定すると、書いた JSON テキストを再び読み込んで文書と比較する。tag-value で文書を表せる場合は、tag-value のテキストも再び読み込む。違いはそれぞれ標準エラー出力に表示する。
 - `--loss-list FILE` と `--fail-on-loss` の動作は、[loss-list.md](loss-list.md) のとおりである。
-- コマンドは、標準出力に1行を表示する。この行は `valid2=`、`tvOk=`、`losses=`、`synthesized=` とそれぞれの値を、タブで区切って持つ。`valid2` は、文書が妥当性ステップの条件を満たすかどうかを表し、常に `true` である。文書が SPDX 2.3 の JSON Schema に対して有効であることを意味するものではない。`tvOk` は、tag-value で文書を表せるかどうかを表す。`losses` と `synthesized` は、報告の項目の件数である。
+- コマンドは、標準出力に1行を表示する。この行は `valid2=`、`tvOk=`、`losses=`、`synthesized=` とそれぞれの値を、タブで区切って持つ。`valid2` は、文書が妥当性ステップの条件を満たすかどうかを表し、常に `true` である。文書が SPDX 2.3 の JSON Schema に対して妥当であることを意味するものではない。`tvOk` は、tag-value で文書を表せるかどうかを表す。`losses` と `synthesized` は、報告の項目の件数である。
 
 | 終了コード | 条件 |
 | --- | --- |
@@ -648,7 +648,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 
 ### 文書
 
-文書ノードは、主語がコードポイント順で最初の `SpdxDocument` である。入力に `SpdxDocument` がない場合は、同じ順序で最初の `software_Sbom` をその代わりとする。この場合、そのクラスは詳細が `type software_Sbom` の `unsupported-property` になる。ほかの `SpdxDocument` は、すべて `unsupported-element` になる。
+文書ノードは、主語がコードポイント順で最初の `SpdxDocument` である。入力に `SpdxDocument` がない場合は、同じ順序で最初の `software_Sbom` をその代わりとする。この場合、そのクラスは detail が `type software_Sbom` の `unsupported-property` になる。ほかの `SpdxDocument` は、すべて `unsupported-element` になる。
 
 ベースは、文書の IRI の先頭から最後の `#` まで（その文字を含む）の部分である。IRI に `#` がない場合は、最後の `/SPDXRef-` の前にある `/` まで（その文字を含む）の部分である。文書の IRI からベースが得られない場合は、グラフの主語の IRI から同じ規則で得られるもののうち、最も多いものをベースとする。同数の場合は、コードポイント順で最初のものとする。どの主語の IRI からも得られない場合、ベースは `https://spdx.org/spdxdocs/bomsmith-<hex>#` である。`<hex>` は入力のトリプルのハッシュであり、空ノードのラベルに依存しない。
 
@@ -658,21 +658,21 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 - `dataLicense` は `CC0-1.0` である。報告は、これを `synthesized` に記録する。ただし、入力の `dataLicense` が、式が `CC0-1.0` の `simplelicensing_LicenseExpression` である場合を除く。それ以外の `dataLicense` は `unsupported-property` になる。
 - `SPDXID` は `SPDXRef-DOCUMENT` である。報告は、これを `synthesized` に記録する。ただし、文書ノードの IRI が、ベースの後に `SPDXRef-DOCUMENT` を続けたものである場合を除く。
 - `documentNamespace` は、ベースから末尾の `#` を除いたものである。ベースが文書の IRI から得られたものでない場合、報告は `documentNamespace` を `synthesized` に記録する。
-- `name` は、文書ノードの `name` である。`""` または `NOASSERTION` の `name` は、詳細が `name <value>` の `unsupported-property` になる。その場合、文書には名前がないものとして扱う。
+- `name` は、文書ノードの `name` である。`""` または `NOASSERTION` の `name` は、detail が `name <value>` の `unsupported-property` になる。その場合、文書には名前がないものとして扱う。
 - 名前がない場合の `name` は、コードポイント順で最初の文書のルートの `name` であり、それもない場合は `documentNamespace` の最後のパスセグメントである。報告は、どちらの値も `synthesized` に記録する。`""` または `NOASSERTION` であるルートの名前やセグメントは、値として使わない。どちらからも値が得られない場合は、妥当性ステップが `document` を書く。
 - `comment` は、文書ノードの `comment` である。
 - `creationInfo/created` は、文書ノードの `CreationInfo` の `created` である。`CreationInfo` のノードが2つある場合、変換はコードポイント順で最初のものを読む。もう一方は、要素が持つほかの `creationInfo` と同じく、文書ノードの `unsupported-property` になる。この `created` がない場合は、入力のすべての `CreationInfo` ノードのうち、コードポイント順で最初の `created` を使って、報告はこれを `synthesized` に記録する。どの `CreationInfo` にも `created` がない場合は、妥当性ステップが `1970-01-01T00:00:00Z` を書く。
-- `creationInfo/creators` は、`createdBy` と `createdUsing` にある各アクターの文字列を、アクターの小節の規則に従って持つ。文字列のないアクターは、詳細が `createdBy <IRI>` または `createdUsing <IRI>` の、文書ノードの `unsupported-property` になる。どの作成者にも文字列がない場合は、妥当性ステップが `Tool: bomsmith` を書く。
+- `creationInfo/creators` は、`createdBy` と `createdUsing` にある各アクターの文字列を、アクターの小節の規則に従って持つ。文字列のないアクターは、detail が `createdBy <IRI>` または `createdUsing <IRI>` の、文書ノードの `unsupported-property` になる。どの作成者にも文字列がない場合は、妥当性ステップが `Tool: bomsmith` を書く。
 - `creationInfo/comment` は、`CreationInfo` の `comment` である。`3.0.1` 以外の `specVersion` は `unsupported-property` になる。
 - `creationInfo/licenseListVersion` は、出力のフィールドが使うライセンス式の `simplelicensing_licenseListVersion` から得る。値 `a.b.0` は `a.b` と書く。式によって値が異なる場合は、コードポイント順で最初の値を書く。書いた値との違いが末尾の `.0` だけではない式は、それぞれその式の `unsupported-property` になる。
 - `documentDescribes` は、文書のルートを持つ。ルートは、文書ノードの `rootElement` のメンバーである。`software_Sbom`、`Bom`、`Bundle`、`ElementCollection` であるルートは、それ自身の `rootElement` のメンバーに置き換えて扱う。このフィールドのメンバーになるのは、出力に書かれるルートか、外部要素であるルートである。文書自身、`NoneElement`、`NoAssertionElement` はメンバーにならない。文書からの `describes` 関係がどれも指していないメンバーを、報告は `synthesized` に記録する。
 - どのルートもメンバーにならない場合、`documentDescribes` は、出力に書かれたパッケージとファイルのうち、出力の `CONTAINS` 関係の `relatedSpdxElement` ではないものをすべて持つ。報告は、これらのメンバーをそれぞれ `synthesized` に記録する。
-- 文書ノードまたはそのルート Sbom の `rootElement` のメンバーが出力にない場合は、そのノードの `unsupported-property` になる。詳細は `rootElement <IRI>` であり、空ノードの場合は `rootElement` とその短縮表記である。例えば、どのトリプルの主語でもない IRI、作成者の文字列が表す `Person`、出力に書かれた注釈、出力に書かれた関係がこれに当たる。
+- 文書ノードまたはそのルート Sbom の `rootElement` のメンバーが出力にない場合は、そのノードの `unsupported-property` になる。detail は `rootElement <IRI>` であり、空ノードの場合は `rootElement` とその短縮表記である。例えば、どのトリプルの主語でもない IRI、作成者の文字列が表す `Person`、出力に書かれた注釈、出力に書かれた関係がこれに当たる。
 - 出力にあるとみなすのは、文書、ルート Sbom、`documentDescribes` の各メンバー、および文書からの `DESCRIBES` 関係として書かれたものが指す各要素である。そのため、ルートの `NoneElement` は、出力に `SPDXRef-DOCUMENT DESCRIBES NONE` がある場合は損失にならず、ない場合は損失になる。
 - ルート自身に、ノードのどの部分も書かれないことを表す `unsupported-element` の損失がある場合、そのルートにはこの損失を付けない。`Bundle` や空ノードのパッケージのように、どの規則も読まないノードには、そのような損失がある。書かれないスニペットと注釈、`to` のないライセンスの関係、`unsupported-element` の損失のために SPDX 2.3 の関係にならない関係も同じである。ルートのほかの損失は、この行の損失の代わりにならない。例えば、関係は書かれるが1つの `to` が `unsupported-element` になる場合や、`relationship-type` がこれに当たる。
 - 空ノードも同じ規則に従う。作成者の文字列が表す空ノードの `Person` には損失 `rootElement Person` があり、空ノードのパッケージには、出力に書くノードの小節が示す損失だけがある。
-- 文書ノードまたはそのルート Sbom の `element` のメンバーのうち、どのトリプルの主語でもないものは、詳細が `element <IRI>` の、そのノードの `unsupported-property` になる。外部要素も例外ではなく、書かれた関係が `DocumentRef-d:SPDXRef-x` として指している場合も同じである。ノードとして存在するメンバーは、そのノードの規則に従って、書かれるか、損失として宣言される。
-- どのトリプルの主語でもない空ノードは、短縮表記が空である。そのため、詳細は末尾に空白の付いた `rootElement ` または `element ` になる。
+- 文書ノードまたはそのルート Sbom の `element` のメンバーのうち、どのトリプルの主語でもないものは、detail が `element <IRI>` の、そのノードの `unsupported-property` になる。外部要素も例外ではなく、書かれた関係が `DocumentRef-d:SPDXRef-x` として指している場合も同じである。ノードとして存在するメンバーは、そのノードの規則に従って、書かれるか、損失として宣言される。
+- どのトリプルの主語でもない空ノードは、短縮表記が空である。そのため、detail は末尾に空白の付いた `rootElement ` または `element ` になる。
 - `externalDocumentRefs` は、外部文書の小節のとおりに外部文書を持つ。
 - `annotations` は、注釈の小節のとおりに文書の注釈を持つ。
 - `hasExtractedLicensingInfos` は、IRI を持つ `expandedlicensing_CustomLicense` ごとに項目を1つ持つ。フィールドがそのライセンスを使うかどうかは問わない。
@@ -720,13 +720,13 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 
 ### 識別子
 
-入力のノードの IRI は、それぞれ元に戻るか、損失になる。元に戻るとは、出力を SPDX 3 へ変換したときに、その IRI を持つノードが得られることをいう。戻らない IRI は、書かれないノードの損失 `unsupported-element` か `relationship-type`、または要素の損失 `generated-identifier` に現れるか、それ以外の場合は、ノードのクラスを詳細とする、そのノードの損失 `node-iri` に現れる。1つのプロパティ、1つの端、またはノードの下の空ノードについての損失は、これに数えない。SPDX 2.3 は、アクター、注釈、関係、ライセンス式の識別子を保持しない。そのため、これらのノードは、IRI が第2節から第7節の生成するものと同じ場合を除いて、損失 `node-iri` になる。
+入力のノードの IRI は、それぞれ元に戻るか、損失になる。元に戻るとは、出力を SPDX 3 へ変換したときに、その IRI を持つノードが得られることをいう。戻らない IRI は、書かれないノードの損失 `unsupported-element` か `relationship-type`、または要素の損失 `generated-identifier` に現れるか、それ以外の場合は、ノードのクラスを detail とする、そのノードの損失 `node-iri` に現れる。1つのプロパティ、1つの端、またはノードの下の空ノードについての損失は、これに数えない。SPDX 2.3 は、アクター、注釈、関係、ライセンス式の識別子を保持しない。そのため、これらのノードは、IRI が第2節から第7節の生成するものと同じ場合を除いて、損失 `node-iri` になる。
 
 出力に書かれる要素の `SPDXID` は、その IRI から作る。
 
 - IRI が、ベース、`SPDXRef-`、1文字以上の ASCII 英字、数字、`.`、`-` を連結したものである要素は、そのローカル部分を使う。ただし、ローカル部分が `SPDXRef-DOCUMENT` の場合を除く。
 - IRI が、ベース、`LicenseRef-`、同じ種類の文字を連結したものである `expandedlicensing_CustomLicense` は、そのローカル部分を `licenseId` として使う。
-- ほかの要素には `SPDXRef-<16 hex>` を、ほかのカスタムライセンスには `LicenseRef-<16 hex>` を付ける。`<16 hex>` は、IRI から求める第1節のハッシュである。報告には、そのノードの損失 `generated-identifier` があり、詳細は新しい識別子である。
+- ほかの要素には `SPDXRef-<16 hex>` を、ほかのカスタムライセンスには `LicenseRef-<16 hex>` を付ける。`<16 hex>` は、IRI から求める第1節のハッシュである。報告には、そのノードの損失 `generated-identifier` があり、detail は新しい識別子である。
 - その `SPDXRef-` の識別子をほかの要素がすでに持つ場合、`<16 hex>` は、IRI と10進数のカウンターという2つのフィールドから求める第1節のハッシュになる。カウンターは1から順に試して、どの要素も持たない識別子になる最初の数とする。`LicenseRef-` の識別子とほかのカスタムライセンスにも、同じ規則を適用する。
 - 生成する `LicenseRef-` の識別子は、入力にある `LicenseRef-` のオペランドとも重ならないようにして、カウンターはこれらも飛ばす。ライセンス式のオペランドは、丸括弧を空白とみなしたときの、式のテキストの単語である。入力の `LicenseRef-` のオペランドとは、`simplelicensing_licenseExpression` の値にあるオペランドのうち、`LicenseRef-` で始まるものをいう。書かれないノードの値も含めて、入力にあるすべての値を対象とする。`DocumentRef-d:LicenseRef-x` のようなオペランドは、外部文書のライセンスを指すので対象としない。そのため、生成した識別子がオペランドの指すものを変えることはない。2番目の規則によるカスタムライセンスの識別子ではないオペランドには、ライセンスの小節のとおり、テキストが `NOASSERTION` の項目が残る。
 
@@ -736,14 +736,14 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 
 ### 出力に書くノード
 
-- 書かれるノードには、SPDX 2.3 で表せるクラスが1つある。ほかのクラスはすべて、詳細が `type <class>` の `unsupported-property` になる。これに当たるのは、`ai_AIPackage` と `dataset_DatasetPackage`、出力の関係がスコープを持たない `LifecycleScopedRelationship`、IRI のない `SoftwareAgent`、および第1節が `Tool` に付ける IRI を持つ `SoftwareAgent` である。
+- 書かれるノードには、SPDX 2.3 で表せるクラスが1つある。ほかのクラスはすべて、detail が `type <class>` の `unsupported-property` になる。これに当たるのは、`ai_AIPackage` と `dataset_DatasetPackage`、出力の関係がスコープを持たない `LifecycleScopedRelationship`、IRI のない `SoftwareAgent`、および第1節が `Tool` に付ける IRI を持つ `SoftwareAgent` である。
 - `software_Package`、`ai_AIPackage`、`dataset_DatasetPackage` は、パッケージである。AI プロファイルと Dataset プロファイルのプロパティには行がないので、その値はそれぞれ `unsupported-property` になる。
 - `software_File` は、SPDX 2.3 で書ける `Hash` を持つ場合に、ファイルとして書く。このハッシュのアルゴリズムは、第3節のハッシュの表にあるものである。
-- ディレクトリのように、このハッシュを持たない `software_File` は書かない。SPDX 2.3 がファイルのチェックサムを必須とするためである（条項 8.4）。これは、詳細が `no checksum` の `unsupported-element` になる。このファイルを一方の端に持つ関係は、書けない端の規則に従う。このファイルからのライセンスの関係は `relationship-type` になる。
+- ディレクトリのように、このハッシュを持たない `software_File` は書かない。SPDX 2.3 がファイルのチェックサムを必須とするためである（条項 8.4）。これは、detail が `no checksum` の `unsupported-element` になる。このファイルを一方の端に持つ関係は、書けない端の規則に従う。このファイルからのライセンスの関係は `relationship-type` になる。
 - SPDX 3 への変換が `packageFileName` から作った `software_File` は、パッケージの小節のとおりに、元のパッケージへ書き戻す。
-- `software_Snippet` は、`software_snippetFromFile` がファイルとして書かれ、2つの数を持つバイト範囲または行範囲がある場合に、スニペットとして書く。範囲は、クラス `PositiveIntegerRange` のノードである。それ以外のスニペットは `unsupported-element` になる。詳細は `no software_snippetFromFile` か `no software_byteRange` であり、両方に当たる場合は、それぞれを詳細とする損失が1つずつある。数は、`0` や `007` のように、1文字以上の ASCII 数字からなるリテラルである。リテラル `+5`、`1_0`、`-1` は数ではない。
+- `software_Snippet` は、`software_snippetFromFile` がファイルとして書かれ、2つの数を持つバイト範囲または行範囲がある場合に、スニペットとして書く。範囲は、クラス `PositiveIntegerRange` のノードである。それ以外のスニペットは `unsupported-element` になる。detail は `no software_snippetFromFile` か `no software_byteRange` であり、両方に当たる場合は、それぞれを detail とする損失が1つずつある。数は、`0` や `007` のように、1文字以上の ASCII 数字からなるリテラルである。リテラル `+5`、`1_0`、`-1` は数ではない。
 - 主語が空ノードである要素は書かない。識別子の元になる IRI がないためである。これは `unsupported-element` になる。
-- どの規則も読まないほかのノードは、すべて `unsupported-element` になる。詳細は、ノードのクラスを `,` で連結したものである。クラスのない空ノードの詳細は、報告の小節で定める短縮表記である。例えば、脆弱性、ビルド、VEX の関係、書かれたフィールドが使わないライセンスノード、書かれた文字列が表さないアクター、どのノードも使わない `CreationInfo` がこれに当たる。どの規則も読まない空ノードに、IRI を持つどのノードからも到達できない場合、損失の位置は文書ノードになる。
+- どの規則も読まないほかのノードは、すべて `unsupported-element` になる。detail は、ノードのクラスを `,` で連結したものである。クラスのない空ノードの detail は、報告の小節で定める短縮表記である。例えば、脆弱性、ビルド、VEX の関係、書かれたフィールドが使わないライセンスノード、書かれた文字列が表さないアクター、どのノードも使わない `CreationInfo` がこれに当たる。どの規則も読まない空ノードに、IRI を持つどのノードからも到達できない場合、損失の位置は文書ノードになる。
 
 ノードの表に行のないプロパティは、値ごとに1つの `unsupported-property` になる。行が受け付けない値も同じである。そのような値は、以下の小節で示す。値を1つだけ持つフィールドは、コードポイント順で最初の値を使い、ほかの値はそれぞれ `unsupported-property` になる。
 
@@ -761,14 +761,14 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 | `simplelicensing_customIdToUri` | `DictionaryEntry` |
 | `software_byteRange`、`software_lineRange` | `PositiveIntegerRange` |
 
-- それ以外の値は、プロパティを持つノードの `unsupported-property` になる。型のないノードも、そのような値である。詳細は、報告の小節に従って、プロパティと値を示す。例えば、種類が `cpe23` で識別子が `x` の、空ノードの `ExternalIdentifier` では `externalRef cpe23 x` になり、`Person` では `creationInfo <IRI>` になる。
-- このような値のノードは子として読まず、そのノード自身の規則と損失に従う。空ノードの場合は、どの規則も読まないノードになる。例えば、上記の `ExternalIdentifier` は、詳細が `externalRef/ExternalIdentifier` の `unsupported-element` になる。IRI を持つノードはそのクラスの規則に従うので、上記の `Person` は、書かれた文字列がどれもそれを表さない場合に `unsupported-element` になる。
+- それ以外の値は、プロパティを持つノードの `unsupported-property` になる。型のないノードも、そのような値である。detail は、報告の小節に従って、プロパティと値を示す。例えば、種類が `cpe23` で識別子が `x` の、空ノードの `ExternalIdentifier` では `externalRef cpe23 x` になり、`Person` では `creationInfo <IRI>` になる。
+- このような値のノードは子として読まず、そのノード自身の規則と損失に従う。空ノードの場合は、どの規則も読まないノードになる。例えば、上記の `ExternalIdentifier` は、detail が `externalRef/ExternalIdentifier` の `unsupported-element` になる。IRI を持つノードはそのクラスの規則に従うので、上記の `Person` は、書かれた文字列がどれもそれを表さない場合に `unsupported-element` になる。
 - `externalIdentifier`、`externalRef`、`software_contentIdentifier`、`import`、`namespaceMap`、またはスニペットの範囲にある、型のないノードは書かない。コミット `b728c96` より前の変換は、このようなノードを子として読んで、出力に書いていた。
 - 書かれないスニペットは、範囲のこのような値について、この `unsupported-property` の損失を宣言する。この場合、値の空ノード自身には `unsupported-element` の損失がない。この規則は、スニペットの小節に示す。
 
 以下の各表は、1種類のノードの各プロパティに対応する SPDX 2.3 のフィールドを示す。`Losses`（損失）の列は、行が受け付けない値について宣言する損失パターンを、接頭辞 `spdx3-to-spdx2/` を省いて示す。この列は完全なリストではなく、完全な規則は表の前後の文章にある。この列が空の行でも、値を1つだけ持つフィールドの2つ目以降の値と、テキストを取るフィールドのリテラルではない値は、それぞれ `unsupported-property` になる。
 
-各要素には `creationInfo` がある。これが文書ノードの `CreationInfo` であるか、それと同じプロパティと値を持つ `CreationInfo` である場合、変換は何も宣言しない。それ以外の `creationInfo` は、詳細が `creationInfo <created> <agents>` の、その要素の `unsupported-property` になる。入力に文書ノードがない場合は、要素の `creationInfo` がすべてこの損失になる。
+各要素には `creationInfo` がある。これが文書ノードの `CreationInfo` であるか、それと同じプロパティと値を持つ `CreationInfo` である場合、変換は何も宣言しない。それ以外の `creationInfo` は、detail が `creationInfo <created> <agents>` の、その要素の `unsupported-property` になる。入力に文書ノードがない場合は、要素の `creationInfo` がすべてこの損失になる。
 
 ### パッケージ
 
@@ -778,7 +778,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 - `supplier` と `originator` は、アクターの小節の規則に従って、`Person` または `Organization` の文字列を取る。ほかのアクターと、文字列のないアクターは `unsupported-property` になる。
 - `downloadLocation` と `homepage` は、`https:` や `git+ssh:` などの URI スキームで始まる値と、値 `NONE` および `NOASSERTION` を取る。それ以外の値は `unsupported-property` になる。パッケージに `downloadLocation` がない場合は、妥当性ステップが `NOASSERTION` を書く。
 - `primaryPackagePurpose` は、第3節の用途の表を逆向きに読んで決める。`model` のように行のない用途は `unsupported-property` になる。`software_additionalPurpose` には行がない。
-- `checksums` は、アルゴリズムが第3節のハッシュの表にある各 `Hash` の、アルゴリズムと値を持つ。値は小文字で書く。これによって値が変わる場合、報告はパッケージの `checksums` を `synthesized` に記録して、その `value` は、アルゴリズムを付けない小文字の値とする。入力の表記は、詳細が `verifiedUsing <algorithm>:<value>` の `unsupported-property` になる。ほかのアルゴリズムのハッシュと値のないハッシュは、詳細が `verifiedUsing <algorithm>:<value>` の `unsupported-property` になる。1つの `Hash` の2つ目のアルゴリズムと2つ目の値も `unsupported-property` になる。
+- `checksums` は、アルゴリズムが第3節のハッシュの表にある各 `Hash` の、アルゴリズムと値を持つ。値は小文字で書く。これによって値が変わる場合、報告はパッケージの `checksums` を `synthesized` に記録して、その `value` は、アルゴリズムを付けない小文字の値とする。入力の表記は、detail が `verifiedUsing <algorithm>:<value>` の `unsupported-property` になる。ほかのアルゴリズムのハッシュと値のないハッシュは、detail が `verifiedUsing <algorithm>:<value>` の `unsupported-property` になる。1つの `Hash` の2つ目のアルゴリズムと2つ目の値も `unsupported-property` になる。
 - `packageVerificationCode` は、アルゴリズムが `sha1` の `PackageVerificationCode` を取り、その値をそのまま、除外ファイルとともに書く。ほかのアルゴリズムのコードは `unsupported-property` になる。コードが複数ある場合は、値のコードポイント順で最初のものを書いて、ほかのコードはそれぞれ `unsupported-property` になる。
 - `licenseConcluded` と `licenseDeclared` は、ライセンスの小節のとおりに、ライセンスの関係から得る。
 - `licenseInfoFromFiles` は、注釈の小節のとおりに、注釈から得る。
@@ -842,7 +842,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 - 種類が `other` の `externalRef` は、カテゴリーが `OTHER`、種類が `other` の参照になる。SPDX 3 への変換は、これを同じノードに戻す。
 - 行のないほかの種類の `externalIdentifier`、`externalRef`、`software_contentIdentifier` は書かず、`unsupported-property` になる。`cve` や `vcs` のような種類には、SPDX 2.3 での名前がないためである。
 - ノードは、値とコメントの組ごとに参照を1つ作り、コメントがない場合は値ごとに参照を1つ作る。値は、`identifier`、各 `locator`、または `software_contentIdentifierValue` である。そのため、1つの値と2つのコメントを持つノードからは、2つの参照ができる。第3節はコメントごとに別のノードを作るので、このようなノードを書かない。
-- 空の値と、空白を含む値は、詳細が `<property> <type> <value>` の `unsupported-property` になる。種類または値のないノードは `unsupported-property` になる。
+- 空の値と、空白を含む値は、detail が `<property> <type> <value>` の `unsupported-property` になる。種類または値のないノードは `unsupported-property` になる。
 
 `ExternalIdentifier` の規則は、次のとおりである。
 
@@ -885,7 +885,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 - ファイルの IRI は、ベースの後に `SPDXRef-File-<16 hex>` を続けたものである。この部分は、パッケージの `SPDXID` とファイル名から求める第1節のハッシュである。
 - この関係の `to` とコレクションの `element` のリストを除いて、このファイルを指すトリプルがない。
 
-この場合、ファイルと関係は書かず、これらについての損失も宣言しない。小文字ではないファイルのハッシュ値は、パッケージの `checksums` の規則に従う。SPDX 2.3 で書けないファイルのハッシュは、詳細が `verifiedUsing <algorithm>:<value>` の、パッケージの `unsupported-property` になる。ほかのファイルはファイルの規則に従い、ファイルが書かれる場合は、関係を `DISTRIBUTION_ARTIFACT` として書く。
+この場合、ファイルと関係は書かず、これらについての損失も宣言しない。小文字ではないファイルのハッシュ値は、パッケージの `checksums` の規則に従う。SPDX 2.3 で書けないファイルのハッシュは、detail が `verifiedUsing <algorithm>:<value>` の、パッケージの `unsupported-property` になる。ほかのファイルはファイルの規則に従い、ファイルが書かれる場合は、関係を `DISTRIBUTION_ARTIFACT` として書く。
 
 <!-- generated: back props software_File (distribution file of a package) -->
 | SPDX 3.0.1 のプロパティ | SPDX 2.3 のフィールド | 損失 |
@@ -933,7 +933,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 スニペットのフィールドは、次のとおりである。
 
 - `snippetFromFile` は、`software_snippetFromFile` のファイルの `SPDXID` である。
-- `ranges` は、`software_byteRange` ごとに範囲を1つ持ち、その後ろに `software_lineRange` ごとに範囲を1つ持つ。同じ種類の2つの範囲は、空ノードのコードポイント順に並べる。これは数の順序とは異なる。例えば、10から30のバイト範囲は、9から20のバイト範囲より前になる。範囲の2つのポインターは、どちらもファイルの `SPDXID` である `reference` を持つ。バイト範囲は `offset` の値になり、行範囲は `lineNumber` の値になる。2つの数の一方が欠けた範囲は、詳細が `<property> <begin>-<end>` の `unsupported-property` になる。数ではない `beginIntegerRange` または `endIntegerRange` の値も `unsupported-property` になる。その詳細は `<property>/<number property> <value>` であり、例えば `software_byteRange/beginIntegerRange +5` や `software_byteRange/beginIntegerRange https://ex.org/5` である。
+- `ranges` は、`software_byteRange` ごとに範囲を1つ持ち、その後ろに `software_lineRange` ごとに範囲を1つ持つ。同じ種類の2つの範囲は、空ノードのコードポイント順に並べる。これは数の順序とは異なる。例えば、10から30のバイト範囲は、9から20のバイト範囲より前になる。範囲の2つのポインターは、どちらもファイルの `SPDXID` である `reference` を持つ。バイト範囲は `offset` の値になり、行範囲は `lineNumber` の値になる。2つの数の一方が欠けた範囲は、detail が `<property> <begin>-<end>` の `unsupported-property` になる。数ではない `beginIntegerRange` または `endIntegerRange` の値も `unsupported-property` になる。その detail は `<property>/<number property> <value>` であり、例えば `software_byteRange/beginIntegerRange +5` や `software_byteRange/beginIntegerRange https://ex.org/5` である。
 - 型のないノードなど、`PositiveIntegerRange` のノードではない `software_byteRange` または `software_lineRange` の値は、範囲ではない。書かれるスニペットでは、出力に書くノードの小節にある子ノードの規則によって、`unsupported-property` になる。
 - 書かれないスニペットは、範囲にならない `software_byteRange` または `software_lineRange` の値ごとに、上の2つの項目の損失を宣言する。このような値は、2つの数の一方が欠けた範囲か、`PositiveIntegerRange` のノードではない値である。その値の空ノード自身には、`unsupported-element` の損失がない。スニペットの損失が、スニペットのどの部分も書かれないことを表すためである。同じ理由で、2つの数を持つ範囲にも損失がない。この場合、その範囲の `beginIntegerRange` または `endIntegerRange` の2つ目以降の値と、`comment` などのほかのプロパティは、書かれるスニペットではそれぞれ宣言されるが、書かれないスニペットではそれ自身の損失にならない。
 - `name`、`copyrightText`、`comment`、`attributionTexts` は、パッケージのテキストの規則に従う。`""` の `name` は、そのまま書く。SPDX 2.3 の条項 9.9 が、スニペットの名前を任意とするためである。SPDX 2.3 の JSON Schema は名前を必須とするので、入力のスニペットに `name` がない場合、出力はスキーマに適合しない。
@@ -973,11 +973,11 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 
 - 表「関係の種類」は、SPDX 3 の種類とライフサイクルスコープの組ごとに、SPDX 2.3 の種類を示す。`spdxElementId` は `from` であり、`relatedSpdxElement` は `to` である。「入れ替え」の列が `true` の場合は、両端を入れ替える。
 - 2つの行が同じ SPDX 3 の種類とスコープになる場合、表には `from` を `spdxElementId` のままにする行を載せる。この行では `NONE` または `NOASSERTION` が `spdxElementId` に入る場合は、両端を入れ替える行を使う。例えば、`A dependsOn B` は `A DEPENDS_ON B` になり、`NoAssertionElement dependsOn B` は `B DEPENDENCY_OF NOASSERTION` になる。これらの規則が `PATCH_APPLIED` を書くことはない。退避した項目（後述の小節「退避した項目」）からは、書かれることがある。
-- 種類とスコープの組に行がない場合は、詳細が `<type>` または `<type> <scope>` の `relationship-type` になり、何も書かない。その種類のどの行でも `NONE` または `NOASSERTION` が `spdxElementId` に入る場合も同じである。
-- 種類にスコープなしの行があり、関係のスコープを持つ行がない場合は、スコープなしの行で書く。スコープは、詳細が `scope <IRI>` の `unsupported-property` になる。
+- 種類とスコープの組に行がない場合は、detail が `<type>` または `<type> <scope>` の `relationship-type` になり、何も書かない。その種類のどの行でも `NONE` または `NOASSERTION` が `spdxElementId` に入る場合も同じである。
+- 種類にスコープなしの行があり、関係のスコープを持つ行がない場合は、スコープなしの行で書く。スコープは、detail が `scope <IRI>` の `unsupported-property` になる。
 - 端は、文書ノードとそのルート Sbom の場合は `SPDXRef-DOCUMENT`、書かれた要素の場合はその `SPDXID`、`NoneElement` の場合は `NONE`、`NoAssertionElement` の場合は `NOASSERTION`、外部要素の場合は `DocumentRef-d:SPDXRef-x` と書く。
-- ほかの端は書けない。これに当たるのは、クラスを持つが書かれないノード、空ノード、およびどのノードにも外部文書にもない IRI である。書けない `to` は、その関係の `unsupported-element` になり、ほかの `to` の値は書かれる。詳細は `to <IRI>` であり、空ノードの場合は `to` とその短縮表記である。書けない `from` は、詳細が `from <IRI>` の損失 `unsupported-element` を1つ生じる。関係に `to` の値が2つ以上ある場合は、詳細の後に空白と `(<n> targets)` を続ける。この場合は何も書かない。
-- `from`、`to`、`relationshipType` のいずれかがない関係は、詳細が `no from`、`no to`、`no relationshipType` の `unsupported-element` になる。
+- ほかの端は書けない。これに当たるのは、クラスを持つが書かれないノード、空ノード、およびどのノードにも外部文書にもない IRI である。書けない `to` は、その関係の `unsupported-element` になり、ほかの `to` の値は書かれる。detail は `to <IRI>` であり、空ノードの場合は `to` とその短縮表記である。書けない `from` は、detail が `from <IRI>` の損失 `unsupported-element` を1つ生じる。関係に `to` の値が2つ以上ある場合は、detail の後に空白と `(<n> targets)` を続ける。この場合は何も書かない。
+- `from`、`to`、`relationshipType` のいずれかがない関係は、detail が `no from`、`no to`、`no relationshipType` の `unsupported-element` になる。
 - 値が `complete` の `completeness` については、ノードから得られる関係がすべて `NONE` を指す場合、何も宣言しない。値が `noAssertion` の `completeness` については、ノードから得られる関係がすべて `NOASSERTION` を指す場合、何も宣言しない。それ以外の `completeness` は `unsupported-property` になる。
 - 関係が1つも得られない関係ノードは、上記の損失だけを宣言する。ほかのプロパティは、それ自身の損失にならない。
 
@@ -991,7 +991,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 - 出力の `DocumentRef-` の名前を使って第6節の規則を項目に適用すると、ノードの `from`、`to`、`relationshipType`、`scope`、`completeness`、`comment` を過不足なく持つ1つのノードになる。
 - 項目の各端は、上記の規則がその端について書く参照と同じである。違ってもよいのは、`DocumentRef-` の名前だけである。
 
-条件が成立しないのは、誰かがノードか文書の名前を編集した場合である。この場合は、上記の規則で関係を書く。退避した項目はそれぞれ、詳細が `extension/extension_cdxProperty bomsmith:spdx2:relationship <entry>` の、その関係の `unsupported-property` になる。名前の異なる `CdxPropertyEntry` は、どちらの場合も、同じ形の `unsupported-property` になる。関係が1つも得られない関係ノードには、関係の小節に示した損失だけがあり、退避した項目もこれらの損失に含まれる。
+条件が成立しないのは、誰かがノードか文書の名前を編集した場合である。この場合は、上記の規則で関係を書く。退避した項目はそれぞれ、detail が `extension/extension_cdxProperty bomsmith:spdx2:relationship <entry>` の、その関係の `unsupported-property` になる。名前の異なる `CdxPropertyEntry` は、どちらの場合も、同じ形の `unsupported-property` になる。関係が1つも得られない関係ノードには、関係の小節に示した損失だけがあり、退避した項目もこれらの損失に含まれる。
 
 `documentDescribes` と `filesAnalyzed` は、退避した項目の表記に依存しない。
 
@@ -1100,23 +1100,23 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 
 - `NoAssertionLicense` または `NoneLicense` が、集合または演算子の一部である。
 - `simplelicensing_LicenseExpression` に値がないか、値が2つあるか、値が空であるか、値が空白だけである。
-- リストにあるライセンスまたは例外の `<id>` が空であるか、ASCII 英字、数字、`.`、`-`、`+` 以外の文字を含む。
+- SPDX License List にあるライセンスまたは例外の `<id>` が空であるか、ASCII 英字、数字、`.`、`-`、`+` 以外の文字を含む。
 - カスタムライセンスの主語が空ノードである。
 - 集合にメンバーがない。演算子に対象がないか、対象が2つあるか、対象の文字列が空白を含む。
 - `WithAdditionOperator` の追加条項が `expandedlicensing_ListedLicenseException` ではない。`CustomLicenseAddition` は、このような追加条項である。
 - 構成部分に文字列がないか、構造が自分自身を含む。
-- 文字列のオペランドが `DocumentRef-` で始まり、リストにある外部文書 `DocumentRef-d` についての `DocumentRef-d:` では始まらない。オペランドの定義は、識別子の小節にある。
+- 文字列のオペランドが `DocumentRef-` で始まり、externalDocumentRefs にある外部文書 `DocumentRef-d` についての `DocumentRef-d:` では始まらない。オペランドの定義は、識別子の小節にある。
 
-ノードに文字列がない `to` からは、値が得られない。これは、詳細が `to <IRI>` の、その関係の `unsupported-property` になる。この構造のノードのうち、書かれたフィールドが使わないものは、それぞれ `unsupported-element` になる。
+ノードに文字列がない `to` からは、値が得られない。これは、detail が `to <IRI>` の、その関係の `unsupported-property` になる。この構造のノードのうち、書かれたフィールドが使わないものは、それぞれ `unsupported-element` になる。
 
 - パッケージの `licenseConcluded` と `licenseDeclared`、およびファイルとスニペットの `licenseConcluded` は、値を1つだけ持つ。値が複数ある場合は、コードポイント順で最初の文字列を書いて、ほかの `to` はそれぞれの関係の `unsupported-property` になる。
 - `licenseInfoInFiles` と `licenseInfoInSnippets` は、`hasDeclaredLicense` のすべての `to` の文字列を持つ。
-- `to` のないライセンスの関係は、詳細が `no to` の `unsupported-element` になる。`comment` など、行のないプロパティは、その関係の `unsupported-property` になる。
+- `to` のないライセンスの関係は、detail が `no to` の `unsupported-element` になる。`comment` など、行のないプロパティは、その関係の `unsupported-property` になる。
 - 書かれないノードからのライセンスの関係は、ほかの関係と同じように扱う。関係の表にはその行がないので、`relationship-type` になる。
 - `simplelicensing_customIdToUri` の項目のうち、`LicenseRef-x` を、ベースの後に `LicenseRef-x` を続けたものに対応させる項目と、`DocumentRef-d:LicenseRef-x` を、外部文書 `DocumentRef-d` の名前空間の下の IRI に対応させる項目については、何も宣言しない。SPDX 2.3 では、ライセンスの定義がこの対応を保持するためである。ただし、式がそのライセンスを使い、IRI が同じ `LicenseRef-x` で終わる必要がある。それ以外の項目は `unsupported-property` になる。
 - IRI を持つ `expandedlicensing_CustomLicense` は、それぞれ `hasExtractedLicensingInfos` の1つの項目になる。`simplelicensing_licenseText` がない場合は、妥当性ステップが、値が `NOASSERTION` の `extractedText` を書く。
 - 書かれた式が使い、どのカスタムライセンスも定義していない `LicenseRef-` には、その `licenseId` と、値が `NOASSERTION` の `extractedText` を持つ項目を作る。これは妥当性ステップが書いて、報告は `synthesized` に記録する。
-- SPDX 2.3 は、リストにあるライセンスと例外を `<id>` だけで表す。型と `creationInfo` を除くノードの各プロパティは、値ごとに1つの、ライセンスノードの `unsupported-property` になる。詳細は `<property> <value>` であり、例えば `name MIT License` である。
+- SPDX 2.3 は、SPDX License List にあるライセンスと例外を `<id>` だけで表す。型と `creationInfo` を除くノードの各プロパティは、値ごとに1つの、ライセンスノードの `unsupported-property` になる。detail は `<property> <value>` であり、例えば `name MIT License` である。
 
 #### simplelicensing_LicenseExpression
 
@@ -1193,7 +1193,7 @@ SPDX 2.3 は、アクターを文字列で書く。`creators`、`supplier`、`or
 - メールアドレスがない場合、文字列は名前で終わる。第4節が名前の末尾をメールアドレスまたは空の丸括弧として読む場合は、変換が ` ()` を追加する。例えば、名前が `Bob (bob@x.example)` でメールアドレスのない人は、`Person: Bob (bob@x.example) ()` になる。
 - ノードの種類とアドレスは、コードポイント順で最初の `externalIdentifierType` と最初の `identifier` で決まる。ノードは、これより多くの値を持つことがある。ほかの `identifier` と、ほかの `externalIdentifierType` は、それぞれ `unsupported-property` になる。
 - `Tool` と `SoftwareAgent` の文字列には、メールアドレスがない。そのメールアドレスは、ファイルの `fileContributors` の文字列がそれを持つ場合を除いて、`unsupported-property` になる。アクターのほかの `externalIdentifier` も `unsupported-property` になる。
-- クラスが単なる `Agent` であるアクターと、`name` のないアクターには、文字列がない。そのアクターを指すプロパティは、詳細が `<property> <IRI>` の、プロパティを持つノードの `unsupported-property` になる。
+- クラスが単なる `Agent` であるアクターと、`name` のないアクターには、文字列がない。そのアクターを指すプロパティは、detail が `<property> <IRI>` の、プロパティを持つノードの `unsupported-property` になる。
 - `supplier` と `originator` は、`Person` または `Organization` だけを取る。アクターが複数ある場合は、コードポイント順で最初の文字列を書く。
 - 書かれた文字列のどれにも現れないアクターは、`unsupported-element` になる。
 
@@ -1220,22 +1220,22 @@ SPDX 2.3 は、アクターを文字列で書く。`creators`、`supplier`、`or
 
 外部文書の名前空間は、その名前ごとに `externalDocumentRefs` の項目を1つ作る。文書ノードは、2つのプロパティで外部文書を指す。
 
-- `import` の各 `ExternalMap` には、名前空間が1つある。コードポイント順で最初の `externalSpdxId` の `SPDXRef-` より前の部分が `#` または `/` で終わる場合は、その部分が名前空間であり、それ以外の場合は `locationHint` が名前空間である。どちらもないマップは、詳細が `import` と最初の `externalSpdxId` からなる、文書ノードの `unsupported-property` になる。2つ目以降の `externalSpdxId` は、名前空間のないマップの場合も含めて、それぞれ詳細が `import/externalSpdxId <IRI>` の、文書ノードの `unsupported-property` になる。どのトリプルの主語でもない `import` のメンバーも同じであり、詳細は `import <IRI>`、空ノードの場合は `import ` である。
-- `namespaceMap` の `NamespaceMap` は、コードポイント順で最初の `prefix` と最初の `namespace` で読む。その `prefix` が `DocumentRef-` で始まり、その `namespace` が空でも `#` でもない場合、マップはその名前空間の外部文書に名前を付ける。ほかの `NamespaceMap` は、詳細が `namespaceMap` とマップの短縮表記からなる `unsupported-property` になる。
-- 2つ目以降の `prefix` と `namespace` は、マップ全体が損失である場合も含めて、それぞれ詳細が `namespaceMap/prefix <value>` または `namespaceMap/namespace <value>` の、文書ノードの `unsupported-property` になる。
+- `import` の各 `ExternalMap` には、名前空間が1つある。コードポイント順で最初の `externalSpdxId` の `SPDXRef-` より前の部分が `#` または `/` で終わる場合は、その部分が名前空間であり、それ以外の場合は `locationHint` が名前空間である。どちらもないマップは、detail が `import` と最初の `externalSpdxId` からなる、文書ノードの `unsupported-property` になる。2つ目以降の `externalSpdxId` は、名前空間のないマップの場合も含めて、それぞれ detail が `import/externalSpdxId <IRI>` の、文書ノードの `unsupported-property` になる。どのトリプルの主語でもない `import` のメンバーも同じであり、detail は `import <IRI>`、空ノードの場合は `import ` である。
+- `namespaceMap` の `NamespaceMap` は、コードポイント順で最初の `prefix` と最初の `namespace` で読む。その `prefix` が `DocumentRef-` で始まり、その `namespace` が空でも `#` でもない場合、マップはその名前空間の外部文書に名前を付ける。ほかの `NamespaceMap` は、detail が `namespaceMap` とマップの短縮表記からなる `unsupported-property` になる。
+- 2つ目以降の `prefix` と `namespace` は、マップ全体が損失である場合も含めて、それぞれ detail が `namespaceMap/prefix <value>` または `namespaceMap/namespace <value>` の、文書ノードの `unsupported-property` になる。
 
 末尾の `#` だけが異なる2つの名前空間は、1つの名前空間として扱う。項目のフィールドは、次のとおりである。
 
 - `spdxDocument` は、名前空間から末尾の `#` を除いたものである。
 - `externalDocumentId` は、その名前空間の `NamespaceMap` の `prefix` である。2つのマップが2つの接頭辞を付けている名前空間は、2つの項目になる。
-- 2つの項目が同じ `externalDocumentId` を持つことはない。2つの名前空間が同じ接頭辞を持つ場合は、コードポイント順で最初の名前空間がそれを保持する。この順序では、名前空間を末尾の `#` を除いて比較する。もう一方の名前空間が保持できない接頭辞は、詳細が `namespaceMap <prefix> <namespace>` の、文書ノードの `unsupported-property` になる。詳細の名前空間は、入力に書かれているとおりのものである。
+- 2つの項目が同じ `externalDocumentId` を持つことはない。2つの名前空間が同じ接頭辞を持つ場合は、コードポイント順で最初の名前空間がそれを保持する。この順序では、名前空間を末尾の `#` を除いて比較する。もう一方の名前空間が保持できない接頭辞は、detail が `namespaceMap <prefix> <namespace>` の、文書ノードの `unsupported-property` になる。detail の名前空間は、入力に書かれているとおりのものである。
 - 接頭辞を保持しない名前空間には、`DocumentRef-<16 hex>` を付ける。これは、入力に書かれているとおりの名前空間から求める第1節のハッシュである。その名前がすでに接頭辞またはほかの生成した名前である場合、`<16 hex>` は、要素の識別子の規則と同じく、名前空間とカウンターから求めるハッシュになる。生成する名前は、名前空間のコードポイント順に決める。
 - 生成する名前は、入力のライセンス式が使う `DocumentRef-` の名前とも重ならないようにして、カウンターはこれらも飛ばす。このような名前は、`DocumentRef-` で始まるオペランドの最初の `:` より前の部分であり、`:` がない場合はオペランド全体である。オペランドの定義は、識別子の小節にある。書かれたフィールドが使わない値も含めて、入力にあるすべての `simplelicensing_licenseExpression` の値を対象とする。そのため、入力が定めていない名前で文書を指す式には、ライセンスの小節の損失が残る。接頭辞は、この規則の影響を受けない。`namespaceMap` の接頭辞を使う式は、その接頭辞の文書を指す。
 - 報告は、生成した名前をそれぞれ `synthesized` に記録する。理由は `No namespaceMap prefix of this namespace starts with DocumentRef-, so the name is generated from a hash.` である。ほかの名前空間が保持している接頭辞をその名前空間が持つ場合、理由は `Another namespace keeps each namespaceMap prefix of this namespace, so the name is generated from a hash.` である。
-- `checksum` は、`externalSpdxId` が `SPDXRef-DOCUMENT` で終わるマップにある、SPDX 2.3 で書けるハッシュから得る。`<ALGORITHM>:<value>` のコードポイント順で最初のものを書く。これらのマップにそのようなハッシュがない場合は、その名前空間のほかのすべてのマップが共通に持つハッシュのうち、同じ順序で最初のものをチェックサムとする。値は小文字で書く。これによって値が変わる場合、報告は `externalDocumentRefs` を `synthesized` に記録して、その `value` は、アルゴリズムを付けない小文字の値とする。入力の表記は、詳細が `import/verifiedUsing <algorithm>:<value>` の `unsupported-property` になる。
-- チェックサムが得られない場合は、項目にチェックサムを書かず、詳細が `<externalDocumentId> <spdxDocument>` の、文書ノードの損失 `external-document-checksum` になる。SPDX 2.3 はチェックサムを必須とする（条項 6.6）ので、この項目は有効な SPDX 2.3 ではない。
-- マップのほかのハッシュは、それぞれ詳細が `import/verifiedUsing <algorithm>:<value>` の、文書ノードの `unsupported-property` になる。
-- 名前空間との違いが末尾の `#` だけではない `locationHint` は、詳細が `import/locationHint <value>` の `unsupported-property` になる。
+- `checksum` は、`externalSpdxId` が `SPDXRef-DOCUMENT` で終わるマップにある、SPDX 2.3 で書けるハッシュから得る。`<ALGORITHM>:<value>` のコードポイント順で最初のものを書く。これらのマップにそのようなハッシュがない場合は、その名前空間のほかのすべてのマップが共通に持つハッシュのうち、同じ順序で最初のものをチェックサムとする。値は小文字で書く。これによって値が変わる場合、報告は `externalDocumentRefs` を `synthesized` に記録して、その `value` は、アルゴリズムを付けない小文字の値とする。入力の表記は、detail が `import/verifiedUsing <algorithm>:<value>` の `unsupported-property` になる。
+- チェックサムが得られない場合は、項目にチェックサムを書かず、detail が `<externalDocumentId> <spdxDocument>` の、文書ノードの損失 `external-document-checksum` になる。SPDX 2.3 はチェックサムを必須とする（条項 6.6）ので、この項目は妥当な SPDX 2.3 ではない。
+- マップのほかのハッシュは、それぞれ detail が `import/verifiedUsing <algorithm>:<value>` の、文書ノードの `unsupported-property` になる。
+- 名前空間との違いが末尾の `#` だけではない `locationHint` は、detail が `import/locationHint <value>` の `unsupported-property` になる。
 
 外部要素への参照は `DocumentRef-d:<local part>` である。要素は、名前空間がその IRI の最も長い接頭辞になる外部文書に属する。どの名前空間でも始まらず、マップの `externalSpdxId` である IRI は、そのマップの文書に属する。`DocumentRef-d` は、コードポイント順で最初の、その文書の名前である。外部要素になりうるのは、入力にクラスがない IRI だけである。
 
@@ -1247,7 +1247,7 @@ SPDX 2.3 は、アクターを文字列で書く。`creators`、`supplier`、`or
 
 文書の要素とは、入力の IRI のうち、クラスを持つノードの IRI ではないものをいう。各主語、クラス以外のプロパティの各値、およびマップの各 `externalSpdxId` が対象になる。そのため、どの関係も指していない要素がローカル部分を持つことがあり、その場合は、ほかの要素にカウンターを使う。
 
-生成したローカル部分を持つ要素を指す関係には、それぞれ、詳細がローカル部分の損失 `generated-identifier` がある。生成したローカル部分を持つ `documentDescribes` のメンバーには、それ自身の損失がない。どの `describes` 関係もそのメンバーを指していない場合、報告はそれを `synthesized` に記録する。
+生成したローカル部分を持つ要素を指す関係には、それぞれ、detail がローカル部分の損失 `generated-identifier` がある。生成したローカル部分を持つ `documentDescribes` のメンバーには、それ自身の損失がない。どの `describes` 関係もそのメンバーを指していない場合、報告はそれを `synthesized` に記録する。
 
 #### NamespaceMap
 
@@ -1275,13 +1275,13 @@ SPDX 2.3 は、アクターを文字列で書く。`creators`、`supplier`、`or
 - `annotationType` は、`review` の場合は `REVIEW`、`other` の場合は `OTHER` である。
 - `comment` は、`statement` である。
 - `annotationDate` は、注釈の `CreationInfo` の `created` である。`CreationInfo` のノードが2つある場合は、文書と同じく、コードポイント順で最初のものを読む。
-- `annotator` は、その `CreationInfo` の `createdBy` と `createdUsing` にあるアクターの文字列のうち、コードポイント順で最初のものである。ほかのアクターはそれぞれ、詳細が `createdBy <IRI>` または `createdUsing <IRI>` の `unsupported-property` になる。報告は、これらのアクターを `CreationInfo` ごとに1つの項目にまとめる。
+- `annotator` は、その `CreationInfo` の `createdBy` と `createdUsing` にあるアクターの文字列のうち、コードポイント順で最初のものである。ほかのアクターはそれぞれ、detail が `createdBy <IRI>` または `createdUsing <IRI>` の `unsupported-property` になる。報告は、これらのアクターを `CreationInfo` ごとに1つの項目にまとめる。
 
-SPDX 2.3 で表せない注釈は書かない。欠けている部分ごとに、注釈の損失 `unsupported-element` がある。注釈は、ほかの損失を宣言しない。それぞれの詳細は、欠けている部分を示す。
+SPDX 2.3 で表せない注釈は書かない。欠けている部分ごとに、注釈の損失 `unsupported-element` がある。注釈は、ほかの損失を宣言しない。それぞれの detail は、欠けている部分を示す。
 
 - `no subject`。対象が文書ノード、そのルート Sbom、書かれた要素のいずれでもない場合は `subject <IRI>`。
 - `no created`。
-- `CreationInfo` がどのアクターも指していない場合は `no createdBy`。アクターを指しているが、どれにも文字列がない場合は、アクターごとに詳細 `createdBy <IRI>` または `createdUsing <IRI>` を1つ。
+- `CreationInfo` がどのアクターも指していない場合は `no createdBy`。アクターを指しているが、どれにも文字列がない場合は、アクターごとに detail `createdBy <IRI>` または `createdUsing <IRI>` を1つ。
 - 種類がないか、`review` でも `other` でもない場合は `no annotationType`。
 - `no statement`。SPDX 2.3 が `comment` を必須とするためである。
 
@@ -1306,7 +1306,7 @@ SPDX 2.3 で表せない注釈は書かない。欠けている部分ごとに�
 - `statement` は、項目のコメントである。コメントのない `revieweds` の項目からはコメントが得られないので、どの項目にもコメントがないノードには `statement` が不要である。
 - `CreationInfo` のアクターは、第4節の方法で読んだ、各項目のレビュー担当者または注釈者である。項目にそれがないか、第4節で読めない場合は、アクターがない。第4節が `Tool:` のアクターについて書く `SoftwareAgent` と `Tool` のように、同じ文字列になる2つのアクターは、1つと数える。
 
-この場合、`revieweds` の各項目は `revieweds` の項目になり、ほかの項目はそれぞれ文書の注釈になる。条件が成立しない場合は、上記の規則で注釈を書いて、退避した項目はそれぞれ、詳細が `extension/extension_cdxProperty <name> <entry>` の、その注釈の `unsupported-property` になる。SPDX 2.3 で表せない注釈には、上記の損失だけがあり、退避した項目もこれらの損失に含まれる。
+この場合、`revieweds` の各項目は `revieweds` の項目になり、ほかの項目はそれぞれ文書の注釈になる。条件が成立しない場合は、上記の規則で注釈を書いて、退避した項目はそれぞれ、detail が `extension/extension_cdxProperty <name> <entry>` の、その注釈の `unsupported-property` になる。SPDX 2.3 で表せない注釈には、上記の損失だけがあり、退避した項目もこれらの損失に含まれる。
 
 #### Annotation
 
@@ -1365,7 +1365,7 @@ SPDX 2.3 で表せない注釈は書かない。欠けている部分ごとに�
 }
 ```
 
-損失の位置は、入力のノードであり、その IRI で示す。空ノードの値についての損失は、空ノードだけを経由してその空ノードに到達できる、IRI を持つ最も近いノードに位置する。同じ距離のノードが2つある場合は、IRI が小さいほうに位置する。その詳細は、`import/locationHint` のように、空ノードに至るプロパティで始まり、それぞれのプロパティの後に `/` が付く。IRI を持つどのノードからも到達できない空ノードについての損失は、文書ノードに位置する。
+損失の位置は、入力のノードであり、その IRI で示す。空ノードの値についての損失は、空ノードだけを経由してその空ノードに到達できる、IRI を持つ最も近いノードに位置する。同じ距離のノードが2つある場合は、IRI が小さいほうに位置する。その detail は、`import/locationHint` のように、空ノードに至るプロパティで始まり、それぞれのプロパティの後に `/` が付く。IRI を持つどのノードからも到達できない空ノードについての損失は、文書ノードに位置する。
 
 複数の注釈が1つの `CreationInfo` を共有することがあり、その場合は同じ作成者を失う。報告は、注釈と作成者の組ごとの項目の代わりに、`CreationInfo` について1つの項目を持つ。
 
@@ -1382,9 +1382,9 @@ SPDX 2.3 で表せない注釈は書かない。欠けている部分ごとに�
 - 注釈が空ノードである。
 - `CreationInfo` が IRI を持ち、SPDX 2.3 でアクターを書けない。この損失は `CreationInfo` に位置する。
 
-報告は、各損失とその位置を示す。詳細は、値の全体を持つとは限らない。失われた値は、損失リストのファイルの `original` にある。
+報告は、各損失とその位置を示す。detail は、値の全体を持つとは限らない。失われた値は、損失リストのファイルの `original` にある。
 
-`unsupported-property` の詳細は、プロパティの用語、空白、値を連結したものである。リテラルはそのテキストで、IRI はそのままの形で表す。空ノードは短縮表記で表して、ラベルは使わない。
+`unsupported-property` の detail は、プロパティの用語、空白、値を連結したものである。リテラルはそのテキストで、IRI はそのままの形で表す。空ノードは短縮表記で表して、ラベルは使わない。
 
 | 空ノード | 短縮表記 |
 | --- | --- |
@@ -1401,7 +1401,7 @@ SPDX 2.3 で表せない注釈は書かない。欠けている部分ごとに�
 | クラスのないノード | プロパティの値をコードポイント順に並べて、空白で連結したもの |
 | ほかのノード | クラスを `,` で連結したもの |
 
-アルゴリズムと種類は、`sha1` や `cpe23` のようなローカル名で表す。ほかのパターンの詳細は、上記の各小節に示したものである。
+アルゴリズムと種類は、`sha1` や `cpe23` のようなローカル名で表す。ほかのパターンの detail は、上記の各小節に示したものである。
 
 合成した値の項目は、第8節の位置の形で、出力のフィールドに位置する。項目は、変換が書いた `value` と、`reason` を持つ。リストである値は、`["Tool: bomsmith"]` のように JSON テキストで書く。
 
@@ -1419,7 +1419,7 @@ SPDX 2.3 で表せない注釈は書かない。欠けている部分ごとに�
 | `spdx3-to-spdx2/node-iri` | SPDX 2.3 がこのノードの識別子を保持しないか、文書に別の識別子を付けるため、IRI は書かれない。 |
 | `spdx3-to-spdx2/external-document-checksum` | 外部文書について、SPDX 2.3 で書けるチェックサムが入力にないため、SPDX 2.3 が必須とするチェックサムなしで参照を書く。 |
 | `spdx3-to-spdx2/unread-input` | JSON-LD リーダーが入力のこの部分を読まないため、何も変換されない。 |
-| `spdx3-to-spdx2/lone-surrogate` | 入力に、対になっていない \ud800 から \udfff までの Unicode エスケープがある。これは文字ではないため、U+FFFD に置き換わる。元の値は、エスケープをテキストとして示す。 |
+| `spdx3-to-spdx2/lone-surrogate` | 入力に、ペアになっていない \ud800 から \udfff までの Unicode エスケープがある。これは文字ではないため、U+FFFD に置き換わる。元の値は、エスケープをテキストとして示す。 |
 | `spdx3-to-spdx2/invalid-output` | 文書を無効にする出力の一部を、変換が削除したか置き換えた。これは変換の欠陥である。 |
 <!-- /generated -->
 
@@ -1447,7 +1447,7 @@ SPDX 2.3 への変換の報告に要素の `unsupported-element` があり、結
 
 - 変換は、形式の誤った値をそのままコピーする。例えば、改行を含むライセンス式、16進数ではないハッシュ値、日付ではない `created` である。SPDX 2.3 の JSON Schema は、この出力を受け付ける。SPDX 3 への変換の同じ制限は、第10節に示す。
 - JSON-LD リーダーは、`@language` の有無にかかわらず、値オブジェクト `{"@value": …}` を空ノードとして読む。そのため、変換からはリテラルが見えない。プロパティは `unsupported-property` に、空ノードは `unsupported-element` になる。
-- JSON-LD リーダーは、`@graph` のメンバーを読む。それ以外はすべて、詳細が JSON Pointer と値からなる、文書の `unread-input` になる。これに当たるのは、`@graph` と並ぶキー、`https://spdx.org/rdf/3.0.1/spdx-context.jsonld` 以外の `@context`、ファイルの中で `@context` が定義する用語、ノードの2つ目の識別子、ほかのどこからも指されていない識別子だけを持つノード、および文字列ではない `type` のメンバーである。値が空の配列であるキーは報告しない。
+- JSON-LD リーダーは、`@graph` のメンバーを読む。それ以外はすべて、detail が JSON Pointer と値からなる、文書の `unread-input` になる。これに当たるのは、`@graph` と並ぶキー、`https://spdx.org/rdf/3.0.1/spdx-context.jsonld` 以外の `@context`、ファイルの中で `@context` が定義する用語、ノードの2つ目の識別子、ほかのどこからも指されていない識別子だけを持つノード、および文字列ではない `type` のメンバーである。値が空の配列であるキーは報告しない。
 - 単独のサロゲートを含む文字列またはキーは、第8節と同じく、文書の `lone-surrogate` になる。
 - 形だけが異なる入力は、同じ出力と同じ報告になることがある。このような入力は同じことを述べているので、変換は何も宣言しない。変換が区別しないものは次のとおりである。
   - 順序が異なるか、重複しているプロパティの値。
@@ -1464,8 +1464,8 @@ SPDX 2.3 への変換の報告に要素の `unsupported-element` があり、結
 - IRI が `#SPDXRef-DOCUMENT` の文書では、ベースが `#` になり、名前空間が空になる。この場合は、妥当性ステップが名前空間 `https://spdx.org/spdxdocs/bomsmith-document` を書いて、報告はこれを `synthesized` に記録する。IRI が `#` で始まらない要素には、それぞれ生成した識別子を付ける。
 - 内容と所有者が等しい2つの空ノードのラベルは、入力の順序で決まるカウンターによって異なる。出力がこのカウンターに依存する入力は知られていない。
 - `licenseListVersion` の `a.b.0` は `a.b` と書くが、`synthesized` には記録しない。2つの表記は同じ値であるためである。
-- SPDX 2.3 は、外部文書をリストに持つが、その要素は持たない。出力から戻らない `externalSpdxId` は、`import` のリストのほかの損失がそれを示す場合を除いて、詳細が `import/externalSpdxId <IRI>` の、文書の `unsupported-property` になる。
-- 名前空間のない `ExternalMap` には、詳細が `import` と最初の `externalSpdxId` からなる、マップ全体についての損失が1つあり、ほかの `externalSpdxId` ごとに損失が1つある。名前空間にならない `locationHint`、`definingArtifact`、そのマップの `comment` は、それ自身の損失にならない。損失リストのファイルは、マップの損失の `original` にこれらを持つ。名前空間のあるマップでは、これらをそれぞれ宣言する。名前空間のないマップのハッシュは `unsupported-element` になる。
+- SPDX 2.3 は、外部文書をリストに持つが、その要素は持たない。出力から戻らない `externalSpdxId` は、`import` のリストのほかの損失がそれを示す場合を除いて、detail が `import/externalSpdxId <IRI>` の、文書の `unsupported-property` になる。
+- 名前空間のない `ExternalMap` には、detail が `import` と最初の `externalSpdxId` からなる、マップ全体についての損失が1つあり、ほかの `externalSpdxId` ごとに損失が1つある。名前空間にならない `locationHint`、`definingArtifact`、そのマップの `comment` は、それ自身の損失にならない。損失リストのファイルは、マップの損失の `original` にこれらを持つ。名前空間のあるマップでは、これらをそれぞれ宣言する。名前空間のないマップのハッシュは `unsupported-element` になる。
 - 書かれないスニペットの、2つの数を持つ範囲には損失がない。この場合、その範囲の `beginIntegerRange` または `endIntegerRange` の2つ目以降の値と、ほかのプロパティは、書かれるスニペットではそれぞれ宣言されるが、それ自身の損失にならない。損失リストのファイルは、スニペットの損失の `original` にこれらを持つ。
 
 ## 12. 用語
@@ -1550,4 +1550,4 @@ SPDX 3.0.1 は、CycloneDX 1.6 へ直接変換する。もう1つの経路は、
 
 6個の文書では、失われる値の数がどちらの経路でも同じである。SPDX 2.3 へのステップでは、要素、プロパティ、IRI の損失が増える。この経路で損失が減る文書はない。
 
-SPDX 2.3 と CycloneDX は、SPDX 3.0.1 を経由して相互に変換する。損失リストは、ステップごとに1つ作る（[loss-list.md](loss-list.md) の「Directions」）。
+SPDX 2.3 と CycloneDX は、SPDX 3.0.1 を経由して相互に変換する。損失リストは、ステップごとに1つ作る（[loss-list.md](loss-list.md) の「変換の方向」）。

@@ -456,7 +456,7 @@
               }
             },
             "then": {
-              "description": "A reference names no element of the document or of a listed external document, so what would point at it is dropped."
+              "description": "The DocumentRef- name of a reference is not in externalDocumentRefs, so what would point at it is dropped."
             }
           },
           {

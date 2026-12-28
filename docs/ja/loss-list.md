@@ -17,7 +17,7 @@ bomsmith restore CONTEXT OUTPUT LOSSES.json RESTORED.json REPORT.json
 
 `CONTEXT` は、`spec-sources/spdx-context.jsonld` のような、SPDX 3.0.1 の JSON-LD コンテキストファイルである。
 
-- `--loss-list` がない場合、`bomsmith convert` は損失リストを書かない。規則が損失を宣言したときは、そのことを標準エラー出力に1行で示す。この場合、この文書で述べる比較はしない。比較には、変換そのものより長い時間がかかるためである。
+- `--loss-list` がない場合、`bomsmith convert` は損失リストを書かない。規則が損失を宣言したときは、そのことを標準エラー出力に1行で示す。損失リストを書かない場合、この文書で述べる比較はしない。比較には、変換そのものより長い時間がかかるためである。
 - `--fail-on-loss` があって `--loss-list` がない場合、この行は `bomsmith: spdx2-to-spdx3: 3 losses (no-assertion 1, spelling 2)` のように損失の件数を示す。
 - `--fail-on-loss` がある場合、`summary.total` が0でなく、0以外の終了コードになるほかの条件にも当てはまらなければ、`bomsmith convert` は終了コード3で終わる。このオプションがなければ、損失によって終了コードは変わらない。
 - `bomsmith restore` は、変換の方向を損失リストから読み取る。
@@ -211,7 +211,7 @@ SPDX の文書では、値が空の配列であるキーは事実にならない
 | `location` | `element` は要素の識別子であり、文書の場合は空になる。`field` は、その要素からの JSON Pointer である。 |
 | `original`、`converted` | 入力の値と、再変換した文書の値。 |
 | `originalElement`、`convertedElement` | 文書のその位置に要素がある場合に、`original` または `converted` の代わりに書く、その要素の識別子。 |
-| `detail` | 人が読むための、種類の意味。SPDX 2.3 への変換の損失では、`Detail:` の後の文字列が報告の詳細である。注釈から失われる作成者については、最初の1人を示す。 |
+| `detail` | 人が読むための、種類の意味。SPDX 2.3 への変換の損失では、`Detail:` の後の文字列が報告の detail である。注釈から失われる作成者については、最初の1人を示す。 |
 
 配列のメンバーの場合、`field` は `/-` で終わる。RFC 6901 の `-` は最後のメンバーの次を表す。RFC 6902 ではその位置にメンバーを追加する。パスの末尾にある `-` という名前のキーは、RFC 6901 が使わない `~2` で表す。
 
@@ -353,7 +353,7 @@ SHA-256 が一致しない場合、このコマンドは警告を表示する。
 
 `schema/loss-list.schema.json` に、すべての種類とその意味がある。
 
-- `spdx2-to-spdx3` の種類は、変換規則の第8節のパターンから最初の部分を除いたものである。
+- `spdx2-to-spdx3` の種類は、変換規則の第8節の各パターンの名前から、先頭の方向の部分を除いたものである。
 - `spdx3-to-spdx2` の種類は、第11節の損失パターンである。
 - `spdx3-to-cyclonedx` の種類は、`unsupported`、`node-iri`、`unread-input`、`lone-surrogate` である。
 - `cyclonedx-to-spdx3` は、読んだ入力の部分をすべて保存する。そのため、固有の種類は `lone-surrogate` だけである。

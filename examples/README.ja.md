@@ -14,11 +14,11 @@
 
 ## 入力の由来
 
-入力はすべて bomsmith プロジェクトが書いたものであり、第三者に由来する入力はない。`lossy` は意図的に誤った形式にしてあるので、その出力は正しい SPDX 3.0.1 ではない。`roundtrip.spdx.json` と `roundtrip.report.json` は、bomsmith が出力から作成した。入力、出力、報告、変換した SPDX 2.3 の文書のライセンスは、このリポジトリと同じ Apache-2.0 である。
+入力はすべて bomsmith プロジェクトが書いたものであり、第三者に由来する入力はない。`lossy` は意図的に誤った形式にしてあるので、その出力は妥当な SPDX 3.0.1 ではない。`roundtrip.spdx.json` と `roundtrip.report.json` は、bomsmith が出力から作成した。入力、出力、報告、変換した SPDX 2.3 の文書のライセンスは、このリポジトリと同じ Apache-2.0 である。
 
 ## 実例の一覧
 
-| 実例 | 入力 | 出力の要素数 | 損失 | 損失パターン | SPDX 2.3 への変換の損失 | SPDX 2.3 への変換の損失パターン | SPDX 2.3 への変換で生成した値 |
+| 実例 | 入力 | 出力の要素数 | 損失 | 損失パターン | SPDX 2.3 への変換の損失 | SPDX 2.3 への変換の損失パターン | SPDX 2.3 への変換で合成した値 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [`yocto-recipe-zlib`](yocto-recipe-zlib/) | `tests/regression/files/tests-data/yocto/recipe-zlib.spdx.json` | 11 | 3 | `no-assertion` 1, `relationship-source` 1, `unknown-value` 1 | 0 | none | 3 |
 | [`yocto-zlib`](yocto-zlib/) | `tests/regression/files/tests-data/yocto/zlib.spdx.json` | 16 | 4 | `no-assertion` 1, `relationship-source` 2, `unknown-value` 1 | 0 | none | 2 |

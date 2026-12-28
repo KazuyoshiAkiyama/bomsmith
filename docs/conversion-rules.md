@@ -509,7 +509,7 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | `spdx2-to-spdx3/relationship-type` | The relationship type is outside the mapping table, or SPDX 3 cannot tell it from another type (PATCH_APPLIED and PATCH_FOR). |
 | `spdx2-to-spdx3/relationship-source` | The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion to SPDX 2.3 adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles. |
 | `spdx2-to-spdx3/spelling` | The conversion to SPDX 2.3 writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back. |
-| `spdx2-to-spdx3/unresolved-reference` | A reference names no element of the document or of a listed external document, so what would point at it is dropped. |
+| `spdx2-to-spdx3/unresolved-reference` | The DocumentRef- name of a reference is not in externalDocumentRefs, so what would point at it is dropped. |
 | `spdx2-to-spdx3/unknown-value` | An enumerated value is outside the mapping table, so it is replaced by other or dropped. |
 | `spdx2-to-spdx3/actor` | An actor string is not Person, Organization or Tool followed by a name, or is not allowed in this field, so it is dropped. |
 | `spdx2-to-spdx3/license-info-joined` | Several license expressions of one file or snippet are joined into one expression with AND. |

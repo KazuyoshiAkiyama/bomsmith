@@ -13,4 +13,4 @@ bomsmith は、SPDX 2.3、SPDX 3.0.1、CycloneDX の間で SBOM を変換する�
 
 {links}
 
-`lossy` は意図的に誤った形式にしてあるので、その出力は正しい SPDX 3.0.1 ではない。
+`lossy` は意図的に誤った形式にしてあるので、その出力は妥当な SPDX 3.0.1 ではない。

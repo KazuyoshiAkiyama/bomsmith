@@ -49,7 +49,7 @@ loss_kinds! {
     Spelling "spelling"
     "The conversion to SPDX 2.3 writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back."
     UnresolvedReference "unresolved-reference"
-    "A reference names no element of the document or of a listed external document, so what would point at it is dropped."
+    "The DocumentRef- name of a reference is not in externalDocumentRefs, so what would point at it is dropped."
     UnknownValue "unknown-value"
     "An enumerated value is outside the mapping table, so it is replaced by other or dropped."
     Actor "actor"
