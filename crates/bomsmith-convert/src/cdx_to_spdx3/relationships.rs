@@ -472,7 +472,7 @@ impl Converter<'_> {
             class,
             name,
             email,
-            agent: super::agent_iri(self.input, class, name, email),
+            agent: super::agent_iri(self.input, class, Some(name), email),
             created: time::to_utc(&annotation.timestamp),
             kept_annotator: (!is_held).then_some(annotator),
         }

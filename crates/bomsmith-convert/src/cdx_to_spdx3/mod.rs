@@ -59,19 +59,31 @@ fn only_keys(json: &Json, keys: &[&str]) -> bool {
     }
 }
 
-fn all_are_named(contacts: &Json) -> bool {
-    let contacts = read_as::<Vec<Contact>>(contacts).unwrap_or_default();
-    contacts.iter().all(|contact| contact.name.is_some())
+fn is_identified(contact: &Contact) -> bool {
+    contact.name.is_some() || contact.email.as_deref().is_some_and(is_written_email)
+}
+
+pub(crate) fn is_written_email(text: &str) -> bool {
+    let is_refused = |c| matches!(c, ' ' | '\t' | '\r' | '\n' | '<' | '>' | ',');
+    text.split_once('@').is_some_and(|(user, host)| {
+        !user.is_empty() && !host.is_empty() && !host.contains('@') && !text.contains(is_refused)
+    })
 }
 
 fn organization_name(json: &Json) -> Option<String> {
     read_as::<Organization>(json)?.name
 }
 
-pub(crate) fn agent_iri(input: &Input, class: &str, name: &str, email: Option<&str>) -> String {
+pub(crate) fn agent_iri(
+    input: &Input,
+    class: &str,
+    name: Option<&str>,
+    email: Option<&str>,
+) -> String {
     let class = iri(class);
-    let parts: Vec<&str> = ["agent", &*class, name].into_iter().chain(email).collect();
-    input.generated(&parts)
+    let kind = name.map_or("agent without a name", |_| "agent");
+    let parts = [kind, &*class].into_iter().chain(name).chain(email);
+    input.generated(&parts.collect::<Vec<_>>())
 }
 
 fn tool_names(tools: &Json) -> Vec<String> {
@@ -311,10 +323,10 @@ impl<'a> Converter<'a> {
         }
     }
 
-    fn agent(&mut self, class: &str, name: &str, email: Option<&str>) -> String {
+    fn agent(&mut self, class: &str, name: Option<&str>, email: Option<&str>) -> String {
         let agent = agent_iri(self.input, class, name, email);
         let element = self.element(&agent, class);
-        self.text(&element, "name", name);
+        self.optional_text(&element, "name", name);
         if let Some(email) = email {
             let identifier = blank("extid", &[&agent, email]);
             self.part(
@@ -341,17 +353,17 @@ impl<'a> Converter<'a> {
         name: &str,
         email: Option<&str>,
     ) {
-        let agent = self.agent(class, name, email);
+        let agent = self.agent(class, Some(name), email);
         self.link(subject, predicate, &agent);
     }
 
     fn persons(&mut self, subject: &Term, predicate: &str, contacts: &Json) -> bool {
-        for contact in read_as::<Vec<Contact>>(contacts).unwrap_or_default() {
-            if let Some(name) = &contact.name {
-                self.link_agent(subject, predicate, "Person", name, contact.email.as_deref());
-            }
+        let persons = read_as::<Vec<Contact>>(contacts).unwrap_or_default();
+        for Contact { name, email, .. } in persons.iter().filter(|person| is_identified(person)) {
+            let agent = self.agent("Person", name.as_deref(), email.as_deref());
+            self.link(subject, predicate, &agent);
         }
-        only_keys(contacts, &["name", "email"]) && all_are_named(contacts)
+        only_keys(contacts, &["name", "email"]) && persons.iter().all(is_identified)
     }
 
     fn organization(&mut self, subject: &Term, predicate: &str, organization: &Json) -> bool {
@@ -366,7 +378,7 @@ impl<'a> Converter<'a> {
         let authors = authors
             .and_then(read_as::<Vec<Contact>>)
             .unwrap_or_default();
-        authors.iter().any(|author| author.name.is_some())
+        authors.iter().any(is_identified)
             || self
                 .input
                 .metadata_field("manufacturer")
@@ -513,6 +525,13 @@ impl<'a> Converter<'a> {
                 return self.organization(&element, "originatedBy", value);
             }
             "authors" => return self.persons(&element, "originatedBy", value),
+            "swid" => {
+                let tag = value.get("tagId").and_then(Json::as_text);
+                if let Some(tag) = tag.filter(|tag| !is_blank(tag)) {
+                    self.identifier(&component.iri, "swid", tag, None);
+                }
+                return false;
+            }
             "hashes" => return self.hashes(&component.iri, value),
             "licenses" => return self.licenses(&component.iri, value),
             "omniborId" => return self.content_identifiers(&component.iri, "gitoid", value),
@@ -552,6 +571,17 @@ impl<'a> Converter<'a> {
             "name" => self.text(&element, "name", &component_name(component, text)),
             "version" if !is_file => self.text(&element, "software_packageVersion", text),
             "description" => self.text(&element, "description", text),
+            "author" if !is_blank(text) => {
+                self.link_agent(&element, "originatedBy", "Agent", text, None);
+            }
+            // SPDX 3.0.1 allows one `suppliedBy`.
+            "publisher" if !is_blank(text) => {
+                let supplier = component.fields.get("supplier");
+                if supplier.is_some_and(|supplier| !value_is_unnamed(supplier)) {
+                    return false;
+                }
+                self.link_agent(&element, "suppliedBy", "Agent", text, None);
+            }
             "copyright" if is_blank(text) => {
                 self.text(&element, "software_copyrightText", "NOASSERTION");
                 return false;
@@ -715,7 +745,7 @@ impl<'a> Converter<'a> {
 }
 
 fn value_is_unnamed(organization: &Json) -> bool {
-    organization_name(organization).is_none()
+    organization_name(organization).is_none_or(|name| is_blank(&name))
 }
 
 fn repeated(texts: impl IntoIterator<Item = String>) -> HashSet<String> {

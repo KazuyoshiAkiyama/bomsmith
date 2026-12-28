@@ -1391,7 +1391,7 @@ A blank node without a name, a part of CycloneDX without a `bom-ref`, and an ide
 
 ## B64. What the packs accept as present
 
-A review of `check` on 2026-12-28 found that an empty version and a license `NOASSERTION` satisfied the rules of the packs, and that the rules did not see some fields. The maintainer decided on 2026-12-28 to correct both.
+A review of `check` on 2026-12-28 found that an empty version and a license `NOASSERTION` satisfied the rules of the packs, and that the rules did not see some fields. The maintainer decided on 2026-12-28 to correct both. B65 has the fields of CycloneDX.
 
 What states nothing:
 
@@ -1409,3 +1409,14 @@ What the rules read:
 The pack `core` does not change. Its rules repeat SPDX 3.0.1, which accepts these values.
 
 The conversion moves the checksums of an SPDX 2.3 package with a `packageFileName` to its distribution file. The hash rules of `cisa` and `bsi-tr-03183-2` accept the hash of that file, because BSI TR-03183-2 asks for the hash of the deployable form.
+
+## B65. The publisher, the author, and the SWID tag of a CycloneDX component
+
+The conversion kept these fields only as extension properties, so the rule packs and every other reader of SPDX 3 missed them. The maintainer decided on 2026-12-28 that bomsmith reads them.
+
+- **Map them in the conversion (adopted).** `publisher` is `suppliedBy`, `author` is `originatedBy`, and the `tagId` of `swid` is an `externalIdentifier`. The class of a publisher or an author is `Agent`, because CycloneDX 1.6 allows persons and organizations in both. The reverse conversion writes an `Agent` back to the same field. Every reader of the output benefits.
+- Read the extension properties in the rule packs. The output stays the same, but only bomsmith sees the fields, and each pack needs more rules.
+- Class `Organization`. SPDX 2.3 could then hold the publisher as a supplier, but the class is a guess.
+- Do nothing. The packs report a missing supplier for a component with a publisher.
+
+`supplier` wins over `publisher`, because SPDX 3.0.1 allows one `suppliedBy`. An author with only an email becomes a `Person` without a name, because `name` is optional in SPDX 3.0.1. SPDX 2.3 needs the kind and the name of an actor, so a conversion on to SPDX 2.3 reports these agents as losses.

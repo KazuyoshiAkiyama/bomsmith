@@ -315,6 +315,21 @@ class Packs(unittest.TestCase):
         self.assertTrue(warnings(" "))
         self.assertFalse(warnings("S"))
 
+    def test_the_packs_read_the_publisher_the_author_and_the_swid_tag_of_cyclonedx(self):
+        def failed(pack, **fields):
+            component = {"type": "library", "bom-ref": "p", "name": "p", **fields}
+            _, [found] = bomsmith({"bomFormat": "CycloneDX", "specVersion": "1.6", "metadata": {"authors": [{"email": "a@e.org"}]}, "components": [component]},
+                                  "--pack", pack, format="cdx")
+            return {r["rule"].rsplit(":", 1)[-1] for r in found["results"]}
+        for pack, rule, fields in (("ntia", "SupplierName", {"publisher": "P"}), ("cisa", "ComponentProducer", {"author": "A"}),
+                                   ("cisa", "ComponentIdentifiers", {"swid": {"tagId": "t", "name": "n"}})):
+            with self.subTest(rule):
+                self.assertIn(rule, failed(pack))
+                self.assertNotIn(rule, failed(pack, **fields))
+                self.assertIn(rule, failed(pack, **{k: {"tagId": "", "name": "n"} if k == "swid" else "" for k in fields}))
+        self.assertNotIn("AuthorOfSbomData", failed("ntia"))
+        self.assertNotIn("SbomCreator", failed("bsi-tr-03183-2"))
+
     def test_a_link_is_a_dependency_relationship(self):
         library = {"type": "software_Package", "spdxId": NS + "q", "name": "q"}
         for kind, is_dependency in (("hasStaticLink", True), ("hasDynamicLink", True), ("hasOptionalDependency", True), ("hasExample", False)):

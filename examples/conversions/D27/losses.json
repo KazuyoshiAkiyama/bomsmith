@@ -1,0 +1,33 @@
+{
+  "version": 5,
+  "tool": "bomsmith",
+  "toolVersion": "0.1.0",
+  "from": {
+    "version": "1.6",
+    "format": "CycloneDX",
+    "serialization": "JSON"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+    "sha256": "b32cae65c756fc563e6a810c61af58562697e7f51c595e3ff06cebfc1656bd97",
+    "contentSha256": "6f7d2a7df38c78acc14edc6a3a2ae5037916cdc0d5e8666ad78c91f2090ed827"
+  },
+  "output": {
+    "documentId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+    "sha256": "4ff56d1a2609a94c364346e0f865781c4eb8f78725aa2e5cb27991b65a65aea4"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 0,
+    "byKind": {}
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [],
+  "unread": []
+}

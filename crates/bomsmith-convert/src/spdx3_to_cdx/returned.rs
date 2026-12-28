@@ -266,14 +266,14 @@ fn element_names(
     for node in source.nodes.iter().filter(|node| !is_blank(&node.subject)) {
         let mut classes = node.classes();
         let (class, more) = (classes.next(), classes.next());
-        let class = ["Person", "Organization", "Tool", "SoftwareAgent"]
+        let class = ["Person", "Organization", "Tool", "SoftwareAgent", "Agent"]
             .into_iter()
             .find(|name| class == Some(&iri(name)) && more.is_none());
         if let Some(class) = class
             && let Some(Agent { name, email }) = plan.agent(node)
         {
             let email = email.filter(|_| class == "Person");
-            let agent = agent_iri(back, class, &name, email);
+            let agent = agent_iri(back, class, name.as_deref(), email);
             names.insert(node.subject.clone(), Term::Iri(agent.into()));
         }
     }

@@ -1022,6 +1022,62 @@
    }
   },
   {
+   "id": "D27",
+   "group": "CycloneDX to SPDX 3",
+   "title": "A publisher, an author, and a SWID tag",
+   "situation": "The component `lib` has a `publisher`, an `author`, and a `swid`. The author of the SBOM has an email and no name.",
+   "result": "The publisher becomes `suppliedBy`, and the author becomes `originatedBy`. The `tagId` of the SWID tag becomes an external identifier. The author of the SBOM becomes a `Person` with an email.",
+   "reason": "A tool that reads SPDX 3 then finds the supplier and the identifier, and `bomsmith check` counts them. CycloneDX does not say whether the publisher is a person or an organization, so the class is `Agent`.",
+   "look": "`suppliedBy` leads to the `Agent` with the name `Example Press`. When a component also names a `supplier`, the supplier takes this place, because SPDX 3 allows one. An extension property then keeps the publisher.",
+   "record": "B65",
+   "input": "d27.cdx.json",
+   "steps": [
+    "cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"name\":\"Example Press\""
+    ],
+    [
+     "output",
+     "has",
+     "\"identifier\":\"example.org-lib-1.0\""
+    ],
+    [
+     "output",
+     "has",
+     "\"identifier\":\"ann@example.org\""
+    ],
+    [
+     "output",
+     "lacks",
+     "bomsmith:cdx:publisher"
+    ]
+   ],
+   "marks": {
+    "input": [
+     "\"email\"",
+     "\"publisher\"",
+     "\"author\"",
+     "\"tagId\""
+    ],
+    "steps": [
+     {
+      "output": [
+       "\"suppliedBy\"",
+       "\"originatedBy\"",
+       "\"Example Press\"",
+       "\"Ann and Bob\"",
+       "\"example.org-lib-1.0\"",
+       "ann@example.org"
+      ]
+     }
+    ]
+   }
+  },
+  {
    "id": "J11",
    "group": "SPDX 3 to CycloneDX",
    "title": "AI models and datasets in CycloneDX",

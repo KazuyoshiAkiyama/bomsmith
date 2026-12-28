@@ -1,0 +1,117 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SpdxDocument",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
+      "creationInfo": "_:creationinfo",
+      "element": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-7b71c1e72559c7e9",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-ab919b3ef4d6941f",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-eb64262ed41e3f1d",
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib"
+      ],
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx-roots",
+              "extension_cdxPropValue": "true"
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:specVersion",
+              "extension_cdxPropValue": "\"1.6\""
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:version",
+              "extension_cdxPropValue": "1"
+            }
+          ]
+        }
+      ],
+      "rootElement": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-Sbom",
+      "creationInfo": "_:creationinfo",
+      "element": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib"
+      ],
+      "rootElement": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib"
+      ]
+    },
+    {
+      "type": "Agent",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-7b71c1e72559c7e9",
+      "creationInfo": "_:creationinfo",
+      "name": "Example Press"
+    },
+    {
+      "type": "Agent",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-ab919b3ef4d6941f",
+      "creationInfo": "_:creationinfo",
+      "name": "Ann and Bob"
+    },
+    {
+      "type": "Person",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-eb64262ed41e3f1d",
+      "creationInfo": "_:creationinfo",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "email",
+          "identifier": "ann@example.org"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib",
+      "creationInfo": "_:creationinfo",
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:swid",
+              "extension_cdxPropValue": "{\"name\":\"lib\",\"tagId\":\"example.org-lib-1.0\"}"
+            }
+          ]
+        }
+      ],
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "swid",
+          "identifier": "example.org-lib-1.0"
+        }
+      ],
+      "name": "lib",
+      "originatedBy": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-ab919b3ef4d6941f"
+      ],
+      "software_packageVersion": "1.0",
+      "software_primaryPurpose": "library",
+      "suppliedBy": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-7b71c1e72559c7e9"
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#bomsmith-eb64262ed41e3f1d"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

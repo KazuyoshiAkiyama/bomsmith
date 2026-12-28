@@ -171,6 +171,19 @@ class ConvertToCdx(Conversion):
         self.assertNotIn("supplier", b)
         self.assertEqual({(s, p, d) for s, p, d in losses if s in ("n3", "n4")}, {("n4", "suppliedBy", BASE + "n2")})
 
+    def test_an_agent_of_no_known_kind_is_a_publisher_or_an_author(self):
+        agents = [{"type": "Agent", "name": "S"}, {"type": "Agent", "name": "A"}, {"type": "Agent"}]
+        d, losses = self.out(*agents, package(suppliedBy=BASE + "n0", originatedBy=[BASE + "n1"]), package(suppliedBy=BASE + "n2"))
+        a, b = d["components"]
+        self.assertEqual((a["publisher"], a["author"]), ("S", "A"))
+        self.assertNotIn("publisher", b)
+        self.assertEqual({(s, p, d) for s, p, d in losses if s in ("n3", "n4")}, {("n4", "suppliedBy", BASE + "n2")})
+
+    def test_a_person_with_only_an_email_is_an_author(self):
+        email = {"type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": "p@e.org"}
+        d, losses = self.out({"type": "Person", "externalIdentifier": [email]}, package(originatedBy=[BASE + "n0"]))
+        self.assertEqual((d["components"][0]["authors"], {p for s, p, _ in losses if s in ("n0", "n1")}), ([{"email": "p@e.org"}], {"spdx3-to-cdx/node-iri"}))
+
     def test_external_references(self):
         ref = lambda t, *urls, **m: {"type": "ExternalRef", "externalRefType": t, "locator": list(urls), **m}
         for kind, name in REFERENCES.items():

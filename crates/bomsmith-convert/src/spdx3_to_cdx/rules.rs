@@ -7,7 +7,8 @@ use crate::cdx_to_spdx3::input::{bom_link, is_uuid_urn, items, percent_encode};
 use crate::cdx_to_spdx3::licenses::is_one_id;
 use crate::cdx_to_spdx3::relationships::{states_relationship, vex_status};
 use crate::cdx_to_spdx3::{
-    CONTAINED_BY, KEPT_TYPE, SYFT_CPE, cpe_type, is_media_type, is_security_txt, purl_uses_group,
+    CONTAINED_BY, KEPT_TYPE, SYFT_CPE, cpe_type, is_media_type, is_security_txt, is_written_email,
+    purl_uses_group,
 };
 use crate::mapping::is_blank;
 use crate::spdx3_to_spdx2::context::{SharedExpression, read_license};
@@ -101,37 +102,37 @@ fn with_kept<'a, R: Value>(
 }
 
 pub(super) struct Agent<'g> {
-    pub name: String,
+    pub name: Option<String>,
     pub email: Option<&'g str>,
 }
 
-fn is_written_email(text: &str) -> bool {
-    let is_refused = |c| matches!(c, ' ' | '\t' | '\r' | '\n' | '<' | '>' | ',');
-    text.split_once('@').is_some_and(|(user, host)| {
-        !user.is_empty() && !host.is_empty() && !host.contains('@') && !text.contains(is_refused)
-    })
+impl Agent<'_> {
+    fn name_as_json(&self) -> Option<Json> {
+        self.name.as_deref().and_then(some_text)
+    }
 }
 
 fn contact(agent: &Agent) -> Json {
     object([
-        ("name", some_text(&agent.name)),
+        ("name", agent.name_as_json()),
         ("email", agent.email.map(Json::from)),
     ])
 }
 
 fn organization(agent: &Agent) -> Json {
-    object([("name", some_text(&agent.name))])
+    object([("name", agent.name_as_json())])
 }
 
 /// SPDX 2.3 clause 6.8 writes a tool as `name-version`.
 fn tool(agent: &Agent) -> Json {
-    let parts = agent.name.rsplit_once('-').filter(|(name, version)| {
+    let whole = agent.name.as_deref().unwrap_or_default();
+    let parts = whole.rsplit_once('-').filter(|(name, version)| {
         let version = version.strip_prefix('v').unwrap_or(version);
         !name.is_empty() && version.starts_with(|c: char| c.is_ascii_digit())
     });
     let (name, version) = match parts {
         Some((name, version)) => (name, Some(version)),
-        None => (&*agent.name, None),
+        None => (whole, None),
     };
     object([
         ("type", some_text("application")),
@@ -351,7 +352,7 @@ fn hashed_uuid(text: &str) -> String {
 
 impl<'g> Plan<'g> {
     pub(crate) fn agent(&self, node: &'g Node) -> Option<Agent<'g>> {
-        let name = node.text("name")?;
+        let name = node.text("name");
         let mut identifiers = self.source.nodes_at(node, "externalIdentifier");
         let email = identifiers.find_map(|identifier| {
             let kind = only_member(
@@ -363,16 +364,16 @@ impl<'g> Plan<'g> {
                 .text("identifier")
                 .filter(|_| kind.as_deref() == Some("email"))
         });
-        Some(match email {
-            Some(email) if !is_written_email(email) => Agent {
-                name: format!("{name} ({email})"),
-                email: None,
-            },
-            email => Agent {
-                name: name.to_owned(),
-                email,
-            },
-        })
+        let (name, email) = match (name, email) {
+            (Some(name), Some(email)) if !is_written_email(email) => {
+                (Some(format!("{name} ({email})")), None)
+            }
+            (name, email) => (
+                name.map(str::to_owned),
+                email.filter(|email| is_written_email(email)),
+            ),
+        };
+        (name.is_some() || email.is_some()).then_some(Agent { name, email })
     }
 
     fn agents(&self, node: &'g Node, property: &str, class: &str) -> Vec<Agent<'g>> {
@@ -380,7 +381,12 @@ impl<'g> Plan<'g> {
         agents
             .filter(|agent| agent.is_a(&[class]))
             .filter_map(|agent| self.agent(agent))
+            .filter(|agent| class == "Person" || agent.name.is_some())
             .collect()
+    }
+
+    fn name_of_agent(&self, node: &'g Node, property: &str) -> Option<Json> {
+        self.agents(node, property, "Agent").first()?.name_as_json()
     }
 
     fn organization(&self, node: &'g Node, property: &str) -> Option<Json> {
@@ -588,6 +594,8 @@ impl<'g> Plan<'g> {
             ("supplier", self.organization(node, "suppliedBy")),
             ("manufacturer", self.organization(node, "originatedBy")),
             ("authors", self.persons(node, "originatedBy")),
+            ("author", self.name_of_agent(node, "originatedBy")),
+            ("publisher", self.name_of_agent(node, "suppliedBy")),
             ("version", text("software_packageVersion")),
             ("description", text("description")),
             ("hashes", list(hashes)),
@@ -847,7 +855,8 @@ impl<'g> Plan<'g> {
         let info = self.source.nodes_at(annotation, "creationInfo").next()?;
         let of_class = |class, key, write: fn(&Agent) -> Json| {
             let agents = self.agents(info, "createdBy", class);
-            Some(object([(key, Some(write(agents.first()?)))]))
+            let agent = agents.iter().find(|agent| agent.name.is_some())?;
+            Some(object([(key, Some(write(agent)))]))
         };
         of_class("Organization", "organization", organization)
             .or_else(|| of_class("Person", "individual", contact))

@@ -1,0 +1,28 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "type": "library",
+      "author": "Ann and Bob",
+      "bom-ref": "lib",
+      "name": "lib",
+      "publisher": "Example Press",
+      "swid": {
+        "name": "lib",
+        "tagId": "example.org-lib-1.0"
+      },
+      "version": "1.0"
+    }
+  ],
+  "metadata": {
+    "authors": [
+      {
+        "email": "ann@example.org"
+      }
+    ],
+    "timestamp": "2026-01-01T00:00:00Z"
+  },
+  "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+  "specVersion": "1.6",
+  "version": 1
+}

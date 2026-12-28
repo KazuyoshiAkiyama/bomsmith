@@ -18,7 +18,7 @@
 | `serialNumber` (`urn:uuid:…`) | Namespace `<serialNumber>#`. If it is absent, `urn:bomsmith:cdx:<hash of the file name>#`. |
 | The whole BOM | An `SpdxDocument` (`<namespace>SPDXRef-DOCUMENT`) and a `software_Sbom` (`<namespace>SPDXRef-Sbom`, `rootElement` = `metadata.component`). The document `rootElement` is that one Sbom (the same shape as Yocto's SPDX 3. The maintainer's decision, `docs/development/open-questions.md` B21). |
 | `metadata.timestamp` | `CreationInfo.created` |
-| `metadata.authors[]` | A `Person` (`name`, and `email` as an `externalIdentifier`) in `createdBy`. |
+| `metadata.authors[]` | A `Person` (`name`, and `email` as an `externalIdentifier`) in `createdBy`. An author with an email and no name is a `Person` without `name` (B65). |
 | `metadata.manufacturer.name` (1.6, the organization that built the BOM) | An `Organization` in `createdBy`. The original JSON is also kept in an extension property. In the reverse direction, the first `Organization` in `createdBy` becomes `metadata.manufacturer`, and every later one is a loss. SPDX 2 `Creator: Organization:` was being dropped on the way to CycloneDX. |
 | `metadata.tools.components[]` (and the 1.4 form `tools[]`) | A `Tool` in `createdUsing` (the name is `name-version`). If there is no author, a `SoftwareAgent` of the same name goes in `createdBy`. In the reverse direction, split `name-version` into `name` and `version` when the part after the last `-` is digits, or `v` plus digits. That is the SPDX 2 section 6.8 spelling. |
 | `metadata.lifecycles[].phase` | `software_sbomType`. design to design, pre-build to source, build to build, post-build to analyzed, operations to deployed, discovery and decommission to an extension. A lifecycle that has the name `runtime` and no phase is runtime, in both directions (protobom). |
@@ -39,7 +39,10 @@
 | Any other `type` | `software_Package`. `software_primaryPurpose` keeps application, framework, library, container, platform, firmware, and device as they are. operating-system to operatingSystem, device-driver to deviceDriver, machine-learning-model to model, data to data, cryptographic-asset to other (plus an extension). |
 | `bom-ref` | IRI `<namespace><percent-encoded bom-ref>`. If it is absent, `<namespace>bomsmith-<hash of the position>`. |
 | `name`, `version`, and `description` | `name`, `software_packageVersion`, and `description`. When `purl` is npm or Composer and `group` is present, the name becomes `group/name` (`@babel/core`). That is how SPDX tools name them. A scanner that matches on the name cannot find `core`. Grype was missing 4 vulnerabilities. On write-back, drop the `group/` prefix. This is a judgment. `software_packageVersion` exists only on a package in SPDX 3, so a `version` whose `type` is `file` keeps the original JSON in the extension property `bomsmith:cdx:version`. |
-| `supplier.name` | `suppliedBy` (an `Organization`) |
+| `supplier.name` | `suppliedBy` (an `Organization`). A blank name names no supplier. |
+| `publisher` | `suppliedBy` (an `Agent`), when `supplier` has no name. Otherwise the extension property `bomsmith:cdx:publisher`, because SPDX 3 allows one `suppliedBy` (B65). |
+| `author` | `originatedBy` (an `Agent`) (B65) |
+| `swid` | `externalIdentifier` of the type `swid` with the `tagId`. The original JSON is also kept in the extension property `bomsmith:cdx:swid` (B65). |
 | `manufacturer.name` (1.6) and `authors[]` | `originatedBy` (an `Organization` or a `Person`) |
 | `hashes[]` | `verifiedUsing` (a `Hash`). MD5 to md5, SHA-1 to sha1, SHA-256 to sha256, SHA-384, SHA-512, SHA3-256 to sha3_256, SHA3-384, SHA3-512, BLAKE2b-256 to blake2b256, BLAKE2b-384, BLAKE2b-512, BLAKE3 to blake3. |
 | `licenses` whose `acknowledgement` is concluded | A `hasConcludedLicense` relationship |
@@ -53,7 +56,7 @@
 | `mime-type` | `contentType`. SPDX 3 has this only on a file, so anything other than `file` uses the extension property `bomsmith:cdx:mime-type`. |
 | Nested `components[]` | A `contains` relationship from the parent |
 | `properties[]` | An extension property, under the original name |
-| `group`, `scope`, `publisher`, `swid`, `pedigree`, `evidence`, `releaseNotes`, `modelCard`, `data`, `cryptoProperties`, `tags`, `modified`, `author`, and `signature` | Extension property `bomsmith:cdx:<name>` |
+| `group`, `scope`, `pedigree`, `evidence`, `releaseNotes`, `modelCard`, `data`, `cryptoProperties`, `tags`, `modified`, `signature`, and a blank `publisher` or `author` | Extension property `bomsmith:cdx:<name>` |
 
 External-reference types. vcs to vcs, issue-tracker to issueTracker, website to altWebPage, advisories to securityAdvisory, mailing-list to mailingList, social to socialMedia, chat to chat, documentation to documentation, support to support, source-distribution to sourceArtifact, distribution to altDownloadLocation, license to license, build-meta to buildMeta, build-system to buildSystem, release-notes to releaseNotes, threat-model to securityThreatModel, adversary-model to securityAdversaryModel, risk-assessment to riskAssessment, vulnerability-assertion to vulnerabilityDisclosureReport, exploitability-statement to vulnerabilityExploitabilityAssessment, pentest-report to securityPenTestReport, static-analysis-report to staticAnalysisReport, dynamic-analysis-report to dynamicAnalysisReport, runtime-analysis-report to runtimeAnalysisReport, component-analysis-report to componentAnalysisReport, certification-report to certificationReport, rfc-9116 to securityPolicy, and anything else to other (the original type is kept at the start of `comment` as `cdx:<type>`).
 

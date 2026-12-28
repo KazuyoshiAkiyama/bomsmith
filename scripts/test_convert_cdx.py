@@ -81,7 +81,7 @@ class Output:
 
 
 def contacts(agents):
-    return [{"name": a["name"], **({"email": a["externalIdentifier"][0]["identifier"]} if "externalIdentifier" in a else {})}
+    return [{**({"name": a["name"]} if "name" in a else {}), **({"email": a["externalIdentifier"][0]["identifier"]} if "externalIdentifier" in a else {})}
             for a in agents]
 
 
@@ -124,12 +124,15 @@ def component(o, node):
         if p in node:
             c[key] = node[p]
     if "suppliedBy" in node:
-        c["supplier"] = {"name": o.nodes[node["suppliedBy"]]["name"]}
+        agent = o.nodes[node["suppliedBy"]]
+        c.update({"publisher": agent["name"]} if agent["type"] == "Agent" else {"supplier": {"name": agent["name"]}})
     agents = [o.nodes[a] for a in node.get("originatedBy", [])]
     c["authors"] = contacts(a for a in agents if a["type"] == "Person")
     for a in agents:
         if a["type"] == "Organization":
             c["manufacturer"] = {"name": a["name"]}
+        if a["type"] == "Agent":
+            c["author"] = a["name"]
     c["hashes"] = [{"alg": HASHES.get(h["algorithm"]), "content": h["hashValue"]} for h in node.get("verifiedUsing", [])]
     c["properties"] = properties(o, node)
     marked = {p.get("value") for p in c["properties"] if p["name"] == "syft:cpe23"}
@@ -259,9 +262,11 @@ def random_component(r, depth=0):
         "group": lambda: pick(r, "@g", "", "g/h"), "purl": lambda: pick(r, "pkg:npm/a@1", "pkg:composer/a/b", "pkg:pypi/a@1"),
         "cpe": lambda: pick(r, "cpe:2.3:a:b:c:1:*:*:*:*:*:*:*", "cpe:2.3:a:b:d:1:*:*:*:*:*:*:*", "cpe:/a:b:c", "other"),
         "mime-type": lambda: pick(r, "text/plain", "text", "a/b/c"), "scope": lambda: "required", "tags": lambda: pick(r, [], ["t"]),
-        "supplier": lambda: pick(r, {"name": "S"}, {"name": "S", "url": ["https://e.org"]}, {}, {"name": "S", "contact": []}),
+        "supplier": lambda: pick(r, {"name": "S"}, {"name": "S", "url": ["https://e.org"]}, {}, {"name": ""}, {"name": "S", "contact": []}),
+        "publisher": lambda: pick(r, "S", "", " "), "author": lambda: pick(r, "S", "", "NOASSERTION"),
+        "swid": lambda: pick(r, {"tagId": "t", "name": "n"}, {"tagId": "", "name": "n"}, {"name": "n"}, "t"),
         "manufacturer": lambda: pick(r, {"name": "S"}, {"url": []}),
-        "authors": lambda: [pick(r, {"name": "S"}, {"name": "P\x1fp@e.org"}, {"name": "P", "email": "p@e.org"}, {"email": "p@e.org"}, {"name": "P", "phone": "1"})
+        "authors": lambda: [pick(r, {"name": "S"}, {"name": "P\x1fp@e.org"}, {"name": "P", "email": "p@e.org"}, {"email": "p@e.org"}, {"email": "p"}, {"name": "P", "phone": "1"})
                             for _ in range(r.randrange(3))],
         "hashes": lambda: [{"alg": pick(r, *HASHES.values(), "ODD"), "content": pick(r, "aa", "AA", "bb")} for _ in range(r.randrange(3))],
         "licenses": lambda: [random_license(r) for _ in range(pick(r, 0, 1, 1, 1, 2, 3))],
@@ -457,6 +462,28 @@ class ConvertCdx(unittest.TestCase):
                     done = run(SOURCE_DATE_EPOCH=seconds)
                     self.assertNotEqual(done.returncode, 0)
                     self.assertIn("SOURCE_DATE_EPOCH", done.stderr)
+
+    def test_the_publisher_supplies_a_component_that_names_no_supplier(self):
+        for supplier, expected, is_kept in ((None, ("Agent", "P"), False), ({"name": "S"}, ("Organization", "S"), True),
+                                            ({"url": ["https://e.org"]}, ("Agent", "P"), False), ({"name": " "}, ("Agent", "P"), False)):
+            with self.subTest(supplier):
+                o, n = self.one(publisher="P", **({"supplier": supplier} if supplier else {}))
+                agent = o.nodes[n["suppliedBy"]]
+                self.assertEqual(((agent["type"], agent["name"]), "publisher" in o.kept(n)), (expected, is_kept))
+        o, n = self.one(publisher=" ", author="")
+        self.assertFalse({"suppliedBy", "originatedBy"} & n.keys())
+
+    def test_an_author_and_a_swid_tag_have_an_spdx_value(self):
+        o, n = self.one(author="A and B", swid={"tagId": "t", "name": "n"})
+        self.assertEqual([(o.nodes[a]["type"], o.nodes[a]["name"]) for a in n["originatedBy"]], [("Agent", "A and B")])
+        self.assertEqual([(i["externalIdentifierType"], i["identifier"]) for i in n["externalIdentifier"]], [("swid", "t")])
+        self.assertEqual(o.kept(n)["swid"], {"tagId": "t", "name": "n"})
+
+    def test_an_author_with_only_an_email_is_a_person(self):
+        o = self.convert(bom(metadata={"tools": [{"name": "t"}], "authors": [{"email": "p@e.org"}, {"email": "p"}, {}]}))
+        [person] = [o.nodes[i] for i in o.info["createdBy"]]
+        self.assertEqual((person["type"], "name" in person, person["externalIdentifier"][0]["identifier"]), ("Person", False, "p@e.org"))
+        self.assertEqual(len(o.kept(o.document)["metadata.authors"]), 3)
 
     def test_a_tool_is_the_author_only_when_nobody_is_named(self):
         tools = [{"name": "t", "version": "1"}]
