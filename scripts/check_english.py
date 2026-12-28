@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail if tracked text files still contain Japanese script.
+"""Fail if a tracked text file outside docs/ja/ contains Japanese script.
 
 Hiragana, katakana (including halfwidth), and CJK unified ideographs.
 Prints file, line, and a short excerpt. Exit 1 on any hit, 0 when clean.
@@ -45,7 +45,7 @@ SKIP_EXT = {
 
 def tracked_files() -> list[str]:
     out = subprocess.check_output(["git", "ls-files", "-z"])
-    return [p.decode() for p in out.split(b"\0") if p]
+    return [p.decode() for p in out.split(b"\0") if p and not p.startswith(b"docs/ja/")]
 
 
 def scan(path: Path) -> list[tuple[int, str]]:

@@ -1,0 +1,47 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "sample",
+  "documentNamespace": "https://example.org/sample",
+  "creationInfo": {
+    "created": "2026-01-01T00:00:00Z",
+    "creators": [
+      "Tool: example-1.0"
+    ]
+  },
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-app",
+      "name": "app",
+      "downloadLocation": "https://example.org/app.tar.gz",
+      "filesAnalyzed": false
+    },
+    {
+      "SPDXID": "SPDXRef-lib",
+      "name": "lib",
+      "downloadLocation": "https://example.org/app.tar.gz",
+      "filesAnalyzed": false
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-app",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-lib"
+    }
+  ],
+  "externalDocumentRefs": [
+    {
+      "externalDocumentId": "DocumentRef-self",
+      "spdxDocument": "https://example.org/sample",
+      "checksum": {
+        "algorithm": "SHA1",
+        "checksumValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  ],
+  "documentDescribes": [
+    "DocumentRef-self:SPDXRef-DOCUMENT"
+  ]
+}

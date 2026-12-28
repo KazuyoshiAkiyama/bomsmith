@@ -50,7 +50,7 @@ class LargeSbom(unittest.TestCase):
     def test_a_loss_list_when_the_system_refuses_a_thread(self):
         WORK.mkdir(parents=True, exist_ok=True)
         files = [WORK / f"no-thread.{name}" for name in ("out", "report", "losses")]
-        source = ROOT / "tests/judgments/d10.spdx3.json"
+        source = ROOT / "tests/conversions/d10.spdx3.json"
         for form in ("spdx3", "spdx3-to-cdx"):
             written = []
             for limits in ((), ((resource.RLIMIT_NPROC, (1, 1)),)):

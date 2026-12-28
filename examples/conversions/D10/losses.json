@@ -1,0 +1,218 @@
+{
+  "version": 5,
+  "tool": "bomsmith",
+  "toolVersion": "0.1.0",
+  "from": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "to": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "input": {
+    "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
+    "sha256": "bd341c09acbdadbbe60c68ea9b276e5976faa23f4d71b1f723991de3b41eb8f7",
+    "contentSha256": "60bb86bb9dc4b88b05593453000f88ea5676a83d64d238233d754a0d4de4a933"
+  },
+  "output": {
+    "documentId": "https://example.org/sample",
+    "sha256": "e719e8f96d44c40d5bb10ff6e0461d99fb731701200b1e65a9571173eb3dd739"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 4,
+    "byKind": {
+      "not-returned": 1,
+      "unsupported-property": 3
+    }
+  },
+  "renamed": [
+    {
+      "original": "https://example.org/sample#SPDXRef-author",
+      "converted": "https://example.org/sample#SPDXRef-Actor-Organization-c27dec98"
+    },
+    {
+      "original": "https://example.org/sample#SPDXRef-r1",
+      "converted": "https://example.org/sample#SPDXRef-Relationship-e5b0de26e27a8e12"
+    }
+  ],
+  "convertedOnly": [
+    "https://example.org/sample#SPDXRef-LicenseExpression-2254407e0c6b0121",
+    "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee"
+  ],
+  "losses": [
+    {
+      "kind": "unsupported-property",
+      "action": "dropped",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/profileConformance/-"
+      },
+      "original": "core",
+      "detail": "SPDX 2.3 has no field for this property or for this value, or the field holds one value and the node has more, so the value is not written. Detail: profileConformance https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/core."
+    },
+    {
+      "kind": "unsupported-property",
+      "action": "dropped",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/profileConformance/-"
+      },
+      "original": "software",
+      "detail": "SPDX 2.3 has no field for this property or for this value, or the field holds one value and the node has more, so the value is not written. Detail: profileConformance https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/core."
+    },
+    {
+      "kind": "unsupported-property",
+      "action": "dropped",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-file",
+        "field": "/software_contentIdentifier/-"
+      },
+      "original": "_:c",
+      "detail": "SPDX 2.3 has no field for this property or for this value, or the field holds one value and the node has more, so the value is not written. Detail: software_contentIdentifier _:c."
+    },
+    {
+      "kind": "not-returned",
+      "action": "dropped",
+      "location": {
+        "element": "",
+        "field": "/@graph/-"
+      },
+      "original": {
+        "@id": "_:b8f1e51619ae59e50835cfed335818380",
+        "software_contentIdentifierType": "gitoid",
+        "software_contentIdentifierValue": "gitoid:blob:sha1:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "type": "software_ContentIdentifier"
+      },
+      "detail": "The reverse conversion writes no text of this value."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/dataLicense"
+      },
+      "converted": "https://example.org/sample#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-author",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-file",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-r1",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#sbom",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/@graph/-"
+      },
+      "converted": {
+        "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+        "simplelicensing_licenseExpression": "CC0-1.0",
+        "spdxId": "https://example.org/sample#SPDXRef-LicenseExpression-2254407e0c6b0121",
+        "type": "simplelicensing_LicenseExpression"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/@graph/-"
+      },
+      "converted": {
+        "from": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "to": [
+          "https://example.org/sample#SPDXRef-app"
+        ],
+        "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+        "relationshipType": "describes",
+        "spdxId": "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee",
+        "type": "Relationship"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-file",
+        "field": "/software_fileKind"
+      },
+      "converted": "file",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

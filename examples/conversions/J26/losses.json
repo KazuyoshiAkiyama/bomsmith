@@ -1,0 +1,66 @@
+{
+  "version": 5,
+  "tool": "bomsmith",
+  "toolVersion": "0.1.0",
+  "from": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/sample",
+    "sha256": "efec4fc1ec4eda8a982dcd155d3482d9025156ce467fd0125b98f19caaf2162e",
+    "contentSha256": "885b42ca4912b41eec247aedca91350369eb544b54bf5a09842338a8d154ba59"
+  },
+  "output": {
+    "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
+    "sha256": "2891af76b1701650dae5594b525f2ad9f9c4bfa3e54fbce49b0b0a76296c3e85"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 2,
+    "byKind": {
+      "no-assertion": 2
+    }
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "no-assertion",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/homepage"
+      },
+      "original": "NONE",
+      "detail": "A NONE or NOASSERTION keyword has no SPDX 3 property to hold it, so it is dropped."
+    },
+    {
+      "kind": "no-assertion",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/supplier"
+      },
+      "original": "NOASSERTION",
+      "detail": "A NONE or NOASSERTION keyword has no SPDX 3 property to hold it, so it is dropped."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "converted": "SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

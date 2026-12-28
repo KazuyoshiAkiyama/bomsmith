@@ -1,0 +1,442 @@
+{
+  "version": 5,
+  "tool": "bomsmith",
+  "toolVersion": "0.1.0",
+  "from": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "to": {
+    "version": "1.6",
+    "format": "CycloneDX",
+    "serialization": "JSON"
+  },
+  "input": {
+    "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
+    "sha256": "2bf2d856b55420547c99ad2e94662b1a38be0874cab7046dd25735c910fe9d86",
+    "contentSha256": "a2340a3fcbe20684be796d895925d68138a9c01ab48161c8d03ac868d750ce5c"
+  },
+  "output": {
+    "documentId": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c",
+    "sha256": "c91bd721661145a8a1ddec5fe2f5dca54b0701e3e4b45d1a04b8a61dd5e44dc7"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 4,
+    "byKind": {
+      "unsupported": 4
+    }
+  },
+  "renamed": [
+    {
+      "original": "https://example.org/sample#SPDXRef-DOCUMENT",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#SPDXRef-DOCUMENT"
+    },
+    {
+      "original": "https://example.org/sample#SPDXRef-app",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-a84f146f54fcf87d"
+    },
+    {
+      "original": "https://example.org/sample#SPDXRef-author",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-4c338590a8c7a805"
+    },
+    {
+      "original": "https://example.org/sample#SPDXRef-lib",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e15ce3810c1a6fcd"
+    },
+    {
+      "original": "https://example.org/sample#SPDXRef-old",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e15ce2810c1a6e1a"
+    },
+    {
+      "original": "https://example.org/sample#SPDXRef-r1",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-17626e3d30321914"
+    },
+    {
+      "original": "https://example.org/sample#SPDXRef-v",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-c844cf511619ed93"
+    },
+    {
+      "original": "https://example.org/sample#SPDXRef-x1",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-3165cff9c4030c47"
+    },
+    {
+      "original": "https://example.org/sample#sbom",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#SPDXRef-Sbom"
+    }
+  ],
+  "convertedOnly": [
+    "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-93e8eb248415c4eb",
+    "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e13623cdc1e8e1b7"
+  ],
+  "losses": [
+    {
+      "kind": "unsupported",
+      "action": "dropped",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/name"
+      },
+      "original": "sample",
+      "detail": "CycloneDX 1.6 has no place for this value."
+    },
+    {
+      "kind": "unsupported",
+      "action": "dropped",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/profileConformance/-"
+      },
+      "original": "core",
+      "detail": "CycloneDX 1.6 has no place for this value."
+    },
+    {
+      "kind": "unsupported",
+      "action": "dropped",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/profileConformance/-"
+      },
+      "original": "software",
+      "detail": "CycloneDX 1.6 has no place for this value."
+    },
+    {
+      "kind": "unsupported",
+      "action": "dropped",
+      "location": {
+        "element": "",
+        "field": "/@graph/-"
+      },
+      "original": {
+        "from": "https://example.org/sample#SPDXRef-v",
+        "to": [
+          "https://example.org/sample#SPDXRef-lib"
+        ],
+        "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+        "relationshipType": "fixedIn",
+        "spdxId": "https://example.org/sample#SPDXRef-x2",
+        "type": "security_VexFixedVulnAssessmentRelationship"
+      },
+      "detail": "CycloneDX 1.6 has no place for this value."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-author",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-lib",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-old",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-r1",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-v",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-x1",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#sbom",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-93e8eb248415c4eb",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e13623cdc1e8e1b7",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/extension/-"
+      },
+      "converted": {
+        "extension_cdxProperty": [
+          {
+            "extension_cdxPropName": "bomsmith:cdx:dependencies",
+            "extension_cdxPropValue": "[{\"dependsOn\":[\"SPDXRef-lib\",\"SPDXRef-old\"],\"ref\":\"SPDXRef-app\"}]",
+            "type": "extension_CdxPropertyEntry"
+          },
+          {
+            "extension_cdxPropName": "bomsmith:cdx:metadata.manufacturer",
+            "extension_cdxPropValue": "{\"name\":\"Example\"}",
+            "type": "extension_CdxPropertyEntry"
+          },
+          {
+            "extension_cdxPropName": "bomsmith:cdx:specVersion",
+            "extension_cdxPropValue": "\"1.6\"",
+            "type": "extension_CdxPropertyEntry"
+          },
+          {
+            "extension_cdxPropName": "bomsmith:cdx:version",
+            "extension_cdxPropValue": "1",
+            "type": "extension_CdxPropertyEntry"
+          }
+        ],
+        "type": "extension_CdxPropertiesExtension"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-app",
+        "field": "/extension/-"
+      },
+      "converted": {
+        "extension_cdxProperty": [
+          {
+            "extension_cdxPropName": "bomsmith:cdx:bom-ref",
+            "extension_cdxPropValue": "\"SPDXRef-app\"",
+            "type": "extension_CdxPropertyEntry"
+          }
+        ],
+        "type": "extension_CdxPropertiesExtension"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-lib",
+        "field": "/extension/-"
+      },
+      "converted": {
+        "extension_cdxProperty": [
+          {
+            "extension_cdxPropName": "bomsmith:cdx:bom-ref",
+            "extension_cdxPropValue": "\"SPDXRef-lib\"",
+            "type": "extension_CdxPropertyEntry"
+          }
+        ],
+        "type": "extension_CdxPropertiesExtension"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-old",
+        "field": "/extension/-"
+      },
+      "converted": {
+        "extension_cdxProperty": [
+          {
+            "extension_cdxPropName": "bomsmith:cdx:bom-ref",
+            "extension_cdxPropValue": "\"SPDXRef-old\"",
+            "type": "extension_CdxPropertyEntry"
+          }
+        ],
+        "type": "extension_CdxPropertiesExtension"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-v",
+        "field": "/extension/-"
+      },
+      "converted": {
+        "extension_cdxProperty": [
+          {
+            "extension_cdxPropName": "bomsmith:cdx:vulnerability",
+            "extension_cdxPropValue": "{\"affects\":[{\"ref\":\"SPDXRef-old\"}],\"analysis\":{\"detail\":\"Update.\",\"state\":\"exploitable\"},\"bom-ref\":\"SPDXRef-v\",\"id\":\"CVE-2026-0001\"}",
+            "type": "extension_CdxPropertyEntry"
+          }
+        ],
+        "type": "extension_CdxPropertiesExtension"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-v",
+        "field": "/externalIdentifier/-"
+      },
+      "converted": {
+        "externalIdentifierType": "cve",
+        "identifier": "CVE-2026-0001",
+        "type": "ExternalIdentifier"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#sbom",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-lib",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#sbom",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-old",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#sbom",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-v",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#sbom",
+        "field": "/element/-"
+      },
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-93e8eb248415c4eb",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/@graph/-"
+      },
+      "converted": {
+        "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+        "extension": [
+          {
+            "extension_cdxProperty": [
+              {
+                "extension_cdxPropName": "bomsmith:cdx:vulnerability",
+                "extension_cdxPropValue": "{\"affects\":[{\"ref\":\"SPDXRef-lib\"}],\"analysis\":{\"state\":\"resolved\"},\"id\":\"CVE-2026-0001\"}",
+                "type": "extension_CdxPropertyEntry"
+              }
+            ],
+            "type": "extension_CdxPropertiesExtension"
+          }
+        ],
+        "externalIdentifier": [
+          {
+            "externalIdentifierType": "cve",
+            "identifier": "CVE-2026-0001",
+            "type": "ExternalIdentifier"
+          }
+        ],
+        "name": "CVE-2026-0001",
+        "spdxId": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-93e8eb248415c4eb",
+        "type": "security_Vulnerability"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/@graph/-"
+      },
+      "converted": {
+        "from": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-93e8eb248415c4eb",
+        "to": [
+          "https://example.org/sample#SPDXRef-lib"
+        ],
+        "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+        "relationshipType": "fixedIn",
+        "spdxId": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e13623cdc1e8e1b7",
+        "type": "security_VexFixedVulnAssessmentRelationship"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

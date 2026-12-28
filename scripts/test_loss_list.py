@@ -345,14 +345,14 @@ class Entries(unittest.TestCase):
             self.assertEqual(kinds, {"Person: A": "unread-input", "Person: A ()": "spelling"})
 
     def test_another_value_is_a_loss(self):
-        source = json.loads((ROOT / "tests" / "judgments" / "d1.spdx.json").read_text())
+        source = json.loads((ROOT / "tests" / "conversions" / "d1.spdx.json").read_text())
         source["packages"][0]["filesAnalyzed"] = True
         r = Run("other-value", "json", source, "--fail-on-loss")
         self.assertEqual(r.code, 3)
         self.assertEqual({e["location"]["field"]: e["kind"] for e in r.list["losses"] if "original" in e}["/filesAnalyzed"], "other-value")
 
     def test_a_value_that_comes_back_nowhere_is_a_loss(self):
-        source = json.loads((ROOT / "tests" / "judgments" / "d1.spdx.json").read_text())
+        source = json.loads((ROOT / "tests" / "conversions" / "d1.spdx.json").read_text())
         source["packages"][0]["homepage"] = "www.example.org"
         r = Run("not-returned", "json", source, "--fail-on-loss")
         self.assertEqual(r.code, 3)
@@ -396,17 +396,17 @@ class Entries(unittest.TestCase):
         self.assertLess(time.monotonic() - start, 5)
 
     def test_a_value_that_the_output_holds_is_no_loss(self):
-        source = json.loads((ROOT / "tests" / "judgments" / "d1.spdx.json").read_text())
+        source = json.loads((ROOT / "tests" / "conversions" / "d1.spdx.json").read_text())
         r = Run("held-value", "json", {**source, "dataLicense": "MIT"})
         self.assertEqual({e["location"]["field"]: e["kind"] for e in r.list["losses"] if "original" in e}["/dataLicense"], "other-form")
 
     def test_a_value_with_no_text_is_not_called_lost(self):
-        source = json.loads((ROOT / "tests" / "judgments" / "d2.spdx.json").read_text())
+        source = json.loads((ROOT / "tests" / "conversions" / "d2.spdx.json").read_text())
         r = Run("no-text", "json", source)
         self.assertEqual({e["location"]["field"]: e["kind"] for e in r.list["losses"] if "original" in e}["/filesAnalyzed"], "other-form")
 
     def test_an_empty_text_has_no_kind_of_the_document(self):
-        source = json.loads((ROOT / "tests" / "judgments" / "d1.spdx.json").read_text())
+        source = json.loads((ROOT / "tests" / "conversions" / "d1.spdx.json").read_text())
         r = Run("empty-text", "json", source)
         self.assertEqual({e["location"]["field"]: e["kind"] for e in r.list["losses"] if "original" in e}, {"/homepage": "not-returned"})
 

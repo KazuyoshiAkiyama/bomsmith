@@ -1216,3 +1216,31 @@ Decided on 2026-12-28. The maintainer decided to change nothing. The report name
 
 - Other option. Write the first four and the last four steps of a path, and the number of the steps between them. A prototype converted 100,000 nodes in 2.9 s with 256 MB. The report then loses the names of the properties in the middle.
 - Other option. Name a deep blank node by a label in place of a path. The report is the smallest, but a reader cannot find the node from the report alone.
+
+## B53. Other options of earlier decisions about conversions
+
+The decisions B1, B2, B25, B35 to B40, and the rule for `affects` had other options than the adopted one. This table keeps them with their advantages. The number is the one of the page in the conversion examples.
+
+| Number | Question | Decision | Other options |
+| --- | --- | --- | --- |
+| D1 | An empty homepage | B35 | Leave it out and declare a loss. The output then holds only URLs. |
+| D2 | The licenses that the files of a package have | B35 | Declare a loss. The output has no annotation that a program must read. Write one license relationship for each file. The value would say more than the input does. |
+| D3 | Three values that only one tool converts | B35 | Follow the Java library. The values stay in the SPDX 3 file, as attribution text, as a comment, and as `securityOther` or `buildSystem`. |
+| D4 | The email of a file contributor | B37 | Never split. A name is never cut at the wrong place. Also split `<email>`. More addresses are found, but SPDX 2.3 defines no such form. |
+| D5 | Entries whose form SPDX 3 changes | B35 | Declare a loss. The SPDX 3 file is smaller. Accept the other form as equal. No extension and no loss is needed. |
+| D6 | Members that become relationships | B36 | Keep the member in an extension. It would come back without the loss list. Declare nothing, because the meaning is the same. The report is shorter. |
+| D7 | NOASSERTION and NONE | B35 | Treat `NOASSERTION` as absent and declare nothing. Most reports would be empty. |
+| D8 | Half of a surrogate pair | B38 | Refuse the input. No value is ever replaced. |
+| D9 | An IRI outside the namespace of the document | B25 | Make it an element of an external document. The IRI would stay, but the content of the file would be lost. |
+| D10 | The text `_:c` in place of a node | B36 | Read it as the name of a node. The identifier of the example would be kept. |
+| D20 | No author and no time | B40 | Leave them out. No value is invented, but the file is not valid SPDX 3. Write the time of the run, as protobom does. The result looks natural but changes with each run. |
+| D21 | The lifecycle phases | B1 | `post-build` as `deployed`, `operations` as `runtime`, and `discovery` as `analyzed`. All three would have a type. |
+| D22 | Reference types with no exact match | B1 | The close names, such as `secureSoftwareAttestation`. A search in SPDX 3 by type finds the references. `other` for all four, as protobom writes. The rule is the same for every type. |
+| D23 | An exploitable vulnerability with no text | B40 | Leave it out. No value is invented, but the file is not valid SPDX 3. |
+| D24 | The type of an annotation | B40 | `review` for every annotation. A search for reviews finds them. |
+| D25 | Services and empty dependencies | B2 | Keep the service only as JSON. No package appears that is no package. |
+| D26 | A component of which no version is affected | The rule for `affects` in section 3 of `docs/p1/e5-contract.md` | Make one element for each version. SPDX 3 then shows the difference between the versions. Write the relationship from the state alone. There is one rule less. |
+| D30 | A purpose with no component type | B1 | Follow protobom, with `file` for `archive` and `data` for `other`. A part of the difference stays visible. |
+| D31 | Reference types and a lifecycle that CycloneDX does not have | B40 | Use only the table backwards. There are fewer rules, but each security policy becomes `rfc-9116`. |
+| D32 | One value for several CycloneDX values | B40 | Write nothing and declare a loss. No choice is made. |
+| D40 | Limits for input that no SBOM holds | B39 | No limit. Every file is accepted, and some of them never finish. |

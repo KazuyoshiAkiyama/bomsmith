@@ -1,0 +1,97 @@
+{
+  "losses": [
+    {
+      "detail": "sample",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "name",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/core",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "profileConformance",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/software",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "profileConformance",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "(the creation information of the document)",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "creationInfo",
+      "subject": "https://example.org/sample#SPDXRef-x2"
+    },
+    {
+      "detail": "https://example.org/sample#SPDXRef-v",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "from",
+      "subject": "https://example.org/sample#SPDXRef-x2"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/fixedIn",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "relationshipType",
+      "subject": "https://example.org/sample#SPDXRef-x2"
+    },
+    {
+      "detail": "https://example.org/sample#SPDXRef-lib",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "to",
+      "subject": "https://example.org/sample#SPDXRef-x2"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Security/VexFixedVulnAssessmentRelationship",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "type",
+      "subject": "https://example.org/sample#SPDXRef-x2"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-a84f146f54fcf87d",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-app"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-4c338590a8c7a805",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-author"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e15ce3810c1a6fcd",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-lib"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e15ce2810c1a6e1a",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-old"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-17626e3d30321914",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-r1"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-c844cf511619ed93",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-v"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-3165cff9c4030c47",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-x1"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#SPDXRef-Sbom",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#sbom"
+    }
+  ]
+}

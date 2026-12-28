@@ -1,0 +1,83 @@
+{
+  "losses": [
+    {
+      "detail": "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "element",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "sample",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "name",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "(the creation information of the document)",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "creationInfo",
+      "subject": "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee"
+    },
+    {
+      "detail": "https://example.org/sample#SPDXRef-DOCUMENT",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "from",
+      "subject": "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/describes",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "relationshipType",
+      "subject": "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee"
+    },
+    {
+      "detail": "https://example.org/sample#SPDXRef-app",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "to",
+      "subject": "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/Relationship",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "type",
+      "subject": "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee"
+    },
+    {
+      "detail": "2026-01-01T00:00:00Z",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "builtTime",
+      "subject": "https://example.org/sample#SPDXRef-app"
+    },
+    {
+      "detail": "An example",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "summary",
+      "subject": "https://example.org/sample#SPDXRef-app"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-4c338590a8c7a805",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-Actor-Organization-c27dec98"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-35f4d93414c5bc59",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-LicenseExpression-2254407e0c6b0121"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-a84f146f54fcf87d",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-app"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#SPDXRef-Sbom",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#sbom"
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "losses": [
+    {
+      "detail": "sample",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "name",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/core",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "profileConformance",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/software",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "profileConformance",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "(the creation information of the document)",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "creationInfo",
+      "subject": "https://example.org/sample#SPDXRef-l2"
+    },
+    {
+      "detail": "MIT AND Apache-2.0",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "simplelicensing_licenseExpression",
+      "subject": "https://example.org/sample#SPDXRef-l2"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/SimpleLicensing/LicenseExpression",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "type",
+      "subject": "https://example.org/sample#SPDXRef-l2"
+    },
+    {
+      "detail": "(the creation information of the document)",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "creationInfo",
+      "subject": "https://example.org/sample#SPDXRef-r2"
+    },
+    {
+      "detail": "https://example.org/sample#SPDXRef-app",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "from",
+      "subject": "https://example.org/sample#SPDXRef-r2"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/hasConcludedLicense",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "relationshipType",
+      "subject": "https://example.org/sample#SPDXRef-r2"
+    },
+    {
+      "detail": "https://example.org/sample#SPDXRef-l2",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "to",
+      "subject": "https://example.org/sample#SPDXRef-r2"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/Relationship",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "type",
+      "subject": "https://example.org/sample#SPDXRef-r2"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-a84f146f54fcf87d",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-app"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-4c338590a8c7a805",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-author"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-637abe398136c901",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-l1"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-408500ea3b6a4444",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-r1"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#SPDXRef-Sbom",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#sbom"
+    }
+  ]
+}

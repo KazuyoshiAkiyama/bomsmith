@@ -1,0 +1,80 @@
+{
+  "version": 5,
+  "tool": "bomsmith",
+  "toolVersion": "0.1.0",
+  "from": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/sample",
+    "sha256": "d826655198c8384f5d3213f599c716fbc309c72caf0bc5b4312f7d17cd4f905d",
+    "contentSha256": "1fe5daf566d6afade9dfd9d0da6f5296be77a3ce29fec086d4de9132c7390eeb"
+  },
+  "output": {
+    "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
+    "sha256": "bca9838cc0b82089cb48e53fd52041b98578a0837f8284f504f273dda166974d"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 1,
+    "byKind": {
+      "relationship-source": 1
+    }
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "relationship-source",
+      "action": "dropped",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "original": "DocumentRef-self:SPDXRef-DOCUMENT",
+      "detail": "The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion to SPDX 2.3 adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "converted": "SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "converted": "SPDXRef-lib",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/relationships/-"
+      },
+      "converted": {
+        "relatedSpdxElement": "SPDXRef-DOCUMENT",
+        "relationshipType": "DESCRIBES",
+        "spdxElementId": "SPDXRef-DOCUMENT"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

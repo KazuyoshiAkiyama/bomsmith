@@ -1,0 +1,59 @@
+{
+  "version": 5,
+  "tool": "bomsmith",
+  "toolVersion": "0.1.0",
+  "from": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/sample",
+    "sha256": "590264b366b39f15b74ebbb101e276c957d3ad82664f702e0a6020ddb1db8e4a",
+    "contentSha256": "e2690c542bbaef869f0c55bed770eec9275c04a2519e5bf6d54b57325e2edbeb"
+  },
+  "output": {
+    "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
+    "sha256": "f21f2450274ea794d7e1d4217904a3f284955f098e297f2b8f32a7f835b7d7c7"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 1,
+    "byKind": {
+      "unknown-value": 1
+    }
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "unknown-value",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/checksums/-"
+      },
+      "original": {
+        "algorithm": "WHIRLPOOL",
+        "checksumValue": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "detail": "An enumerated value is outside the mapping table, so it is replaced by other or dropped."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "converted": "SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

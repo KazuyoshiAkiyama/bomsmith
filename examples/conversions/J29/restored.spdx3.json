@@ -1,0 +1,77 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/sample#SPDXRef-DOCUMENT",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "sample",
+      "profileConformance": [
+        "core",
+        "software"
+      ],
+      "rootElement": [
+        "https://example.org/sample#sbom"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/sample#SPDXRef-app",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "app",
+      "software_primaryPurpose": "application",
+      "verifiedUsing": [
+        "_:bcc0a7506811aef0520e9868927787ef4"
+      ]
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/sample#SPDXRef-author",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "Example"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/sample#SPDXRef-copy",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "copy",
+      "software_primaryPurpose": "application",
+      "verifiedUsing": [
+        "_:bcc0a7506811aef0520e9868927787ef4"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/sample#SPDXRef-r1",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "from": "https://example.org/sample#SPDXRef-app",
+      "relationshipType": "hasVariant",
+      "to": [
+        "https://example.org/sample#SPDXRef-copy"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/sample#sbom",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "rootElement": [
+        "https://example.org/sample#SPDXRef-app"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/sample#SPDXRef-author"
+      ],
+      "specVersion": "3.0.1"
+    },
+    {
+      "type": "Hash",
+      "@id": "_:bcc0a7506811aef0520e9868927787ef4",
+      "algorithm": "sha256",
+      "hashValue": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  ]
+}

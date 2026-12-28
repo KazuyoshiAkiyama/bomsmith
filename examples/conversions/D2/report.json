@@ -1,0 +1,140 @@
+{
+  "losses": [
+    {
+      "pattern": "spdx2-to-spdx3/relationship-source",
+      "location": {
+        "kind": "document",
+        "field": "documentDescribes"
+      },
+      "detail": "SPDXRef-app"
+    }
+  ],
+  "synthesized": [
+    {
+      "node": "_:creationinfo",
+      "type": [
+        "CreationInfo"
+      ],
+      "from": [
+        {
+          "kind": "structure"
+        },
+        {
+          "kind": "document",
+          "field": "creationInfo/created"
+        },
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "_:hash-f69da45948cf5ad8",
+      "type": [
+        "Hash"
+      ],
+      "from": [
+        {
+          "kind": "file",
+          "id": "SPDXRef-file",
+          "field": "checksums"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Actor-SoftwareAgent-10b29dac",
+      "type": [
+        "SoftwareAgent"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Actor-Tool-10b29dac",
+      "type": [
+        "Tool"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Annotation-920a87099d7670c2",
+      "type": [
+        "Annotation"
+      ],
+      "from": [
+        {
+          "kind": "package",
+          "id": "SPDXRef-app",
+          "field": "licenseInfoFromFiles"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "type": [
+        "simplelicensing_LicenseExpression"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "dataLicense"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-app",
+          "relationshipType": "DESCRIBES",
+          "spdxElementId": "SPDXRef-DOCUMENT"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Relationship-e5b0de26e27a8e12",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-file",
+          "relationshipType": "CONTAINS",
+          "spdxElementId": "SPDXRef-app"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#sbom",
+      "type": [
+        "software_Sbom"
+      ],
+      "from": [
+        {
+          "kind": "structure"
+        },
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-app",
+          "relationshipType": "DESCRIBES",
+          "spdxElementId": "SPDXRef-DOCUMENT"
+        }
+      ]
+    }
+  ]
+}

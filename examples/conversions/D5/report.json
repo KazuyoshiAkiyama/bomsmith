@@ -1,0 +1,220 @@
+{
+  "losses": [
+    {
+      "pattern": "spdx2-to-spdx3/files-analyzed",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-app",
+        "field": "filesAnalyzed"
+      },
+      "detail": "false"
+    },
+    {
+      "pattern": "spdx2-to-spdx3/files-analyzed",
+      "location": {
+        "kind": "package",
+        "id": "SPDXRef-lib",
+        "field": "filesAnalyzed"
+      },
+      "detail": "false"
+    },
+    {
+      "pattern": "spdx2-to-spdx3/relationship-source",
+      "location": {
+        "kind": "document",
+        "field": "documentDescribes"
+      },
+      "detail": "SPDXRef-app"
+    }
+  ],
+  "synthesized": [
+    {
+      "node": "_:creationinfo",
+      "type": [
+        "CreationInfo"
+      ],
+      "from": [
+        {
+          "kind": "structure"
+        },
+        {
+          "kind": "document",
+          "field": "creationInfo/created"
+        },
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "_:creationinfo-439052a88aec9b71",
+      "type": [
+        "CreationInfo"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "revieweds"
+        }
+      ]
+    },
+    {
+      "node": "_:extension-23deb911c3545aeb",
+      "type": [
+        "extension_CdxPropertiesExtension"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "revieweds"
+        }
+      ]
+    },
+    {
+      "node": "_:extension-84d334b405eed974",
+      "type": [
+        "extension_CdxPropertiesExtension"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-app",
+          "relationshipType": "DEPENDENCY_OF",
+          "spdxElementId": "SPDXRef-lib"
+        }
+      ]
+    },
+    {
+      "node": "_:extprop-139100d17187d4b6",
+      "type": [
+        "extension_CdxPropertyEntry"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-app",
+          "relationshipType": "DEPENDENCY_OF",
+          "spdxElementId": "SPDXRef-lib"
+        }
+      ]
+    },
+    {
+      "node": "_:extprop-354d8033e9a9146d",
+      "type": [
+        "extension_CdxPropertyEntry"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "revieweds"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Actor-Person-1469598a",
+      "type": [
+        "Person"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "revieweds"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Actor-SoftwareAgent-10b29dac",
+      "type": [
+        "SoftwareAgent"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Actor-Tool-10b29dac",
+      "type": [
+        "Tool"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "creationInfo/creators"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Annotation-3a8d09f92e51ee25",
+      "type": [
+        "Annotation"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "revieweds"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "type": [
+        "simplelicensing_LicenseExpression"
+      ],
+      "from": [
+        {
+          "kind": "document",
+          "field": "dataLicense"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-app",
+          "relationshipType": "DESCRIBES",
+          "spdxElementId": "SPDXRef-DOCUMENT"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#SPDXRef-Relationship-4c2129d00e0ad366",
+      "type": [
+        "Relationship"
+      ],
+      "from": [
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-app",
+          "relationshipType": "DEPENDENCY_OF",
+          "spdxElementId": "SPDXRef-lib"
+        }
+      ]
+    },
+    {
+      "node": "https://example.org/sample#sbom",
+      "type": [
+        "software_Sbom"
+      ],
+      "from": [
+        {
+          "kind": "structure"
+        },
+        {
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-app",
+          "relationshipType": "DESCRIBES",
+          "spdxElementId": "SPDXRef-DOCUMENT"
+        }
+      ]
+    }
+  ]
+}

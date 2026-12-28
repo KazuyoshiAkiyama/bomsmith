@@ -1,0 +1,285 @@
+{
+  "version": 5,
+  "tool": "bomsmith",
+  "toolVersion": "0.1.0",
+  "from": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "to": {
+    "version": "1.6",
+    "format": "CycloneDX",
+    "serialization": "JSON"
+  },
+  "input": {
+    "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
+    "sha256": "dae38451585d68a1f7defa5378a3b899f5f2d215035e8505a13e466cb854ce98",
+    "contentSha256": "692042c9e8efaf97cc6a99d0fa3734c68f40dc7932d94b14b894cf2615934da5"
+  },
+  "output": {
+    "documentId": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c",
+    "sha256": "f18c3afcf2d68e98fa876f079a71e2c93de6bad8eaf86704b48e01714d08bb20"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 8,
+    "byKind": {
+      "unsupported": 8
+    }
+  },
+  "renamed": [
+    {
+      "original": "https://example.org/sample#SPDXRef-DOCUMENT",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#SPDXRef-DOCUMENT"
+    },
+    {
+      "original": "https://example.org/sample#SPDXRef-app",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-a84f146f54fcf87d"
+    },
+    {
+      "original": "https://example.org/sample#SPDXRef-author",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-4c338590a8c7a805"
+    },
+    {
+      "original": "https://example.org/sample#SPDXRef-data",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e15ce3810c1a6fcd"
+    },
+    {
+      "original": "https://example.org/sample#sbom",
+      "converted": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#SPDXRef-Sbom"
+    }
+  ],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "unsupported",
+      "action": "dropped",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/name"
+      },
+      "original": "sample",
+      "detail": "CycloneDX 1.6 has no place for this value."
+    },
+    {
+      "kind": "unsupported",
+      "action": "dropped",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/profileConformance/-"
+      },
+      "original": "core",
+      "detail": "CycloneDX 1.6 has no place for this value."
+    },
+    {
+      "kind": "unsupported",
+      "action": "dropped",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/profileConformance/-"
+      },
+      "original": "software",
+      "detail": "CycloneDX 1.6 has no place for this value."
+    },
+    {
+      "kind": "unsupported",
+      "action": "dropped",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-app",
+        "field": "/ai_domain"
+      },
+      "original": "vision",
+      "detail": "CycloneDX 1.6 has no place for this value."
+    },
+    {
+      "kind": "unsupported",
+      "action": "rewritten",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-app",
+        "field": "/type"
+      },
+      "original": "ai_AIPackage",
+      "converted": "software_Package",
+      "detail": "CycloneDX 1.6 has no place for this value."
+    },
+    {
+      "kind": "unsupported",
+      "action": "dropped",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-data",
+        "field": "/dataset_datasetType"
+      },
+      "original": "image",
+      "detail": "CycloneDX 1.6 has no place for this value."
+    },
+    {
+      "kind": "unsupported",
+      "action": "rewritten",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-data",
+        "field": "/type"
+      },
+      "original": "dataset_DatasetPackage",
+      "converted": "software_Package",
+      "detail": "CycloneDX 1.6 has no place for this value."
+    },
+    {
+      "kind": "unsupported",
+      "action": "dropped",
+      "location": {
+        "element": "",
+        "field": "/@graph/-"
+      },
+      "original": {
+        "from": "https://example.org/sample#SPDXRef-app",
+        "to": [
+          "https://example.org/sample#SPDXRef-data"
+        ],
+        "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+        "relationshipType": "trainedOn",
+        "spdxId": "https://example.org/sample#SPDXRef-r1",
+        "type": "Relationship"
+      },
+      "detail": "CycloneDX 1.6 has no place for this value."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-author",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-data",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#sbom",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-DOCUMENT",
+        "field": "/extension/-"
+      },
+      "converted": {
+        "extension_cdxProperty": [
+          {
+            "extension_cdxPropName": "bomsmith:cdx:metadata.manufacturer",
+            "extension_cdxPropValue": "{\"name\":\"Example\"}",
+            "type": "extension_CdxPropertyEntry"
+          },
+          {
+            "extension_cdxPropName": "bomsmith:cdx:specVersion",
+            "extension_cdxPropValue": "\"1.6\"",
+            "type": "extension_CdxPropertyEntry"
+          },
+          {
+            "extension_cdxPropName": "bomsmith:cdx:version",
+            "extension_cdxPropValue": "1",
+            "type": "extension_CdxPropertyEntry"
+          }
+        ],
+        "type": "extension_CdxPropertiesExtension"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-app",
+        "field": "/extension/-"
+      },
+      "converted": {
+        "extension_cdxProperty": [
+          {
+            "extension_cdxPropName": "bomsmith:cdx:bom-ref",
+            "extension_cdxPropValue": "\"SPDXRef-app\"",
+            "type": "extension_CdxPropertyEntry"
+          }
+        ],
+        "type": "extension_CdxPropertiesExtension"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-app",
+        "field": "/software_primaryPurpose"
+      },
+      "converted": "application",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-data",
+        "field": "/extension/-"
+      },
+      "converted": {
+        "extension_cdxProperty": [
+          {
+            "extension_cdxPropName": "bomsmith:cdx:bom-ref",
+            "extension_cdxPropValue": "\"SPDXRef-data\"",
+            "type": "extension_CdxPropertyEntry"
+          }
+        ],
+        "type": "extension_CdxPropertiesExtension"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#SPDXRef-data",
+        "field": "/software_primaryPurpose"
+      },
+      "converted": "application",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "https://example.org/sample#sbom",
+        "field": "/element/-"
+      },
+      "converted": "https://example.org/sample#SPDXRef-data",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

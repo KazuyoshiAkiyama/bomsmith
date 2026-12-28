@@ -1,0 +1,52 @@
+{
+  "version": 5,
+  "tool": "bomsmith",
+  "toolVersion": "0.1.0",
+  "from": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/sample",
+    "sha256": "a10f8202be3d9562a3e64f6166a12b63c036e8edb6ca91fa162e57fdfb4dbef2"
+  },
+  "output": {
+    "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
+    "sha256": "5a90f25199a54a9fd7a005a7f3d33ec75f1d99de07e762f9c99affde62635f74"
+  },
+  "givesInputBack": false,
+  "summary": {
+    "total": 1,
+    "byKind": {
+      "lone-surrogate": 1
+    }
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "converted": "SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": [
+    {
+      "kind": "lone-surrogate",
+      "location": "/packages/0/comment",
+      "original": "broken \\ud800 text",
+      "detail": "The input has a Unicode escape from \\ud800 to \\udfff that is not part of a pair, which is no character, so U+FFFD takes its place. The original value shows the escape as text."
+    }
+  ]
+}

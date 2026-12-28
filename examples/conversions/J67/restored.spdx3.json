@@ -1,0 +1,49 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/sample#SPDXRef-DOCUMENT",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "sample",
+      "profileConformance": [
+        "core",
+        "software"
+      ],
+      "rootElement": [
+        "https://example.org/sample#sbom"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/sample#SPDXRef-app",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "app",
+      "software_primaryPurpose": "application",
+      "suppliedBy": "Example Inc."
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/sample#SPDXRef-author",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "Example"
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/sample#sbom",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "rootElement": [
+        "https://example.org/sample#SPDXRef-app"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/sample#SPDXRef-author"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

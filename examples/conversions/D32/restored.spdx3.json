@@ -1,0 +1,82 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/sample#SPDXRef-DOCUMENT",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "sample",
+      "profileConformance": [
+        "core",
+        "software"
+      ],
+      "rootElement": [
+        "https://example.org/sample#sbom"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/sample#SPDXRef-app",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "app",
+      "software_primaryPurpose": "application"
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/sample#SPDXRef-author",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "Example"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/sample#SPDXRef-lib",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "lib",
+      "software_primaryPurpose": "library"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/sample#SPDXRef-r1",
+      "completeness": "incomplete",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "from": "https://example.org/sample#SPDXRef-app",
+      "relationshipType": "dependsOn",
+      "to": [
+        "https://example.org/sample#SPDXRef-lib"
+      ]
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/sample#SPDXRef-v",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "CVE-2026-0001"
+    },
+    {
+      "type": "security_VexFixedVulnAssessmentRelationship",
+      "spdxId": "https://example.org/sample#SPDXRef-x1",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "from": "https://example.org/sample#SPDXRef-v",
+      "relationshipType": "fixedIn",
+      "to": [
+        "https://example.org/sample#SPDXRef-lib"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/sample#sbom",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "rootElement": [
+        "https://example.org/sample#SPDXRef-app"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/sample#SPDXRef-author"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

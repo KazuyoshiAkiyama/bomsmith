@@ -1,0 +1,58 @@
+{
+  "losses": [
+    {
+      "detail": "sample",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "name",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/core",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "profileConformance",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/software",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "profileConformance",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/archive",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "software_primaryPurpose",
+      "subject": "https://example.org/sample#SPDXRef-lib"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-a84f146f54fcf87d",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-app"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-4c338590a8c7a805",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-author"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e15ce3810c1a6fcd",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-lib"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-acb1c61c9a484d99",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-r1"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#SPDXRef-Sbom",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#sbom"
+    }
+  ]
+}

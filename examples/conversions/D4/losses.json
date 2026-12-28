@@ -1,0 +1,56 @@
+{
+  "version": 5,
+  "tool": "bomsmith",
+  "toolVersion": "0.1.0",
+  "from": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/sample",
+    "sha256": "1774bb9ad78787ec0fe873f14907d329fa6595853bc665b6cfacdf360ca1393d",
+    "contentSha256": "8e1788f6fa18067ad9e365aea1259db2891389847a670aa45075e29a9adcdc56"
+  },
+  "output": {
+    "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
+    "sha256": "d0880d5e6d1643cf9d6a2056f331da1ed4541243932178ac3928a2b9402c275b"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 1,
+    "byKind": {
+      "files-analyzed": 1
+    }
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "files-analyzed",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/filesAnalyzed"
+      },
+      "original": false,
+      "detail": "SPDX 3 has no property for filesAnalyzed, so the value false is dropped."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "converted": "SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

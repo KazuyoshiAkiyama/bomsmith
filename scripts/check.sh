@@ -3,6 +3,10 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 scripts/check_english.py
 python3 scripts/check_sources.py
+python3 scripts/test_pages.py
+if command -v suikou >/dev/null; then
+  python3 scripts/check_japanese.py
+fi
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

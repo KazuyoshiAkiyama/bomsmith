@@ -1,0 +1,25 @@
+{
+  "bomFormat": "CycloneDX",
+  "metadata": {
+    "component": {
+      "bom-ref": "SPDXRef-app",
+      "name": "app",
+      "purl": "pkg:generic/app@1.0",
+      "type": "application"
+    },
+    "licenses": [
+      {
+        "license": {
+          "id": "CC0-1.0"
+        }
+      }
+    ],
+    "manufacturer": {
+      "name": "Example"
+    },
+    "timestamp": "2026-01-01T00:00:00Z"
+  },
+  "serialNumber": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c",
+  "specVersion": "1.6",
+  "version": 1
+}

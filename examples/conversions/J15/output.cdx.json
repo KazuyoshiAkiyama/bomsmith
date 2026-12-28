@@ -1,0 +1,30 @@
+{
+  "bomFormat": "CycloneDX",
+  "metadata": {
+    "component": {
+      "bom-ref": "SPDXRef-app",
+      "name": "app",
+      "type": "application"
+    },
+    "manufacturer": {
+      "name": "Example"
+    },
+    "timestamp": "2026-01-01T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "name": "syft",
+          "type": "application",
+          "version": "1.0"
+        },
+        {
+          "name": "cdx-gen",
+          "type": "application"
+        }
+      ]
+    }
+  },
+  "serialNumber": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c",
+  "specVersion": "1.6",
+  "version": 1
+}

@@ -1,0 +1,58 @@
+{
+  "losses": [
+    {
+      "detail": "sample",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "name",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/core",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "profileConformance",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "https://spdx.org/rdf/3.0.1/terms/Core/ProfileIdentifierType/software",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "profileConformance",
+      "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
+    },
+    {
+      "detail": "{externalIdentifierType https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cve, identifier CVE-2026-0001, type https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifier}",
+      "pattern": "spdx3-to-cdx/unsupported",
+      "property": "externalIdentifier",
+      "subject": "https://example.org/sample#SPDXRef-v"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-a84f146f54fcf87d",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-app"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-4c338590a8c7a805",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-author"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-b2219620a03cc86b",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-r1"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-c5fe2491e8f6982e",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-v"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#SPDXRef-Sbom",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#sbom"
+    }
+  ]
+}

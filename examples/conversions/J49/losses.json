@@ -1,0 +1,87 @@
+{
+  "version": 5,
+  "tool": "bomsmith",
+  "toolVersion": "0.1.0",
+  "from": {
+    "version": "2.3",
+    "format": "SPDX",
+    "serialization": "JSON"
+  },
+  "to": {
+    "version": "3.0.1",
+    "format": "SPDX",
+    "serialization": "JSON-LD"
+  },
+  "input": {
+    "documentId": "https://example.org/sample",
+    "sha256": "88a19ff7843675fe513f2013fdbd9c5fa3240ef2049693f93e8857abb714ebb1",
+    "contentSha256": "4c4fea654d6130610e07666b29f796f830545f8bd35f8aab009671c69faf3f73"
+  },
+  "output": {
+    "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
+    "sha256": "2891af76b1701650dae5594b525f2ad9f9c4bfa3e54fbce49b0b0a76296c3e85"
+  },
+  "givesInputBack": true,
+  "summary": {
+    "total": 4,
+    "byKind": {
+      "no-assertion": 1,
+      "unread-input": 3
+    }
+  },
+  "renamed": [],
+  "convertedOnly": [],
+  "losses": [
+    {
+      "kind": "unread-input",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/note/-"
+      },
+      "original": "b",
+      "detail": "The reader did not read this part of the input, so it is not converted."
+    },
+    {
+      "kind": "unread-input",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/note/-"
+      },
+      "original": "a",
+      "detail": "The reader did not read this part of the input, so it is not converted."
+    },
+    {
+      "kind": "unread-input",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/note/-"
+      },
+      "original": "b",
+      "detail": "The reader did not read this part of the input, so it is not converted."
+    },
+    {
+      "kind": "no-assertion",
+      "action": "dropped",
+      "location": {
+        "element": "SPDXRef-app",
+        "field": "/supplier"
+      },
+      "original": "NOASSERTION",
+      "detail": "A NONE or NOASSERTION keyword has no SPDX 3 property to hold it, so it is dropped."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "converted": "SPDXRef-app",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
+  "unread": []
+}

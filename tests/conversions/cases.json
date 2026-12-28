@@ -1,0 +1,1806 @@
+{
+ "about": "Each case shows how bomsmith converts one kind of value. scripts/conversion_examples.py converts and restores the inputs, and scripts/build_pages.py makes a page of each case in English and in Japanese. docs/ja/pages.json has the Japanese texts.",
+ "cases": [
+  {
+   "id": "D1",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "An empty homepage",
+   "situation": "SPDX 2.3 JSON can hold `homepage` as an empty text, which is no URL.",
+   "result": "The conversion writes the empty text to `software_homePage`.",
+   "reason": "The converter of the SPDX Java library copies the field with no check.",
+   "look": "The output has `software_homePage` with an empty text. The reverse conversion leaves it out, so the loss list has it as `not-returned`.",
+   "record": "B53",
+   "input": "d1.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"software_homePage\":\"\""
+    ]
+   ]
+  },
+  {
+   "id": "D2",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "The licenses that the files of a package have",
+   "situation": "SPDX 3 has no property for `licenseInfoFromFiles`.",
+   "result": "The list becomes an `Annotation`.",
+   "reason": "The SPDX guide from 2.3 to 3.0 describes this annotation.",
+   "look": "An `Annotation` about the package holds the list.",
+   "record": "B53",
+   "input": "d2.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "SPDX 2.X LicenseInfoInFiles: MIT, Apache-2.0"
+    ]
+   ]
+  },
+  {
+   "id": "D3",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "Three values that only one tool converts",
+   "situation": "SPDX 3 has no property for `noticeText`, `licenseComments`, and a reference type outside the table. The SPDX Java library writes them to properties with another meaning.",
+   "result": "Each one is a declared loss.",
+   "reason": "The conversion does not reread the meaning of a value.",
+   "look": "The loss list has `license-comments`, `notice-text`, and `external-ref-type`.",
+   "record": "B53",
+   "input": "d3.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"license-comments\""
+    ],
+    [
+     "losses",
+     "has",
+     "\"notice-text\""
+    ],
+    [
+     "losses",
+     "has",
+     "\"external-ref-type\""
+    ]
+   ]
+  },
+  {
+   "id": "D4",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "The email of a file contributor",
+   "situation": "`fileContributors` holds free text, and SPDX 3 separates the name from the email.",
+   "result": "A text that ends with an email address in parentheses is split. Every other text is a name.",
+   "reason": "Parentheses often hold an affiliation, and SPDX 2.3 writes `Person: name (email)` in the same form.",
+   "look": "Only Bob gets an email. The two other texts are names as a whole.",
+   "record": "B53",
+   "input": "d4.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"identifier\":\"bob@example.org\""
+    ],
+    [
+     "output",
+     "has",
+     "\"name\":\"Ann (ACME Inc.)\""
+    ],
+    [
+     "output",
+     "has",
+     "\"name\":\"Carl <carl@example.org>\""
+    ]
+   ]
+  },
+  {
+   "id": "D5",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "Entries whose form SPDX 3 changes",
+   "situation": "SPDX 3 writes `DEPENDENCY_OF` as `dependsOn` with the ends swapped, and `revieweds` as an annotation. The reverse conversion would give another entry.",
+   "result": "The conversion keeps the original entry in an extension of the node.",
+   "reason": "The entry comes back unchanged, and a reader of SPDX 3 still sees the normal relationship.",
+   "look": "The relationship and the annotation have an `extension` with the JSON of the SPDX 2.3 entry, so both come back without the loss list.",
+   "record": "B53",
+   "input": "d5.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "bomsmith:spdx2:relationship"
+    ],
+    [
+     "output",
+     "has",
+     "bomsmith:spdx2:reviewed"
+    ],
+    [
+     "losses",
+     "lacks",
+     "\"original\""
+    ]
+   ]
+  },
+  {
+   "id": "D6",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "Members that become relationships",
+   "situation": "`documentDescribes` and `hasFiles` say the same as a relationship, and SPDX 3 has only the relationship.",
+   "result": "The relationship is written, and the report declares that its source was the member.",
+   "reason": "The reverse conversion cannot tell the two forms apart.",
+   "look": "The report has `relationship-source`. The reverse conversion writes the member again, so the loss list has no entry for it.",
+   "record": "B53",
+   "input": "d6.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "report",
+     "has",
+     "relationship-source"
+    ],
+    [
+     "losses",
+     "lacks",
+     "\"original\""
+    ],
+    [
+     "restored",
+     "has",
+     "\"documentDescribes\""
+    ]
+   ]
+  },
+  {
+   "id": "D7",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "NOASSERTION and NONE",
+   "situation": "SPDX 3 has individuals for these two words in licenses, and nothing for a supplier or a URL.",
+   "result": "A word with no place is a declared loss.",
+   "reason": "The absence of a property in SPDX 3 is close to `NOASSERTION`, but it is not the same statement.",
+   "look": "`supplier` and `homepage` are losses. `licenseDeclared` has an element of its own in SPDX 3.",
+   "record": "B53",
+   "input": "d7.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"field\":\"/supplier\""
+    ],
+    [
+     "losses",
+     "has",
+     "\"field\":\"/homepage\""
+    ],
+    [
+     "losses",
+     "lacks",
+     "licenseDeclared"
+    ]
+   ]
+  },
+  {
+   "id": "D8",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "Half of a surrogate pair",
+   "situation": "JSON can write `\\ud800` with no second half. No Unicode text can hold it.",
+   "result": "The conversion goes on and declares the value.",
+   "reason": "RFC 8259 allows such a JSON text, and the rest of the SBOM is still useful.",
+   "look": "The value is in `unread`, so `givesInputBack` is `false`. SPDX 3 holds U+FFFD at the place.",
+   "record": "B53",
+   "input": "d8.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "�"
+    ],
+    [
+     "losses",
+     "has",
+     "\"givesInputBack\":false"
+    ]
+   ]
+  },
+  {
+   "id": "D9",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "An IRI outside the namespace of the document",
+   "situation": "SPDX 2.3 names an element by the namespace of the document and a local name.",
+   "result": "The element gets an identifier from a hash of its IRI, and the loss list keeps the IRI.",
+   "reason": "The element stays in the document, and the same input gives the same name.",
+   "look": "The file gets a generated `SPDXID`, and `renamed` gives its first IRI back.",
+   "record": "B53",
+   "input": "d9.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"original\":\"urn:other:file-1\""
+    ],
+    [
+     "restored",
+     "has",
+     "urn:other:file-1"
+    ]
+   ]
+  },
+  {
+   "id": "D10",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "The text `_:c` in place of a node",
+   "situation": "The SPDX 3.0.1 context gives some properties a type under which JSON-LD reads a text as a text, and not as the name of a node.",
+   "result": "The conversion reads the text as JSON-LD 1.1 defines it.",
+   "reason": "Every JSON-LD reader comes to the same result.",
+   "look": "`_:h` is read as a node and gives the checksum. `_:c` is a text, so it is a loss.",
+   "record": "B53",
+   "input": "d10.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"checksumValue\""
+    ],
+    [
+     "losses",
+     "has",
+     "\"original\":\"_:c\""
+    ]
+   ]
+  },
+  {
+   "id": "D20",
+   "group": "CycloneDX to SPDX 3",
+   "title": "No author and no time",
+   "situation": "SPDX 3 requires `created` and `createdBy`, and CycloneDX requires neither.",
+   "result": "The author is `bomsmith`, the time is 1970-01-01T00:00:00Z, and an extension property records each.",
+   "reason": "The output is valid SPDX 3, and the same input always gives the same output.",
+   "look": "`CreationInfo` has the time 1970-01-01 and `bomsmith`. The extension of the document records both.",
+   "record": "B53",
+   "input": "d20.cdx.json",
+   "steps": [
+    "cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "1970-01-01T00:00:00Z"
+    ],
+    [
+     "output",
+     "has",
+     "bomsmith"
+    ]
+   ]
+  },
+  {
+   "id": "D21",
+   "group": "CycloneDX to SPDX 3",
+   "title": "The lifecycle phases",
+   "situation": "CycloneDX has phases with no exact SBOM type in SPDX 3.",
+   "result": "`post-build` is `analyzed`, `operations` is `deployed`, `discovery` has no type, and the name `runtime` is `runtime`.",
+   "reason": "protobom has these rows, and SPDX 3 requires instrumentation for `runtime`.",
+   "look": "`software_sbomType` has `analyzed`, `deployed`, and `runtime`. The extension keeps `lifecycles`.",
+   "record": "B53",
+   "input": "d21.cdx.json",
+   "steps": [
+    "cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"software_sbomType\":[\"analyzed\",\"deployed\",\"runtime\"]"
+    ],
+    [
+     "output",
+     "has",
+     "bomsmith:cdx:metadata.lifecycles"
+    ]
+   ]
+  },
+  {
+   "id": "D22",
+   "group": "CycloneDX to SPDX 3",
+   "title": "Reference types with no exact match",
+   "situation": "SPDX 3 has names that look close to four CycloneDX types but mean something narrower or something else.",
+   "result": "`vulnerability-assertion` is `vulnerabilityDisclosureReport`. `attestation`, `quality-metrics`, and `security-contact` are `other`.",
+   "reason": "The definitions agree for the first one only.",
+   "look": "The first reference is `vulnerabilityDisclosureReport`. The three others are `other`, and the extension keeps their type.",
+   "record": "B53",
+   "input": "d22.cdx.json",
+   "steps": [
+    "cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"externalRefType\":\"vulnerabilityDisclosureReport\""
+    ],
+    [
+     "output",
+     "has",
+     "\"externalRefType\":\"other\""
+    ],
+    [
+     "output",
+     "lacks",
+     "secureSoftwareAttestation"
+    ],
+    [
+     "output",
+     "has",
+     "bomsmith:cdx:externalReferences"
+    ]
+   ]
+  },
+  {
+   "id": "D23",
+   "group": "CycloneDX to SPDX 3",
+   "title": "An exploitable vulnerability with no text",
+   "situation": "SPDX 3 requires `security_actionStatement` in an `affected` statement, and the CycloneDX entry has no `detail`.",
+   "result": "The conversion writes a fixed text that says that no action is given.",
+   "reason": "The output is valid, and the text does not claim an action.",
+   "look": "`security_actionStatement` has a fixed text.",
+   "record": "B53",
+   "input": "d23.cdx.json",
+   "steps": [
+    "cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "CycloneDX analysis state: exploitable"
+    ]
+   ]
+  },
+  {
+   "id": "D24",
+   "group": "CycloneDX to SPDX 3",
+   "title": "The type of an annotation",
+   "situation": "SPDX 3 requires `annotationType`, and CycloneDX has no such field.",
+   "result": "Every annotation is `other`.",
+   "reason": "The conversion does not guess that a text is a review.",
+   "look": "`annotationType` is `other`.",
+   "record": "B53",
+   "input": "d24.cdx.json",
+   "steps": [
+    "cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"annotationType\":\"other\""
+    ]
+   ]
+  },
+  {
+   "id": "D25",
+   "group": "CycloneDX to SPDX 3",
+   "title": "Services and empty dependencies",
+   "situation": "SPDX 3 has no class for a service, and an empty `dependsOn` says that a component depends on nothing.",
+   "result": "A service is a `software_Package` with its JSON in the extension. An empty `dependsOn` is kept as a complete statement.",
+   "reason": "A dependency can then point to the service.",
+   "look": "The service is a `software_Package`. The empty `dependsOn` is a complete relationship to `NoneElement`.",
+   "record": "B53",
+   "input": "d25.cdx.json",
+   "steps": [
+    "cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"NoneElement\""
+    ],
+    [
+     "output",
+     "has",
+     "\"completeness\":\"complete\""
+    ]
+   ]
+  },
+  {
+   "id": "D30",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "A purpose with no component type",
+   "situation": "CycloneDX has no type for purposes such as `archive`, or for a package with no purpose.",
+   "result": "The type is `application`, and the purpose is a declared loss.",
+   "reason": "The CycloneDX 1.6 schema names `application` for a component without a more specific type.",
+   "look": "The component `sources` has the type `application`, and `archive` is in the loss list.",
+   "record": "B53",
+   "input": "d30.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"name\":\"sources\",\"type\":\"application\""
+    ],
+    [
+     "losses",
+     "has",
+     "\"original\":\"archive\""
+    ]
+   ]
+  },
+  {
+   "id": "D31",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "Reference types and a lifecycle that CycloneDX does not have",
+   "situation": "No CycloneDX phase means `runtime`, `rfc-9116` means only a `security.txt` file, and `metrics` has no row.",
+   "result": "The conversion follows protobom in all three cases.",
+   "reason": "A very well-known tool defines the conversion.",
+   "look": "The first URL is `rfc-9116`. The two others are `other`, and their types are losses. The lifecycle has the name `runtime`.",
+   "record": "B53",
+   "input": "d31.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"type\":\"rfc-9116\",\"url\":\"https://example.org/.well-known/security.txt\""
+    ],
+    [
+     "output",
+     "has",
+     "\"type\":\"other\",\"url\":\"https://example.org/policy\""
+    ],
+    [
+     "output",
+     "has",
+     "\"lifecycles\":[{\"name\":\"runtime\"}]"
+    ]
+   ]
+  },
+  {
+   "id": "D32",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "One value for several CycloneDX values",
+   "situation": "`incomplete` could be `incomplete_first_party_only`, and `fixedIn` could be `resolved_with_pedigree`.",
+   "result": "The conversion writes the most general value.",
+   "reason": "A more exact value would say something that the input does not say.",
+   "look": "`compositions` has `incomplete`, and the state is `resolved`.",
+   "record": "B53",
+   "input": "d32.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"aggregate\":\"incomplete\""
+    ],
+    [
+     "output",
+     "has",
+     "\"state\":\"resolved\""
+    ]
+   ]
+  },
+  {
+   "id": "D26",
+   "group": "CycloneDX to SPDX 3",
+   "title": "A component of which no version is affected",
+   "situation": "An entry of `affects` can give a status to each version, and an SPDX 3 relationship has no place for versions.",
+   "result": "When every version is `unaffected` or `unknown`, the conversion writes no relationship. The JSON in the extension keeps the entry.",
+   "reason": "A relationship would say the opposite of the input.",
+   "look": "Only `old` has an `affects` relationship. `lib` is in the kept JSON only, because each version of it is unaffected.",
+   "record": "B53",
+   "input": "d26.cdx.json",
+   "steps": [
+    "cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"to\":[\"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#old\"]"
+    ],
+    [
+     "output",
+     "lacks",
+     "\"to\":[\"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#lib\"]"
+    ]
+   ]
+  },
+  {
+   "id": "J11",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "AI models and datasets in CycloneDX",
+   "situation": "An `ai_AIPackage` or a `dataset_DatasetPackage` can have no purpose, and SPDX 3 gives no other hint at the CycloneDX type.",
+   "result": "The purpose decides the type, as for any package. With no purpose the type is `application`. The class and the properties of the AI and Dataset profiles are losses.",
+   "reason": "The CycloneDX 1.6 schema names `application` for a component without a more specific type.",
+   "look": "Both components are `application`. The class, `ai_domain`, and `dataset_datasetType` are losses.",
+   "record": "J11",
+   "input": "j11.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "lacks",
+     "machine-learning-model"
+    ],
+    [
+     "output",
+     "has",
+     "\"name\":\"images\",\"type\":\"application\""
+    ],
+    [
+     "losses",
+     "has",
+     "ai_domain"
+    ]
+   ]
+  },
+  {
+   "id": "J12",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "A component with no name",
+   "situation": "CycloneDX requires `name`, and an SPDX 3 element can have none.",
+   "result": "The IRI of the element is the name.",
+   "reason": "The IRI is in the input, so the conversion makes nothing up.",
+   "look": "The name of the component is the IRI.",
+   "record": "J12",
+   "input": "j12.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"name\":\"https://example.org/sample#SPDXRef-app\""
+    ]
+   ]
+  },
+  {
+   "id": "J13",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "A license identifier or a license expression in CycloneDX",
+   "situation": "CycloneDX holds a license either as `license.id` or as an `expression`, and `license.id` allows only identifiers of the SPDX License List.",
+   "result": "A single identifier becomes `license.id`, except one that starts with `LicenseRef-` or ends in `+`. Those two become an `expression`.",
+   "reason": "An SPDX license expression allows only identifiers of the list, `LicenseRef-` names, and a `+` after an identifier. Only an input that is already wrong gives an unknown identifier.",
+   "look": "`MIT` is a `license.id`, and `LicenseRef-own` is an `expression`.",
+   "record": "J13",
+   "input": "j13.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"id\":\"MIT\""
+    ],
+    [
+     "output",
+     "has",
+     "\"expression\":\"LicenseRef-own\""
+    ]
+   ]
+  },
+  {
+   "id": "J14",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "A relationship to an element that the document does not hold",
+   "situation": "SPDX 3 can name an element by its IRI without holding it. CycloneDX has a reference only for a `bom-ref` and a BOM-Link.",
+   "result": "The relationship to such an element is a loss, except when the IRI is a BOM-Link.",
+   "reason": "A `dependsOn` value that names nothing does not follow the CycloneDX specification.",
+   "look": "`dependsOn` has the BOM-Link only. The other IRI is a loss.",
+   "record": "J14",
+   "input": "j14.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"dependsOn\":[\"urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#lib\"]"
+    ],
+    [
+     "losses",
+     "has",
+     "https://example.net/other#SPDXRef-lib"
+    ]
+   ]
+  },
+  {
+   "id": "J15",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "The version in the name of a tool",
+   "situation": "SPDX 3 holds a tool as one name, such as `syft-1.0`, and CycloneDX has `name` and `version`.",
+   "result": "The part after the last hyphen is the version when it starts with a digit, or with `v` and a digit.",
+   "reason": "The conversion from CycloneDX joins the two with a hyphen, and the reverse conversion checks the result. A name that does not come back is a declared loss.",
+   "look": "`syft-1.0` has the version `1.0`. `cdx-gen` stays one name.",
+   "record": "J15",
+   "input": "j15.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"name\":\"syft\",\"type\":\"application\",\"version\":\"1.0\""
+    ],
+    [
+     "output",
+     "has",
+     "\"name\":\"cdx-gen\""
+    ]
+   ]
+  },
+  {
+   "id": "J17",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "Two components that contain one component",
+   "situation": "CycloneDX can nest a component in one place only.",
+   "result": "Such a component stays at the top level, and each `contains` is a loss.",
+   "reason": "A choice between two parents would say something that the input does not say.",
+   "look": "`a` and `b` are nested. `shared` is at the top level, and both of its `contains` are losses.",
+   "record": "J17",
+   "input": "j17.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"relationshipType\":\"contains\""
+    ]
+   ]
+  },
+  {
+   "id": "J18",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "Several licenses that CycloneDX 1.6 cannot hold together",
+   "situation": "`licenses` is either a list of single licenses or one expression.",
+   "result": "The declared license decides. When it is a single license, all single licenses are written, and each expression is a loss. When it is an expression, only this expression is written.",
+   "reason": "The declared license is the statement of the author of the package.",
+   "look": "The declared `MIT` is written. The concluded expression is a loss.",
+   "record": "J18",
+   "input": "j18.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"id\":\"MIT\""
+    ],
+    [
+     "output",
+     "lacks",
+     "Apache-2.0"
+    ],
+    [
+     "losses",
+     "has",
+     "MIT AND Apache-2.0"
+    ]
+   ]
+  },
+  {
+   "id": "J19",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "Several VEX statements about one vulnerability",
+   "situation": "SPDX 3 can say that a vulnerability affects one package and is fixed in another. An entry of CycloneDX `vulnerabilities` has one `analysis`.",
+   "result": "Each different statement is one entry. The first has the `bom-ref`.",
+   "reason": "CycloneDX can list entries with the same `id` once for each analysis, and every statement stays readable.",
+   "look": "There are two entries with one `id`, one for each statement.",
+   "record": "J19",
+   "input": "j19.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"state\":\"exploitable\""
+    ],
+    [
+     "output",
+     "has",
+     "\"state\":\"resolved\""
+    ]
+   ]
+  },
+  {
+   "id": "J20",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "The severity of a vulnerability",
+   "situation": "SPDX 3 has relationships with CVSS, EPSS, and SSVC scores, and CycloneDX has `ratings`.",
+   "result": "The relationships are losses when the vulnerability did not come from CycloneDX. The `ratings` of a CycloneDX input come back from the JSON that the conversion keeps.",
+   "reason": "No official table maps the methods and the severities of the two formats to each other.",
+   "look": "The entry has no `ratings`. The relationship is a loss.",
+   "record": "J20",
+   "input": "j20.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "lacks",
+     "ratings"
+    ],
+    [
+     "losses",
+     "has",
+     "security_CvssV3VulnAssessmentRelationship"
+    ]
+   ]
+  },
+  {
+   "id": "J21",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "A vulnerability with a name and a CVE",
+   "situation": "An SPDX 3 vulnerability can have a `name` such as `Log4Shell` and a CVE in `externalIdentifier`. CycloneDX has one `id`.",
+   "result": "The `name` becomes the `id`. The identifier is used only when there is no name, and otherwise it is a loss.",
+   "reason": "The `name` is the property that SPDX 3 defines for the name of an element.",
+   "look": "The `id` is `ExampleBleed`, and the CVE is a loss.",
+   "record": "J21",
+   "input": "j21.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"id\":\"ExampleBleed\""
+    ],
+    [
+     "output",
+     "lacks",
+     "CVE-2026-0001"
+    ],
+    [
+     "losses",
+     "has",
+     "CVE-2026-0001"
+    ]
+   ]
+  },
+  {
+   "id": "J22",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "A VEX statement that someone removed",
+   "situation": "A person can remove a VEX statement from the SPDX 3 document after the conversion. The CycloneDX JSON that the document keeps then still names the component.",
+   "result": "The relationships decide. An entry of `affects` that names a component without a statement is left out.",
+   "reason": "The JSON would call a component exploitable although SPDX 3 does not say it.",
+   "look": "A person removed the statement about `lib` from the SPDX 3 document. The new CycloneDX file names `old` only, although the kept JSON still names both.",
+   "record": "J22",
+   "input": "j22.cdx.json",
+   "steps": [
+    "cdx",
+    "spdx3-to-cdx"
+   ],
+   "change": {
+    "after": 0,
+    "part": "output",
+    "drop-target": "lib"
+   },
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"affects\":[{\"ref\":\"old\"}]"
+    ]
+   ]
+  },
+  {
+   "id": "J2",
+   "group": "The loss list and the restoration",
+   "title": "What an entry of the loss list holds",
+   "situation": "An element can have a long list of values, such as `externalIdentifier`, of which the other format holds only some.",
+   "result": "Each lost value has an entry of its own, with the value and its place. An entry does not repeat the whole list.",
+   "reason": "The size of the loss list grows with the size of the losses, and a program can read which value was lost.",
+   "look": "Each identifier is one entry with its own value. No entry repeats the list.",
+   "record": "J2",
+   "input": "j2.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"identifier\":\"id-3\""
+    ]
+   ]
+  },
+  {
+   "id": "J3",
+   "group": "The loss list and the restoration",
+   "title": "The loss list of a conversion to CycloneDX",
+   "situation": "A loss list can be about SPDX 2.3, SPDX 3.0.1, or CycloneDX.",
+   "result": "Every direction uses one file format. `from` and `to` name the two formats.",
+   "reason": "The place, the original value, and the converted value have the same structure in every direction.",
+   "look": "`to` is CycloneDX 1.6, and the entries have the same members as for SPDX.",
+   "record": "J3",
+   "input": "j3.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "CycloneDX"
+    ]
+   ]
+  },
+  {
+   "id": "J4",
+   "group": "The loss list and the restoration",
+   "title": "A route through another format",
+   "situation": "A document can go through two conversions, for example from CycloneDX to SPDX 3 and then to SPDX 2.3.",
+   "result": "Each step writes its own loss list, and `input.sha256` and `output.sha256` connect two steps. To restore the input, go through the steps in reverse.",
+   "reason": "Each file stays complete for its own step.",
+   "look": "Two conversions give two loss lists. `output.sha256` of the first is `input.sha256` of the second. The restoration runs twice, in reverse.",
+   "record": "J4",
+   "input": "j4.cdx.json",
+   "steps": [
+    "cdx",
+    "spdx3"
+   ],
+   "checks": []
+  },
+  {
+   "id": "J5",
+   "group": "The loss list and the restoration",
+   "title": "What the restoration guarantees",
+   "situation": "A person who keeps only the output and the loss list has to know when these two files give the input back.",
+   "result": "When nobody changed the output and `givesInputBack` is `true`, the restored document has the content of the input. In every other case, nothing is guaranteed.",
+   "reason": "The conversion checks the promise before it writes the loss list.",
+   "look": "The report of the restoration says `givesInputBack: true`, and the restored document has `NOASSERTION` again.",
+   "record": "J5",
+   "input": "j5.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "restoreReport",
+     "has",
+     "\"givesInputBack\":true"
+    ],
+    [
+     "restored",
+     "has",
+     "\"supplier\":\"NOASSERTION\""
+    ]
+   ]
+  },
+  {
+   "id": "J7",
+   "group": "The loss list and the restoration",
+   "title": "A loss list with too many levels",
+   "situation": "A loss list is an input of `bomsmith restore`, and a program or a person can damage it.",
+   "result": "The file has at most 192 levels, and an object in it has at most 8,192 property names. A string can have any length. `bomsmith restore` refuses a file over a limit.",
+   "reason": "An entry holds a value of the input with more structure around it, so these limits are higher than the ones for an SBOM.",
+   "look": "The loss list was changed to hold a value with 200 levels. `bomsmith restore` refuses it.",
+   "record": "J7",
+   "input": "j7.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "change": {
+    "after": 0,
+    "part": "losses",
+    "nest": 200
+   },
+   "checks": []
+  },
+  {
+   "id": "J23",
+   "group": "The loss list and the restoration",
+   "title": "A key that no rule knows",
+   "situation": "An input can hold a key that its format does not define.",
+   "result": "The conversion converts its output back and compares the result with the input. Each difference becomes an entry, also when no conversion rule mentions the value.",
+   "reason": "No loss can then stay without an entry.",
+   "look": "No rule of the conversion knows `vendorKey`. The comparison finds it, and the entry is `unread-input`.",
+   "record": "J23",
+   "input": "j23.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"original\":\"blue\""
+    ]
+   ]
+  },
+  {
+   "id": "J24",
+   "group": "The loss list and the restoration",
+   "title": "The place of a value in an array",
+   "situation": "A number is a weak name for the member of an array, because it is wrong as soon as someone adds or removes a member.",
+   "result": "The place of a member has no number. The pointer ends with `/-`, and the value itself identifies the member.",
+   "reason": "The order of the values says nothing in SPDX and CycloneDX.",
+   "look": "The place of the lost checksum is `/checksums/-`, with no number.",
+   "record": "J24",
+   "input": "j24.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"/checksums/-\""
+    ]
+   ]
+  },
+  {
+   "id": "J25",
+   "group": "The loss list and the restoration",
+   "title": "When the restored document is the same as the input",
+   "situation": "A restored document has the same content as the input, but not the same bytes.",
+   "result": "The order and the repetition of members, the form of a number, the order of keys, and the labels of blank nodes make no difference. An empty array makes none in SPDX. In CycloneDX it does, because an empty `dependsOn` says that a component depends on nothing.",
+   "reason": "These differences do not change the meaning of an SBOM.",
+   "look": "The restored document can have another order of `components`, and `1` for `1.0`. `givesInputBack` is still `true`.",
+   "record": "J25",
+   "input": "j25.cdx.json",
+   "steps": [
+    "cdx"
+   ],
+   "checks": [
+    [
+     "restoreReport",
+     "has",
+     "\"givesInputBack\":true"
+    ]
+   ]
+  },
+  {
+   "id": "J26",
+   "group": "The loss list and the restoration",
+   "title": "An output that someone changed",
+   "situation": "A person can edit the output before the restoration. An entry can then undo the change.",
+   "result": "The change wins. An entry is applied only where it fits the changed document, and `notApplied` lists the others. A lost annotation does not come back when the person removed or edited the form of it that the output showed.",
+   "reason": "The person changed the document on purpose, and the report shows what did not come back.",
+   "look": "A person set `software_homePage` in the output. The restored document keeps this value, `notApplied` names `/homepage`, and the lost supplier comes back.",
+   "record": "J26",
+   "input": "j26.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "change": {
+    "after": 0,
+    "part": "output",
+    "set": [
+     "SPDXRef-app",
+     "software_homePage",
+     "https://example.org/new"
+    ]
+   },
+   "checks": [
+    [
+     "restored",
+     "has",
+     "https://example.org/new"
+    ],
+    [
+     "restored",
+     "has",
+     "\"supplier\":\"NOASSERTION\""
+    ],
+    [
+     "restoreReport",
+     "has",
+     "\"/homepage\""
+    ]
+   ]
+  },
+  {
+   "id": "J27",
+   "group": "The loss list and the restoration",
+   "title": "A value that only changes its form",
+   "situation": "The conversion back can write a value in another place or in another spelling.",
+   "result": "The loss list holds the value with the kind `other-form`, and `total`, the message, and `--fail-on-loss` do not count it. A field that comes back with another value is `other-value`, and it counts. A value of which nothing comes back is `not-returned`, and it counts too.",
+   "reason": "The restoration needs the value, but no information is lost.",
+   "look": "The document names its root directly. The reverse conversion puts a `software_Sbom` between them, so the entry is `other-form` and `total` does not count it.",
+   "record": "J27",
+   "input": "j27.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"other-form\""
+    ]
+   ]
+  },
+  {
+   "id": "J29",
+   "group": "The loss list and the restoration",
+   "title": "Blank nodes that several places share",
+   "situation": "An SPDX 3 document can write one checksum for many elements as one shared blank node, or as many equal ones. The conversion back writes the other form.",
+   "result": "The comparison treats both forms as the same content. It copies a blank node with at most 16 nodes in it to each place. Each full 1,024 bytes of texts and IRIs in it count as one more node. A larger one, a ring, and a `CreationInfo` stay shared.",
+   "reason": "Without the copies, the loss list would have an entry for each place, although no content differs.",
+   "look": "One checksum node serves two packages. No entry is about the checksum.",
+   "record": "J29",
+   "input": "j29.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "losses",
+     "lacks",
+     "\"original\":\"_:shared\""
+    ],
+    [
+     "losses",
+     "lacks",
+     "hashValue"
+    ]
+   ]
+  },
+  {
+   "id": "J30",
+   "group": "The loss list and the restoration",
+   "title": "The part of the input that the conversion does not read",
+   "situation": "The reader skips some parts of an input, such as a repeated tag of tag-value.",
+   "result": "`unread` lists these parts with their place and value, and `givesInputBack` is then `false`.",
+   "reason": "The loss list does not promise more than it can do, and you still have the value.",
+   "look": "Line 8 is in `unread`, and `givesInputBack` is `false`.",
+   "record": "J30",
+   "input": "j30.spdx",
+   "steps": [
+    "tv"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"givesInputBack\":false"
+    ]
+   ]
+  },
+  {
+   "id": "J31",
+   "group": "The loss list and the restoration",
+   "title": "A conversion with no loss list",
+   "situation": "The comparison that finds every loss takes longer than the conversion itself.",
+   "result": "Without `--loss-list` and `--fail-on-loss`, the conversion makes no comparison. One line says that there are losses, and it gives no number. The report still lists the losses that the conversion rules declare.",
+   "reason": "The conversion stays fast, and no loss goes without a message.",
+   "look": "The message has no number, and there is no loss list.",
+   "record": "J31",
+   "input": "j31.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "options": [],
+   "checks": []
+  },
+  {
+   "id": "J32",
+   "group": "The loss list and the restoration",
+   "title": "From SPDX 3 to CycloneDX through SPDX 2.3",
+   "situation": "You can convert SPDX 3 to CycloneDX directly, or go through SPDX 2.3.",
+   "result": "Use the direct conversion, `bomsmith convert spdx3-to-cdx`. Section 14 of `docs/conversion-rules.md` has the counts.",
+   "reason": "In 38 documents, the route through SPDX 2.3 never lost less, and it lost more in 32 of them.",
+   "look": "This is the route that is not used. Its first step loses the relationship `availableFrom`, and the last step loses what the direct conversion loses as well.",
+   "record": "J32",
+   "input": "j32.spdx3.json",
+   "steps": [
+    "spdx3",
+    "json",
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "builtTime"
+    ]
+   ]
+  },
+  {
+   "id": "J33",
+   "group": "The loss list and the restoration",
+   "title": "A loss list from which someone removed the entries",
+   "situation": "A person can empty the loss list before the restoration.",
+   "result": "The loss list holds the SHA-256 of the content of the input, and `bomsmith restore` compares the restored document with it.",
+   "reason": "The report then says what the restoration did, and does not repeat a promise of the file.",
+   "look": "A person removed the entries from the loss list. The report says `givesInputBack: false`.",
+   "record": "J33",
+   "input": "j33.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "change": {
+    "after": 0,
+    "part": "losses",
+    "empty": true
+   },
+   "checks": [
+    [
+     "restoreReport",
+     "has",
+     "\"givesInputBack\":false"
+    ]
+   ]
+  },
+  {
+   "id": "J34",
+   "group": "The loss list and the restoration",
+   "title": "Rings of blank nodes",
+   "situation": "In SPDX 3, blank nodes can refer to each other in a ring. The label of a blank node comes from its content, so two different rings can get one label.",
+   "result": "The conversion works, and `givesInputBack` is `false`. For a chain of any length without a ring, it is `true`.",
+   "reason": "No SBOM is known to have such a ring, and the loss list says that it does not cover it.",
+   "look": "`givesInputBack` is `false`, and `input` has no `contentSha256`.",
+   "record": "J34",
+   "input": "j34.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"givesInputBack\":false"
+    ],
+    [
+     "losses",
+     "lacks",
+     "contentSha256"
+    ]
+   ]
+  },
+  {
+   "id": "J48",
+   "group": "The loss list and the restoration",
+   "title": "Two blank nodes that differ only in a type",
+   "situation": "Two blank nodes can differ only in the type of a value, such as the text `\"1\"` and the number `1`.",
+   "result": "bomsmith keeps both nodes. The label of a blank node is the start of a SHA-256 digest over its content, and the content has the type of each value.",
+   "reason": "Every programming language has SHA-256, so other programs can compute the labels too.",
+   "look": "The two nodes differ only in the text `1` and the number `1`. The restored document has both.",
+   "record": "J48",
+   "input": "j48.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "restored",
+     "has",
+     "\"example_value\":\"1\""
+    ],
+    [
+     "restored",
+     "has",
+     "\"example_value\":1"
+    ]
+   ]
+  },
+  {
+   "id": "J49",
+   "group": "The loss list and the restoration",
+   "title": "The digest of the content of an input",
+   "situation": "Two files can have the same content and different bytes, for example when a list repeats a member.",
+   "result": "`input.contentSha256` is the digest of the content. The section \"Canonical text\" of `docs/loss-list.md` defines the text that it is computed from. An array is in the order of its texts and holds each text once. A number has no exponent.",
+   "reason": "The order and the repetition of members say nothing, so they do not change the digest.",
+   "look": "`contentSha256` is the digest of the content. The restored document has `b` once, and its digest is the same.",
+   "record": "J49",
+   "input": "j49.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"contentSha256\""
+    ],
+    [
+     "restoreReport",
+     "has",
+     "\"givesInputBack\":true"
+    ]
+   ]
+  },
+  {
+   "id": "J51",
+   "group": "The loss list and the restoration",
+   "title": "A number with no fraction, written with one",
+   "situation": "JSON can write a whole number as `5.0` or as `5`.",
+   "result": "Both are the same integer, and the restored document has `5`.",
+   "reason": "JSON-LD 1.1 has the same rule for whole numbers below 10^21.",
+   "look": "The restored document has the number `5`.",
+   "record": "J51",
+   "input": "j51.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "restored",
+     "has",
+     "\"example_value\":[1.5,5]"
+    ]
+   ]
+  },
+  {
+   "id": "J53",
+   "group": "The loss list and the restoration",
+   "title": "A person changes one member of an array in the output",
+   "situation": "The loss list does not say which lost member belongs to which member of the output.",
+   "result": "After a change of one member, the members stay as the output shows them. No entry of that place and that `type` is applied, and `notApplied` lists the entries.",
+   "reason": "No member that the person left alone disappears.",
+   "look": "A person changed the SHA-256 value in the output. The restored document has the new value and still has the SHA-1 checksum. `notApplied` names the entries of both checksums.",
+   "record": "J53",
+   "input": "j53.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "change": {
+    "after": 0,
+    "part": "output",
+    "set": [
+     "SPDXRef-app",
+     "verifiedUsing",
+     [
+      {
+       "type": "Hash",
+       "algorithm": "sha1",
+       "hashValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+       "type": "Hash",
+       "algorithm": "sha256",
+       "hashValue": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+     ]
+    ]
+   },
+   "checks": [
+    [
+     "restored",
+     "has",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    [
+     "restored",
+     "has",
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    ],
+    [
+     "restoreReport",
+     "has",
+     "\"extra\":\"F\""
+    ]
+   ]
+  },
+  {
+   "id": "J52",
+   "group": "The loss list and the restoration",
+   "title": "A blank node as a type",
+   "situation": "In SPDX 3, `type` can name a blank node of the same document.",
+   "result": "The restored document has such a node in `@graph` with its label, and `type` holds the label.",
+   "reason": "The content of the node is not lost.",
+   "look": "The restored document has the node that `type` names, with its `hashValue`.",
+   "record": "J52",
+   "input": "j52.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "restored",
+     "has",
+     "\"hashValue\":\"aa\""
+    ],
+    [
+     "restoreReport",
+     "has",
+     "\"givesInputBack\":true"
+    ]
+   ]
+  },
+  {
+   "id": "J59",
+   "group": "The loss list and the restoration",
+   "title": "An integer of more than 64 characters in SPDX 3",
+   "situation": "An SPDX 3 file can state an integer as text, and this text can be longer than a JSON number that bomsmith reads.",
+   "result": "bomsmith writes such an integer as text again. The value and its datatype stay the same.",
+   "reason": "bomsmith can then read what it writes.",
+   "look": "The input states the end of the range as a text of 70 digits. The restored document has the same text, and not a number that bomsmith would refuse.",
+   "record": "J59",
+   "input": "j59.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "restored",
+     "has",
+     "\"endIntegerRange\":\"7777777777777777777777777777777777777777777777777777777777777777777777\""
+    ]
+   ]
+  },
+  {
+   "id": "J62",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "A snippet range with a number of more than 64 digits",
+   "situation": "An SPDX 3 file can state the end of a range as a text of more than 64 digits.",
+   "result": "bomsmith reports the range as a loss. Zeros at the start of the number do not count.",
+   "reason": "SPDX 2.3 writes the range as a JSON number, and bomsmith reads only numbers of at most 64 characters. No file has a line or a byte of this number.",
+   "look": "The range has an end of 70 digits. The snippet of the output has no such range, and the loss list has it.",
+   "record": "J62",
+   "input": "j62.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "7777777777777777777777777777777777777777777777777777777777777777777777"
+    ]
+   ]
+  },
+  {
+   "id": "J60",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "A document that describes itself through an external name",
+   "situation": "`externalDocumentRefs` can hold the namespace of the document itself, and `documentDescribes` can then name the document as `DocumentRef-x:SPDXRef-DOCUMENT`.",
+   "result": "bomsmith knows by the IRI that this is the document itself. Every package then becomes a root.",
+   "reason": "A document is never its own root, and every package is a root when the document names no other.",
+   "look": "`DocumentRef-self` is the document itself. Both packages are in `rootElement`.",
+   "record": "J60",
+   "input": "j60.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"rootElement\":[\"https://example.org/sample#SPDXRef-app\",\"https://example.org/sample#SPDXRef-lib\"]"
+    ]
+   ]
+  },
+  {
+   "id": "J61",
+   "group": "SPDX 3 to CycloneDX",
+   "title": "An element that a document states twice",
+   "situation": "An SPDX 3 document can state the same element twice in `@graph`.",
+   "result": "bomsmith counts each statement once, so the CycloneDX output has one component.",
+   "reason": "An SPDX 3 document is an RDF graph, and a graph is a set of triples.",
+   "look": "`@graph` has the package `lib` twice. The output has it once, as a `library`, and no loss is about it.",
+   "record": "J61",
+   "input": "j61.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"type\":\"library\""
+    ],
+    [
+     "losses",
+     "lacks",
+     "software_primaryPurpose"
+    ]
+   ]
+  },
+  {
+   "id": "J63",
+   "group": "Input limits",
+   "title": "A long chain of blank nodes",
+   "situation": "bomsmith reads a document of at most 64 levels. A chain of blank nodes can stand side by side in `@graph` and be longer than that.",
+   "result": "The restored document has a blank node with 30 levels in `@graph` again, so each chain comes back.",
+   "reason": "A graph has no levels, so a chain of any length can be written in this way.",
+   "look": "Each of 70 nodes names the next one. Nested, they would have more than 64 levels. The restored document has the nodes of the chain in pieces of at most 30, and `givesInputBack` is `true`.",
+   "record": "J63",
+   "input": "j63.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"givesInputBack\":true"
+    ]
+   ]
+  },
+  {
+   "id": "J64",
+   "group": "The loss list and the restoration",
+   "title": "Two nodes that become one node",
+   "situation": "Two elements with the same content can become one element of the output. `renamed` in the loss list then has two pairs with one `converted`.",
+   "result": "The last pair of the list applies everywhere.",
+   "reason": "The list is sorted, so each program finds the same pair.",
+   "look": "Two organizations have the same name and become one. `renamed` has two pairs with one `converted`, and the last pair applies.",
+   "record": "J64",
+   "input": "j64.spdx3.json",
+   "steps": [
+    "spdx3-to-cdx"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"renamed\":[{"
+    ],
+    [
+     "restoreReport",
+     "has",
+     "\"givesInputBack\":true"
+    ]
+   ]
+  },
+  {
+   "id": "J66",
+   "group": "The loss list and the restoration",
+   "title": "Components that come back in another order",
+   "situation": "A CycloneDX document whose components have no `bom-ref` can come back with the components in another order. `renamed` then says that A is now B and that B is now A.",
+   "result": "Each pair applies once, so the exchange does not undo itself.",
+   "reason": "A program that applied the pairs twice would name values as lost that are not lost.",
+   "look": "The components have no `bom-ref`, and `brotli` comes back before `zlib`. Each of the two IRIs of `renamed` is the new name of the other one. No entry says that a value is lost.",
+   "record": "J66",
+   "input": "j66.cdx.json",
+   "steps": [
+    "cdx",
+    "spdx3-to-cdx"
+   ],
+   "checks": []
+  },
+  {
+   "id": "J67",
+   "group": "The loss list and the restoration",
+   "title": "A text in place of a link",
+   "situation": "In SPDX 3, a key with the full IRI of a property such as `suppliedBy` can hold a text. The restored document has a link at this place.",
+   "result": "`givesInputBack` is `false`. The loss list still names every loss.",
+   "reason": "The promise is the reason to keep the loss list, so it must hold.",
+   "look": "The key is the full IRI of `suppliedBy`, and its value is a text. The restored document has a link there, so `givesInputBack` is `false`.",
+   "record": "J67",
+   "input": "j67.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"givesInputBack\":false"
+    ]
+   ]
+  },
+  {
+   "id": "J68",
+   "group": "The loss list and the restoration",
+   "title": "The same text at two places",
+   "situation": "A lost value can have the same text as another value that is not lost.",
+   "result": "The value is still a loss. For the value of a key, a value counts as `other-form` only when its text is in a value that the conversion back added.",
+   "reason": "A value that both documents have was there before, so it is not the lost value in another form.",
+   "look": "The homepage has no URI scheme and is lost, although the other package has this text as its name.",
+   "record": "J68",
+   "input": "j68.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": [
+    [
+     "losses",
+     "has",
+     "\"kind\":\"not-returned\""
+    ]
+   ]
+  },
+  {
+   "id": "J71",
+   "group": "SPDX 2.3 and SPDX 3",
+   "title": "An element with more than one class",
+   "situation": "An SPDX 3 element can have several types, and one of them can be an IRI that SPDX 3 does not define or a blank node.",
+   "result": "The conversion to SPDX 2.3 uses the class that SPDX 3 defines. The report names every class that is not written.",
+   "reason": "SPDX 2.3 has no place for another class.",
+   "look": "The report names both of the other classes, the IRI and the blank node.",
+   "record": "J71",
+   "input": "j71.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": [
+    [
+     "report",
+     "has",
+     "type https://example.org/Kind"
+    ],
+    [
+     "report",
+     "has",
+     "type sha256:aa"
+    ]
+   ]
+  },
+  {
+   "id": "J1",
+   "group": "Input limits",
+   "title": "A number with a large exponent",
+   "situation": "`1e100000` has only 8 characters, but it has 100,001 digits when it is written without an exponent.",
+   "result": "bomsmith reads a number that has at most 64 characters without its exponent. It reads `1e63` and refuses `1e64`.",
+   "reason": "No SBOM holds a larger number.",
+   "look": "The command refuses the input and names the place.",
+   "record": "J1",
+   "input": "j1.spdx.json",
+   "steps": [
+    "json"
+   ],
+   "checks": []
+  },
+  {
+   "id": "J47",
+   "group": "Input limits",
+   "title": "A `null` value in SPDX 3",
+   "situation": "JSON-LD ignores a property with the value `null`. The serialization that SPDX 3.0.1 describes does not use `null`.",
+   "result": "bomsmith refuses the input and names the place.",
+   "reason": "No value of an SBOM then disappears without a message.",
+   "look": "`summary` is `null`. The command refuses the input, and JSON-LD would drop the value.",
+   "record": "J47",
+   "input": "j47.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": []
+  },
+  {
+   "id": "D40",
+   "group": "Input limits",
+   "title": "More types than the limit",
+   "situation": "An element of an SPDX 3 document can have any number of types.",
+   "result": "bomsmith reads an element with at most 100 types. An input also has at most 64 levels, 64 characters in a number, and 256 properties in an object. Section 13 of the conversion rules lists all limits.",
+   "reason": "Each limit is far over what an SBOM holds, and a reader with no limit might never finish.",
+   "look": "The package has 101 types. The command refuses the input.",
+   "record": "B53",
+   "input": "d40.spdx3.json",
+   "steps": [
+    "spdx3"
+   ],
+   "checks": []
+  },
+  {
+   "id": "J36",
+   "group": "Rule packs",
+   "title": "A result that has several causes",
+   "situation": "The query of a rule can find the same violation twice.",
+   "result": "The report has each result once.",
+   "reason": "A second equal result tells a reader nothing.",
+   "look": "Two hashes have the same wrong value. The query of the rule has two solutions that give the same result, and the report has it once.",
+   "record": "J36",
+   "input": "j36.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"warnings\":1"
+    ]
+   ]
+  },
+  {
+   "id": "J38",
+   "group": "Rule packs",
+   "title": "References to individuals of the SPDX 3 model",
+   "situation": "A document can refer to `NoneElement` and to the other individuals of the SPDX 3 model without describing them.",
+   "result": "The check knows the types of these individuals, so such a reference is no violation. The rule packs check only elements that the document describes.",
+   "reason": "A person who reads the report can change only the document.",
+   "look": "Only the SPDX 3 model describes `NoneElement`, and it has no `creationInfo` there. The check finds its class and reports nothing about it.",
+   "record": "J38",
+   "input": "j38.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "checks": [
+    [
+     "output",
+     "lacks",
+     "NoneElement"
+    ],
+    [
+     "output",
+     "lacks",
+     "\"component\""
+    ]
+   ]
+  },
+  {
+   "id": "J39",
+   "group": "Rule packs",
+   "title": "What a valid Package URL is",
+   "situation": "ECMA-427 defines the canonical form. Many SBOMs hold a Package URL that is not canonical, for example with an `@` that is not encoded.",
+   "result": "`purl.valid` accepts the lenient grammar of the Package URL project, at commit `7c32581`. It does not apply the rules of each package type.",
+   "reason": "The project recommends that a reader accepts this grammar. The rules of the package types change without a new version of the standard.",
+   "look": "The first text has a character that the canonical form encodes, and it passes. The second one has no `pkg:` and is a violation.",
+   "record": "J39",
+   "input": "j39.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "npm/lib@2.0"
+    ],
+    [
+     "output",
+     "lacks",
+     "pkg:npm/@scope"
+    ]
+   ]
+  },
+  {
+   "id": "J40",
+   "group": "Rule packs",
+   "title": "The names in a license expression",
+   "situation": "A license expression is valid only if the SPDX License List has its names. The list marks some names as deprecated, and `NONE` and `NOASSERTION` are not in it.",
+   "result": "The check uses version 3.29.0 of the list. A deprecated name is valid. Case does not matter in a name of the list. `NONE` and `NOASSERTION` are not valid.",
+   "reason": "SPDX 3.0.1 states the grammar and the rule about case, and it has individuals of its own for `NONE` and `NOASSERTION`. A deprecated name stays on the list.",
+   "look": "The first expression passes: `mit` differs only in case, and `GPL-2.0` is deprecated but listed. The two others are violations.",
+   "record": "J40",
+   "input": "j40.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "unknown identifier NOASSERTION"
+    ],
+    [
+     "output",
+     "has",
+     "syntax error"
+    ],
+    [
+     "output",
+     "lacks",
+     "GPL-2.0"
+    ]
+   ]
+  },
+  {
+   "id": "J41",
+   "group": "Rule packs",
+   "title": "The rule packs that `bomsmith check` runs",
+   "situation": "Each of the packs `ntia`, `cisa`, `cisa-vex`, and `bsi-tr-03183-2` states the requirements of one authority. A document that is valid SPDX 3 can violate them.",
+   "result": "`bomsmith check` runs `spdx-3.0.1` and `core`, and `--pack ID` selects other packs. The exit code is 1 when a result has the severity violation.",
+   "reason": "The two packs are about SPDX 3 itself, so they apply to every document.",
+   "look": "The relationship has no `to`. The command prints one line for each rule pack and exits with 1.",
+   "record": "J41",
+   "input": "j41.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"component\":\"minCount\""
+    ]
+   ]
+  },
+  {
+   "id": "J42",
+   "group": "Rule packs",
+   "title": "The comparison of two times",
+   "situation": "XML Schema allows a time with any offset. A comparison of all forms needs a calendar.",
+   "result": "The comparison is defined for two times in the form of SPDX 3, such as `2026-01-01T00:00:00Z`, with an hour below 24. Any other pair is not comparable, and `sh:lessThanOrEquals` reports it.",
+   "reason": "SPDX 3.0.1 allows only this form, and the rule pack `spdx-3.0.1` reports every other form.",
+   "look": "The form of `builtTime` is a violation, because SPDX 3 requires the form with `Z`. Of the rule packs, only `cisa-vex` compares two times, and this check does not run it.",
+   "record": "J42",
+   "input": "j42.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"component\":\"pattern\""
+    ]
+   ]
+  },
+  {
+   "id": "J44",
+   "group": "Rule packs",
+   "title": "An element of an abstract class",
+   "situation": "In the SPDX 3.0.1 model, 15 classes have constraints but not the type `sh:NodeShape` that selects their elements. Three of them say that a class is abstract, for example `AnyLicenseInfo`.",
+   "result": "The check applies the constraints of each class of the model to the elements of the class.",
+   "reason": "The model marks other abstract classes with the type, so the missing type looks like a mistake of the model. The prose of SPDX 3.0.1 says that the three classes are abstract.",
+   "look": "`AnyLicenseInfo` is abstract, so the check reports the element.",
+   "record": "J44",
+   "input": "j44.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "AnyLicenseInfo"
+    ]
+   ]
+  },
+  {
+   "id": "J46",
+   "group": "Rule packs",
+   "title": "An `ExternalMap` for an element that the document describes",
+   "situation": "An `ExternalMap` says that an element is in another document, so the check does not report the missing type of such an element. The document can also describe that element, and with a wrong class.",
+   "result": "The check reports the wrong class. It skips the report only when the document gives the element no type.",
+   "reason": "The document itself then shows the mistake.",
+   "look": "`suppliedBy` names a package, and the document describes that package. The `ExternalMap` does not drop the violation.",
+   "record": "J46",
+   "input": "j46.spdx3.json",
+   "steps": [
+    "check"
+   ],
+   "checks": [
+    [
+     "output",
+     "has",
+     "\"component\":\"class\""
+    ]
+   ]
+  }
+ ]
+}

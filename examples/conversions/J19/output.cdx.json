@@ -1,0 +1,64 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "SPDXRef-lib",
+      "name": "lib",
+      "type": "library"
+    },
+    {
+      "bom-ref": "SPDXRef-old",
+      "name": "old",
+      "type": "library"
+    }
+  ],
+  "dependencies": [
+    {
+      "dependsOn": [
+        "SPDXRef-lib",
+        "SPDXRef-old"
+      ],
+      "ref": "SPDXRef-app"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "SPDXRef-app",
+      "name": "app",
+      "type": "application"
+    },
+    "manufacturer": {
+      "name": "Example"
+    },
+    "timestamp": "2026-01-01T00:00:00Z"
+  },
+  "serialNumber": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c",
+  "specVersion": "1.6",
+  "version": 1,
+  "vulnerabilities": [
+    {
+      "affects": [
+        {
+          "ref": "SPDXRef-old"
+        }
+      ],
+      "analysis": {
+        "detail": "Update.",
+        "state": "exploitable"
+      },
+      "bom-ref": "SPDXRef-v",
+      "id": "CVE-2026-0001"
+    },
+    {
+      "affects": [
+        {
+          "ref": "SPDXRef-lib"
+        }
+      ],
+      "analysis": {
+        "state": "resolved"
+      },
+      "id": "CVE-2026-0001"
+    }
+  ]
+}

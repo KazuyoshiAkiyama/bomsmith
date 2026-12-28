@@ -1,0 +1,71 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/sample#SPDXRef-Actor-Organization-c27dec98",
+      "creationInfo": "_:bd3d73fe9c279525065124d70ff7b6497",
+      "name": "Example"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/sample#SPDXRef-DOCUMENT",
+      "creationInfo": "_:bd3d73fe9c279525065124d70ff7b6497",
+      "dataLicense": "https://example.org/sample#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "element": [
+        "https://example.org/sample#SPDXRef-Actor-Organization-c27dec98",
+        "https://example.org/sample#SPDXRef-LicenseExpression-2254407e0c6b0121",
+        "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee",
+        "https://example.org/sample#SPDXRef-app",
+        "https://example.org/sample#sbom"
+      ],
+      "name": "sample",
+      "rootElement": [
+        "https://example.org/sample#sbom"
+      ]
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/sample#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "creationInfo": "_:bd3d73fe9c279525065124d70ff7b6497",
+      "simplelicensing_licenseExpression": "CC0-1.0"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/sample#SPDXRef-Relationship-335e9273f6d0acee",
+      "creationInfo": "_:bd3d73fe9c279525065124d70ff7b6497",
+      "from": "https://example.org/sample#SPDXRef-DOCUMENT",
+      "relationshipType": "describes",
+      "to": [
+        "https://example.org/sample#SPDXRef-app"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/sample#SPDXRef-app",
+      "builtTime": "2026-01-01T00:00:00Z",
+      "creationInfo": "_:bd3d73fe9c279525065124d70ff7b6497",
+      "name": "app",
+      "software_packageUrl": "pkg:generic/app@1.0",
+      "software_primaryPurpose": "application",
+      "summary": "An example"
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/sample#sbom",
+      "creationInfo": "_:bd3d73fe9c279525065124d70ff7b6497",
+      "rootElement": [
+        "https://example.org/sample#SPDXRef-app"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:bd3d73fe9c279525065124d70ff7b6497",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/sample#SPDXRef-Actor-Organization-c27dec98"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "packs": [
+    {
+      "id": "spdx-3.0.1",
+      "violations": 0,
+      "warnings": 0,
+      "results": []
+    },
+    {
+      "id": "core",
+      "violations": 0,
+      "warnings": 1,
+      "results": [
+        {
+          "shape": "urn:bomsmith:pack:core:HashValueLength",
+          "severity": "warning",
+          "component": "sparql",
+          "focus": "https://example.org/sample#SPDXRef-app",
+          "path": [
+            "https://spdx.org/rdf/3.0.1/terms/Core/verifiedUsing"
+          ],
+          "value": "0",
+          "message": "the sha256 value '0' is not 64 hexadecimal digits"
+        }
+      ]
+    }
+  ]
+}

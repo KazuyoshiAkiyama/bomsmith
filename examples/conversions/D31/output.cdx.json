@@ -1,0 +1,36 @@
+{
+  "bomFormat": "CycloneDX",
+  "metadata": {
+    "component": {
+      "bom-ref": "SPDXRef-app",
+      "externalReferences": [
+        {
+          "type": "rfc-9116",
+          "url": "https://example.org/.well-known/security.txt"
+        },
+        {
+          "type": "other",
+          "url": "https://example.org/policy"
+        },
+        {
+          "type": "other",
+          "url": "https://example.org/metrics"
+        }
+      ],
+      "name": "app",
+      "type": "application"
+    },
+    "lifecycles": [
+      {
+        "name": "runtime"
+      }
+    ],
+    "manufacturer": {
+      "name": "Example"
+    },
+    "timestamp": "2026-01-01T00:00:00Z"
+  },
+  "serialNumber": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c",
+  "specVersion": "1.6",
+  "version": 1
+}

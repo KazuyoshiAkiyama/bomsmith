@@ -1,0 +1,64 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/sample#SPDXRef-DOCUMENT",
+      "creationInfo": "_:ba26c1193ea5fef2b4a72088b79a56147",
+      "name": "sample",
+      "profileConformance": [
+        "core",
+        "software"
+      ],
+      "rootElement": [
+        "https://example.org/sample#sbom"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/sample#SPDXRef-app",
+      "creationInfo": "_:ba26c1193ea5fef2b4a72088b79a56147",
+      "name": "app",
+      "software_primaryPurpose": "application"
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/sample#SPDXRef-author",
+      "creationInfo": "_:ba26c1193ea5fef2b4a72088b79a56147",
+      "name": "Example"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/sample#SPDXRef-t1",
+      "creationInfo": "_:ba26c1193ea5fef2b4a72088b79a56147",
+      "name": "syft-1.0"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/sample#SPDXRef-t2",
+      "creationInfo": "_:ba26c1193ea5fef2b4a72088b79a56147",
+      "name": "cdx-gen"
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/sample#sbom",
+      "creationInfo": "_:ba26c1193ea5fef2b4a72088b79a56147",
+      "rootElement": [
+        "https://example.org/sample#SPDXRef-app"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:ba26c1193ea5fef2b4a72088b79a56147",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/sample#SPDXRef-author"
+      ],
+      "createdUsing": [
+        "https://example.org/sample#SPDXRef-t1",
+        "https://example.org/sample#SPDXRef-t2"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}
