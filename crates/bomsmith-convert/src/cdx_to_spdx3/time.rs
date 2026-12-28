@@ -49,6 +49,14 @@ fn without_fraction(rest: &[u8]) -> Option<&[u8]> {
     (digits > 0).then(|| &fraction[digits..])
 }
 
+pub fn of_unix_seconds(seconds: u64) -> Option<String> {
+    let days = days_since_march_of_year_0(1970, 1, 1).checked_add(seconds / 86400)?;
+    let (year, month, day) = date_of(days);
+    let (hour, minute, second) = (seconds / 3600 % 24, seconds / 60 % 60, seconds % 60);
+    (year <= 9999)
+        .then(|| format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z"))
+}
+
 pub(crate) fn to_utc(text: &str) -> Option<String> {
     let (time, rest) = text.as_bytes().split_at_checked(19)?;
     let has_marks = [(4, b'-'), (7, b'-'), (13, b':'), (16, b':')]

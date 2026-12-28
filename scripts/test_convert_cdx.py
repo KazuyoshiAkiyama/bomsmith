@@ -3,6 +3,7 @@
 import concurrent.futures
 import datetime
 import json
+import os
 import pathlib
 import random
 import re
@@ -12,7 +13,7 @@ import tempfile
 import unittest
 import urllib.parse
 
-from binary import BOMSMITH, ROOT
+from binary import BOMSMITH, ROOT, TIME_OF_RUN
 from identifiers import hash16
 
 CONTEXT = str(ROOT / "spec-sources/spdx-context.jsonld")
@@ -211,7 +212,7 @@ def original(output):
     for k, v in kept.items():
         section, _, key = k.rpartition(".")
         (metadata if section == "metadata" else d)[key] = v
-    for members, filled_in in ((d, ["serialNumber"]), (metadata, ["timestamp", "authors"])):
+    for members, filled_in in ((d, ["serialNumber"]), (metadata, ["authors"])):
         for key in filled_in:
             if members.get(key, "") is None:
                 del members[key]
@@ -386,13 +387,18 @@ def random_document(seed):
     return d
 
 
+def with_time(document):
+    metadata = document.get("metadata", {})
+    return {**document, "metadata": {"timestamp": TIME_OF_RUN, **metadata}} if isinstance(metadata, dict) else document
+
+
 def difference(document):
     code, output, report = run(json.dumps(document, ensure_ascii=False))
     if code != 0:
         return f"exit code {code}: {output}"
     back = original(output)
-    if report["losses"] or shape(document) != shape(back):
-        return json.dumps({"input": shape(document), "back": shape(back), "losses": report["losses"]}, ensure_ascii=False)
+    if report["losses"] or shape(with_time(document)) != shape(back):
+        return json.dumps({"input": shape(with_time(document)), "back": shape(back), "losses": report["losses"]}, ensure_ascii=False)
     return None
 
 
@@ -426,8 +432,31 @@ class ConvertCdx(unittest.TestCase):
     def test_a_missing_author_and_time_are_filled_in_and_recorded(self):
         o = self.convert(bom())
         agents = [(o.nodes[i]["type"], o.nodes[i]["name"]) for i in o.info["createdBy"]]
-        self.assertEqual((o.info["created"], agents), ("1970-01-01T00:00:00Z", [("SoftwareAgent", "bomsmith")]))
-        self.assertLessEqual({"metadata.timestamp": None, "metadata.authors": None}.items(), o.kept(o.document).items())
+        self.assertEqual((o.info["created"], agents), (TIME_OF_RUN, [("SoftwareAgent", "bomsmith")]))
+        kept = o.kept(o.document)
+        self.assertIsNone(kept["metadata.authors"])
+        self.assertNotIn("metadata.timestamp", kept)
+
+    def test_the_time_of_the_run_is_the_clock_or_the_variable(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, output, report = (pathlib.Path(folder) / name for name in ("in", "out", "report"))
+            source.write_text(json.dumps(bom()))
+            def run(**variable):
+                environment = {k: v for k, v in os.environ.items() if k != "SOURCE_DATE_EPOCH"} | variable
+                return subprocess.run([str(BOMSMITH), "convert", "cdx", CONTEXT, source, output, report], env=environment, capture_output=True, text=True)
+            def created():
+                return next(n["created"] for n in json.loads(output.read_text())["@graph"] if n["type"] == "CreationInfo")
+            now = lambda: datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            before = now()
+            self.assertEqual(run().returncode, 0)
+            self.assertTrue(before <= created() <= now(), created())
+            for seconds, time in (("0", "1970-01-01T00:00:00Z"), ("951827696", "2000-02-29T12:34:56Z"), ("253402300799", "9999-12-31T23:59:59Z")):
+                self.assertEqual((run(SOURCE_DATE_EPOCH=seconds).returncode, created()), (0, time))
+            for seconds in ("", "x", "-1", "253402300800", str(2**64)):
+                with self.subTest(seconds):
+                    done = run(SOURCE_DATE_EPOCH=seconds)
+                    self.assertNotEqual(done.returncode, 0)
+                    self.assertIn("SOURCE_DATE_EPOCH", done.stderr)
 
     def test_a_tool_is_the_author_only_when_nobody_is_named(self):
         tools = [{"name": "t", "version": "1"}]
@@ -443,7 +472,7 @@ class ConvertCdx(unittest.TestCase):
         for text, expected in (("2024-03-01T00:30:00+01:00", "2024-02-29T23:30:00Z"), ("2023-12-31T23:59:59-00:01", "2024-01-01T00:00:59Z"),
                                ("1900-03-01T00:00:00+00:01", "1900-02-28T23:59:00Z"), ("2024-01-01t00:00:00z", "2024-01-01T00:00:00Z"),
                                ("2016-12-31T23:59:60Z", "2016-12-31T23:59:59Z"),
-                               ("2023-02-29T00:00:00Z", "1970-01-01T00:00:00Z"), ("2024-01-01T24:00:00Z", "1970-01-01T00:00:00Z")):
+                               ("2023-02-29T00:00:00Z", TIME_OF_RUN), ("2024-01-01T24:00:00Z", TIME_OF_RUN)):
             o = self.convert(bom(metadata={"timestamp": text}))
             self.assertEqual((o.info["created"], o.kept(o.document)["metadata.timestamp"]), (expected, text))
 

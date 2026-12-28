@@ -11,7 +11,7 @@
    "message": "",
    "restore": {
     "exit": 0,
-    "message": "givesInputBack=true\tapplied=0\tnotApplied=0"
+    "message": "givesInputBack=true\tapplied=1\tnotApplied=0"
    },
    "restored": "restored.cdx.json",
    "restoreReport": "restore-report.json"

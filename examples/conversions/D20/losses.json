@@ -19,7 +19,7 @@
   },
   "output": {
     "documentId": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79#SPDXRef-DOCUMENT",
-    "sha256": "140158a259358e8a4f228442ccc0fd8fc9b0bf21f4e7f8b14008e77d166adba1"
+    "sha256": "e2a0579366a10540aa675dfbd27d271c746ac5a88f3c7bfbf86ddb9f1a137f0f"
   },
   "givesInputBack": true,
   "summary": {
@@ -28,6 +28,17 @@
   },
   "renamed": [],
   "convertedOnly": [],
-  "losses": [],
+  "losses": [
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/metadata/timestamp"
+      },
+      "converted": "2026-01-01T00:00:00Z",
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    }
+  ],
   "unread": []
 }

@@ -2,11 +2,13 @@
 
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
 import time
 import unittest
+import unittest.mock
 from concurrent.futures import ThreadPoolExecutor
 
 from test_convert_cdx import random_document
@@ -280,6 +282,21 @@ class Entries(unittest.TestCase):
         for text in [*texts[:2], "Organization: Acme <i@e.example>", "Person: Zo\u00eb ()", "Person: Bob <b@e.example>", note]:
             self.assertIn(text, changed)
         self.assertCountEqual(r.restore().restored["files"][0]["fileContributors"], texts)
+
+    def test_the_time_of_the_run_is_removed_again(self):
+        source = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "bom-ref": "a", "name": "a"}]}
+        r = Run("time-of-the-run", "cdx", source)
+        self.assertEqual((r.list["summary"]["total"], r.list["givesInputBack"]), (0, True))
+        self.assertEqual(r.restore().restored, source)
+
+    def test_the_time_of_the_run_is_a_loss_when_the_input_keeps_another_text(self):
+        source = {"bomFormat": "CycloneDX", "specVersion": "1.6", "metadata": {"timestamp": "yesterday"}}
+        with unittest.mock.patch.dict(os.environ, SOURCE_DATE_EPOCH="0"):
+            first = Run("text-of-a-time", "cdx", source)
+        r = Run("text-of-a-time-back", "spdx3-to-cdx", first.path("out"))
+        [entry] = [e for e in r.list["losses"] if e["location"]["field"] == "/created"]
+        self.assertEqual((entry["original"], "converted" in entry), ("1970-01-01T00:00:00Z", False))
+        self.assertIn("created", [l.get("property") for l in json.loads(r.path("report").read_text())["losses"]])
 
     def test_an_annotation_that_loses_more_than_the_form_of_its_annotator_is_a_loss(self):
         note = {"annotationDate": "2026-01-01T00:00:00Z", "annotationType": "OTHER", "annotator": "Person: Gil <g@e.example>", "comment": "c"}

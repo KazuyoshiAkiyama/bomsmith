@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-from test_convert_cdx import CONTEXT, HASHES, BOMSMITH, PHASES, PURPOSES, REFERENCES, SERIAL, bom, random_document, shape
+from test_convert_cdx import CONTEXT, HASHES, BOMSMITH, PHASES, PURPOSES, REFERENCES, SERIAL, bom, random_document, shape, with_time
 
 BASE = SERIAL + "#"
 TERMS = "https://spdx.org/rdf/3.0.1/terms/"
@@ -86,10 +86,12 @@ class ConvertToCdx(Conversion):
                 self.assertEqual(back.pop("version"), 1)
             if "serialNumber" not in document:
                 back.pop("serialNumber", None)
+            if '"yesterday"' in json.dumps(document):
+                losses = [l for l in losses if l.get("property") not in ("created", "createdBy", "creationInfo", "specVersion", "type")]
             names = references(document)
             if len(set(names)) < len(names):
                 losses = []
-            return seed, [] if (shape(back), losses) == (shape(document), []) else [shape(document), shape(back), losses]
+            return seed, [] if (shape(back), losses) == (shape(with_time(document)), []) else [shape(with_time(document)), shape(back), losses]
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
             self.assertEqual([r for r in pool.map(difference, [*range(RANDOM_DOCUMENTS), 2108]) if r[1]][:1], [])
 

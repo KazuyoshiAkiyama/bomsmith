@@ -4,6 +4,7 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use bomsmith_check::{self as check, PACKS, Severity};
 use bomsmith_convert::loss_list::{self, Direction, Failure, LossList, with_content_labels};
@@ -130,6 +131,20 @@ struct Options<'a> {
     fails_on_loss: bool,
 }
 
+/// `SOURCE_DATE_EPOCH` is the variable of <https://reproducible-builds.org/specs/source-date-epoch/>.
+fn time_of_run() -> Result<String, String> {
+    let seconds = match std::env::var_os("SOURCE_DATE_EPOCH") {
+        Some(seconds) => seconds.to_str().and_then(|seconds| seconds.parse().ok()),
+        None => SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .ok()
+            .map(|now| now.as_secs()),
+    };
+    seconds
+        .and_then(cdx_to_spdx3::of_unix_seconds)
+        .ok_or("SOURCE_DATE_EPOCH or the clock gives no time from 1970 to 9999".to_owned())
+}
+
 impl<'a> Options<'a> {
     fn parse(from: &str, mut arguments: &[&'a str]) -> Option<Options<'a>> {
         let mut options = Options::default();
@@ -218,7 +233,7 @@ impl Convert<'_> {
             .file_name()
             .and_then(OsStr::to_str)
             .unwrap_or(self.input);
-        let graph = cdx_to_spdx3::convert(&input.fields, name);
+        let graph = cdx_to_spdx3::convert(&input.fields, name, &time_of_run()?);
         let output = self.model.write_text(&graph);
         let loss = |(path, value): &(String, Json)| {
             Json::object([

@@ -28,6 +28,8 @@ bomsmith convert FORMAT CONTEXT INPUT OUTPUT REPORT
 | `--nt FILE` | With `json`, `tv`, and `cdx`, also writes the output as N-Triples. |
 | `--verify` | With every format except `spdx3-to-cdx`, reads the output again and compares it with the converted document. |
 
+A CycloneDX input with no `metadata.timestamp` gets the time of the run as `created`. The environment variable [`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/specs/source-date-epoch/) gives another time, in seconds since 1970, so that a build can give the same output again.
+
 ## Restore the input
 
 ```sh

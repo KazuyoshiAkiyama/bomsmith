@@ -26,7 +26,7 @@ pub(crate) const SYFT_CPE: &str = "syft:cpe23";
 pub(crate) const CONTAINED_BY: &str = "bomsmith:cdx-contained-by";
 pub(crate) const NESTED_IN_METADATA: &str = "bomsmith:cdx-nested-in-metadata";
 pub(crate) const ROOTS: &str = "bomsmith:cdx-roots";
-const EPOCH: &str = "1970-01-01T00:00:00Z";
+pub use time::of_unix_seconds;
 const BOMSMITH: &str = "bomsmith";
 
 pub(crate) fn creation_info() -> Term {
@@ -151,6 +151,7 @@ fn sbom_type(lifecycle: &Lifecycle) -> Option<&'static str> {
 
 struct Converter<'a> {
     input: &'a Input<'a>,
+    time_of_run: Option<&'a str>,
     document: Term,
     sbom: Term,
     graph: Graph,
@@ -158,16 +159,19 @@ struct Converter<'a> {
 }
 
 /// `input_name` gives the namespace of a document that has no UUID.
-pub fn convert(fields: &Object, input_name: &str) -> Graph {
-    convert_input(&Input::new(
-        fields,
-        input::namespace_base(fields, input_name),
-    ))
+pub fn convert(fields: &Object, input_name: &str, time_of_run: &str) -> Graph {
+    let base = input::namespace_base(fields, input_name);
+    convert_input(&Input::new(fields, base), Some(time_of_run))
 }
 
-pub(crate) fn convert_input(input: &Input) -> Graph {
+pub(crate) fn reconvert(input: &Input) -> Graph {
+    convert_input(input, None)
+}
+
+fn convert_input(input: &Input, time_of_run: Option<&str>) -> Graph {
     let mut converter = Converter {
         input,
+        time_of_run,
         document: node(&input.document()),
         sbom: node(&input.sbom()),
         graph: Graph::default(),
@@ -181,7 +185,7 @@ pub(crate) fn convert_input(input: &Input) -> Graph {
             ("serialNumber", Json::Text(serial)) => {
                 is_uuid_urn(serial) && input.base.strip_suffix('#') == Some(serial)
             }
-            ("metadata", Json::Object(metadata)) => !metadata.is_empty(),
+            ("metadata", Json::Object(_)) => true,
             _ => false,
         };
         if !is_held {
@@ -391,8 +395,7 @@ impl<'a> Converter<'a> {
             self.keep(&document, "serialNumber", &Json::Null);
         }
         if input.metadata_field("timestamp").is_none() {
-            self.keep(&document, "metadata.timestamp", &Json::Null);
-            self.typed(&info, "created", EPOCH, "dateTimeStamp");
+            self.created(&info, None);
         }
         let has_tool = input
             .metadata_field("tools")
@@ -402,6 +405,12 @@ impl<'a> Converter<'a> {
             if input.metadata_field("authors").is_none() {
                 self.keep(&document, "metadata.authors", &Json::Null);
             }
+        }
+    }
+
+    fn created(&mut self, info: &Term, time: Option<&str>) {
+        if let Some(time) = time.or(self.time_of_run) {
+            self.typed(info, "created", time, "dateTimeStamp");
         }
     }
 
@@ -452,12 +461,7 @@ impl<'a> Converter<'a> {
                     return false;
                 };
                 let time = time::to_utc(text);
-                self.typed(
-                    &info,
-                    "created",
-                    time.as_deref().unwrap_or(EPOCH),
-                    "dateTimeStamp",
-                );
+                self.created(&info, time.as_deref());
                 time.is_some_and(|time| time == text)
             }
             "authors" => self.persons(&info, "createdBy", value),

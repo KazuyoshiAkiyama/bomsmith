@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-28 | A CycloneDX input with no time gets the time of the run, or of `SOURCE_DATE_EPOCH` (B57). The scripts set that variable, so the recorded results stay the same in each run. A review found the placeholder 1970 in the loss list of a conversion to CycloneDX, so a reconversion now writes no time. |
 | 2026-12-28 | `check` needs 32 % fewer instructions for an ordinary SBOM with 5,000 packages, and 35 % fewer for a package with 3,000 VEX statements. The values of a shape are a slice in place of a `BTreeSet`, each focus is looked up once, and an index gives the nodes of a property target. The peak memory rises by 3 MB, to 72 MB. Tries with no gain: a lazy map of the holders, `sort` and `dedup` for mixed targets (0.2 %), and findings that are compared without a clone (0.9 %). |
 | 2026-12-28 | Another written form of a person or an organization is no loss (B56). The loss list keeps the original as `other-form`, when the same place of the reconverted document has the value that differs only in this form. A review found that a comparison of texts over the whole document hid unknown keys, so the comparison takes the whole value at its place. |
 | 2026-12-28 | The conversion to SPDX 3 finds the email in any text of a person, an organization, or a file contributor, such as `Carl <carl@example.org>` (B56). The form of an email is the one of HTML. The example D4 shows it. |

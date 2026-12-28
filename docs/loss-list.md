@@ -129,7 +129,7 @@ The example is the loss list of an SPDX 2.3 document whose package has the `prim
 }
 ```
 
-The file is JSON in UTF-8, with an indent of two spaces and a final line break. It holds no time, so the same input gives the same bytes. `schema/loss-list.schema.json` is its JSON Schema, and `bomsmith loss-list-schema` prints it.
+The file is JSON in UTF-8, with an indent of two spaces and a final line break. It holds no time of its own, so the same input and the same output give the same bytes. `schema/loss-list.schema.json` is its JSON Schema, and `bomsmith loss-list-schema` prints it.
 
 | Member | Content |
 | --- | --- |

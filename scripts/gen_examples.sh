@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 
 [ -n "${BOMSMITH:-}" ] || cargo build -q --release ${CARGO_FLAGS:+"$CARGO_FLAGS"} -p bomsmith
 bomsmith=${BOMSMITH:-$PWD/target/release/bomsmith}
+export SOURCE_DATE_EPOCH=1767225600
 context=spec-sources/spdx-context.jsonld
 out=examples
 

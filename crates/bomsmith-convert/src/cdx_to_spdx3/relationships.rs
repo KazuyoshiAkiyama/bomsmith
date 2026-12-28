@@ -1,9 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::input::{Input, Service, Target, digest};
-use super::{
-    BOMSMITH, Converter, EPOCH, blank, only_keys, organization_name, read_as, repeated, time,
-};
+use super::{BOMSMITH, Converter, blank, only_keys, organization_name, read_as, repeated, time};
 use bomsmith_fmt_cdx::tables::{self, VexStatus};
 use bomsmith_fmt_cdx::{
     Affected, Analysis, Annotation, Annotator, Composition, Dependency, Vulnerability,
@@ -467,8 +465,8 @@ impl Converter<'_> {
     }
 
     fn annotation(&mut self, parts: &AnnotationParts) {
-        let created = parts.created.as_deref().unwrap_or(EPOCH);
-        let info = blank("creationinfo", &[created, &parts.agent]);
+        let created = parts.created.as_deref().or(self.time_of_run);
+        let info = blank("creationinfo", &[created.unwrap_or_default(), &parts.agent]);
         let key = parts.key();
         for subject in &parts.annotation.subjects.0 {
             let Some(subject) = self.input.target(subject) else {
@@ -484,7 +482,7 @@ impl Converter<'_> {
             let annotation = self.element_with(&iri, "Annotation", info.clone());
             self.is_a(&info, "CreationInfo");
             self.text(&info, "specVersion", "3.0.1");
-            self.typed(&info, "created", created, "dateTimeStamp");
+            self.created(&info, created);
             self.link_agent(&info, "createdBy", parts.class, parts.name, parts.email);
             self.link(&annotation, "subject", &subject.iri);
             self.text(&annotation, "statement", &parts.annotation.text);

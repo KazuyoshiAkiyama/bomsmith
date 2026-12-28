@@ -9,8 +9,8 @@ mod rules;
 
 use std::collections::HashSet;
 
-use crate::cdx_to_spdx3::convert_input;
 use crate::cdx_to_spdx3::input::Input;
+use crate::cdx_to_spdx3::reconvert;
 use crate::spdx3_to_spdx2::nodes::{Node, in_order};
 use crate::spdx3_to_spdx2::unread::unread_parts;
 use bomsmith_fmt_cdx as cdx;
@@ -88,7 +88,7 @@ impl Conversion {
         let nodes = in_order(graph);
         let plan = Plan::new(Source::new(graph, &nodes, classes, true));
         let back = Input::new(output, base);
-        let back_graph = convert_input(&back);
+        let back_graph = reconvert(&back);
         names_in_back(&plan, &back, &back_graph, &plan.vulnerability_entries())
     }
 

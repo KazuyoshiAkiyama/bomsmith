@@ -427,7 +427,7 @@ pub(super) fn losses(plan: &Plan, fields: &Object, vulnerabilities: &[(&Term, Ob
     let namespace = &plan.source.namespace;
     let base = base_of_output(namespace, fields);
     let back = Input::new(fields, base.clone());
-    let graph = cdx_to_spdx3::convert_input(&back);
+    let graph = cdx_to_spdx3::reconvert(&back);
     let names = names_in_back(plan, &back, &graph, vulnerabilities);
 
     let creation = plan.creation().map(|creation| &creation.subject);

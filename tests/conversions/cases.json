@@ -516,10 +516,10 @@
    "group": "CycloneDX to SPDX 3",
    "title": "No author and no time",
    "situation": "SPDX 3 requires `created` and `createdBy`, and CycloneDX requires neither.",
-   "result": "The author is `bomsmith` and the time is 1970-01-01T00:00:00Z. An extension property for each records that the input had none.",
-   "reason": "The output is valid SPDX 3, and the same input always gives the same output.",
-   "look": "`CreationInfo` has the time 1970-01-01 and `bomsmith`. In the extension of the document, `metadata.authors` and `metadata.timestamp` are `null`.",
-   "record": "B53",
+   "result": "The author is `bomsmith`, and the time is the time of the run. An extension property records that the input had no author.",
+   "reason": "The output is valid SPDX 3, and `created` says when this SPDX 3 document was made. The variable `SOURCE_DATE_EPOCH` sets the time for a build that must give the same output again.",
+   "look": "`CreationInfo` has `bomsmith` and the time of the run. This page uses `SOURCE_DATE_EPOCH` for 2026-01-01. In the extension of the document, `metadata.authors` is `null`.",
+   "record": "B57",
    "input": "d20.cdx.json",
    "steps": [
     "cdx"
@@ -528,12 +528,17 @@
     [
      "output",
      "has",
-     "1970-01-01T00:00:00Z"
+     "\"created\":\"2026-01-01T00:00:00Z\""
     ],
     [
      "output",
      "has",
      "bomsmith"
+    ],
+    [
+     "output",
+     "lacks",
+     "metadata.timestamp"
     ]
    ],
    "marks": {
@@ -549,11 +554,6 @@
        "metadata.authors",
        [
         "metadata.authors",
-        "PropValue"
-       ],
-       "metadata.timestamp",
-       [
-        "metadata.timestamp",
         "PropValue"
        ]
       ]

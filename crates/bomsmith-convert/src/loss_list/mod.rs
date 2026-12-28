@@ -11,8 +11,8 @@ mod written_form;
 use std::panic::resume_unwind;
 use std::thread;
 
-use crate::cdx_to_spdx3::convert_input;
 use crate::cdx_to_spdx3::input::Input;
+use crate::cdx_to_spdx3::reconvert;
 use crate::spdx3_to_cdx::{self, returned::base_of_output};
 use crate::{spdx2_to_spdx3, spdx3_to_spdx2};
 use bomsmith_fmt_cdx::json_of;
@@ -109,7 +109,7 @@ impl Direction {
                     return Err("not an object".to_owned());
                 };
                 let base = base_of_output("", &fields);
-                Content::Graph(convert_input(&Input::new(&fields, base)))
+                Content::Graph(reconvert(&Input::new(&fields, base)))
             }
         })
     }

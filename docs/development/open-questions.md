@@ -542,7 +542,7 @@ No theorem covers the check of the limits, because of point 2. `formal/Test.lean
 
 Status: decided on 2026-12-26. The maintainer chose the recommended answer for each case, and `docs/development/mapping/spdx3-cdx16.md` holds the rules.
 
-- A missing author is `bomsmith`, and a missing time is `1970-01-01T00:00:00Z`. An extension property records each.
+- A missing author is `bomsmith`, and an extension property records it. A missing time is the time of the run since B57.
 - The lifecycle `runtime`, `securityPolicy`, and a reference type with no row follow protobom. A type that becomes `other` is a loss.
 - When several CycloneDX values map to one SPDX 3 value, the conversion writes the most general one.
 - The conversion fills in `security_actionStatement` and `annotationType`, and adds no `compositions` entry for an empty `dependsOn`. The first value is the first in code point order, except for a CPE.
@@ -1231,7 +1231,6 @@ The decisions B1, B2, B25, B35 to B40, and the rule for `affects` had other opti
 | D8 | Half of a surrogate pair | B38 | Refuse the input. No value is ever replaced. |
 | D9 | An IRI outside the namespace of the document | B25 | Make it an element of an external document. The IRI would stay, but the content of the file would be lost. |
 | D10 | The text `_:c` in place of a node | B36 | Read it as the name of a node. The identifier of the example would be kept. |
-| D20 | No author and no time | B40 | Leave them out. No value is invented, but the file is not valid SPDX 3. Write the time of the run, as protobom does. The result looks natural but changes with each run. |
 | D21 | The lifecycle phases | B1 | `post-build` as `deployed`, `operations` as `runtime`, and `discovery` as `analyzed`. All three would have a type. |
 | D22 | Reference types with no exact match | B1 | The close names, such as `secureSoftwareAttestation`. A search in SPDX 3 by type finds the references. `other` for all four, as protobom writes. The rule is the same for every type. |
 | D23 | An exploitable vulnerability with no text | B40 | Leave it out. No value is invented, but the file is not valid SPDX 3. |
@@ -1300,3 +1299,16 @@ The rule applies to `Person:` and `Organization:` texts and to `fileContributors
 A respelled `annotator` gives the annotation another generated IRI after the round trip, so the conversion to SPDX 2.3 has the loss `node-iri` for it.
 
 Known corner cases. `Contact git@example.org` gives a person with the email `git@example.org`. A Japanese name directly before an address with no space or bracket is not split.
+
+## B57. The time of a CycloneDX document with no time
+
+SPDX 3 requires `created`, and CycloneDX does not require `metadata.timestamp`. The conversion wrote `1970-01-01T00:00:00Z`, which is a false time.
+
+Decided on 2026-12-28. The maintainer chose the time of the run. These options concern the conversion to CycloneDX and the repetition of a run.
+
+- **Write `created` as `metadata.timestamp`, and read `SOURCE_DATE_EPOCH` (adopted).** No value of the SPDX 3 document is lost, and a build can fix the time. `bomsmith restore` removes the time again, because the loss list has it as `synthesized`.
+- Record the missing time in an extension property and leave the time out in the conversion to CycloneDX. The CycloneDX output is the same as the input, but the time in SPDX 3 is a loss, and a changed time looks like an unchanged one.
+- Add an option such as `--created`. It says the same as `SOURCE_DATE_EPOCH`, which other tools read too.
+- Do nothing. Every run gives the same output, but the time is false.
+
+A timestamp that is no RFC 3339 time, such as `yesterday`, also gives the time of the run. The text stays in the extension, and the conversion to CycloneDX writes the text, so `created` is a loss there.
