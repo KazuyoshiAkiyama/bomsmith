@@ -275,7 +275,9 @@ SPDX 3 の文書はグラフであり、1つのグラフを表す JSON-LD のテ
 
 `@context` は `https://spdx.org/rdf/3.0.1/spdx-context.jsonld` である。`@graph` には、トリプルを持つ IRI のノードごとに1つ、ほかのオブジェクトに含まれない空ノードごとに1つのオブジェクトがある。
 
-IRI のあるノードは、その IRI を `spdxId` に持つ。`@graph` にある空ノードは、`_:` とラベルを `@id` に持つ。ちょうど1つのトリプルの値である空ノードは、`@id` を持たないオブジェクトとして、その位置に書く。トリプルの数は、前の節のコピーをした後の数である。ただし、ほかのノードの型であるノードと、`@graph` のノードから到達するパスがないノードは、`@graph` に残る。例えば、外部のどのノードからも参照されない環のノードである。
+IRI のあるノードは、その IRI を `spdxId` に持つ。ただし、ノードのクラスのいずれかが後に示すクラスの一覧にあれば、`@id` に持つ。`@graph` にある空ノードは、`_:` とラベルを `@id` に持つ。
+
+ちょうど1つのトリプルの値である空ノードは、`@id` を持たないオブジェクトとして、その位置に書く。トリプルの数は、前の節のコピーをした後の数である。ただし、ほかのノードの型であるノードと、`@graph` のノードから到達するパスがないノードは、`@graph` に残る。例えば、外部のどのノードからも参照されない環のノードである。
 
 `bomsmith` が読むオブジェクトと配列は最大64階層なので、深い空ノードも `@graph` に残る。空ノードの階層数は、その中のオブジェクトになる空ノードの階層数の最大値に1を加えた値であり、そのようなオブジェクトがなければ1である。30階層の空ノードは `@graph` に残り、それを持つノードの階層数には含めない。したがって、どの長さの鎖も30ノードずつに分けて書かれる。
 
@@ -301,11 +303,26 @@ IRI のあるノードは、その IRI を `spdxId` に持つ。`@graph` にあ�
 
 <!-- array properties -->
 ```text
-createdBy createdUsing element expandedlicensing_seeAlso extension extension_cdxProperty
-externalIdentifier externalRef identifierLocator import locator namespaceMap originatedBy
-packageVerificationCodeExcludedFile profileConformance rootElement simplelicensing_customIdToUri
-software_additionalPurpose software_attributionText software_contentIdentifier software_sbomType
-standardName supportLevel to verifiedUsing
+ai_domain ai_finetuningEnergyConsumption ai_hyperparameter ai_inferenceEnergyConsumption ai_metric
+ai_metricDecisionThreshold ai_modelDataPreprocessing ai_modelExplainability ai_standardCompliance
+ai_trainingEnergyConsumption ai_typeOfModel build_configSourceDigest build_configSourceEntrypoint
+build_configSourceUri build_environment build_parameter createdBy createdUsing
+dataset_anonymizationMethodUsed dataset_dataPreprocessing dataset_datasetType dataset_knownBias
+dataset_sensor element expandedlicensing_member expandedlicensing_seeAlso extension
+extension_cdxProperty externalIdentifier externalRef identifierLocator import locator namespaceMap
+originatedBy packageVerificationCodeExcludedFile profileConformance rootElement
+simplelicensing_customIdToUri software_additionalPurpose software_attributionText
+software_contentIdentifier software_sbomType standardName supportLevel to verifiedUsing
+```
+
+次のクラスには `spdxId` がないため、そのノードの IRI は `@id` に書く。
+
+<!-- classes with @id -->
+```text
+CreationInfo DictionaryEntry ExternalIdentifier ExternalMap ExternalRef Hash IntegrityMethod
+NamespaceMap PackageVerificationCode PositiveIntegerRange ai_EnergyConsumption
+ai_EnergyConsumptionDescription extension_CdxPropertiesExtension extension_CdxPropertyEntry
+software_ContentIdentifier
 ```
 
 ### 失われた要素

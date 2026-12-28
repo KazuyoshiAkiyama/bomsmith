@@ -275,7 +275,9 @@ A node with a size of at most 16 is copied to each place that holds it. A node h
 
 `@context` is `https://spdx.org/rdf/3.0.1/spdx-context.jsonld`. `@graph` has one object for each node with an IRI that has a triple, and for each blank node that no other object holds.
 
-A node with an IRI has it in `spdxId`. A blank node in `@graph` has `_:` and its label in `@id`. A blank node that is the value of exactly one triple is an object at that place, with no `@id`. The triples are counted after the copies of the section before. However, a node that is the type of a node stays in `@graph`, and so does each node that no path from a node in `@graph` reaches. The members of a ring that nothing outside holds are an example.
+A node with an IRI has it in `spdxId`, or in `@id` when one of its classes is in the list of classes below. A blank node in `@graph` has `_:` and its label in `@id`.
+
+A blank node that is the value of exactly one triple is an object at that place, with no `@id`. The triples are counted after the copies of the section before. However, a node that is the type of a node stays in `@graph`, and so does each node that no path from a node in `@graph` reaches. The members of a ring that nothing outside holds are an example.
 
 A deep blank node also stays in `@graph`, because `bomsmith` reads at most 64 levels of objects and arrays. The levels of a blank node are 1 more than the most levels of a blank node that is an object inside it, or 1 when it has no such object. A blank node with 30 levels stays in `@graph`, and it does not count for the node that holds it. A chain of any length is therefore written in pieces of 30 nodes.
 
@@ -301,11 +303,26 @@ These properties always hold an array:
 
 <!-- array properties -->
 ```text
-createdBy createdUsing element expandedlicensing_seeAlso extension extension_cdxProperty
-externalIdentifier externalRef identifierLocator import locator namespaceMap originatedBy
-packageVerificationCodeExcludedFile profileConformance rootElement simplelicensing_customIdToUri
-software_additionalPurpose software_attributionText software_contentIdentifier software_sbomType
-standardName supportLevel to verifiedUsing
+ai_domain ai_finetuningEnergyConsumption ai_hyperparameter ai_inferenceEnergyConsumption ai_metric
+ai_metricDecisionThreshold ai_modelDataPreprocessing ai_modelExplainability ai_standardCompliance
+ai_trainingEnergyConsumption ai_typeOfModel build_configSourceDigest build_configSourceEntrypoint
+build_configSourceUri build_environment build_parameter createdBy createdUsing
+dataset_anonymizationMethodUsed dataset_dataPreprocessing dataset_datasetType dataset_knownBias
+dataset_sensor element expandedlicensing_member expandedlicensing_seeAlso extension
+extension_cdxProperty externalIdentifier externalRef identifierLocator import locator namespaceMap
+originatedBy packageVerificationCodeExcludedFile profileConformance rootElement
+simplelicensing_customIdToUri software_additionalPurpose software_attributionText
+software_contentIdentifier software_sbomType standardName supportLevel to verifiedUsing
+```
+
+These classes have no `spdxId`, and a node of such a class has its IRI in `@id`:
+
+<!-- classes with @id -->
+```text
+CreationInfo DictionaryEntry ExternalIdentifier ExternalMap ExternalRef Hash IntegrityMethod
+NamespaceMap PackageVerificationCode PositiveIntegerRange ai_EnergyConsumption
+ai_EnergyConsumptionDescription extension_CdxPropertiesExtension extension_CdxPropertyEntry
+software_ContentIdentifier
 ```
 
 ### Lost elements

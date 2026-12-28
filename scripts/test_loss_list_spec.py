@@ -20,6 +20,7 @@ RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
 XSD = "http://www.w3.org/2001/XMLSchema#"
 CREATION_INFO = "https://spdx.org/rdf/3.0.1/terms/Core/CreationInfo"
 ALWAYS_ARRAY = set(re.search(r"<!-- array properties -->\n```text\n(.*?)```", SPEC, re.S).group(1).split())
+CLASSES_WITH_ID = set(re.search(r"<!-- classes with @id -->\n```text\n(.*?)```", SPEC, re.S).group(1).split())
 IDENTIFIERS = {"SPDX2": ("SPDXID", "licenseId"), "SPDX3": ("spdxId", "@id"), "CycloneDX": ("bom-ref",)}
 
 
@@ -218,7 +219,8 @@ def written_form(triples):
             values[name].append(("_:" + o.text if o.kind == "blank" else NAMES.get(o.text, o.text)) if p == RDF_TYPE else value(name, o, is_nested))
         return {k: vs if len(vs) > 1 or k in ALWAYS_ARRAY else vs[0] for k, vs in values.items()}
     def write(node, is_nested):
-        name = {"spdxId": node.text} if node.kind == "iri" else {"@id": "_:" + node.text}
+        has_id = any(p == RDF_TYPE and NAMES.get(o.text) in CLASSES_WITH_ID for p, o in nodes[node])
+        name = {"@id" if has_id else "spdxId": node.text} if node.kind == "iri" else {"@id": "_:" + node.text}
         graph.append({**name, **fields(node, is_nested)})
     reached, graph = set(), []
     for node in [n for n in nodes if n.kind == "iri" or not (n in holders and held(n))]:
@@ -498,6 +500,16 @@ class SecondImplementation(unittest.TestCase):
         self.assertEqual(digest(document), losses["input"]["contentSha256"])
         back = next(n for n in document["@graph"] if n.get("spdxId") == NS + "#v")
         self.assertEqual({k for k in properties if isinstance(back.get(k), list)}, ALWAYS_ARRAY)
+
+    def test_each_class_of_the_context_has_the_key_of_the_specification(self):
+        classes = sorted(k for k, v in TERMS.items() if isinstance(v, str) and k.split("_")[-1][:1].isupper())
+        nodes = [{"type": c, "spdxId": f"{NS}#class-{c}"} for c in classes]
+        run = Run("spec-classes", "spdx3", one_package_document(*nodes))
+        losses, document, _ = restored_by_this_file(run, "spdx3")
+        self.assertEqual(digest(document), losses["input"]["contentSha256"])
+        self.assertLess(CLASSES_WITH_ID, set(classes))
+        found = {n["type"] for n in document["@graph"] if n.get("@id", "").startswith(NS + "#class-")}
+        self.assertEqual(found, CLASSES_WITH_ID)
 
 
 if __name__ == "__main__":
