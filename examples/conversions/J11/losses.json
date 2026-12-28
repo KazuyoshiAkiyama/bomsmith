@@ -15,7 +15,7 @@
   "input": {
     "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
     "sha256": "dae38451585d68a1f7defa5378a3b899f5f2d215035e8505a13e466cb854ce98",
-    "contentSha256": "692042c9e8efaf97cc6a99d0fa3734c68f40dc7932d94b14b894cf2615934da5"
+    "contentSha256": "10d95dd1176816c2b68b729be650b52aeabc0d3c022f3ea82bde72545d9991d2"
   },
   "output": {
     "documentId": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c",
@@ -87,7 +87,7 @@
       "action": "dropped",
       "location": {
         "element": "https://example.org/sample#SPDXRef-app",
-        "field": "/ai_domain"
+        "field": "/ai_domain/-"
       },
       "original": "vision",
       "detail": "CycloneDX 1.6 has no place for this value."
@@ -108,7 +108,7 @@
       "action": "dropped",
       "location": {
         "element": "https://example.org/sample#SPDXRef-data",
-        "field": "/dataset_datasetType"
+        "field": "/dataset_datasetType/-"
       },
       "original": "image",
       "detail": "CycloneDX 1.6 has no place for this value."
