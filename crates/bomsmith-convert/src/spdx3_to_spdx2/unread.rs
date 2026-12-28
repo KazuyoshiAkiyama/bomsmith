@@ -1,5 +1,6 @@
 use std::cell::LazyCell;
 use std::collections::HashSet;
+use std::fmt::Write;
 
 use bomsmith_fmt_spdx3::{CONTEXT_URL, Context};
 use bomsmith_model::graph::{Graph, Term};
@@ -16,33 +17,36 @@ struct Unread<'a, F> {
 }
 
 impl<'a, F: FnOnce() -> HashSet<&'a Term>> Unread<'a, F> {
-    fn value(&mut self, path: &str, value: &'a Json) {
+    /// `path` is one buffer for all nodes, because most parts are read and keep no path.
+    fn value(&mut self, path: &mut String, value: &'a Json) {
         match value {
             Json::Array(items) => {
-                items
-                    .iter()
-                    .enumerate()
-                    .for_each(|(i, item)| self.node(&format!("{path}/{i}"), item, true));
+                let end = path.len();
+                for (i, item) in items.iter().enumerate() {
+                    let _ = write!(path, "/{i}");
+                    self.node(path, item, true);
+                    path.truncate(end);
+                }
             }
             value => self.node(path, value, true),
         }
     }
 
-    fn node(&mut self, path: &str, node: &'a Json, is_value: bool) {
+    fn node(&mut self, path: &mut String, node: &'a Json, is_value: bool) {
         let Some(object) = node.as_object() else {
             return;
         };
         let is_id = |key: &str| key == "spdxId" || key == "@id";
-        let fields: Vec<_> = object
+        let fields = object
             .iter()
-            .filter(|(_, value)| value.as_array().is_none_or(|items| !items.is_empty()))
-            .collect();
+            .filter(|(_, value)| value.as_array().is_none_or(|items| !items.is_empty()));
         let id = ["spdxId", "@id"]
             .into_iter()
             .find_map(|key| object.get(key).filter(|value| value.as_text().is_some()));
-        let has_only_id = !is_value && fields.iter().all(|(key, _)| is_id(key));
+        let has_only_id = !is_value && fields.clone().all(|(key, _)| is_id(key));
         for (key, value) in fields {
-            let path = format!("{path}/{}", pointer_key(key));
+            let end = path.len();
+            let _ = write!(path, "/{}", pointer_key(key));
             if is_id(key) {
                 let is_named = || {
                     value
@@ -50,7 +54,7 @@ impl<'a, F: FnOnce() -> HashSet<&'a Term>> Unread<'a, F> {
                         .is_some_and(|text| self.terms.contains(&self.context.node(text)))
                 };
                 if id != Some(value) || (has_only_id && !is_named()) {
-                    self.parts.push((path, value));
+                    self.parts.push((path.clone(), value));
                 }
             } else if key == "type" || key == "@type" {
                 match value {
@@ -63,11 +67,12 @@ impl<'a, F: FnOnce() -> HashSet<&'a Term>> Unread<'a, F> {
                         self.parts
                             .extend(others.map(|(i, item)| (format!("{path}/{i}"), item)));
                     }
-                    value => self.parts.push((path, value)),
+                    value => self.parts.push((path.clone(), value)),
                 }
             } else {
-                self.value(&path, value);
+                self.value(path, value);
             }
+            path.truncate(end);
         }
     }
 
@@ -79,7 +84,7 @@ impl<'a, F: FnOnce() -> HashSet<&'a Term>> Unread<'a, F> {
                 items
                     .iter()
                     .enumerate()
-                    .for_each(|(i, node)| self.node(&format!("{path}/{i}"), node, false));
+                    .for_each(|(i, node)| self.node(&mut format!("{path}/{i}"), node, false));
             } else if key == "@context" {
                 let others = items
                     .iter()
