@@ -122,19 +122,18 @@ fn insert_object(properties: &mut Properties, predicate: &Iri, object: Term) {
 
 impl Graph {
     pub fn insert(&mut self, subject: &Term, predicate: &Iri, mut object: Term) {
-        self.share(&mut object);
+        self.reuse_text_of_node(&mut object);
         self.change(subject, |properties| {
             insert_object(properties, predicate, object)
         });
     }
 
-    /// Like [`Graph::insert`] for each entry, with one search for the subject. It empties `entries`.
-    pub fn insert_all(&mut self, subject: &Term, entries: &mut Vec<(Iri, Term)>) {
+    pub fn insert_and_drain(&mut self, subject: &Term, entries: &mut Vec<(Iri, Term)>) {
         if entries.is_empty() {
             return;
         }
         for (_, object) in entries.iter_mut() {
-            self.share(object);
+            self.reuse_text_of_node(object);
         }
         self.change(subject, |properties| {
             for (predicate, object) in entries.drain(..) {
@@ -143,8 +142,7 @@ impl Graph {
         });
     }
 
-    /// An object that names a node holds the text of that node.
-    fn share(&self, object: &mut Term) {
+    fn reuse_text_of_node(&self, object: &mut Term) {
         if let Some((node, _)) = self.nodes.get_key_value(object) {
             *object = node.clone();
         }

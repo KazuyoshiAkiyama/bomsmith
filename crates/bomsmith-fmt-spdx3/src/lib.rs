@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use spdx3_rs::{Document, Object as Node, Value};
 
 use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, XSD, rdf_type, xsd};
-use bomsmith_model::json::{self, Json, Number, Object};
+use bomsmith_model::json::{self, Json, Number, Object, Skimmed};
 
 pub const CONTEXT_URL: &str = "https://spdx.org/rdf/3.0.1/spdx-context.jsonld";
 pub const KEY_ORDER: [&str; 4] = ["@context", "type", "spdxId", "@id"];
@@ -122,10 +122,11 @@ impl Context {
 
 pub fn read(context: &Context, bytes: &[u8]) -> Result<Graph, String> {
     let mut labels = HashSet::new();
-    let has_graph = match json::skim_sbom(bytes, "@graph", |text| keep_like_new(text, &mut labels))
-    {
-        Some(has_graph) => has_graph,
-        None => {
+    let skimmed = json::skim_sbom(bytes, "@graph", |text| keep_like_new(text, &mut labels));
+    let has_graph = match skimmed {
+        Skimmed::HasWantedKey => true,
+        Skimmed::LacksWantedKey => false,
+        Skimmed::NeedsParse => {
             let json = json::parse_sbom(bytes)?;
             collect_labels_like_new(&json, &mut labels);
             json.get("@graph").is_some()
@@ -225,15 +226,15 @@ impl Reader<'_> {
                 }
             };
             for item in items {
-                // A nested node enters the graph after the entries before it.
-                if matches!(item, Value::Object(_)) {
-                    self.graph.insert_all(&subject, &mut entries);
+                let is_nested_node = matches!(item, Value::Object(_));
+                if is_nested_node {
+                    self.graph.insert_and_drain(&subject, &mut entries);
                 }
                 let object = self.object(iri, coercion, item)?;
                 entries.push((iri.clone(), object));
             }
         }
-        self.graph.insert_all(&subject, &mut entries);
+        self.graph.insert_and_drain(&subject, &mut entries);
         Ok(subject)
     }
 

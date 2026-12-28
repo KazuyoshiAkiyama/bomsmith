@@ -390,13 +390,21 @@ pub fn parse_sbom(bytes: &[u8]) -> Result<Json, String> {
     Ok(json)
 }
 
-/// Reads an SBOM as [`parse_sbom`] does, but builds no tree, and gives each string and key to `seen`.
-/// The result says whether the value is an object with the key `wanted`. `None` means that
-/// [`parse_sbom`] must decide, and has the message of a refusal.
-pub fn skim_sbom(bytes: &[u8], wanted: &str, seen: impl FnMut(&str)) -> Option<bool> {
+#[derive(Debug, PartialEq, Eq)]
+pub enum Skimmed {
+    HasWantedKey,
+    LacksWantedKey,
+    NeedsParse,
+}
+
+/// Applies the limits of [`parse_sbom`] with no tree. Only that function has the message of a refusal.
+pub fn skim_sbom(bytes: &[u8], wanted: &str, seen: impl FnMut(&str)) -> Skimmed {
+    let Ok(text) = utf8(bytes) else {
+        return Skimmed::NeedsParse;
+    };
     let mut skim = Skim {
         parser: Parser {
-            text: utf8(bytes).ok()?,
+            text,
             at: 0,
             mark: None,
             depth: DEPTH,
@@ -406,12 +414,16 @@ pub fn skim_sbom(bytes: &[u8], wanted: &str, seen: impl FnMut(&str)) -> Option<b
         seen,
         found: false,
         elements: 0,
-        keys: Vec::new(),
+        keys_of_open_objects: Vec::new(),
         names: HashSet::new(),
     };
-    skim.value(0, None)?;
+    let is_accepted = skim.value(0, None).is_some();
     skim.parser.space();
-    (skim.parser.at == bytes.len()).then_some(skim.found)
+    match skim.found {
+        _ if !is_accepted || skim.parser.at < bytes.len() => Skimmed::NeedsParse,
+        true => Skimmed::HasWantedKey,
+        false => Skimmed::LacksWantedKey,
+    }
 }
 
 struct Skim<'a, 'w, F> {
@@ -420,15 +432,13 @@ struct Skim<'a, 'w, F> {
     seen: F,
     found: bool,
     elements: usize,
-    /// The keys of the open objects.
-    keys: Vec<Cow<'a, str>>,
+    keys_of_open_objects: Vec<Cow<'a, str>>,
     names: HashSet<Cow<'a, str>>,
 }
 
 impl<'a, F: FnMut(&str)> Skim<'a, '_, F> {
-    /// `key` is the key whose value this is.
-    fn value(&mut self, depth: usize, key: Option<&str>) -> Option<()> {
-        let is_under = |names: &[&str]| key.is_some_and(|key| names.contains(&key));
+    fn value(&mut self, depth: usize, key_of_value: Option<&str>) -> Option<()> {
+        let is_under = |names: &[&str]| key_of_value.is_some_and(|key| names.contains(&key));
         self.parser.space();
         match self.parser.peek() {
             Some(b'{') => self.object(depth + 1),
@@ -473,24 +483,26 @@ impl<'a, F: FnMut(&str)> Skim<'a, '_, F> {
         if self.parser.eat(b'}') {
             return Some(());
         }
-        let first = self.keys.len();
+        let first = self.keys_of_open_objects.len();
         loop {
             self.parser.space();
             let key = self.parser.string().ok()?;
             (self.seen)(&key);
-            let is_new = !self.keys[first..].contains(&key);
+            let is_new = !self.keys_of_open_objects[first..].contains(&key);
             if !is_new || key.len() > NAME_BYTES || !self.parser.eat(b':') {
                 return None;
             }
             self.found |= depth == 1 && key == self.wanted;
             self.names.insert(key.clone());
-            self.keys.push(key.clone());
-            if self.keys.len() - first > PROPERTIES || self.names.len() > OF_SBOM.names {
+            self.keys_of_open_objects.push(key.clone());
+            if self.keys_of_open_objects.len() - first > PROPERTIES
+                || self.names.len() > OF_SBOM.names
+            {
                 return None;
             }
             self.value(depth, Some(&key))?;
             if self.parser.eat(b'}') {
-                self.keys.truncate(first);
+                self.keys_of_open_objects.truncate(first);
                 return Some(());
             }
             if !self.parser.eat(b',') {
@@ -1003,7 +1015,11 @@ mod tests {
         for case in cases {
             let parsed = parse_sbom(case.as_bytes());
             let found = skim_sbom(case.as_bytes(), "@graph", |_| {});
-            let expected = parsed.ok().map(|json| json.get("@graph").is_some());
+            let expected = match parsed.map(|json| json.get("@graph").is_some()) {
+                Ok(true) => Skimmed::HasWantedKey,
+                Ok(false) => Skimmed::LacksWantedKey,
+                Err(_) => Skimmed::NeedsParse,
+            };
             let start: String = case.chars().take(60).collect();
             assert_eq!(found, expected, "{start}");
         }
