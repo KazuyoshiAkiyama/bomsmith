@@ -1378,3 +1378,13 @@ Decided on 2026-12-28. Section 8 of `docs/development/spec.md` asks for conforma
 - Do nothing. The user runs `convert` and then `check`. For CycloneDX without a timestamp, the conversion writes the time of the run (B57), and the NTIA rule for the timestamp finds no mistake.
 
 `check` therefore converts CycloneDX without the time of the run. The packs `spdx-3.0.1` and `core` would test the converter and not the input, so `--pack` is mandatory for the other formats. `validate` has the rules for the format itself.
+
+## B63. Lines, columns, and SARIF
+
+Decided on 2026-12-28. Section 10 of `docs/development/spec.md` asks for a JSON Pointer, a line, and a column, and for SARIF.
+
+- **Find the places after the check (adopted).** `places.rs` reads the text once more and keeps the positions of the results only. A document without a result costs nothing. For a focus node, it looks for the object whose `spdxId`, `@id`, `SPDXID`, or `bom-ref` gives the IRI.
+- Keep the position of each value while reading. Section 5 of the specification describes this. It covers blank nodes without a name, and each reader and each conversion must carry the positions.
+- Do nothing. A user searches a large file for an identifier.
+
+A blank node without a name, a part of CycloneDX without a `bom-ref`, and an identifier that the conversion changes have no place in the report. `--sarif FILE` writes SARIF next to the report of bomsmith.

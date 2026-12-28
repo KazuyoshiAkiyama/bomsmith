@@ -16,6 +16,9 @@
           "severity": "warning",
           "component": "sparql",
           "focus": "https://example.org/sample#SPDXRef-app",
+          "location": "/@graph/4",
+          "line": 40,
+          "column": 5,
           "path": [
             "https://spdx.org/rdf/3.0.1/terms/Core/verifiedUsing"
           ],

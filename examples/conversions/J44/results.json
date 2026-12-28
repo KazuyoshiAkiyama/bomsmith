@@ -10,6 +10,9 @@
           "severity": "violation",
           "component": "not",
           "focus": "https://example.org/sample#SPDXRef-l1",
+          "location": "/@graph/5",
+          "line": 47,
+          "column": 5,
           "path": [
             "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
           ],

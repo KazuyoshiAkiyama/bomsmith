@@ -18,7 +18,7 @@ impl Found {
             rule: format!("{}/{rule}", self.format),
             severity,
             component: rule.to_owned(),
-            subject: Subject::Location(at),
+            subject: Subject::at(at),
             path: Vec::new(),
             value: Some(value.to_owned()),
             message: message.to_owned(),

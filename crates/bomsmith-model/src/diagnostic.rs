@@ -1,5 +1,7 @@
 //! The results of a check, and their report.
 
+use std::collections::BTreeSet;
+
 use crate::json::{Json, Number};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -19,14 +21,29 @@ impl Severity {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Subject {
+/// Lines and columns start at 1. A column counts characters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Position {
+    pub line: usize,
+    pub column: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Subject {
     /// An IRI or a blank node of the graph.
-    Node(String),
+    pub focus: Option<String>,
     /// A JSON Pointer.
-    Location(String),
-    /// The number of a line. The first line is 1.
-    Line(usize),
+    pub location: Option<String>,
+    pub position: Option<Position>,
+}
+
+impl Subject {
+    pub fn at(location: String) -> Subject {
+        Subject {
+            location: Some(location),
+            ..Subject::default()
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,32 +70,39 @@ impl Outcome {
 }
 
 fn row(diagnostic: &Diagnostic) -> Json {
-    let subject = match &diagnostic.subject {
-        Subject::Node(node) => ("focus", node.as_str().into()),
-        Subject::Location(pointer) => ("location", pointer.as_str().into()),
-        Subject::Line(line) => ("line", Json::Number(Number::from_count(*line))),
-    };
     let mut row = Json::object([
         ("rule", diagnostic.rule.as_str().into()),
         ("severity", diagnostic.severity.name().into()),
         ("component", diagnostic.component.as_str().into()),
-        subject,
         ("message", diagnostic.message.as_str().into()),
     ]);
     if let Json::Object(row) = &mut row {
-        if let Subject::Node(_) = diagnostic.subject {
+        let mut add = |key: &str, value: Json| drop(row.insert(key.to_owned(), value));
+        let subject = &diagnostic.subject;
+        if let Some(focus) = &subject.focus {
+            add("focus", focus.as_str().into());
             let path = diagnostic.path.iter().map(|p| p.as_str().into()).collect();
-            row.insert("path".to_owned(), Json::Array(path));
+            add("path", Json::Array(path));
+        }
+        if let Some(location) = &subject.location {
+            add("location", location.as_str().into());
+        }
+        if let Some(Position { line, column }) = subject.position {
+            add("line", count(line));
+            add("column", count(column));
         }
         if let Some(value) = &diagnostic.value {
-            row.insert("value".to_owned(), value.as_str().into());
+            add("value", value.as_str().into());
         }
     }
     row
 }
 
+fn count(count: usize) -> Json {
+    Json::Number(Number::from_count(count))
+}
+
 pub fn report(outcomes: &[Outcome]) -> String {
-    let count = |n| Json::Number(Number::from_count(n));
     let checks = outcomes.iter().map(|outcome| {
         Json::object([
             ("id", outcome.id.into()),
@@ -103,9 +127,99 @@ pub fn report(outcomes: &[Outcome]) -> String {
         "focus",
         "location",
         "line",
+        "column",
         "path",
         "value",
         "message",
     ];
     report.pretty(&keys)
+}
+
+/// The path of a file as a URI reference.
+fn uri(path: &str) -> String {
+    let mut uri = String::from(if path.starts_with('/') { "file://" } else { "" });
+    for byte in path.bytes() {
+        if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
+            uri.push(byte.into());
+        } else {
+            uri.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    uri
+}
+
+fn sarif_result(diagnostic: &Diagnostic, artifact: &str) -> Json {
+    let level = match diagnostic.severity {
+        Severity::Violation => "error",
+        Severity::Warning => "warning",
+        Severity::Info => "note",
+    };
+    let message = if diagnostic.message.is_empty() {
+        format!("the constraint {} is not met", diagnostic.component)
+    } else {
+        diagnostic.message.clone()
+    };
+    let subject = &diagnostic.subject;
+    let mut physical = vec![("artifactLocation", Json::object([("uri", artifact.into())]))];
+    if let Some(Position { line, column }) = subject.position {
+        let region = Json::object([("startLine", count(line)), ("startColumn", count(column))]);
+        physical.push(("region", region));
+    }
+    let physical = physical
+        .into_iter()
+        .map(|(key, value)| (key.to_owned(), value));
+    let logical = subject.focus.iter().chain(&subject.location);
+    let logical = logical.map(|name| Json::object([("fullyQualifiedName", name.as_str().into())]));
+    let location = Json::object([
+        ("physicalLocation", Json::Object(physical.collect())),
+        ("logicalLocations", Json::Array(logical.collect())),
+    ]);
+    Json::object([
+        ("ruleId", diagnostic.rule.as_str().into()),
+        ("level", level.into()),
+        ("message", Json::object([("text", message.as_str().into())])),
+        ("locations", Json::Array(vec![location])),
+    ])
+}
+
+/// SARIF 2.1.0: https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html
+pub fn sarif(outcomes: &[Outcome], input: &str, version: &str) -> String {
+    let artifact = uri(input);
+    let diagnostics = || outcomes.iter().flat_map(|outcome| &outcome.diagnostics);
+    let rules: BTreeSet<&str> = diagnostics().map(|d| d.rule.as_str()).collect();
+    let rules = rules
+        .into_iter()
+        .map(|rule| Json::object([("id", rule.into())]));
+    let driver = Json::object([
+        ("name", "bomsmith".into()),
+        ("version", version.into()),
+        (
+            "informationUri",
+            "https://github.com/KazuyoshiAkiyama/bomsmith".into(),
+        ),
+        ("rules", Json::Array(rules.collect())),
+    ]);
+    let results = diagnostics().map(|d| sarif_result(d, &artifact));
+    let run = Json::object([
+        ("tool", Json::object([("driver", driver)])),
+        ("columnKind", "unicodeCodePoints".into()),
+        ("results", Json::Array(results.collect())),
+    ]);
+    let log = Json::object([
+        (
+            "$schema",
+            "https://json.schemastore.org/sarif-2.1.0.json".into(),
+        ),
+        ("version", "2.1.0".into()),
+        ("runs", Json::Array(vec![run])),
+    ]);
+    log.pretty(&[
+        "$schema",
+        "version",
+        "tool",
+        "columnKind",
+        "ruleId",
+        "level",
+        "message",
+    ])
 }

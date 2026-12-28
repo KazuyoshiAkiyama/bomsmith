@@ -18,13 +18,14 @@ TAG_VALUE = (ROOT / "tests/conversions/j30.spdx").read_text(encoding="utf-8")
 CYCLONEDX = json.loads((ROOT / "examples/conversions/D24/input.cdx.json").read_text(encoding="utf-8"))
 
 
-def validate(format, document):
+def validate(format, document, sarif=False):
     with tempfile.TemporaryDirectory() as d:
-        source, report = pathlib.Path(d, "in.json"), pathlib.Path(d, "report.json")
+        source, report, log = (pathlib.Path(d, name) for name in ("in.json", "report.json", "log.sarif"))
         source.write_text(document if isinstance(document, str) else json.dumps(document), encoding="utf-8")
-        p = subprocess.run([BOMSMITH, "validate", format, CONTEXT, source, report], capture_output=True, text=True, timeout=60)
+        p = subprocess.run([BOMSMITH, "validate", format, CONTEXT, source, report, *(("--sarif", log) if sarif else ())], capture_output=True, text=True, timeout=60)
         checks = json.loads(report.read_text(encoding="utf-8"))["checks"] if report.exists() else []
-        return p, {c["id"]: c["results"] for c in checks}
+        found = {c["id"]: c["results"] for c in checks}
+        return (p, found, json.loads(log.read_text(encoding="utf-8"))) if sarif else (p, found)
 
 
 def changed(document, change):
@@ -170,6 +171,36 @@ class Validate(unittest.TestCase):
         n = len(SPDX2["files"])
         self.assertFinds(change, ("checksum-length", "warning", f"/files/{n}/checksums/0/checksumValue", "ab"), ("file-checksum", "warning", f"/files/{n}", "f"))
         self.assertEqual(validate("json", changed(SPDX2, change))[0].returncode, 0)
+
+    def test_a_result_has_the_line_and_the_column_of_its_place(self):
+        text = """{"bomFormat": "CycloneDX", "specVersion": "1.6", "x\\"}{y": ["]", {"a": -1.5e3}],\r
+  "components": [ {"type": "library", "name": "\u5b89\\\\\U0001f600", "purl": "bad"},\r
+\t{"type": "library", "name": "n", "version": null, "purl":
+"worse"}]}""".encode().decode("utf-8")
+        _, found = validate("cdx", text)
+        places = {r["location"]: (r["line"], r["column"]) for check in found.values() for r in check}
+        lines = text.split("\n")
+        for location, line, token in (("/components/0/purl", 2, '"bad"'), ("/components/1/version", 3, "null"), ("/components/1/purl", 4, '"worse"')):
+            self.assertEqual(places[location], (line, lines[line - 1].index(token) + 1))
+        self.assertEqual(places[""], (1, 1))
+
+    def test_a_focus_node_has_the_place_of_its_object(self):
+        def change(d):
+            node(d, "SpdxDocument")["rootElement"] = ["urn:x:nowhere"]
+            node(d, "software_Package")["software_packageUrl"] = "bad"
+        document = changed(SPDX3, change)
+        at = next(i for i, n in enumerate(document["@graph"]) if n["type"] == "software_Package")
+        [r] = [r for r in validate("spdx3", document)[1]["core"] if r.get("value") == "bad"]
+        self.assertEqual((r["location"], r["line"]), (f"/@graph/{at}", 1))
+
+    def test_sarif_has_the_same_results(self):
+        p, found, log = validate("json", changed(SPDX2, lambda d: d["packages"][0].update(licenseDeclared="No", checksums=[{"algorithm": "MD5", "checksumValue": "ab"}])), sarif=True)
+        [run] = log["runs"]
+        self.assertEqual((log["version"], run["tool"]["driver"]["name"]), ("2.1.0", "bomsmith"))
+        results = [(r["ruleId"], r["level"], r["locations"][0]["logicalLocations"][0]["fullyQualifiedName"], r["locations"][0]["physicalLocation"]["region"]["startColumn"]) for r in run["results"]]
+        self.assertEqual(results, [(r["rule"], {"violation": "error", "warning": "warning"}[r["severity"]], r["location"], r["column"]) for r in found["core"]])
+        self.assertEqual({r["id"] for r in run["tool"]["driver"]["rules"]}, {"spdx2/license-expression", "spdx2/checksum-length"})
+        self.assertTrue(run["results"][0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"].startswith("file:///"))
 
     def test_the_rules_of_cyclonedx(self):
         known = CYCLONEDX["components"][0].setdefault("bom-ref", "known")

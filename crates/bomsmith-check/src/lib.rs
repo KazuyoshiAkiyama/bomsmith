@@ -101,7 +101,10 @@ fn diagnostic(finding: Finding) -> Diagnostic {
         rule: finding.shape.to_owned(),
         severity: finding.severity,
         component: finding.component.to_owned(),
-        subject: Subject::Node(text(&finding.focus)),
+        subject: Subject {
+            focus: Some(text(&finding.focus)),
+            ..Subject::default()
+        },
         path: finding.path.iter().map(|p| p.as_str().into()).collect(),
         value: finding.value.as_ref().map(text),
         message: finding.message,

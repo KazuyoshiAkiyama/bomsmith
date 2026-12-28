@@ -4,9 +4,10 @@ use std::collections::HashSet;
 
 use bomsmith_check::syntax::{hash_digits, is_cpe_22, is_cpe_23, is_package_url, license_problem};
 use bomsmith_model::diagnostic::Outcome;
-use bomsmith_model::json::{Json, pointer_key};
+use bomsmith_model::json::Json;
 
 use super::found::Found;
+use super::places::{Path, Step, visit};
 
 /// In the schema, a text with one of these keys, or in a list with one of them, is always a reference.
 const REFERENCES: [&str; 28] = [
@@ -39,69 +40,6 @@ const REFERENCES: [&str; 28] = [
     "tools",
     "vulnerabilities",
 ];
-
-#[derive(Clone, Copy)]
-enum Step<'a> {
-    Key(&'a str),
-    Index(usize),
-}
-
-#[derive(Clone, Copy)]
-struct Path<'a> {
-    parent: Option<&'a Path<'a>>,
-    step: Step<'a>,
-}
-
-impl<'a> Path<'a> {
-    fn key(&self) -> &'a str {
-        match (self.step, self.parent) {
-            (Step::Key(key), _) => key,
-            (Step::Index(_), Some(parent)) => parent.key(),
-            (Step::Index(_), None) => "",
-        }
-    }
-
-    fn pointer(&self) -> String {
-        let parent = self.parent.map(Path::pointer).unwrap_or_default();
-        match self.step {
-            Step::Key(key) => format!("{parent}/{}", pointer_key(key)),
-            Step::Index(index) => format!("{parent}/{index}"),
-        }
-    }
-}
-
-fn visit<'a>(value: &'a Json, path: Option<&Path>, seen: &mut impl FnMut(&'a Json, &Path)) {
-    if let Some(path) = path {
-        seen(value, path);
-    }
-    match value {
-        Json::Object(object) => {
-            for (key, value) in object {
-                visit(
-                    value,
-                    Some(&Path {
-                        parent: path,
-                        step: Step::Key(key),
-                    }),
-                    seen,
-                );
-            }
-        }
-        Json::Array(items) => {
-            for (index, item) in items.iter().enumerate() {
-                visit(
-                    item,
-                    Some(&Path {
-                        parent: path,
-                        step: Step::Index(index),
-                    }),
-                    seen,
-                );
-            }
-        }
-        _ => {}
-    }
-}
 
 fn check_text(text: &str, path: &Path, ids: &HashSet<&str>, found: &mut Found) {
     let (rule, message) = match path.key() {

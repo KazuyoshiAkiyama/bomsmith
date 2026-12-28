@@ -16,6 +16,9 @@
           "severity": "violation",
           "component": "urn:bomsmith:sh:PurlConstraintComponent",
           "focus": "https://example.org/sample#SPDXRef-lib",
+          "location": "/@graph/5",
+          "line": 48,
+          "column": 5,
           "path": [
             "https://spdx.org/rdf/3.0.1/terms/Software/packageUrl"
           ],

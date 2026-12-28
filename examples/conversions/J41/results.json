@@ -10,6 +10,9 @@
           "severity": "violation",
           "component": "minCount",
           "focus": "https://example.org/sample#SPDXRef-r1",
+          "location": "/@graph/5",
+          "line": 47,
+          "column": 5,
           "path": [
             "https://spdx.org/rdf/3.0.1/terms/Core/to"
           ],

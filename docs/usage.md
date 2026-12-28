@@ -45,7 +45,7 @@ After a conversion in two steps, restore the last step first.
 ## Validate an SBOM
 
 ```sh
-bomsmith validate FORMAT CONTEXT INPUT REPORT
+bomsmith validate FORMAT CONTEXT INPUT REPORT [--sarif FILE]
 ```
 
 `validate` tells whether a document follows the specification of its format. It uses the official rules, which are built into the program.
@@ -81,9 +81,9 @@ The rules `core` of CycloneDX are similar:
 | `cyclonedx/package-url`, `cyclonedx/cpe` | A `purl` or a `cpe` does not have its syntax. |
 | `cyclonedx/checksum-length` | A hash does not have the length of its algorithm. This is a warning. |
 
-For `tv`, the report also has the set `tag-value`. It names each line that bomsmith cannot read, in the member `line`. A line that breaks the format is a violation. Another unread line gives a warning, such as the first of two `DocumentComment` lines. The other results have a JSON Pointer into the JSON form of the document, which `bomsmith validate` does not write.
+For `tv`, the report also has the set `tag-value`. It names each line that bomsmith cannot read, in the member `line`. A line that breaks the format is a violation. Another unread line gives a warning, such as the first of two `DocumentComment` lines. The other results have a JSON Pointer into the JSON form of the document and no line.
 
-The command prints one line for each set of rules and exits with 1 when it finds a violation. `REPORT` has the same form as the report of `check`. A result of a JSON Schema has the rule, a JSON Pointer in `location`, and a message:
+The command prints one line for each set of rules and exits with 1 when it finds a violation. `REPORT` has the same form as the report of `check`. A result has the rule, a JSON Pointer in `location`, its line and column, and a message:
 
 ```json
 {
@@ -91,6 +91,8 @@ The command prints one line for each set of rules and exits with 1 when it finds
   "severity": "violation",
   "component": "enum",
   "location": "/@graph/5/annotationType",
+  "line": 87,
+  "column": 25,
   "value": "nice",
   "message": "the value is not one of \"other\" or \"review\""
 }
@@ -101,7 +103,7 @@ When an SPDX 3 object has a property that is not allowed, and the object or a pa
 ## Check an SBOM against a standard
 
 ```sh
-bomsmith check FORMAT CONTEXT INPUT REPORT [--pack ID]...
+bomsmith check FORMAT CONTEXT INPUT REPORT [--pack ID]... [--sarif FILE]
 ```
 
 `FORMAT` is `json`, `tv`, `cdx`, or `spdx3`, as for `validate`. For example, this command checks a CycloneDX document against the NTIA Minimum Elements:
@@ -121,9 +123,13 @@ A rule pack is a set of SHACL rules. For `spdx3`, bomsmith applies `spdx-3.0.1` 
 | `cisa-vex` | The CISA Minimum Requirements for VEX (2023) |
 | `bsi-tr-03183-2` | The required data fields of BSI TR-03183-2 2.1.0 |
 
-The rules are for SPDX 3.0.1, so bomsmith first converts another format in memory. Each `focus` in the report is therefore the IRI of an element in the converted document. `bomsmith convert` with the same input writes this document. `check` does not add the time of the run to a CycloneDX document without a timestamp, so the rules for the timestamp still find that it is absent.
+The rules are for SPDX 3.0.1, so bomsmith first converts another format in memory. Each `focus` in the report is therefore the IRI of an element in the converted document. `location`, `line`, and `column` name the element in the input. They are absent when the element has no identifier in the input, and for `tv`. `check` does not add the time of the run to a CycloneDX document without a timestamp, so the rules for the timestamp still find that it is absent.
 
 The packs for a standard are drafts, and a person who knows the standard has not reviewed them yet.
+
+## Write the results as SARIF
+
+`--sarif FILE` of `validate` and `check` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path.
 
 ## Exit codes
 

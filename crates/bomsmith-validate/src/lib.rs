@@ -4,9 +4,11 @@
 mod cyclonedx;
 mod dispatch;
 mod found;
+mod places;
 mod spdx2;
 
 pub use cyclonedx::check as check_cyclonedx;
+pub use places::add_places;
 pub use spdx2::check as check_spdx2;
 
 use std::borrow::Cow;
@@ -71,7 +73,7 @@ fn other_version(format: Format, document: &Value) -> Option<Diagnostic> {
         rule: format.schema().0.to_owned(),
         severity: Severity::Warning,
         component: "version".to_owned(),
-        subject: Subject::Location(format!("/{field}")),
+        subject: Subject::at(format!("/{field}")),
         path: Vec::new(),
         value: Some(stated.to_owned()),
         message: format!("the rules are those of {version}"),
@@ -125,7 +127,7 @@ pub fn check_schema(format: Format, document: &[u8]) -> Result<Outcome, String> 
             rule: name.to_owned(),
             severity: Severity::Violation,
             component: "json".to_owned(),
-            subject: Subject::Location(String::new()),
+            subject: Subject::at(String::new()),
             path: Vec::new(),
             value: None,
             message: e.to_string(),
@@ -276,7 +278,7 @@ fn diagnostic(schema: &str, error: &ValidationError) -> Diagnostic {
         rule: rule(schema, error),
         severity: Severity::Violation,
         component: error.kind().keyword().to_owned(),
-        subject: Subject::Location(error.instance_path().to_string()),
+        subject: Subject::at(error.instance_path().to_string()),
         path: Vec::new(),
         value: value.map(Cow::into_owned),
         message: message(error),

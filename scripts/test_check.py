@@ -69,6 +69,8 @@ class Command(unittest.TestCase):
         self.assertEqual(ntia("tv", "\n".join(lines)), missing)
         bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "name": "a"}]}
         self.assertEqual(ntia("cdx", bom), missing)
+        _, [pack] = bomsmith(document, "--pack", "ntia", format="json")
+        self.assertEqual({r["location"] for r in pack["results"]}, {"", "/packages/0"})
         author = {"timestamp": "2026-01-01T00:00:00Z", "authors": [{"name": "Ann"}]}
         component = {"type": "library", "name": "a", "bom-ref": "a", "version": "1", "purl": "pkg:npm/a@1", "supplier": {"name": "S"}}
         self.assertEqual(ntia("cdx", dict(bom, metadata=author, components=[component, dict(component, **{"bom-ref": "b", "name": "b"})],

@@ -1,5 +1,6 @@
+mod validation;
+
 use bomsmith_convert::{cdx_to_spdx3, mapping, spdx3_to_cdx, spdx3_to_spdx2};
-use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -7,19 +8,17 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use bomsmith_check::{self as check, PACKS};
 use bomsmith_convert::loss_list::{self, Direction, Failure, LossList, with_content_labels};
 use bomsmith_convert::spdx2_to_spdx3::unread::{self, Input};
-use bomsmith_convert::spdx2_to_spdx3::{self, Loss, report, rules};
+use bomsmith_convert::spdx2_to_spdx3::{self, report, rules};
 use bomsmith_fmt_cdx as cdx;
 use bomsmith_fmt_spdx2::document::{Document, Value};
 use bomsmith_fmt_spdx2::tag_value;
 use bomsmith_fmt_spdx3::{self as spdx3, Model};
-use bomsmith_model::diagnostic::{self, Diagnostic, Outcome, Severity, Subject};
 use bomsmith_model::graph::{Graph, Term};
 use bomsmith_model::json::{self, Json, List};
 use bomsmith_model::n_triples;
-use bomsmith_validate::{Format, check_cyclonedx, check_schema, check_spdx2};
+use validation::Files;
 
 const REFUSED: u8 = 2;
 const HAS_LOSSES: u8 = 3;
@@ -29,9 +28,9 @@ const USAGE: &str = "usage:
   bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
   bomsmith convert spdx3-to-cdx CONTEXT INPUT OUTPUT REPORT [--loss-list FILE] [--fail-on-loss]
   bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
-  bomsmith validate (json|tv|cdx|spdx3) CONTEXT INPUT REPORT
-  bomsmith check (json|tv|cdx) CONTEXT INPUT REPORT --pack ID...
-  bomsmith check spdx3 CONTEXT INPUT REPORT [--pack ID]...
+  bomsmith validate (json|tv|cdx|spdx3) CONTEXT INPUT REPORT [--sarif FILE]
+  bomsmith check (json|tv|cdx) CONTEXT INPUT REPORT --pack ID... [--sarif FILE]
+  bomsmith check spdx3 CONTEXT INPUT REPORT [--pack ID]... [--sarif FILE]
   bomsmith loss-list-schema
   bomsmith tables
   bomsmith cdx-json FILE...
@@ -119,8 +118,14 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
             context,
             input,
             report,
+            ref options @ ..,
         ] => {
-            return validate(format, context, input, report);
+            let files = Files {
+                format,
+                input,
+                report,
+            };
+            return validation::validate(&files, context, options);
         }
         [
             "check",
@@ -130,7 +135,12 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
             report,
             ref options @ ..,
         ] => {
-            return check_packs(format, context, input, report, options);
+            let files = Files {
+                format,
+                input,
+                report,
+            };
+            return validation::check_packs(&files, context, options);
         }
         ["loss-list-schema"] => print(LOSS_LIST_SCHEMA),
         ["cdx-json", ref files @ ..] => return read_and_write_cyclonedx(files),
@@ -429,187 +439,6 @@ fn restore(
         "givesInputBack={}\tapplied={}\tnotApplied={}\n",
         restoration.gives_input_back, restoration.applied, restoration.not_applied
     ))
-}
-
-fn check_packs(
-    format: &str,
-    context: &str,
-    input: &str,
-    report: &str,
-    options: &[&str],
-) -> Result<ExitCode, String> {
-    let ids = || {
-        PACKS
-            .iter()
-            .map(|pack| pack.id)
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    let mut packs = Vec::new();
-    for option in options.chunks(2) {
-        let pack = match option {
-            ["--pack", id] => PACKS.iter().find(|pack| pack.id == *id),
-            _ => None,
-        };
-        packs.push(pack.ok_or_else(|| format!("{USAGE}\npacks: {}", ids()))?);
-    }
-    if packs.is_empty() {
-        if format != "spdx3" {
-            return Err(format!("{USAGE}\n{format} needs --pack: {}", ids()));
-        }
-        packs = check::default_packs();
-    }
-    let graph = match format {
-        "spdx3" => read_graph(&read_model(context)?, input)?,
-        "cdx" => {
-            let read = cdx::read(&file_bytes(input)?).map_err(|e| format!("{input}: {e}"))?;
-            // The time of the run would hide that the input has no time.
-            cdx_to_spdx3::convert(&read.fields, input, None)
-        }
-        _ => spdx2_to_spdx3::convert(&read_spdx2(format, input)?.document).graph,
-    };
-    let outcomes = check::check(&graph, &packs).map_err(|e| format!("{input}: {e}"))?;
-    write_outcomes(report, &outcomes)
-}
-
-fn validate(format: &str, context: &str, input: &str, report: &str) -> Result<ExitCode, String> {
-    let at_input = |e| format!("{input}: {e}");
-    let bytes = file_bytes(input)?;
-    let (json, unread) = if format == "tv" {
-        let Input {
-            document,
-            losses,
-            warnings,
-        } = unread::read_tag_value(&bytes).map_err(at_input)?;
-        (
-            without_absent_fields(document.to_json()),
-            Some(unread_lines(&losses, &warnings)),
-        )
-    } else {
-        (json::parse_sbom(&bytes).map_err(at_input)?, None)
-    };
-    let bytes = match unread {
-        Some(_) => json.to_string().into_bytes(),
-        None => bytes,
-    };
-    let format = match format {
-        "json" | "tv" => Format::Spdx2,
-        "cdx" => Format::CycloneDx,
-        _ => Format::Spdx3,
-    };
-    let schema = check_schema(format, &bytes).map_err(at_input)?;
-    let has_no_violation = schema.count(Severity::Violation) == 0;
-    let mut outcomes = Vec::from_iter(unread);
-    outcomes.push(schema);
-    match format {
-        Format::Spdx2 => outcomes.push(check_spdx2(&json)),
-        Format::CycloneDx => outcomes.push(check_cyclonedx(&json)),
-        Format::Spdx3 => {}
-    }
-    if format == Format::Spdx3 {
-        let bytes = with_graph(json).map_or(bytes, |json| json.to_string().into_bytes());
-        match spdx3::read(&read_model(context)?.context, &bytes) {
-            Ok(graph) => {
-                outcomes.extend(check::check(&graph, &check::default_packs()).map_err(at_input)?);
-            }
-            Err(e) if has_no_violation => return Err(at_input(e)),
-            Err(e) => eprintln!("{input}: the packs spdx-3.0.1 and core did not run: {e}"),
-        }
-    }
-    write_outcomes(report, &outcomes)
-}
-
-/// A line without a reason can follow the specification: `bomsmith` cannot keep an annotation of another document.
-fn unread_lines(losses: &[Loss], warnings: &[tag_value::Warning]) -> Outcome {
-    let has_reason: HashSet<usize> = warnings.iter().filter_map(|w| w.line).collect();
-    let mut unread: Vec<_> = losses.iter().filter_map(Loss::unread_part).collect();
-    unread.sort_by_key(|part| part.line);
-    let diagnostics = unread.into_iter().map(|part| {
-        let of_other_document = part.detail.starts_with("annotation of `DocumentRef-");
-        let (severity, message) = match part.line {
-            Some(line) if !has_reason.contains(&line) => {
-                (Severity::Warning, format!("not read: {}", part.detail))
-            }
-            None if of_other_document => (Severity::Warning, part.detail.to_owned()),
-            _ => (Severity::Violation, part.detail.to_owned()),
-        };
-        Diagnostic {
-            rule: "spdx2/tag-value".to_owned(),
-            severity,
-            component: "tag-value".to_owned(),
-            subject: part
-                .line
-                .map_or(Subject::Location(String::new()), Subject::Line),
-            path: Vec::new(),
-            value: None,
-            message,
-        }
-    });
-    Outcome {
-        id: "tag-value",
-        diagnostics: diagnostics.collect(),
-    }
-}
-
-/// The reader of tag-value gives an empty text for a mandatory field that is absent.
-fn without_absent_fields(json: Json) -> Json {
-    const MANDATORY: [&str; 9] = [
-        "SPDXID",
-        "annotationDate",
-        "annotationType",
-        "annotator",
-        "comment",
-        "dataLicense",
-        "documentNamespace",
-        "name",
-        "spdxVersion",
-    ];
-    let is_absent =
-        |key: &str, value: &Json| value.as_text() == Some("") && MANDATORY.contains(&key);
-    match json {
-        Json::Object(object) => Json::Object(
-            object
-                .into_iter()
-                .filter(|(key, value)| !is_absent(key, value))
-                .map(|(key, value)| (key, without_absent_fields(value)))
-                .collect(),
-        ),
-        Json::Array(items) => Json::Array(items.into_iter().map(without_absent_fields).collect()),
-        json => json,
-    }
-}
-
-/// SPDX 3 also allows a document that is one element, with no `@graph`.
-fn with_graph(document: Json) -> Option<Json> {
-    let Json::Object(mut element) = document else {
-        return None;
-    };
-    if element.get("@graph").is_some() {
-        return None;
-    }
-    let context = element.remove("@context")?;
-    let graph = Json::Array(vec![Json::Object(element)]);
-    Some(Json::object([("@context", context), ("@graph", graph)]))
-}
-
-fn write_outcomes(report: &str, outcomes: &[Outcome]) -> Result<ExitCode, String> {
-    write_file(report, &diagnostic::report(outcomes))?;
-    for result in outcomes {
-        let (violations, warnings) = (
-            result.count(Severity::Violation),
-            result.count(Severity::Warning),
-        );
-        print(&format!(
-            "{}\tviolations={violations}\twarnings={warnings}\n",
-            result.id
-        ))?;
-    }
-    let has_violation = outcomes.iter().any(|r| r.count(Severity::Violation) > 0);
-    Ok(if has_violation {
-        ExitCode::FAILURE
-    } else {
-        ExitCode::SUCCESS
-    })
 }
 
 fn read_and_write_cyclonedx(files: &[&str]) -> Result<ExitCode, String> {
