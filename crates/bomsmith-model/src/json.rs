@@ -359,26 +359,27 @@ fn quoted(text: &str) -> String {
 }
 
 fn push_quoted(text: &str, out: &mut String) {
-    let is_escaped = |c: char| c < ' ' || c == '"' || c == '\\';
     out.push('"');
-    for part in text.split_inclusive(is_escaped) {
-        let (plain, escaped) = match part.char_indices().next_back() {
-            Some((at, c)) if is_escaped(c) => (&part[..at], Some(c)),
-            _ => (part, None),
-        };
-        out.push_str(plain);
-        match escaped {
-            None => {}
-            Some('"') => out.push_str("\\\""),
-            Some('\\') => out.push_str("\\\\"),
-            Some('\n') => out.push_str("\\n"),
-            Some('\r') => out.push_str("\\r"),
-            Some(c) => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
+    let mut rest = text;
+    while let Some(at) = rest.bytes().position(needs_escape) {
+        out.push_str(&rest[..at]);
+        match rest.as_bytes()[at] {
+            b'"' => out.push_str("\\\""),
+            b'\\' => out.push_str("\\\\"),
+            b'\n' => out.push_str("\\n"),
+            b'\r' => out.push_str("\\r"),
+            c => {
+                let _ = write!(out, "\\u{c:04x}");
             }
         }
+        rest = &rest[at + 1..];
     }
+    out.push_str(rest);
     out.push('"');
+}
+
+fn needs_escape(byte: u8) -> bool {
+    byte < b' ' || byte == b'"' || byte == b'\\'
 }
 
 /// Like [`parse`], and refuses an SBOM over a limit of section 13 of `docs/conversion-rules.md`.
@@ -635,7 +636,8 @@ impl Parser<'_> {
         loop {
             let rest = &self.text[self.at..];
             let plain = rest
-                .find(|c| c == '"' || c == '\\' || c < ' ')
+                .bytes()
+                .position(needs_escape)
                 .ok_or_else(|| self.error("a text has no end"))?;
             out.push_str(&rest[..plain]);
             self.at += plain;
