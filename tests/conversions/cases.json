@@ -143,7 +143,7 @@
    "situation": "`documentDescribes` and `hasFiles` say the same as a relationship, and SPDX 3 has only the relationship.",
    "result": "The relationship is written, and the report declares that its source was the member.",
    "reason": "The reverse conversion cannot tell the two forms apart.",
-   "look": "The report has `relationship-source`. The reverse conversion writes the member again, so the loss list has no entry for it.",
+   "look": "The report has `relationship-source`. The reverse conversion writes `documentDescribes` again, so the loss list has no entry for it. It never writes `hasFiles`, so `hasFiles` is a loss.",
    "record": "B53",
    "input": "d6.spdx.json",
    "steps": [
@@ -281,9 +281,9 @@
    "group": "CycloneDX to SPDX 3",
    "title": "No author and no time",
    "situation": "SPDX 3 requires `created` and `createdBy`, and CycloneDX requires neither.",
-   "result": "The author is `bomsmith`, the time is 1970-01-01T00:00:00Z, and an extension property records each.",
+   "result": "The author is `bomsmith` and the time is 1970-01-01T00:00:00Z. An extension property for each records that the input had none.",
    "reason": "The output is valid SPDX 3, and the same input always gives the same output.",
-   "look": "`CreationInfo` has the time 1970-01-01 and `bomsmith`. The extension of the document records both.",
+   "look": "`CreationInfo` has the time 1970-01-01 and `bomsmith`. In the extension of the document, `metadata.authors` and `metadata.timestamp` are `null`.",
    "record": "B53",
    "input": "d20.cdx.json",
    "steps": [
@@ -335,7 +335,7 @@
    "situation": "SPDX 3 has names that look close to four CycloneDX types but mean something narrower or something else.",
    "result": "`vulnerability-assertion` is `vulnerabilityDisclosureReport`. `attestation`, `quality-metrics`, and `security-contact` are `other`.",
    "reason": "The definitions agree for the first one only.",
-   "look": "The first reference is `vulnerabilityDisclosureReport`. The three others are `other`, and the extension keeps their type.",
+   "look": "The reference to `/vulnerability-assertion` is `vulnerabilityDisclosureReport`. The three others are `other`, and the extension keeps their type.",
    "record": "B53",
    "input": "d22.cdx.json",
    "steps": [
@@ -369,9 +369,9 @@
    "group": "CycloneDX to SPDX 3",
    "title": "An exploitable vulnerability with no text",
    "situation": "SPDX 3 requires `security_actionStatement` in an `affected` statement, and the CycloneDX entry has no `detail`.",
-   "result": "The conversion writes a fixed text that says that no action is given.",
+   "result": "The conversion writes the state of the analysis as a text.",
    "reason": "The output is valid, and the text does not claim an action.",
-   "look": "`security_actionStatement` has a fixed text.",
+   "look": "`security_actionStatement` is `CycloneDX analysis state: exploitable`. It names no action.",
    "record": "B53",
    "input": "d23.cdx.json",
    "steps": [
@@ -522,7 +522,7 @@
    "situation": "An entry of `affects` can give a status to each version, and an SPDX 3 relationship has no place for versions.",
    "result": "When every version is `unaffected` or `unknown`, the conversion writes no relationship. The JSON in the extension keeps the entry.",
    "reason": "A relationship would say the opposite of the input.",
-   "look": "Only `old` has an `affects` relationship. `lib` is in the kept JSON only, because each version of it is unaffected.",
+   "look": "Only `old` has an `affects` relationship. The status of `lib` is in the kept JSON only, because each version of it is unaffected.",
    "record": "B53",
    "input": "d26.cdx.json",
    "steps": [
@@ -678,7 +678,7 @@
    "situation": "CycloneDX can nest a component in one place only.",
    "result": "Such a component stays at the top level, and each `contains` is a loss.",
    "reason": "A choice between two parents would say something that the input does not say.",
-   "look": "`a` and `b` are nested. `shared` is at the top level, and both of its `contains` are losses.",
+   "look": "`app` holds `a` and `b` in its `components`. `shared` is at the top level, and both of its `contains` are losses.",
    "record": "J17",
    "input": "j17.spdx3.json",
    "steps": [
@@ -689,6 +689,16 @@
      "losses",
      "has",
      "\"relationshipType\":\"contains\""
+    ],
+    [
+     "output",
+     "has",
+     "\"components\":[{"
+    ],
+    [
+     "losses",
+     "has",
+     "SPDXRef-shared"
     ]
    ]
   },
@@ -813,7 +823,7 @@
    "situation": "A person can remove a VEX statement from the SPDX 3 document after the conversion. The CycloneDX JSON that the document keeps then still names the component.",
    "result": "The relationships decide. An entry of `affects` that names a component without a statement is left out.",
    "reason": "The JSON would call a component exploitable although SPDX 3 does not say it.",
-   "look": "A person removed the statement about `lib` from the SPDX 3 document. The new CycloneDX file names `old` only, although the kept JSON still names both.",
+   "look": "A person removed the statement about `lib` from the SPDX 3 document. In the new CycloneDX file, `affects` names `old` only, although the kept JSON still names both.",
    "record": "J22",
    "input": "j22.cdx.json",
    "steps": [
@@ -922,7 +932,7 @@
    "group": "The loss list and the restoration",
    "title": "A loss list with too many levels",
    "situation": "A loss list is an input of `bomsmith restore`, and a program or a person can damage it.",
-   "result": "The file has at most 192 levels, and an object in it has at most 8,192 property names. A string can have any length. `bomsmith restore` refuses a file over a limit.",
+   "result": "The file has at most 192 levels and 8,192 different property names. A string can have any length. `bomsmith restore` refuses a file over a limit.",
    "reason": "An entry holds a value of the input with more structure around it, so these limits are higher than the ones for an SBOM.",
    "look": "The loss list was changed to hold a value with 200 levels. `bomsmith restore` refuses it.",
    "record": "J7",
@@ -1131,7 +1141,7 @@
    "situation": "You can convert SPDX 3 to CycloneDX directly, or go through SPDX 2.3.",
    "result": "Use the direct conversion, `bomsmith convert spdx3-to-cdx`. Section 14 of `docs/conversion-rules.md` has the counts.",
    "reason": "In 38 documents, the route through SPDX 2.3 never lost less, and it lost more in 32 of them.",
-   "look": "This is the route that is not used. Its first step loses the relationship `availableFrom`, and the last step loses what the direct conversion loses as well.",
+   "look": "This is the route that is not used. Its first step loses the relationship `availableFrom`. The last step loses `builtTime` and `summary`, which the direct conversion loses too.",
    "record": "J32",
    "input": "j32.spdx3.json",
    "steps": [
@@ -1144,6 +1154,11 @@
      "losses",
      "has",
      "builtTime"
+    ],
+    [
+     "losses",
+     "has",
+     "summary"
     ]
    ]
   },
@@ -1232,7 +1247,7 @@
    "situation": "Two files can have the same content and different bytes, for example when a list repeats a member.",
    "result": "`input.contentSha256` is the digest of the content. The section \"Canonical text\" of `docs/loss-list.md` defines the text that it is computed from. An array is in the order of its texts and holds each text once. A number has no exponent.",
    "reason": "The order and the repetition of members say nothing, so they do not change the digest.",
-   "look": "`contentSha256` is the digest of the content. The restored document has `b` once, and its digest is the same.",
+   "look": "`contentSha256` is the digest of the content. The canonical text has `b` once, although `note` of the input has it twice.",
    "record": "J49",
    "input": "j49.spdx.json",
    "steps": [
@@ -1248,6 +1263,11 @@
      "restoreReport",
      "has",
      "\"givesInputBack\":true"
+    ],
+    [
+     "restored",
+     "has",
+     "\"note\":[\"b\",\"a\",\"b\"]"
     ]
    ]
   },
@@ -1377,7 +1397,7 @@
    "situation": "An SPDX 3 file can state the end of a range as a text of more than 64 digits.",
    "result": "bomsmith reports the range as a loss. Zeros at the start of the number do not count.",
    "reason": "SPDX 2.3 writes the range as a JSON number, and bomsmith reads only numbers of at most 64 characters. No file has a line or a byte of this number.",
-   "look": "The range has an end of 70 digits. The snippet of the output has no such range, and the loss list has it.",
+   "look": "The line range has an end of 70 digits. The snippet of the output has only its byte range, and the loss list has the line range.",
    "record": "J62",
    "input": "j62.spdx3.json",
    "steps": [
@@ -1388,6 +1408,16 @@
      "losses",
      "has",
      "7777777777777777777777777777777777777777777777777777777777777777777777"
+    ],
+    [
+     "output",
+     "has",
+     "\"ranges\""
+    ],
+    [
+     "output",
+     "lacks",
+     "7777777777"
     ]
    ]
   },
@@ -1529,7 +1559,7 @@
    "situation": "A lost value can have the same text as another value that is not lost.",
    "result": "The value is still a loss. For the value of a key, a value counts as `other-form` only when its text is in a value that the conversion back added.",
    "reason": "A value that both documents have was there before, so it is not the lost value in another form.",
-   "look": "The homepage has no URI scheme and is lost, although the other package has this text as its name.",
+   "look": "The homepage has no URI scheme, so the reverse conversion does not write it. It is a loss, although the other package has this text as its name.",
    "record": "J68",
    "input": "j68.spdx.json",
    "steps": [
@@ -1642,7 +1672,7 @@
    "situation": "A document can refer to `NoneElement` and to the other individuals of the SPDX 3 model without describing them.",
    "result": "The check knows the types of these individuals, so such a reference is no violation. The rule packs check only elements that the document describes.",
    "reason": "A person who reads the report can change only the document.",
-   "look": "Only the SPDX 3 model describes `NoneElement`, and it has no `creationInfo` there. The check finds its class and reports nothing about it.",
+   "look": "Only the SPDX 3 model describes `NoneElement`. The check takes its class from the model and reports nothing about it.",
    "record": "J38",
    "input": "j38.spdx3.json",
    "steps": [
@@ -1691,7 +1721,7 @@
    "id": "J40",
    "group": "Rule packs",
    "title": "The names in a license expression",
-   "situation": "A license expression is valid only if the SPDX License List has its names. The list marks some names as deprecated, and `NONE` and `NOASSERTION` are not in it.",
+   "situation": "Each name in a license expression has to be in the SPDX License List or start with `LicenseRef-`. The list marks some names as deprecated, and `NONE` and `NOASSERTION` are not in it.",
    "result": "The check uses version 3.29.0 of the list. A deprecated name is valid. Case does not matter in a name of the list. `NONE` and `NOASSERTION` are not valid.",
    "reason": "SPDX 3.0.1 states the grammar and the rule about case, and it has individuals of its own for `NONE` and `NOASSERTION`. A deprecated name stays on the list.",
    "look": "The first expression passes: `mit` differs only in case, and `GPL-2.0` is deprecated but listed. The two others are violations.",

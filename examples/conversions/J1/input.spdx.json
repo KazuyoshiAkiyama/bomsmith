@@ -16,7 +16,7 @@
       "name": "app",
       "downloadLocation": "https://example.org/app.tar.gz",
       "filesAnalyzed": false,
-      "annotationNumber": 1e400
+      "annotationNumber": 1e100000
     }
   ],
   "relationships": [

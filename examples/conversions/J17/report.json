@@ -19,12 +19,6 @@
       "subject": "https://example.org/sample#SPDXRef-DOCUMENT"
     },
     {
-      "detail": "https://example.org/sample#SPDXRef-b",
-      "pattern": "spdx3-to-cdx/unsupported",
-      "property": "to",
-      "subject": "https://example.org/sample#SPDXRef-r0"
-    },
-    {
       "detail": "(the creation information of the document)",
       "pattern": "spdx3-to-cdx/unsupported",
       "property": "creationInfo",
@@ -90,12 +84,12 @@
       "subject": "https://example.org/sample#"
     },
     {
-      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e15ce3810c1a6fcd",
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-1f829a18bc131b69",
       "pattern": "spdx3-to-cdx/node-iri",
       "subject": "https://example.org/sample#SPDXRef-a"
     },
     {
-      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-a84f146f54fcf87d",
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e15ce3810c1a6fcd",
       "pattern": "spdx3-to-cdx/node-iri",
       "subject": "https://example.org/sample#SPDXRef-app"
     },
@@ -105,17 +99,22 @@
       "subject": "https://example.org/sample#SPDXRef-author"
     },
     {
-      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e15ce2810c1a6e1a",
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-1f829918bc1319b6",
       "pattern": "spdx3-to-cdx/node-iri",
       "subject": "https://example.org/sample#SPDXRef-b"
     },
     {
-      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-a2319242a15b369d",
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-a84f146f54fcf87d",
+      "pattern": "spdx3-to-cdx/node-iri",
+      "subject": "https://example.org/sample#SPDXRef-product"
+    },
+    {
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-48941dbbcf2d7967",
       "pattern": "spdx3-to-cdx/node-iri",
       "subject": "https://example.org/sample#SPDXRef-r0"
     },
     {
-      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e15ce1810c1a6c67",
+      "detail": "urn:uuid:1b75997e-e978-8e85-8408-d4ded086760c#bomsmith-e15ce2810c1a6e1a",
       "pattern": "spdx3-to-cdx/node-iri",
       "subject": "https://example.org/sample#SPDXRef-shared"
     },

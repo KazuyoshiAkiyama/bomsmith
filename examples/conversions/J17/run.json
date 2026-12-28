@@ -11,7 +11,7 @@
    "message": "",
    "restore": {
     "exit": 0,
-    "message": "givesInputBack=true\tapplied=23\tnotApplied=0"
+    "message": "givesInputBack=true\tapplied=21\tnotApplied=0"
    },
    "restored": "restored.spdx3.json",
    "restoreReport": "restore-report.json"

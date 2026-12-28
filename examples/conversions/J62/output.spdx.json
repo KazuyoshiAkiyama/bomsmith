@@ -11,6 +11,18 @@
     "SPDXRef-app"
   ],
   "documentNamespace": "https://example.org/sample",
+  "files": [
+    {
+      "SPDXID": "SPDXRef-file",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+        }
+      ],
+      "fileName": "./main.c"
+    }
+  ],
   "name": "sample",
   "packages": [
     {
@@ -19,6 +31,25 @@
       "filesAnalyzed": false,
       "name": "app",
       "primaryPackagePurpose": "APPLICATION"
+    }
+  ],
+  "snippets": [
+    {
+      "SPDXID": "SPDXRef-s",
+      "name": "s",
+      "ranges": [
+        {
+          "endPointer": {
+            "offset": 100,
+            "reference": "SPDXRef-file"
+          },
+          "startPointer": {
+            "offset": 1,
+            "reference": "SPDXRef-file"
+          }
+        }
+      ],
+      "snippetFromFile": "SPDXRef-file"
     }
   ],
   "spdxVersion": "SPDX-2.3"

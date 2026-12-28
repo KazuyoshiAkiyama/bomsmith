@@ -48,7 +48,14 @@
       "type": "software_File",
       "spdxId": "https://example.org/sample#SPDXRef-file",
       "creationInfo": "_:creationinfo",
-      "name": "./main.c"
+      "name": "./main.c",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha1",
+          "hashValue": "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+        }
+      ]
     },
     {
       "type": "software_Snippet",
@@ -57,6 +64,11 @@
       "name": "s",
       "software_snippetFromFile": "https://example.org/sample#SPDXRef-file",
       "software_byteRange": {
+        "type": "PositiveIntegerRange",
+        "beginIntegerRange": 1,
+        "endIntegerRange": 100
+      },
+      "software_lineRange": {
         "type": "PositiveIntegerRange",
         "beginIntegerRange": 1,
         "endIntegerRange": "7777777777777777777777777777777777777777777777777777777777777777777777"

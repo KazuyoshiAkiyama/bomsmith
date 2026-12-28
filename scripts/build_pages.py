@@ -357,7 +357,7 @@ def step_title(tr, direction: str) -> str:
 
 
 def page_head(tr, title: str, links) -> str:
-    return f"---\ntitle: {json.dumps(title, ensure_ascii=False)}\nlang: {tr.tag}\n---\n\n# {title}\n\n{' | '.join(links)}\n"
+    return f"---\ntitle: {json.dumps(title, ensure_ascii=False)}\nlang: {tr.tag}\n---\n\n# {title}\n\n{' · '.join(links)}\n"
 
 
 def example_of_conversion(tr, case, other_language: str) -> str:

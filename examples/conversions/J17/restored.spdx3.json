@@ -42,6 +42,13 @@
       "software_primaryPurpose": "application"
     },
     {
+      "type": "software_Package",
+      "spdxId": "https://example.org/sample#SPDXRef-product",
+      "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
+      "name": "product",
+      "software_primaryPurpose": "application"
+    },
+    {
       "type": "Relationship",
       "spdxId": "https://example.org/sample#SPDXRef-r0",
       "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
@@ -84,7 +91,7 @@
       "spdxId": "https://example.org/sample#sbom",
       "creationInfo": "_:b461e5ed400ad7c6617494d74a6f631d5",
       "rootElement": [
-        "https://example.org/sample#SPDXRef-app"
+        "https://example.org/sample#SPDXRef-product"
       ]
     },
     {

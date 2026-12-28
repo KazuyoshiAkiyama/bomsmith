@@ -2,25 +2,20 @@
   "bomFormat": "CycloneDX",
   "components": [
     {
-      "bom-ref": "SPDXRef-a",
-      "name": "a",
-      "properties": [
+      "bom-ref": "SPDXRef-app",
+      "components": [
         {
-          "name": "bomsmith:cdx-contained-by",
-          "value": "SPDXRef-app"
+          "bom-ref": "SPDXRef-a",
+          "name": "a",
+          "type": "application"
+        },
+        {
+          "bom-ref": "SPDXRef-b",
+          "name": "b",
+          "type": "application"
         }
       ],
-      "type": "application"
-    },
-    {
-      "bom-ref": "SPDXRef-b",
-      "name": "b",
-      "properties": [
-        {
-          "name": "bomsmith:cdx-contained-by",
-          "value": "SPDXRef-app"
-        }
-      ],
+      "name": "app",
       "type": "application"
     },
     {
@@ -31,8 +26,8 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "SPDXRef-app",
-      "name": "app",
+      "bom-ref": "SPDXRef-product",
+      "name": "product",
       "type": "application"
     },
     "manufacturer": {
