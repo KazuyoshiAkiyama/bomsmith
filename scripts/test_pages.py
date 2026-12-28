@@ -64,6 +64,12 @@ class ConversionExamples(unittest.TestCase):
                 with self.subTest(page=page):
                     self.assertIn("<mark>", text[text.index('<pre class="excerpt">'):text.index("</pre>")])
 
+    def test_each_example_colors_the_text_that_says_what_to_look_at(self):
+        for page in self.pages:
+            if page.stem != "index":
+                with self.subTest(page=page):
+                    self.assertRegex(page.read_text(encoding="utf-8"), r"\n\n## .+\n\n.+\n\{: \.look\}\n\n")
+
     def test_a_loss_table_shows_only_the_marked_entries(self):
         entries = [{"kind": kind, "location": {"element": "e", "field": "/f"}, "original": 1} for kind in ("one", "two")]
         table = build_pages.loss_rows(build_pages.Language("en"), entries, ["two"])

@@ -266,6 +266,7 @@ every loss is listed here.
 
 STYLE = """<style>
 pre.excerpt mark { display: inline-block; min-width: 100%; background: #fff3b0; color: #111; font-weight: bold; }
+p.look { background: #fff3b0; color: #111; padding: 0.6em 0.8em; border-left: 4px solid #d9a400; font-weight: bold; }
 pre.excerpt .number, pre.excerpt .gap { color: #6a6a6a; font-weight: normal; user-select: none; }
 pre.file { max-height: 32em; overflow: auto; }
 table.examples { table-layout: fixed; width: 100%; overflow-wrap: anywhere; }
@@ -397,7 +398,7 @@ def page_head(tr, title: str, links) -> str:
 def example_of_conversion(tr, case, other_language: str) -> str:
     parts = [page_head(tr, tr(case["title"]), [f'[{tr("Conversion examples")}](index.html)', other_language]),
              f'- **{tr("Input:")}** {tr(case["situation"])}\n- **{tr("Conversion:")}** {tr(case["result"])}\n- **{tr("Reason:")}** {tr(case["reason"])}\n',
-             f'## {tr("What to look at")}\n\n{tr(case["look"])}\n\n'
+             f'## {tr("What to look at")}\n\n{tr(case["look"])}\n{{: .look}}\n\n'
              + tr("The files below are excerpts. The colored lines are the lines to look at, and `⋮` stands for lines that are left out.") + f"\n\n{STYLE}"]
     folder = CONVERSIONS / case["id"]
     run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
