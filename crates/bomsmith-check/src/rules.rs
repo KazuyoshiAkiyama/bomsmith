@@ -1,3 +1,4 @@
+pub(super) use bomsmith_model::diagnostic::Severity;
 use bomsmith_model::graph::Term;
 
 pub(super) enum Constant {
@@ -34,13 +35,6 @@ impl PartialEq<Term> for Constant {
             _ => false,
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Severity {
-    Violation,
-    Warning,
-    Info,
 }
 
 pub(super) enum NodeKind {

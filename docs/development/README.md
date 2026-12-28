@@ -20,5 +20,5 @@ These documents are for people who change bomsmith. The documents for users are 
 | `crates/` | The libraries, one for each function |
 | `xtask/` | The generator of the SPDX 3 tables and of the rules from `spec-sources/` |
 | `schema/` | The JSON Schema of the loss list and the tables of the SPDX 3 model |
-| `spec-sources/` | The official SPDX 3.0.1 model and context, and the rule packs |
+| `spec-sources/` | The official SPDX 3.0.1 model and context, the official JSON Schemas, and the rule packs |
 | `tests/` | The inputs of the tests. `tests/regression/` comes from bomsmith 0.1. |

@@ -17,6 +17,17 @@ generated from the SPDX 3.0.1 model above. Four other files hold tables of "Usin
 (https://github.com/spdx/using), and REUSE.toml names them. All of these files
 are under the Apache License 2.0 and the Community Specification License 1.0.
 
+The files in spec-sources/schemas/ are official JSON Schemas, unchanged:
+
+- spdx-3.0.1.schema.json, from https://spdx.org/schema/3.0.1/, under the
+  Community Specification License 1.0.
+- spdx-2.3.1.schema.json, from https://github.com/spdx/spdx-spec, under
+  the Creative Commons Attribution 3.0 Unported license
+  (LICENSES/CC-BY-3.0.txt).
+- cyclonedx-1.6.schema.json, cyclonedx-spdx.schema.json, and
+  jsf-0.82.schema.json, from https://github.com/CycloneDX/specification,
+  under the Apache License 2.0.
+
 Three test inputs hold values of examples in the OpenVEX specification
 (https://github.com/openvex/spec), which is under CC0-1.0. REUSE.toml names
 the files.

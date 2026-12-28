@@ -1,12 +1,12 @@
 {
-  "packs": [
+  "checks": [
     {
       "id": "spdx-3.0.1",
       "violations": 1,
       "warnings": 0,
       "results": [
         {
-          "shape": "https://spdx.org/rdf/3.0.1/terms/Core/Relationship",
+          "rule": "https://spdx.org/rdf/3.0.1/terms/Core/Relationship",
           "severity": "violation",
           "component": "minCount",
           "focus": "https://example.org/sample#SPDXRef-r1",

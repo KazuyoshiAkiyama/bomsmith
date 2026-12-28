@@ -1,5 +1,5 @@
 {
-  "packs": [
+  "checks": [
     {
       "id": "spdx-3.0.1",
       "violations": 0,
@@ -12,7 +12,7 @@
       "warnings": 0,
       "results": [
         {
-          "shape": "urn:bomsmith:pack:core:PackageUrlSyntax",
+          "rule": "urn:bomsmith:pack:core:PackageUrlSyntax",
           "severity": "violation",
           "component": "urn:bomsmith:sh:PurlConstraintComponent",
           "focus": "https://example.org/sample#SPDXRef-lib",

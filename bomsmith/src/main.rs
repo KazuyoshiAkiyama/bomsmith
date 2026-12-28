@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use bomsmith_check::{self as check, PACKS, Severity};
+use bomsmith_check::{self as check, PACKS};
 use bomsmith_convert::loss_list::{self, Direction, Failure, LossList, with_content_labels};
 use bomsmith_convert::spdx2_to_spdx3::unread::{self, Input};
 use bomsmith_convert::spdx2_to_spdx3::{self, report, rules};
@@ -14,9 +14,11 @@ use bomsmith_fmt_cdx as cdx;
 use bomsmith_fmt_spdx2::document::{Document, Value};
 use bomsmith_fmt_spdx2::tag_value;
 use bomsmith_fmt_spdx3::{self as spdx3, Model};
+use bomsmith_model::diagnostic::{self, Outcome, Severity};
 use bomsmith_model::graph::{Graph, Term};
 use bomsmith_model::json::{self, Json, List};
 use bomsmith_model::n_triples;
+use bomsmith_validate::{Format, check_schema};
 
 const REFUSED: u8 = 2;
 const HAS_LOSSES: u8 = 3;
@@ -26,6 +28,7 @@ const USAGE: &str = "usage:
   bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
   bomsmith convert spdx3-to-cdx CONTEXT INPUT OUTPUT REPORT [--loss-list FILE] [--fail-on-loss]
   bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
+  bomsmith validate (json|cdx|spdx3) CONTEXT INPUT REPORT
   bomsmith check CONTEXT INPUT REPORT [--pack ID]...
   bomsmith loss-list-schema
   bomsmith tables
@@ -107,6 +110,15 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
         }
         ["restore", context, output, losses, restored, report] => {
             restore(context, output, losses, restored, report)
+        }
+        [
+            "validate",
+            format @ ("json" | "cdx" | "spdx3"),
+            context,
+            input,
+            report,
+        ] => {
+            return validate(format, context, input, report);
         }
         ["check", context, input, report, ref options @ ..] => {
             return check_packs(context, input, report, options);
@@ -435,9 +447,49 @@ fn check_packs(
         packs = check::default_packs();
     }
     let graph = read_graph(&read_model(context)?, input)?;
-    let results = check::check(&graph, &packs).map_err(|e| format!("{input}: {e}"))?;
-    write_file(report, &check::report(&results))?;
-    for result in &results {
+    let outcomes = check::check(&graph, &packs).map_err(|e| format!("{input}: {e}"))?;
+    write_outcomes(report, &outcomes)
+}
+
+fn validate(format: &str, context: &str, input: &str, report: &str) -> Result<ExitCode, String> {
+    let at_input = |e| format!("{input}: {e}");
+    let bytes = file_bytes(input)?;
+    let json = json::parse_sbom(&bytes).map_err(at_input)?;
+    let format = match format {
+        "json" => Format::Spdx2,
+        "cdx" => Format::CycloneDx,
+        _ => Format::Spdx3,
+    };
+    let mut outcomes = vec![check_schema(format, &bytes).map_err(at_input)?];
+    if format == Format::Spdx3 {
+        let bytes = with_graph(json).map_or(bytes, |json| json.to_string().into_bytes());
+        match spdx3::read(&read_model(context)?.context, &bytes) {
+            Ok(graph) => {
+                outcomes.extend(check::check(&graph, &check::default_packs()).map_err(at_input)?);
+            }
+            Err(e) if outcomes[0].count(Severity::Violation) == 0 => return Err(at_input(e)),
+            Err(e) => eprintln!("{input}: the packs spdx-3.0.1 and core did not run: {e}"),
+        }
+    }
+    write_outcomes(report, &outcomes)
+}
+
+/// SPDX 3 also allows a document that is one element, with no `@graph`.
+fn with_graph(document: Json) -> Option<Json> {
+    let Json::Object(mut element) = document else {
+        return None;
+    };
+    if element.get("@graph").is_some() {
+        return None;
+    }
+    let context = element.remove("@context")?;
+    let graph = Json::Array(vec![Json::Object(element)]);
+    Some(Json::object([("@context", context), ("@graph", graph)]))
+}
+
+fn write_outcomes(report: &str, outcomes: &[Outcome]) -> Result<ExitCode, String> {
+    write_file(report, &diagnostic::report(outcomes))?;
+    for result in outcomes {
         let (violations, warnings) = (
             result.count(Severity::Violation),
             result.count(Severity::Warning),
@@ -447,7 +499,7 @@ fn check_packs(
             result.id
         ))?;
     }
-    let has_violation = results.iter().any(|r| r.count(Severity::Violation) > 0);
+    let has_violation = outcomes.iter().any(|r| r.count(Severity::Violation) > 0);
     Ok(if has_violation {
         ExitCode::FAILURE
     } else {

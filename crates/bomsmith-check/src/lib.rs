@@ -15,13 +15,12 @@ use std::collections::HashSet;
 
 use data::{Index, data_graph, untyped_external_iris};
 use host::Sets;
-pub use rules::Severity;
 use rules::{Rule, Target};
 use shapes::Checker;
 pub(crate) use shapes::Finding;
 
+use bomsmith_model::diagnostic::{Diagnostic, Outcome, Subject};
 use bomsmith_model::graph::{Graph, Term, key};
-use bomsmith_model::json::{Json, Number};
 
 const CLASS: &str = "class";
 
@@ -68,20 +67,8 @@ pub fn default_packs() -> Vec<&'static Pack> {
     PACKS.iter().take(2).collect()
 }
 
-/// The results of one pack, each once.
-pub struct PackResult {
-    pub id: &'static str,
-    pub(crate) findings: Vec<Finding>,
-}
-
-impl PackResult {
-    pub fn count(&self, severity: Severity) -> usize {
-        let of_severity = self.findings.iter().filter(|f| f.severity == severity);
-        of_severity.count()
-    }
-}
-
-pub fn check(document: &Graph, packs: &[&'static Pack]) -> Result<Vec<PackResult>, String> {
+/// The results of each pack, each result once.
+pub fn check(document: &Graph, packs: &[&'static Pack]) -> Result<Vec<Outcome>, String> {
     let data = data_graph(document)?;
     let rules = packs.iter().flat_map(|pack| pack.rules);
     let targets = rules.flat_map(|rule| rule.targets);
@@ -99,62 +86,23 @@ pub fn check(document: &Graph, packs: &[&'static Pack]) -> Result<Vec<PackResult
         }
         let mut seen = HashSet::new();
         findings.retain(|finding| !is_external(finding) && seen.insert(finding.clone()));
-        PackResult {
+        Outcome {
             id: pack.id,
-            findings,
+            diagnostics: findings.into_iter().map(diagnostic).collect(),
         }
     };
     Ok(packs.iter().map(of_pack).collect())
 }
 
-fn row(finding: &Finding) -> Json {
-    let severity = match finding.severity {
-        Severity::Violation => "violation",
-        Severity::Warning => "warning",
-        Severity::Info => "info",
-    };
-    let path = finding.path.iter().map(|p| p.as_str().into()).collect();
-    let mut row = Json::object([
-        ("shape", finding.shape.into()),
-        ("severity", severity.into()),
-        ("component", finding.component.into()),
-        ("focus", Json::Text(key(&finding.focus).into_owned())),
-        ("path", Json::Array(path)),
-        ("message", finding.message.as_str().into()),
-    ]);
-    if let (Json::Object(row), Some(value)) = (&mut row, &finding.value) {
-        row.insert("value".to_owned(), Json::Text(key(value).into_owned()));
+fn diagnostic(finding: Finding) -> Diagnostic {
+    let text = |term: &Term| key(term).into_owned();
+    Diagnostic {
+        rule: finding.shape.to_owned(),
+        severity: finding.severity,
+        component: finding.component.to_owned(),
+        subject: Subject::Node(text(&finding.focus)),
+        path: finding.path.iter().map(|p| p.as_str().into()).collect(),
+        value: finding.value.as_ref().map(text),
+        message: finding.message,
     }
-    row
-}
-
-pub fn report(results: &[PackResult]) -> String {
-    let count = |n| Json::Number(Number::from_count(n));
-    let packs = results.iter().map(|result| {
-        Json::object([
-            ("id", result.id.into()),
-            ("violations", count(result.count(Severity::Violation))),
-            ("warnings", count(result.count(Severity::Warning))),
-            (
-                "results",
-                Json::Array(result.findings.iter().map(row).collect()),
-            ),
-        ])
-    });
-    let report = Json::object([("packs", Json::Array(packs.collect()))]);
-    let keys = [
-        "packs",
-        "id",
-        "violations",
-        "warnings",
-        "results",
-        "shape",
-        "severity",
-        "component",
-        "focus",
-        "path",
-        "value",
-        "message",
-    ];
-    report.pretty(&keys)
 }

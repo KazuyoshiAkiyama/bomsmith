@@ -1,6 +1,6 @@
 # Usage
 
-bomsmith converts an SBOM, restores the input of a conversion, and checks an SPDX 3.0.1 document. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, and `check` print a summary on standard output.
+bomsmith converts an SBOM, restores the input of a conversion, validates an SBOM, and checks an SPDX 3.0.1 document against rule packs. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, and `check` print a summary on standard output.
 
 `CONTEXT` is the JSON-LD context file of SPDX 3.0.1. The repository has it as `spec-sources/spdx-context.jsonld`, and SPDX publishes it at <https://spdx.org/rdf/3.0.1/spdx-context.jsonld>. bomsmith does not use the network, so every command takes the file as an argument.
 
@@ -42,6 +42,37 @@ You can edit `OUTPUT` before you restore it. Your change then takes precedence o
 
 After a conversion in two steps, restore the last step first.
 
+## Validate an SBOM
+
+```sh
+bomsmith validate FORMAT CONTEXT INPUT REPORT
+```
+
+`validate` tells whether a document follows the specification of its format. It uses the official rules, which are built into the program.
+
+| `FORMAT` | Input | Rules |
+| --- | --- | --- |
+| `json` | SPDX 2.3 JSON | The JSON Schema of SPDX 2.3.1 |
+| `cdx` | CycloneDX 1.6 JSON | The JSON Schema of CycloneDX 1.6 |
+| `spdx3` | SPDX 3.0.1 JSON-LD | The JSON Schema of SPDX 3.0.1, and then the rule packs `spdx-3.0.1` and `core` of `bomsmith check` |
+
+SPDX 2.3.1 corrects errors of SPDX 2.3, and it does not change the format. A document that states another version, such as CycloneDX 1.5, gets a warning, and the rules of the table still apply to it.
+
+The command prints one line for each set of rules and exits with 1 when it finds a violation. `REPORT` has the same form as the report of `check`. A result of a JSON Schema has the rule, a JSON Pointer in `location`, and a message:
+
+```json
+{
+  "rule": "spdx-3.0.1.schema.json#/$defs/prop_Annotation_annotationType/enum",
+  "severity": "violation",
+  "component": "enum",
+  "location": "/@graph/5/annotationType",
+  "value": "nice",
+  "message": "the value is not one of \"other\" or \"review\""
+}
+```
+
+When an SPDX 3 object has a property that is not allowed, and the object or a part of it also has another violation, the report can name only the other violation. Validate again after you correct it.
+
 ## Check an SPDX 3.0.1 document
 
 ```sh
@@ -64,7 +95,7 @@ A rule pack is a set of SHACL rules. Without `--pack`, bomsmith applies `spdx-3.
 | Code | Meaning |
 | --- | --- |
 | 0 | The command succeeded. `restore` exits with 0 also when `givesInputBack` is `false`. |
-| 1 | `check` found a violation, `--verify` found a difference, or tag-value cannot hold the document of `--tv`. |
+| 1 | `validate` or `check` found a violation, `--verify` found a difference, or tag-value cannot hold the document of `--tv`. |
 | 2 | The arguments are wrong, or a file cannot be read or written, or the input is over a [limit](conversion-rules.md#13-input-limits). |
 | 3 | `--fail-on-loss` is given and `summary.total` of the loss list is not 0. |
 

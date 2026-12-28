@@ -1,3 +1,4 @@
+pub mod diagnostic;
 pub mod graph;
 pub mod json;
 pub mod n_triples;

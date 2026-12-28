@@ -234,11 +234,11 @@ def main():
                 raise SystemExit(f"seed {seed}: {done.stderr}")
             document = Graph().parse(data=json.dumps({**text, "@context": CONTEXT}), format="json-ld")
             data = with_added_triples(document, rules["spdx-3.0.1"])
-            for pack in json.loads(report.read_text(encoding="utf-8"))["packs"]:
+            for pack in json.loads(report.read_text(encoding="utf-8"))["checks"]:
                 actual = defaultdict(set)
                 for r in pack["results"]:
                     value = "" if r["component"] in COMPONENTS_WITHOUT_VALUE else re.sub("^_:.*", "_:", r.get("value", ""))
-                    actual[re.sub("^_:.*", "_:", r["focus"]), r["component"], " ".join(r["path"]), value, r["severity"], r["shape"]].add(r["message"])
+                    actual[re.sub("^_:.*", "_:", r["focus"]), r["component"], " ".join(r["path"]), value, r["severity"], r["rule"]].add(r["message"])
                 try:
                     wanted = expected(document, data, rules[pack["id"]])
                 except TypeError:  # pyshacl stops at sh:lessThanOrEquals with two values that have no order.

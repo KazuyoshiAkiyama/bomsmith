@@ -1,0 +1,16 @@
+[package]
+name = "bomsmith-validate"
+version.workspace = true
+description = "Validates SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6 documents. The interface can change in any version."
+edition.workspace = true
+license = "Apache-2.0 AND Community-Spec-1.0 AND CC-BY-3.0"
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+bomsmith-model.workspace = true
+jsonschema.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

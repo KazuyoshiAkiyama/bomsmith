@@ -15,6 +15,7 @@ bomsmith-fmt-cdx.workspace = true
 bomsmith-fmt-spdx2.workspace = true
 bomsmith-fmt-spdx3.workspace = true
 bomsmith-model.workspace = true
+bomsmith-validate.workspace = true
 
 [lints]
 workspace = true

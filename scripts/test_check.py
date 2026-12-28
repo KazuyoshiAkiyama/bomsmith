@@ -34,7 +34,7 @@ def bomsmith(doc, *options):
         source, report = pathlib.Path(d, "in.json"), pathlib.Path(d, "report.json")
         source.write_text(doc if isinstance(doc, str) else json.dumps(doc), encoding="utf-8")
         p = subprocess.run([BOMSMITH, "check", CONTEXT, source, report, *options], capture_output=True, text=True, timeout=60)
-        packs = json.loads(report.read_text(encoding="utf-8"))["packs"] if report.exists() else None
+        packs = json.loads(report.read_text(encoding="utf-8"))["checks"] if report.exists() else None
         return p.returncode, packs
 
 

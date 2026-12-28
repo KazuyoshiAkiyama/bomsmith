@@ -10,6 +10,9 @@ copyright holder and the license of each file, by path.
 | --- | --- | --- |
 | `spec-sources/spdx-model.ttl` (SPDX 3.0.1 model) | SPDX Project, https://spdx.org/rdf/3.0.1/ | Community Specification License 1.0 (`LICENSES/Community-Spec-1.0.txt`) |
 | `spec-sources/spdx-context.jsonld` (SPDX 3.0.1 JSON-LD context) | SPDX Project, https://spdx.org/rdf/3.0.1/ | Community Specification License 1.0 (`LICENSES/Community-Spec-1.0.txt`) |
+| `spec-sources/schemas/spdx-3.0.1.schema.json` (SPDX 3.0.1 JSON Schema) | SPDX Project, https://spdx.org/schema/3.0.1/spdx-json-schema.json | Community Specification License 1.0 (`LICENSES/Community-Spec-1.0.txt`) |
+| `spec-sources/schemas/spdx-2.3.1.schema.json` (SPDX 2.3.1 JSON Schema) | SPDX Project, https://github.com/spdx/spdx-spec, commit `6f2cb47` (tag `v2.3.1`) | CC-BY-3.0 (`LICENSES/CC-BY-3.0.txt`) |
+| `cyclonedx-1.6.schema.json`, `cyclonedx-spdx.schema.json`, and `jsf-0.82.schema.json` in `spec-sources/schemas/` (CycloneDX 1.6 JSON Schemas) | OWASP CycloneDX, https://github.com/CycloneDX/specification, commit `e833d73` (tag `1.6.2`) | Apache-2.0 |
 | Tables of `docs/diffs-from-previous-editions.md`, in `docs/development/mapping/spdx2-spdx3.md`, `docs/conversion-rules.md`, `crates/bomsmith-convert/src/mapping.rs`, and `tests/convert/tables.baseline.tsv` | SPDX "Using SPDX", https://github.com/spdx/using, commit `10e4b14` | Community Specification License 1.0 |
 | Values of examples in the OpenVEX specification, in `example.openvex.json`, `app.openvex.json`, and `app.csaf.json` under `tests/regression/files/` | OpenVEX, `OPENVEX-SPEC.md` in https://github.com/openvex/spec, commit `93139bd` | CC0-1.0 (`LICENSES/CC0-1.0.txt`) |
 
@@ -29,7 +32,8 @@ repository.
 | oxttl | 0.2.5 | MIT OR Apache-2.0 | `xtask/` |
 | oxrdf | 0.3.5 | MIT OR Apache-2.0 | `xtask/` |
 | spargebra | 0.4.8 | MIT OR Apache-2.0 | `xtask/` |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 | `xtask/` |
+| serde_json | 1.0.154 | MIT OR Apache-2.0 | `crates/bomsmith-validate/`, `xtask/` |
+| jsonschema | 0.68.0 | MIT | `crates/bomsmith-validate/` |
 | regex | 1.13.2 | MIT OR Apache-2.0 | `crates/bomsmith-check/`, `xtask/` |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | `xtask/` |
 | sha2 | 0.10.9 | MIT OR Apache-2.0 | `crates/bomsmith-convert/`, `xtask/` |

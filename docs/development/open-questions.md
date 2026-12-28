@@ -1324,3 +1324,27 @@ Decided on 2026-12-28. The maintainer asked for the review to appear when that i
 - Do nothing. No text is interpreted, but a search for reviews does not find this one.
 
 An SPDX 3 annotation whose type does not fit its text, such as a `review` with the text `Fine.`, still has the loss `unsupported` in the conversion to CycloneDX.
+
+## B59. The command `validate`
+
+Decided on 2026-12-28. The maintainer asked for validation and conformance checks. Section 7 of `docs/development/spec.md` requires the official JSON Schema, the SHACL model, and the semantic checks. Before this decision, `check` had the last two for SPDX 3.0.1 only.
+
+`bomsmith validate FORMAT CONTEXT INPUT REPORT` has the arguments of `convert`. For SPDX 3.0.1 it applies the JSON Schema and the packs `spdx-3.0.1` and `core`. The report of `check` has the same form, so `packs` and `shape` are now `checks` and `rule`.
+
+### The evaluation of a JSON Schema
+
+- **The crate `jsonschema` (adopted).** It supports the three drafts that the schemas use, and its verdict is the one of a program that many projects test. It adds 57 crates to the build, and none of them uses the network or compiles C code. The program grows from 9 MB to 18 MB.
+- An evaluator of our own. It needs no new crate and could use the type `Json`. It must implement `unevaluatedProperties`, `$ref`, and formats, and each mistake is a wrong verdict.
+- Generate Rust code from the schemas, as for the packs. It is the fastest, and it needs the most work.
+- Do nothing. A user needs another program for each format.
+
+### The edition of the SPDX 2.3 schema
+
+- **2.3.1 (adopted).** It corrects 2.3: `OPERATING-SYSTEM` (B20), an optional `name` of a snippet, and a required `documentNamespace`. It also has patterns for identifiers and times.
+- 2.3. It is the edition in the name of the format, and it needs exceptions for its known errors.
+
+### The classes of SPDX 3.0.1
+
+The official schema tries each of 78 classes for each element. A document with 15,000 invalid elements needed 8.2 s and 4.4 GB, and each error named all classes. `dispatch.rs` rewrites the schema in memory so that `type` selects the class. The same document needs 1.7 s and 0.14 GB, and each error names a property. About 8,500 changed documents had the same verdict with both schemas.
+
+A review found that the format `idn-email` of CycloneDX was not checked. `jsonschema` checks it only with a feature that adds tables of Unicode names. `validate` requires an `@` with a text on both sides and no space, so it can accept an address that RFC 6531 refuses.

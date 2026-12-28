@@ -49,6 +49,7 @@ Each function has one crate (J76). The binary `bomsmith` is in `bomsmith/`, and 
 | | `cdx_to_spdx3` | The conversion from CycloneDX |
 | | `spdx3_to_cdx` | The conversion to CycloneDX, and the report. It uses `cdx_to_spdx3` to convert the output back, and the node index of `spdx3_to_spdx2`. |
 | | `loss_list` | Compares two documents, writes the loss list, and restores |
+| `bomsmith-validate` | | The official JSON Schemas, with the crate `jsonschema` (B59). |
 | `bomsmith-check` | | The rule packs. `cargo run -p xtask -- gen-rust` writes `generated.rs` from `spec-sources`. |
 | `bomsmith` | | The commands |
 
@@ -100,6 +101,7 @@ Rust has no proofs. Each theorem of the model instead gives a property that a te
 | `losses_complete`, `losses_sound` | The report names the values that the CycloneDX output lacks. It leaves out the members of `element` and `rootElement` that follow from the structure. | The recorded report | R4 |
 | `apply_entries`, `lost_iff_listed` | The loss list with the output gives the input back, and it lists exactly the lost values. | `test_loss_list_spec.py`, a second implementation of `docs/loss-list.md`. For the names in `renamed`, the document counts and not the model (J66). | R5 |
 | `report_iff`, `check_iff`, `mem_relationEdges`, `eval_iff`, `accepts_iff`, `valid_iff`, `problem_iff` | `check` reports exactly the violations that SHACL defines. | The recorded results on the documents of `random_checked.py`. They have nodes of each class, with values that fit the rules and values that do not. `compare_pyshacl.py` compares such documents with pyshacl. It first changes the values that rdflib reads in another way. It has its own code for the functions of the packs, such as the check of a license expression. | R6 |
+| No theorem | `validate` finds the violations of the official JSON Schemas. The schema that `dispatch.rs` rewrites accepts the same documents as the official one. | A unit test compares both schemas of SPDX 3.0.1 on changed documents and on each class. `test_validate.py` covers the places of the results. | |
 | The theorems of the mapping tables | A value comes back, or the table marks it as a loss. | The recorded output of `tables` and `cdx-tables` | R2, R4 |
 | `canon_equiv`, `decode_encode`, `ref_resolves`, `project_*` | They are about the model of P0. | None. The Rust code has no such part. | |
 | The theorems with a name that ends in `Fast` | Two versions of one function agree. | None. The Rust code has one version. | |
