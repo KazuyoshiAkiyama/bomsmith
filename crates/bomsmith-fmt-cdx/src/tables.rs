@@ -1,4 +1,4 @@
-//! The enumeration tables of `docs/mapping/spdx3-cdx16.md`, in the order of the JSON schema of CycloneDX 1.6.
+//! The enumeration tables of `docs/development/mapping/spdx3-cdx16.md`, in the order of the JSON schema of CycloneDX 1.6.
 
 /// The purpose of the package. `None` is a file.
 pub const COMPONENT_TYPES: &[(&str, Option<&str>)] = &[

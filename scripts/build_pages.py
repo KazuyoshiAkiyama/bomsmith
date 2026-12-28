@@ -28,10 +28,10 @@ EXAMPLES = ROOT / "examples"
 
 CONVERSIONS = EXAMPLES / "conversions"
 CASES = ROOT / "tests" / "conversions" / "cases.json"
-RECORD = "docs/open-questions.md"
+RECORD = "docs/development/open-questions.md"
 TRANSLATIONS = ROOT / "docs" / "ja" / "pages.json"
 REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith/blob/main"
-PUBLISHED = {"docs/conversion-rules.md": "conversion-rules.html", "docs/loss-list.md": "loss-list.html"}
+PUBLISHED = {"docs/usage.md": "usage.html", "docs/conversion-rules.md": "conversion-rules.html", "docs/loss-list.md": "loss-list.html"}
 
 INDEX = """---
 title: bomsmith
@@ -41,9 +41,10 @@ title: bomsmith
 
 bomsmith converts between SPDX 2.3, SPDX 3.0.1, and CycloneDX, and checks SPDX 3 documents. Each conversion can write a loss list of the values that the output cannot give back. `bomsmith restore` uses the loss list to restore the input.
 
-- [Conversion examples](conversion-examples/index.html) shows with real files how bomsmith converts each kind of value ({japanese}).
-- [Conversion rules](conversion-rules.html) says what the conversion writes for every input field, and what it drops.
-- [The loss list and the restoration](loss-list.html) is the specification of the file and of the guarantee.
+- [Usage](usage.html) describes each command, its files, and its exit codes.
+- [Conversion examples](conversion-examples/index.html) show with real files how bomsmith converts each kind of value ({japanese}).
+- [Conversion rules](conversion-rules.html) are the reference for SPDX 2.3 and SPDX 3.0.1.
+- [Loss list and restoration](loss-list.html) specifies the loss list for programs that read or write one.
 
 ## Examples of SPDX 2.3 to SPDX 3.0.1
 
@@ -60,6 +61,7 @@ theme: minima
 header_pages:
   - conversion-examples/index.md
   - conversion-examples/ja/index.md
+  - usage.md
   - conversion-rules.md
   - loss-list.md
 """
@@ -265,21 +267,18 @@ every loss is listed here.
 
 
 class Language:
-    """A language of the conversion examples. Its texts have the English text as the key,
-    so a changed English text has no translation until someone writes one."""
-
     def __init__(self, tag, texts=None):
         self.tag = tag
-        self.texts = texts
+        self.translation_by_english = texts
         self.used = set()
 
     def __call__(self, english: str) -> str:
-        if self.texts is None:
+        if self.translation_by_english is None:
             return english
-        if english not in self.texts:
+        if english not in self.translation_by_english:
             raise SystemExit(f"{TRANSLATIONS.relative_to(ROOT)} has no text for: {english}")
         self.used.add(english)
-        return self.texts[english]
+        return self.translation_by_english[english]
 
 
 def raw(text: str) -> str:
@@ -411,7 +410,7 @@ def build_conversions(out: Path) -> int:
         to_english = f'<a href="../{name}.html" lang="en" hreflang="en">English</a>'
         (out / f"{name}.md").write_text(page(english, content, to_japanese), encoding="utf-8")
         (out / "ja" / f"{name}.md").write_text(page(japanese, content, to_english), encoding="utf-8")
-    unused = sorted(set(japanese.texts) - japanese.used)
+    unused = sorted(set(japanese.translation_by_english) - japanese.used)
     if unused:
         raise SystemExit(f"{TRANSLATIONS.relative_to(ROOT)} has texts that no page uses: {unused}")
     return len(cases)

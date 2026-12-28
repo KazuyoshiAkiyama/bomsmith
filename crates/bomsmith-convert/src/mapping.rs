@@ -1,4 +1,4 @@
-//! The tables of `docs/mapping/spdx2-spdx3.md`. Each row has the SPDX 2.3 name first, and the rows have the order of that file.
+//! The tables of `docs/development/mapping/spdx2-spdx3.md`. Each row has the SPDX 2.3 name first, and the rows have the order of that file.
 
 #[derive(Debug, PartialEq)]
 pub(crate) struct RelationshipRow {
@@ -212,7 +212,7 @@ pub(crate) fn is_keyword(id: &str) -> bool {
     id == "NONE" || id == "NOASSERTION"
 }
 
-/// The rows of a type and scope. A scope that has no row is left out when the type has a row with no scope (G26 of `docs/ambiguities.md`).
+/// The rows of a type and scope. A scope that has no row is left out when the type has a row with no scope (G26 of `docs/development/ambiguities.md`).
 pub(crate) fn relationship_rows(
     spdx3: &str,
     scope: Option<&str>,
@@ -231,7 +231,7 @@ pub(crate) fn relationship_rows(
     }
 }
 
-/// The first row whose `spdxElementId` is not a keyword, and the two identifiers of SPDX 2.3 (G30 of `docs/ambiguities.md`).
+/// The first row whose `spdxElementId` is not a keyword, and the two identifiers of SPDX 2.3 (G30 of `docs/development/ambiguities.md`).
 pub(crate) fn relationship_from_spdx3<'a>(
     rows: &[&'static RelationshipRow],
     from: &'a str,

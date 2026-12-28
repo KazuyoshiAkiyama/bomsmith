@@ -1,0 +1,24 @@
+# Development records
+
+These documents are for people who change bomsmith. The documents for users are in [docs/](../).
+
+- [worklog.md](worklog.md) records the state of the work and the next task.
+- [spec.md](spec.md) holds the requirements.
+- [rust-implementation.md](rust-implementation.md) describes the structure of the code and connects the theorems of the Lean model to the tests.
+- [open-questions.md](open-questions.md) records each decision with its options.
+- [ambiguities.md](ambiguities.md) lists the places where SPDX 3 or the mapping has two readings.
+- [terms.md](terms.md) defines the terms and labels of these records.
+- [mapping/](mapping/) holds the mappings between the formats.
+- [p0/](p0/) and [p1/](p1/) hold the contracts and reports of the Lean model.
+- [inherited/](inherited/README.md) holds test notes of bomsmith 0.1.
+
+`scripts/check.sh` runs the checks of CI, except the license check and the comparison with pyshacl.
+
+| Directory | Content |
+| --- | --- |
+| `bomsmith/` | The program |
+| `crates/` | The libraries, one for each function |
+| `xtask/` | The generator of the SPDX 3 tables and of the rules from `spec-sources/` |
+| `schema/` | The JSON Schema of the loss list and the tables of the SPDX 3 model |
+| `spec-sources/` | The official SPDX 3.0.1 model and context, and the rule packs |
+| `tests/` | The inputs of the tests. `tests/regression/` comes from bomsmith 0.1. |

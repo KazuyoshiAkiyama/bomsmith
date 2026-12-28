@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rows R5 to R15 of docs/p1/e4-contract.md, one line per row. The script stops at
+# Rows R5 to R15 of docs/development/p1/e4-contract.md, one line per row. The script stops at
 # the first failure and prints the output of the failing command. Set
 # CARGO_FLAGS=--offline to build without the network.
 set -eu

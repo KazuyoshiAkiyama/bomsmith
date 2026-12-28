@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check R9 of docs/p1/e4-contract.md: an SPDX 2.3 JSON document is valid against the official schema.
+"""Check R9 of docs/development/p1/e4-contract.md: an SPDX 2.3 JSON document is valid against the official schema.
 
   check_spdx2_schema.py DOCUMENT.spdx.json [--report REPORT.json]
 

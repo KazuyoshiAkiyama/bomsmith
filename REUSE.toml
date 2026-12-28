@@ -65,7 +65,7 @@ SPDX-FileComment = "Holds values of examples in https://github.com/openvex/spec/
 path = [
   "crates/bomsmith-convert/src/mapping.rs",
   "docs/conversion-rules.md",
-  "docs/mapping/spdx2-spdx3.md",
+  "docs/development/mapping/spdx2-spdx3.md",
   "tests/convert/tables.baseline.tsv",
 ]
 precedence = "override"

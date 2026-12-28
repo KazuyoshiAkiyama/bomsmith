@@ -1,6 +1,6 @@
 # Contract for the check of rule packs
 
-`bomsmith check` applies SHACL rule packs to an SPDX 3 document. This document says which rules the program covers, what a result is, and which theorems hold for the Lean model. The paths under `formal/` are on the branch `lean-model`. The judgments behind it are J36 to J42 and J44 to J46 of B43 in `docs/open-questions.md`.
+`bomsmith check` applies SHACL rule packs to an SPDX 3 document. This document says which rules the program covers, what a result is, and which theorems hold for the Lean model. The paths under `formal/` are on the branch `lean-model`. The judgments behind it are J36 to J42 and J44 to J46 of B43 in `docs/development/open-questions.md`.
 
 ## The command
 

@@ -30,7 +30,7 @@ The Lean files, the commands of `oracle`, and the scripts for them that this doc
 ## 3. What E0 found (both decided on 2026-12-03. Items 3 and 4 of section 1)
 
 1. PATCH_APPLIED does not round-trip. The mapping table, and the migration table in SPDX "Using SPDX", map both PATCH_FOR and PATCH_APPLIED to `patchedBy` (with `from` and `to` swapped). They cannot be distinguished on the SPDX 3 side, so reading back yields PATCH_FOR. 0.1 does the same. As it stands, T3 does not hold for a document that contains PATCH_APPLIED. Options. (a) On 2.3 to 3, declare a loss for PATCH_APPLIED (`spdx2-to-spdx3/relationship-type`. Under annotate, keep the original type in an annotation), and make T3 equality after removing losses. (b) Remove PATCH_APPLIED from the T3 premise `WellFormed2`. The recommendation is (a). The user can see that information was dropped, and the theorem does not have to be weakened. Decision: (a).
-2. The hash-algorithm table was not in the mapping table. The mapping between `algorithm` of `checksums` (SPDX 2.3 `SHA1` and the others) and SPDX 3 `HashAlgorithm` (`sha1` and the others) existed only in `HASHES` of 0.1 `maps.rs`. It was not in `docs/mapping/spdx2-spdx3.md`. Following the E0 rule that a rule which is not in a table cannot be written, a proposal was made to add the table to the mapping table. Decision: add the 0.1 table as it stands. The report said "19 rows", but 0.1 `HASHES` is 17 rows (all 17 algorithms of SPDX 2.3 section 7.10), and 17 rows were added. The count was wrong.
+2. The hash-algorithm table was not in the mapping table. The mapping between `algorithm` of `checksums` (SPDX 2.3 `SHA1` and the others) and SPDX 3 `HashAlgorithm` (`sha1` and the others) existed only in `HASHES` of 0.1 `maps.rs`. It was not in `docs/development/mapping/spdx2-spdx3.md`. Following the E0 rule that a rule which is not in a table cannot be written, a proposal was made to add the table to the mapping table. Decision: add the 0.1 table as it stands. The report said "19 rows", but 0.1 `HASHES` is 17 rows (all 17 algorithms of SPDX 2.3 section 7.10), and 17 rows were added. The count was wrong.
 
 ## 4. E1: the SPDX 2.3 element model and JSON
 
@@ -80,12 +80,12 @@ The Lean files, the commands of `oracle`, and the scripts for them that this doc
 
 ### What remains
 
-- Tags such as `ArtifactOfProjectName`, and the JSON field `artifactOfs`. 0.1 reads them and records a loss (`spdx2-to-spdx3/deprecated-field`). The document type does not have the field. The readers declare each value as that loss instead (B46 of `docs/open-questions.md`).
+- Tags such as `ArtifactOfProjectName`, and the JSON field `artifactOfs`. 0.1 reads them and records a loss (`spdx2-to-spdx3/deprecated-field`). The document type does not have the field. The readers declare each value as that loss instead (B46 of `docs/development/open-questions.md`).
 - Speed. The definition is written as a specification over lists. `ownerOf` (which package a file comes after) compares file, package, and relationship counts against each other. It is slow on a large document. A faster version, and a proof that it returns the same result, belong to stage 4.
 
 ## 6. The type of the 2.3 to 3 conversion, and the draft theorem statements (approved 2026-12-05)
 
-The approved text is `formal/Drafts/Stage1.approved.txt`. T1, T2, T4, and T6 are proved under `formal/Bomsmith/`, and T3 was withdrawn (J35 of B43 in `docs/open-questions.md`).
+The approved text is `formal/Drafts/Stage1.approved.txt`. T1, T2, T4, and T6 are proved under `formal/Bomsmith/`, and T3 was withdrawn (J35 of B43 in `docs/development/open-questions.md`).
 
 ### The types that were fixed
 
@@ -121,7 +121,7 @@ The statements of T1 to T4 and T6 were approved the same day. Definitions that s
 
 ## 7. E2: the CycloneDX 1.6 element model and JSON
 
-- Model. `formal/Bomsmith/Cdx/Json.lean`. It holds each object that `docs/mapping/spdx3-cdx16.md` reads, field by field. A field that the mapping keeps only as the original JSON, such as `modelCard` or `pedigree`, is one JSON value. The alternative was a type for each of the 91 definitions of the schema. It was not chosen, because the conversion writes those fields as JSON text and reads nothing in them.
+- Model. `formal/Bomsmith/Cdx/Json.lean`. It holds each object that `docs/development/mapping/spdx3-cdx16.md` reads, field by field. A field that the mapping keeps only as the original JSON, such as `modelCard` or `pedigree`, is one JSON value. The alternative was a type for each of the 91 definitions of the schema. It was not chosen, because the conversion writes those fields as JSON text and reads nothing in them.
 - Schema. The keys and the required keys of each type equal those of `schema/bom-1.6.schema.json` (https://github.com/CycloneDX/specification, commit `ad83dae`), and also those of the file at tag `1.6`. A script compared them on 2026-12-26. The script is not in the repository, because the schema is not.
 - Differences from the SPDX 2.3 model. An empty array and an absent field are two values, because section 2 of the mapping records an empty array. Numbers can have decimal places, and `10.0` is read as `10`. A component holds components and a service holds services, about 30 deep, because each one takes 2 of the 64 levels of the input limits (`Json/Tree.lean`).
 - JSON values. The type of a number is now a parameter of the JSON value `JV`, with `Int` as its default. The approved definitions of the SPDX 2.3 side keep their text and their meaning.
@@ -131,7 +131,7 @@ The statements of T1 to T4 and T6 were approved the same day. Definitions that s
 
 ## 8. E5: the tables between CycloneDX and SPDX 3
 
-- Tables. `formal/Bomsmith/Mapping/Cdx.lean` holds the enumeration tables of `docs/mapping/spdx3-cdx16.md` as data, in the shape of E0. Each CycloneDX enumeration is one type, and the SPDX 3 side is a generated vocabulary type. `docs/p1/e5-contract.md` describes the conversion that uses them.
+- Tables. `formal/Bomsmith/Mapping/Cdx.lean` holds the enumeration tables of `docs/development/mapping/spdx3-cdx16.md` as data, in the shape of E0. Each CycloneDX enumeration is one type, and the SPDX 3 side is a generated vocabulary type. `docs/development/p1/e5-contract.md` describes the conversion that uses them.
 
 | Table | CycloneDX values | Fact that was proved |
 | --- | --- | --- |

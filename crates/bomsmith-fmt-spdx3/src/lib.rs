@@ -1,4 +1,4 @@
-//! Reads and writes SPDX 3.0.1 JSON-LD. `docs/p1/jsonld-contract.md` defines the triples of a document.
+//! Reads and writes SPDX 3.0.1 JSON-LD. `docs/development/p1/jsonld-contract.md` defines the triples of a document.
 
 use std::collections::{HashMap, HashSet};
 

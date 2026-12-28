@@ -3,18 +3,49 @@
 [![CI](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-SBOM conversion, validation, and conformance checking for SPDX 2.3, SPDX 3.0.1,
-and CycloneDX 1.6. The implementation is in Rust. It follows a Lean 4 model with
-proofs of correctness, which the branch
-[`lean-model`](https://github.com/KazuyoshiAkiyama/bomsmith/tree/lean-model) keeps.
+bomsmith is a command-line program that converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, and checks SPDX 3.0.1 documents.
 
-The previous implementation is bomsmith 0.1 (frozen). This repository carries
-over its tests and its functional specification, not its code or interfaces.
+The three formats hold different data, so a conversion can lose values. bomsmith reports each value that the output cannot hold. It can also save these values in a loss list, and `bomsmith restore` uses the list to give the input back.
 
-- `bomsmith/`: the program
-- `crates/`: the libraries, one for each function
-- `xtask/`: the generator of the SPDX 3 tables and the rules from `spec-sources/`
-- `schema/`: the JSON Schema of the loss list, and the tables of the SPDX 3 model
-- `spec-sources/`: the official SPDX 3.0.1 model and context, and the rule packs
-- `tests/regression/`: inputs carried over from bomsmith 0.1
-- `docs/`: specification, mappings, open questions, and the ambiguity ledger. The terms of the project are in section 12 of `docs/conversion-rules.md`
+## Install
+
+You need a Rust toolchain. bomsmith is not on crates.io, so install it from the repository.
+
+```sh
+git clone https://github.com/KazuyoshiAkiyama/bomsmith
+cd bomsmith
+cargo install --path bomsmith
+```
+
+## Convert, restore, and check
+
+Run these commands in the repository. They use the SPDX 3.0.1 context file and an example of the repository.
+
+```sh
+# SPDX 2.3 JSON to SPDX 3.0.1
+bomsmith convert json spec-sources/spdx-context.jsonld examples/full/input.spdx.json \
+	output.spdx3.json report.json --loss-list losses.json
+
+# The SPDX 2.3 document again
+bomsmith restore spec-sources/spdx-context.jsonld output.spdx3.json losses.json \
+	restored.spdx.json restore-report.json
+
+# Check the SPDX 3.0.1 document against the official model
+bomsmith check spec-sources/spdx-context.jsonld output.spdx3.json check.json
+```
+
+`restore` prints `givesInputBack=true` when the restored document has the content of the input.
+
+## Documentation
+
+- [Usage](docs/usage.md) describes each command, its files, and its exit codes.
+- [Conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/) show with real files how each kind of value is converted. They are also available [in Japanese](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/).
+- [Conversion rules](docs/conversion-rules.md) are the reference for SPDX 2.3 and SPDX 3.0.1.
+- [Loss list and restoration](docs/loss-list.md) specifies the loss list for programs that read or write one.
+- [Rule packs](spec-sources/packs/README.md) lists the rules that `bomsmith check` can apply.
+
+To work on bomsmith, start with [docs/development/](docs/development/README.md).
+
+## License
+
+bomsmith is under [Apache-2.0](LICENSE). [THIRD-PARTY.md](THIRD-PARTY.md) and `REUSE.toml` give the license of each file from another source.

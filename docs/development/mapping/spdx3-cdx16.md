@@ -16,7 +16,7 @@
 | CycloneDX | SPDX 3.0.1 |
 | --- | --- |
 | `serialNumber` (`urn:uuid:…`) | Namespace `<serialNumber>#`. If it is absent, `urn:bomsmith:cdx:<hash of the file name>#`. |
-| The whole BOM | An `SpdxDocument` (`<namespace>SPDXRef-DOCUMENT`) and a `software_Sbom` (`<namespace>SPDXRef-Sbom`, `rootElement` = `metadata.component`). The document `rootElement` is that one Sbom (the same shape as Yocto's SPDX 3. The maintainer's decision, `docs/open-questions.md` B21). |
+| The whole BOM | An `SpdxDocument` (`<namespace>SPDXRef-DOCUMENT`) and a `software_Sbom` (`<namespace>SPDXRef-Sbom`, `rootElement` = `metadata.component`). The document `rootElement` is that one Sbom (the same shape as Yocto's SPDX 3. The maintainer's decision, `docs/development/open-questions.md` B21). |
 | `metadata.timestamp` | `CreationInfo.created` |
 | `metadata.authors[]` | A `Person` (`name`, and `email` as an `externalIdentifier`) in `createdBy`. |
 | `metadata.manufacturer.name` (1.6, the organization that built the BOM) | An `Organization` in `createdBy`. The original JSON is also kept in an extension property. In the reverse direction, the first `Organization` in `createdBy` becomes `metadata.manufacturer`, and every later one is a loss. SPDX 2 `Creator: Organization:` was being dropped on the way to CycloneDX. |
@@ -99,7 +99,7 @@ Follow the correspondence above in reverse. Also apply the following.
 - A `dependsOn` relationship returns to `dependencies`, and `completeness` returns to `compositions`. A relationship to `NoneElement` is an empty `dependsOn`, and its `completeness` gives no `compositions` entry.
 - A declared license and a concluded license are written in `licenses` with `acknowledgement` (an `expression` when there is one expression). When writing 1.7, a license and an expression can sit in one `licenses` array, so all of them are written. In 1.6 only one of the two forms is allowed, and the one that does not fit is a loss.
 - An expression that points at only one private license of this document (`CustomLicense`, `LicenseRef-…`) is written as `license.name` (and `text`).
-- A license structure (an ExpandedLicensing set and its operators) becomes one expression by the same rule as SPDX 2.3 (section 8 of `docs/mapping/spdx2-spdx3.md`). A `CustomLicense` or `CustomLicenseAddition` inside the expression becomes only a `LicenseRef-` or `AdditionRef-` identifier, so the text is a loss (`simplelicensing_licenseText`).
+- A license structure (an ExpandedLicensing set and its operators) becomes one expression by the same rule as SPDX 2.3 (section 8 of `docs/development/mapping/spdx2-spdx3.md`). A `CustomLicense` or `CustomLicenseAddition` inside the expression becomes only a `LicenseRef-` or `AdditionRef-` identifier, so the text is a loss (`simplelicensing_licenseText`).
 - A document `dataLicense` becomes `license.id` of `metadata.licenses` when it is a simple id, and `expression` otherwise.
 - A CycloneDX property with no value (`value` may be omitted) also has no value in the extension property, and writing back does not write `value`.
 - `metadata.timestamp` is written in UTC (`Z`). A form with an offset, such as `+00:00`, becomes `Z` for the same instant.

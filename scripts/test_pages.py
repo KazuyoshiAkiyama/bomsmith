@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Tests of the conversion examples of scripts/build_pages.py. Usage: python3 scripts/test_pages.py"""
-
 import re
 import tempfile
 import unittest

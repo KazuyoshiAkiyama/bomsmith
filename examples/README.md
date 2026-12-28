@@ -27,11 +27,3 @@ The bomsmith project wrote every input. No input comes from a third party. The f
 | [`cli-policy`](cli-policy/) | `tests/regression/inline/crates_bomsmith_tests_cli__convert_with_policy__L156.spdx2.json` | 8 | 2 | `files-analyzed` 1, `no-assertion` 1 | 0 | none | 4 |
 | [`lossy`](lossy/) | `tests/convert/lossy.spdx.json` | 21 | 36 | `actor` 3, `deprecated-field` 2, `external-ref-type` 2, `file-content-type` 1, `files-analyzed` 1, `license-comments` 3, `license-info-from-files` 1, `license-info-joined` 1, `no-assertion` 4, `notice-text` 1, `relationship-source` 1, `relationship-type` 2, `snippet-range` 3, `unknown-value` 5, `unread-input` 2, `unresolved-reference` 4 | 9 | `external-document-checksum` 1, `unsupported-element` 5, `unsupported-property` 3 | 5 |
 | [`full`](full/) | `tests/convert/full.spdx.json` | 48 | 8 | `deprecated-field` 1, `license-comments` 3, `license-info-joined` 1, `notice-text` 1, `relationship-source` 1, `snippet-range` 1 | 0 | none | 1 |
-
-## How to regenerate
-
-```sh
-scripts/gen_examples.sh
-```
-
-`scripts/check_convert.sh` runs the same command and fails when a file under `examples/` changes.

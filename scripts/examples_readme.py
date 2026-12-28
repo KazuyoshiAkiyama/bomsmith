@@ -37,16 +37,6 @@ The bomsmith project wrote every input. No input comes from a third party. The f
 | --- | --- | --- | --- | --- | --- | --- | --- |
 """
 
-TAIL = """
-## How to regenerate
-
-```sh
-scripts/gen_examples.sh
-```
-
-`scripts/check_convert.sh` runs the same command and fails when a file under `examples/` changes.
-"""
-
 
 def patterns(report: dict, prefix: str) -> str:
     counts = Counter(loss["pattern"].removeprefix(prefix) for loss in report["losses"])
@@ -71,7 +61,6 @@ def main() -> int:
     for line in index.read_text(encoding="utf-8").splitlines():
         name, source = line.split("\t")
         sys.stdout.write(row(root, name, source))
-    sys.stdout.write(TAIL)
     return 0
 
 

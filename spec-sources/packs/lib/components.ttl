@@ -1,5 +1,5 @@
 # Constraint components wrapping the bomsmith host functions
-# (docs/open-questions.md B15). This file is added to the shapes graph of
+# (docs/development/open-questions.md B15). This file is added to the shapes graph of
 # every pack, so packs can use these parameters without importing it.
 
 @prefix sh: <http://www.w3.org/ns/shacl#> .

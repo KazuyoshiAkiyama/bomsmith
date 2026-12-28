@@ -1,4 +1,4 @@
-//! Converts CycloneDX 1.6 to SPDX 3.0.1 by sections 1 to 4 of `docs/mapping/spdx3-cdx16.md`.
+//! Converts CycloneDX 1.6 to SPDX 3.0.1 by sections 1 to 4 of `docs/development/mapping/spdx3-cdx16.md`.
 //!
 //! A key of the document, of `metadata`, or of a component that the elements do not hold exactly stays as JSON in an extension.
 

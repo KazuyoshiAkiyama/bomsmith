@@ -126,7 +126,7 @@ This is what reading Syft's `to_syft_model_v3.go` (v1.55.0) showed. The code was
 
 ### 3.3 What is likely to happen across tools
 
-1. **The tool cannot read the document.** Few major tools read SPDX 3. In the table above, the ones that do are Syft, Grype, Black Duck, and sbom-cve-check. The other tools need a conversion to SPDX 2.3 or to CycloneDX. Conversion drops information (`docs/mapping/`). To SPDX 2.3, vulnerabilities, VEX, and Build are dropped. To CycloneDX, Build, the lifecycle scope, CPEs after the first, and others are dropped (for curl, 5 of the 6 CPEs).
+1. **The tool cannot read the document.** Few major tools read SPDX 3. In the table above, the ones that do are Syft, Grype, Black Duck, and sbom-cve-check. The other tools need a conversion to SPDX 2.3 or to CycloneDX. Conversion drops information (`docs/development/mapping/`). To SPDX 2.3, vulnerabilities, VEX, and Build are dropped. To CycloneDX, Build, the lifecycle scope, CPEs after the first, and others are dropped (for curl, 5 of the 6 CPEs).
 2. **Tools do not agree on the component count.** recipe, package, source, and native are all "packages", so each tool chooses a different set to treat as components. The resulting counts differ widely between tools.
 3. **The shipped set is not visible.** Included items can be expressed only as Build `hasInput`. A tool that does not read that relationship cannot tell a shipped component from an unshipped one.
 4. **An identifier match does not work.** In the range that was checked, no vulnerability database uses `pkg:yocto` for matching. Relying on CPE increases false positives, because part and vendor are `*`. `pkg:yocto` also does not match Black Duck's `openembedded` origin.

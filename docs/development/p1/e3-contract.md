@@ -3,8 +3,8 @@
 The Lean files, the commands of `oracle`, and the scripts for them that this document names are on the branch `lean-model`. `main` has the Rust implementation ([rust-implementation.md](../rust-implementation.md)).
 
 - Status: written on 2026-12-11, before any conversion code. The baseline is commit `aa2fb3b`.
-- Scope: work item E3 of `docs/p1/stage1.md`. The conversion reads SPDX 2.3 JSON or tag-value with the E1 readers, and writes SPDX 3.0.1 JSON-LD and a report.
-- Mapping source: `docs/mapping/spdx2-spdx3.md` sections 1 to 7.
+- Scope: work item E3 of `docs/development/p1/stage1.md`. The conversion reads SPDX 2.3 JSON or tag-value with the E1 readers, and writes SPDX 3.0.1 JSON-LD and a report.
+- Mapping source: `docs/development/mapping/spdx2-spdx3.md` sections 1 to 7.
 - Approved statements: T1 `toSpdx3_sound` and T2 `toSpdx3_complete` in `formal/Drafts/Stage1.approved.txt` (approved 2026-12-05).
 
 ## 1. Done predicate
@@ -61,7 +61,7 @@ A check counts only after it has failed on a seeded defect. The failure text mus
 
 ## 4. The waiver in C7
 
-A shape of the official model requires `sh:class core:Element` on a value such as `to`. An external element has no type in this document, so a correct output still fails that constraint (`docs/open-questions.md` B18). C7 waives an `sh:class` result only when the value is the `externalSpdxId` of an `ExternalMap` in the same output. C7 prints each waived result.
+A shape of the official model requires `sh:class core:Element` on a value such as `to`. An external element has no type in this document, so a correct output still fails that constraint (`docs/development/open-questions.md` B18). C7 waives an `sh:class` result only when the value is the `externalSpdxId` of an `ExternalMap` in the same output. C7 prints each waived result.
 
 ## 5. Loss patterns the mapping names
 
@@ -79,11 +79,11 @@ C9 covers each of these at least once.
 | `spdx2-to-spdx3/deprecated-field` | 5 | `artifactOfs` or `fileDependencies` is present. |
 | `spdx2-to-spdx3/relationship-type` | 6 | The relationship type is `PATCH_APPLIED`. |
 
-Where the mapping gives no rule for a field or a value, the conversion declares a loss and `docs/ambiguities.md` records the choice. C9 covers those patterns too.
+Where the mapping gives no rule for a field or a value, the conversion declares a loss and `docs/development/ambiguities.md` records the choice. C9 covers those patterns too.
 
 ## 6. What this contract does not cover
 
-- T3, T4, and T6 need `toSpdx2`, which is work item E4. E4 filled `toSpdx2`, and J35 of B43 in `docs/open-questions.md` withdrew T3 together with `norm23` and `KnownValues`.
+- T3, T4, and T6 need `toSpdx2`, which is work item E4. E4 filled `toSpdx2`, and J35 of B43 in `docs/development/open-questions.md` withdrew T3 together with `norm23` and `KnownValues`.
 - There is no element-level comparison with bomsmith 0.1. The maintainer left out work item E8 (B41).
 - The SPDX 3.0.1 JSON Schema is not in `spec-sources/`, so no check uses it.
 - `structural`, `rule`, and `NoInformation` get a body in E3. The decision of 2026-12-05 sends those bodies back to review. Passing this contract does not approve them.

@@ -1,8 +1,8 @@
 //! `validate-spdx3`: checks N-Triples files against the SHACL shapes of the
 //! official SPDX 3.0.1 model (`spec-sources/spdx-model.ttl`).
 //!
-//! The waiver follows `docs/p1/e3-contract.md` section 4 and
-//! `docs/open-questions.md` B18.
+//! The waiver follows `docs/development/p1/e3-contract.md` section 4 and
+//! `docs/development/open-questions.md` B18.
 //!
 //! A literal that matches the `sh:datatype` IRI of a shape must also have a
 //! lexical form in the lexical space of that datatype, as defined in

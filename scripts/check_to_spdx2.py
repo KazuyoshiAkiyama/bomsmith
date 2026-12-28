@@ -18,7 +18,7 @@ document: the two JSON documents are equal when the order of array members is ig
 that is written twice is a member that the other document does not hold once more, and the mode
 prints it as `extra member` or `missing member`.
 
-markers (R12 of docs/p1/e4-contract.md): a marker is the value of a literal property of the input,
+markers (R12 of docs/development/p1/e4-contract.md): a marker is the value of a literal property of the input,
 either a string that starts with `mk` and three digits, or any other literal that the input gives
 exactly once and that EXEMPT does not name. Any other literal that EXEMPT does not name is unmarked,
 and the mode fails on an unmarked value that ALLOWED_REPEATED does not name. It prints `unmarked=N`, the count

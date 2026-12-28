@@ -1,4 +1,4 @@
-//! The check of an SPDX 3 document against rule packs (`docs/p1/shacl-contract.md`).
+//! The check of an SPDX 3 document against rule packs (`docs/development/p1/shacl-contract.md`).
 //! The interface of this crate can change in any version.
 
 mod data;

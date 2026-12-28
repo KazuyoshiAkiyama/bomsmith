@@ -360,7 +360,7 @@ pub(crate) fn read_license<'g>(
     reader.read(license)
 }
 
-/// What the conversion decides once for a graph (`docs/mapping/spdx2-spdx3.md` section 10.1).
+/// What the conversion decides once for a graph (`docs/development/mapping/spdx2-spdx3.md` section 10.1).
 pub(super) struct Context<'g> {
     pub(crate) in_order: &'g [Node],
     pub(crate) nodes: Nodes<'g>,

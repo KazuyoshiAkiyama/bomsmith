@@ -1,6 +1,6 @@
 # NTIA "The Minimum Elements For a Software Bill of Materials (SBOM)"
 # (July 2021), data fields only. DRAFT: needs human review
-# (docs/open-questions.md B10). Practices (frequency, depth, known
+# (docs/development/open-questions.md B10). Practices (frequency, depth, known
 # unknowns, distribution, access control) are not checkable on a document.
 [pack]
 id = "ntia"

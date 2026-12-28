@@ -43,7 +43,7 @@ Status legend.
 | B26 | Gaps in the SPDX 2.3 to SPDX 3.0.1 mapping that E3 found, and the interpretations it chose | Needs review |
 | B27 | Gaps in the SPDX 3.0.1 to SPDX 2.3 mapping that E4 found, and the interpretations it chose | Needs review |
 | B28 | A round trip from SPDX 2.3 changes fields for which the conversion to SPDX 3 declares no loss | Needs review |
-| B29 | Round trips from SPDX 2.3 that `docs/p1/e4-contract.md` does not cover | Needs review |
+| B29 | Round trips from SPDX 2.3 that `docs/development/p1/e4-contract.md` does not cover | Needs review |
 | B30 | Limits of the conversion to SPDX 2.3 that the review of the implementation found | Needs review |
 | B33 | The statement of the theorem that retreated relationship entries come back | Proposed, waiting for the maintainer's decision |
 | B34 | Check C11 does not know the predicates of the retreated entries | Decided (answer (b), after answer (a) on 2026-12-25) |
@@ -51,7 +51,7 @@ Status legend.
 
 ## B1. Mapping between SPDX 3.0.1 and CycloneDX 1.6
 
-Provisional answer. In the first task of M5, Claude reads the sources of both specifications and writes the mapping table in `docs/mapping/spdx3-cdx16.md`. An item with no mapping is entered in the catalog as a loss pattern, as it stands. Until a person approves the table, the conversion implements only the parts of the mapping that are already fixed.
+Provisional answer. In the first task of M5, Claude reads the sources of both specifications and writes the mapping table in `docs/development/mapping/spdx3-cdx16.md`. An item with no mapping is entered in the catalog as a loss pattern, as it stands. Until a person approves the table, the conversion implements only the parts of the mapping that are already fixed.
 
 Decision of 2026-12-26. The maintainer chose the recommended answer for each point that the comparison below left open.
 
@@ -90,7 +90,7 @@ Note. The official model does contain `Extension/CdxPropertiesExtension` (`cdxPr
 
 The maintainer approved the implementation below on 2026-12-26, with the mapping of B1.
 
-Implementation in M6. No private extension class was created. Every value became an entry of `CdxPropertiesExtension`. CycloneDX `properties` keep their original names. Everything else uses `bomsmith:cdx:<field>`, and the value is a JSON string. A service is the only exception. It can be the target of a relationship, so it is an element (`software_Package`). See `docs/mapping/spdx3-cdx16.md` section 2. BSI TR-03183-2 `bsi:component:*` properties can travel the same way, and a SHACL rule can then check them.
+Implementation in M6. No private extension class was created. Every value became an entry of `CdxPropertiesExtension`. CycloneDX `properties` keep their original names. Everything else uses `bomsmith:cdx:<field>`, and the value is a JSON string. A service is the only exception. It can be the target of a relationship, so it is an element (`software_Package`). See `docs/development/mapping/spdx3-cdx16.md` section 2. BSI TR-03183-2 `bsi:component:*` properties can travel the same way, and a SHACL rule can then check them.
 
 ## B3. Formats of configuration, policy, and the report
 
@@ -165,7 +165,7 @@ Provisional answer.
 
 ## B12. Mapping between SPDX 2.3 and SPDX 3.0.1
 
-Provisional answer. In the first task of M4, Claude writes the mapping table in `docs/mapping/spdx2-spdx3.md`, using the migration appendix of the SPDX 3.0.1 specification as the source. Until a person approves it, implement only the parts that are already fixed.
+Provisional answer. In the first task of M4, Claude writes the mapping table in `docs/development/mapping/spdx2-spdx3.md`, using the migration appendix of the SPDX 3.0.1 specification as the source. Until a person approves it, implement only the parts that are already fixed.
 
 ## B13. Choice of SHACL engine, and the execution-time limit
 
@@ -265,15 +265,15 @@ Decided on 2026-11-04. The maintainer's instruction was that OpenVEX and CSAF ma
 
 ## B24. Whether to add CSAF 2.0 to the formats in spec section 2, and its mapping table (the table needs review)
 
-Problem. Following the maintainer's instruction on 2026-11-03 to make the VEX features substantial, CSAF 2.0 read (any category's product status becomes VEX) and write of the VEX profile were added (ADR 0008). CSAF is not in the format table of spec section 2. The mapping table (`docs/mapping/spdx3-csaf.md`) includes judgments such as using `mitigation` when the action statement does not identify a remediation category, and rebuilding the product-tree branches into the three levels supplier, product name, and version.
+Problem. Following the maintainer's instruction on 2026-11-03 to make the VEX features substantial, CSAF 2.0 read (any category's product status becomes VEX) and write of the VEX profile were added (ADR 0008). CSAF is not in the format table of spec section 2. The mapping table (`docs/development/mapping/spdx3-csaf.md`) includes judgments such as using `mitigation` when the action statement does not identify a remediation category, and rebuilding the product-tree branches into the three levels supplier, product name, and version.
 
 Provisional answer. Add the implementation, and do not rewrite spec.md. Once approved, add a row to the table in section 2: "CSAF 2.0, JSON, product status (write emits the VEX profile. Not an SBOM)". Do not ship the OASIS JSON Schema (ADR 0008).
 
-Decided on 2026-11-04, on the same instruction of the maintainer as B23. Added to the format table in spec section 2 and to the crate diagram in section 3 (rebuilt on 2026-12-02, for the same reason as B23). The mapping table (`docs/mapping/spdx3-csaf.md`), and the decision not to ship the JSON Schema, still need review.
+Decided on 2026-11-04, on the same instruction of the maintainer as B23. Added to the format table in spec section 2 and to the crate diagram in section 3 (rebuilt on 2026-12-02, for the same reason as B23). The mapping table (`docs/development/mapping/spdx3-csaf.md`), and the decision not to ship the JSON Schema, still need review.
 
 ## B25. How to write, into SPDX 2.3, a relationship to an untyped element outside the document
 
-Problem. On SPDX 3 input, when an end of a relationship is an untyped element (it is outside the document, and there is no `ExternalMap` in `import`), the SPDX 2.3 writer uses `SPDXRef-<hash of the IRI>` as the target and writes the relationship. The element for that identifier is not written, so the relationship has no target. That contradicts I3 in `docs/mapping/spdx2-spdx3.md` section 10.2. The loss `spdx3-to-spdx2/generated-identifier` is declared. This was found on 2026-12-02 while drafting W1. A reproducing input (it is not in `tests/data`):
+Problem. On SPDX 3 input, when an end of a relationship is an untyped element (it is outside the document, and there is no `ExternalMap` in `import`), the SPDX 2.3 writer uses `SPDXRef-<hash of the IRI>` as the target and writes the relationship. The element for that identifier is not written, so the relationship has no target. That contradicts I3 in `docs/development/mapping/spdx2-spdx3.md` section 10.2. The loss `spdx3-to-spdx2/generated-identifier` is declared. This was found on 2026-12-02 while drafting W1. A reproducing input (it is not in `tests/data`):
 
 ```json
 {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
@@ -293,21 +293,21 @@ Decided on 2026-12-02. The maintainer's decision was to fix B25 now, as a 0.1 de
 
 ## B26. Gaps in the SPDX 2.3 to SPDX 3.0.1 mapping that E3 found
 
-Problem. `docs/mapping/spdx2-spdx3.md` sections 1 to 7 give no rule for 21 cases that the conversion meets. Without a rule the field is dropped silently, and the approved statement `toSpdx3_complete` is false.
+Problem. `docs/development/mapping/spdx2-spdx3.md` sections 1 to 7 give no rule for 21 cases that the conversion meets. Without a rule the field is dropped silently, and the approved statement `toSpdx3_complete` is false.
 
-Provisional answer. E3 chose one interpretation per case and declares a loss wherever information does not reach the output. The cases, the interpretations, and the new loss patterns are rows G1 to G21 of `docs/ambiguities.md`. The mapping document itself is unchanged. Waiting for the maintainer's decision on each row, and on whether the chosen interpretations move into the mapping.
+Provisional answer. E3 chose one interpretation per case and declares a loss wherever information does not reach the output. The cases, the interpretations, and the new loss patterns are rows G1 to G21 of `docs/development/ambiguities.md`. The mapping document itself is unchanged. Waiting for the maintainer's decision on each row, and on whether the chosen interpretations move into the mapping.
 
 ## B27. Gaps in the SPDX 3.0.1 to SPDX 2.3 mapping that E4 found
 
-Problem. `docs/mapping/spdx2-spdx3.md` sections 6 to 8 and 10 give no rule for 27 cases that the conversion to SPDX 2.3 meets, or give a rule that loses a value without a loss.
+Problem. `docs/development/mapping/spdx2-spdx3.md` sections 6 to 8 and 10 give no rule for 27 cases that the conversion to SPDX 2.3 meets, or give a rule that loses a value without a loss.
 
-Provisional answer. E4 chose one interpretation per case. Each interpretation declares a loss or a synthesized value. The cases and the interpretations are rows G22 to G48 of `docs/ambiguities.md`. Row G28 adds the loss pattern `spdx3-to-spdx2/external-document-checksum`, which the loss-pattern catalog of 0.1 does not have. The mapping document itself is unchanged. Waiting for the maintainer's decision on each row.
+Provisional answer. E4 chose one interpretation per case. Each interpretation declares a loss or a synthesized value. The cases and the interpretations are rows G22 to G48 of `docs/development/ambiguities.md`. Row G28 adds the loss pattern `spdx3-to-spdx2/external-document-checksum`, which the loss-pattern catalog of 0.1 does not have. The mapping document itself is unchanged. Waiting for the maintainer's decision on each row.
 
 ## B28. A round trip changes fields without a declared loss
 
 Problem. The approved statement `norm23_losses` requires a loss of the conversion to SPDX 3 at every field that a round trip from SPDX 2.3 changes. The conversion to SPDX 3 (E3) gives one output for two inputs in ten places and declares no loss there. The conversion to SPDX 2.3 cannot return both inputs, so `norm23_losses` is false as it stands. E4 did not change E3, the statement, or the definitions under review.
 
-The ten places are the rows of the table in `docs/p1/e4-contract.md` section 4. Examples: `A DEPENDENCY_OF B` and `B DEPENDS_ON A` give one relationship; an entry of `revieweds` and an annotation of type `REVIEW` give one annotation; `OPERATING_SYSTEM` and `OPERATING-SYSTEM` give one purpose (B20).
+The ten places are the rows of the table in `docs/development/p1/e4-contract.md` section 4. Examples: `A DEPENDENCY_OF B` and `B DEPENDS_ON A` give one relationship; an entry of `revieweds` and an annotation of type `REVIEW` give one annotation; `OPERATING_SYSTEM` and `OPERATING-SYSTEM` give one purpose (B20).
 
 The design review of E4 found three more cases in E3, each reproduced with `oracle convert json`.
 
@@ -325,13 +325,13 @@ Possible answers.
 - (b) `norm23` rewrites both documents by the equivalences, and `norm23_losses` is stated on the rewritten documents. The statement changes, which needs the maintainer's approval.
 - (c) E3 keeps the spelling of the input in an extension property, so that the conversion to SPDX 2.3 returns it.
 
-Decision of 2026-12-22. The maintainer chose (c), with a `CdxPropertiesExtension` as the place. It is in use for the relationships of row G49 of `docs/ambiguities.md`: a node whose end has an ambiguous name, and a node whose entries the conversion to SPDX 2.3 does not write from the node alone, such as `A DEPENDENCY_OF B`. On 2026-12-22 the maintainer chose a declared loss, not a retreated entry, for `documentDescribes` and `hasFiles` (rows 1 and 2 of the contract table): the report declares `relationship-source`. On 2026-12-22 the maintainer chose a retreated entry for `revieweds` (row 4 of the contract table): the annotation keeps the entry, and the annotation of the document that gives the same node, and the conversion to SPDX 2.3 writes them when nobody edited the annotation. The other places of this item still wait for a decision. On 2026-12-22 the maintainer chose a declared loss for the rest, and no kept value. A value that the conversion to SPDX 2.3 writes in another spelling gives the loss `spelling` of E3, with the original spelling as the detail. It covers letter case and `_` in an enumerated value, a final `#` of a namespace, a final `.0` of `licenseListVersion`, the letter case of a checksum, and an actor that the conversion to SPDX 2.3 writes in another way. A snippet range that the conversion to SPDX 2.3 writes in another form, rows 6 and 10 of the contract table, gives `snippet-range`.
+Decision of 2026-12-22. The maintainer chose (c), with a `CdxPropertiesExtension` as the place. It is in use for the relationships of row G49 of `docs/development/ambiguities.md`: a node whose end has an ambiguous name, and a node whose entries the conversion to SPDX 2.3 does not write from the node alone, such as `A DEPENDENCY_OF B`. On 2026-12-22 the maintainer chose a declared loss, not a retreated entry, for `documentDescribes` and `hasFiles` (rows 1 and 2 of the contract table): the report declares `relationship-source`. On 2026-12-22 the maintainer chose a retreated entry for `revieweds` (row 4 of the contract table): the annotation keeps the entry, and the annotation of the document that gives the same node, and the conversion to SPDX 2.3 writes them when nobody edited the annotation. The other places of this item still wait for a decision. On 2026-12-22 the maintainer chose a declared loss for the rest, and no kept value. A value that the conversion to SPDX 2.3 writes in another spelling gives the loss `spelling` of E3, with the original spelling as the detail. It covers letter case and `_` in an enumerated value, a final `#` of a namespace, a final `.0` of `licenseListVersion`, the letter case of a checksum, and an actor that the conversion to SPDX 2.3 writes in another way. A snippet range that the conversion to SPDX 2.3 writes in another form, rows 6 and 10 of the contract table, gives `snippet-range`.
 
-Decision of 2026-12-22 on row 9 of the contract table. The maintainer chose two nodes for two external references that differ only in the comment. The label of the node holds the comment, so the round trip gives both references back. The comparison of checks R7 and R8 and section 4 of `docs/p1/e4-contract.md` dropped the row on 2026-12-25, by the policy of B35.
+Decision of 2026-12-22 on row 9 of the contract table. The maintainer chose two nodes for two external references that differ only in the comment. The label of the node holds the comment, so the round trip gives both references back. The comparison of checks R7 and R8 and section 4 of `docs/development/p1/e4-contract.md` dropped the row on 2026-12-25, by the policy of B35.
 
-State before the decision. The checks R7 and R8 of `docs/p1/e4-contract.md` compare after the rewrite of (b), and say so. The theorems `roundtrip_2_3_2` and `norm23_losses`, and the definitions `norm23` and `KnownValues`, were unproved and unfilled. J35 of B43 withdrew them on 2026-12-26. Waiting for the maintainer's decision.
+State before the decision. The checks R7 and R8 of `docs/development/p1/e4-contract.md` compare after the rewrite of (b), and say so. The theorems `roundtrip_2_3_2` and `norm23_losses`, and the definitions `norm23` and `KnownValues`, were unproved and unfilled. J35 of B43 withdrew them on 2026-12-26. Waiting for the maintainer's decision.
 
-## B29. Round trips that `docs/p1/e4-contract.md` does not cover
+## B29. Round trips that `docs/development/p1/e4-contract.md` does not cover
 
 Problem. The review of the E4 implementation wrote SPDX 2.3 documents by hand that satisfy `Valid2` and that the generator of check R8 does not write. On each document below, `oracle roundtrip` exits 1. Checks R7 and R8 stay green, because their inputs hold none of these shapes. Each case was reproduced at commit `3c8243d`. The last two rows are from the final review and were reproduced at commit `3e3541f`.
 
@@ -342,7 +342,7 @@ Problem. The review of the E4 implementation wrote SPDX 2.3 documents by hand th
 | A supplier `Person: ()`, or a creator `Organization: (info@x.example)` | `Person: ` with a final space, and `Organization:  (info@x.example)` with two spaces. No loss in either report. | An actor with an empty name. SPDX 2.3 requires a name. Resolved on 2026-12-22. The conversion to SPDX 3 declares `spelling`. |
 | A supplier `Organization: Acme(info@acme.example)` | `Organization: Acme (info@acme.example)`. No loss in either report. | The conversion to SPDX 3 reads both spellings as one actor. Resolved on 2026-12-22. The conversion to SPDX 3 declares `spelling`. |
 | Two entries of `externalDocumentRefs` with one `spdxDocument`, and one relationship to an element of each | When both ends have the same local part, the relationship through the second entry does not come back. When the local parts differ, both relationships come back with the name of the first entry. No loss in either report. | The conversion to SPDX 3 builds an IRI from `spdxDocument` and the local part. The IRI is correct, and nothing in the output says which `DocumentRef-` name the end had. Resolved on 2026-12-22. The relationship keeps the retreated entry (G49), and both entries come back. |
-| A snippet whose `snippetFromFile` is `DocumentRef-x:SPDXRef-far` | The snippet is not written. The conversion to SPDX 2.3 declares `unsupported-element` twice (row G33 of `docs/ambiguities.md`). | The conversion to SPDX 2.3 writes a snippet only when its file is written in the same document. Resolved on 2026-12-22. The conversion to SPDX 3 declares `snippet-range` at `snippetFromFile`. |
+| A snippet whose `snippetFromFile` is `DocumentRef-x:SPDXRef-far` | The snippet is not written. The conversion to SPDX 2.3 declares `unsupported-element` twice (row G33 of `docs/development/ambiguities.md`). | The conversion to SPDX 2.3 writes a snippet only when its file is written in the same document. Resolved on 2026-12-22. The conversion to SPDX 3 declares `snippet-range` at `snippetFromFile`. |
 | An entry of `revieweds` with no `reviewer` | The annotation does not come back. The conversion to SPDX 2.3 declares `unsupported-element`, detail `no createdBy`. The conversion to SPDX 3 declares nothing. | `docs/conversion-rules.md` section 10 names the missing creator as a limit. Resolved on 2026-12-22. The annotation keeps the entry, and the round trip gives it back. |
 | A range whose start pointer holds `offset` and `lineNumber` and whose end pointer holds `offset` only | The `lineNumber` is gone. No loss in either report. | The conversion to SPDX 3 drops the line number. Resolved on 2026-12-22. The conversion to SPDX 3 declares `snippet-range`. |
 | A member of `hasFiles` that names no element | The conversion to SPDX 2.3 declares `unsupported-element` at the relationship. The conversion to SPDX 3 declares nothing. | `docs/conversion-rules.md` section 10 names the unchecked reference as a limit. |
@@ -355,7 +355,7 @@ The fourth and the last row have one cause, found on 2026-12-22. The conversion 
 
 One case was a gap of the comparison. The input has two `DocumentRef-` names for one namespace. A member of `documentDescribes` or of `hasFiles` uses the second name in code point order, and no entry of `relationships` repeats the member. The result then holds a relationship with the first name.
 
-The conversion to SPDX 3 declared the loss of the second name at a member of `documentDescribes`, and not at a member of `hasFiles`. The comparison accepted only a loss at a relationship with the same two ends (section 4 of `docs/p1/e4-contract.md`), so `oracle roundtrip` reported `undeclared=1`. Found on 2026-12-26. Resolved on the same day: the maintainer approved that the comparison accepts the relationship when it names the same element as the member with the declared loss (section 23 of the contract). The conversion now declares `spelling` at `hasFiles` too.
+The conversion to SPDX 3 declared the loss of the second name at a member of `documentDescribes`, and not at a member of `hasFiles`. The comparison accepted only a loss at a relationship with the same two ends (section 4 of `docs/development/p1/e4-contract.md`), so `oracle roundtrip` reported `undeclared=1`. Found on 2026-12-26. Resolved on the same day: the maintainer approved that the comparison accepts the relationship when it names the same element as the member with the declared loss (section 23 of the contract). The conversion now declares `spelling` at `hasFiles` too.
 
 One case stays open. The namespace of an entry of `externalDocumentRefs` is the one of the document itself, and a member of `documentDescribes` or of `hasFiles` names an element of the document through that entry. The conversion to SPDX 2.3 declares `import/externalSpdxId <IRI>` at the document, and the comparison reports that loss. The output is correct, because both names mean one element.
 
@@ -377,14 +377,14 @@ Problem. The review of the E4 implementation showed behavior that E4 kept, becau
 - The JSON-LD reader of `formal/Bomsmith/Spdx3/JsonLd.lean` reads a value object (`{"@value": …}`, with or without `@language`) as a blank node. The conversion then sees no literal.
 - `Spdx2.context` of the document-level conversion (`Spdx2.project`) hashes the labels of blank nodes into the namespace that it generates for a graph with none. E4 no longer uses that value. `Spdx2.project` still does.
 - A snippet with several byte ranges is written with all of them. SPDX 2.3 clause 9.3 gives the byte range the cardinality 1..1. The conversion to SPDX 3 writes each SPDX 2.3 range as one value, so one range in the output would break the round trip.
-- A document whose IRI is `#SPDXRef-DOCUMENT` has the namespace `#`. The conversion writes the namespace `https://spdx.org/spdxdocs/bomsmith-document` and lists it as synthesized. The rule for the namespace is D2 of the document-level conversion (`Spdx2.project`), which E4 does not change (`docs/p1/e4-contract.md` section 14).
-- The conversion orders blank nodes by a label that it makes from their content and their owners (row G41 of `docs/ambiguities.md`). Two blank nodes with equal content and equal owners get labels that differ by a counter in input order. Check R14 and the tests of the checks found no output that depends on the counter. The review of the fixes found one by hand: four equal blank `Annotation` nodes, each with two `creationInfo` values out of four equal blank `CreationInfo` nodes in a ring, and two equal blank `Person` nodes. With two labels swapped the report holds one more loss (`unsupported-element` for a `Person`), and the document and the tag-value text stay equal. Each annotation reads the `creationInfo` whose label sorts first, so the counter decides which `Person` is read. Such an input breaks the SHACL shape of `creationInfo`, which takes one value. The choices are a label that a search over the orders of equal nodes makes unique, a loss for every value of a field that holds one value when two of its values have the same label before the counter, or this limit as it is.
-- An element whose `CreationInfo` node equals the `CreationInfo` of the document in every property gets no loss of its own for a property of that node that SPDX 2.3 cannot hold, such as `specVersion` `3.0.0`. The report holds the loss once, at the document node. The final review found the same shape at the name of the root Sbom, and there the rule changed (`docs/p1/e4-contract.md` section 16). Here the output holds one creation information for the whole document, and the rule stays.
+- A document whose IRI is `#SPDXRef-DOCUMENT` has the namespace `#`. The conversion writes the namespace `https://spdx.org/spdxdocs/bomsmith-document` and lists it as synthesized. The rule for the namespace is D2 of the document-level conversion (`Spdx2.project`), which E4 does not change (`docs/development/p1/e4-contract.md` section 14).
+- The conversion orders blank nodes by a label that it makes from their content and their owners (row G41 of `docs/development/ambiguities.md`). Two blank nodes with equal content and equal owners get labels that differ by a counter in input order. Check R14 and the tests of the checks found no output that depends on the counter. The review of the fixes found one by hand: four equal blank `Annotation` nodes, each with two `creationInfo` values out of four equal blank `CreationInfo` nodes in a ring, and two equal blank `Person` nodes. With two labels swapped the report holds one more loss (`unsupported-element` for a `Person`), and the document and the tag-value text stay equal. Each annotation reads the `creationInfo` whose label sorts first, so the counter decides which `Person` is read. Such an input breaks the SHACL shape of `creationInfo`, which takes one value. The choices are a label that a search over the orders of equal nodes makes unique, a loss for every value of a field that holds one value when two of its values have the same label before the counter, or this limit as it is.
+- An element whose `CreationInfo` node equals the `CreationInfo` of the document in every property gets no loss of its own for a property of that node that SPDX 2.3 cannot hold, such as `specVersion` `3.0.0`. The report holds the loss once, at the document node. The final review found the same shape at the name of the root Sbom, and there the rule changed (`docs/development/p1/e4-contract.md` section 16). Here the output holds one creation information for the whole document, and the rule stays.
 - A root that is an external element and whose local part is generated from a hash has no `generated-identifier` loss. The report lists the member of `documentDescribes` as synthesized when no `describes` relationship names it. A relationship end with a generated local part has the loss `generated-identifier`. The generated identifier is declared in both places, by two different entries.
 - The JSON-LD reader reads the JSON number `5.0` as the literal `5`. A range number `5.0` is then written as 5 with no loss. The JSON number `5.5` is declared as a value that is not a number.
 - An `ExternalMap` whose `externalSpdxId` names an element other than the document of its namespace, and that no other value names, is written only as the entry of that document in `externalDocumentRefs`. The local part of the identifier was in neither the output nor the report. Resolved on 2026-12-25: the identifier is `unsupported-property` at the document, with the detail `import/externalSpdxId <IRI>`.
 - An `ExternalMap` with no namespace is one loss for the whole map, and the report names each `externalSpdxId` of it. A `locationHint` that gives no namespace, a `definingArtifact`, and a `comment` of that map are in no loss of their own. A map with a namespace declares each of them. Rules fix round 7 found the difference and did not change it, because the loss of the map already says that the map is not written.
-- A snippet that is not written declares each value of a range that gives no range, since the fix of section 19 of `docs/p1/e4-contract.md`. A range with two numbers has no loss there. Before that fix, the conversion declared a value of such a range that is not a number, such as a second `beginIntegerRange` `+6`. It no longer does, because the loss of the snippet covers a complete range. Any other property of such a range, such as a `comment`, was in no loss before the fix and is in none after it. A written snippet declares each of these values.
+- A snippet that is not written declares each value of a range that gives no range, since the fix of section 19 of `docs/development/p1/e4-contract.md`. A range with two numbers has no loss there. Before that fix, the conversion declared a value of such a range that is not a number, such as a second `beginIntegerRange` `+6`. It no longer does, because the loss of the snippet covers a complete range. Any other property of such a range, such as a `comment`, was in no loss before the fix and is in none after it. A written snippet declares each of these values.
 
 - The text of a license set takes time that doubles with each level when two sets at each level hold the same two sets below. 18 levels take 2.4 seconds, and 20 levels take 14.7 seconds. The two conversions from SPDX 3 share this code. No SBOM is known to have such sets, so the principle of B39 applies.
 
@@ -392,7 +392,7 @@ Provisional answer. None. Each item is written as a limit in `docs/conversion-ru
 
 ## B31. Wrong results that the round-trip comparison still accepts
 
-Problem. The comparison of checks R7 and R8 (`docs/p1/e4-contract.md` section 4) accepts a difference at a location when report `A` holds a loss at that location. A loss of `A` names a field or the two ends of a relationship. It does not name one member of the field. The final review narrowed three such rules (section 16 of the contract), and the review of the fixes narrowed five more (sections 17 and 19). Two pairs written by hand still give `undeclared=0`. A third, a review whose comment the result replaces, is reported since section 20 of the contract. Each was reproduced with `oracle compare-docs` in the mode `r8` after the fix of section 16, and again after the fixes of section 19.
+Problem. The comparison of checks R7 and R8 (`docs/development/p1/e4-contract.md` section 4) accepts a difference at a location when report `A` holds a loss at that location. A loss of `A` names a field or the two ends of a relationship. It does not name one member of the field. The final review narrowed three such rules (section 16 of the contract), and the review of the fixes narrowed five more (sections 17 and 19). Two pairs written by hand still give `undeclared=0`. A third, a review whose comment the result replaces, is reported since section 20 of the contract. Each was reproduced with `oracle compare-docs` in the mode `r8` after the fix of section 16, and again after the fixes of section 19.
 
 | Pair | Why the comparison accepts it |
 | --- | --- |
@@ -413,9 +413,9 @@ Provisional answer. None. E4 did not change the comparison for these pairs. Wait
 
 ## B32. Rules of E4 that no check enforces
 
-Problem. An audit of the prose that E4 wrote for agents and reviewers asked of each rule whether a check fails when the rule is broken. Section 18 of `docs/p1/e4-contract.md` records the five rules of the contract that got a check. Four kinds of rule still have none.
+Problem. An audit of the prose that E4 wrote for agents and reviewers asked of each rule whether a check fails when the rule is broken. Section 18 of `docs/development/p1/e4-contract.md` records the five rules of the contract that got a check. Four kinds of rule still have none.
 
-- The paths that E4 must not change: `docs/mapping/`, `spec-sources/`, `docs/spec.md`, `LICENSE`, `NOTICE`, `THIRD-PARTY.md`, `scripts/build_pages.py`, and the Lean files of P0, E1, and E3. At the end of E4, `git diff 22c1fb1..HEAD` over these paths shows only the two new proof files of E4, and that comparison was run by hand.
+- The paths that E4 must not change: `docs/development/mapping/`, `spec-sources/`, `docs/development/spec.md`, `LICENSE`, `NOTICE`, `THIRD-PARTY.md`, `scripts/build_pages.py`, and the Lean files of P0, E1, and E3. At the end of E4, `git diff 22c1fb1..HEAD` over these paths shows only the two new proof files of E4, and that comparison was run by hand.
 - The seeded failures of R4 and R15 (section 3 of the contract) were run once and are not kept as tests.
 - The list of the 5 regression inputs in section 2 of the contract is a copy of the list in `scripts/check_to_spdx2.sh`. The check counts 15 inputs and does not compare the names.
 - The section "Commands" of `CLAUDE.md` names neither `scripts/check_approved_statements.py` nor `scripts/check_to_spdx2.sh`, and CI runs both.
@@ -429,7 +429,7 @@ Provisional answer. None. E4 added no check for these and did not edit `CLAUDE.m
 
 ## B33. The statement of the theorem that retreated relationship entries come back
 
-Problem. Since G49 of `docs/ambiguities.md`, the conversion to SPDX 3 keeps some entries of `relationships` in the relationship node, and the conversion to SPDX 2.3 writes them when nobody edited the node. Tests and the round-trip cases of the verification run check this. No theorem states it, and `docs/worklog.md` names that gap.
+Problem. Since G49 of `docs/development/ambiguities.md`, the conversion to SPDX 3 keeps some entries of `relationships` in the relationship node, and the conversion to SPDX 2.3 writes them when nobody edited the node. Tests and the round-trip cases of the verification run check this. No theorem states it, and `docs/development/worklog.md` names that gap.
 
 Proposed statement, for `formal/Bomsmith/Proofs/`, namespace `Bomsmith.Stage1`.
 
@@ -501,8 +501,8 @@ Decision. The maintainer decided on 2026-12-25 what the search for undeclared lo
 
 1. The report may name the place of a loss without the whole value. The loss list file holds the value, for each kind that has an `original`.
 2. Inputs that differ only in form say one thing, and the difference is no loss. The section "Limits" of `docs/conversion-rules.md` lists the forms. A form that the list does not have needs a new decision.
-3. Check R8 accepts the loss of an `externalSpdxId` that only a lost relationship names (section 21 of `docs/p1/e4-contract.md`).
-4. A string such as `"_:c"` is read as JSON-LD 1.1 defines it (row G50 of `docs/ambiguities.md`). It names a blank node under a term of the type `@id` or `@vocab`, such as `verifiedUsing`. It is a literal under `software_contentIdentifier`, `software_byteRange`, and `software_lineRange`, whose type in the SPDX context is a class.
+3. Check R8 accepts the loss of an `externalSpdxId` that only a lost relationship names (section 21 of `docs/development/p1/e4-contract.md`).
+4. A string such as `"_:c"` is read as JSON-LD 1.1 defines it (row G50 of `docs/development/ambiguities.md`). It names a blank node under a term of the type `@id` or `@vocab`, such as `verifiedUsing`. It is a literal under `software_contentIdentifier`, `software_byteRange`, and `software_lineRange`, whose type in the SPDX context is a class.
 
 Tests: `test_a_value_that_the_report_does_not_say_is_in_the_loss_list_file` for point 1, the class `EqualForms` for point 2, `scripts/test_roundtrip_compare.py` for point 3, and the class `BlankNodeStrings` for point 4.
 
@@ -538,18 +538,18 @@ No theorem covers the check of the limits, because of point 2. `formal/Test.lean
 
 ## B40. Cases that the CycloneDX mapping does not settle
 
-Status: decided on 2026-12-26. The maintainer chose the recommended answer for each case, and `docs/mapping/spdx3-cdx16.md` holds the rules.
+Status: decided on 2026-12-26. The maintainer chose the recommended answer for each case, and `docs/development/mapping/spdx3-cdx16.md` holds the rules.
 
 - A missing author is `bomsmith`, and a missing time is `1970-01-01T00:00:00Z`. An extension property records each.
 - The lifecycle `runtime`, `securityPolicy`, and a reference type with no row follow protobom. A type that becomes `other` is a loss.
 - When several CycloneDX values map to one SPDX 3 value, the conversion writes the most general one.
 - The conversion fills in `security_actionStatement` and `annotationType`, and adds no `compositions` entry for an empty `dependsOn`. The first value is the first in code point order, except for a CPE.
 
-The review of the decisions of B1 found these cases on 2026-12-26. The conversion meets each of them. The counts are of the 66 official CycloneDX samples of `docs/p1/stage1.md` section 7.
+The review of the decisions of B1 found these cases on 2026-12-26. The conversion meets each of them. The counts are of the 66 official CycloneDX samples of `docs/development/p1/stage1.md` section 7.
 
 | Case | Direction | What is missing |
 | --- | --- | --- |
-| No `metadata.timestamp` (17 samples), or no author, manufacturer, and tool (47 samples) | to SPDX 3 | SPDX 3.0.1 requires `created` and `createdBy`. G18 of `docs/ambiguities.md` leaves them out for SPDX 2.3 input, which also requires both. protobom writes the time of the run and names itself. |
+| No `metadata.timestamp` (17 samples), or no author, manufacturer, and tool (47 samples) | to SPDX 3 | SPDX 3.0.1 requires `created` and `createdBy`. G18 of `docs/development/ambiguities.md` leaves them out for SPDX 2.3 input, which also requires both. protobom writes the time of the run and names itself. |
 | `exploitable` with neither `detail` nor `response` (1 sample) | to SPDX 3 | SPDX 3.0.1 requires `security_actionStatement`. |
 | `annotations[]` | to SPDX 3 | SPDX 3.0.1 requires `annotationType`, and CycloneDX has no such field. |
 | A lifecycle named `runtime` with no phase | both | No phase maps to the SPDX 3 type `runtime`. protobom uses this name in both directions. |
@@ -576,19 +576,19 @@ The next table gives the state of each part. No work of P1 is open.
 
 | Part | Open work | Source |
 | --- | --- | --- |
-| 1. Element-level correspondence | Nothing in E5. The conversions work in both directions, and the comparison of the routes is done. | `docs/p1/e5-contract.md`, J32 of B43 |
+| 1. Element-level correspondence | Nothing in E5. The conversions work in both directions, and the comparison of the routes is done. | `docs/development/p1/e5-contract.md`, J32 of B43 |
 | 1. Element-level correspondence | Nothing in E4. Its two open theorems are withdrawn. | J35 of B43 |
 | 1. Element-level correspondence | Nothing in E8. The comparison with 0.1 is left out. | The decision of 2026-12-26 below |
-| 2. Semantics of SHACL | Nothing. `report_iff` is the proof. | `docs/p1/shacl-contract.md` |
-| 3. Verified JSON-LD reader | Nothing. `readValue_correct` proves which triples come from which node object. The contract lists the definitions that it relies on. | `docs/p1/jsonld-contract.md` |
+| 2. Semantics of SHACL | Nothing. `report_iff` is the proof. | `docs/development/p1/shacl-contract.md` |
+| 3. Verified JSON-LD reader | Nothing. `readValue_correct` proves which triples come from which node object. The contract lists the definitions that it relies on. | `docs/development/p1/jsonld-contract.md` |
 | 4. Speed of `decode` | Nothing. The measurements call for no change. | J43 of B43 |
 | Loss list and restoration | Nothing. `docs/loss-list.md` is the specification, and `apply_entries` is the proof. | J2 to J7, J23 to J35, and J48 to J53 of B43 |
 
 The maintainer decided on 2026-12-26 to leave out E8, the comparison with bomsmith 0.1. The completion of P1 does not depend on it. No test therefore shows where the results of the model differ from those of 0.1. The proofs, the official examples, and the generated documents are the evidence for the model.
 
-All of P1 was done on 2026-12-26, so the model is complete. The branch `lean-model` keeps it. The branch starts at the commit that adds this paragraph, and it gets no more commits. The Rust implementation replaced the Lean files on `main` on the same day. The maintainer has not reviewed the parts that `docs/worklog.md` lists. An order that comes from this review, or from the pages of the judgments, changes the Rust implementation.
+All of P1 was done on 2026-12-26, so the model is complete. The branch `lean-model` keeps it. The branch starts at the commit that adds this paragraph, and it gets no more commits. The Rust implementation replaced the Lean files on `main` on the same day. The maintainer has not reviewed the parts that `docs/development/worklog.md` lists. An order that comes from this review, or from the pages of the judgments, changes the Rust implementation.
 
-The four parts of P1 do not name OpenVEX, CSAF, `merge`, `diff`, `query`, or `normalize` of `docs/spec.md`. Those functions have no Lean model.
+The four parts of P1 do not name OpenVEX, CSAF, `merge`, `diff`, `query`, or `normalize` of `docs/development/spec.md`. Those functions have no Lean model.
 
 ## B42. The specification of the loss list and of the restoration
 
@@ -650,7 +650,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J8. The theorem statements about `affects`
 
 - Problem. The rule for versions that are not affected gave `affects_written` a new premise, and `affects_silent` is a new theorem.
-- Adopted. Both statements hold as `docs/p1/e5-contract.md` gives them.
+- Adopted. Both statements hold as `docs/development/p1/e5-contract.md` gives them.
 - Reason. The two theorems cover both sides of the rule. A conversion that looks at only some of the versions fails the proof.
 - Other options. Accept `affects_written` only. There is less to review. Leave both open. It needs no work.
 
@@ -706,7 +706,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J16. The theorem statements about the losses
 
 - Problem. `losses_complete` and `losses_sound` are new theorems for the conversion to CycloneDX.
-- Adopted. Both statements hold as `docs/p1/e5-contract.md` gives them.
+- Adopted. Both statements hold as `docs/development/p1/e5-contract.md` gives them.
 - Reason. The first says that no loss is silent, and the second says that no declared loss is false.
 - Other options. Accept them with the theorem about the restoration. There is one review. Leave both open. It needs no work.
 
@@ -840,7 +840,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 
 - Problem. `roundtrip_2_3_2` and `norm23_losses` were approved on 2026-12-05 and never proved. As they stand, no proof exists. A package with the `homepage` `www.example.org` is a valid document, and the reverse conversion declares a loss for it, which `roundtrip_2_3_2` excludes. B28 found the same for `norm23_losses`.
 - Adopted. Both statements are withdrawn, with `norm23`, `Kept`, `KnownValues`, and `WellFormed2`. The loss list takes over their purpose, which is that a value that does not come back is written down. `lost_iff_listed` and `apply_entries` prove this for the comparison of any two lists of facts, and every direction uses that comparison.
-- Reason. The comparison finds a loss also when a rule forgets to declare it. Three things have no proof, and tests check them. The first is that the facts hold the whole input (`docs/loss-list.md`, "Restoration"). The second is that the report of the conversion, without a loss list, names each change. The third is the exact SPDX 2.3 document that a round trip gives. Checks R7 and R8 of `docs/p1/e4-contract.md` report an undeclared difference on the examples and on 2,000 random documents.
+- Reason. The comparison finds a loss also when a rule forgets to declare it. Three things have no proof, and tests check them. The first is that the facts hold the whole input (`docs/loss-list.md`, "Restoration"). The second is that the report of the conversion, without a loss list, names each change. The third is the exact SPDX 2.3 document that a round trip gives. Checks R7 and R8 of `docs/development/p1/e4-contract.md` report an undeclared difference on the examples and on 2,000 random documents.
 - Other options. Change the two statements and prove them for the documents where they hold. The exact result of a round trip is then proved for SPDX 2.3. Keep the statements open. Nothing is withdrawn.
 
 ### J36. A result that has several causes
@@ -852,7 +852,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 
 ### J37. A variable of the outer query inside `EXISTS`
 
-- Problem. SPARQL 1.1 defines the evaluation of `EXISTS` through a substitution that is not defined for every query (`docs/p1/sparql-inventory.md`, section 4).
+- Problem. SPARQL 1.1 defines the evaluation of `EXISTS` through a substitution that is not defined for every query (`docs/development/p1/sparql-inventory.md`, section 4).
 - Adopted. The outer solution gives the inner pattern its values from the start. An inner variable with an outer value has that value everywhere in the inner pattern.
 - Reason. Every query of the rule packs has the same meaning under each published repair of the definition, and this rule has a short proof.
 - Other options. Join the inner solutions with the outer solution at the end. A pattern then has one meaning, alone and inside `EXISTS`. Refuse a query in which the two rules give different results. No query depends on the choice.
@@ -923,7 +923,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J47. Where the reader differs from JSON-LD 1.1
 
 - Problem. The reader covers the form that SPDX 3.0.1 describes. For other JSON-LD, such as a `null` value or a key that is not in the context, it gives another result than a JSON-LD processor.
-- Adopted. The reader stays as it is, and `docs/p1/jsonld-contract.md` lists the differences.
+- Adopted. The reader stays as it is, and `docs/development/p1/jsonld-contract.md` lists the differences.
 - Reason. The serialization that SPDX 3.0.1 describes does not use these forms. A key that is not in the context becomes a loss, and JSON-LD would drop it in silence.
 - Other options. Drop a `null` as JSON-LD does. A file from a careless tool is then read. Implement all of JSON-LD 1.1. Every JSON-LD document is read.
 
@@ -978,7 +978,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 
 ### J55. One Rust package
 
-- Problem. Section 3 of `docs/spec.md` asks for one crate for each function. The package has no users yet, and each boundary between crates needs a public interface.
+- Problem. Section 3 of `docs/development/spec.md` asks for one crate for each function. The package has no users yet, and each boundary between crates needs a public interface.
 - Adopted. One package has one module for each function. A module uses only modules below it. The split into crates follows before the first publication. J76 is this split.
 - Reason. The interfaces can change without cost until all commands work.
 - Other options. Make the crates now. The compiler then checks that no module uses a higher one.
@@ -986,7 +986,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J56. Evidence for the Rust code
 
 - Problem. The proofs hold for the Lean code and not for the Rust code.
-- Adopted. The Rust binary takes the commands of `oracle`, and the test suites and a comparison run on both. `docs/rust-implementation.md` names a check for each theorem.
+- Adopted. The Rust binary takes the commands of `oracle`, and the test suites and a comparison run on both. `docs/development/rust-implementation.md` names a check for each theorem.
 - Reason. The proved program gives the expected result for any input that a generator makes.
 - Other options. Verify the Rust code with a tool such as Verus or Aeneas. The result holds for all inputs.
 
@@ -1077,7 +1077,7 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 ### J69. The rule for a new feature without proofs
 
 - Problem. `CLAUDE.md` asked for a Lean proof with each feature. `main` has no Lean now, and B41 rules out work on both.
-- Adopted. Each feature has tests that fail when its behavior breaks. `docs/rust-implementation.md` keeps the property that each theorem of the model states, with its test. `givesInputBack` of the loss list also checks each conversion while it runs.
+- Adopted. Each feature has tests that fail when its behavior breaks. `docs/development/rust-implementation.md` keeps the property that each theorem of the model states, with its test. `givesInputBack` of the loss list also checks each conversion while it runs.
 - Reason. A reviewer can still compare the code with the property of each theorem. No proof covers a new property.
 - Other options. Prove new rules in the archived model first. The proof covers all inputs. Verify the Rust code with a tool. The proof is about the code that runs.
 
@@ -1125,14 +1125,14 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 
 ### J76. The crates of bomsmith
 
-- Problem. J55 leaves the split into crates for later. Section 3 of `docs/spec.md` asks for one crate for each function, but it does not name the place of the loss list or of the mapping tables.
+- Problem. J55 leaves the split into crates for later. Section 3 of `docs/development/spec.md` asks for one crate for each function, but it does not name the place of the loss list or of the mapping tables.
 - Adopted. There are seven crates: `bomsmith-model`, `bomsmith-fmt-spdx2`, `bomsmith-fmt-spdx3`, `bomsmith-fmt-cdx`, `bomsmith-convert`, `bomsmith-check`, and `bomsmith`. `bomsmith-convert` has the four conversions, the mapping tables, and the loss list. All crates have one version, and an item or a field is `pub` only when another crate needs it.
 - Reason. The loss list compares graphs with the blank node names, the identifiers, and the input records of the conversions. In one crate, these stay private. A trial with a separate crate made 25 more declarations public.
 - Other options. Give the loss list its own crate. A change of the loss list then compiles without the conversions. Give each conversion its own crate. A user of one conversion then compiles less code.
 
 ## B44. Publication of the crates
 
-Decided on 2026-12-27. The maintainer decided to publish all seven crates on crates.io. Before the decision, section 12 of `docs/spec.md` named only `bomsmith-model`, `bomsmith-fmt-*`, and the CLI. That plan was not possible, because crates.io accepts a crate only when it also has each dependency of that crate, and the CLI needs `bomsmith-convert` and `bomsmith-check`. [Specifying Dependencies](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html) of the Cargo Book gives this rule.
+Decided on 2026-12-27. The maintainer decided to publish all seven crates on crates.io. Before the decision, section 12 of `docs/development/spec.md` named only `bomsmith-model`, `bomsmith-fmt-*`, and the CLI. That plan was not possible, because crates.io accepts a crate only when it also has each dependency of that crate, and the CLI needs `bomsmith-convert` and `bomsmith-check`. [Specifying Dependencies](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html) of the Cargo Book gives this rule.
 
 - The descriptions and the documentation of `bomsmith-convert` and `bomsmith-check` say that their interface can change in any version.
 - A package has only the files of its own folder. For each license text, table, and schema in another folder, the crate has a symbolic link. Cargo packages the file that the link names.
@@ -1150,7 +1150,7 @@ The publication has these steps:
 
 ## B45. The license in the specification
 
-Decided on 2026-12-27. The maintainer decided to correct section 12 of `docs/spec.md` from MIT to Apache-2.0. `LICENSE` and `REUSE.toml` already gave Apache-2.0, and the repository is public under it. Of the seven crates for crates.io, four gave Apache-2.0. The other three gave `Apache-2.0 AND Community-Spec-1.0`, because they hold data from the SPDX Project. The section also names the files that are under Community-Spec-1.0 or CC0-1.0.
+Decided on 2026-12-27. The maintainer decided to correct section 12 of `docs/development/spec.md` from MIT to Apache-2.0. `LICENSE` and `REUSE.toml` already gave Apache-2.0, and the repository is public under it. Of the seven crates for crates.io, four gave Apache-2.0. The other three gave `Apache-2.0 AND Community-Spec-1.0`, because they hold data from the SPDX Project. The section also names the files that are under Community-Spec-1.0 or CC0-1.0.
 
 A comparison of every license statement in the repository found two more gaps. `THIRD-PARTY.md` named `bomsmith/` as the user of `regex`, `sha2`, and `spdx3-rs`, which three crates under `crates/` now use. `xtask/Cargo.toml` gave no license.
 
@@ -1162,7 +1162,7 @@ Decided on 2026-12-27. The maintainer decided to keep `artifactOfs` out of the S
 - Tag-value. Each line with a tag that starts with `ArtifactOf` is a loss at its line number. The loss list keeps the line in `unread`, for a person to read. `givesInputBack` is `false`, and `bomsmith restore` does not put the line back.
 - Other option. Add the field to the document type. `bomsmith restore` could then put the field back for tag-value input too, but the type, both readers, and both writers would hold a deprecated field that no conversion uses.
 
-The example [`examples/lossy`](../examples/lossy/) has the field in its input and the loss in its report.
+The example [`examples/lossy`](../../examples/lossy/) has the field in its input and the loss in its report.
 
 ## B47. License sets that each add a different member to one long expression
 
@@ -1239,8 +1239,24 @@ The decisions B1, B2, B25, B35 to B40, and the rule for `affects` had other opti
 | D23 | An exploitable vulnerability with no text | B40 | Leave it out. No value is invented, but the file is not valid SPDX 3. |
 | D24 | The type of an annotation | B40 | `review` for every annotation. A search for reviews finds them. |
 | D25 | Services and empty dependencies | B2 | Keep the service only as JSON. No package appears that is no package. |
-| D26 | A component of which no version is affected | The rule for `affects` in section 3 of `docs/p1/e5-contract.md` | Make one element for each version. SPDX 3 then shows the difference between the versions. Write the relationship from the state alone. There is one rule less. |
+| D26 | A component of which no version is affected | The rule for `affects` in section 3 of `docs/development/p1/e5-contract.md` | Make one element for each version. SPDX 3 then shows the difference between the versions. Write the relationship from the state alone. There is one rule less. |
 | D30 | A purpose with no component type | B1 | Follow protobom, with `file` for `archive` and `data` for `other`. A part of the difference stays visible. |
 | D31 | Reference types and a lifecycle that CycloneDX does not have | B40 | Use only the table backwards. There are fewer rules, but each security policy becomes `rfc-9116`. |
 | D32 | One value for several CycloneDX values | B40 | Write nothing and declare a loss. No choice is made. |
 | D40 | Limits for input that no SBOM holds | B39 | No limit. Every file is accepted, and some of them never finish. |
+
+## B54. Where the documents and the examples are
+
+The documents mixed texts for users with records of the development, and the site called its examples "judgments".
+
+Decided on 2026-12-28, on the maintainer's order to write the documents for users.
+
+- **`docs/` for users and `docs/development/` for the records (adopted).** A user sees at once which documents to read. No name of a record changes, so a search still finds it.
+- A second repository or a branch for the records. The user sees even less of them, but a change of the code and its record are then two commits in two places.
+- The records in `docs/`, with an index that marks the documents for users. No path changes, but the user still finds 9 records beside 2 documents.
+
+The examples are at `/conversion-examples/`, with the Japanese pages at `/conversion-examples/ja/`.
+
+- **`/judgments/` leads to the new index (adopted).** A saved link to the index still works, for one small file.
+- A redirect for each old page. Each saved link works, but the site keeps 97 files for addresses that were public for two days.
+- No redirect. Nothing is left of the old name, but a saved link gives an error.

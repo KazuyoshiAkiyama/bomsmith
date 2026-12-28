@@ -2,8 +2,8 @@
 """Reject banned source tokens.
 
 Rust files outside xtask may not contain unwrap, expect,
-panic!, or unsafe. No file may use a name of the column "Not" of the terms in
-docs/conversion-rules.md. Pass paths to scan those files instead of git ls-files.
+panic!, or unsafe. No file may use a name of the column "Not" of
+docs/development/terms.md. Pass paths to scan those files instead of git ls-files.
 """
 
 from __future__ import annotations
@@ -19,20 +19,16 @@ RUST_BANS = (
     ("panic!", re.compile(r"panic!")),
     ("unsafe", re.compile(r"\bunsafe\b")),
 )
-TERMS = Path(__file__).resolve().parent.parent / "docs/conversion-rules.md"
+TERMS = Path(__file__).resolve().parent.parent / "docs/development/terms.md"
 TERM_SUFFIXES = {".md", ".py", ".rs", ".sh"}
-TERM_EXEMPT = ("docs/worklog.md", "docs/inherited/", "docs/p0/", "spec-sources/", "tests/regression/", "LICENSES/")
+TERM_EXEMPT = ("docs/development/worklog.md", "docs/development/inherited/", "docs/development/p0/", "spec-sources/", "tests/regression/", "LICENSES/")
 
 
 def replaced_names() -> list[tuple[str, re.Pattern[str]]]:
-    section = TERMS.read_text(encoding="utf-8").split("\n## 12. Terms\n", 1)[1]
-    tables = re.findall(r"(?m)^\| Term \| Meaning \| Not \|\n\|[ |-]+\|\n((?:\|.*\n)+)", section)
-    if len(tables) != len(re.findall(r"(?m)^\| Term \|", section)):
-        raise SystemExit(f"{TERMS}: a table of terms has no column Not")
-    cells = [row.strip("| ").split(" | ")[2:] for table in tables for row in table.splitlines()]
-    names = [n.strip() for cell in cells for c in cell for n in c.split(";") if n.strip()]
-    if not names:
-        raise SystemExit(f"{TERMS}: no replaced name in section 12")
+    table = re.search(r"(?m)^\| Term \| Not \|\n\|[ |-]+\|\n((?:\|.*\n)+)", TERMS.read_text(encoding="utf-8"))
+    if not table:
+        raise SystemExit(f"{TERMS}: no table of replaced names")
+    names = [n.strip() for row in table[1].splitlines() for n in row.strip("| ").split(" | ")[1].split(";")]
     return [(n, re.compile(r"(?<![^\W_])" + re.escape(n).replace(r"\ ", "[ _-]").replace(r"\-", "[ _-]") + r"(?![^\W_])", re.I)) for n in names]
 
 
@@ -42,15 +38,15 @@ def tracked_files() -> list[str]:
 
 
 def term_hits(path: Path, names: list[tuple[str, re.Pattern[str]]]) -> list[str]:
-    root = TERMS.parent.parent
+    root = TERMS.parent.parent.parent
     name = path.resolve().relative_to(root).as_posix() if path.resolve().is_relative_to(root) else ""
     if path.suffix not in TERM_SUFFIXES or name.startswith(TERM_EXEMPT) or not path.is_file():
         return []
     text = re.sub(r"(?m)^\s*(?:///?|#)\s", "", path.read_text(encoding="utf-8"))
-    if name == "docs/mapping/spdx2-spdx3.md":
+    if name == "docs/development/mapping/spdx2-spdx3.md":
         text = re.sub("`stand.in`", "", text)
     if path.resolve() == TERMS:
-        text = text.split("\n## 12. Terms\n", 1)[0]
+        text = text.split("\n## Replaced names\n", 1)[0]
     return [f"replaced name '{n}'" for n, pattern in names if pattern.search(" ".join(text.split()))]
 
 

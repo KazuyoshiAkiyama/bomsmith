@@ -4,7 +4,7 @@ A loss list is a JSON file that `bomsmith convert` writes next to its output. It
 
 SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6 have different data models, so some values have no place in the other format. The conversion does not force a value into a place with another meaning. It declares the value as a loss, and the loss list keeps it.
 
-This document specifies version 5 of the file for each program that writes or reads one. The conversion rules are in [conversion-rules.md](conversion-rules.md). The decisions behind this document are B42 and B43 of [open-questions.md](open-questions.md).
+This document specifies version 5 of the file for each program that writes or reads one. The conversion rules are in [conversion-rules.md](conversion-rules.md).
 
 ## Commands
 
@@ -39,16 +39,14 @@ bomsmith restore CONTEXT OUTPUT LOSSES.json RESTORED.json REPORT.json
 
 For tag-value input, the restored document is the SPDX 2.3 JSON of the same document.
 
-A proof about the Lean model covers the entries. The theorem `apply_entries` in `formal/Bomsmith/LossList/Entry.lean` on the branch `lean-model` says that the entries, applied to the reconverted document, give exactly the facts of the input. The section Facts defines a fact.
-
-A comparison in each conversion covers the rest. The proof does not cover the step from the facts to the JSON text and back. Before the conversion writes the loss list, it therefore reads its own loss list, restores the document from it, and compares the result with the input. `givesInputBack` is the result of this comparison. For an SPDX 3 input, the conversion also reads the written form of the input again and compares the two graphs without the datatypes.
+Before the conversion writes the loss list, it reads its own loss list, restores the document from it, and compares the result with the input. `givesInputBack` is the result of this comparison. For an SPDX 3 input, the conversion also reads the written form of the input again and compares the two graphs without the datatypes.
 
 `givesInputBack` is `false` in these cases:
 
 - `unread` has an entry, because the conversion did not read that part of the input.
 - An SPDX 3 input has a ring of blank nodes. The labels of the section SPDX 3 documents do not always tell such nodes apart. No SBOM needs them.
-- The reader refuses the written form of an SPDX 3 input. An example is an element whose properties are over a limit when one object holds all of them (J67).
-- An SPDX 3 input has a text at a place where the written form has a link. An example is a text under the full IRI of `suppliedBy` (J67).
+- The reader refuses the written form of an SPDX 3 input. An example is an element whose properties are over a limit when one object holds all of them.
+- An SPDX 3 input has a text at a place where the written form has a link. An example is a text under the full IRI of `suppliedBy`.
 
 `input.contentSha256` lets `bomsmith restore` make the comparison again. The command computes the digest of the restored document, so its own `givesInputBack` holds also when someone changed the loss list.
 
@@ -231,7 +229,7 @@ An SPDX 3 document is a graph, and one graph has many JSON-LD texts. The compari
 
 ### The triples
 
-`docs/p1/jsonld-contract.md` defines how a document becomes triples. The datatype of a value is part of the label, so these rules matter here:
+The [JSON-LD contract](development/p1/jsonld-contract.md) defines how a document becomes triples. The datatype of a value is part of the label, so these rules matter here:
 
 - The `@type` of the property in the context file is the datatype, except for `@id` and `@vocab`.
 - With no such datatype, a text is `xsd:string`, a boolean is `xsd:boolean`, a number with a fraction is `xsd:decimal`, and any other number is `xsd:integer`. For example, `5.0` is the integer `5`.
@@ -349,17 +347,17 @@ The other kinds occur in every direction.
 - `synthesized` is a value that the input does not have. The conversion adds it because the format requires it, or the reverse conversion adds it.
 - `other-form` is a value that no rule declares as a loss, and that the reverse conversion writes in another place or in another form. An example is a package that the `SpdxDocument` names as its root. After the reverse conversion, a `software_Sbom` between them names it. The value is in the file so that the restoration can put it back. `total` and `--fail-on-loss` do not count it.
 - `other-value` is a value that no rule declares as a loss, and for which the reverse conversion writes another value. An example is `software_primaryPurpose` of a file with an additional purpose, because `fileTypes` of SPDX 2.3 does not say which one is primary. This kind counts as a loss. `dataLicense` of SPDX 2.3 and `specVersion` of CycloneDX are `other-form` in this case, because the output holds them.
-- `not-returned` is a value that no rule declares as a loss, and of which the reverse conversion writes no text. For the value of a key, a text that both documents have at the same place does not count as one that the reverse conversion writes (J68). An example is a `homepage` with no URI scheme, such as `www.example.org`. The SPDX 3 output holds it, and the conversion to SPDX 2.3 does not write it. This kind counts as a loss.
+- `not-returned` is a value that no rule declares as a loss, and of which the reverse conversion writes no text. For the value of a key, a text that both documents have at the same place does not count as one that the reverse conversion writes. An example is a `homepage` with no URI scheme, such as `www.example.org`. The SPDX 3 output holds it, and the conversion to SPDX 2.3 does not write it. This kind counts as a loss.
 
 The entries come from the comparison, and the rules only explain them. A rule that forgets to declare a loss therefore gives an entry of one of these kinds, and never a missing entry.
 
 ## Another program
 
-A program that restores a document needs the reverse conversion of `docs/conversion-rules.md` and the sections Canonical text, Facts, Entries, SPDX 3 documents, and Restoration of this document. `scripts/test_loss_list_spec.py` is such a program in Python, apart from the reverse conversion, for which it calls `bomsmith`. It uses no other code of bomsmith, and it compares its results with those of `bomsmith restore`.
+A program that restores a document needs the reverse conversion of the [conversion rules](conversion-rules.md) and the sections Canonical text, Facts, Entries, SPDX 3 documents, and Restoration of this document. `scripts/test_loss_list_spec.py` is such a program in Python, apart from the reverse conversion, for which it calls `bomsmith`. It uses no other code of bomsmith, and it compares its results with those of `bomsmith restore`.
 
 ## Limits
 
-A loss list holds values of the input with more structure around them. Its limits are therefore the ones of section 13 of the conversion rules, with 192 levels and 8,192 different property names. The length of a string or an identifier has no limit, because a conversion can join several strings of the input into one (J75 of `docs/open-questions.md`).
+A loss list holds values of the input with more structure around them. Its limits are therefore the ones of section 13 of the conversion rules, with 192 levels and 8,192 different property names. The length of a string or an identifier has no limit, because a conversion can join several strings of the input into one.
 
 `bomsmith restore` refuses a loss list that puts one element in two places.
 
@@ -373,18 +371,4 @@ When someone changes a value of a loss list, `bomsmith restore` can write an SPD
 
 ## Versions
 
-Version 5 replaces version 4, and `bomsmith restore` reads version 5 only. The changes are these:
-
-- The label of a blank node is a part of a SHA-256 digest, and the type of a value counts. In version 4, two blank nodes that differed only in `"1"` and `1` became one node.
-- `input.contentSha256` is over the canonical text of this document. Version 4 did not define the text.
-
-On 2026-12-28, version 5 got new rules for a ring of blank nodes, for a chain of more than 64 of them, and for a blank node with 30 levels (B50 of `docs/open-questions.md`). No crate of bomsmith was published before, so the version stays 5. For an older file about such an input, `bomsmith restore` can leave entries out, and its report then says so.
-
-Version 4 replaced version 3 with these changes:
-
-- An entry holds one lost value. In version 3, it held the whole field and each node that a rule wrote.
-- The place is the element of the input. In the direction `spdx2-to-spdx3`, version 3 named the element of the output.
-- `givesInputBack`, `input.contentSha256`, `renamed`, `convertedOnly`, and `unread` are new.
-- `restorable` and `count` are gone, and so is the action `merged`.
-- The file also covers the two directions of CycloneDX.
-- `--loss-list` also works for `bomsmith convert cdx` and `bomsmith convert spdx3-to-cdx`.
+This document is about version 5. `bomsmith restore` reads version 5 only.

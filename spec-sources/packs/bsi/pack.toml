@@ -1,6 +1,6 @@
 # BSI TR-03183-2 "Software Bill of Materials (SBOM)", version 2.1.0,
 # required fields of SBOMs and components (§5.2.1, §5.2.2). DRAFT: needs
-# human review (docs/open-questions.md B10). Fields required only "if they
+# human review (docs/development/open-questions.md B10). Fields required only "if they
 # exist" (§5.2.3, §5.2.4) cannot be decided from the document and are not
 # checked. The format requirement (§4) is met by reading the document.
 [pack]

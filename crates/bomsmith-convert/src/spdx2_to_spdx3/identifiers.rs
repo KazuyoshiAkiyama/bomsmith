@@ -241,7 +241,7 @@ fn input_ids(document: &Document) -> impl Iterator<Item = &str> {
 }
 
 /// Actors with the same digits, and an actor whose identifier is one of the input, get `-1`, `-2`, and so on in the
-/// order of name and email (G2 of `docs/ambiguities.md`).
+/// order of name and email (G2 of `docs/development/ambiguities.md`).
 fn ids_of_actors(document: &Document, input_ids: &HashSet<&str>) -> HashMap<Actor, String> {
     let mut rivals_by_id: HashMap<String, Vec<Actor>> = HashMap::new();
     for actor in actors_of(document).collect::<HashSet<_>>() {
@@ -525,7 +525,7 @@ impl<'a> Identifiers<'a> {
                 == Some((node.row, r.element.as_str(), r.related.as_str()))
     }
 
-    /// The relationships of SPDX 3 that keep the retreated entries (G49 of `docs/ambiguities.md`).
+    /// The relationships of SPDX 3 that keep the retreated entries (G49 of `docs/development/ambiguities.md`).
     pub(crate) fn retreated_relationships(
         &self,
         nodes: &[(RelationshipNode, &Relationship)],

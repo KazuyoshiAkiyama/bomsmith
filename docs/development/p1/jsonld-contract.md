@@ -8,7 +8,7 @@ The Lean files, the commands of `oracle`, and the scripts for them that this doc
 
 The document has one `@graph`, and its context is `spec-sources/spdx-context.jsonld`. `spdxId` or `@id` names a node object, and `type` or `@type` gives its classes. The value of a property is one member or a list of members. A member is a node object, a text, a number, or a boolean. The context says whether a text is an IRI, a name of a vocabulary, or a literal with a datatype.
 
-The reader differs from JSON-LD 1.1 in the following cases (J47 of B43 in `docs/open-questions.md`).
+The reader differs from JSON-LD 1.1 in the following cases (J47 of B43 in `docs/development/open-questions.md`).
 
 | Input | The reader | JSON-LD 1.1 |
 | --- | --- | --- |

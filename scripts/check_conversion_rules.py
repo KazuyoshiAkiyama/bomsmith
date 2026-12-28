@@ -2,8 +2,8 @@
 """Check (or with --write, regenerate) the generated blocks of docs/conversion-rules.md.
 
 The blocks are rendered from the output of `bomsmith rules`, `bomsmith tables`, and `bomsmith rules-to-spdx2`.
-Row formats: docs/p1/e3-contract.md C13 and the rules specification, section 8, and R15 of
-docs/p1/e4-contract.md for `bomsmith rules-to-spdx2`.
+Row formats: docs/development/p1/e3-contract.md C13 and the rules specification, section 8, and R15 of
+docs/development/p1/e4-contract.md for `bomsmith rules-to-spdx2`.
 """
 
 import argparse

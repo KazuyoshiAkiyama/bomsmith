@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks C5 to C13 of docs/p1/e3-contract.md. Set CARGO_FLAGS=--offline to
+# Checks C5 to C13 of docs/development/p1/e3-contract.md. Set CARGO_FLAGS=--offline to
 # build without the network.
 set -eu
 cd "$(dirname "$0")/.."

@@ -6,7 +6,7 @@ The Rust implementation of bomsmith does what the Lean model on the branch `lean
 
 The Rust code was written from the Lean model and its proofs. The model gets no more commits.
 
-- Until the end of R6, a comparison ran `oracle`, the binary of the model, and `bomsmith` on the test inputs and on generated documents. The last run had 24,939 pairs of results. 18 runs of the model did not finish in the time limit. 237 pairs differed. J60, J61, J64, J66, J67, and J68 of `docs/open-questions.md` explain them, except for two pairs from a loss list and an output that was changed at random. In one, the text of a detail differs. In the other, two packages with the same content exchange their Package URLs.
+- Until the end of R6, a comparison ran `oracle`, the binary of the model, and `bomsmith` on the test inputs and on generated documents. The last run had 24,939 pairs of results. 18 runs of the model did not finish in the time limit. 237 pairs differed. J60, J61, J64, J66, J67, and J68 of `docs/development/open-questions.md` explain them, except for two pairs from a loss list and an output that was changed at random. In one, the text of a detail differs. In the other, two packages with the same content exchange their Package URLs.
 - `tests/expected-results.tsv` holds the results of `bomsmith` after that comparison. `scripts/expected_results.py` runs every command on the test inputs and on generated documents, and compares the exit code and a hash of the written bytes with that file (J70). `scripts/damage.py` changes some of the generated documents at random, so that they also hold values that no program writes on purpose.
 - A change of the output on purpose needs `scripts/expected_results.py --write`. The commit says which results change and why.
 
@@ -42,8 +42,8 @@ Each function has one crate (J76). The binary `bomsmith` is in `bomsmith/`, and 
 | | `n_triples` | Writes a graph as N-Triples |
 | `bomsmith-fmt-spdx3` | | Reads SPDX 3 with `spdx3-rs`, applies the context, and writes JSON-LD |
 | `bomsmith-fmt-spdx2` | `document`, `tag_value` | Read and write SPDX 2.3 |
-| `bomsmith-fmt-cdx` | | Reads and writes CycloneDX. Its module `tables` has the tables of `docs/mapping/spdx3-cdx16.md`. |
-| `bomsmith-convert` | `mapping` | The tables of `docs/mapping/spdx2-spdx3.md` |
+| `bomsmith-fmt-cdx` | | Reads and writes CycloneDX. Its module `tables` has the tables of `docs/development/mapping/spdx3-cdx16.md`. |
+| `bomsmith-convert` | `mapping` | The tables of `docs/development/mapping/spdx2-spdx3.md` |
 | | `spdx2_to_spdx3` | The conversion from SPDX 2.3, the places that the reader leaves out, and the report |
 | | `spdx3_to_spdx2` | The conversion to SPDX 2.3, its validity check, and the report |
 | | `cdx_to_spdx3` | The conversion from CycloneDX |
@@ -106,15 +106,37 @@ Rust has no proofs. Each theorem of the model instead gives a property that a te
 
 A test covers the inputs that it runs, and a proof covers all inputs. The loss list makes up for a part of this difference. The Rust code computes `givesInputBack` for each input, from the loss list and the reconverted document. When a conversion rule drops a value, the loss list therefore still shows it. A value that the reader of the input drops is missing on both sides, and the loss list does not show it. The checks of R1 are the evidence for the reader.
 
+## What the theorems do not cover
+
+### The conversion to SPDX 3
+
+The conversion is a function `toSpdx3` from a parsed document to a list of RDF triples and a list of losses. Two theorems hold for every input, with no assumption about the document.
+
+- `toSpdx3_sound`: every output triple comes from the fixed structure of section 2 of the conversion rules, or from the rule of one input field.
+- `toSpdx3_complete`: every input field gives at least one triple, or a declared loss, or is in the list of section 9 of the conversion rules. No field is dropped silently.
+
+The theorems cover the parsed document. Three steps are outside them, and tests check those steps instead: the readers that parse JSON and tag-value text, the writer that turns triples into JSON-LD text, and the part of the report in section 8 of the conversion rules that lists input the readers did not read.
+
+### The conversion to SPDX 2.3
+
+The conversion is the function `toSpdx2` from an RDF graph to a document and a list of losses. It gives no result only when a subject of the graph is a literal. Two theorems hold for every input.
+
+- `toSpdx2_valid`: the document satisfies `Valid2` of `formal/Bomsmith/Spdx3To2/Types.lean`. The document and each element have the fields that SPDX 2.3 requires. Every reference in the document names an element of the document or of a listed external document. Every `LicenseRef-` and `DocumentRef-` that a license expression uses is defined. No identifier repeats.
+- `toSpdx2_respects_equiv`: two graphs that hold the same triples give the same document, up to the order of array members. The order of the triples does not matter.
+
+No theorem says that the report is complete, and no theorem covers a round trip. `scripts/check_to_spdx2.sh` runs the checks R5 to R12, R14, and R15 of `docs/development/p1/e4-contract.md` instead. R12 checks on a fixture that each literal of the input is in the output, or in a loss at its node that names its property. R14 checks that the bytes of the document, the report, and the tag-value text do not depend on the order of the triples or on the labels of blank nodes. R7 and R8 check round trips from SPDX 2.3.
+
+The proof of `toSpdx2_valid` rests on a last step, the validity step `makeValid` of `formal/Bomsmith/Spdx3To2/MakeValid.lean`. The validity step fills each required field that is absent or empty, and it removes each part that would break `Valid2`. The conversion compares the document before and after the validity step. It lists each filled field in `synthesized`, with the reason `SPDX 2.3 requires this field, and the node has no value for it.` It declares each value that the validity step removed or replaced as the loss `invalid-output` at the document node. The detail is the location of the field as JSON text, `: `, and the change. Check R13 of the model converted 20,000 random graphs to look for `invalid-output`, and section 14 of `docs/development/p1/e4-contract.md` lists the inputs that it missed.
+
 ## Speed and memory
 
 The table shows one run each on an SPDX 2.3 document of 48 MB, the result of `document(100000)` of `scripts/test_large_sbom.py`. It has 100,000 packages, 100,000 files, and 100,000 relationships. For documents like this one, the time and the memory grow in proportion to the size of the input. The list below gives inputs that need more. No tool is known to write them.
 
 - Many packages with one `SPDXID`, and many tag-value annotations for that identifier. Each package gets each annotation, as in the model. One thousand of both make one million annotations, which need 1.8 s and 0.3 GB, or 7.9 s and 2.9 GB with `--loss-list`. The report has 125 MB, because it holds the whole text of each repeated package.
-- A long chain of blank nodes in SPDX 3 below an element that SPDX 2.3 keeps. The report names each node of the chain by the whole path to it. 4,000 nodes give a report of 153 MB in 0.6 s, with 0.3 GB of memory. B52 of `docs/open-questions.md` records why this stays.
-- Annotations of SPDX 3 that share one creation information with many creators. The conversion reads the creators again for each annotation. The report has one entry for the creation information (B49 of `docs/open-questions.md`). 2,000 of both take 1.4 s, with 16 MB of memory.
+- A long chain of blank nodes in SPDX 3 below an element that SPDX 2.3 keeps. The report names each node of the chain by the whole path to it. 4,000 nodes give a report of 153 MB in 0.6 s, with 0.3 GB of memory. B52 of `docs/development/open-questions.md` records why this stays.
+- Annotations of SPDX 3 that share one creation information with many creators. The conversion reads the creators again for each annotation. The report has one entry for the creation information (B49 of `docs/development/open-questions.md`). 2,000 of both take 1.4 s, with 16 MB of memory.
 - A ring of blank nodes in SPDX 3, with `--loss-list`. The label of each node of a ring, and of each node that leads to one, is computed 65 times for each graph that the comparison labels. A ring of 8,000 nodes needs 3.3 s. A chain without a ring needs one label for each node.
-- License sets of SPDX 3 that each add a different member to one long expression. The conversions keep the expression of each license, so each set has its own copy. 1,000 sets that share an expression of 1 MiB need 1.0 GB, with 2.4 s for `convert spdx3` and 0.7 s for `convert spdx3-to-cdx`. Licenses that an operator makes from the same parts share one expression, so they add no copy. B47 of `docs/open-questions.md` records why this stays.
+- License sets of SPDX 3 that each add a different member to one long expression. The conversions keep the expression of each license, so each set has its own copy. 1,000 sets that share an expression of 1 MiB need 1.0 GB, with 2.4 s for `convert spdx3` and 0.7 s for `convert spdx3-to-cdx`. Licenses that an operator makes from the same parts share one expression, so they add no copy. B47 of `docs/development/open-questions.md` records why this stays.
 - Packages that share one license expression with many `LicenseRef-` identifiers. SPDX 2.3 states the whole expression in each package, and the report on the conversion to SPDX 3 names each package for each identifier. 1,000 packages with a set of 1,000 members need 0.5 s in each direction. The document of SPDX 2.3 has 32 MB, and the report of `convert json` has 133 MB.
 - An element of SPDX 3 with thousands of properties that several objects of `@graph` give in descending order. A file of 12 MB with 400 elements of 4,090 properties each needs 4.4 s, and 2.0 s in ascending order. A `VecDeque` in `SmallMap` removes the difference, but `convert json` then needs 4 % more time for an ordinary SBOM.
 
@@ -124,6 +146,6 @@ The table shows one run each on an SPDX 2.3 document of 48 MB, the result of `do
 | `convert spdx3` on the result | 21 s | 2.5 GB |
 | `convert spdx3-to-cdx` on the result | 38 s | 3.2 GB |
 
-The option `--loss-list` adds the largest part of the time of a conversion from SPDX 3, because it converts the output back and compares it with the input. Two threads do this work, one for the input and one for the converted output (B48 of `docs/open-questions.md`). When the system refuses a thread, one thread does all of it. For a document with 5,000 packages, 5,000 files, and 5,000 relationships, `convert spdx3` needs 3.9 s and 333 MB with the option. `convert spdx3-to-cdx` needs 5.9 s and 399 MB.
+The option `--loss-list` adds the largest part of the time of a conversion from SPDX 3, because it converts the output back and compares it with the input. Two threads do this work, one for the input and one for the converted output (B48 of `docs/development/open-questions.md`). When the system refuses a thread, one thread does all of it. For a document with 5,000 packages, 5,000 files, and 5,000 relationships, `convert spdx3` needs 3.9 s and 333 MB with the option. `convert spdx3-to-cdx` needs 5.9 s and 399 MB.
 
-The objects of `Json`, the properties of `Graph`, and the properties of the nodes that a conversion reads are in a `SmallMap`, a sorted `Vec`. J72 of `docs/open-questions.md` gives the reason and the numbers before and after. A conversion writes its report one entry at a time (J73). The text of an SPDX 3 document is made one node at a time, without a JSON tree of the whole document.
+The objects of `Json`, the properties of `Graph`, and the properties of the nodes that a conversion reads are in a `SmallMap`, a sorted `Vec`. J72 of `docs/development/open-questions.md` gives the reason and the numbers before and after. A conversion writes its report one entry at a time (J73). The text of an SPDX 3 document is made one node at a time, without a JSON tree of the whole document.

@@ -1,4 +1,4 @@
-//! Converts SPDX 3.0.1 to CycloneDX by section 5 of `docs/mapping/spdx3-cdx16.md`.
+//! Converts SPDX 3.0.1 to CycloneDX by section 5 of `docs/development/mapping/spdx3-cdx16.md`.
 //!
 //! The conversion converts its output back to SPDX 3. A triple of the input that does not come back is a loss.
 

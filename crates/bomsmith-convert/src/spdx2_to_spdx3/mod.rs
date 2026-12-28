@@ -1,4 +1,4 @@
-//! Converts SPDX 2.3 to SPDX 3.0.1 by the tables of `docs/mapping/spdx2-spdx3.md`.
+//! Converts SPDX 2.3 to SPDX 3.0.1 by the tables of `docs/development/mapping/spdx2-spdx3.md`.
 
 pub(crate) mod identifiers;
 pub(crate) mod loss_kind;
@@ -29,7 +29,7 @@ use loss_kind::LossKind;
 pub(crate) const RETREATED_RELATIONSHIP: &str = "bomsmith:spdx2:relationship";
 pub(crate) const RETREATED_REVIEW: &str = "bomsmith:spdx2:reviewed";
 pub(crate) const RETREATED_ANNOTATION: &str = "bomsmith:spdx2:annotation";
-/// The SPDX guide from 2.3 to 3.0 recommends this text (B35 of `docs/open-questions.md`).
+/// The SPDX guide from 2.3 to 3.0 recommends this text (B35 of `docs/development/open-questions.md`).
 pub(crate) const LICENSE_INFO_PREFIX: &str = "SPDX 2.X LicenseInfoInFiles: ";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

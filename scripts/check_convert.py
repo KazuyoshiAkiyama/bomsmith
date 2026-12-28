@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks C9 and C10 of docs/p1/e3-contract.md for the SPDX 2.3 to SPDX 3.0.1 conversion.
+"""Checks C9 and C10 of docs/development/p1/e3-contract.md for the SPDX 2.3 to SPDX 3.0.1 conversion.
 
   losses REPORT.json EXPECTED.tsv             C9: the losses of the report, each with its count and detail
   expect INPUT.spdx.json OUTPUT.json REPORT.json EXPECT.tsv

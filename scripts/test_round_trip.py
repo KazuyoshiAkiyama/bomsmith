@@ -707,7 +707,7 @@ class ExternalRefComment(unittest.TestCase):
 
 
 class Homepage(unittest.TestCase):
-    """The official converters of SPDX write a `homepage` with no check (B35 of `docs/open-questions.md`)."""
+    """The official converters of SPDX write a `homepage` with no check (B35 of `docs/development/open-questions.md`)."""
 
     def convert(self, homepage, name):
         d = doc(packages=[pkg(homepage=homepage)], documentDescribes=["SPDXRef-p1"])
@@ -730,7 +730,7 @@ class Homepage(unittest.TestCase):
 
 
 class LicenseInfoFromFiles(unittest.TestCase):
-    """The annotation that the SPDX guide from 2.3 to 3.0 recommends (B35 of `docs/open-questions.md`)."""
+    """The annotation that the SPDX guide from 2.3 to 3.0 recommends (B35 of `docs/development/open-questions.md`)."""
 
     KIND = "spdx2-to-spdx3/license-info-from-files"
 

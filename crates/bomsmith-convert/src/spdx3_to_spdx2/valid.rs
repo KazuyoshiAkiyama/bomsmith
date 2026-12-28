@@ -76,7 +76,7 @@ fn snippet_expressions(s: &Snippet) -> impl Iterator<Item = &String> {
 }
 
 /// Fills each field that SPDX 2.3 requires. Then it removes each part that breaks a rule of section 10.2 of
-/// `docs/mapping/spdx2-spdx3.md`. The conversion makes no such part, so a removal shows a defect.
+/// `docs/development/mapping/spdx2-spdx3.md`. The conversion makes no such part, so a removal shows a defect.
 pub(super) fn make_valid(document: &mut Document, document_node: &Term, state: &mut State) {
     let mut validity = Validity {
         document_node,

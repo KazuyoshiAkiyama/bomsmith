@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of `bomsmith convert spdx3`, the conversion from SPDX 3.0.1 to SPDX 2.3 (`docs/p1/e4-contract.md`).
+"""Tests of `bomsmith convert spdx3`, the conversion from SPDX 3.0.1 to SPDX 2.3 (`docs/development/p1/e4-contract.md`).
 
 Each test writes a small SPDX 3 JSON-LD input under `target/convert-to-spdx2-tests/`,
 runs the command as a user does, and asserts the written document, the report,
@@ -142,7 +142,7 @@ class NodeIris(Case):
 
 class MadeUpNamespace(Case):
     """D2: with no namespace in the input, the conversion makes one up. It must not
-    depend on blank node labels or on the order of the triples (R14 of `docs/p1/e4-contract.md`)."""
+    depend on blank node labels or on the order of the triples (R14 of `docs/development/p1/e4-contract.md`)."""
 
     IRIS = "https://example.org/pkg/"
 
@@ -440,7 +440,7 @@ class FileWithNoChecksum(Case):
 
 
 class LostParts(Case):
-    """Section 22 of `docs/p1/e4-contract.md`."""
+    """Section 22 of `docs/development/p1/e4-contract.md`."""
 
     def input(self, *nodes, creator=NS + "me", package=None, doc_type="SpdxDocument"):
         doc = dict(document(NS, NS + "SPDXRef-p"), type=doc_type)
@@ -653,7 +653,7 @@ class LostParts(Case):
 
 
 class EqualForms(Case):
-    """B36 of `docs/open-questions.md`: `docs/conversion-rules.md` section 11, "Limits", lists forms that say
+    """B36 of `docs/development/open-questions.md`: `docs/conversion-rules.md` section 11, "Limits", lists forms that say
     one thing."""
 
     SBOM, DOC, P, Q = (NS + i for i in ("SPDXRef-sbom", "SPDXRef-DOCUMENT", "SPDXRef-p", "SPDXRef-q"))
@@ -743,7 +743,7 @@ class EqualForms(Case):
 
 
 class BlankNodeStrings(Case):
-    """Row G50 of `docs/ambiguities.md`: the type of the term in the context decides whether a string names a node."""
+    """Row G50 of `docs/development/ambiguities.md`: the type of the term in the context decides whether a string names a node."""
 
     def losses_of(self, term, node):
         o = convert("blank-" + term, graph(
@@ -768,7 +768,7 @@ class BlankNodeStrings(Case):
 
 
 class LicenseListVersion(Case):
-    """Row G22 of `docs/ambiguities.md`: `a.b.0` is written `a.b`; two versions equal after that are no loss."""
+    """Row G22 of `docs/development/ambiguities.md`: `a.b.0` is written `a.b`; two versions equal after that are no loss."""
 
     def versions(self, v1, v2):
         nodes = [creation("_:ci", NS + "SPDXRef-acme"),
@@ -810,7 +810,7 @@ def distributed_package(*hashes, name="p.tgz"):
 
 
 class DistributionFile(Case):
-    """Row G24 of `docs/ambiguities.md`: the distribution file comes back as `packageFileName` only when each of its
+    """Row G24 of `docs/development/ambiguities.md`: the distribution file comes back as `packageFileName` only when each of its
     hashes has one algorithm and one value; otherwise it is a file, and the extra value a loss."""
 
     SHA256 = "https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha256"
@@ -899,7 +899,7 @@ class DistributionFile(Case):
 
 
 class OtherDocumentChecksum(Case):
-    """`docs/conversion-rules.md` section 11, "External documents", and `docs/mapping/spdx2-spdx3.md` section 8: the checksum of an other-document
+    """`docs/conversion-rules.md` section 11, "External documents", and `docs/development/mapping/spdx2-spdx3.md` section 8: the checksum of an other-document
     entry is written in lowercase, and a value that changes is listed as synthesized."""
 
     OTHER = "https://other.example/doc#"
@@ -1014,7 +1014,7 @@ class LowercasedChecksum(Case):
 
 
 class ListedLicense(Case):
-    """Row G35 of `docs/ambiguities.md`: a `ListedLicense` gives its identifier only when its IRI is one of the SPDX
+    """Row G35 of `docs/development/ambiguities.md`: a `ListedLicense` gives its identifier only when its IRI is one of the SPDX
     License List; any other is no string, a loss at the relationship, and an unwritten node."""
 
     def concluded(self, *licenses, member_of=None):
@@ -1148,7 +1148,7 @@ class BlankNodeLabels(LabelFree):
 
 
 class BlankElement(LabelFree):
-    """Row G37 of `docs/ambiguities.md`: a blank node that no rule read is `unsupported-element`, also
+    """Row G37 of `docs/development/ambiguities.md`: a blank node that no rule read is `unsupported-element`, also
     when the document lists it in `element` or `rootElement`."""
 
     BLANK = {"type": "software_Package", "@id": "_:bp", "creationInfo": "_:ci", "name": "mkBlankPkgName",
@@ -1245,7 +1245,7 @@ class ForgedClassText(LabelFree):
 
 
 class IdentifierCollision(Case):
-    """D8 and R13 of `docs/p1/e4-contract.md`: no two elements and no two license definitions get one identifier. An
+    """D8 and R13 of `docs/development/p1/e4-contract.md`: no two elements and no two license definitions get one identifier. An
     element keeps its natural identifier, and an element whose generated identifier is taken gets the
     hash of its IRI and a counter, with the loss `generated-identifier`."""
 
@@ -1277,10 +1277,10 @@ class IdentifierCollision(Case):
 
 
 class RangeNumber(Case):
-    """D7 and R13 of `docs/p1/e4-contract.md`: a snippet is written only with a range that the rule can write. A number
+    """D7 and R13 of `docs/development/p1/e4-contract.md`: a snippet is written only with a range that the rule can write. A number
     of a range that is not a literal is `unsupported-property` at the snippet, and a snippet with no
     other range is not written, with the losses of a snippet with no range. The range is also
-    `unsupported-property`, as in a written snippet (`docs/p1/e4-contract.md` section 19)."""
+    `unsupported-property`, as in a written snippet (`docs/development/p1/e4-contract.md` section 19)."""
 
     def snippet(self, begin):
         f = element("software_File", NS + "SPDXRef-f", name="f",
@@ -1326,7 +1326,7 @@ class RangeDigits(Case):
 
 
 class RootSbomName(Case):
-    """D11 and `docs/p1/e4-contract.md` section 16: the name of the root Sbom is no loss only when the output holds
+    """D11 and `docs/development/p1/e4-contract.md` section 16: the name of the root Sbom is no loss only when the output holds
     it as the name of the document."""
 
     def named(self, doc_name, sbom_name):
@@ -1352,7 +1352,7 @@ class RootSbomName(Case):
 
 
 class UnwrittenRoot(Case):
-    """D9 and `docs/p1/e4-contract.md` section 16: a member of `rootElement` of the document or of the root Sbom
+    """D9 and `docs/development/p1/e4-contract.md` section 16: a member of `rootElement` of the document or of the root Sbom
     that the output does not hold is `unsupported-property` there, and so is a member of `element`
     that is the subject of no triple and no external document lists. The root Sbom and a written root are no loss."""
 
@@ -1542,7 +1542,7 @@ class ReaderLabels(Case):
 
 
 class TextValue(LabelFree):
-    """Row G36 of `docs/ambiguities.md`: a field of text takes a literal only. Any other value is
+    """Row G36 of `docs/development/ambiguities.md`: a field of text takes a literal only. Any other value is
     `unsupported-property` at the owner, and a blank node is then declared by the sweep."""
 
     def test_values_that_are_not_literals(self):

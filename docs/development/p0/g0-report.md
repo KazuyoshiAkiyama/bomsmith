@@ -13,7 +13,7 @@ The actual time is Claude's working time read from commit timestamps. It is a ro
 | # | Work | Result | Estimate | Actual (rough) | Commit |
 | --- | --- | --- | --- | --- | --- |
 | W0 | Scaffold | Done. Lean 4.36.0, and only Batteries v4.36.0. Axiom check (`#assert_standard_axioms`, `lake test`), CI, and a copy of the tests and the specification from 0.1. | 1 day | 30 minutes | 5ba9c15 |
-| W1 | Document-level correspondence table | Done. Written on 12-02 as section 10 of 0.1 `docs/mapping/spdx2-spdx3.md`, then copied. | 2 days | not recorded | none |
+| W1 | Document-level correspondence table | Done. Written on 12-02 as section 10 of 0.1 `docs/development/mapping/spdx2-spdx3.md`, then copied. | 2 days | not recorded | none |
 | W2 | Generator | Done. 34 classes, 14 vocabularies, 77 properties. It fails on a construct it does not handle. Meets G0 condition 1. | 5 days | 30 minutes | d560cd3 |
 | W3 | Graph layer | Done. All 25 SPDX 3 examples from spdx-examples decode. Meets G0 condition 2. | 3 days | 15 minutes | 8a6fe26 |
 | W4 | Round-trip theorem | Done (`decode_encode`, 34 lines). | 3 days | 10 minutes | 8a6fe26 |
@@ -75,7 +75,7 @@ Recommendation: A, everything in Lean. The reader finishes in the same CPU time.
 1. Approval of the theorem statements (W5b). Decided on 2026-12-03: approved as they stand (`≈` means "has the same triples", and the element part of I6 stays as it is). The subjects are I2, I3, I6, and the definition of `LossComplete` (`Proofs/Project.lean`). Two further points.
    - W4 defines `≈` as "has the same triples (order and duplicates ignored)". W3 in the Doc says "equality of normal forms". The meaning is the same, and the proof stays short. To match equality of normal forms, add a sorting lemma.
    - The element part of I6 follows the definition that creates the loss (`Ctx.unsupported`), so it follows almost from the definition. To make it stronger, define "a type that cannot be written in SPDX 2.3" independently of the projection.
-2. Whether the stand-in Sbom is a loss. On input that has no `SpdxDocument`, an Sbom stands in for the document (D1). 0.1 also records that Sbom as a loss. Lean does not. (a) Follow Lean. It is written as the document, so it is not lost. (b) Follow 0.1. The recommendation is (a). Decided on 2026-12-03: (a), follow Lean (recorded as D11 in `docs/mapping/spdx2-spdx3.md` section 10.1). This one difference in the differential test is an intended difference from 0.1.
+2. Whether the stand-in Sbom is a loss. On input that has no `SpdxDocument`, an Sbom stands in for the document (D1). 0.1 also records that Sbom as a loss. Lean does not. (a) Follow Lean. It is written as the document, so it is not lost. (b) Follow 0.1. The recommendation is (a). Decided on 2026-12-03: (a), follow Lean (recorded as D11 in `docs/development/mapping/spdx2-spdx3.md` section 10.1). This one difference in the differential test is an intended difference from 0.1.
 3. The verification method for the implementation. Decided on 2026-12-03, the G0 verdict: A, everything in Lean. Measure the memory difference again with a streaming read at the start of P1.
 4. How to treat SHACL-SPARQL. Still open (a decision item in the Doc).
 5. The order in which P1 widens the scope. The AI, Dataset, and ExpandedLicensing classes (difference 1 in the differential test), and element-level correspondence (difference 2).

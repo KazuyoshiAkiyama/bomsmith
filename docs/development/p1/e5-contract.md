@@ -2,9 +2,9 @@
 
 The Lean files, the commands of `oracle`, and the scripts for them that this document names are on the branch `lean-model`. `main` has the Rust implementation ([rust-implementation.md](../rust-implementation.md)).
 
-- Scope: work item E5 of `docs/p1/stage1.md`. The first direction reads CycloneDX JSON with the reader of E2, and writes SPDX 3.0.1 JSON-LD and a report.
-- Mapping source: `docs/mapping/spdx3-cdx16.md`, which the maintainer approved on 2026-12-26.
-- Theorem statements: section 3. The maintainer approved the statements of stages 1 and 2 on 2026-12-26, and `vulnerabilities_cover` and `vulnerabilities_kept` of stage 3 on the same day. J8 of B43 in `docs/open-questions.md` adopts `affects_written` and `affects_silent`.
+- Scope: work item E5 of `docs/development/p1/stage1.md`. The first direction reads CycloneDX JSON with the reader of E2, and writes SPDX 3.0.1 JSON-LD and a report.
+- Mapping source: `docs/development/mapping/spdx3-cdx16.md`, which the maintainer approved on 2026-12-26.
+- Theorem statements: section 3. The maintainer approved the statements of stages 1 and 2 on 2026-12-26, and `vulnerabilities_cover` and `vulnerabilities_kept` of stage 3 on the same day. J8 of B43 in `docs/development/open-questions.md` adopts `affects_written` and `affects_silent`.
 
 ## 1. Shape of the conversion
 
@@ -12,7 +12,7 @@ The conversion works on the JSON objects of the input. The typed reader first re
 
 `formal/Bomsmith/CdxToSpdx3/Input.lean` lists the objects that become elements and gives each its IRI. An item is one key of the document, of `metadata`, or of a component. `Rules.lean` has one rule for each key. The rules for `services` and `vulnerabilities` make each entry an element, and these entries are not items. A rule returns triples and says whether they are exact. When they are not exact, or when no rule exists, the conversion also writes the JSON value to the extension of the element.
 
-The only loss in this direction is a Unicode escape that is no character (`cdx-to-spdx3/lone-surrogate`). The order of a list and the repetition of equal items are differences of form and not losses (B36 of `docs/open-questions.md`).
+The only loss in this direction is a Unicode escape that is no character (`cdx-to-spdx3/lone-surrogate`). The order of a list and the repetition of equal items are differences of form and not losses (B36 of `docs/development/open-questions.md`).
 
 The design that was not chosen has the shape of the conversion from SPDX 2.3: rules on the typed document, and a declared loss for a field with no rule. It would need a second path for the keys that the model does not hold.
 
@@ -73,7 +73,7 @@ Stage 3 adds these statements.
 | `affects_written` | When the `ref` of a member of `affects` names an element or a BOM-Link, the output has a relationship between the vulnerability and that target. With a known `analysis.state`, the relationship has the VEX class and the type of that state, from the vulnerability. Otherwise it is a `hasAssociatedVulnerability` from the target. The premises are that the vulnerability reads, and that the member states a relationship. A member states none when the `state` is `exploitable` or not known, its `versions` is not empty, and each of them has the `status` `unaffected` or `unknown`. |
 | `affects_silent` | When the `state` is `exploitable` or not known, and every member of `affects` has a `versions` that is not empty and whose `status` values are all `unaffected` or `unknown`, `affects` gives no triple. |
 
-Stage 4a adds these statements for the conversion from SPDX 3 to CycloneDX, in `formal/Bomsmith/Proofs/Spdx3ToCdx.lean`. J16 of B43 in `docs/open-questions.md` adopts them.
+Stage 4a adds these statements for the conversion from SPDX 3 to CycloneDX, in `formal/Bomsmith/Proofs/Spdx3ToCdx.lean`. J16 of B43 in `docs/development/open-questions.md` adopts them.
 
 | Theorem | Statement |
 | --- | --- |
@@ -105,7 +105,7 @@ These points have no proof.
 | K6 | CycloneDX to SPDX 3 to CycloneDX | 300 random documents come back with no loss. A document in which two objects have one `bom-ref` comes back too, but the losses can name the IRIs that the two exchange. |
 | K7 | The rules and the losses of the conversion to CycloneDX | Each test compares the output and the losses with values written by hand. |
 
-On 2026-12-26, two checks also ran outside the repository. The 66 official samples of `docs/p1/stage1.md` section 7 all came back by K4. `xtask validate-spdx3` found 0 violations in the outputs of these samples and of 300 random documents.
+On 2026-12-26, two checks also ran outside the repository. The 66 official samples of `docs/development/p1/stage1.md` section 7 all came back by K4. `xtask validate-spdx3` found 0 violations in the outputs of these samples and of 300 random documents.
 
 ## 5. Choices that the mapping leaves to the code
 

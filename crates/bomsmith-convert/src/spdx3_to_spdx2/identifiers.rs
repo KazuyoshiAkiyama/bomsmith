@@ -390,7 +390,7 @@ pub(super) fn written_elements<'g>(nodes: &Nodes<'g>) -> HashMap<&'g Term, Writt
     written
 }
 
-/// The file that the conversion to SPDX 3 makes of `packageFileName` (G24 of `docs/ambiguities.md`).
+/// The file that the conversion to SPDX 3 makes of `packageFileName` (G24 of `docs/development/ambiguities.md`).
 pub(super) struct DistributionFile<'g> {
     pub relationship: &'g Term,
     pub file: &'g Term,
