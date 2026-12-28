@@ -15,8 +15,8 @@ use std::collections::HashSet;
 
 use data::{Index, data_graph, untyped_external_iris};
 use host::Sets;
-use rules::Rule;
 pub use rules::Severity;
+use rules::{Rule, Target};
 use shapes::Checker;
 pub(crate) use shapes::Finding;
 
@@ -83,7 +83,9 @@ impl PackResult {
 
 pub fn check(document: &Graph, packs: &[&'static Pack]) -> Result<Vec<PackResult>, String> {
     let data = data_graph(document)?;
-    let index = Index::new(document, &data);
+    let rules = packs.iter().flat_map(|pack| pack.rules);
+    let targets = rules.flat_map(|rule| rule.targets);
+    let index = Index::new(document, &data, targets.filter_map(Target::predicate));
     let external = untyped_external_iris(document);
     let is_external = |finding: &Finding| {
         finding.component == CLASS

@@ -3,14 +3,14 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
-use super::data::{Index, objects, text};
+use super::data::{Index, Node, objects, text};
 use super::expression::{Bindings, order, value_of};
 use super::host::{Sets, matches_pattern};
 use super::query::Queries;
 use super::rules::{
     Constant, Constraint, NodeKind, Rule, Select, Severity, Shape, Target, ValueTest,
 };
-use bomsmith_model::graph::{Term, XSD, key};
+use bomsmith_model::graph::{Objects, Term, XSD, key};
 
 pub(super) const LEXICAL_FORMS: [(&str, &str); 6] = [
     ("positiveInteger", r"^\+?0*[1-9][0-9]*$"),
@@ -150,53 +150,73 @@ impl<'i, 'g> Checker<'i, 'g> {
     }
 
     pub(crate) fn check_rule(&self, rule: &'static Rule, found: &mut Vec<Finding>) {
-        let mut focuses = BTreeSet::new();
-        for target in rule.targets {
-            let nodes = &self.index.data.nodes;
-            match target {
-                Target::Class(class) => {
-                    focuses.extend(
-                        self.index
-                            .document_nodes_of_class
-                            .get(class)
-                            .into_iter()
-                            .flatten()
-                            .copied(),
-                    );
-                }
-                Target::SubjectsOf(property) => focuses.extend(
-                    nodes
-                        .iter()
-                        .filter(|(_, p)| p.contains_key(*property))
-                        .map(|(node, _)| node),
-                ),
-                Target::ObjectsOf(property) => {
-                    let values = nodes.values().filter_map(|p| p.get(*property));
-                    focuses.extend(values.flat_map(|values| values.iter()));
-                }
+        let of_targets: Vec<_>;
+        let focuses: &[Node] = match rule.targets {
+            [Target::Class(class)] => {
+                let nodes = self.index.document_nodes_of_class.get(class);
+                nodes.map_or(&[], Vec::as_slice)
             }
-        }
+            targets => {
+                let terms = targets.iter().flat_map(|target| self.targets(target));
+                let terms: BTreeSet<_> = terms.collect();
+                of_targets = terms.into_iter().map(|t| self.index.node(t)).collect();
+                &of_targets
+            }
+        };
         for focus in focuses {
-            self.check(&rule.shape, focus, found);
+            self.check(&rule.shape, *focus, found);
         }
     }
 
-    fn conforms(&self, shape: &'static Shape, focus: &Term) -> bool {
+    fn targets(&self, target: &Target) -> Vec<&'g Term> {
+        let with = |property| {
+            self.index
+                .nodes_with_predicate
+                .get(property)
+                .into_iter()
+                .flatten()
+        };
+        match target {
+            Target::Class(class) => {
+                let of_class = self.index.document_nodes_of_class.get(class);
+                of_class.into_iter().flatten().map(|(t, _)| *t).collect()
+            }
+            Target::SubjectsOf(property) => with(property).map(|((t, _), _)| *t).collect(),
+            Target::ObjectsOf(property) => with(property)
+                .flat_map(|(_, values)| values.iter())
+                .collect(),
+        }
+    }
+
+    fn conforms(&self, shape: &'static Shape, focus: &'g Term) -> bool {
         let mut found = Vec::new();
-        self.check(shape, focus, &mut found);
+        self.check(shape, self.index.node(focus), &mut found);
         found.is_empty()
     }
 
-    fn check(&self, shape: &'static Shape, focus: &Term, found: &mut Vec<Finding>) {
-        let mut values = BTreeSet::from([focus]);
-        for property in shape.path {
-            let next = values
-                .iter()
-                .flat_map(|v| objects(self.index.data, v, property));
-            values = next.collect();
-        }
+    fn check(&self, shape: &'static Shape, node: Node<'g>, found: &mut Vec<Finding>) {
+        let (focus, properties) = node;
+        let (one, many);
+        let values: &[&'g Term] = match shape.path {
+            [] => {
+                one = [focus];
+                &one
+            }
+            [first, rest @ ..] => {
+                let of_first = properties.and_then(|p| p.get(*first));
+                let mut next: Vec<_> = of_first.into_iter().flat_map(Objects::iter).collect();
+                for property in rest {
+                    let after = next
+                        .iter()
+                        .flat_map(|v| objects(self.index.data, v, property));
+                    next = after.collect::<BTreeSet<_>>().into_iter().collect();
+                }
+                many = next;
+                &many
+            }
+        };
         for constraint in shape.constraints {
-            self.check_constraint(shape, constraint, focus, &values, found);
+            self.check_constraint(shape, constraint, node, values, found);
         }
     }
 
@@ -204,11 +224,12 @@ impl<'i, 'g> Checker<'i, 'g> {
         &self,
         shape: &'static Shape,
         constraint: &'static Constraint,
-        focus: &Term,
-        values: &BTreeSet<&Term>,
+        node: Node<'g>,
+        values: &[&'g Term],
         found: &mut Vec<Finding>,
     ) {
-        let mut each_that_fails = |component, fails: &dyn Fn(&Term) -> bool| {
+        let (focus, _) = node;
+        let mut each_that_fails = |component, fails: &dyn Fn(&'g Term) -> bool| {
             let failing = values.iter().filter(|value| fails(value));
             found.extend(failing.map(|value| shape.finding(component, focus, Some(value))));
         };
@@ -250,9 +271,14 @@ impl<'i, 'g> Checker<'i, 'g> {
                 );
             }
             Constraint::Property(inner) => {
-                values
-                    .iter()
-                    .for_each(|value| self.check(inner, value, found));
+                for value in values {
+                    let of_value = if std::ptr::eq(*value, focus) {
+                        node
+                    } else {
+                        self.index.node(value)
+                    };
+                    self.check(inner, of_value, found);
+                }
             }
             Constraint::Not(inner) => each_that_fails("not", &|v| self.conforms(inner, v)),
             Constraint::And(all) => {

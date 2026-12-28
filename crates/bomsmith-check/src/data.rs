@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::generated::{INDIVIDUALS, SUPER_CLASSES};
-use bomsmith_model::graph::{Graph, Iri, Objects, RDF_TYPE, Term};
+use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term};
 use bomsmith_model::json::ELEMENTS;
 
 const CORE: &str = "https://spdx.org/rdf/3.0.1/terms/Core/";
@@ -14,6 +14,8 @@ pub(super) fn text(term: &Term) -> Option<&str> {
     }
 }
 
+pub(super) type Node<'g> = (&'g Term, Option<&'g Properties>);
+
 pub(super) fn objects<'g>(
     graph: &'g Graph,
     node: &Term,
@@ -23,19 +25,22 @@ pub(super) fn objects<'g>(
     objects.into_iter().flat_map(Objects::iter)
 }
 
+fn values<'g>(properties: &'g Properties, predicate: &str) -> impl Iterator<Item = &'g Term> {
+    let objects = properties.get(predicate);
+    objects.into_iter().flat_map(Objects::iter)
+}
+
 pub(super) fn data_graph(document: &Graph) -> Result<Graph, String> {
     let core = |name: &str| format!("{CORE}{name}");
     let (from, to, kind) = (core("from"), core("to"), core("relationshipType"));
     let relationships = || {
-        document.nodes.keys().flat_map(|node| {
-            let kinds = objects(document, node, &kind);
-            kinds.map(move |kind| (node, kind))
-        })
+        document
+            .nodes
+            .values()
+            .flat_map(|properties| values(properties, &kind).map(move |kind| (properties, kind)))
     };
     let pairs: usize = relationships()
-        .map(|(node, _)| {
-            objects(document, node, &from).count() * objects(document, node, &to).count()
-        })
+        .map(|(p, _)| values(p, &from).count() * values(p, &to).count())
         .sum();
     if pairs > ELEMENTS {
         return Err(format!(
@@ -43,12 +48,12 @@ pub(super) fn data_graph(document: &Graph) -> Result<Graph, String> {
         ));
     }
     let mut data = document.clone();
-    for (node, kind) in relationships() {
+    for (properties, kind) in relationships() {
         let Term::Iri(kind) = kind else { continue };
         let name = kind.split("/RelationshipType/").last().unwrap_or(kind);
         let edge: Iri = format!("{RELATION}{name}").into();
-        for source in objects(document, node, &from) {
-            for target in objects(document, node, &to) {
+        for source in values(properties, &from) {
+            for target in values(properties, &to) {
                 data.insert(source, &edge, target.clone());
             }
         }
@@ -77,43 +82,62 @@ pub(super) fn untyped_external_iris(document: &Graph) -> HashSet<&str> {
 
 pub(super) struct Index<'g> {
     pub data: &'g Graph,
+    pub nodes_with_predicate: HashMap<&'g str, Vec<(Node<'g>, &'g Objects)>>,
     pub holders: HashMap<&'g Term, Vec<(&'g Term, &'g Iri)>>,
-    pub document_nodes_of_class: HashMap<&'g str, Vec<&'g Term>>,
+    pub document_nodes_of_class: HashMap<&'g str, Vec<Node<'g>>>,
 }
 
 impl<'g> Index<'g> {
-    pub(crate) fn new(document: &Graph, data: &'g Graph) -> Index<'g> {
+    pub(crate) fn new(
+        document: &Graph,
+        data: &'g Graph,
+        targeted: impl Iterator<Item = &'static str>,
+    ) -> Index<'g> {
         let mut super_classes: HashMap<&str, Vec<&'static str>> = HashMap::new();
         for (class, above) in SUPER_CLASSES {
             super_classes.entry(class).or_default().push(above);
         }
         let mut holders: HashMap<_, Vec<_>> = HashMap::new();
         let mut document_nodes_of_class: HashMap<_, Vec<_>> = HashMap::new();
+        let mut nodes_with_predicate: HashMap<&str, Vec<_>> =
+            targeted.map(|predicate| (predicate, Vec::new())).collect();
+        let mut document_nodes_in_term_order = document.nodes.keys().peekable();
         for (node, properties) in &data.nodes {
             for (predicate, objects) in properties {
+                if let Some(with) = nodes_with_predicate.get_mut(&**predicate) {
+                    with.push(((node, Some(properties)), objects));
+                }
                 for object in objects.iter() {
                     holders.entry(object).or_default().push((node, predicate));
                 }
             }
-            if !document.nodes.contains_key(node) {
+            if document_nodes_in_term_order.next_if_eq(&node).is_none() {
                 continue;
             }
-            let mut classes = HashSet::new();
-            for class in objects(data, node, RDF_TYPE) {
-                if let Term::Iri(class) = class {
-                    classes.insert(&**class);
-                    classes.extend(super_classes.get(&**class).into_iter().flatten().copied());
+            for class in values(properties, RDF_TYPE) {
+                let Term::Iri(class) = class else { continue };
+                let above = super_classes.get(&**class).into_iter().flatten().copied();
+                for class in std::iter::once(&**class).chain(above) {
+                    let nodes: &mut Vec<Node> = document_nodes_of_class.entry(class).or_default();
+                    if nodes
+                        .last()
+                        .is_none_or(|(last, _)| !std::ptr::eq(*last, node))
+                    {
+                        nodes.push((node, Some(properties)));
+                    }
                 }
-            }
-            for class in classes {
-                document_nodes_of_class.entry(class).or_default().push(node);
             }
         }
         Index {
             data,
+            nodes_with_predicate,
             holders,
             document_nodes_of_class,
         }
+    }
+
+    pub(crate) fn node(&self, term: &'g Term) -> Node<'g> {
+        (term, self.data.nodes.get(term))
     }
 
     pub(crate) fn is_instance(&self, node: &Term, class: &str) -> bool {

@@ -55,6 +55,15 @@ pub(super) enum Target {
     ObjectsOf(&'static str),
 }
 
+impl Target {
+    pub(crate) fn predicate(&self) -> Option<&'static str> {
+        match self {
+            Target::Class(_) => None,
+            Target::SubjectsOf(property) | Target::ObjectsOf(property) => Some(property),
+        }
+    }
+}
+
 pub(super) struct Rule {
     pub targets: &'static [Target],
     pub shape: Shape,
