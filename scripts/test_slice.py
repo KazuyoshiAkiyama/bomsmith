@@ -96,12 +96,13 @@ class Slice(unittest.TestCase):
         document = cyclonedx(lib, {"bom-ref": "HID-2", "name": "HID-2", "version": "1"})
         document["services"] = [{"bom-ref": "svc", "name": "svc", "services": [{"bom-ref": "HID-3", "name": "HID-3"}]}]
         document["dependencies"] = [{"ref": "HID-2", "dependsOn": ["lib"], "provides": ["svc"]}, {"ref": "lib", "dependsOn": ["svc"]}]
-        document["vulnerabilities"] = [{"id": "CVE-2026-0001", "affects": [{"ref": "lib"}, {"ref": "HID-4"}, {"ref": "HID-2"}]}]
+        document["vulnerabilities"] = [{"id": "CVE-2026-0001", "affects": [{"ref": "lib"}, {"ref": "HID-4"}, {"ref": "HID-2"}],
+                                        "tools": {"components": [{"type": "application", "name": "HID-5"}]}}]
         out, report = self.sliced(document, "--root", "lib")
         self.assertEqual((names(out), "HID" in json.dumps(out), "optional" in json.dumps(out)), (["lib", "svc"], False, True))
-        self.assertLessEqual({"cyclonedx.pedigree", "cyclonedx.service"}, set(report["leftOut"]))
+        self.assertLessEqual({"cyclonedx.pedigree", "cyclonedx.service", "cyclonedx.vulnerability.tools"}, set(report["leftOut"]))
         whole, _ = self.sliced(document, "--root", "lib", "--root", "HID-2", "--root", "svc", "--root", "HID-3")
-        self.assertIn("HID-1", json.dumps(whole))
+        self.assertEqual([name in json.dumps(whole) for name in ("HID-1", "HID-5")], [True] * 2)
 
     def spdx3(self, *elements, imports=(), maps=()):
         external = [{"type": "ExternalMap", "externalSpdxId": i} for i in imports]
@@ -174,7 +175,7 @@ class Slice(unittest.TestCase):
 
     def test_a_mistake_exits_with_2_and_writes_nothing(self):
         for options, wanted in ((["--root", "none"], "no component fits none"), ([], "usage"), (["--root", "app", "--depth", "x"], "--depth x"),
-                                (["--root", "app", "--type", "DEPENDS_ON"], "is not one of"), (["--root", "app", "--scope", "run"], "is not one of")):
+                                (["--root", "app", "--type", "DEPENDS_ON"], "is not one of"), (["--root", "app", "--scope", "run"], "is not one of"), (["--root", "app", "--namespace", "not iri"], "is no absolute IRI")):
             p, out, report, _ = slice_of(PRODUCT, *options)
             self.assertEqual((p.returncode, out, report), (2, None, None))
             self.assertIn(wanted, p.stderr)

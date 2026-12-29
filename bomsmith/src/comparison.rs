@@ -267,6 +267,7 @@ pub(super) fn slice(
     if choice.roots.is_empty() {
         return Err(USAGE.to_owned());
     }
+    check_namespace(namespace)?;
     let format = format_of(input)?;
     if format != "spdx3" {
         return Err(format!(

@@ -523,7 +523,13 @@ impl<'g> Slicer<'g> {
                     Term::Blank(_) => self.graph.nodes.get(object),
                     _ => None,
                 };
-                if let Some(json) = nested.filter(|_| out.is_cut).and_then(without_affects) {
+                if let Some(mut fields) = nested.filter(|_| out.is_cut).and_then(vulnerability) {
+                    fields.remove("affects");
+                    if fields.remove("tools").is_some() {
+                        out.left_out
+                            .insert("cyclonedx.vulnerability.tools".to_owned());
+                    }
+                    let json = Json::Object(fields).to_string();
                     let value = iri("extension_cdxPropValue");
                     for (of, objects) in nested.into_iter().flatten() {
                         for of_entry in objects.iter().filter(|_| *of != value) {
@@ -611,13 +617,11 @@ impl<'g> Slicer<'g> {
     }
 }
 
-fn without_affects(properties: &Properties) -> Option<String> {
+fn vulnerability(properties: &Properties) -> Option<json::Object> {
     let text = |property| Some(key(objects(properties, property).next()?));
     text("extension_cdxPropName").filter(|name| name == "bomsmith:cdx:vulnerability")?;
     let json = json::parse(text("extension_cdxPropValue")?.as_bytes()).ok()?;
-    let mut fields = json.as_object()?.clone();
-    fields.remove("affects");
-    Some(Json::Object(fields).to_string())
+    json.as_object().cloned()
 }
 
 fn left_out_entry(properties: &Properties) -> Option<String> {
