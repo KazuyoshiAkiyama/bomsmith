@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-29 | The tag-value reader ends a line at a lone carriage return too, as the parser of `spdx/tools-python` does, except inside `<text>`. Before, it read several fields as one file name in two real SBOMs of bom-shelter, and `validate` reported 60 and 26 violations that the files do not have. |
 | 2026-12-29 | `merge` compares the length of each property name too. Before, a property name with a line break could make two different elements equal, and one of them was lost with no message. An adversarial review found it. |
 | 2026-12-29 | Made `notice`, `diff`, `merge`, `slice`, `drift`, and `convert spdx3` faster on real SBOMs. They read only the licenses of a document in place of the whole context of a conversion to SPDX 2.3, and they make each line of the hash for a made namespace in one text. The output of 324 runs on 71 real SBOMs is the same. [rust-implementation.md](rust-implementation.md) has the times. |
 | 2026-12-29 | `notice` writes text, CSV, HTML, and Markdown in one run, and `--format` chooses some of them (B76). |

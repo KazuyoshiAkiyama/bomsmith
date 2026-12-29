@@ -657,6 +657,30 @@ class Entries(unittest.TestCase):
 
 
 class Unread(unittest.TestCase):
+    def test_a_carriage_return_ends_a_tag_value_line_outside_a_text(self):
+        def read(text):
+            path = WORK / "ends.spdx"
+            WORK.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(text.encode())
+            p = subprocess.run([str(BOMSMITH), "spdx2-convert", "tv", "json", str(path)], capture_output=True, text=True)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            return p.stdout, p.stderr
+        text = LOSSY2.with_suffix("").read_text(encoding="utf-8")
+        parts = re.split(r"(<text>.*?</text>)", text, flags=re.S)
+        for end in ("\r", "\r\n"):
+            self.assertEqual(read("".join(part if part.startswith("<text>") else part.replace("\n", end) for part in parts)), read(text), repr(end))
+        head = "SPDXVersion: SPDX-2.3\rDataLicense: CC0-1.0\rSPDXID: SPDXRef-DOCUMENT\r\n# a: <text>\rDocumentName: "
+        for value in ("a\rb", "a\r\nb\r", "\r"):
+            document, _ = read(f"{head}<text>{value}</text>\rDocumentNamespace: https://e.org/d\r")
+            document = json.loads(document)
+            self.assertEqual((document["name"], document["documentNamespace"]), (value, "https://e.org/d"))
+            path = WORK / "ends.json"
+            path.write_text(json.dumps(document), encoding="utf-8")
+            p = subprocess.run([str(BOMSMITH), "spdx2-convert", "json", "tv", str(path)], capture_output=True, check=True)
+            self.assertEqual(json.loads(read(p.stdout.decode())[0])["name"], value)
+        path.write_bytes((head + "d\n</text>X: <text>1\r2</text>\n").encode())
+        self.assertIn("</text>X: <text>1\r2</text>", [u["original"] for u in Run("ends", "tv", path).list["unread"]])
+
     def test_a_tag_value_line_that_the_reader_skips(self):
         lines = ["SPDXVersion: SPDX-2.3", "DataLicense: CC0-1.0", "SPDXID: SPDXRef-DOCUMENT", "DocumentName: t", "DocumentNamespace: https://example.org/tv",
                  "Creator: Tool: x", "Created: 2026-01-01T00:00:00Z", "DocumentComment: <text>one</text> tail", "DocumentComment: last", ""]

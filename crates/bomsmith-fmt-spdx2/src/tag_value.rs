@@ -47,10 +47,37 @@ fn joined_words<'a>(words: impl Iterator<Item = &'a str>) -> String {
 }
 
 pub fn lines_of(text: &str) -> Vec<&str> {
-    text.strip_prefix('\u{feff}')
-        .unwrap_or(text)
-        .split('\n')
-        .collect()
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut lines = Vec::new();
+    let mut is_in_text = false;
+    for line in text.split('\n') {
+        let content = line.trim_end_matches('\r');
+        let mut start = 0;
+        while let Some(length) = length_to_carriage_return(&content[start..], &mut is_in_text) {
+            lines.push(&line[start..start + length]);
+            start += length + 1;
+        }
+        lines.push(&line[start..]);
+    }
+    lines
+}
+
+/// A carriage return ends a line too, except inside `<text>`, where it is a part of the value.
+fn length_to_carriage_return(content: &str, is_in_text: &mut bool) -> Option<usize> {
+    let mut start_of_text = 0;
+    if !*is_in_text {
+        let end = content.find('\r');
+        let first = &content[..end.unwrap_or(content.len())];
+        let opened = opened_text(first).filter(|_| !trim(first).starts_with('#'));
+        let Some(text) = opened.filter(|text| !text.contains(TEXT_CLOSE)) else {
+            return end;
+        };
+        *is_in_text = true;
+        start_of_text = first.len() - text.len();
+    }
+    let close = start_of_text + content[start_of_text..].find(TEXT_CLOSE)?;
+    *is_in_text = false;
+    Some(close + content[close..].find('\r')?)
 }
 
 pub fn text_from_line(lines: &[&str], number: usize) -> String {
@@ -505,7 +532,7 @@ pub fn write_lines(d: &Document, write: &mut dyn FnMut(Line)) {
 }
 
 fn is_plain(value: &str) -> bool {
-    trim(value) == value && !value.contains('\n') && !value.starts_with(TEXT_OPEN)
+    trim(value) == value && !value.contains(['\n', '\r']) && !value.starts_with(TEXT_OPEN)
 }
 
 fn is_word(text: &str) -> bool {
