@@ -22,7 +22,7 @@ jobs:
           node-version: 22
       - run: python3 scripts/build_pages.py _pages
         env:
-          SPDX3TOHTML: npx --yes spdx3tohtml@0.13.0
+          SPDX3TOHTML: npx --yes spdx3tohtml@0.15.0
       - uses: actions/configure-pages@v5
       - uses: actions/jekyll-build-pages@v1
         with:
