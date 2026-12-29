@@ -1,8 +1,4 @@
 #!/bin/sh
-# Regenerate examples/: convert each sample of tests/convert/samples.tsv and
-# the two conversion fixtures to SPDX 3.0.1 JSON-LD with a report, convert
-# each output back to SPDX 2.3 with a report, and rewrite README.md and README.ja.md of examples/. Then build
-# examples/conversions/ from tests/conversions/.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -33,3 +29,4 @@ done <"$out/.index"
 python3 scripts/examples_readme.py "$out/.index"
 rm "$out/.index"
 python3 scripts/conversion_examples.py "$out/conversions"
+python3 scripts/command_examples.py "$out/commands"

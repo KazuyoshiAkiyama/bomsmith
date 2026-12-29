@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-このディレクトリは、bomsmith による変換の実例を収録している。下の表の各ディレクトリには、1つの変換と、その出力を SPDX 2.3 に変換した結果がある。`conversions/` には、サイトの[変換の実例](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/)のファイルがある。
+このディレクトリは、bomsmith による変換の実例を収録している。下の表の各ディレクトリには、1つの変換と、その出力を SPDX 2.3 に変換した結果がある。`conversions/` には、サイトの[変換の実例](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/)のファイルがある。`commands/` にあるのは、[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/)のファイルである。
 
 - `input.spdx.json` は、SPDX 2.3 の入力である。
 - `output.spdx3.json` は、SPDX 3.0.1 JSON-LD の出力である。

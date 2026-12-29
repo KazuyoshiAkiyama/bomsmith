@@ -1,9 +1,12 @@
 # bomsmith の日本語文書
 
-bomsmith は、SPDX 2.3、SPDX 3.0.1、CycloneDX の間で SBOM を変換するプログラムである。SPDX 3 の文書をチェックする機能も持つ。どの変換でも、出力から元に戻せない値を損失リストに書き出せる。`bomsmith restore` は、損失リストを使って入力を復元する。
+bomsmith は、SPDX 2.3、SPDX 3.0.1、CycloneDX の間で SBOM を変換するプログラムである。どの変換でも、出力から元に戻せない値を損失リストに書き出せる。`bomsmith restore` は、損失リストを使って入力を復元する。
+
+どの形式の SBOM も、検証と、規則パックによるチェックができる。さらに、2つの SBOM の比較、複数の SBOM のマージ、一部の取り出し、ライセンス掲示の作成、署名のコマンドもある。
 
 - [使い方](usage.html)は、各コマンドとそのファイル、終了コードを説明する。
 - [変換の実例](../conversion-examples/ja/index.html)は、bomsmith が値をどのように変換するかを、実際のファイルで種類ごとに示す。
+- [コマンドの実例](../command-examples/ja/index.html)は、SBOM の比較、マージ、一部の取り出し、署名の方法を、実際のファイルで示す。
 - [変換規則](conversion-rules.html)は、SPDX 2.3 と SPDX 3.0.1 の間の変換のリファレンスである。
 - [損失リストと復元](loss-list.html)は、損失リストを読み書きするプログラムのための仕様である。
 - [規則パックの書き方](custom-packs.html)は、組織の規則を `bomsmith check` に追加する方法を示す。

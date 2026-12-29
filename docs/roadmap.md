@@ -47,7 +47,7 @@ A function is done when all of these points are met:
 
 - Tests fail when its behavior breaks.
 - It gives a correct result for SBOMs of real tools, and its time and memory on an SBOM of 48 MB are known.
-- The usage page describes it in English and in Japanese.
+- The usage page and an example describe it in English and in Japanese.
 
 ## What bomsmith does not do
 

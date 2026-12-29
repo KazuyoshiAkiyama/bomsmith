@@ -1,0 +1,19 @@
+{
+ "steps": [
+  {
+   "command": "sign app.spdx.json app.sigstore.json --key private.pem",
+   "exit": 0,
+   "message": "signed app.spdx.json\nsha256 2fa341ba4521e23b524bf5c14813440aa7fac4d050991849d875b3b07ed906de"
+  },
+  {
+   "command": "verify app.spdx.json app.sigstore.json --key public.pem",
+   "exit": 0,
+   "message": "valid app.spdx.json\nsha256 2fa341ba4521e23b524bf5c14813440aa7fac4d050991849d875b3b07ed906de"
+  },
+  {
+   "command": "verify app-changed.spdx.json app.sigstore.json --key public.pem",
+   "exit": 1,
+   "message": "not valid app-changed.spdx.json: the signature is for app.spdx.json with another content\nsha256 fff2a79fdd5298e337085530eac7c385a4399233019f46608050659815c5310d"
+  }
+ ]
+}

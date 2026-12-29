@@ -1,0 +1,13 @@
+{
+  "components": 3,
+  "licenseTexts": 2,
+  "missing": {
+    "license": [],
+    "copyright": [
+      "leftpad 1.0.0"
+    ],
+    "licenseText": [
+      "MIT"
+    ]
+  }
+}

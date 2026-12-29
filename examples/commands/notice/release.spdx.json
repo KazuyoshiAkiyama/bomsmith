@@ -1,0 +1,74 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "release",
+  "documentNamespace": "https://example.org/release",
+  "creationInfo": {
+    "created": "2026-01-10T09:00:00Z",
+    "creators": [
+      "Tool: example-scanner-1.0"
+    ]
+  },
+  "hasExtractedLicensingInfos": [
+    {
+      "licenseId": "LicenseRef-Chart",
+      "name": "Chart license",
+      "extractedText": "You can use and copy this software if you keep this notice."
+    },
+    {
+      "licenseId": "LicenseRef-Shop",
+      "name": "Shop license",
+      "extractedText": "Customers of Example Shop can use this software."
+    }
+  ],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-web",
+      "name": "web",
+      "versionInfo": "2.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "LicenseRef-Shop",
+      "licenseDeclared": "LicenseRef-Shop",
+      "copyrightText": "Copyright 2026 Example Shop"
+    },
+    {
+      "SPDXID": "SPDXRef-chart",
+      "name": "chart",
+      "versionInfo": "1.4",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "LicenseRef-Chart",
+      "licenseDeclared": "LicenseRef-Chart",
+      "copyrightText": "Copyright 2024 Chart Authors"
+    },
+    {
+      "SPDXID": "SPDXRef-leftpad",
+      "name": "leftpad",
+      "versionInfo": "1.0.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-web"
+    },
+    {
+      "spdxElementId": "SPDXRef-web",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-chart"
+    },
+    {
+      "spdxElementId": "SPDXRef-web",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-leftpad"
+    }
+  ]
+}

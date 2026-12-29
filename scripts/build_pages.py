@@ -1,13 +1,6 @@
 #!/usr/bin/env python3
 """Build the GitHub Pages site into a directory.
 
-The site holds the documents of PUBLISHED and the conversion examples in English
-and in Japanese (the texts of tests/conversions/cases.json and docs/ja/pages.json,
-with the files of examples/conversions/), and one comparison page per whole document: where each SPDX 2.3 element
-went in the SPDX 3.0.1 output, and the losses. Each example also gets
-a read-only spdx3tohtml viewer page, embedded in the comparison page. Jekyll on
-GitHub Pages renders the Markdown; the viewer pages are static HTML.
-
 Usage: scripts/build_pages.py <output-dir>
 The spdx3tohtml command comes from $SPDX3TOHTML, default `spdx3tohtml`.
 """
@@ -29,6 +22,8 @@ EXAMPLES = ROOT / "examples"
 
 CONVERSIONS = EXAMPLES / "conversions"
 CASES = ROOT / "tests" / "conversions" / "cases.json"
+COMMANDS = EXAMPLES / "commands"
+COMMAND_CASES = ROOT / "tests" / "commands" / "cases.json"
 RECORD = "docs/development/open-questions.md"
 TRANSLATIONS = ROOT / "docs" / "ja" / "pages.json"
 REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith/blob/main"
@@ -38,10 +33,11 @@ JAPANESE_INDEX = ROOT / "docs" / "ja" / "start-page.md"
 
 INDEX = """# bomsmith
 
-bomsmith converts between SPDX 2.3, SPDX 3.0.1, and CycloneDX, and checks SPDX 3 documents. Each conversion can write a loss list of the values that the output cannot give back. `bomsmith restore` uses the loss list to restore the input.
+bomsmith converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX, validates them, and checks them against rule packs. It also compares, merges, slices, and signs SBOMs, and writes third-party notices. Each conversion can write a loss list of the values that the output cannot give back. `bomsmith restore` uses the loss list to restore the input.
 
 - [Usage](usage.html) describes each command, its files, and its exit codes.
 - [Conversion examples](conversion-examples/index.html) show with real files how bomsmith converts each kind of value.
+- [Command examples](command-examples/index.html) show with real files how to compare, merge, slice, and sign SBOMs.
 - [Conversion rules](conversion-rules.html) are the reference for SPDX 2.3 and SPDX 3.0.1.
 - [Loss list and restoration](loss-list.html) specifies the loss list for programs that read or write one.
 - [Custom rule packs](custom-packs.html) shows how to add the rules of your organization to `bomsmith check`.
@@ -61,6 +57,7 @@ description: Conversions between SBOM formats, with a list of every loss
 theme: minima
 header_pages:
   - conversion-examples/index.md
+  - command-examples/index.md
   - usage.md
   - conversion-rules.md
   - loss-list.md
@@ -298,7 +295,7 @@ def raw(text: str) -> str:
 
 
 def file_link(folder: Path, name: str) -> str:
-    return f'<a href="{REPOSITORY}/examples/conversions/{folder.name}/{name}"><code>{name}</code></a>'
+    return f'<a href="{REPOSITORY}/{folder.relative_to(ROOT)}/{name}"><code>{name}</code></a>'
 
 
 def excerpt_and_whole_file(tr, folder: Path, name: str, marks) -> str:
@@ -384,6 +381,7 @@ def restore_section(tr, folder: Path, step, marks) -> str:
     return "\n".join(parts)
 
 
+EXCERPTS = "The files below are excerpts. The colored lines are the lines to look at, and `⋮` stands for lines that are left out."
 FORMATS = {"json": ("SPDX 2.3 JSON", "SPDX 3.0.1"), "tv": ("SPDX 2.3 tag-value", "SPDX 3.0.1"), "cdx": ("CycloneDX", "SPDX 3.0.1"),
            "spdx3": ("SPDX 3.0.1", "SPDX 2.3 JSON"), "spdx3-to-cdx": ("SPDX 3.0.1", "CycloneDX 1.6")}
 
@@ -402,11 +400,15 @@ def page_head(tr, title: str, links, to_documents=None) -> str:
     return f"---\ntitle: {json.dumps(title, ensure_ascii=False)}\nlang: {tr.tag}\n---\n\n{' · '.join(links)}\n"
 
 
+def decision(tr, record: str) -> str:
+    return tr("Decision {record} in the [decision record]({link}) lists the other options.").format(record=record, link=f"{REPOSITORY}/{RECORD}") + "\n"
+
+
 def example_of_conversion(tr, case, other_language: str) -> str:
     parts = [page_head(tr, tr(case["title"]), [f'[{tr("Conversion examples")}](index.html)', other_language], "../../ja/"),
              f'- **{tr("Input:")}** {tr(case["situation"])}\n- **{tr("Conversion:")}** {tr(case["result"])}\n- **{tr("Reason:")}** {tr(case["reason"])}\n',
              f'## {tr("What to look at")}\n\n{tr(case["look"])}\n{{: .look}}\n\n'
-             + tr("The files below are excerpts. The colored lines are the lines to look at, and `⋮` stands for lines that are left out.") + f"\n\n{STYLE}"]
+             + tr(EXCERPTS) + f"\n\n{STYLE}"]
     folder = CONVERSIONS / case["id"]
     run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
     marks = case["marks"]
@@ -435,8 +437,13 @@ def example_of_conversion(tr, case, other_language: str) -> str:
         parts.append(f'### {tr("Loss list")}\n\n{loss_section(tr, folder, step, marks_of_step)}')
         if "restore" in step:
             parts.append(f'### {tr("Restoration")}\n\n{restore_section(tr, folder, step, marks_of_step)}')
-    parts.append(tr("Decision {record} in the [decision record]({link}) lists the other options.").format(record=case["record"], link=f"{REPOSITORY}/{RECORD}") + "\n")
+    parts.append(decision(tr, case["record"]))
     return "\n".join(parts)
+
+
+def table_of_examples(tr, cases) -> str:
+    return f'| {tr("Example")} | {tr("What bomsmith does")} |\n| --- | --- |\n' + "\n".join(
+        f'| [{tr(c["title"])}]({c["id"]}.html) | {tr(c["result"]).replace("|", chr(92) + "|")} |' for c in cases) + "\n{: .examples}\n"
 
 
 def index_of_conversions(tr, cases, other_language: str) -> str:
@@ -447,9 +454,38 @@ def index_of_conversions(tr, cases, other_language: str) -> str:
     for case in cases:
         groups.setdefault(case["group"], []).append(case)
     for group, members in groups.items():
-        parts.append(f'## {tr(group)}\n\n| {tr("Example")} | {tr("What bomsmith does")} |\n| --- | --- |\n' + "\n".join(
-            f'| [{tr(c["title"])}]({c["id"]}.html) | {tr(c["result"]).replace("|", chr(92) + "|")} |' for c in members) + "\n{: .examples}\n")
+        parts.append(f"## {tr(group)}\n\n{table_of_examples(tr, members)}")
     return "\n".join(parts)
+
+
+def example_of_command(tr, case, other_language: str) -> str:
+    folder = COMMANDS / case["id"]
+    run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    parts = [page_head(tr, tr(case["title"]), [f'[{tr("Command examples")}](index.html)', other_language], "../../ja/"),
+             f'- **{tr("Input:")}** {tr(case["situation"])}\n- **{tr("Result:")}** {tr(case["result"])}\n- **{tr("Reason:")}** {tr(case["reason"])}\n',
+             f'## {tr("What to look at")}\n\n{tr(case["look"])}\n{{: .look}}\n\n'
+             + tr(EXCERPTS) + f"\n\n{STYLE}"]
+
+    def files(marks_by_name):
+        return [f"### `{name}`\n\n{excerpt_and_whole_file(tr, folder, name, marks)}" for name, marks in marks_by_name.items()]
+    parts += [f'## {tr("Input")}\n', *files(case["inputs"])]
+    for i, (step, ran) in enumerate(zip(case["steps"], run["steps"], strict=True), 1):
+        number = tr("Step {number}: ").format(number=i) if len(case["steps"]) > 1 else ""
+        command = ran["command"].replace(" --", " \\\n  --")
+        parts.append(f'## {number}`bomsmith {command.split()[0]}`\n\n```sh\nbomsmith {command}\n```\n')
+        parts.append(tr("The command exits with {code}:").format(code=ran["exit"]) + f'\n\n```\n{ran["message"]}\n```\n')
+        parts += files(step["outputs"])
+    usage = f'{"../../ja/" if tr.tag == "ja" else "../"}usage.html'
+    parts.append(tr("[Usage]({link}) describes every option.").format(link=usage) + "\n")
+    parts.append(decision(tr, case["record"]))
+    return "\n".join(parts)
+
+
+def index_of_commands(tr, cases, other_language: str) -> str:
+    return "\n".join([
+        page_head(tr, tr("Command examples"), [other_language], "../../ja/"),
+        tr("bomsmith also compares, merges, slices, and signs SBOMs, and writes third-party notices. Each page shows one command with real files: the input, the command line, the printed text, and the output.") + "\n", STYLE,
+        table_of_examples(tr, cases)])
 
 
 def languages():
@@ -460,20 +496,24 @@ def language_link(japanese, target: str, tag: str) -> str:
     return f'<a href="{target}" lang="{tag}" hreflang="{tag}">{japanese("Japanese") if tag == "ja" else "English"}</a>'
 
 
-def build_conversions(out: Path) -> int:
-    cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+def build_examples(site: Path) -> int:
     english, japanese = languages()
-    (out / "ja").mkdir(parents=True)
-    for name, page in [("index", index_of_conversions), *((c["id"], example_of_conversion) for c in cases)]:
-        content = cases if name == "index" else next(c for c in cases if c["id"] == name)
-        to_japanese = language_link(japanese, f"ja/{name}.html", "ja")
-        to_english = language_link(japanese, f"../{name}.html", "en")
-        (out / f"{name}.md").write_text(page(english, content, to_japanese), encoding="utf-8")
-        (out / "ja" / f"{name}.md").write_text(page(japanese, content, to_english), encoding="utf-8")
+    count = 0
+    for folder, path, index, example in (("conversion-examples", CASES, index_of_conversions, example_of_conversion),
+                                         ("command-examples", COMMAND_CASES, index_of_commands, example_of_command)):
+        cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
+        count += len(cases)
+        out = site / folder
+        (out / "ja").mkdir(parents=True)
+        for name, page, content in [("index", index, cases), *((c["id"], example, c) for c in cases)]:
+            to_japanese = language_link(japanese, f"ja/{name}.html", "ja")
+            to_english = language_link(japanese, f"../{name}.html", "en")
+            (out / f"{name}.md").write_text(page(english, content, to_japanese), encoding="utf-8")
+            (out / "ja" / f"{name}.md").write_text(page(japanese, content, to_english), encoding="utf-8")
     unused = sorted(set(japanese.translation_by_english) - japanese.used)
     if unused:
         raise SystemExit(f"{TRANSLATIONS.relative_to(ROOT)} has texts that no page uses: {unused}")
-    return len(cases)
+    return count
 
 
 def redirect(target: str) -> str:
@@ -487,8 +527,9 @@ def document_head(heading: str, target: str) -> str:
     name = os.path.basename(target)
     title = heading.removeprefix("# ")
     if target.startswith("ja/"):
-        examples = f'[{japanese("Conversion examples")}](../conversion-examples/ja/index.html)'
-        return page_head(japanese, title, [examples, language_link(japanese, f"../{name}", "en")], "")
+        examples = [f'[{japanese(text)}](../{folder}/ja/index.html)' for text, folder in (
+            ("Conversion examples", "conversion-examples"), ("Command examples", "command-examples"))]
+        return page_head(japanese, title, [*examples, language_link(japanese, f"../{name}", "en")], "")
     return page_head(english, title, [language_link(japanese, f"ja/{name}", "ja")])
 
 
@@ -552,13 +593,13 @@ def main() -> int:
     (out / "ja").mkdir()
     for path, name in PUBLISHED.items():
         (out / name.replace(".html", ".md")).write_text(page_with_site_links(path), encoding="utf-8")
-    conversions = build_conversions(out / "conversion-examples")
+    examples = build_examples(out)
     (out / "judgments").mkdir()
     (out / "judgments" / "index.html").write_text(redirect("../conversion-examples/"), encoding="utf-8")
     (out / "index.md").write_text(index_page(INDEX, "index.html", names), encoding="utf-8")
     (out / "ja" / "index.md").write_text(index_page(JAPANESE_INDEX.read_text(encoding="utf-8"), "ja/index.html", names), encoding="utf-8")
     (out / "_config.yml").write_text(CONFIG, encoding="utf-8")
-    print(f"built {out} with {len(names)} examples and {conversions} conversion examples in each language")
+    print(f"built {out} with {len(names)} whole documents and {examples} examples in each language")
     return 0
 
 

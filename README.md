@@ -39,12 +39,12 @@ bomsmith validate spdx3 spec-sources/spdx-context.jsonld output.spdx3.json valid
 bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.json --pack ntia
 ```
 
-`restore` prints `givesInputBack=true` when the restored document has the content of the input.
+`restore` prints `givesInputBack=true` when the restored document has the content of the input. The [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/) show how to compare, merge, slice, and sign SBOMs, and how to write third-party notices.
 
 ## Documentation
 
 - [Usage](docs/usage.md) describes each command, its files, and its exit codes.
-- [Conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/) show with real files how each kind of value is converted. They are also available [in Japanese](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/).
+- [Conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/) and [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/) show with real files what bomsmith does. The [conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/) and the [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/) are also in Japanese.
 - [Conversion rules](docs/conversion-rules.md) are the reference for SPDX 2.3 and SPDX 3.0.1.
 - [Loss list and restoration](docs/loss-list.md) specifies the loss list for programs that read or write one.
 - [Rule packs](spec-sources/packs/README.md) lists the rules that `bomsmith check` can apply.

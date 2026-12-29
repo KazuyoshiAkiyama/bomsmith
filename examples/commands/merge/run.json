@@ -1,0 +1,14 @@
+{
+ "steps": [
+  {
+   "command": "merge spdx-context.jsonld product.spdx3.json conflicts.json web.spdx.json payment.cdx.json",
+   "exit": 1,
+   "message": "! openssl 3.0.11: supplier: OpenSSL Project | Example Distribution (payment.cdx.json)\npayment.cdx.json: left out of the document: extension\ncomponents: read=5 merged=1 written=0\nconflicts: open=1 resolved=0\nweb.spdx.json: warning: not in SPDX 3: spdx2-to-spdx3/files-analyzed. `convert` lists each value"
+  },
+  {
+   "command": "merge spdx-context.jsonld product.spdx3.json report.json --policy merge.toml --name product --namespace https://example.org/product web.spdx.json payment.cdx.json",
+   "exit": 0,
+   "message": "payment.cdx.json: left out of the document: extension\ncomponents: read=5 merged=1 written=4\nconflicts: open=0 resolved=1\nweb.spdx.json: warning: not in SPDX 3: spdx2-to-spdx3/files-analyzed. `convert` lists each value"
+  }
+ ]
+}

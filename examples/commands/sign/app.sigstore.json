@@ -1,0 +1,17 @@
+{
+  "mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+  "dsseEnvelope": {
+    "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnt9LCJwcmVkaWNhdGVUeXBlIjoidXJuOmJvbXNtaXRoOnNpZ25hdHVyZTp2MSIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiIyZmEzNDFiYTQ1MjFlMjNiNTI0YmY1YzE0ODEzNDQwYWE3ZmFjNGQwNTA5OTE4NDlkODc1YjNiMDdlZDkwNmRlIn0sIm5hbWUiOiJhcHAuc3BkeC5qc29uIn1dfQ==",
+    "payloadType": "application/vnd.in-toto+json",
+    "signatures": [
+      {
+        "sig": "MEUCIQDRWWMMY3eJvyF1hwXw0EvvJ5d+en9r+tlVVwPLGg6IWAIgZtGlzqQrOJwBEwpAqL3e9v56xSahoYB1hZm6WJHyuY8="
+      }
+    ]
+  },
+  "verificationMaterial": {
+    "publicKey": {
+      "hint": ""
+    }
+  }
+}

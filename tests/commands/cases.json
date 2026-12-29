@@ -1,0 +1,118 @@
+{
+ "about": "Each case shows one command. scripts/command_examples.py runs the steps, and scripts/build_pages.py makes a page of each case in English and in Japanese. docs/ja/pages.json has the Japanese texts. Inputs and outputs map each file to its marks, the lines that the page colors, and scripts/excerpts.py gives their form.",
+ "cases": [
+  {
+   "id": "diff",
+   "title": "Compare two SBOMs with `diff`",
+   "situation": "One scanner wrote an SBOM of `shop` in SPDX 2.3. A month later, another one wrote an SBOM of a new build in CycloneDX.",
+   "result": "`diff` finds that `openssl` has a new version, `leftpad` is gone, and `fastpad` is new. It exits with 0, because a difference is not an error.",
+   "reason": "`diff` converts both files to SPDX 3 and finds the same component by its Package URL or its name. The format, the identifiers, and the time of the SBOM are no differences.",
+   "look": "The printed text has one line for each component that differs: `-` is removed, `+` is added, and `~` is changed. The last line counts the components with a field that only one of the SBOMs has.",
+   "record": "B70",
+   "inputs": {
+    "approved.spdx.json": ["\"versionInfo\": \"3.0.11\"", "\"name\": \"leftpad\""],
+    "current.cdx.json": ["\"version\": \"3.0.12\"", "\"name\": \"fastpad\""]
+   },
+   "steps": [
+    {"command": "diff spdx-context.jsonld approved.spdx.json current.cdx.json report.json", "exit": 0,
+     "outputs": {"report.json": ["\"changes\": ["]}}
+   ],
+   "checks": [["report.json", "has", "\"name\": \"fastpad\""], ["report.json", "lacks", "\"name\": \"zlib\""]]
+  },
+  {
+   "id": "drift",
+   "title": "Stop a build after an unapproved change with `drift`",
+   "situation": "The team approved the SBOM `approved.spdx.json`. The policy `drift.toml` allows a newer patch version of `openssl` and nothing else.",
+   "result": "`drift` accepts the new version of `openssl`. It exits with 1, because nobody approved the removal of `leftpad` and the new component `fastpad`.",
+   "reason": "A build stops when a command does not exit with 0. Each entry of the policy needs a reason, so a reader of the policy sees why the change is allowed.",
+   "look": "The report names `leftpad` and `fastpad`, and it does not name `openssl`.",
+   "record": "B71",
+   "inputs": {
+    "approved.spdx.json": ["\"versionInfo\": \"3.0.11\"", "\"name\": \"leftpad\""],
+    "current.cdx.json": ["\"version\": \"3.0.12\"", "\"name\": \"fastpad\""],
+    "drift.toml": ["name = ", "update = "]
+   },
+   "steps": [
+    {"command": "drift spdx-context.jsonld approved.spdx.json current.cdx.json report.json --policy drift.toml", "exit": 1,
+     "outputs": {"report.json": ["leftpad", "fastpad"]}}
+   ],
+   "checks": [["report.json", "has", "fastpad"], ["report.json", "has", "leftpad"], ["report.json", "lacks", "openssl"]]
+  },
+  {
+   "id": "merge",
+   "title": "Make one SBOM of two with `merge`",
+   "situation": "The product has two parts. `web` has an SBOM in SPDX 2.3, and `payment` has one in CycloneDX. Both use `openssl` 3.0.11, but they name different suppliers of it.",
+   "result": "The first command exits with 1 and writes no SBOM, because the suppliers differ. The second command gets a policy that takes the value of the first input, and it writes `openssl` once.",
+   "reason": "An SBOM can hold only one supplier of a package. `merge` does not choose one without a policy, so it never drops one of two suppliers without a decision.",
+   "look": "The report shows both suppliers, also after the policy decided. In the output, `web` and `payment` depend on the same `openssl`.",
+   "record": "B72",
+   "inputs": {
+    "web.spdx.json": ["Organization: OpenSSL Project"],
+    "payment.cdx.json": ["Example Distribution"],
+    "merge.toml": ["field = ", "use = "]
+   },
+   "steps": [
+    {"command": "merge spdx-context.jsonld product.spdx3.json conflicts.json web.spdx.json payment.cdx.json", "exit": 1,
+     "outputs": {"conflicts.json": ["\"first\": ", "\"last\": ", "\"resolved\": false"]}},
+    {"command": "merge spdx-context.jsonld product.spdx3.json report.json --policy merge.toml --name product --namespace https://example.org/product web.spdx.json payment.cdx.json", "exit": 0,
+     "outputs": {"product.spdx3.json": ["\"name\": \"openssl\"", "\"relationshipType\": \"dependsOn\""], "report.json": ["\"first\": ", "\"last\": ", "\"resolved\": true"]}}
+   ],
+   "checks": [["product.spdx3.json", "has", "\"name\": \"OpenSSL Project\""], ["report.json", "has", "Example Distribution"]]
+  },
+  {
+   "id": "slice",
+   "title": "Take the SBOM of one product with `slice`",
+   "situation": "`products.spdx.json` describes the products `web` and `payment`. A customer gets only `web`.",
+   "result": "`slice` follows the dependencies of `web` and writes `web`, `openssl`, and `zlib`. The output does not name `payment` and its part `fraud-rules`.",
+   "reason": "A customer needs each part of the product, and must not see the parts of another product. `payment` also uses `openssl`, but `slice` does not tell which other components use a part.",
+   "look": "The colored lines of the input are the two components that `slice` leaves out. The output has the other three, and its comment says that it is a part of a larger SBOM.",
+   "record": "B73",
+   "inputs": {
+    "products.spdx.json": ["\"name\": \"payment\"", "\"name\": \"fraud-rules\""]
+   },
+   "steps": [
+    {"command": "slice spdx-context.jsonld products.spdx.json web.spdx3.json report.json --root web", "exit": 0,
+     "outputs": {"web.spdx3.json": ["\"name\": \"web\"", "\"name\": \"openssl\"", "\"name\": \"zlib\"", "A part of a larger SBOM"], "report.json": ["\"componentsRead\"", "\"componentsWritten\""]}}
+   ],
+   "checks": [["web.spdx3.json", "lacks", "payment"], ["web.spdx3.json", "lacks", "fraud-rules"], ["web.spdx3.json", "has", "\"name\": \"zlib\""]]
+  },
+  {
+   "id": "notice",
+   "title": "Write the third-party notices of a release with `notice`",
+   "situation": "The release has the packages `web`, `chart`, and `leftpad`. The SBOM has the license text and the copyright text of `web` and `chart`. For `leftpad`, it has only the license `MIT`.",
+   "result": "`notice` writes a text file with each package and each license text of the SBOM. The report lists what the SBOM does not say: the copyright text of `leftpad` and the text of `MIT`.",
+   "reason": "A guessed copyright text can be wrong, so `notice` writes `not stated` and tells what to add. `--license-texts` gives the texts of the SPDX License List, and `--fail-on-missing` makes a gap an error.",
+   "look": "`NOTICE.txt` has the text of `LicenseRef-Chart` from the SBOM. `missing` in the report names `leftpad` and `MIT`.",
+   "record": "B74",
+   "inputs": {
+    "release.spdx.json": ["\"extractedText\": \"You can use", ["\"name\": \"leftpad\"", "\"copyrightText\""]]
+   },
+   "steps": [
+    {"command": "notice spdx-context.jsonld release.spdx.json NOTICE.txt report.json", "exit": 0,
+     "outputs": {"NOTICE.txt": ["Copyright: not stated", "You can use and copy"], "report.json": ["leftpad", "\"MIT\""]}}
+   ],
+   "checks": [["report.json", "has", "\"leftpad 1.0.0\""], ["report.json", "has", "\"MIT\""], ["NOTICE.txt", "has", "Copyright 2024 Chart Authors"]]
+  },
+  {
+   "id": "sign",
+   "title": "Sign an SBOM with `sign` and check it with `verify`",
+   "situation": "A supplier sends `app.spdx.json` and wants the customer to notice a change of the file. `app-changed.spdx.json` is the same file after somebody replaced a license.",
+   "result": "`sign` writes the signature to a file of its own. `verify` exits with 0 for the file that was signed, and with 1 for the changed file.",
+   "reason": "The signature holds the SHA-256 hash of the file, so one changed character is enough. The SBOM itself stays as it is, and the same command works for each format.",
+   "look": "The last command shows that the changed file does not fit the signature. The private key of this example is a published test key. Use a key of your own.",
+   "record": "B75",
+   "inputs": {
+    "app.spdx.json": ["\"licenseConcluded\""],
+    "app-changed.spdx.json": ["\"licenseConcluded\""],
+    "public.pem": ["PUBLIC KEY"]
+   },
+   "steps": [
+    {"command": "sign app.spdx.json app.sigstore.json --key private.pem", "exit": 0,
+     "outputs": {"app.sigstore.json": ["\"payload\"", "\"sig\""]}},
+    {"command": "verify app.spdx.json app.sigstore.json --key public.pem", "exit": 0, "outputs": {}},
+    {"command": "verify app-changed.spdx.json app.sigstore.json --key public.pem", "exit": 1, "outputs": {}}
+   ],
+   "checks": [["app.sigstore.json", "has", "\"payload\""]]
+  }
+ ]
+}

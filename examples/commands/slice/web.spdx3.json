@@ -1,0 +1,218 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SoftwareAgent",
+      "spdxId": "https://example.org/products#SPDXRef-Actor-SoftwareAgent-7b2a8a31",
+      "creationInfo": "_:s-creationinfo",
+      "name": "example-scanner-1.0"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/products#SPDXRef-Actor-Tool-7b2a8a31",
+      "creationInfo": "_:s-creationinfo",
+      "name": "example-scanner-1.0"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/products#SPDXRef-LicenseExpression-0f82b56d15fbc544",
+      "creationInfo": "_:s-creationinfo",
+      "simplelicensing_licenseExpression": "Zlib"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/products#SPDXRef-LicenseExpression-19e390c044c5ee56",
+      "creationInfo": "_:s-creationinfo",
+      "simplelicensing_licenseExpression": "Apache-2.0"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/products#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "creationInfo": "_:s-creationinfo",
+      "simplelicensing_licenseExpression": "CC0-1.0"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#SPDXRef-Relationship-0af78f229397bbcd",
+      "creationInfo": "_:s-creationinfo",
+      "from": "https://example.org/products#SPDXRef-openssl",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/products#SPDXRef-LicenseExpression-19e390c044c5ee56"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#SPDXRef-Relationship-33ce7a1a39c81d45",
+      "creationInfo": "_:s-creationinfo",
+      "from": "https://example.org/products#SPDXRef-zlib",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.org/products#SPDXRef-LicenseExpression-0f82b56d15fbc544"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#SPDXRef-Relationship-3648c6664d990830",
+      "creationInfo": "_:s-creationinfo",
+      "from": "https://example.org/products#SPDXRef-openssl",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.org/products#SPDXRef-LicenseExpression-19e390c044c5ee56"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#SPDXRef-Relationship-3925e0aee79d054a",
+      "creationInfo": "_:s-creationinfo",
+      "from": "https://example.org/products#SPDXRef-zlib",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/products#SPDXRef-LicenseExpression-0f82b56d15fbc544"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#SPDXRef-Relationship-6b114163cb897f35",
+      "creationInfo": "_:s-creationinfo",
+      "from": "https://example.org/products#SPDXRef-openssl",
+      "relationshipType": "dependsOn",
+      "to": [
+        "https://example.org/products#SPDXRef-zlib"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#SPDXRef-Relationship-a022c8b0c64dc2a6",
+      "creationInfo": "_:s-creationinfo",
+      "from": "https://example.org/products#SPDXRef-web",
+      "relationshipType": "dependsOn",
+      "to": [
+        "https://example.org/products#SPDXRef-openssl"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#SPDXRef-Relationship-f01ed9c89f4a422d",
+      "creationInfo": "_:s-creationinfo",
+      "from": "https://example.org/products#SPDXRef-web",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/products#SPDXRef-LicenseExpression-19e390c044c5ee56"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#SPDXRef-Relationship-f8487cadc5f15210",
+      "creationInfo": "_:s-creationinfo",
+      "from": "https://example.org/products#SPDXRef-web",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.org/products#SPDXRef-LicenseExpression-19e390c044c5ee56"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/products#SPDXRef-openssl",
+      "creationInfo": "_:s-creationinfo",
+      "name": "openssl",
+      "software_copyrightText": "NOASSERTION",
+      "software_packageVersion": "3.0.11"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/products#SPDXRef-web",
+      "creationInfo": "_:s-creationinfo",
+      "name": "web",
+      "software_copyrightText": "NOASSERTION",
+      "software_packageVersion": "2.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/products#SPDXRef-zlib",
+      "creationInfo": "_:s-creationinfo",
+      "name": "zlib",
+      "software_copyrightText": "NOASSERTION",
+      "software_packageVersion": "1.3.1"
+    },
+    {
+      "type": "SoftwareAgent",
+      "spdxId": "urn:bomsmith:slice:eba92ecf685cd5abceaedec53ffd8550#SPDXRef-Actor-SoftwareAgent-bomsmith",
+      "creationInfo": "_:creationinfo",
+      "name": "bomsmith"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "urn:bomsmith:slice:eba92ecf685cd5abceaedec53ffd8550#SPDXRef-Actor-Tool-bomsmith",
+      "creationInfo": "_:creationinfo",
+      "name": "bomsmith"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "urn:bomsmith:slice:eba92ecf685cd5abceaedec53ffd8550#SPDXRef-DOCUMENT",
+      "comment": "A part of a larger SBOM. Components and relationships are left out.",
+      "creationInfo": "_:creationinfo",
+      "dataLicense": "https://example.org/products#SPDXRef-LicenseExpression-2254407e0c6b0121",
+      "element": [
+        "https://example.org/products#SPDXRef-Actor-SoftwareAgent-7b2a8a31",
+        "https://example.org/products#SPDXRef-Actor-Tool-7b2a8a31",
+        "https://example.org/products#SPDXRef-LicenseExpression-0f82b56d15fbc544",
+        "https://example.org/products#SPDXRef-LicenseExpression-19e390c044c5ee56",
+        "https://example.org/products#SPDXRef-LicenseExpression-2254407e0c6b0121",
+        "https://example.org/products#SPDXRef-Relationship-0af78f229397bbcd",
+        "https://example.org/products#SPDXRef-Relationship-33ce7a1a39c81d45",
+        "https://example.org/products#SPDXRef-Relationship-3648c6664d990830",
+        "https://example.org/products#SPDXRef-Relationship-3925e0aee79d054a",
+        "https://example.org/products#SPDXRef-Relationship-6b114163cb897f35",
+        "https://example.org/products#SPDXRef-Relationship-a022c8b0c64dc2a6",
+        "https://example.org/products#SPDXRef-Relationship-f01ed9c89f4a422d",
+        "https://example.org/products#SPDXRef-Relationship-f8487cadc5f15210",
+        "https://example.org/products#SPDXRef-openssl",
+        "https://example.org/products#SPDXRef-web",
+        "https://example.org/products#SPDXRef-zlib",
+        "urn:bomsmith:slice:eba92ecf685cd5abceaedec53ffd8550#SPDXRef-Actor-SoftwareAgent-bomsmith",
+        "urn:bomsmith:slice:eba92ecf685cd5abceaedec53ffd8550#SPDXRef-Actor-Tool-bomsmith",
+        "urn:bomsmith:slice:eba92ecf685cd5abceaedec53ffd8550#SPDXRef-Sbom"
+      ],
+      "name": "web 2.0",
+      "profileConformance": [
+        "core"
+      ],
+      "rootElement": [
+        "urn:bomsmith:slice:eba92ecf685cd5abceaedec53ffd8550#SPDXRef-Sbom"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "urn:bomsmith:slice:eba92ecf685cd5abceaedec53ffd8550#SPDXRef-Sbom",
+      "creationInfo": "_:creationinfo",
+      "rootElement": [
+        "https://example.org/products#SPDXRef-web"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "urn:bomsmith:slice:eba92ecf685cd5abceaedec53ffd8550#SPDXRef-Actor-SoftwareAgent-bomsmith"
+      ],
+      "createdUsing": [
+        "urn:bomsmith:slice:eba92ecf685cd5abceaedec53ffd8550#SPDXRef-Actor-Tool-bomsmith"
+      ],
+      "specVersion": "3.0.1"
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:s-creationinfo",
+      "created": "2026-01-10T09:00:00Z",
+      "createdBy": [
+        "https://example.org/products#SPDXRef-Actor-SoftwareAgent-7b2a8a31"
+      ],
+      "createdUsing": [
+        "https://example.org/products#SPDXRef-Actor-Tool-7b2a8a31"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

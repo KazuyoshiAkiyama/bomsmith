@@ -1,0 +1,28 @@
+{
+  "inputs": [
+    {
+      "input": "web.spdx.json",
+      "components": 2,
+      "merged": 0,
+      "leftOut": []
+    },
+    {
+      "input": "payment.cdx.json",
+      "components": 3,
+      "merged": 1,
+      "leftOut": [
+        "extension"
+      ]
+    }
+  ],
+  "conflicts": [
+    {
+      "input": "payment.cdx.json",
+      "component": "openssl 3.0.11",
+      "field": "supplier",
+      "first": "OpenSSL Project",
+      "last": "Example Distribution",
+      "resolved": false
+    }
+  ]
+}

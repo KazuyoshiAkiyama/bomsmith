@@ -1,0 +1,5 @@
+[[resolve]]
+field = "supplier"
+name = "openssl*"
+use = "first"
+reason = "The team of web gets OpenSSL from the project itself"

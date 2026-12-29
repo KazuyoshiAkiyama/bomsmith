@@ -39,12 +39,12 @@ bomsmith validate spdx3 spec-sources/spdx-context.jsonld output.spdx3.json valid
 bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.json --pack ntia
 ```
 
-復元した文書が入力と同じ内容を持つ場合、`restore` は `givesInputBack=true` と表示する。
+復元した文書が入力と同じ内容を持つ場合、`restore` は `givesInputBack=true` と表示する。SBOM の比較、マージ、一部の取り出し、署名、ライセンス掲示の作成の方法は、[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/)で示す。
 
 ## 文書
 
 - [使い方](docs/ja/usage.md)は、各コマンドとそのファイル、終了コードを説明する。
-- [変換の実例](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/)は、値がどのように変換されるかを、実際のファイルで種類ごとに示す。[英語版](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/)もある。
+- [変換の実例](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/)と[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/)は、bomsmith の動作を実際のファイルで示す。英語版の[変換の実例](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/)と[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/)もある。
 - [変換規則](docs/ja/conversion-rules.md)は、SPDX 2.3 と SPDX 3.0.1 の間の変換のリファレンスである。
 - [損失リストと復元](docs/ja/loss-list.md)は、損失リストを読み書きするプログラムのための仕様である。
 - [規則パック](spec-sources/packs/README.ja.md)は、`bomsmith check` で適用できる規則を示す。

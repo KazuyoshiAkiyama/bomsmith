@@ -21,7 +21,7 @@ HEAD = """# Conversion examples: SPDX 2.3 to SPDX 3.0.1 to SPDX 2.3
 
 [Japanese](README.ja.md)
 
-Each directory in the table below holds one conversion by bomsmith, and the conversion of its output to SPDX 2.3. `conversions/` holds the files of the [conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/) of the site.
+Each directory in the table below holds one conversion by bomsmith, and the conversion of its output to SPDX 2.3. `conversions/` holds the files of the [conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/) of the site, and `commands/` holds those of the [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/).
 
 - `input.spdx.json` is the SPDX 2.3 input.
 - `output.spdx3.json` is the SPDX 3.0.1 JSON-LD output.

@@ -1,0 +1,6 @@
+[[allow]]
+change = "changed"
+name = "openssl"
+fields = ["version", "purl"]
+update = "patch"
+reason = "Patch versions of OpenSSL need no review"

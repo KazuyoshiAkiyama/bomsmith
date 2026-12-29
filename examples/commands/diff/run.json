@@ -1,0 +1,9 @@
+{
+ "steps": [
+  {
+   "command": "diff spdx-context.jsonld approved.spdx.json current.cdx.json report.json",
+   "exit": 0,
+   "message": "- leftpad 1.0.0\n+ fastpad 2.0.0\n~ openssl 3.0.11: version: 3.0.11 -> 3.0.12\ncomponents: added=1 removed=1 changed=1 ambiguous=0\nrelationships: added=1 removed=1\nnot compared: concludedLicense=3"
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "steps": [
+  {
+   "command": "slice spdx-context.jsonld products.spdx.json web.spdx3.json report.json --root web",
+   "exit": 0,
+   "message": "components: read=5 written=3\nreferences to other components: kept=0 dropped=0\nrelationships with fewer elements: 0\nproducts.spdx.json: warning: not in SPDX 3: spdx2-to-spdx3/files-analyzed. `convert` lists each value"
+  }
+ ]
+}

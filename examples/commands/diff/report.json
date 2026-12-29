@@ -1,0 +1,100 @@
+{
+  "components": {
+    "added": [
+      {
+        "id": "urn:bomsmith:cdx:f084c571eec6e852#fastpad",
+        "name": "fastpad",
+        "version": "2.0.0",
+        "purl": "pkg:generic/fastpad@2.0.0"
+      }
+    ],
+    "removed": [
+      {
+        "id": "https://example.org/shop#SPDXRef-leftpad",
+        "name": "leftpad",
+        "version": "1.0.0",
+        "purl": "pkg:generic/leftpad@1.0.0"
+      }
+    ],
+    "changed": [
+      {
+        "old": {
+          "id": "https://example.org/shop#SPDXRef-openssl",
+          "name": "openssl",
+          "version": "3.0.11",
+          "purl": "pkg:generic/openssl@3.0.11"
+        },
+        "new": {
+          "id": "urn:bomsmith:cdx:f084c571eec6e852#openssl",
+          "name": "openssl",
+          "version": "3.0.12",
+          "purl": "pkg:generic/openssl@3.0.12"
+        },
+        "changes": [
+          {
+            "field": "version",
+            "old": [
+              "3.0.11"
+            ],
+            "new": [
+              "3.0.12"
+            ]
+          },
+          {
+            "field": "purl",
+            "old": [
+              "pkg:generic/openssl@3.0.11"
+            ],
+            "new": [
+              "pkg:generic/openssl@3.0.12"
+            ]
+          }
+        ]
+      }
+    ],
+    "ambiguous": []
+  },
+  "relationships": {
+    "added": [
+      {
+        "from": {
+          "id": "urn:bomsmith:cdx:f084c571eec6e852#shop",
+          "name": "shop",
+          "version": "1.0"
+        },
+        "type": "dependsOn",
+        "to": {
+          "id": "urn:bomsmith:cdx:f084c571eec6e852#fastpad",
+          "name": "fastpad",
+          "version": "2.0.0",
+          "purl": "pkg:generic/fastpad@2.0.0"
+        }
+      }
+    ],
+    "removed": [
+      {
+        "from": {
+          "id": "https://example.org/shop#SPDXRef-shop",
+          "name": "shop",
+          "version": "1.0"
+        },
+        "type": "dependsOn",
+        "to": {
+          "id": "https://example.org/shop#SPDXRef-leftpad",
+          "name": "leftpad",
+          "version": "1.0.0",
+          "purl": "pkg:generic/leftpad@1.0.0"
+        }
+      }
+    ]
+  },
+  "notCompared": {
+    "relationships": 0,
+    "fields": [
+      {
+        "components": 3,
+        "field": "concludedLicense"
+      }
+    ]
+  }
+}

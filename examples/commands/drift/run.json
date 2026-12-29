@@ -1,0 +1,9 @@
+{
+ "steps": [
+  {
+   "command": "drift spdx-context.jsonld approved.spdx.json current.cdx.json report.json --policy drift.toml",
+   "exit": 1,
+   "message": "drift/removed: leftpad 1.0.0 is gone\ndrift/added: fastpad 2.0.0 is new\ndrift/not-compared: the formats differ, and only one SBOM has the concludedLicense of 3 components\ndrift\tviolations=2\twarnings=1"
+  }
+ ]
+}
