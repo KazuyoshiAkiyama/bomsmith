@@ -1529,7 +1529,14 @@ The completeness becomes `incomplete` only when a relationship lost an element. 
 
 `convert cdx` keeps CycloneDX data that SPDX 3 does not have as JSON in an extension, so an SPDX 3 input of `slice` can have it. Such JSON can name other components in many places, such as the pedigree, the nested services, and the `affects` of a vulnerability. When something is cut, `slice` keeps only single values, such as the scope, and the JSON of a vulnerability without its `affects`, which the relationships give back, and without its `tools`, which can name a component. `leftOut` names the rest. Taking the names out of each kind of JSON would keep more, but one forgotten field gives a name away.
 
-An adversarial review on 2026-12-29 also found names in the document of the input, in its namespace maps, in `security_assessedElement`, and in relationships with a component of another file. The output has none of them now. The identifiers of the elements that stay are not changed, because `merge` and VEX statements of others need them.
+An adversarial review on 2026-12-29 also found names in the document of the input, in its namespace maps, and in relationships with a component of another file. The output has none of them now. The identifiers of the elements that stay are not changed, because `merge` and VEX statements of others need them.
+
+SPDX 3 defines `security_assessedElement` as an element [contained in a piece of software where a vulnerability was found](https://github.com/spdx/spdx-3-model/blob/3.0.1/model/Security/Properties/assessedElement.md). A statement that loses it is about the whole product, which can turn "the library in the product is not affected" into "the product is not affected".
+
+- **Treat the element like any other part that is cut (adopted on 2026-12-30).** The identifier stays with an `ExternalMap`, and `--drop-references` leaves the statement out. Nothing is lost by default, and an identifier of a part can name a hidden component only when the input calls it a part of the product.
+- Leave the statement out in every case. No new identifier gets into the output, but a customer does not learn that a product is affected.
+- Take the element into the output. The statement is complete, but options such as `--depth` no longer say what is in the output.
+- Do nothing. The output has VEX statements that no author made.
 
 ## B74. The license texts of `notice`
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import copy
 import json
 import pathlib
 import subprocess
@@ -125,13 +126,34 @@ class Slice(unittest.TestCase):
         text = json.dumps(self.sliced(document, "--root", "lib", "--drop-references")[0])
         self.assertEqual(("hid.org" in text, part in text), (False, False))
 
-    def test_an_assessment_does_not_name_another_product(self):
-        lib, product, v = (f"https://e.org/{n}" for n in ("lib", "HID", "v"))
-        document = self.spdx3({"type": "software_Package", "name": "lib"}, {"type": "software_Package", "name": "HID"}, {"type": "security_Vulnerability", "name": "v"},
+    def test_a_statement_about_a_part_stays_about_the_part(self):
+        lib, part, v = (f"https://e.org/{n}" for n in ("lib", "part", "v"))
+        document = self.spdx3({"type": "software_Package", "name": "lib"}, {"type": "software_Package", "name": "part"}, {"type": "security_Vulnerability", "name": "v"},
                               {"type": "security_VexNotAffectedVulnAssessmentRelationship", "from": v, "relationshipType": "doesNotAffect", "to": [lib],
-                               "security_assessedElement": product, "security_justificationType": "componentNotPresent"})
-        out, _ = self.sliced(document, "--root", "lib")
-        self.assertEqual((len(nodes(out, "security_VexNotAffectedVulnAssessmentRelationship")), "HID" in json.dumps(out)), (1, False))
+                               "security_assessedElement": part, "security_justificationType": "componentNotPresent"})
+        external = copy.deepcopy(document)
+        external["@graph"] = [n for n in external["@graph"] if n.get("spdxId") != part]
+        external["@graph"][-1]["import"] = [{"type": "ExternalMap", "externalSpdxId": part}]
+        whole, _ = self.sliced(document, "--root", "lib", "--root", "part", "--drop-references")
+        self.assertEqual([s["security_assessedElement"] for s in nodes(whole, "security_VexNotAffectedVulnAssessmentRelationship")], [part])
+        for name, document in (("cut", document), ("external", external)):
+            with self.subTest(name):
+                out, _ = self.sliced(document, "--root", "lib")
+                [statement] = nodes(out, "security_VexNotAffectedVulnAssessmentRelationship")
+                [doc] = nodes(out, "SpdxDocument")
+                self.assertEqual((statement["security_assessedElement"], [m["externalSpdxId"] for m in doc["import"]]), (part, [part]))
+                out, report = self.sliced(document, "--root", "lib", "--drop-references")
+                self.assertEqual((part in json.dumps(out), nodes(out, "security_VexNotAffectedVulnAssessmentRelationship"), nodes(out, "security_Vulnerability")), (False, [], []))
+                self.assertEqual(report["referencesDropped"], 1)
+
+    def test_what_names_a_statement_that_is_left_out(self):
+        lib, part, v, st = (f"https://e.org/{n}" for n in ("lib", "part", "v", "st"))
+        document = self.spdx3({"type": "software_Package", "name": "lib"}, {"type": "software_Package", "name": "part"}, {"type": "security_Vulnerability", "name": "v"},
+                              {"type": "security_VexUnderInvestigationVulnAssessmentRelationship", "name": "st", "from": v, "relationshipType": "underInvestigationFor",
+                               "to": [lib], "security_assessedElement": part},
+                              {"type": "Relationship", "from": lib, "relationshipType": "other", "to": [st]}, {"type": "Relationship", "from": st, "relationshipType": "other", "to": [lib]})
+        out, _ = self.sliced(document, "--root", "lib", "--drop-references")
+        self.assertEqual(nodes(out, "Relationship"), [])
 
     def test_a_snippet_comes_with_its_file(self):
         document = self.spdx3({"type": "software_Snippet", "name": "s", "software_snippetFromFile": "https://e.org/f"}, {"type": "software_File", "name": "f"})

@@ -292,9 +292,9 @@ A `COMPONENT` is a name such as `openssl`, a name with a version such as `openss
 
 `--root`, `--type`, and `--scope` can occur several times.
 
-The output has the creators, licenses, annotations, vulnerabilities, and VEX statements of the components that stay. It has no relationship that names a component that uses them. A VEX statement or another relationship can also name components that are not in the output. It then keeps only the components in the output, and its completeness is `incomplete`.
+The output has the creators, licenses, annotations, vulnerabilities, and VEX statements of the components that stay. It has no relationship that names a component that uses them. A VEX statement or another relationship can also name components that are not in the output. It then keeps only the components in the output, and its completeness is `incomplete`. A statement about a part of a product keeps the identifier of the part.
 
-`--depth`, `--type`, `--scope`, and `--up` can leave out a part of a component that stays. The relationship then still has the identifier of the part, and an `ExternalMap` says that the element is not in this file. `--drop-references` removes these identifiers, and the report counts what it removed in `referencesDropped`.
+`--depth`, `--type`, `--scope`, and `--up` can leave out a part of a component that stays. The relationship then still has the identifier of the part, and an `ExternalMap` says that the element is not in this file. `--drop-references` removes these identifiers, and it leaves out a VEX statement about such a part, because the statement would otherwise be about the whole product. The report counts what it removed in `referencesDropped`.
 
 `slice` does not change free text or the identifiers of the elements that stay, and an identifier can contain the name of a product. Read the output before you pass it on. The output also has the creators of the elements that stay, such as the organization that made the SBOM.
 

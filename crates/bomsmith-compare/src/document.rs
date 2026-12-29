@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, key, rdf_type, xsd};
 use bomsmith_model::vocabulary::{iri, short};
@@ -270,4 +270,35 @@ pub fn retain_objects(
     {
         graph.insert(node, &property, object.clone());
     }
+}
+
+pub fn remove_with_dependents(graph: &mut Graph, elements: Vec<Term>) -> HashMap<Term, Properties> {
+    let mut removed = HashMap::new();
+    let mut open: HashSet<Term> = elements.into_iter().collect();
+    while !open.is_empty() {
+        for node in &open {
+            if let Some(properties) = graph.nodes.remove(node) {
+                removed.insert(node.clone(), properties);
+            }
+        }
+        let mut users = Vec::new();
+        for (node, properties) in &graph.nodes {
+            for (property, objects) in properties {
+                if objects.iter().any(|object| open.contains(object)) {
+                    users.push((node.clone(), short(property)));
+                }
+            }
+        }
+        let mut next = HashSet::new();
+        for (node, property) in users {
+            retain_objects(graph, &node, &property, |object| !open.contains(object));
+            let left = graph.nodes.get(&node);
+            let is_empty = left.is_none_or(|left| objects(left, &property).next().is_none());
+            if is_empty && ["from", "subject", "to"].contains(&&*property) {
+                next.insert(node);
+            }
+        }
+        open = next;
+    }
+    removed
 }

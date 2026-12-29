@@ -8,6 +8,7 @@ use crate::component::{Component, Field, Sbom};
 use crate::diff::label;
 use crate::document::{
     NewDocument, Rest, document_ids, is_a, literal, objects, remove_unused_nodes,
+    remove_with_dependents,
 };
 use crate::drift::fits;
 use crate::identity::package_of;
@@ -125,6 +126,7 @@ struct Parts<'g> {
 
 struct Slicer<'g> {
     graph: &'g Graph,
+    drops_references: bool,
     parts: Parts<'g>,
     chosen: HashSet<&'g Term>,
     attached: HashSet<&'g Term>,
@@ -226,6 +228,7 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
     });
     let mut slicer = Slicer {
         graph,
+        drops_references: choice.drops_references,
         parts,
         chosen: HashSet::new(),
         attached: of_document.collect(),
@@ -237,6 +240,7 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
     let mut out = Out {
         graph: Graph::default(),
         references: BTreeSet::new(),
+        statements_without_part: Vec::new(),
         dropped_references: 0,
         shortened: 0,
         drops_references: choice.drops_references,
@@ -245,6 +249,10 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
     };
     slicer.write(&mut out);
     slicer.remove_annotations_without_subject(&mut out.graph);
+    remove_with_dependents(
+        &mut out.graph,
+        std::mem::take(&mut out.statements_without_part),
+    );
     let labels = components
         .iter()
         .map(|component| (&component.node, label(component)));
@@ -307,6 +315,7 @@ fn objects_in<'p>(pairs: &'p [(Iri, Term)], property: &str) -> impl Iterator<Ite
 struct Out {
     graph: Graph,
     references: BTreeSet<Term>,
+    statements_without_part: Vec<Term>,
     dropped_references: usize,
     shortened: usize,
     drops_references: bool,
@@ -447,6 +456,9 @@ impl<'g> Slicer<'g> {
         let Some(edge) = edge(properties) else {
             return false;
         };
+        if self.loses_assessed_element(properties) {
+            return false;
+        }
         let names_part = edge.to.iter().any(|to| self.chosen.contains(*to));
         let is_from_kept = self.is_kept(edge.from);
         let has_rest = edge.to.iter().any(|to| !self.is_outside(to));
@@ -459,11 +471,27 @@ impl<'g> Slicer<'g> {
         names_part || (is_from_kept && (has_rest || is_cut))
     }
 
+    fn assessed_element_outside<'p>(&self, properties: &'p Properties) -> Option<&'p Term> {
+        let element = objects(properties, "security_assessedElement").next();
+        element.filter(|element| !self.chosen.contains(element))
+    }
+
+    /// Without the part that it assesses, a statement would be about the whole product.
+    fn loses_assessed_element(&self, properties: &Properties) -> bool {
+        self.drops_references && self.assessed_element_outside(properties).is_some()
+    }
+
     fn write(&self, out: &mut Out) {
         for node in &self.graph.subjects_in_insertion_order {
             let Some((node, properties)) = self.graph.nodes.get_key_value(node) else {
                 continue;
             };
+            if self.loses_assessed_element(properties) {
+                let names_part = objects(properties, "to").any(|to| self.chosen.contains(to));
+                out.dropped_references += usize::from(names_part);
+                out.statements_without_part.push(node.clone());
+                continue;
+            }
             if matches!(node, Term::Blank(_)) || !self.is_kept(node) {
                 continue;
             }
@@ -490,11 +518,22 @@ impl<'g> Slicer<'g> {
             return;
         }
         let is_shorter = kept.len() < edge.to.len();
+        let outside = self.assessed_element_outside(properties);
         let own = properties.iter().filter(|(property, _)| {
             let property = short(property);
-            property != "to" && property != "from" && !(is_shorter && property == "completeness")
+            property != "to"
+                && property != "from"
+                && !(is_shorter && property == "completeness")
+                && !(outside.is_some() && property == "security_assessedElement")
         });
         let own: Vec<(&Iri, &Objects)> = own.collect();
+        if let Some(element) = outside {
+            if self.graph.nodes.contains_key(element) {
+                out.refer(element);
+            }
+            let property = iri("security_assessedElement");
+            out.graph.insert(node, &property, element.clone());
+        }
         out.graph.insert(node, &iri("from"), edge.from.clone());
         for to in kept {
             out.graph.insert(node, &iri("to"), to);
