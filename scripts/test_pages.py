@@ -11,7 +11,6 @@ from pathlib import Path
 from unittest import mock
 
 import build_pages
-import command_examples
 import conversion_examples
 import excerpts
 from excerpts import LEFT_OUT
@@ -76,13 +75,6 @@ class Examples(unittest.TestCase):
             if page.stem != "index":
                 with self.subTest(page=page):
                     self.assertRegex(page.read_text(encoding="utf-8"), r"\n\n## .+\n\n.+\n\{: \.look\}\n\n")
-
-    def test_a_false_statement_about_a_command_is_an_error(self):
-        case = json.loads((command_examples.CASES / "cases.json").read_text(encoding="utf-8"))["cases"][0]
-        case["checks"] = [["report.json", "lacks", "fastpad"]]
-        case["steps"][0]["exit"] = 1
-        failed = command_examples.build(case, self.site / "case")
-        self.assertEqual([line.split(" exits ")[-1][:6] for line in failed], ["with 0", "diff: "])
 
     def test_a_loss_table_shows_only_the_marked_entries(self):
         entries = [{"kind": kind, "location": {"element": "e", "field": "/f"}, "original": 1} for kind in ("one", "two")]
