@@ -4,6 +4,7 @@ These documents are for people who change bomsmith. The documents for users are 
 
 - [worklog.md](worklog.md) records the state of the work and the next task.
 - [spec.md](spec.md) holds the requirements.
+- [vex.md](vex.md) has the arguments and the rules of the `vex` commands, which wait for a review.
 - [rust-implementation.md](rust-implementation.md) describes the structure of the code, the tests behind each property, and the speed.
 - [open-questions.md](open-questions.md) records each decision with its options.
 - [ambiguities.md](ambiguities.md) lists the places where SPDX 3 or the mapping has two readings.

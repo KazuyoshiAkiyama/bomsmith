@@ -4,6 +4,7 @@
 - Status: the requirements are fixed. Open items, with provisional answers, are in [open-questions.md](open-questions.md).
 - Change in 0.2: the rule language for conformance checks changed from the private language VRON to W3C SHACL. The memory requirement was relaxed from "constant memory" to "read by streaming" ([ADR 0001](adr/0001-shacl.md)).
 - Addendum of 2026-11-04: OpenVEX 0.2.0 and CSAF 2.0 were added to the formats in section 2 (user approval, open-questions B23 and B24, [ADR 0007](adr/0007-openvex.md) and [ADR 0008](adr/0008-csaf-vex.md)).
+- Addendum of 2026-12-30: `vex` was added to the functions in section 2, with section 9.1 (B78).
 
 ## 1. Overview and purpose
 
@@ -21,7 +22,7 @@ The initial release covers the formats in the table below and the functions in t
 | SPDX | 3.0.1 | JSON-LD |
 | CycloneDX | 1.6 or later | JSON |
 | OpenVEX | 0.2.0 | JSON (VEX statements only. Not an SBOM.) |
-| CSAF | 2.0 | JSON (product status. Writing emits the VEX profile. Not an SBOM.) |
+| CSAF | 2.0 | JSON (the VEX profile only, with `document.category` `csaf_vex`. Not an SBOM.) |
 
 | Function | What it does |
 | --- | --- |
@@ -33,6 +34,7 @@ The initial release covers the formats in the table below and the functions in t
 | query | Extract and filter a subgraph. `slice` is its first part. |
 | normalize | Canonicalize with a deterministic order and a hash |
 | drift | Compare an SBOM with an approved one, and fail on a change that a policy does not allow |
+| vex | Check, convert, extract, merge, and compare VEX statements, and find the stale ones (section 9.1) |
 | notice | Write the licenses and copyright texts of the components into one file |
 | sign, verify | Sign a file in a separate file, and check such a signature |
 
@@ -120,6 +122,21 @@ All four functions run on a graph that has already been ingested. For now they s
 - diff. Match elements by the identity key, and report a semantic difference across versions or across formats.
 - query. Cut out a subgraph with SPARQL, and filter it. Host functions and derived edges are available.
 - normalize. Write output with a deterministic order and a hash, so the same input always produces the same bytes.
+
+### 9.1. vex
+
+The commands under `bomsmith vex` work on VEX statements. The input is OpenVEX, CSAF, CycloneDX, or SPDX 3, and bomsmith finds the format from the content. Every input becomes an SPDX 3 graph with the mappings of `mapping/`, and every command works on that graph. [vex.md](vex.md) has the arguments and the rules.
+
+- vex validate. Check a file against the official JSON Schema of its format, and nothing else.
+- vex to-spdx3. Make an SPDX 3 document from a VEX document. It has no `software_Sbom`, and it says that it is no SBOM.
+- vex extract. Write the VEX statements of an SBOM as OpenVEX or CSAF, and write the SBOM without its security elements.
+- vex merge. Combine VEX documents. When two authors disagree, a policy decides, and without one the command fails.
+- vex diff. Compare the status, the reason, the texts, and the action of each statement.
+- vex drift. Compare VEX statements with the SBOM that they are about, and fail when a statement is stale, which means that a change of the SBOM or a finding of a scanner puts it in doubt.
+
+CSAF needs values that no SBOM has, such as the category of the publisher. They come from options of the command. When one is absent and there is a terminal, the CLI asks for it. Without a terminal, the command fails and lists every absent option. The libraries do not prompt, as in section 3.
+
+Reachability analysis, notifications, and the search for vulnerabilities stay out of scope. A scanner gives its findings to `vex drift` as CycloneDX, SPDX 3, or OpenVEX.
 
 ## 10. Output and reports
 
