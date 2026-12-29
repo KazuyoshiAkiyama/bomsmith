@@ -62,16 +62,16 @@
   {
    "id": "slice",
    "title": "Take the SBOM of one product with `slice`",
-   "situation": "`products.spdx.json` describes the products `web` and `payment`. A customer gets only `web`.",
+   "situation": "`products.spdx3.json` describes the products `web` and `payment`. A customer gets only `web`.",
    "result": "`slice` follows the dependencies of `web` and writes `web`, `openssl`, and `zlib`. The output does not name `payment` and its part `fraud-rules`.",
    "reason": "A customer needs each part of the product, and must not see the parts of another product. `payment` also uses `openssl`, but `slice` does not tell which other components use a part.",
    "look": "The colored lines of the input are the two components that `slice` leaves out. The output has the other three, and its comment says that it is a part of a larger SBOM.",
    "record": "B73",
    "inputs": {
-    "products.spdx.json": ["\"name\": \"payment\"", "\"name\": \"fraud-rules\""]
+    "products.spdx3.json": ["\"name\": \"payment\"", "\"name\": \"fraud-rules\""]
    },
    "steps": [
-    {"command": "slice spdx-context.jsonld products.spdx.json web.spdx3.json report.json --root web", "exit": 0,
+    {"command": "slice spdx-context.jsonld products.spdx3.json web.spdx3.json report.json --root web", "exit": 0,
      "outputs": {"web.spdx3.json": ["\"name\": \"web\"", "\"name\": \"openssl\"", "\"name\": \"zlib\"", "A part of a larger SBOM"], "report.json": ["\"componentsRead\"", "\"componentsWritten\""]}}
    ],
    "checks": [["web.spdx3.json", "lacks", "payment"], ["web.spdx3.json", "lacks", "fraud-rules"], ["web.spdx3.json", "has", "\"name\": \"zlib\""]]

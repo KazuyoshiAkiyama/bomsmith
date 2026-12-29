@@ -89,7 +89,7 @@ Automotive Grade Linux は、イメージの SBOM を `download.automotivelinux.
 
 ## そのほかのコマンド
 
-`restore`、`diff`、`drift`、`merge`、`slice`、`notice`、`sign`、`verify` を、AGL を含む同じ提供元の484ファイルで実行した。Yocto 5.0.14 は5件ごと、Unagi は40件ごとに1ファイルを選び、Unagi の大きい7ファイルを加えた。どのコマンドにも、実行する前から分かっている正しい結果がある。
+`restore`、`diff`、`drift`、`merge`、`slice`、`notice`、`sign`、`verify` を、AGL を含む同じ提供元の484ファイルで実行した。Yocto 5.0.14 は5件ごと、Unagi は40件ごとに1ファイルを選び、Unagi の大きい7ファイルを加えた。どのコマンドにも、実行する前から分かっている正しい結果がある。`slice` は SPDX 3.0.1 だけを読み取るため、ほかの形式のファイルでは `convert` の出力に対して実行した。
 
 | コマンド | 成り立つべきこと | 結果 |
 | --- | --- | --- |
@@ -97,12 +97,11 @@ Automotive Grade Linux は、イメージの SBOM を `download.automotivelinux.
 | `diff` | ファイルとそれ自身、ファイルとその SPDX 3 への変換結果に、差がない | すべて |
 | `drift` | ファイルとそれ自身に、ドリフトがない | すべて |
 | `merge` | 同じファイルを2つマージすると、各コンポーネントが1つになる。入力が妥当なら出力も妥当である | 1件を除くすべて（後述） |
-| `slice` | 1つのコンポーネントを取り出した出力が、入力が妥当なら妥当である | 2件を除くすべて（後述） |
+| `slice` | 1つのコンポーネントを取り出した出力が、入力が妥当なら妥当である | パッケージのあるすべてのファイル |
 | `notice` | CSV のファイルが各コンポーネントを数え、そこに名前があるライセンス本文には行がある | すべて |
 | `sign`、`verify` | ファイルの署名が受け入れられる | すべて |
 
-- `merge` は `xen-safety-case-relationships.example.spdx.json` で止まる。このファイルは、ハイパーバイザーの宣言ライセンスとして SBOM 自身を指定している。そのため、`merge` には2つのライセンスに見える。
-- `slice` は、bom-shelter の `cbor-sbom.spdx` と `xml2json-sbom.spdx` でコンポーネントを見つけられなかった。単独の復帰（CR）を行の終わりとして扱わなかったためである（「bomsmith の不具合」を参照）。修正後の `validate` は、この2ファイルで違反を報告しない。修正前は60件と26件を報告していた。
+`merge` は `xen-safety-case-relationships.example.spdx.json` で止まる。このファイルは、ハイパーバイザーの宣言ライセンスとして SBOM 自身を指定している。そのため、`merge` には2つのライセンスに見える。
 
 ## 元データの問題
 
@@ -155,7 +154,7 @@ Automotive Grade Linux は、イメージの SBOM を `download.automotivelinux.
 | ファイルの種類 `IMAGE` が、CycloneDX 1.6 では許可されないメディアタイプ `image/*` になった | Android、Zephyr | 修正済み |
 | `validate` が、`DocBook-XML` のように SPDX License List 3.24.0 より新しいライセンス名を違反とした | syft、Trivy | 修正済み（B68） |
 | SPDX 3.0.1 のモデルの規則に違反したとき、メッセージが空だった | 複数 | 修正済み |
-| 単独の復帰（CR）が tag-value の行の終わりにならず、複数のフィールドが1つのファイル名になった | bom-shelter の2ファイル | 修正済み |
+| 単独の復帰（CR）が tag-value の行の終わりにならず、複数のフィールドが1つのファイル名になった | bom-shelter の `cbor-sbom.spdx` と `xml2json-sbom.spdx`。`validate` が60件と26件の違反を報告した | 修正済み。`validate` の違反は0件 |
 | 同じ `SPDXID` を持つ2つの要素が、2つの名前を持つ1つの SPDX 3 の要素になる | Android | 未対応。入力が妥当でなく、`validate` が報告する |
 
 ## 限界

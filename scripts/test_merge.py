@@ -34,7 +34,7 @@ def as_spdx3(document):
     with tempfile.TemporaryDirectory() as d:
         d = pathlib.Path(d)
         (d / "i").write_text(json.dumps(document), encoding="utf-8")
-        subprocess.run([BOMSMITH, "convert", "json", CONTEXT, d / "i", d / "o", d / "r"], capture_output=True, check=True, timeout=60)
+        subprocess.run([BOMSMITH, "convert", "cdx" if "bomFormat" in document else "json", CONTEXT, d / "i", d / "o", d / "r"], capture_output=True, check=True, timeout=60)
         return json.loads((d / "o").read_text(encoding="utf-8"))
 
 

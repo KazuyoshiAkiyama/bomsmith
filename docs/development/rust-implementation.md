@@ -151,12 +151,12 @@ The table shows one run each on 2026-12-28, on a computer that also did other wo
 
 The version before the changes of 2026-12-28 needed 21 s, 36 s, and 57 s on the same computer at the same time.
 
-The commands for more than one SBOM and for a release were measured on 2026-12-29 with the same document, one run each, on the same computer, which was less busy. The second input of `diff` and `merge` is the same document with another namespace.
+The commands for more than one SBOM and for a release were measured on 2026-12-29 with the same document, one run each, on the same computer, which was less busy. The second input of `diff` and `merge` is the same document with another namespace. `slice` read the result of `convert json`.
 
 | Command | Time | Memory |
 | --- | --- | --- |
 | `diff` | 24 s | 2.8 GB |
-| `slice` for one package | 20 s | 1.8 GB |
+| `slice` for one package | 19 s | 1.9 GB |
 | `notice` | 19 s | 1.4 GB |
 | `merge` | 120 s | 3.2 GB |
 | `sign`, `verify` | 0.05 s each | 52 MB |

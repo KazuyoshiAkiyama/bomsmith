@@ -9,13 +9,13 @@ import test_diff
 from binary import BOMSMITH
 from random_spdx2 import random_document
 from test_diff import CONTEXT, cyclonedx, package, spdx2
-from test_merge import nodes
+from test_merge import as_spdx3, nodes
 
 
 def slice_of(document, *options):
     with tempfile.TemporaryDirectory() as d:
         d = pathlib.Path(d)
-        (d / "in").write_text(json.dumps(document), encoding="utf-8")
+        (d / "in").write_text(json.dumps(document if "@graph" in document else as_spdx3(document)), encoding="utf-8")
         p = subprocess.run([BOMSMITH, "slice", CONTEXT, d / "in", d / "out", d / "report", *options], capture_output=True, text=True, timeout=60)
         out, report = (json.loads((d / f).read_text(encoding="utf-8")) if (d / f).exists() else None for f in ("out", "report"))
         rules = set()
@@ -161,6 +161,16 @@ class Slice(unittest.TestCase):
                 if p.returncode == 0:
                     _, report = test_diff.run(document, out)
                     self.assertEqual(report["components"], test_diff.NOTHING["components"])
+
+    def test_only_spdx_3_is_read(self):
+        tag_value = "SPDXVersion: SPDX-2.3\nDataLicense: CC0-1.0\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: d\n"
+        for format, text in (("json", json.dumps(PRODUCT)), ("tv", tag_value), ("cdx", json.dumps(cyclonedx({"bom-ref": "app", "name": "app", "version": "1"})))):
+            with self.subTest(format=format), tempfile.TemporaryDirectory() as d:
+                d = pathlib.Path(d)
+                (d / "in").write_text(text, encoding="utf-8")
+                p = subprocess.run([BOMSMITH, "slice", CONTEXT, d / "in", d / "out", d / "report", "--root", "app"], capture_output=True, text=True, timeout=60)
+                self.assertEqual((p.returncode, p.stdout, [f.name for f in d.iterdir()]), (2, "", ["in"]))
+                self.assertEqual(p.stderr, f"{d}/in: slice reads only SPDX 3.0.1. Convert this file first with `bomsmith convert {format}`\n")
 
     def test_a_mistake_exits_with_2_and_writes_nothing(self):
         for options, wanted in ((["--root", "none"], "no component fits none"), ([], "usage"), (["--root", "app", "--depth", "x"], "--depth x"),

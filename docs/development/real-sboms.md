@@ -89,7 +89,7 @@ Automotive Grade Linux publishes the SBOMs of its images on `download.automotive
 
 ## The other commands
 
-`restore`, `diff`, `drift`, `merge`, `slice`, `notice`, `sign`, and `verify` ran on 484 files of the same sources, AGL included. For Yocto 5.0.14 and Unagi, every fifth and every fortieth file was taken, and the 7 large files of Unagi. Each command has a result that is known before the run.
+`restore`, `diff`, `drift`, `merge`, `slice`, `notice`, `sign`, and `verify` ran on 484 files of the same sources, AGL included. For Yocto 5.0.14 and Unagi, every fifth and every fortieth file was taken, and the 7 large files of Unagi. Each command has a result that is known before the run. `slice` reads only SPDX 3.0.1, so it ran on the output of `convert` for the files in another format.
 
 | Command | What must hold | Result |
 | --- | --- | --- |
@@ -97,12 +97,11 @@ Automotive Grade Linux publishes the SBOMs of its images on `download.automotive
 | `diff` | A file has no difference from itself, and none from its own conversion to SPDX 3 | All |
 | `drift` | A file has no drift from itself | All |
 | `merge` | A file merged with itself has each component once. The output is valid when the input is | All but one, see below |
-| `slice` | One component gives an output that is valid when the input is | All but two, see below |
+| `slice` | One component gives an output that is valid when the input is | All files with a package |
 | `notice` | The CSV file counts each component, and each license text that it names has a row | All |
 | `sign`, `verify` | The signature of a file is accepted | All |
 
-- `merge` stops for `xen-safety-case-relationships.example.spdx.json`. The file gives its own SBOM as the declared license of the hypervisor, so `merge` sees two licenses.
-- `slice` did not find the component in `cbor-sbom.spdx` and `xml2json-sbom.spdx` of bom-shelter, because a lone carriage return did not end a line (see "Defects of bomsmith"). After the correction, `validate` reports no violation in the two files. Before, it reported 60 and 26.
+`merge` stops for `xen-safety-case-relationships.example.spdx.json`. The file gives its own SBOM as the declared license of the hypervisor, so `merge` sees two licenses.
 
 ## Problems in the source data
 
@@ -155,7 +154,7 @@ The files are valid. In the SBOM of `reference_integration`, 187 of 422 packages
 | The file type `IMAGE` became the media type `image/*`, which CycloneDX 1.6 refuses | Android, Zephyr | Corrected |
 | `validate` refused license names that are newer than SPDX License List 3.24.0, such as `DocBook-XML` | syft, Trivy | Corrected (B68) |
 | A violation of a rule of the SPDX 3.0.1 model had an empty message | Several | Corrected |
-| A lone carriage return did not end a tag-value line, so several fields became one file name | Two files of bom-shelter | Corrected |
+| A lone carriage return did not end a tag-value line, so several fields became one file name | `cbor-sbom.spdx` and `xml2json-sbom.spdx` of bom-shelter, where `validate` reported 60 and 26 violations | Corrected. `validate` reports none |
 | Two elements with one `SPDXID` become one SPDX 3 element with two names | Android | Open. The input is invalid, and `validate` reports it |
 
 ## Limits

@@ -267,6 +267,12 @@ pub(super) fn slice(
     if choice.roots.is_empty() {
         return Err(USAGE.to_owned());
     }
+    let format = format_of(input)?;
+    if format != "spdx3" {
+        return Err(format!(
+            "{input}: slice reads only SPDX 3.0.1. Convert this file first with `bomsmith convert {format}`"
+        ));
+    }
     let model = read_model(context)?;
     let time = time_of_run()?;
     let settings = Settings {
@@ -276,7 +282,7 @@ pub(super) fn slice(
         classes: &model.classes,
         has_one_value: &|property| model.has_one_value(property),
     };
-    let (_, graph) = read_graph(input, file_name(input), Some(&time), &model)?;
+    let graph = read_spdx3(input, &model)?;
     let slice = compare::slice(&graph, &choice, &settings)?;
     write_file(output, &model.write_text(&slice.graph))?;
     write_file(report, &slice.report())?;

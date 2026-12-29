@@ -4,7 +4,7 @@
 
 bomsmith converts, validates, and checks SBOMs. This page lists the functions that build on these, and their state.
 
-`diff`, `drift`, `merge`, `slice`, and `notice` read SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6. They convert the input to SPDX 3.0.1 first, so they also work on files of different formats. `sign` and `verify` work on any file.
+`diff`, `drift`, `merge`, and `notice` read SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6. They convert the input to SPDX 3.0.1 first, so they also work on files of different formats. `slice` reads SPDX 3.0.1. `sign` and `verify` work on any file.
 
 | Order | Command | What it is for | State |
 | --- | --- | --- | --- |

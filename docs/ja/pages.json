@@ -447,7 +447,7 @@
  "An SBOM can hold only one supplier of a package. `merge` does not choose one without a policy, so it never drops one of two suppliers without a decision.": "SBOM は、パッケージの供給者を1つしか持てない。`merge` はポリシーなしに一方を選ばないので、判断なしに片方の供給者が消えることはない。",
  "The report shows both suppliers, also after the policy decided. In the output, `web` and `payment` depend on the same `openssl`.": "報告は、ポリシーで決まった後も両方の供給者を示す。出力では、`web` と `payment` が同じ `openssl` に依存している。",
  "Take the SBOM of one product with `slice`": "`slice` による1製品分の SBOM の取り出し",
- "`products.spdx.json` describes the products `web` and `payment`. A customer gets only `web`.": "`products.spdx.json` は、製品 `web` と `payment` を記述している。顧客に渡すのは `web` だけである。",
+ "`products.spdx3.json` describes the products `web` and `payment`. A customer gets only `web`.": "`products.spdx3.json` は、製品 `web` と `payment` を記述している。顧客に渡すのは `web` だけである。",
  "`slice` follows the dependencies of `web` and writes `web`, `openssl`, and `zlib`. The output does not name `payment` and its part `fraud-rules`.": "`slice` は `web` の依存関係をたどり、`web`、`openssl`、`zlib` だけを出力する。そのため、出力には`payment` とその部品の `fraud-rules` は現れない。",
  "A customer needs each part of the product, and must not see the parts of another product. `payment` also uses `openssl`, but `slice` does not tell which other components use a part.": "顧客には製品のすべての部品を示す必要があるが、別の製品の部品を見せてはならない。`payment` も `openssl` を使うが、`slice` は、部品を使用しているほかのコンポーネントを出力に書かない。",
  "The colored lines of the input are the two components that `slice` leaves out. The output has the other three, and its comment says that it is a part of a larger SBOM.": "入力の色付きの行は、`slice` が除いた2つのコンポーネントである。出力には残りの3つがあり、より大きな SBOM の一部であることがコメントに書かれている。",

@@ -278,6 +278,8 @@ bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N
 
 `slice` writes an SPDX 3.0.1 SBOM of the components that you name with `--root` and of everything that they are made of or depend on. Use it to give a customer the part of an SBOM that concerns one product.
 
+`INPUT` is an SPDX 3.0.1 file. For an SBOM in another format, slice the output of [`bomsmith convert`](#convert-an-sbom).
+
 A `COMPONENT` is a name such as `openssl`, a name with a version such as `openssl 3.0.11`, a Package URL such as `pkg:deb/debian/openssl`, or the IRI of the element. A `*` at the end stands for any rest, and a Package URL without a version stands for every version. When several components match, `slice` takes all of them, and the report lists them in `roots`. When none matches, `slice` exits with 2.
 
 | Option | Meaning |
@@ -294,9 +296,9 @@ The output has the creators, licenses, annotations, vulnerabilities, and VEX sta
 
 `--depth`, `--type`, `--scope`, and `--up` can leave out a part of a component that stays. The relationship then still has the identifier of the part, and an `ExternalMap` says that the element is not in this file. `--drop-references` removes these identifiers, and the report counts what it removed in `referencesDropped`.
 
-`slice` does not change free text or the identifiers of the elements that stay, and an identifier can contain the name of a product. Read the output before you pass it on. The output also has the creators of the elements that stay, such as the manufacturer in a CycloneDX file.
+`slice` does not change free text or the identifiers of the elements that stay, and an identifier can contain the name of a product. Read the output before you pass it on. The output also has the creators of the elements that stay, such as the organization that made the SBOM.
 
-When something is left out, `slice` also removes CycloneDX data that SPDX 3 does not have and that can name other components. The pedigree is an example. `leftOut` in the report names the removed data.
+A file that `bomsmith convert cdx` wrote also has the CycloneDX data that SPDX 3 does not have. When something is left out, `slice` removes the part of this data that can name other components, such as the pedigree. `leftOut` in the report names the removed data.
 
 The output has a new document with bomsmith as its creator, and its comment says that it is a part of a larger SBOM. `--name` and `--namespace` work as in `merge`.
 
@@ -333,7 +335,7 @@ A cell that starts with `=`, `+`, `-`, or `@`, also in their full-width forms, g
 
 A license that is not written as a license expression, such as `Not MIT licensed`, does not say which texts it needs. `missing` lists it as a whole.
 
-The notices list every package of the SBOM, including the packages that you need only for the build. Use [`slice`](#take-a-part-of-an-sbom) with `--scope runtime` first when the release has fewer packages. The notices are not legal advice, and they do not show that you meet the obligations of a license.
+The notices list every package of the SBOM, including the packages that you need only for the build. Use [`slice`](#take-a-part-of-an-sbom) with `--scope runtime` first when the release has fewer packages, and give its output to `notice`. The notices are not legal advice, and they do not show that you meet the obligations of a license.
 
 ## Sign an SBOM
 

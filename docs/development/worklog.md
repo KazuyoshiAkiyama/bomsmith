@@ -16,6 +16,8 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-29 | `bomsmith slice` reads only SPDX 3.0.1, as the maintainer ordered (B73). Another format is an error that names the `convert` command for it. |
+| 2026-12-29 | Version 0.1.0 is on crates.io, all nine crates, and the tag `v0.1.0` and the GitHub release name commit `46056d3`. |
 | 2026-12-29 | Prepared version 0.1.0 for crates.io, as the maintainer ordered (B44). The nine crates no longer have `publish = false`, and the README gives `cargo install --locked bomsmith`. `Cargo.lock` had `serde` 1.0.229, which crates.io has yanked, and has 1.0.230 now. `scripts/test_third_party.py` compares the table of `THIRD-PARTY.md` with `cargo metadata`, because three rows were missing or old. No crate is published yet. |
 | 2026-12-29 | Ran `restore`, `diff`, `drift`, `merge`, `slice`, `notice`, `sign`, and `verify` on 484 real SBOMs, and added 409 SBOMs of AGL to the check of the other commands. [real-sboms.md](real-sboms.md) has the results. |
 | 2026-12-29 | The tag-value reader ends a line at a lone carriage return too, as the parser of `spdx/tools-python` does, except inside `<text>`. Before, it read several fields as one file name in two real SBOMs of bom-shelter, and `validate` reported 60 and 26 violations that the files do not have. |
@@ -198,8 +200,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 ## What to do next
 
 1. Treat the slow inputs of `docs/development/rust-implementation.md`, "Speed and memory".
-2. Publish version 0.1.0 by the steps in B44 of `docs/development/open-questions.md`. Then set the tag `v0.1.0` and write the GitHub release, when the maintainer orders it.
-3. Changes that the maintainer orders after a review. The maintainer has not reviewed these parts.
+2. Changes that the maintainer orders after a review. The maintainer has not reviewed these parts.
    - The judgments of B43 in `docs/development/open-questions.md`, which the conversion examples show.
    - Rows G1 to G48 of `docs/development/ambiguities.md`, and the loss patterns of `docs/conversion-rules.md`.
    - B30 of `docs/development/open-questions.md`. The conversion copies a malformed value as it is, and the report does not name each value of a snippet or a map that is not written. The loss list holds these values.

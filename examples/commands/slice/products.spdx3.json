@@ -1,0 +1,171 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:creation",
+      "specVersion": "3.0.1",
+      "created": "2026-01-10T09:00:00Z",
+      "createdBy": [
+        "https://example.org/products#scanner"
+      ]
+    },
+    {
+      "type": "SoftwareAgent",
+      "spdxId": "https://example.org/products#scanner",
+      "creationInfo": "_:creation",
+      "name": "example-scanner"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/products#document",
+      "creationInfo": "_:creation",
+      "name": "products",
+      "profileConformance": [
+        "core",
+        "software",
+        "simpleLicensing"
+      ],
+      "rootElement": [
+        "https://example.org/products#sbom"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/products#sbom",
+      "creationInfo": "_:creation",
+      "rootElement": [
+        "https://example.org/products#web",
+        "https://example.org/products#payment"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/products#web",
+      "creationInfo": "_:creation",
+      "name": "web",
+      "software_packageVersion": "2.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/products#payment",
+      "creationInfo": "_:creation",
+      "name": "payment",
+      "software_packageVersion": "4.2"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/products#openssl",
+      "creationInfo": "_:creation",
+      "name": "openssl",
+      "software_packageVersion": "3.0.11"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/products#zlib",
+      "creationInfo": "_:creation",
+      "name": "zlib",
+      "software_packageVersion": "1.3.1"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/products#fraud-rules",
+      "creationInfo": "_:creation",
+      "name": "fraud-rules",
+      "software_packageVersion": "0.9"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#web-depends-on",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/products#web",
+      "relationshipType": "dependsOn",
+      "to": [
+        "https://example.org/products#openssl"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#openssl-depends-on",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/products#openssl",
+      "relationshipType": "dependsOn",
+      "to": [
+        "https://example.org/products#zlib"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#payment-depends-on",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/products#payment",
+      "relationshipType": "dependsOn",
+      "to": [
+        "https://example.org/products#openssl",
+        "https://example.org/products#fraud-rules"
+      ]
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/products#Apache-2.0",
+      "creationInfo": "_:creation",
+      "simplelicensing_licenseExpression": "Apache-2.0"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/products#Zlib",
+      "creationInfo": "_:creation",
+      "simplelicensing_licenseExpression": "Zlib"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#web-license",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/products#web",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/products#Apache-2.0"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#payment-license",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/products#payment",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/products#Apache-2.0"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#openssl-license",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/products#openssl",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/products#Apache-2.0"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#zlib-license",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/products#zlib",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/products#Zlib"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/products#fraud-rules-license",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/products#fraud-rules",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/products#Apache-2.0"
+      ]
+    }
+  ]
+}

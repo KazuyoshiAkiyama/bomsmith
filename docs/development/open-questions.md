@@ -1515,6 +1515,8 @@ One limit stays. The JSON that bomsmith keeps of a CycloneDX service or vulnerab
 
 ## B73. Where `slice` cuts
 
+`slice` reads only SPDX 3.0.1, as the maintainer decided on 2026-12-29. Another format is an error with exit code 2, and the message names the `convert` command for that format. `compare::slice` takes a graph of SPDX 3, so the refusal is in the command.
+
 A slice needs a rule for what belongs to a component, and a way to say that something is missing.
 
 - **Follow the relationships from the named components to their parts, and keep the identifier of a part that an option cuts (adopted).** It fits the case of one product for one customer. The table `PARTS` of `slice.rs` has the relationship types that name a part, and `PRODUCTS` the types that name it from the other side, such as `hasOutput` of a build. Other types, such as `hasVariant`, stay only when both ends stay.
@@ -1525,7 +1527,7 @@ What uses a component is never named in the output, because a customer of one pr
 
 The completeness becomes `incomplete` only when a relationship lost an element. A relationship that keeps the identifier of a cut part has lost nothing. The comment of the new document says that the SBOM is a part.
 
-bomsmith keeps CycloneDX data that SPDX 3 does not have as JSON in an extension. Such JSON can name other components in many places, such as the pedigree, the nested services, and the `affects` of a vulnerability. When something is cut, `slice` keeps only single values, such as the scope, and the JSON of a vulnerability without its `affects`, which the relationships give back. `leftOut` names the rest. Taking the names out of each kind of JSON would keep more, but one forgotten field gives a name away.
+`convert cdx` keeps CycloneDX data that SPDX 3 does not have as JSON in an extension, so an SPDX 3 input of `slice` can have it. Such JSON can name other components in many places, such as the pedigree, the nested services, and the `affects` of a vulnerability. When something is cut, `slice` keeps only single values, such as the scope, and the JSON of a vulnerability without its `affects`, which the relationships give back. `leftOut` names the rest. Taking the names out of each kind of JSON would keep more, but one forgotten field gives a name away.
 
 An adversarial review on 2026-12-29 also found names in the document of the input, in its namespace maps, in `security_assessedElement`, and in relationships with a component of another file. The output has none of them now. The identifiers of the elements that stay are not changed, because `merge` and VEX statements of others need them.
 
