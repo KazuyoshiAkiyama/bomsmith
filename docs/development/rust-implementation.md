@@ -163,6 +163,17 @@ The commands for more than one SBOM and for a release were measured on 2026-12-2
 
 `merge` joins nothing here, because the packages have no version, package URL, or checksum, and it writes 400,000 components.
 
+These medians of 5 runs each are of an image of Yocto 5.3.4, an SPDX 3.0.1 document of 9 MB, before and after the changes of 2026-12-29 to the made namespace and to the license expressions. The two versions ran in turn.
+
+| Command | Before | After |
+| --- | --- | --- |
+| `notice` | 1.72 s | 0.39 s |
+| `diff` with itself | 1.19 s | 0.45 s |
+| `merge` with itself | 3.32 s | 1.75 s |
+| `convert spdx3` | 1.66 s | 1.10 s |
+
+Yocto writes IRIs without `#`, so the conversion makes a namespace from a hash of every triple. The commands other than `convert` need no such namespace unless the document has a `CustomLicense`.
+
 The option `--loss-list` adds the largest part of the time of a conversion from SPDX 3, because it converts the output back and compares it with the input. Two threads do this work, one for the input and one for the converted output (B48 of `docs/development/open-questions.md`). When the system refuses a thread, one thread does all of it. For a document with 5,000 packages, 5,000 files, and 5,000 relationships, `convert spdx3` needs 3.8 s and 319 MB with the option. `convert spdx3-to-cdx` needs 6.0 s and 385 MB.
 
 The objects of `Json`, the properties of `Graph`, and the properties of the nodes that a conversion reads are in a `SmallMap`, a sorted `Vec`. J72 of `docs/development/open-questions.md` gives the reason and the numbers before and after. A conversion writes its report one entry at a time (J73). The text of an SPDX 3 document is made one node at a time, without a JSON tree of the whole document.

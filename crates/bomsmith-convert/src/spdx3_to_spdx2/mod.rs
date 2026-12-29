@@ -19,7 +19,7 @@ use bomsmith_fmt_spdx2::document::{
 };
 use bomsmith_model::graph::{Graph, Iri, RDF_TYPE, Term};
 use bomsmith_model::vocabulary::iri;
-use context::{Context, classes_text};
+use context::{Context, Licensing, classes_text};
 use elements::Around;
 use identifiers::{DOCUMENT_ID, DOCUMENT_REF, Written, checksum_of, is_document, namespace_of_map};
 use loss_kind::LossKind;
@@ -60,12 +60,13 @@ pub struct Expressions {
 /// `classes` as in `convert`.
 pub fn license_expressions(graph: &Graph, classes: &HashSet<Iri>) -> Expressions {
     let nodes = nodes::in_order(graph);
-    let context = Context::new(&nodes, classes);
+    let by_subject = nodes.iter().map(|node| (&node.subject, node)).collect();
+    let licensing = Licensing::of(&nodes, &by_subject, classes);
     let expressions = nodes.iter().filter_map(|node| {
-        let license = context.license(&node.subject)?;
+        let license = licensing.license(&by_subject, &node.subject)?;
         Some((node.subject.clone(), license.expression.to_string()))
     });
-    let custom = context.license_ids.iter();
+    let custom = licensing.ids.iter();
     Expressions {
         of_license: expressions.collect(),
         custom: custom

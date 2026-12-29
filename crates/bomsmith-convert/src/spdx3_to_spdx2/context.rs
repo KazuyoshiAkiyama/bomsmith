@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write;
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::rc::Rc;
@@ -421,44 +422,56 @@ pub(crate) fn murmur(bytes: &[u8]) -> u64 {
 }
 
 fn made_namespace(nodes: &[Node]) -> String {
-    let escaped_iri = |iri: &str| {
-        let escaped = iri.chars().map(|c| {
+    let push_iri = |line: &mut String, iri: &str| {
+        for c in iri.chars() {
             if c <= ' ' || "<>\"{}|^`\\".contains(c) {
-                format!("\\u{:04X}", u32::from(c))
+                let _ = write!(line, "\\u{:04X}", u32::from(c));
             } else {
-                c.to_string()
+                line.push(c);
             }
-        });
-        escaped.collect::<String>()
+        }
     };
-    let escaped_text = |text: &str| {
-        let text = text.replace('\\', "\\\\").replace('"', "\\\"");
-        text.replace('\n', "\\n")
-            .replace('\r', "\\r")
-            .replace('\t', "\\t")
-    };
-    let text = |term: &Term| match term {
-        Term::Blank(_) => "_:b".to_owned(),
-        Term::Iri(iri) => format!("<{}>", escaped_iri(iri)),
-        Term::Literal { text, datatype } if *datatype == xsd("string") => {
-            format!("\"{}\"", escaped_text(text))
+    let push = |line: &mut String, term: &Term| match term {
+        Term::Blank(_) => line.push_str("_:b"),
+        Term::Iri(iri) => {
+            line.push('<');
+            push_iri(line, iri);
+            line.push('>');
         }
         Term::Literal { text, datatype } => {
-            format!("\"{}\"^^<{}>", escaped_text(text), escaped_iri(datatype))
+            line.push('"');
+            for c in text.chars() {
+                match c {
+                    '\\' => line.push_str("\\\\"),
+                    '"' => line.push_str("\\\""),
+                    '\n' => line.push_str("\\n"),
+                    '\r' => line.push_str("\\r"),
+                    '\t' => line.push_str("\\t"),
+                    c => line.push(c),
+                }
+            }
+            line.push('"');
+            if *datatype != xsd("string") {
+                line.push_str("^^<");
+                push_iri(line, datatype);
+                line.push('>');
+            }
         }
     };
     let lines = nodes.iter().flat_map(|node| {
         node.objects().map(|(property, value)| {
-            format!(
-                "{} <{}> {} .",
-                text(&node.subject),
-                escaped_iri(property),
-                text(value)
-            )
+            let mut line = String::new();
+            push(&mut line, &node.subject);
+            line.push_str(" <");
+            push_iri(&mut line, property);
+            line.push_str("> ");
+            push(&mut line, value);
+            line.push_str(" .");
+            line
         })
     });
     let mut lines: Vec<String> = lines.collect();
-    lines.sort();
+    lines.sort_unstable();
     format!(
         "https://spdx.org/spdxdocs/bomsmith-{:x}#",
         murmur(lines.join("\n").as_bytes())
@@ -480,21 +493,148 @@ pub(crate) fn most_used_namespace(nodes: &[Node]) -> Option<String> {
     most.map(|(namespace, _)| namespace.to_owned())
 }
 
+fn document_of<'g>(in_order: &'g [Node], classes: &HashSet<Iri>) -> Option<&'g Node> {
+    first_of_class(in_order, classes, "SpdxDocument")
+        .or_else(|| first_of_class(in_order, classes, "software_Sbom"))
+}
+
+fn iri_of(node: &Node) -> Option<&str> {
+    match &node.subject {
+        Term::Iri(iri) => Some(iri),
+        _ => None,
+    }
+}
+
+fn namespace_of(in_order: &[Node], document: Option<&Node>) -> String {
+    document
+        .and_then(iri_of)
+        .and_then(namespace_of_iri)
+        .map(str::to_owned)
+        .or_else(|| most_used_namespace(in_order))
+        .unwrap_or_else(|| made_namespace(in_order))
+}
+
+fn assigned<'g>(
+    in_order: &'g [Node],
+    namespace: &str,
+    prefix: &str,
+    is_wanted: &dyn Fn(&Node) -> bool,
+    reserved: &[&str],
+) -> (HashMap<&'g Term, String>, Vec<(String, String)>) {
+    let wanted = in_order.iter().filter(|node| is_wanted(node));
+    let AssignedIds { mut ids, generated } = assign_ids(
+        namespace,
+        prefix,
+        wanted.clone().filter_map(iri_of).collect(),
+        reserved,
+    );
+    let ids = wanted
+        .filter_map(|node| Some((&node.subject, ids.remove(iri_of(node)?)?)))
+        .collect();
+    (ids, generated)
+}
+
+const CUSTOM_LICENSE: &str = "expandedlicensing_CustomLicense";
+
+pub(super) struct Licensing<'g> {
+    pub(super) ids: HashMap<&'g Term, String>,
+    generated_ids: Vec<(String, String)>,
+    external_documents: Vec<ExternalDocument<'g>>,
+    place_of_document: HashMap<String, usize>,
+    document_names: DocumentNames,
+    licenses: HashMap<&'g Term, License<'g>>,
+}
+
+impl<'g> Licensing<'g> {
+    pub(super) fn of(in_order: &'g [Node], nodes: &Nodes<'g>, classes: &HashSet<Iri>) -> Self {
+        let document = document_of(in_order, classes);
+        let has_custom = in_order.iter().any(|node| node.is_a(&[CUSTOM_LICENSE]));
+        let namespace = has_custom.then(|| namespace_of(in_order, document));
+        Licensing::new(in_order, nodes, document, &namespace.unwrap_or_default())
+    }
+
+    fn new(
+        in_order: &'g [Node],
+        nodes: &Nodes<'g>,
+        document: Option<&'g Node>,
+        namespace: &str,
+    ) -> Self {
+        let expressions = in_order
+            .iter()
+            .flat_map(|node| node.texts("simplelicensing_licenseExpression"));
+        let used: Vec<&str> = expressions.flat_map(operands).collect();
+        let used_licenses: Vec<&str> = used
+            .iter()
+            .copied()
+            .filter(|operand| operand.starts_with("LicenseRef-"))
+            .collect();
+        let is_custom = |node: &Node| node.is_a(&[CUSTOM_LICENSE]);
+        let (ids, generated_ids) = assigned(
+            in_order,
+            namespace,
+            "LicenseRef",
+            &is_custom,
+            &used_licenses,
+        );
+        let used_documents: Vec<&str> = used
+            .iter()
+            .filter(|operand| operand.starts_with(DOCUMENT_REF))
+            .map(|operand| operand.split_once(':').map_or(*operand, |(name, _)| name))
+            .collect();
+        let external_documents = document.map_or_else(Vec::new, |document| {
+            external_documents(nodes, document, &used_documents)
+        });
+        let mut place_of_document = HashMap::new();
+        for (place, document) in external_documents.iter().enumerate() {
+            for name in &document.names {
+                place_of_document.entry(name.clone()).or_insert(place);
+            }
+        }
+        let document_names = DocumentNames::new(place_of_document.keys());
+        let mut known = ReadLicenses::default();
+        let mut are_known: HashMap<SharedExpression, bool> = HashMap::new();
+        let licenses = in_order
+            .iter()
+            .filter(|node| node.is_a(&LICENSES))
+            .filter_map(|node| {
+                let license = read_license(nodes, &ids, &mut known, &node.subject)?;
+                let are_known = are_known
+                    .entry(license.expression.clone())
+                    .or_insert_with(|| document_names.has_documents_of(&license.expression));
+                are_known.then_some((&node.subject, license))
+            })
+            .collect();
+        Licensing {
+            ids,
+            generated_ids,
+            external_documents,
+            place_of_document,
+            document_names,
+            licenses,
+        }
+    }
+
+    pub(super) fn license(&self, nodes: &Nodes<'g>, license: &Term) -> Option<License<'g>> {
+        license_of(&self.licenses, nodes, license)
+    }
+}
+
+fn license_of<'g>(
+    licenses: &HashMap<&'g Term, License<'g>>,
+    nodes: &Nodes<'g>,
+    license: &Term,
+) -> Option<License<'g>> {
+    licenses.get(license).cloned().or_else(|| {
+        License::keyword(license)
+            .filter(|_| !nodes.get(license).is_some_and(|node| node.is_a(&LICENSES)))
+    })
+}
+
 impl<'g> Context<'g> {
     pub(crate) fn new(in_order: &'g [Node], classes: &HashSet<Iri>) -> Context<'g> {
         let nodes: Nodes = in_order.iter().map(|node| (&node.subject, node)).collect();
-        let document = first_of_class(in_order, classes, "SpdxDocument")
-            .or_else(|| first_of_class(in_order, classes, "software_Sbom"));
-        let iri_of = |node: &'g Node| match &node.subject {
-            Term::Iri(iri) => Some(&**iri),
-            _ => None,
-        };
-        let namespace = document
-            .and_then(iri_of)
-            .and_then(namespace_of_iri)
-            .map(str::to_owned)
-            .or_else(|| most_used_namespace(in_order))
-            .unwrap_or_else(|| made_namespace(in_order));
+        let document = document_of(in_order, classes);
+        let namespace = namespace_of(in_order, document);
         let document_node = document.map_or_else(
             || Term::Iri(format!("{namespace}{DOCUMENT_ID}").into()),
             |d| d.subject.clone(),
@@ -519,61 +659,28 @@ impl<'g> Context<'g> {
         roots_of_document.sort_by(|a, b| by_key(a, b));
         roots_of_document.dedup();
 
-        let expressions = in_order
-            .iter()
-            .flat_map(|node| node.texts("simplelicensing_licenseExpression"));
-        let used: Vec<&str> = expressions.flat_map(operands).collect();
         let mut written = written_elements(&nodes);
-        let assign = |prefix, is_wanted: &dyn Fn(&Node) -> bool, reserved: &[&str]| {
-            let wanted = in_order.iter().filter(|node| is_wanted(node));
-            let AssignedIds { mut ids, generated } = assign_ids(
-                &namespace,
-                prefix,
-                wanted.clone().filter_map(iri_of).collect(),
-                reserved,
-            );
-            let ids: HashMap<&Term, String> = wanted
-                .filter_map(|node| Some((&node.subject, ids.remove(iri_of(node)?)?)))
-                .collect();
-            (ids, generated)
-        };
-        let (mut ids, generated_ids) =
-            assign("SPDXRef", &|node| written.contains_key(&node.subject), &[]);
-        let used_licenses: Vec<&str> = used
-            .iter()
-            .copied()
-            .filter(|operand| operand.starts_with("LicenseRef-"))
-            .collect();
-        let (license_ids, generated_license_ids) = assign(
-            "LicenseRef",
-            &|node| node.is_a(&["expandedlicensing_CustomLicense"]),
-            &used_licenses,
-        );
+        let is_written = |node: &Node| written.contains_key(&node.subject);
+        let (mut ids, generated_ids) = assigned(in_order, &namespace, "SPDXRef", &is_written, &[]);
+        let Licensing {
+            ids: license_ids,
+            generated_ids: generated_license_ids,
+            external_documents,
+            place_of_document,
+            document_names,
+            licenses,
+        } = Licensing::new(in_order, &nodes, document, &namespace);
         let distribution_files = distribution_files(in_order, &nodes, &namespace, &written, &ids);
         for file in distribution_files.values() {
             written.remove(file.file);
             ids.remove(file.file);
         }
-        let used_documents: Vec<&str> = used
-            .iter()
-            .filter(|operand| operand.starts_with(DOCUMENT_REF))
-            .map(|operand| operand.split_once(':').map_or(*operand, |(name, _)| name))
-            .collect();
-        let external_documents = document.map_or_else(Vec::new, |document| {
-            external_documents(&nodes, document, &used_documents)
-        });
         let external_elements = external_elements(&external_documents, &nodes);
-        let mut place_of_document = HashMap::new();
-        for (place, document) in external_documents.iter().enumerate() {
-            for name in &document.names {
-                place_of_document.entry(name.clone()).or_insert(place);
-            }
-        }
         let actors = in_order
             .iter()
             .filter_map(|node| Some((&node.subject, actor(&nodes, node)?)))
             .collect();
-        let mut context = Context {
+        Context {
             in_order,
             document,
             document_node,
@@ -584,7 +691,7 @@ impl<'g> Context<'g> {
                 .find_map(|root| node(root).filter(|node| node.is_a(&["software_Sbom"]))),
             creation: document.and_then(|document| document.first("creationInfo")),
             roots: roots_of_document,
-            document_names: DocumentNames::new(place_of_document.keys()),
+            document_names,
             place_of_document,
             external_documents,
             external_elements,
@@ -594,7 +701,7 @@ impl<'g> Context<'g> {
             license_ids,
             generated_license_ids,
             actors,
-            licenses: HashMap::new(),
+            licenses,
             distribution_relationships: distribution_files
                 .values()
                 .map(|file| file.relationship)
@@ -602,33 +709,11 @@ impl<'g> Context<'g> {
             distribution_files,
             nodes,
             namespace,
-        };
-        context.licenses = context.read_licenses();
-        context
-    }
-
-    fn read_licenses(&self) -> HashMap<&'g Term, License<'g>> {
-        let mut known = ReadLicenses::default();
-        let mut are_known: HashMap<SharedExpression, bool> = HashMap::new();
-        let licenses = self
-            .in_order
-            .iter()
-            .filter(|node| node.is_a(&LICENSES))
-            .filter_map(|node| {
-                let license =
-                    read_license(&self.nodes, &self.license_ids, &mut known, &node.subject)?;
-                let are_known = are_known
-                    .entry(license.expression.clone())
-                    .or_insert_with(|| self.are_documents_known(&license.expression));
-                are_known.then_some((&node.subject, license))
-            });
-        licenses.collect()
+        }
     }
 
     pub(crate) fn are_documents_known(&self, expression: &str) -> bool {
-        operands(expression).into_iter().all(|operand| {
-            !operand.starts_with(DOCUMENT_REF) || self.document_names.has_document_of(operand)
-        })
+        self.document_names.has_documents_of(expression)
     }
 
     pub(crate) fn external_document(&self, name: &str) -> Option<&ExternalDocument<'g>> {
@@ -637,14 +722,7 @@ impl<'g> Context<'g> {
     }
 
     pub(crate) fn license(&self, license: &Term) -> Option<License<'g>> {
-        self.licenses.get(license).cloned().or_else(|| {
-            License::keyword(license).filter(|_| {
-                !self
-                    .nodes
-                    .get(license)
-                    .is_some_and(|node| node.is_a(&LICENSES))
-            })
-        })
+        license_of(&self.licenses, &self.nodes, license)
     }
 
     pub(crate) fn reference_document(&self) -> Document {
@@ -822,6 +900,12 @@ impl DocumentNames {
                 .push(name.clone());
         }
         DocumentNames(by_first_part)
+    }
+
+    fn has_documents_of(&self, expression: &str) -> bool {
+        operands(expression)
+            .into_iter()
+            .all(|operand| !operand.starts_with(DOCUMENT_REF) || self.has_document_of(operand))
     }
 
     pub(crate) fn has_document_of(&self, reference: &str) -> bool {

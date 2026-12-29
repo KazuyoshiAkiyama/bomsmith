@@ -215,7 +215,11 @@ impl Contents<'_> {
                 path.pop();
                 format!("[{}]", digest(&text))
             }
-            _ => format!("{:?}", renamed(self.new_name, property, object)),
+            _ => match &renamed(self.new_name, property, object) {
+                Term::Blank(id) => format!("B{}:{id}", id.len()),
+                Term::Iri(iri) => format!("I{}:{iri}", iri.len()),
+                Term::Literal { text, datatype } => format!("L{}:{text}{datatype}", text.len()),
+            },
         }
     }
 }
