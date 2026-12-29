@@ -303,32 +303,37 @@ bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N
 ## ライセンス掲示の作成
 
 ```sh
-bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (text|markdown|html)] [--license-texts DIR]
+bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (txt|csv|html|md)]... [--license-texts DIR]
   [--files] [--fail-on-missing]
 ```
 
-`notice` は、第三者のソフトウェアを示すためにリリースに添付するファイルを作成する。このファイルは、各パッケージの名前、バージョン、ライセンス、著作権表示、帰属表示と、ライセンスの本文を含む。同じ本文は1回だけ載せる。
+`notice` は、第三者のソフトウェアを示すためにリリースに添付する掲示を作成する。この掲示は、各パッケージの名前、バージョン、ライセンス、著作権表示、帰属表示と、ライセンスの本文を含む。同じ本文は1回だけ載せる。
+
+`OUTPUT` には、拡張子のない名前を指定する。同じ内容の掲示をすべての形式で書き、形式の名前がファイルの拡張子になる。例えば `OUTPUT` が `NOTICE` の場合は、`NOTICE.txt`、`NOTICE.csv`、`NOTICE.html`、`NOTICE.md` を書く。`--format` を付けると、指定した形式だけを書く。
 
 `notice` は、結論されたライセンス（concluded）を使用し、それがない場合は宣言されたライセンス（declared）を使用する。本文が SBOM にあれば、それを使用する。SPDX License List のライセンスの本文が SBOM にない場合は、[license-list-data](https://github.com/spdx/license-list-data) をダウンロードして、そのディレクトリ `text` を `--license-texts` で指定する。
 
 ```sh
 git clone --depth 1 --branch v3.29.0 https://github.com/spdx/license-list-data
-bomsmith notice spdx-context.jsonld app.spdx.json NOTICE.html report.json --format html \
-  --license-texts license-list-data/text
+bomsmith notice spdx-context.jsonld app.spdx.json NOTICE report.json --license-texts license-list-data/text
 ```
 
 | オプション | 意味 |
 | --- | --- |
-| `--format FORMAT` | `text`、`markdown`、`html` のいずれかの形式で書く。省略した場合は `text` になる。 |
+| `--format FORMAT` | この形式だけを書く。`txt`、`csv`、`html`、`md`（Markdown）のいずれかを指定する。複数の形式を選択する場合は、オプションを繰り返す。 |
 | `--license-texts DIR` | SBOM にないライセンスの本文を、このディレクトリから読む。 |
 | `--files` | ファイルとスニペットも載せる。これらは独自のライセンスと著作権表示を持つことがある。 |
 | `--fail-on-missing` | 不足がある場合は3で終わる。 |
+
+CSV のファイルは、カンマで区切る。文書の名前、各コンポーネント、各ライセンス本文が、それぞれ1行になる。列 `kind` は `document`、`component`、`licenseText` のいずれかであり、コンポーネントの `licenseTexts` は、本文の行の `name` を示す。`count` は同じ内容のコンポーネントの数で、空のセルは SBOM にない値を表す。Excel で文字が正しく表示されるように、ファイルはバイト順マーク付きの UTF-8 で書く。
+
+`=`、`+`、`-`、`@` とその全角文字で始まるセルには、先頭に `'` を付ける。表計算ソフトがセルを数式として実行する可能性があるためである。例えば、名前 `@angular/core` は `'@angular/core` になるが、`packageUrl` には正確な名前が残る。この対策は、カンマを区切り文字として読む場合にだけ有効である。Excel のセルに入るのは32,767文字までなので、これより長いライセンス本文は別の形式で読む。
 
 `notice` は推測で補わない。ライセンスか著作権表示のないパッケージと、本文のないライセンスは、報告の `missing` に示す。多くのスキャナーは著作権表示を書かないので、このリストは長くなることが多い。不足している文章は、パッケージのソースから取得して SBOM に追加する。
 
 `Not MIT licensed` のように、ライセンス式の形で書かれていないライセンスは、全体を1つの名前として `missing` に示す。必要な本文を判断できないためである。
 
-掲示には、ビルドだけに必要なものも含めて、SBOM のすべてのパッケージが載る。リリースに含まれるパッケージがそれより少ない場合は、先に [`slice`](#sbom-の一部の取り出し) を `--scope runtime` を付けて実行する。このファイルは法的な助言ではなく、ライセンスの義務を満たすことを保証しない。
+掲示には、ビルドだけに必要なものも含めて、SBOM のすべてのパッケージが載る。リリースに含まれるパッケージがそれより少ない場合は、先に [`slice`](#sbom-の一部の取り出し) を `--scope runtime` を付けて実行する。この掲示は法的な助言ではなく、ライセンスの義務を満たすことを保証しない。
 
 ## SBOM への署名
 

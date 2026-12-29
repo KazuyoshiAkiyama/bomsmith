@@ -80,18 +80,18 @@
    "id": "notice",
    "title": "Write the third-party notices of a release with `notice`",
    "situation": "The release has the packages `web`, `chart`, and `leftpad`. The SBOM has the license text and the copyright text of `web` and `chart`. For `leftpad`, it has only the license `MIT`.",
-   "result": "`notice` writes a text file with each package and each license text of the SBOM. The report lists what the SBOM does not say: the copyright text of `leftpad` and the text of `MIT`.",
+   "result": "`notice` writes each package and each license text of the SBOM as text, CSV, HTML, and Markdown. The report lists what the SBOM does not say: the copyright text of `leftpad` and the text of `MIT`.",
    "reason": "A guessed copyright text can be wrong, so `notice` writes `not stated` and tells what to add. `--license-texts` gives the texts of the SPDX License List, and `--fail-on-missing` makes a gap an error.",
-   "look": "`NOTICE.txt` has the text of `LicenseRef-Chart` from the SBOM. `missing` in the report names `leftpad` and `MIT`.",
+   "look": "Every file has the text of `LicenseRef-Chart` from the SBOM. In the CSV file, the text has a row of its own. `missing` in the report names `leftpad` and `MIT`.",
    "record": "B74",
    "inputs": {
     "release.spdx.json": ["\"extractedText\": \"You can use", ["\"name\": \"leftpad\"", "\"copyrightText\""]]
    },
    "steps": [
-    {"command": "notice spdx-context.jsonld release.spdx.json NOTICE.txt report.json", "exit": 0,
-     "outputs": {"NOTICE.txt": ["Copyright: not stated", "You can use and copy"], "report.json": ["leftpad", "\"MIT\""]}}
+    {"command": "notice spdx-context.jsonld release.spdx.json NOTICE report.json", "exit": 0,
+     "outputs": {"NOTICE.txt": ["Copyright: not stated", "You can use and copy"], "NOTICE.csv": ["LicenseRef-Chart: Chart license\",\"\",\"Copyright", "You can use and copy"], "NOTICE.html": ["Copyright: not stated", "You can use and copy"], "NOTICE.md": ["Copyright: not stated", "You can use and copy"], "report.json": ["leftpad", "\"MIT\""]}}
    ],
-   "checks": [["report.json", "has", "\"leftpad 1.0.0\""], ["report.json", "has", "\"MIT\""], ["NOTICE.txt", "has", "Copyright 2024 Chart Authors"]]
+   "checks": [["report.json", "has", "\"leftpad 1.0.0\""], ["report.json", "has", "\"MIT\""], ["NOTICE.txt", "has", "Copyright 2024 Chart Authors"], ["NOTICE.txt", "has", "You can use and copy"], ["NOTICE.csv", "has", "Copyright 2024 Chart Authors"], ["NOTICE.csv", "has", "You can use and copy"], ["NOTICE.html", "has", "Copyright 2024 Chart Authors"], ["NOTICE.html", "has", "You can use and copy"], ["NOTICE.md", "has", "Copyright 2024 Chart Authors"], ["NOTICE.md", "has", "You can use and copy"]]
   },
   {
    "id": "sign",

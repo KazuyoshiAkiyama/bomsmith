@@ -1,7 +1,7 @@
 {
  "steps": [
   {
-   "command": "notice spdx-context.jsonld release.spdx.json NOTICE.txt report.json",
+   "command": "notice spdx-context.jsonld release.spdx.json NOTICE report.json",
    "exit": 0,
    "message": "components=3 licenseTexts=2\nmissing: license=0 copyright=1 licenseText=1"
   }

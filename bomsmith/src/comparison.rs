@@ -1,11 +1,11 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
 
 use bomsmith_compare::{
-    self as compare, Choice, Direction, Form, Part, Policy, Resolutions, Sbom, Settings,
+    self as compare, Choice, Direction, Form, Notice, Part, Policy, Resolutions, Sbom, Settings,
 };
 use bomsmith_fmt_spdx3::Model;
 use bomsmith_model::graph::Graph;
@@ -298,6 +298,15 @@ fn listed_texts(directory: &str) -> Result<HashMap<String, PathBuf>, String> {
     Ok(found)
 }
 
+type Write = fn(&Notice) -> String;
+
+const WRITERS_BY_EXTENSION: [(&str, Write); 4] = [
+    ("txt", |notice| notice.page(Form::Text)),
+    ("csv", Notice::csv),
+    ("html", |notice| notice.page(Form::Html)),
+    ("md", |notice| notice.page(Form::Markdown)),
+];
+
 pub(super) fn notice(
     context: &str,
     input: &str,
@@ -305,7 +314,7 @@ pub(super) fn notice(
     report: &str,
     mut rest: &[&str],
 ) -> Result<ExitCode, String> {
-    let mut form = Form::Text;
+    let mut formats = Vec::new();
     let (mut texts, mut has_files, mut fails) = (None, false, false);
     while let [option, others @ ..] = rest {
         rest = match (*option, others) {
@@ -322,17 +331,45 @@ pub(super) fn notice(
                 others
             }
             ("--format", [name, others @ ..]) => {
-                form = match *name {
-                    "text" => Form::Text,
-                    "markdown" => Form::Markdown,
-                    "html" => Form::Html,
-                    _ => return Err(USAGE.to_owned()),
-                };
+                if !WRITERS_BY_EXTENSION
+                    .iter()
+                    .any(|(format, _)| format == name)
+                {
+                    return Err(USAGE.to_owned());
+                }
+                formats.push(*name);
                 others
             }
             _ => return Err(USAGE.to_owned()),
         };
     }
+    if output.ends_with('/') || Path::new(output).file_name().is_none() {
+        return Err(format!(
+            "{output}: OUTPUT is the name of a file without its extension"
+        ));
+    }
+    let extensions = WRITERS_BY_EXTENSION.map(|(extension, _)| extension);
+    if let Some(extension) = extensions
+        .iter()
+        .find(|e| output.ends_with(&format!(".{e}")))
+    {
+        return Err(format!(
+            "{output}: OUTPUT is a name without .{extension}, because notice adds it"
+        ));
+    }
+    let source = file_bytes(input)?;
+    for extension in extensions {
+        let path = format!("{output}.{extension}");
+        if std::path::absolute(&path).ok() == std::path::absolute(report).ok() {
+            return Err(format!("{path}: REPORT is also a file of the notices"));
+        }
+        if Path::new(&path).is_file() && file_bytes(&path)? == source {
+            return Err(format!(
+                "{path}: this file has the content of INPUT, and the notices would replace it"
+            ));
+        }
+    }
+    drop(source);
     let model = read_model(context)?;
     let (_, graph) = read_graph(input, file_name(input), None, &model)?;
     let paths = texts.unwrap_or_default();
@@ -361,7 +398,11 @@ pub(super) fn notice(
     if let Some(e) = failure.take() {
         return Err(e);
     }
-    write_file(output, &notice.write(form))?;
+    for (extension, write) in WRITERS_BY_EXTENSION {
+        if formats.is_empty() || formats.contains(&extension) {
+            write_file(&format!("{output}.{extension}"), &write(&notice))?;
+        }
+    }
     write_file(report, &notice.report())?;
     print(&notice.summary())?;
     Ok(if fails && !notice.is_complete() {

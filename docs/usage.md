@@ -303,32 +303,37 @@ The output has a new document with bomsmith as its creator, and its comment says
 ## Write the third-party notices
 
 ```sh
-bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (text|markdown|html)] [--license-texts DIR]
+bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (txt|csv|html|md)]... [--license-texts DIR]
   [--files] [--fail-on-missing]
 ```
 
-`notice` writes the file that a release needs to name the software of others. For each package, the file has the name, the version, the license, the copyright text, and the attribution texts. It has each license text once.
+`notice` writes the notices that a release needs to name the software of others. For each package, they have the name, the version, the license, the copyright text, and the attribution texts. They have each license text once.
+
+`OUTPUT` is a name without an extension. The command writes the same notices in every format, and the format is the extension of the file. With `NOTICE` as `OUTPUT`, the files are `NOTICE.txt`, `NOTICE.csv`, `NOTICE.html`, and `NOTICE.md`. `--format` writes only the formats that you name.
 
 `notice` uses the concluded license, or the declared license when there is no concluded one. It uses the license text in the SBOM when there is one. For licenses of the SPDX License List without a text in the SBOM, download [license-list-data](https://github.com/spdx/license-list-data) and give its directory `text` as `--license-texts`:
 
 ```sh
 git clone --depth 1 --branch v3.29.0 https://github.com/spdx/license-list-data
-bomsmith notice spdx-context.jsonld app.spdx.json NOTICE.html report.json --format html \
-  --license-texts license-list-data/text
+bomsmith notice spdx-context.jsonld app.spdx.json NOTICE report.json --license-texts license-list-data/text
 ```
 
 | Option | Meaning |
 | --- | --- |
-| `--format FORMAT` | Write `text`, `markdown`, or `html`. Without the option, the format is `text`. |
+| `--format FORMAT` | Write only this format: `txt`, `csv`, `html`, or `md`, which is Markdown. Repeat the option for more formats. |
 | `--license-texts DIR` | Read the license texts that the SBOM does not have from this directory. |
 | `--files` | Also list each file and snippet, which can have a license and a copyright text of its own. |
 | `--fail-on-missing` | Exit with 3 when something is missing. |
+
+The CSV file has a comma as its separator. It has one row with the name of the document, one row for each component, and one row for each license text. The column `kind` is `document`, `component`, or `licenseText`, and `licenseTexts` of a component gives the `name` of each row with its texts. `count` is the number of equal components, and an empty cell is a value that the SBOM does not have. The file is UTF-8 with a byte order mark, so that Excel shows every character.
+
+A cell that starts with `=`, `+`, `-`, or `@`, also in their full-width forms, gets a `'` in front, because a spreadsheet can run it as a formula. For example, the name `@angular/core` becomes `'@angular/core`, and `packageUrl` has the exact name. This protects you only when the program reads the comma as the separator. Excel holds at most 32,767 characters in a cell, so use another format to read a longer license text.
 
 `notice` does not guess. `missing` in the report lists the packages without a license or a copyright text, and the licenses without a text. Most scanners write no copyright texts, so this list is often long. Take the missing texts from the source of the package, and add them to the SBOM.
 
 A license that is not written as a license expression, such as `Not MIT licensed`, does not say which texts it needs. `missing` lists it as a whole.
 
-The file lists every package of the SBOM, including the packages that you need only for the build. Use [`slice`](#take-a-part-of-an-sbom) with `--scope runtime` first when the release has fewer packages. The file is not legal advice, and it does not show that you meet the obligations of a license.
+The notices list every package of the SBOM, including the packages that you need only for the build. Use [`slice`](#take-a-part-of-an-sbom) with `--scope runtime` first when the release has fewer packages. The notices are not legal advice, and they do not show that you meet the obligations of a license.
 
 ## Sign an SBOM
 

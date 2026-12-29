@@ -1548,3 +1548,17 @@ An adversarial review on 2026-12-29 led to these rules. The text in the SBOM goe
 - Do nothing. Users sign with cosign themselves, which works for every file. bomsmith then needs no code for keys.
 
 `p256` 0.14 of RustCrypto does the cryptography. P-256 is the only algorithm, because cosign makes P-256 keys and one algorithm leaves no choice to a wrong file. bomsmith reads no key with a password, because OpenSSL can open it and pass it on standard input. A signature without a key needs an online service and is out of scope.
+
+## B76. The files of `notice`
+
+The maintainer asked for text, CSV, and HTML, for every format by default, and for an option that writes fewer formats.
+
+- **Name the files after `OUTPUT` and the format, and repeat `--format` to choose (adopted).** `NOTICE` gives `NOTICE.txt`, `NOTICE.csv`, `NOTICE.html`, and `NOTICE.md`. An `OUTPUT` that ends with a format is an error, because `NOTICE.html.html` helps nobody.
+- Take a directory as `OUTPUT`. The names are then fixed, and two notices in one directory replace each other.
+- Do nothing. A user runs the command once for each format, and has no CSV.
+
+The CSV file has a row for each license text. A column with the texts would repeat a long text for each component, and a file with only the identifiers would be no notice. OWASP describes [formulas in CSV files](https://community.owasp.org/attacks/CSV_Injection), and the values of an SBOM come from strangers, so such a cell starts with `'`. The cost is that a name such as `@angular/core` changes. The Package URL keeps the exact name.
+
+An adversarial review on 2026-12-29 led to these rules. A generated name that is the input or the report is an error, because the user never named that file as an output. The full-width forms count as the start of a formula, because OWASP names Japanese environments.
+
+Section 2 of `spec.md` still says that `notice` writes "one file". This decision replaces that word.

@@ -307,12 +307,16 @@ fn count(count: usize) -> Json {
     Json::Number(Number::from_count(count))
 }
 
+pub(crate) fn name_or_id(component: &Component) -> String {
+    let name = component.shown(Field::Name).map(str::to_owned);
+    name.unwrap_or_else(|| key(&component.node).to_string())
+}
+
 pub(crate) fn label(component: &Component) -> String {
-    let id = key(&component.node);
-    let name = component.shown(Field::Name).unwrap_or(&id);
+    let name = name_or_id(component);
     match component.shown(Field::Version) {
         Some(version) => format!("{name} {version}"),
-        None => name.to_owned(),
+        None => name,
     }
 }
 

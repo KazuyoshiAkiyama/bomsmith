@@ -38,7 +38,7 @@ const USAGE: &str = "usage:
   bomsmith drift CONTEXT APPROVED CURRENT REPORT [--policy FILE] [--sarif FILE]
   bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
   bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N] [--type TYPE...] [--scope SCOPE...] [--drop-references] [--name NAME] [--namespace IRI]
-  bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (text|markdown|html)] [--license-texts DIR] [--files] [--fail-on-missing]
+  bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (txt|csv|html|md)]... [--license-texts DIR] [--files] [--fail-on-missing]
   bomsmith sign INPUT SIGNATURE --key FILE
   bomsmith verify INPUT SIGNATURE --key FILE
   bomsmith loss-list-schema

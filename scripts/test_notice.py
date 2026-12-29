@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+import csv
 import html.parser
+import io
 import json
 import pathlib
 import subprocess
@@ -22,8 +24,8 @@ def run(document, *options, texts=True):
         (d / "in").write_text(json.dumps(document), encoding="utf-8")
         options = [*options, *(["--license-texts", d / "texts"] if texts else [])]
         p = subprocess.run([BOMSMITH, "notice", CONTEXT, d / "in", d / "out", d / "report", *options], capture_output=True, text=True, timeout=60)
-        out = (d / "out").read_text(encoding="utf-8") if (d / "out").exists() else None
-        return p, out, json.loads((d / "report").read_text(encoding="utf-8")) if out is not None else None
+        out = {path.suffix[1:]: path.read_bytes().decode() for path in d.glob("out.*")}
+        return p, out, json.loads((d / "report").read_text(encoding="utf-8")) if out else None
 
 
 def spdx3(*elements):
@@ -34,10 +36,10 @@ def spdx3(*elements):
 
 
 class Notice(unittest.TestCase):
-    def notice(self, document, *options, **more):
+    def notice(self, document, *options, form="txt", **more):
         p, out, report = run(document, *options, **more)
         self.assertEqual(p.returncode, 0, p.stderr)
-        return out, report
+        return out[form], report
 
     def test_a_component_with_everything(self):
         document = spdx2(package("a", "1", licenseDeclared="ISC", licenseConcluded="MIT", copyrightText="Copyright X\nCopyright Y", attributionTexts=["Thanks to Z"]))
@@ -127,10 +129,17 @@ class Notice(unittest.TestCase):
         self.assertEqual(report["components"], 3)
 
     def test_hidden_characters_are_left_out(self):
-        for form in ("text", "markdown", "html"):
-            out, _ = self.notice(spdx2(package("a\u061c\u202egpj\u200b", licenseDeclared="MIT", copyrightText="x\u202ey\u2028z")), "--format", form)
+        for form in ("txt", "csv", "html", "md"):
+            out, _ = self.notice(spdx2(package("a\u061c\u202egpj\u200b", licenseDeclared="MIT", copyrightText="x\u202ey\u2028z")), "--format", form, form=form)
             self.assertIn("agpj", out)
             self.assertIn("xy\nz", out)
+
+    def test_equal_components_are_one_entry_of_a_page(self):
+        own = {"bom-ref": "1", "name": "a", "version": "1", "copyright": "x", "licenses": [{"license": {"id": "MIT", "text": {"content": "mit text"}}}]}
+        listed = {**own, "bom-ref": "2", "licenses": [{"license": {"id": "MIT"}}]}
+        for form in ("txt", "html", "md"):
+            self.assertIn("Components: 2", self.notice(cyclonedx(own, listed), form=form)[0])
+            self.assertIn("Components: 2", self.notice(spdx2(package("lib 1", licenseDeclared="MIT"), package("lib", "1", id="2", licenseDeclared="MIT")), form=form)[0])
 
     def test_files_only_when_asked(self):
         document = spdx2(package("a", licenseDeclared="MIT", copyrightText="x"), files=[
@@ -146,7 +155,7 @@ class Notice(unittest.TestCase):
     def test_a_text_cannot_change_the_page(self):
         evil = "</pre><script>x</script>\n```\n# heading\n\x1b[31m"
         document = spdx2(package("<b>*a*", licenseDeclared="MIT", copyrightText=evil))
-        page = self.notice(document, "--format", "html")[0]
+        page = self.notice(document, form="html")[0]
         self.assertNotIn("<script", page)
         self.assertNotIn("<b>", page)
         tags = []
@@ -154,15 +163,59 @@ class Notice(unittest.TestCase):
         parser.handle_starttag = lambda tag, _: tags.append(tag)
         parser.feed(page)
         self.assertEqual(set(tags), {"html", "head", "meta", "title", "body", "h1", "h2", "h3", "p", "pre"})
-        page = self.notice(document, "--format", "markdown")[0]
+        page = self.notice(document, form="md")[0]
         self.assertIn(r"### \<b\>\*a\*", page)
         self.assertIn("````text\n</pre>", page)
         self.assertNotIn("\x1b", page + self.notice(document)[0])
 
+    def test_every_format_unless_some_are_chosen(self):
+        every = run(spdx2())[1]
+        self.assertEqual(set(every), {"txt", "csv", "html", "md"})
+        self.assertEqual(run(spdx2(), "--format", "csv")[1], {"csv": every["csv"]})
+        self.assertEqual(run(spdx2(), "--format", "html", "--format", "txt")[1], {"html": every["html"], "txt": every["txt"]})
+
+    def test_an_output_that_would_replace_a_file_or_has_no_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "in.txt").write_text(json.dumps(spdx2()), encoding="utf-8")
+            (d / "hard.md").hardlink_to(d / "in.txt")
+            before = {path.name: path.read_bytes() for path in d.iterdir()}
+            for output, report in (("NOTICE.html", "report"), ("in", "report"), ("hard", "report"), ("NOTICE", "./NOTICE.csv"), ("./", "report"), (".", "report"), ("", "report")):
+                with self.subTest(output):
+                    p = subprocess.run([BOMSMITH, "notice", CONTEXT, "in.txt", output, report], cwd=d, capture_output=True, text=True, timeout=60)
+                    self.assertEqual((p.returncode, {path.name: path.read_bytes() for path in d.iterdir()}), (2, before), p.stderr)
+
+    def rows(self, document, *options, **more):
+        out, _ = self.notice(document, *options, form="csv", **more)
+        self.assertEqual(out[0], "\ufeff")
+        return list(csv.DictReader(io.StringIO(out[1:], newline=""), strict=True))
+
+    def test_csv_has_a_row_for_each_component_and_each_license_text(self):
+        document = spdx2(package("a", "1", "pkg:npm/a@1", licenseDeclared="LicenseRef-1 AND MIT", copyrightText='"X", 2026\r\nY', attributionTexts=["Thanks, Z", "And W"]),
+                         package("b", licenseDeclared="NOASSERTION"), *(package("c", "2", id=i, licenseDeclared="MIT", copyrightText="x") for i in "de"))
+        document["hasExtractedLicensingInfos"] = [{"licenseId": "LicenseRef-1", "name": "Own", "extractedText": "own\ntext"}]
+        empty = dict.fromkeys(("kind", "name", "version", "count", "license", "licenseTexts", "packageUrl", "copyright", "attribution", "text"), "")
+        self.assertEqual(self.rows(document), [
+            {**empty, "kind": "document", "name": "d"},
+            {**empty, "kind": "component", "name": "a", "version": "1", "count": "1", "license": "LicenseRef-1 AND MIT", "licenseTexts": "LicenseRef-1: Own\nMIT",
+             "packageUrl": "pkg:npm/a@1", "copyright": '"X", 2026\nY', "attribution": "And W\n\nThanks, Z"},
+            {**empty, "kind": "component", "name": "b", "count": "1"},
+            {**empty, "kind": "component", "name": "c", "version": "2", "count": "2", "license": "MIT", "licenseTexts": "MIT", "copyright": "x"},
+            {**empty, "kind": "licenseText", "name": "LicenseRef-1: Own", "text": "own\ntext"},
+            {**empty, "kind": "licenseText", "name": "MIT", "text": "mit text"}])
+
+    def test_no_cell_of_csv_is_a_formula(self):
+        for start in ("=", "+", "-", "@", "＝", "＋", "－", "＠", "\t=", "\u200b=", "\n="):
+            with self.subTest(start):
+                row = self.rows(spdx2(package(start + "1", start + "2", licenseDeclared="MIT", copyrightText=start + "3")))[1]
+                for cell in (row["name"], row["version"], row["copyright"]):
+                    self.assertNotIn(cell.lstrip(" ")[0], "=+-@＝＋－＠\t")
+                    self.assertIn(start[-1], cell)
+
     def test_a_mistake_exits_with_2(self):
-        for options in (["--format", "pdf"], ["--license-texts"], ["--license-texts", "/nonexistent"], ["--other"]):
+        for options in (["--format", "pdf"], ["--format", "text"], ["--license-texts"], ["--license-texts", "/nonexistent"], ["--other"]):
             p, out, _ = run(spdx2(), *options, texts=False)
-            self.assertEqual((p.returncode, out), (2, None))
+            self.assertEqual((p.returncode, out), (2, {}))
 
 
 if __name__ == "__main__":

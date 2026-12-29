@@ -8,7 +8,7 @@ use bomsmith_model::json::{self, Json, Number};
 use bomsmith_model::vocabulary::member;
 
 use crate::component::{Field, LicenseText, Licenses, Sbom, Source, Terms, texts};
-use crate::diff::{is_hidden, label, one_line};
+use crate::diff::{is_hidden, label, name_or_id, one_line};
 use crate::document::{is_a, objects};
 use crate::text::joined;
 
@@ -22,11 +22,19 @@ pub enum Form {
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Entry {
     label: String,
+    name: String,
+    version: Option<String>,
     license: Option<String>,
     package_url: Option<String>,
     copyright: Option<String>,
     attributions: BTreeSet<String>,
-    text_headings: BTreeSet<String>,
+    texts: BTreeSet<TextOf>,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct TextOf {
+    heading: String,
+    is_in_expression: bool,
 }
 
 pub struct Notice {
@@ -102,9 +110,10 @@ pub fn notice(
                 None => id.clone(),
             };
             let heading = notice.heading(title, text);
-            if heading != *id {
-                headings.insert(heading);
-            }
+            headings.insert(TextOf {
+                is_in_expression: heading == *id,
+                heading,
+            });
         }
         let mut expressions: Vec<&str> = Vec::new();
         for terms in terms.into_iter().flatten() {
@@ -114,11 +123,13 @@ pub fn notice(
         }
         let entry = Entry {
             label,
+            name: name_or_id(&component),
+            version: component.shown(Field::Version).map(str::to_owned),
             license: terms.map(|_| joined(&expressions, "AND")),
             package_url: component.shown(Field::PackageUrl).map(str::to_owned),
             copyright,
             attributions: texts(properties, "software_attributionText").collect(),
-            text_headings: headings,
+            texts: headings,
         };
         *notice.entries.entry(entry).or_default() += 1;
     }
@@ -218,7 +229,7 @@ impl Notice {
         self.missing.is_empty()
     }
 
-    pub fn write(&self, form: Form) -> String {
+    pub fn page(&self, form: Form) -> String {
         let mut page = Page {
             form,
             out: String::new(),
@@ -235,24 +246,38 @@ impl Notice {
         }
         page.heading(1, &title);
         page.heading(2, "Components");
+        let mut counts: BTreeMap<_, usize> = BTreeMap::new();
         for (entry, count) in &self.entries {
-            page.heading(3, &entry.label);
-            let license = entry.license.as_deref().unwrap_or("not stated");
+            let headings = entry.texts.iter().filter(|text| !text.is_in_expression);
+            let headings: Vec<&str> = headings.map(|text| &*text.heading).collect();
+            let key = (
+                &entry.label,
+                &entry.license,
+                &entry.package_url,
+                &entry.copyright,
+            );
+            *counts
+                .entry((key, &entry.attributions, headings))
+                .or_default() += count;
+        }
+        for (((label, license, package_url, copyright), attributions, headings), count) in counts {
+            page.heading(3, label);
+            let license = license.as_deref().unwrap_or("not stated");
             page.line("License", license);
-            if let Some(package_url) = &entry.package_url {
+            if let Some(package_url) = package_url {
                 page.line("Package URL", package_url);
             }
-            if *count > 1 {
+            if count > 1 {
                 page.line("Components", &count.to_string());
             }
-            for text in &entry.text_headings {
-                page.line("License text", text);
+            for heading in headings {
+                page.line("License text", heading);
             }
-            match &entry.copyright {
+            match copyright {
                 Some(copyright) => page.block(copyright),
                 None => page.line("Copyright", "not stated"),
             }
-            for attribution in &entry.attributions {
+            for attribution in attributions {
                 page.block(attribution);
             }
         }
@@ -265,6 +290,60 @@ impl Notice {
             page.out.push_str("</body>\n</html>\n");
         }
         page.out
+    }
+
+    pub fn csv(&self) -> String {
+        // Excel reads a file without this mark in the character set of the system.
+        let mut out = "\u{FEFF}".to_owned();
+        let columns = [
+            "kind",
+            "name",
+            "version",
+            "count",
+            "license",
+            "licenseTexts",
+            "packageUrl",
+            "copyright",
+            "attribution",
+            "text",
+        ];
+        write_row(&mut out, &columns.map(str::to_owned));
+        let of_name = |kind: &str, name: &str, text: String| {
+            let mut row = [const { String::new() }; 10];
+            row[0] = kind.to_owned();
+            row[1] = one_line(name);
+            row[9] = text;
+            row
+        };
+        if !self.title.is_empty() {
+            write_row(&mut out, &of_name("document", &self.title, String::new()));
+        }
+        for (entry, count) in &self.entries {
+            let of = |value: &Option<String>| one_line(value.as_deref().unwrap_or_default());
+            let headings: Vec<String> =
+                entry.texts.iter().map(|of| one_line(&of.heading)).collect();
+            let attributions: Vec<&str> = entry.attributions.iter().map(|text| &**text).collect();
+            let row = [
+                "component".to_owned(),
+                one_line(&entry.name),
+                of(&entry.version),
+                count.to_string(),
+                of(&entry.license),
+                headings.join("\n"),
+                of(&entry.package_url),
+                shown_lines(entry.copyright.as_deref().unwrap_or_default()),
+                shown_lines(&attributions.join("\n\n")),
+                String::new(),
+            ];
+            write_row(&mut out, &row);
+        }
+        for (heading, text) in &self.texts {
+            write_row(
+                &mut out,
+                &of_name("licenseText", heading, shown_lines(text)),
+            );
+        }
+        out
     }
 
     pub fn summary(&self) -> String {
@@ -332,12 +411,7 @@ impl Page {
     }
 
     fn block(&mut self, text: &str) {
-        let is_shown = |c: &char| !is_hidden(*c) && (!c.is_control() || matches!(c, '\n' | '\t'));
-        let text = text
-            .replace("\r\n", "\n")
-            .replace(['\r', '\u{2028}', '\u{2029}'], "\n");
-        let text: String = text.chars().filter(is_shown).collect();
-        let text = text.trim_matches('\n');
+        let text = shown_lines(text);
         let _ = match self.form {
             Form::Text => writeln!(self.out, "{text}\n"),
             Form::Markdown => {
@@ -345,9 +419,33 @@ impl Page {
                 let fence = "`".repeat(runs.max().unwrap_or(0).max(2) + 1);
                 writeln!(self.out, "{fence}text\n{text}\n{fence}\n")
             }
-            Form::Html => writeln!(self.out, "<pre>{}</pre>", html(text)),
+            Form::Html => writeln!(self.out, "<pre>{}</pre>", html(&text)),
         };
     }
+}
+
+fn shown_lines(text: &str) -> String {
+    let is_shown = |c: &char| !is_hidden(*c) && (!c.is_control() || matches!(c, '\n' | '\t'));
+    let text = text
+        .replace("\r\n", "\n")
+        .replace(['\r', '\u{2028}', '\u{2029}'], "\n");
+    let text: String = text.chars().filter(is_shown).collect();
+    text.trim_matches('\n').to_owned()
+}
+
+/// A spreadsheet runs a cell that starts with one of these characters as a formula.
+/// <https://community.owasp.org/attacks/CSV_Injection>
+fn write_row(out: &mut String, cells: &[String; 10]) {
+    let cells = cells.each_ref().map(|cell| {
+        let mark = if cell.starts_with(['=', '+', '-', '@', '\t', '＝', '＋', '－', '＠']) {
+            "'"
+        } else {
+            ""
+        };
+        format!("\"{mark}{}\"", cell.replace('"', "\"\""))
+    });
+    out.push_str(&cells.join(","));
+    out.push_str("\r\n");
 }
 
 fn markdown(text: &str) -> String {
