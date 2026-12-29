@@ -1591,3 +1591,40 @@ These rules say when two statements disagree:
 A statement that loses keeps its other products. When it has none, it goes away with its annotations and with the relationships from it or only to it. The vulnerability stays, because its description and annotations are facts and not a status. The CycloneDX data in it loses `analysis` and `affects`, because the conversion to CycloneDX would write the lost status again.
 
 The limit of B72 is also here. A CycloneDX vulnerability whose statement loses only some of its products can still list the `bom-ref` that such a product had in its input.
+
+## B78. The `vex` commands
+
+A team that decides about vulnerabilities in its repository needs to check, convert, merge, and compare VEX statements, and to find the ones that are stale. The maintainer decided the points J1 to J25 of the plan on 2026-12-30. [vex.md](vex.md) has the resulting rules.
+
+These answers follow the recommendation of the plan:
+
+| Point | Decision |
+| --- | --- |
+| J2 | `--previous` takes the earlier CSAF document. |
+| J3 | The newest claim of one author counts. Authors who disagree need a policy. |
+| J4 | The policy has an order of authors and exceptions with a required reason. |
+| J5 | The output has only the claim that counts, and the report has the others. |
+| J6, J7 | `--sbom` writes the SBOM without its VEX statements. |
+| J9 | A product without a Package URL keeps its IRI, with the CPE when there is one. The report lists these products. |
+| J10, J11 | `vex drift` needs the VEX statements and the SBOM. The approved SBOM and the findings are optional, in standard formats only. |
+| J12 | `product-gone` and `undecided` are warnings, and the other findings are violations. |
+| J14 | The `vex` commands are separate from `merge`, `diff`, and `drift`, and use the same rules for products. |
+| J15 | `vex diff` compares the status, the reason, the texts, and the action. |
+| J17 | The CSAF schema is shipped if its terms allow it. |
+| J18 | Only CSAF 2.0 is read. |
+| J19 | A property of SPDX 3 comes first, and an extension keeps the rest. |
+| J20 | The comment of the document is in English. |
+| J21 | The source of a document is in an external reference and in the comment of each `CreationInfo`. |
+| J22 | The author is in `createdBy` and bomsmith in `createdUsing`. The document has both in `createdBy`. |
+| J23 | The document conforms to `security` only, and `merge` leaves its profiles out of the count. |
+
+These answers differ from the recommendation:
+
+| Point | Recommendation | Decision |
+| --- | --- | --- |
+| J1. The values that only CSAF needs | A TOML file | A prompt, or options |
+| J8. What `vex extract` takes out of the SBOM | The VEX statements only | Every security element |
+| J13. What `basis-changed` looks at | The product and the named part | Every dependency |
+| J16. What `vex validate` checks | The schema, the minimum of CISA, and contradictions | The schema only |
+| J24. A product that the SBOM does not have, in `merge` | Leave it out | Keep it, with a warning |
+| J25. The order of the review | OpenVEX first, CSAF later | Everything before the implementation |
