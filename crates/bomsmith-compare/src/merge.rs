@@ -191,7 +191,8 @@ impl Contents<'_> {
             }
             for object in objects.iter() {
                 lines.push(format!(
-                    "{property} {}",
+                    "{}:{property}{}",
+                    property.len(),
                     self.object(property, object, path)
                 ));
             }

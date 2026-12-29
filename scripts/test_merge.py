@@ -176,6 +176,17 @@ class Merge(unittest.TestCase):
             {"type": "SpdxDocument", "spdxId": f"{iri}#d", "creationInfo": "_:c", "profileConformance": list(profiles), "rootElement": [elements[0]["spdxId"]],
              "import": [{"type": "ExternalMap", "externalSpdxId": i} for i in imports]}]}
 
+    def test_a_line_break_in_a_property_name_makes_no_element_equal(self):
+        string = "http://www.w3.org/2001/XMLSchema#string"
+
+        def document(i, **more):
+            iri = f"https://e.org/{i}"
+            return self.spdx3(iri, ("e", {"type": "Bundle", **more}))
+        for value in (f" L1:x{string}\n", f' Literal {{ text: "x", datatype: "{string}" }}\n', f"L1:x{string}\n5:"):
+            with self.subTest(value):
+                out, _ = self.merged(document(1, **{"urn:a": "x", "urn:b": "y"}), document(2, **{f"urn:a{value}urn:b": "y"}))
+                self.assertEqual({n["spdxId"] for n in nodes(out, "Bundle")}, {"https://e.org/1#e", "https://e.org/2#e"})
+
     def test_a_reference_to_an_element_of_another_input(self):
         one, two, three = ("https://e.org/1", "https://e.org/2", "https://e.org/3")
         lib = {"type": "software_Package", "name": "lib", "software_packageVersion": "1", "software_packageUrl": "pkg:npm/lib@1"}
