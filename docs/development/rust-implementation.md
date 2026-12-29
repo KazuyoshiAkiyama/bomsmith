@@ -1,10 +1,10 @@
 # The Rust implementation
 
-The Rust implementation of bomsmith does what the Lean model on the branch `lean-model` does. This document gives its structure, the order in which it was written, and the evidence that connects each theorem of the model to the Rust code. B41 of [open-questions.md](open-questions.md) is the decision to write it, and J54 to J57, J65, and J69 to J71 are the judgments behind this document.
+bomsmith is a set of Rust crates with one program. This document gives their structure, the tests behind each property of the code, and the speed. The first definition of these properties was an early model in Lean 4, which is archived on the branch `lean-model`. B41 of [open-questions.md](open-questions.md) is the decision to use Rust, and J54 to J57, J65, and J69 to J71 are the judgments behind this document.
 
 ## How the results stay the same
 
-The Rust code was written from the Lean model and its proofs. The model gets no more commits.
+The Rust code was written from the early model, and the model gets no more commits.
 
 - Until the end of R6, a comparison ran `oracle`, the binary of the model, and `bomsmith` on the test inputs and on generated documents. The last run had 24,939 pairs of results. 18 runs of the model did not finish in the time limit. 237 pairs differed. J60, J61, J64, J66, J67, and J68 of `docs/development/open-questions.md` explain them, except for two pairs from a loss list and an output that was changed at random. In one, the text of a detail differs. In the other, two packages with the same content exchange their Package URLs.
 - `tests/expected-results.tsv` holds the results of `bomsmith` after that comparison. `scripts/expected_results.py` runs every command on the test inputs and on generated documents, and compares the exit code and a hash of the written bytes with that file (J70). `scripts/damage.py` changes some of the generated documents at random, so that they also hold values that no program writes on purpose.

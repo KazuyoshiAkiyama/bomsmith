@@ -4,13 +4,13 @@ These documents are for people who change bomsmith. The documents for users are 
 
 - [worklog.md](worklog.md) records the state of the work and the next task.
 - [spec.md](spec.md) holds the requirements.
-- [rust-implementation.md](rust-implementation.md) describes the structure of the code and connects the theorems of the Lean model to the tests.
+- [rust-implementation.md](rust-implementation.md) describes the structure of the code, the tests behind each property, and the speed.
 - [open-questions.md](open-questions.md) records each decision with its options.
 - [ambiguities.md](ambiguities.md) lists the places where SPDX 3 or the mapping has two readings.
 - [real-sboms.md](real-sboms.md) reports a check with real SBOMs, and the problems that it found in the source data.
 - [terms.md](terms.md) defines the terms and labels of these records.
 - [mapping/](mapping/) holds the mappings between the formats.
-- [p0/](p0/) and [p1/](p1/) hold the contracts and reports of the Lean model.
+- [p0/](p0/) and [p1/](p1/) hold the contracts and reports of the early stages of the work.
 - [inherited/](inherited/README.md) holds test notes of bomsmith 0.1.
 
 `scripts/check.sh` runs the checks of CI, except the license check and the comparison with pyshacl.
