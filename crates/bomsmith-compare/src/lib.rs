@@ -9,6 +9,7 @@ mod merge;
 mod notice;
 mod slice;
 mod text;
+mod vex;
 
 pub use component::Sbom;
 pub use diff::{Change, Changed, Diff, diff, one_line};

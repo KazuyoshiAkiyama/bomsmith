@@ -8,11 +8,13 @@ use toml::{Table, Value as Toml};
 use crate::component::{Component, Field, Sbom};
 use crate::diff::label;
 use crate::document::{
-    NewDocument, Rest, document_ids, is_a, objects, remove_unused_nodes, retain_objects, types,
+    NewDocument, Rest, document_ids, is_a, objects, remove_unused_nodes, remove_with_dependents,
+    retain_objects, types,
 };
 use crate::drift::{fits, one_of, text};
 use crate::identity::same;
 use crate::text::{canonical_purl, digest};
+use crate::vex::{Claim, Identities, claims, take_out_products};
 
 const AGENTS: [&str; 5] = ["Person", "Organization", "SoftwareAgent", "Agent", "Tool"];
 
@@ -260,24 +262,6 @@ fn licensed(graph: &Graph) -> HashMap<LicenseOf, Vec<Term>> {
     found
 }
 
-fn with_annotations(graph: &Graph, dropped: Vec<Term>) -> HashSet<Term> {
-    let mut dropped: HashSet<Term> = dropped.into_iter().collect();
-    loop {
-        let is_on_dropped = |properties: &Properties| {
-            objects(properties, "subject").any(|subject| dropped.contains(subject))
-        };
-        let more = graph
-            .nodes
-            .iter()
-            .filter(|(node, properties)| !dropped.contains(*node) && is_on_dropped(properties));
-        let more: Vec<Term> = more.map(|(node, _)| node.clone()).collect();
-        if more.is_empty() {
-            return dropped;
-        }
-        dropped.extend(more);
-    }
-}
-
 struct Pair<'c> {
     first: &'c Component,
     last: &'c Component,
@@ -342,9 +326,9 @@ pub fn merge(
 impl Merger<'_> {
     fn add(&mut self, place: usize, part: Part) -> Result<Input, String> {
         let Rest {
-            graph,
+            mut graph,
             of_document,
-            of_sbom,
+            mut of_sbom,
             mut left_out,
             names,
             profiles,
@@ -370,30 +354,21 @@ impl Merger<'_> {
             .collect();
         let of_pairs = pairs.iter();
         new_name.extend(of_pairs.map(|pair| (pair.last.node.clone(), pair.first.node.clone())));
-        let mut licenses = Licenses::default();
-        self.decide_licenses(&graph, &pairs, &part.name, &mut new_name, &mut licenses);
-        self.find_equal_elements(&graph, &of_last, &mut new_name);
-        let dropped_of_first = with_annotations(&self.out, licenses.dropped_of_first);
-        let dropped_of_last = with_annotations(&graph, licenses.dropped_of_last);
-        for (of, dropped) in [(&self.out, &dropped_of_first), (&graph, &dropped_of_last)] {
-            let mut dropped = dropped.iter().filter_map(|node| of.nodes.get(node));
-            if dropped.any(|properties| is_a(properties, "Annotation")) {
-                left_out.insert("annotation of a license".to_owned());
+        let mut dropped = Dropped::default();
+        let joins_first =
+            self.decide_licenses(&graph, &pairs, &part.name, &mut new_name, &mut dropped);
+        self.decide_statuses(&mut graph, &pairs, &part.name, &new_name, &mut dropped);
+        for removed in [
+            remove_with_dependents(&mut self.out, dropped.of_first),
+            remove_with_dependents(&mut graph, dropped.of_last),
+        ] {
+            if removed.values().any(|of| is_a(of, "Annotation")) {
+                left_out.insert("annotation of a relationship".to_owned());
             }
+            of_sbom.retain(|(_, value)| !removed.contains_key(value));
         }
-        if !dropped_of_first.is_empty() {
-            self.out
-                .nodes
-                .retain(|node, _| !dropped_of_first.contains(node));
-        }
-        self.check_identifiers(
-            &graph,
-            &of_last,
-            &pairs,
-            &new_name,
-            &dropped_of_last,
-            &part.name,
-        )?;
+        self.find_equal_elements(&graph, &of_last, &mut new_name);
+        self.check_identifiers(&graph, &of_last, &pairs, &new_name, &part.name)?;
         self.rename_external(&new_name);
         self.replaced_by.extend(new_name.clone());
 
@@ -401,9 +376,6 @@ impl Merger<'_> {
             pairs.iter().map(|pair| (&pair.last.node, pair)).collect();
         for (node, properties) in &graph.nodes {
             if matches!(node, Term::Blank(_)) {
-                continue;
-            }
-            if dropped_of_last.contains(node) {
                 continue;
             }
             let target = new_name.get(node).unwrap_or(node).clone();
@@ -419,7 +391,7 @@ impl Merger<'_> {
                 }
                 (true, None) => {
                     let own;
-                    let properties = if licenses.joins_first.contains(node) {
+                    let properties = if joins_first.contains(node) {
                         own = without(properties, "to");
                         &own
                     } else {
@@ -531,7 +503,6 @@ impl Merger<'_> {
         components: &[Component],
         pairs: &[Pair],
         new_name: &HashMap<Term, Term>,
-        dropped: &HashSet<Term>,
         input: &str,
     ) -> Result<(), String> {
         let paired: HashSet<&Term> = pairs.iter().map(|pair| &pair.last.node).collect();
@@ -573,7 +544,6 @@ impl Merger<'_> {
         for (node, properties) in &graph.nodes {
             let is_checked = !matches!(node, Term::Blank(_))
                 && !paired.contains(node)
-                && !dropped.contains(node)
                 && new_name.get(node).is_none_or(|new| new == node);
             let Some(first) = self.out.nodes.get(node).filter(|_| is_checked) else {
                 continue;
@@ -594,8 +564,9 @@ impl Merger<'_> {
         pairs: &[Pair],
         input: &str,
         new_name: &mut HashMap<Term, Term>,
-        licenses: &mut Licenses,
-    ) {
+        dropped: &mut Dropped,
+    ) -> HashSet<Term> {
+        let mut joins_first = HashSet::new();
         let (of_first, of_last) = (licensed(&self.out), licensed(graph));
         for pair in pairs {
             for field in [Field::DeclaredLicense, Field::ConcludedLicense] {
@@ -614,8 +585,8 @@ impl Merger<'_> {
                     let shown = |c: &Component| shown(c, field);
                     let (a, b) = (shown(pair.first), shown(pair.last));
                     match self.decide(&labels(pair), field.name(), a, b, input) {
-                        Use::First => licenses.dropped_of_last.extend(last),
-                        Use::Last => licenses.dropped_of_first.extend(first),
+                        Use::First => dropped.of_last.extend(last),
+                        Use::Last => dropped.of_first.extend(first),
                     }
                     continue;
                 }
@@ -625,7 +596,7 @@ impl Merger<'_> {
                         continue;
                     };
                     if is_equal {
-                        licenses.joins_first.insert(last.clone());
+                        joins_first.insert(last.clone());
                     }
                     new_name.insert(last, target);
                 }
@@ -636,6 +607,58 @@ impl Merger<'_> {
                 }
             }
         }
+        joins_first
+    }
+
+    fn decide_statuses(
+        &mut self,
+        graph: &mut Graph,
+        pairs: &[Pair],
+        input: &str,
+        new_name: &HashMap<Term, Term>,
+        dropped: &mut Dropped,
+    ) {
+        let identities = Identities::new([&self.out, graph]);
+        let of_last = claims(graph, new_name, &identities);
+        let of_first = claims(&self.out, new_name, &identities);
+        let of_pair: HashMap<&Term, &Pair> =
+            pairs.iter().map(|pair| (&pair.first.node, pair)).collect();
+        let labels_of = |node: &Term| match of_pair.get(node) {
+            Some(pair) => labels(pair),
+            None => vec![key(node).into_owned()],
+        };
+        let (mut lost_of_first, mut lost_of_last) = (Vec::new(), Vec::new());
+        for (about, last) in &of_last {
+            let first = of_first.get(about);
+            let Some(first) = first.filter(|first| first.statuses != last.statuses) else {
+                continue;
+            };
+            let part = about.part.as_ref();
+            let part = part.map_or(String::new(), |part| format!(" in {}", labels_of(part)[0]));
+            let shown = |claim: &Claim| {
+                let texts = |texts: &BTreeSet<String>| Vec::from_iter(texts.clone()).join(", ");
+                format!(
+                    "{}{part}: {}",
+                    texts(&claim.vulnerability_names),
+                    texts(&claim.statuses)
+                )
+            };
+            let mut labels = labels_of(&about.product);
+            labels.extend(
+                first
+                    .vulnerability_names
+                    .union(&last.vulnerability_names)
+                    .cloned(),
+            );
+            match self.decide(&labels, "vexStatus", shown(first), shown(last), input) {
+                Use::First => lost_of_last.push(about.clone()),
+                Use::Last => lost_of_first.push(about.clone()),
+            }
+        }
+        let of_last = take_out_products(graph, &of_last, &lost_of_last);
+        dropped.of_last.extend(of_last);
+        let of_first = take_out_products(&mut self.out, &of_first, &lost_of_first);
+        dropped.of_first.extend(of_first);
     }
 
     fn find_equal_elements(
@@ -1000,10 +1023,9 @@ const CAN_DIFFER: [&str; 6] = [
 ];
 
 #[derive(Default)]
-struct Licenses {
-    dropped_of_first: Vec<Term>,
-    dropped_of_last: Vec<Term>,
-    joins_first: HashSet<Term>,
+struct Dropped {
+    of_first: Vec<Term>,
+    of_last: Vec<Term>,
 }
 
 struct KeptValue {

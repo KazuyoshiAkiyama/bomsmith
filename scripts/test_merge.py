@@ -301,7 +301,116 @@ class Merge(unittest.TestCase):
         for use, wanted in (("first", "one"), ("last", "two")):
             out, report = self.valid(self.licensed(1, "MIT", "one"), self.licensed(2, "ISC", "two"), policy=resolve("declaredLicense", use))
             self.assertEqual([a["statement"] for a in nodes(out, "Annotation")], [wanted])
-            self.assertIn("annotation of a license", report["inputs"][1]["leftOut"])
+            self.assertIn("annotation of a relationship", report["inputs"][1]["leftOut"])
+
+    def stated(self, i, *statements, products="a", aliases=(), **more):
+        n = f"https://e.org/{i}#"
+        kinds = {"doesNotAffect": "NotAffected", "affects": "Affected", "fixedIn": "Fixed", "underInvestigationFor": "UnderInvestigation"}
+        packages = [{"type": "software_Package", "name": name, "software_packageVersion": "1", "software_packageUrl": f"pkg:npm/{name}@1"} for name in products]
+        elements = []
+        for place, (cve, kind) in enumerate(statements):
+            v = f"{n}v{place}"
+            identifiers = [{"type": "ExternalIdentifier", "externalIdentifierType": "securityOther", "identifier": alias} for alias in aliases]
+            needed = {"doesNotAffect": {"security_impactStatement": "not called"}, "affects": {"security_actionStatement": "update"}}.get(kind, {})
+            elements += [{"type": "security_Vulnerability", "spdxId": v, "name": cve, **({"externalIdentifier": identifiers} if aliases else {})},
+                         {"type": f"security_Vex{kinds[kind]}VulnAssessmentRelationship", "spdxId": f"{n}s{place}", "from": v, "relationshipType": kind,
+                          "to": [f"{n}{at}" for at in range(len(products))], **needed, **more}]
+        return self.numbered(i, *packages, *elements)
+
+    def statements(self, out):
+        name = {n.get("spdxId"): n.get("name") for n in out["@graph"]}
+        return sorted((name[n["from"]], n["relationshipType"], *(name[to] for to in n["to"])) for n in out["@graph"] if n["type"].startswith("security_Vex"))
+
+    def test_two_statuses_of_one_vulnerability_stop_the_merge(self):
+        no, yes = self.stated(1, ("CVE-2026-0001", "doesNotAffect")), self.stated(2, ("CVE-2026-0001", "affects"))
+        p, out, report = merge(no, yes)
+        self.assertEqual((p.returncode, out), (1, None))
+        self.assertEqual([(c["component"], c["field"], c["first"], c["last"], c["resolved"]) for c in report["conflicts"]],
+                         [("a 1", "vexStatus", "CVE-2026-0001: doesNotAffect", "CVE-2026-0001: affects", False)])
+        for use, status in (("first", "doesNotAffect"), ("last", "affects")):
+            for name in ("a 1", "CVE-2026-0001"):
+                with self.subTest(use=use, name=name):
+                    out, report = self.valid(no, yes, policy=resolve("vexStatus", use, name=name))
+                    self.assertEqual(self.statements(out), [("CVE-2026-0001", status, "a")])
+
+    def test_a_status_that_loses_stays_for_other_products(self):
+        both, one = self.stated(1, ("CVE-2026-0001", "doesNotAffect"), products="ab"), self.stated(2, ("CVE-2026-0001", "fixedIn"))
+        for documents, use in (((both, one), "last"), ((one, both), "first")):
+            out, _ = self.valid(*documents, policy=resolve("vexStatus", use))
+            self.assertEqual(self.statements(out), [("CVE-2026-0001", "doesNotAffect", "b"), ("CVE-2026-0001", "fixedIn", "a")])
+
+    def test_statements_that_do_not_disagree(self):
+        no = self.stated(1, ("CVE-2026-0001", "doesNotAffect"))
+        part = {"security_assessedElement": "https://e.org/2#1"}
+        for name, other, count in (
+            ("same status", self.stated(2, ("CVE-2026-0001", "doesNotAffect")), 1),
+            ("other vulnerability", self.stated(2, ("CVE-2026-0002", "affects"), aliases=["GHSA-1"]), 2),
+            ("other product", self.stated(2, ("CVE-2026-0001", "affects"), products="b"), 2),
+            ("part of the product", self.stated(2, ("CVE-2026-0001", "affects"), products="ab", **part), 2),
+            ("withdrawn", self.stated(2, ("CVE-2026-0001", "affects"), security_withdrawnTime="2026-02-01T00:00:00Z"), 2)):
+            with self.subTest(name):
+                self.assertEqual(len(self.statements(self.valid(no, other)[0])), count)
+
+    def test_two_statuses_of_a_part(self):
+        documents = [self.stated(i, ("CVE-2026-0001", kind), products="ab") for i, kind in ((1, "doesNotAffect"), (2, "affects"))]
+        for i, document in enumerate(documents, 1):
+            for n in document["@graph"]:
+                if n["type"].startswith("security_Vex"):
+                    n.update(to=[f"https://e.org/{i}#0"], security_assessedElement=f"https://e.org/{i}#1")
+        [conflict] = merge(*documents)[2]["conflicts"]
+        self.assertEqual((conflict["component"], conflict["first"]), ("a 1", "CVE-2026-0001 in b 1: doesNotAffect"))
+
+    def test_an_alias_is_the_same_vulnerability(self):
+        ghsa = self.stated(1, ("GHSA-1", "doesNotAffect"), aliases=["CVE-2026-0001"])
+        self.assertEqual(merge(ghsa, self.stated(2, ("CVE-2026-0001", "affects")))[0].returncode, 1)
+        shared = self.stated(1, ("CVE-2026-0002", "doesNotAffect"), aliases=["GHSA-1"])
+        other = self.stated(2, ("CVE-2026-0001", "affects"), aliases=["GHSA-1"])
+        both, _ = self.valid(shared, other)
+        self.assertEqual(len(self.statements(self.valid(both, self.stated(3, ("GHSA-1", "fixedIn")))[0])), 3)
+        self.assertEqual(merge(self.stated(1, ("GHSA-1", "doesNotAffect"), aliases=["OSV-1"]), self.stated(2, ("OSV-1", "affects")))[0].returncode, 1)
+
+    def test_what_names_a_status_that_loses(self):
+        def of(i, kind):
+            n, own = f"https://e.org/{i}#", {"creationInfo": "_:c"}
+            document = self.stated(i, ("CVE-2026-0001", kind))
+            document["@graph"][-1:-1] = [
+                {"type": "Relationship", "spdxId": n + "r0", "from": n + "s0", "relationshipType": "amendedBy", "to": [n + "v0"], **own},
+                {"type": "Relationship", "spdxId": n + "r1", "from": n + "v0", "relationshipType": "other", "to": [n + "s0"], **own},
+                {"type": "Annotation", "spdxId": n + "a0", "annotationType": "other", "subject": n + "r0", "statement": "about r0", **own},
+                {"type": "Annotation", "spdxId": n + "a1", "annotationType": "other", "subject": n + "v0", "statement": f"about v0 of {i}", **own},
+                {"type": "Bundle", "spdxId": n + "b", "element": [n + "s0", n + "0"], "rootElement": [n + "0"], **own}]
+            return document
+        for use, winner in (("first", 1), ("last", 2)):
+            with self.subTest(use=use):
+                out, report = self.valid(of(1, "doesNotAffect"), of(2, "affects"), policy=resolve("vexStatus", use))
+                self.assertEqual({n["from"] for n in nodes(out, "Relationship")}, {f"https://e.org/{winner}#s0", "https://e.org/1#v0"})
+                self.assertEqual(sorted(a["statement"] for a in nodes(out, "Annotation")), ["about r0", "about v0 of 1", "about v0 of 2"])
+                self.assertIn("annotation of a relationship", report["inputs"][1]["leftOut"])
+
+    def test_one_input_that_contradicts_itself(self):
+        twice = self.stated(1, ("CVE-2026-0001", "doesNotAffect"), ("CVE-2026-0001", "affects"))
+        for other in (twice, self.stated(2, ("CVE-2026-0001", "affects"), ("CVE-2026-0001", "doesNotAffect"))):
+            self.valid(twice, other)
+
+    def test_a_product_that_another_input_has(self):
+        user, owner = self.stated(1, ("CVE-2026-0001", "doesNotAffect")), self.stated(2, ("CVE-2026-0001", "affects"))
+        [statement] = [n for n in user["@graph"] if n["type"].startswith("security_Vex")]
+        statement["to"] = ["https://e.org/2#0"]
+        user["@graph"][-1]["import"] = [{"type": "ExternalMap", "externalSpdxId": "https://e.org/2#0"}]
+        for documents in ((user, owner), (owner, user)):
+            self.assertEqual(merge(*documents)[0].returncode, 1)
+
+    def test_a_status_that_loses_does_not_return_in_cyclonedx(self):
+        def of(ref, state):
+            document = cyclonedx({"bom-ref": ref, "name": "a", "version": "1", "purl": "pkg:npm/a@1"})
+            return {**document, "vulnerabilities": [{"id": "CVE-2026-0001", "analysis": {"state": state}, "affects": [{"ref": ref}]}]}
+        out, _ = self.valid(of("x", "not_affected"), of("y", "exploitable"), policy=resolve("vexStatus", "first"))
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "i").write_text(json.dumps(out), encoding="utf-8")
+            subprocess.run([BOMSMITH, "convert", "spdx3-to-cdx", CONTEXT, d / "i", d / "o", d / "r"], capture_output=True, check=True, timeout=60)
+            back = json.loads((d / "o").read_text(encoding="utf-8"))
+        self.assertEqual([(v.get("analysis"), "affects" in v) for v in back["vulnerabilities"]], [({"state": "not_affected"}, True), (None, False)])
 
     def test_one_identifier_for_two_elements_without_a_name_is_an_error(self):
         def vulnerability(cve):

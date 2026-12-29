@@ -261,6 +261,8 @@ reason = "Only a note of the tool"
 | `reason` | Why this input decides. Required. |
 | `name` | The name and the version of the component, such as `openssl 3.0.11`. A `*` at the end stands for any rest. The name in either input matches. Without `name`, the entry is for every component. |
 
+Two VEX statements disagree when they give one vulnerability different statuses in the same product, such as `affects` and `doesNotAffect`. The field is `vexStatus`, and `name` can also be the identifier of the vulnerability, such as `CVE-2026-0001`. The output then has only the statements of the input that decides.
+
 The first matching entry decides. The report lists every disagreement with both values, even when the policy decides it. A value that is not in the output is therefore still in the report.
 
 The output has a new document and one new `software_Sbom` with the root elements of all inputs. bomsmith is the creator of both. Every other element keeps the creator and the time of its first input. `--name` sets the name of the new document, and `--namespace` sets the start of its identifiers. Without them, `merge` joins the names of the inputs and derives the identifiers from the input documents. `leftOut` in the report names what the new document does not keep, such as the comment of an input document, or a profile that another input does not conform to.

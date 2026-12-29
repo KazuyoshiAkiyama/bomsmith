@@ -1572,3 +1572,22 @@ The CSV file has a row for each license text. A column with the texts would repe
 An adversarial review on 2026-12-29 led to these rules. A generated name that is the input or the report is an error, because the user never named that file as an output. The full-width forms count as the start of a formula, because OWASP names Japanese environments.
 
 Section 2 of `spec.md` still says that `notice` writes "one file". This decision replaces that word.
+
+## B77. What `merge` does with VEX statements that disagree
+
+Two SBOMs can say `affects` and `doesNotAffect` about one vulnerability in one package. `merge` wrote both statements and reported no conflict, so each reader of the output had to guess.
+
+- **Stop, and let the policy of B72 decide with the field `vexStatus` (adopted on 2026-12-30).** One mechanism covers every disagreement, and the report keeps the status that is not in the output.
+- Take the newer statement. The merge does not stop, but the time does not say which of two authors is right.
+- Do nothing. The output contradicts itself.
+
+These rules say when two statements disagree:
+
+- They have the same product, the same `security_assessedElement`, and different statuses. All four statuses exclude each other, as in test 6.1.6 of [CSAF 2.0](https://docs.oasis-open.org/csaf/csaf/v2.0/os/csaf-v2.0-os.html). A statement about a product and a statement about a part of it are not compared.
+- A vulnerability is the same when its CVE identifier is the same. A vulnerability without one is the same as another when they share a name or an external identifier. An identifier that two CVEs share, such as one GHSA identifier for both, names neither of them.
+- A statement with `security_withdrawnTime` does not count. A vulnerability without a VEX statement, such as a finding of a scanner, does not count either.
+- An input can contradict itself. `merge` compares everything that each input says, so two inputs with the same contradiction do not disagree.
+
+A statement that loses keeps its other products. When it has none, it goes away with its annotations and with the relationships from it or only to it. The vulnerability stays, because its description and annotations are facts and not a status. The CycloneDX data in it loses `analysis` and `affects`, because the conversion to CycloneDX would write the lost status again.
+
+The limit of B72 is also here. A CycloneDX vulnerability whose statement loses only some of its products can still list the `bom-ref` that such a product had in its input.

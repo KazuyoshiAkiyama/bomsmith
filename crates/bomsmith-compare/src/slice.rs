@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 use bomsmith_model::graph::{Graph, Iri, Objects, Properties, Term, key, rdf_type};
-use bomsmith_model::json::{self, Json, Number};
+use bomsmith_model::json::{Json, Number};
 use bomsmith_model::vocabulary::{iri, member, short};
 
 use crate::component::{Component, Field, Sbom};
@@ -14,6 +14,7 @@ use crate::drift::fits;
 use crate::identity::package_of;
 use crate::merge::Settings;
 use crate::text::{canonical_purl, digest};
+use crate::vex::cyclonedx_vulnerability;
 
 const PARTS: [&str; 28] = [
     "contains",
@@ -562,7 +563,10 @@ impl<'g> Slicer<'g> {
                     Term::Blank(_) => self.graph.nodes.get(object),
                     _ => None,
                 };
-                if let Some(mut fields) = nested.filter(|_| out.is_cut).and_then(vulnerability) {
+                if let Some(mut fields) = nested
+                    .filter(|_| out.is_cut)
+                    .and_then(cyclonedx_vulnerability)
+                {
                     fields.remove("affects");
                     if fields.remove("tools").is_some() {
                         out.left_out
@@ -654,13 +658,6 @@ impl<'g> Slicer<'g> {
             out.references.insert(node.clone());
         }
     }
-}
-
-fn vulnerability(properties: &Properties) -> Option<json::Object> {
-    let text = |property| Some(key(objects(properties, property).next()?));
-    text("extension_cdxPropName").filter(|name| name == "bomsmith:cdx:vulnerability")?;
-    let json = json::parse(text("extension_cdxPropValue")?.as_bytes()).ok()?;
-    json.as_object().cloned()
 }
 
 fn left_out_entry(properties: &Properties) -> Option<String> {
