@@ -1,9 +1,9 @@
 # bomsmith
 
 [![CI](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](/LICENSE)
 
-[Japanese](README.ja.md)
+[Japanese](/README.ja.md)
 
 bomsmith is a command-line program that converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, validates them, and checks them against rule packs. It also compares, merges, slices, and signs SBOMs, and writes third-party notices.
 
@@ -11,19 +11,22 @@ The three formats hold different data, so a conversion can lose values. bomsmith
 
 ## Install
 
-You need a Rust toolchain. bomsmith is not on crates.io, so install it from the repository.
+You need a Rust toolchain. This command builds the release on [crates.io](https://crates.io/crates/bomsmith). With `--locked`, Cargo uses the dependency versions that bomsmith was tested with.
+
+```sh
+cargo install --locked bomsmith
+```
+
+To build the source of the repository instead, clone the repository and run `cargo install --locked --path bomsmith` in it.
+
+## Convert, restore, validate, and check
+
+The commands read the SPDX 3.0.1 context file and an example from the repository, so clone the repository first.
 
 ```sh
 git clone https://github.com/KazuyoshiAkiyama/bomsmith
 cd bomsmith
-cargo install --path bomsmith
-```
 
-## Convert, restore, validate, and check
-
-Run these commands in the repository. They use the SPDX 3.0.1 context file and an example of the repository.
-
-```sh
 # SPDX 2.3 JSON to SPDX 3.0.1
 bomsmith convert json spec-sources/spdx-context.jsonld examples/full/input.spdx.json \
 	output.spdx3.json report.json --loss-list losses.json
@@ -43,16 +46,16 @@ bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.js
 
 ## Documentation
 
-- [Usage](docs/usage.md) describes each command, its files, and its exit codes.
+- [Usage](/docs/usage.md) describes each command, its files, and its exit codes.
 - [Conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/) and [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/) show with real files what bomsmith does. The [conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/) and the [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/) are also in Japanese.
-- [Conversion rules](docs/conversion-rules.md) are the reference for SPDX 2.3 and SPDX 3.0.1.
-- [Loss list and restoration](docs/loss-list.md) specifies the loss list for programs that read or write one.
-- [Rule packs](spec-sources/packs/README.md) lists the rules that `bomsmith check` can apply.
-- [Write a rule pack](docs/custom-packs.md) shows how to add the rules of your organization to `bomsmith check`.
-- [Roadmap](docs/roadmap.md) describes the functions that build on conversion and validation, and their state.
+- [Conversion rules](/docs/conversion-rules.md) are the reference for SPDX 2.3 and SPDX 3.0.1.
+- [Loss list and restoration](/docs/loss-list.md) specifies the loss list for programs that read or write one.
+- [Rule packs](/spec-sources/packs/README.md) lists the rules that `bomsmith check` can apply.
+- [Write a rule pack](/docs/custom-packs.md) shows how to add the rules of your organization to `bomsmith check`.
+- [Roadmap](/docs/roadmap.md) describes the functions that build on conversion and validation, and their state.
 
-To work on bomsmith, start with [docs/development/](docs/development/README.md).
+To work on bomsmith, start with [docs/development/](/docs/development/README.md).
 
 ## License
 
-bomsmith is under [Apache-2.0](LICENSE). [THIRD-PARTY.md](THIRD-PARTY.md) and `REUSE.toml` give the license of each file from another source.
+bomsmith is under [Apache-2.0](/LICENSE). [THIRD-PARTY.md](/THIRD-PARTY.md) and `REUSE.toml` give the license of each file from another source.

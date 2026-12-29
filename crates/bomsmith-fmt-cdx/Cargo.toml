@@ -4,7 +4,6 @@ version.workspace = true
 description = "Reads and writes CycloneDX 1.6 in JSON"
 edition.workspace = true
 license.workspace = true
-publish.workspace = true
 repository.workspace = true
 
 [dependencies]

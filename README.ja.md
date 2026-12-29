@@ -11,19 +11,22 @@ bomsmith は、SBOM を SPDX 2.3、SPDX 3.0.1、CycloneDX 1.6 の間で変換す
 
 ## インストール
 
-Rust のツールチェーンが必要である。bomsmith は crates.io にないので、リポジトリからインストールする。
+Rust のツールチェーンが必要である。次のコマンドは、[crates.io](https://crates.io/crates/bomsmith) のリリースをビルドする。`--locked` を付けると、Cargo は bomsmith のテストに使ったものと同じバージョンの依存パッケージを使う。
+
+```sh
+cargo install --locked bomsmith
+```
+
+リポジトリのソースをビルドする場合は、リポジトリをクローンし、その中で `cargo install --locked --path bomsmith` を実行する。
+
+## 変換、復元、検証、チェック
+
+次のコマンドは、リポジトリにある SPDX 3.0.1 のコンテキストファイルと実例を読む。そのため、先にリポジトリをクローンする。
 
 ```sh
 git clone https://github.com/KazuyoshiAkiyama/bomsmith
 cd bomsmith
-cargo install --path bomsmith
-```
 
-## 変換、復元、検証、チェック
-
-次のコマンドは、リポジトリの中で実行する。リポジトリにある SPDX 3.0.1 のコンテキストファイルと実例を使う。
-
-```sh
 # SPDX 2.3 JSON to SPDX 3.0.1
 bomsmith convert json spec-sources/spdx-context.jsonld examples/full/input.spdx.json \
 	output.spdx3.json report.json --loss-list losses.json

@@ -1136,17 +1136,18 @@ Decision. The maintainer decided on 2026-12-26 at 15:56 JST that the work on the
 
 Decided on 2026-12-27. The maintainer decided to publish all seven crates on crates.io. Before the decision, section 12 of `docs/development/spec.md` named only `bomsmith-model`, `bomsmith-fmt-*`, and the CLI. That plan was not possible, because crates.io accepts a crate only when it also has each dependency of that crate, and the CLI needs `bomsmith-convert` and `bomsmith-check`. [Specifying Dependencies](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html) of the Cargo Book gives this rule.
 
-- The descriptions and the documentation of `bomsmith-convert` and `bomsmith-check` say that their interface can change in any version.
+- The descriptions and the documentation of `bomsmith-convert`, `bomsmith-check`, `bomsmith-validate`, and `bomsmith-compare` say that their interface can change in any version.
 - A package has only the files of its own folder. For each license text, table, and schema in another folder, the crate has a symbolic link. Cargo packages the file that the link names.
 - A crate with data from the SPDX Project has the license `Apache-2.0 AND Community-Spec-1.0`, as in `REUSE.toml`.
 - `scripts/check_packages.sh` builds each package from its own files and uploads nothing. `scripts/check.sh` runs it.
-- No crate is published yet, and `publish = false` stays in `Cargo.toml` until the maintainer orders the publication.
+- Each crate names the exact version of the other crates, such as `=0.1.0`. Their interface can change in any version, so an older `bomsmith` must not get a newer `bomsmith-check`. A release therefore publishes all crates again. The other option is `^0.1.0`, which lets one crate have a release of its own but needs a stable interface in each 0.1 version.
+- The links of `README.md` start with `/`. crates.io resolves a relative link from the folder of the crate, and a link that starts with `/` from the root of the repository, as GitHub does.
+- On 2026-12-29, the maintainer ordered the publication of version 0.1.0. There are nine crates since B59 and B70 added `bomsmith-validate` and `bomsmith-compare`. Only `xtask` keeps `publish = false`.
 
 The publication has these steps:
 
-1. Change `publish = false` in `[workspace.package]` to `publish = true`.
-2. Run `cargo publish --workspace --exclude xtask`. Cargo uploads each crate after its dependencies.
-3. If crates.io refuses the last crates, publish each one with `cargo publish -p` after the wait that the message gives. crates.io [limits the number of new crates](https://github.com/rust-lang/crates.io/blob/main/src/rate_limiter.rs) from one account: five at once, and then one every ten minutes.
+1. Run `cargo publish --workspace --exclude xtask`. Cargo uploads each crate after its dependencies.
+2. If crates.io refuses the last crates, publish each one with `cargo publish -p` after the wait that the message gives. crates.io [limits the number of new crates](https://github.com/rust-lang/crates.io/blob/main/src/rate_limiter.rs) from one account: five at once, and then one every ten minutes.
 
 ## B45. The license in the specification
 

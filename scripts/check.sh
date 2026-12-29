@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 python3 scripts/check_english.py
 python3 scripts/check_sources.py
 python3 scripts/test_pages.py
+python3 scripts/test_third_party.py
 if command -v suikou >/dev/null; then
   python3 scripts/check_japanese.py
 fi

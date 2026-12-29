@@ -37,7 +37,10 @@ repository.
 | jsonschema | 0.68.0 | MIT | `crates/bomsmith-validate/` |
 | regex | 1.13.2 | MIT OR Apache-2.0 | `crates/bomsmith-check/`, `xtask/` |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | `xtask/` |
-| sha2 | 0.10.9 | MIT OR Apache-2.0 | `crates/bomsmith-convert/`, `xtask/` |
+| sha2 | 0.11.3 | MIT OR Apache-2.0 | `bomsmith/`, `crates/bomsmith-compare/`, `crates/bomsmith-convert/` |
+| sha2 | 0.10.9 | MIT OR Apache-2.0 | `xtask/` |
+| p256 | 0.14.0 | Apache-2.0 OR MIT | `bomsmith/` |
+| base64ct | 1.8.3 | Apache-2.0 OR MIT | `bomsmith/`, `crates/bomsmith-compare/` |
 | spdx3-rs | 0.1.0 | MIT OR Apache-2.0 | `crates/bomsmith-fmt-spdx3/` |
 | toml | 1.2.3 | MIT OR Apache-2.0 | `crates/bomsmith-compare/` |
 | pyshacl | 0.40.2 | Apache-2.0 | CI checks |

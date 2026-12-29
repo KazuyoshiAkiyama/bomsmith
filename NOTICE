@@ -1,6 +1,9 @@
 bomsmith
 Copyright 2026 Kazuyoshi Akiyama
 
+This file describes the repository https://github.com/KazuyoshiAkiyama/bomsmith.
+A package on crates.io holds only some of the files below.
+
 This product includes material developed by the SPDX Project:
 
 - spec-sources/spdx-model.ttl
@@ -13,7 +16,7 @@ LICENSES/Community-Spec-1.0.txt. These files remain under that
 license; they are not covered by this repository's Apache License 2.0.
 
 The files schema/spdx3-model.json and crates/bomsmith-check/src/generated.rs are
-generated from the SPDX 3.0.1 model above. Four other files hold tables of "Using SPDX"
+generated from the SPDX 3.0.1 model above. Five other files hold tables of "Using SPDX"
 (https://github.com/spdx/using), and REUSE.toml names them. All of these files
 are under the Apache License 2.0 and the Community Specification License 1.0.
 

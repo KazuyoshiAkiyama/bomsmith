@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-29 | Prepared version 0.1.0 for crates.io, as the maintainer ordered (B44). The nine crates no longer have `publish = false`, and the README gives `cargo install --locked bomsmith`. `Cargo.lock` had `serde` 1.0.229, which crates.io has yanked, and has 1.0.230 now. `scripts/test_third_party.py` compares the table of `THIRD-PARTY.md` with `cargo metadata`, because three rows were missing or old. No crate is published yet. |
 | 2026-12-29 | Ran `restore`, `diff`, `drift`, `merge`, `slice`, `notice`, `sign`, and `verify` on 484 real SBOMs, and added 409 SBOMs of AGL to the check of the other commands. [real-sboms.md](real-sboms.md) has the results. |
 | 2026-12-29 | The tag-value reader ends a line at a lone carriage return too, as the parser of `spdx/tools-python` does, except inside `<text>`. Before, it read several fields as one file name in two real SBOMs of bom-shelter, and `validate` reported 60 and 26 violations that the files do not have. |
 | 2026-12-29 | `merge` compares the length of each property name too. Before, a property name with a line break could make two different elements equal, and one of them was lost with no message. An adversarial review found it. |
@@ -197,7 +198,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 ## What to do next
 
 1. Treat the slow inputs of `docs/development/rust-implementation.md`, "Speed and memory".
-2. Publish the crates by the steps in B44 of `docs/development/open-questions.md`, when the maintainer orders it.
+2. Publish version 0.1.0 by the steps in B44 of `docs/development/open-questions.md`. Then set the tag `v0.1.0` and write the GitHub release, when the maintainer orders it.
 3. Changes that the maintainer orders after a review. The maintainer has not reviewed these parts.
    - The judgments of B43 in `docs/development/open-questions.md`, which the conversion examples show.
    - Rows G1 to G48 of `docs/development/ambiguities.md`, and the loss patterns of `docs/conversion-rules.md`.

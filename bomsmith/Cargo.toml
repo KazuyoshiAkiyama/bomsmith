@@ -1,10 +1,9 @@
 [package]
 name = "bomsmith"
 version.workspace = true
-description = "Converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, lists the losses, and checks SPDX 3.0.1"
+description = "Converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, validates them, and checks them against rule packs"
 edition.workspace = true
 license.workspace = true
-publish.workspace = true
 repository.workspace = true
 readme = "../README.md"
 

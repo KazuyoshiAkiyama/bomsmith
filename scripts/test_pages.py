@@ -155,9 +155,17 @@ class JapaneseDocuments(unittest.TestCase):
     def test_each_document_links_to_the_other_language_near_the_top(self):
         for english, japanese in self.PAIRS.items():
             for path, other, name in ((english, japanese, "Japanese"), (japanese, english, "English")):
-                link = f"[{name}]({os.path.relpath(other, os.path.dirname(path) or '.')})"
+                link = f"[{name}]({'/' + other if path == 'README.md' else os.path.relpath(other, os.path.dirname(path) or '.')})"
                 with self.subTest(path):
                     self.assertIn(link, (build_pages.ROOT / path).read_text(encoding="utf-8").splitlines()[:6])
+
+    def test_the_readme_in_the_package_has_links_from_the_root_of_the_repository(self):
+        """crates.io resolves a relative link from the folder of the crate."""
+        targets = [t for t in link_targets((build_pages.ROOT / "README.md").read_text(encoding="utf-8")) if not t.startswith("https://")]
+        self.assertGreater(len(targets), 5)
+        for target in targets:
+            with self.subTest(target):
+                self.assertTrue(target.startswith("/") and (build_pages.ROOT / target[1:]).is_file())
 
     def test_a_changed_document_is_a_difference(self):
         text = "# T\n\n`a`\n\n## S\n\n| `b` |\n| --- |\n| c |\n\n```sh\nrun # d\n```\n"
