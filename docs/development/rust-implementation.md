@@ -185,4 +185,5 @@ These changes were tried on 2026-12-28 and left out, because the number of instr
 - A comparison of the pointers before the texts in the order of `Term`. The commands needed 5 % to 13 % more instructions.
 - Borrowed keys, or a sorted `Vec` of keys, in the JSON parser.
 - A linear search in the properties of a node.
+- For the labels of blank nodes, a table with only the blank nodes and the nodes that name them. This was tried on 2026-12-29 with two images of Yocto 5.3.4. The search for the new name of each node costs more than the table.
 - `write_pretty` without a sort of the keys.
