@@ -289,7 +289,7 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
     let name = settings
         .name
         .map_or_else(|| shown.join(", "), str::to_owned);
-    new.write(&name, settings.time, &mut out.graph);
+    new.write(&name, settings.time, false, &mut out.graph);
     remove_unused_nodes(&mut out.graph);
     let mut left_out = out.left_out;
     if !slicer.parts.collections.is_empty() {

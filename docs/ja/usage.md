@@ -376,6 +376,34 @@ bomsmith vex extract CONTEXT SBOM REPORT --openvex FILE [--sbom FILE]
 
 OpenVEX の作者は、文書全体で1つである。SBOM の判定に複数の作者がいる場合は、`author` に全員を書き、警告で示す。
 
+## VEX 文書のマージ
+
+```sh
+bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|spdx3) [--policy FILE] INPUT INPUT...
+```
+
+`vex merge` は、複数の VEX 文書を1つにまとめる。入力には、OpenVEX のほか、VEX の判定を含む SPDX 3 か CycloneDX の SBOM を指定できる。出力の形式は `--to` で指定する。出力に入るのは、VEX の判定と、判定の対象の製品だけである。脆弱性と製品の組ごとに、次の順で判定を1つ選ぶ。
+
+1. 同じ作者の判定が食い違う場合は、最も新しい判定を採用する。
+2. 作者が違う判定の状態が食い違う場合は、ポリシーで決める。
+3. 残った判定の状態が同じ場合は、最も新しい判定を採用する。
+
+同じ製品かどうかは、`merge` と同じ規則で判断する。同じ脆弱性かどうかは CVE 識別子で判断し、CVE がない場合は別の識別子を使う。製品の一部への判定と、製品全体への判定は比較しない。
+
+```toml
+authors = ["security@example.com", "Upstream *"]
+
+[[exception]]
+vulnerability = "CVE-2026-0001"
+product = "pkg:npm/a@1.0"
+author = "Upstream *"
+reason = "The upstream project tested this version"
+```
+
+`authors` では、先に書いた作者を優先する。作者は名前かメールアドレスで指定し、末尾の `*` は任意の文字列を表す。`exception` は `authors` より優先される。この項目には、`author`、`reason` と、`vulnerability` か `product` が必要である。`product` には、Package URL か、名前とバージョンを指定する。Package URL のバージョンは省略できる。
+
+ポリシーで決まらない場合、`vex merge` は判定を表示して、出力を書かずに終了コード1で終わる。`REPORT` の `lost` は、採用しなかった判定とその理由を示す。`differences` は、脆弱性の説明など、入力の間で異なるその他の値を示す。この場合は、先の入力の値を採用する。
+
 ## SBOM への署名
 
 ```sh
@@ -422,7 +450,7 @@ bomsmith はオフラインで動作し、Sigstore の公開ログに記録し�
 | コード | 意味 |
 | --- | --- |
 | 0 | コマンドが成功した。`restore` は、`givesInputBack` が `false` の場合も0で終わる。 |
-| 1 | `validate`、`check`、`drift`、`vex validate` のいずれかが違反を検出したか、`--verify` が違いを検出したか、`--tv` の文書を tag-value で表せないか、`merge` がポリシーで決まらない相違を検出したか、`verify` が有効でない署名を検出した。 |
+| 1 | `validate`、`check`、`drift`、`vex validate` のいずれかが違反を検出したか、`--verify` が違いを検出したか、`--tv` の文書を tag-value で表せないか、`merge` か `vex merge` がポリシーで決まらない相違を検出したか、`verify` が有効でない署名を検出した。 |
 | 2 | 引数が誤っているか、ファイルを読み書きできないか、入力が[上限](conversion-rules.md#13-入力の上限)を超えている。 |
 | 3 | `--fail-on-loss` の指定があり、損失リストの `summary.total` が0でない。または、`--fail-on-missing` の指定があり、`notice` に不足がある。 |
 

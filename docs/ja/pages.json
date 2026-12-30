@@ -470,5 +470,10 @@
  "`web.cdx.json` is the SBOM of `web`, and it also says that CVE-2026-0001 does not affect `openssl`. The team wants to send the SBOM once and the VEX statements each time they change.": "`web.cdx.json` は `web` の SBOM で、CVE-2026-0001 が `openssl` に影響しないという判定も含む。チームは、SBOM を1回だけ送付する。VEX の判定は、変わるたびに送付する。",
  "`vex extract` writes the statement as OpenVEX. It also writes the SBOM in SPDX 3 without the vulnerability and the statement.": "`vex extract` は、判定を OpenVEX で書く。脆弱性と判定を除いた SBOM も、SPDX 3 で書く。",
  "The parts of a release do not change after the release, but what the team knows about its vulnerabilities does. In two files, each part has its own version.": "リリースの部品は、リリース後には変わらない。一方、その脆弱性について分かっていることは変わる。ファイルを分けると、それぞれを別に更新できる。",
- "The product in the OpenVEX file has the Package URL of `openssl`, so a scanner can match it. The report lists the CVSS rating as a loss, because OpenVEX has no place for it.": "OpenVEX の製品には `openssl` の Package URL があるので、スキャナーが照合できる。CVSS の評価は、OpenVEX に書く場所がないため、報告に損失として記載される。"
+ "The product in the OpenVEX file has the Package URL of `openssl`, so a scanner can match it. The report lists the CVSS rating as a loss, because OpenVEX has no place for it.": "OpenVEX の製品には `openssl` の Package URL があるので、スキャナーが照合できる。CVSS の評価は、OpenVEX に書く場所がないため、報告に損失として記載される。",
+ "Make one VEX document of two with `vex merge`": "`vex merge` による2つの VEX 文書のマージ",
+ "The vendor of `web` and an upstream project both send a VEX document. For CVE-2026-0002 in `web`, the vendor says `affected`, and the upstream project says `under_investigation`.": "`web` の供給元と上流のプロジェクトが、それぞれ VEX 文書を送ってきた。`web` の CVE-2026-0002 について、供給元は `affected`、上流のプロジェクトは `under_investigation` と判定している。",
+ "The first command stops with exit code 1 and lists the two claims. With `vex.toml`, the claim of the vendor counts, and `vex merge` writes one document with three claims.": "1つ目のコマンドは、2つの判定を表示して終了コード1で止まる。`vex.toml` を指定すると、供給元の判定が有効になる。その結果、`vex merge` は3つの判定を持つ1つの文書を書く。",
+ "The newest claim is not always the right one when the authors differ. `vex merge` does not choose between two authors without a policy.": "作者が違う場合は、新しい判定が正しいとは限らない。そのため、`vex merge` はポリシーなしで作者を選ばない。",
+ "The policy names the vendor by its address before the upstream project. The report lists the claim that lost and the reason.": "ポリシーでは、上流のプロジェクトより先に供給元のメールアドレスを指定している。報告には、採用しなかった判定とその理由が記載される。"
 }

@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-30 | `vex merge` makes one VEX document of several, with a policy for the authors. |
 | 2026-12-30 | `vex extract` writes the VEX statements of an SBOM as OpenVEX, and the SBOM without its security elements. |
 | 2026-12-30 | `vex validate` and `vex to-spdx3` read OpenVEX 0.2 with the new crate `bomsmith-vex` (B79). `merge` takes a document of `vex to-spdx3` (B78). |
 | 2026-12-30 | The maintainer reviewed the documents of the `vex` commands and decided R1 to R6 (B78). [vex.md](vex.md) has the rules, and the implementation follows them in six steps. |

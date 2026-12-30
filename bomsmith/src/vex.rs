@@ -1,10 +1,13 @@
 use std::process::ExitCode;
 
+use bomsmith_compare::Settings;
+use bomsmith_fmt_spdx3::Model;
 use bomsmith_model::json::{self, Json, Number};
 use bomsmith_validate::{Format, check_schema};
-use bomsmith_vex::{REPORT_KEYS, read_openvex, without_security, write_openvex};
+use bomsmith_vex::{Input, Policy, REPORT_KEYS, Read, Report};
+use bomsmith_vex::{read_openvex, without_security, write_openvex};
 
-use super::comparison::{is_spdx3, read_graph};
+use super::comparison::{is_spdx3, read_graph, read_policy};
 use super::validation::Files;
 use super::{USAGE, file_bytes, file_name, print, read_model, time_of_run, write_file};
 
@@ -22,6 +25,7 @@ pub(super) fn run(arguments: &[&str]) -> Result<ExitCode, String> {
         ["extract", context, sbom, report, ref options @ ..] => {
             extract(context, sbom, report, options)
         }
+        ["merge", context, output, report, ref rest @ ..] => merge(context, output, report, rest),
         _ => Err(USAGE.to_owned()),
     }
 }
@@ -103,7 +107,7 @@ fn extract(
     let model = read_model(context)?;
     let time = time_of_run()?;
     let mut graph = read_graph(sbom, file_name(sbom), Some(&time), &model)?.1;
-    let written = write_openvex(&graph).map_err(|e| format!("{sbom}: {e}"))?;
+    let written = write_openvex(&graph, false).map_err(|e| format!("{sbom}: {e}"))?;
     write_file(openvex, &written.text)?;
     let mut removed = Vec::new();
     if let Some(rest) = rest {
@@ -123,4 +127,83 @@ fn extract(
         written.report.warnings.len()
     ))?;
     Ok(ExitCode::SUCCESS)
+}
+
+fn read_as_graph(input: &str, time: &str, model: &Model) -> Result<Read, String> {
+    let (bytes, format) = read(input)?;
+    if format == Format::OpenVex {
+        return read_openvex(&bytes, time).map_err(|e| format!("{input}: {e}"));
+    }
+    Ok(Read {
+        graph: read_graph(input, file_name(input), Some(time), model)?.1,
+        report: Report::default(),
+    })
+}
+
+fn merge(context: &str, output: &str, report: &str, mut rest: &[&str]) -> Result<ExitCode, String> {
+    let (mut to, mut policy, mut inputs) = (None, None, Vec::new());
+    while let [first, others @ ..] = rest {
+        rest = others;
+        let slot = match *first {
+            "--to" => &mut to,
+            "--policy" => &mut policy,
+            option if option.starts_with("--") => return Err(USAGE.to_owned()),
+            input => {
+                inputs.push(input);
+                continue;
+            }
+        };
+        let (value, others) = rest.split_first().ok_or(USAGE)?;
+        if slot.replace(*value).is_some() {
+            return Err(USAGE.to_owned());
+        }
+        rest = others;
+    }
+    let to = to
+        .filter(|to| ["openvex", "spdx3"].contains(to))
+        .ok_or(USAGE)?;
+    if inputs.len() < 2 {
+        return Err(USAGE.to_owned());
+    }
+    let policy = match policy {
+        None => Policy::default(),
+        Some(path) => read_policy(path, Policy::parse)?,
+    };
+    let model = read_model(context)?;
+    let time = time_of_run()?;
+    let inputs = inputs.into_iter().map(|input| {
+        Ok(Input {
+            name: input.to_owned(),
+            read: read_as_graph(input, &time, &model)?,
+        })
+    });
+    let settings = Settings {
+        name: None,
+        namespace: None,
+        time: &time,
+        classes: &model.classes,
+        has_one_value: &|property| model.has_one_value(property),
+    };
+    let inputs = inputs.collect::<Result<_, String>>()?;
+    let merged = bomsmith_vex::merge(inputs, &policy, &settings)?;
+    let mut of_output = None;
+    if let Some(graph) = &merged.graph {
+        let text = if to == "openvex" {
+            let written = write_openvex(graph, true)?;
+            of_output = Some(written.report);
+            written.text
+        } else {
+            model.write_text(graph)
+        };
+        write_file(output, &text)?;
+    }
+    write_file(
+        report,
+        &merged.report(of_output.as_ref()).pretty(&REPORT_KEYS),
+    )?;
+    print(&merged.summary())?;
+    Ok(match merged.graph {
+        Some(_) => ExitCode::SUCCESS,
+        None => ExitCode::from(1),
+    })
 }

@@ -1,9 +1,10 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::Hash;
 
-use bomsmith_model::graph::key;
+use bomsmith_model::graph::{Graph, Iri, Term, key};
 
-use crate::component::{Component, Field, Value};
+use crate::component::{Component, Field, Sbom, Value};
+use crate::diff::label;
 
 const WEAK_HASHES: [&str; 7] = [
     "adler32:",
@@ -61,6 +62,47 @@ pub(crate) fn matches(old: &[Component], new: &[Component]) -> Match {
         new_of_old: matcher.new_of_old,
         ambiguous: matcher.ambiguous,
     }
+}
+
+/// A component by its first node, and by the names that a policy can use for it.
+#[derive(Clone)]
+pub struct Named {
+    pub node: Term,
+    pub labels: Vec<String>,
+}
+
+/// For each graph, the first component of all graphs that is the same.
+pub fn same_components(graphs: &[&Graph], classes: &HashSet<Iri>) -> Vec<HashMap<Term, Named>> {
+    let mut known: Vec<Component> = Vec::new();
+    let mut names: Vec<Named> = Vec::new();
+    let mut of_graphs = Vec::new();
+    for graph in graphs {
+        let components = Sbom::new(graph, classes).components;
+        let mut same_as: Vec<Option<usize>> = vec![None; components.len()];
+        for (of_known, of_new) in same(&known, &components).into_iter().enumerate() {
+            if let Some(of_new) = of_new {
+                same_as[of_new] = Some(of_known);
+            }
+        }
+        let mut of_graph = HashMap::new();
+        for (component, same_as) in components.into_iter().zip(same_as) {
+            let place = same_as.unwrap_or(names.len());
+            let node = component.node.clone();
+            if same_as.is_none() {
+                let mut labels = vec![label(&component)];
+                labels.extend(component.shown(Field::PackageUrl).map(str::to_owned));
+                labels.push(key(&node).into_owned());
+                names.push(Named {
+                    node: node.clone(),
+                    labels,
+                });
+                known.push(component);
+            }
+            of_graph.insert(node, names[place].clone());
+        }
+        of_graphs.push(of_graph);
+    }
+    of_graphs
 }
 
 pub(crate) fn same(first: &[Component], last: &[Component]) -> Vec<Option<usize>> {

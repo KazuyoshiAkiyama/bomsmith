@@ -68,7 +68,8 @@ fn text(properties: &Properties, property: &str) -> Option<String> {
     Some(key(first).into_owned())
 }
 
-pub fn write(graph: &Graph) -> Result<Written, String> {
+/// With `is_new`, the output gets its own `@id` and not the one of the VEX document that the graph comes from.
+pub fn write(graph: &Graph, is_new: bool) -> Result<Written, String> {
     let mut writer = Writer {
         graph,
         without_purl: BTreeMap::new(),
@@ -92,9 +93,12 @@ pub fn write(graph: &Graph) -> Result<Written, String> {
     }
     writer.lose_other_security(&vulnerabilities);
     statements.sort_unstable_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
-    let ids: Vec<_> = statements.iter().map(|(_, node, _)| key(node)).collect();
-    let generated = generated_id(&ids);
-    let document = writer.document(&infos, generated);
+    let contents: Vec<_> = statements
+        .iter()
+        .map(|(.., statement)| statement.to_json().to_string())
+        .collect();
+    let generated = uuid_v8(&digest(&contents));
+    let document = writer.document(&infos, generated, is_new);
     let document = Document {
         statements: statements.iter().map(|(.., of)| of.to_json()).collect(),
         ..document
@@ -118,9 +122,8 @@ pub fn write(graph: &Graph) -> Result<Written, String> {
     })
 }
 
-fn generated_id<T: AsRef<str>>(statements: &[T]) -> String {
-    let statements = digest(statements);
-    let hex = digest(&["a", &statements]) + &digest(&["b", &statements]);
+fn uuid_v8(seed: &str) -> String {
+    let hex = digest(&["a", seed]) + &digest(&["b", seed]);
     let (a, b, c, d, e) = (
         &hex[..8],
         &hex[8..12],
@@ -226,7 +229,7 @@ impl Writer<'_> {
         }
     }
 
-    fn document(&mut self, infos: &BTreeSet<Term>, generated: String) -> Document {
+    fn document(&mut self, infos: &BTreeSet<Term>, generated: String, is_new: bool) -> Document {
         let mut authors = Vec::new();
         let mut tools = Vec::new();
         let mut created = None;
@@ -257,7 +260,7 @@ impl Writer<'_> {
             .values()
             .any(|of| is_a(of, "software_Sbom"));
         let source = match documents[..] {
-            [document] if !is_sbom => Some(document),
+            [document] if !is_sbom && !is_new => Some(document),
             _ => None,
         };
         let locator = source.and_then(|document| {

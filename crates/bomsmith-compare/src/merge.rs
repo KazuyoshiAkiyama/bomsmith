@@ -15,7 +15,7 @@ use crate::drift::{fits, one_of, text};
 use crate::identity::same;
 use crate::purl::name_and_version;
 use crate::text::{canonical_purl, digest};
-use crate::vex::{Claim, Identities, claims, take_out_products};
+use crate::vex::{About, Claim, Claims, Identities, claims, take_out_products};
 
 const AGENTS: [&str; 5] = ["Person", "Organization", "SoftwareAgent", "Agent", "Tool"];
 
@@ -38,6 +38,16 @@ pub struct Resolutions {
 }
 
 impl Resolutions {
+    pub fn first() -> Resolutions {
+        Resolutions {
+            resolve: vec![Resolve {
+                field: "*".to_owned(),
+                name: None,
+                decides: Use::First,
+            }],
+        }
+    }
+
     pub fn parse(text: &str) -> Result<Resolutions, String> {
         let mut file: Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
         let entries = match file.remove("resolve") {
@@ -129,8 +139,7 @@ fn says_nothing(term: &Term) -> bool {
     }
 }
 
-/// A VEX document names a product by its Package URL alone.
-fn is_guessed_from_purl(properties: &Properties, property: &str) -> bool {
+fn equals_value_in_purl(properties: &Properties, property: &str) -> bool {
     let purl = objects(properties, "software_packageUrl").next();
     let Some((name, version)) = purl.and_then(|purl| name_and_version(&key(purl))) else {
         return false;
@@ -350,7 +359,9 @@ pub fn merge(
     let name = settings.name.map_or_else(names, str::to_owned);
     if is_complete {
         remove_unused_nodes(&mut merger.out);
-        merger.new.write(&name, settings.time, &mut merger.out);
+        merger
+            .new
+            .write(&name, settings.time, is_only_vex, &mut merger.out);
     }
     Ok(Merged {
         graph: is_complete.then_some(merger.out),
@@ -686,7 +697,7 @@ impl Merger<'_> {
         new_name: &HashMap<Term, Term>,
         dropped: &mut Dropped,
     ) {
-        let identities = Identities::new([&self.out, graph]);
+        let identities = Identities::new(&[&self.out, graph]);
         let of_last = claims(graph, new_name, &identities);
         let of_first = claims(&self.out, new_name, &identities);
         let of_pair: HashMap<&Term, &Pair> =
@@ -723,9 +734,15 @@ impl Merger<'_> {
                 Use::Last => lost_of_first.push(about.clone()),
             }
         }
-        let of_last = take_out_products(graph, &of_last, &lost_of_last);
+        let said = |claims: &Claims, lost: &[About]| {
+            let lost = lost
+                .iter()
+                .flat_map(|about| claims[about].statements.clone());
+            lost.collect::<Vec<_>>()
+        };
+        let of_last = take_out_products(graph, &said(&of_last, &lost_of_last));
         dropped.of_last.extend(of_last);
-        let of_first = take_out_products(&mut self.out, &of_first, &lost_of_first);
+        let of_first = take_out_products(&mut self.out, &said(&of_first, &lost_of_first));
         dropped.of_first.extend(of_first);
     }
 
@@ -920,12 +937,12 @@ impl Merger<'_> {
                 }
                 _ => copy.contents(last) == contents_in(&self.out, &first),
             };
-            let is_last_guessed = has_only_vex && is_guessed_from_purl(properties, property);
+            let is_last_guessed = has_only_vex && equals_value_in_purl(properties, property);
             if is_equal || (pair.is_some() && is_last_guessed) || last.iter().all(says_nothing) {
                 continue;
             }
             let is_first_guessed = self.not_in_an_sbom_yet.contains_key(target)
-                && is_guessed_from_purl(&self.out.nodes[target], property);
+                && equals_value_in_purl(&self.out.nodes[target], property);
             let is_replaced = pair.is_some() && is_first_guessed;
             let decides = if is_replaced || first.iter().all(says_nothing) {
                 Use::Last
@@ -1315,6 +1332,20 @@ impl Merged {
         out
     }
 
+    pub fn conflicts_json(&self) -> Json {
+        let conflicts = self.conflicts.iter().map(|conflict| {
+            Json::object([
+                ("component", conflict.label.as_str().into()),
+                ("field", conflict.field.as_str().into()),
+                ("first", conflict.first.as_str().into()),
+                ("last", conflict.last.as_str().into()),
+                ("input", conflict.input.as_str().into()),
+                ("resolved", Json::Bool(conflict.is_resolved)),
+            ])
+        });
+        Json::Array(conflicts.collect())
+    }
+
     pub fn report(&self) -> String {
         let count = |count: usize| Json::Number(Number::from_count(count));
         let inputs = self.inputs.iter().map(|input| {
@@ -1326,20 +1357,10 @@ impl Merged {
                 ("leftOut", Json::Array(left_out.collect())),
             ])
         });
-        let conflicts = self.conflicts.iter().map(|conflict| {
-            Json::object([
-                ("component", conflict.label.as_str().into()),
-                ("field", conflict.field.as_str().into()),
-                ("first", conflict.first.as_str().into()),
-                ("last", conflict.last.as_str().into()),
-                ("input", conflict.input.as_str().into()),
-                ("resolved", Json::Bool(conflict.is_resolved)),
-            ])
-        });
         let only_in_vex = self.only_in_vex.iter().map(|name| name.as_str().into());
         let report = Json::object([
             ("inputs", Json::Array(inputs.collect())),
-            ("conflicts", Json::Array(conflicts.collect())),
+            ("conflicts", self.conflicts_json()),
             ("onlyInVex", Json::Array(only_in_vex.collect())),
         ]);
         report.pretty(&[

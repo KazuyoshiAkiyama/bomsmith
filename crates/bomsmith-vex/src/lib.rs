@@ -1,11 +1,16 @@
 //! The interface of this crate can change in any version.
 
+mod claims;
 mod elements;
 mod extract;
+mod merge;
 mod openvex;
+mod policy;
 
 pub use extract::{CountOfClass, without_security};
+pub use merge::{Input, Merged, merge};
 pub use openvex::{read as read_openvex, write as write_openvex};
+pub use policy::Policy;
 
 pub const REPORT_KEYS: [&str; 3] = ["pattern", "location", "detail"];
 

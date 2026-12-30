@@ -14,9 +14,13 @@ mod vex;
 
 pub use component::Sbom;
 pub use diff::{Change, Changed, Diff, diff, one_line};
-pub use drift::{Policy, drift};
+pub use document::is_vex_document;
+pub use drift::{Policy, drift, fits, fits_purl, text as policy_text};
+pub use identity::{Named, same_components};
 pub use merge::{Merged, Part, Resolutions, Settings, merge};
 pub use notice::{Form, Notice, notice};
 pub use purl::name_and_version;
 pub use slice::{Choice, Direction, Slice, slice};
-pub use vex::cyclonedx_vulnerability;
+pub use vex::{
+    Identities, cyclonedx_vulnerability, is_vex_statement, take_out_products, vulnerability_names,
+};

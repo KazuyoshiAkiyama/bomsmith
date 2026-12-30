@@ -1,0 +1,96 @@
+use bomsmith_compare::{fits, fits_purl, policy_text as text};
+use toml::{Table, Value};
+
+use crate::claims::Claim;
+
+pub(crate) struct Exception {
+    vulnerability: Option<String>,
+    product: Option<String>,
+    pub author: String,
+}
+
+/// Which author counts when the claims of several authors disagree.
+#[derive(Default)]
+pub struct Policy {
+    authors: Vec<String>,
+    exceptions: Vec<Exception>,
+}
+
+impl Exception {
+    fn parse(mut entry: Table) -> Result<Exception, String> {
+        let exception = Exception {
+            vulnerability: text(&mut entry, "vulnerability")?,
+            product: text(&mut entry, "product")?,
+            author: text(&mut entry, "author")?.ok_or("author is absent")?,
+        };
+        text(&mut entry, "reason")?.ok_or("reason is absent")?;
+        if let Some(key) = entry.keys().next() {
+            return Err(format!("unknown key {key}"));
+        }
+        if exception.vulnerability.is_none() && exception.product.is_none() {
+            return Err("vulnerability and product are absent".to_owned());
+        }
+        Ok(exception)
+    }
+
+    fn fits(&self, claim: &Claim) -> bool {
+        let vulnerability = self.vulnerability.as_ref().is_none_or(|pattern| {
+            let names = &mut claim.vulnerability_names.iter();
+            names.any(|name| fits(&pattern.to_uppercase(), Some(&name.to_uppercase())))
+        });
+        let product = self.product.as_ref().is_none_or(|pattern| {
+            let labels = &mut claim.product_name.labels.iter();
+            labels.any(|label| fits(pattern, Some(label)) || fits_purl(pattern, label))
+        });
+        vulnerability && product
+    }
+}
+
+pub(crate) fn is_by(claim: &Claim, author: &str) -> bool {
+    let mut names = claim.authors.iter().flatten();
+    names.any(|name| fits(author, Some(name)))
+}
+
+impl Policy {
+    pub fn parse(text: &str) -> Result<Policy, String> {
+        let mut file: Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
+        let authors = match file.remove("authors") {
+            None => Vec::new(),
+            Some(Value::Array(authors)) => authors,
+            Some(_) => return Err("authors needs a list of texts".to_owned()),
+        };
+        let authors = authors.into_iter().map(|author| match author {
+            Value::String(author) if !author.trim().is_empty() => Ok(author),
+            _ => Err("authors needs a list of texts".to_owned()),
+        });
+        let authors = authors.collect::<Result<_, _>>()?;
+        let entries = match file.remove("exception") {
+            None => Vec::new(),
+            Some(Value::Array(entries)) => entries,
+            Some(_) => return Err("exception needs the form [[exception]]".to_owned()),
+        };
+        if let Some(key) = file.keys().next() {
+            return Err(format!("unknown key {key}"));
+        }
+        let entries = entries.into_iter().enumerate().map(|(place, entry)| {
+            let Value::Table(entry) = entry else {
+                return Err("exception needs the form [[exception]]".to_owned());
+            };
+            Exception::parse(entry).map_err(|e| format!("exception entry {}: {e}", place + 1))
+        });
+        Ok(Policy {
+            authors,
+            exceptions: entries.collect::<Result<_, _>>()?,
+        })
+    }
+
+    /// The author patterns to try for these claims, the strongest first.
+    pub(crate) fn authors_for(&self, claims: &[&Claim]) -> Vec<&str> {
+        let exceptions = self.exceptions.iter();
+        let exceptions = exceptions.filter(|of| claims.iter().any(|claim| of.fits(claim)));
+        let exceptions = exceptions.map(|of| of.author.as_str());
+        exceptions
+            .chain(self.authors.iter().map(String::as_str))
+            .collect()
+    }
+}

@@ -102,7 +102,10 @@ pub(super) fn diff(context: &str, old: &str, new: &str, report: &str) -> Result<
     print(&diff.summary())
 }
 
-fn read_policy<T>(path: &str, parse: impl Fn(&str) -> Result<T, String>) -> Result<T, String> {
+pub(super) fn read_policy<T>(
+    path: &str,
+    parse: impl Fn(&str) -> Result<T, String>,
+) -> Result<T, String> {
     let at_policy = |e: String| format!("{path}: {e}");
     let text = String::from_utf8(file_bytes(path)?).map_err(|e| at_policy(e.to_string()))?;
     parse(&text).map_err(at_policy)

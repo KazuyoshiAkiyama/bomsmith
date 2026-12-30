@@ -93,3 +93,8 @@ A claim about a Package URL without a version is for every version, so `version-
 ## Not decided
 
 A CSAF document of another category is ignored, so a command can end up with no statement at all. The maintainer has to decide what the command does then. `vex to-spdx3` with one such file is the plain case.
+
+Two questions about `vex merge` are open. The code has the first option of each until the maintainer decides.
+
+- Several authors agree on the status. Only one claim can be in the output. The code takes the newest claim, so its justification and text count, and the report lists the others. Another option is the claim of the author that the policy prefers.
+- One author has two claims with the same time and different statuses. The rule above names the policy, but a policy entry chooses only between authors. The code fails and lists the claims. Another option is a policy key that chooses an input.

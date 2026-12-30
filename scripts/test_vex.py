@@ -249,6 +249,91 @@ class Merge(unittest.TestCase):
             self.assertIn("warning: only a VEX document has new 3", printed)
 
 
+class MergeVex(unittest.TestCase):
+    def merge(self, *documents, to="openvex", policy=None, expect=0):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            for place, document in enumerate(documents):
+                (d / str(place)).write_text(json.dumps(document), encoding="utf-8")
+            options = []
+            if policy is not None:
+                (d / "policy").write_text(policy, encoding="utf-8")
+                options = ["--policy", d / "policy"]
+            p = run("merge", CONTEXT, d / "out", d / "report", "--to", to, *options, *(d / str(place) for place in range(len(documents))))
+            self.assertEqual(p.returncode, expect, p.stdout + p.stderr)
+            if expect == 2:
+                return p.stderr
+            report = json.loads((d / "report").read_text(encoding="utf-8"))
+            if expect == 1:
+                self.assertFalse((d / "out").exists())
+                return p.stdout, report
+            checked = run("validate", CONTEXT, d / "out", d / "x") if to == "openvex" else subprocess.run(
+                [BOMSMITH, "validate", "spdx3", CONTEXT, d / "out", d / "x"], capture_output=True, text=True, timeout=60)
+            self.assertEqual(checked.returncode, 0, checked.stdout)
+            return json.loads((d / "out").read_text(encoding="utf-8")), report
+
+    def said(self, document):
+        return sorted((s["vulnerability"]["name"], s["status"], *(p["@id"] for p in s["products"])) for s in document["statements"])
+
+    def by(self, author, *statements, **more):
+        return openvex(*statements, author=author, **{"@id": f"https://example.org/{author.split()[0]}", **more})
+
+    def test_the_newest_claim_of_one_author_counts(self):
+        old = openvex(statement("under_investigation"), statement("fixed", name="CVE-2026-0002"))
+        new = openvex(statement("fixed", name="CVE-2026-0003"), statement("not_affected", justification="component_not_present"), timestamp="2026-01-05T00:00:00Z", version=2)
+        for documents in ((old, new), (new, old)):
+            merged, report = self.merge(*documents)
+            self.assertEqual(self.said(merged), [("CVE-2026-0001", "not_affected", "pkg:npm/a@1.0"), ("CVE-2026-0002", "fixed", "pkg:npm/a@1.0"), ("CVE-2026-0003", "fixed", "pkg:npm/a@1.0")])
+            self.assertEqual([(lost["status"], lost["reason"]) for lost in report["lost"]], [("underInvestigationFor", "the author has a newer claim")])
+            self.assertNotEqual(merged["@id"], ID)
+
+    def test_the_policy_decides_between_authors(self):
+        ann = self.by("Ann <ann@example.org>", statement("affected", ["pkg:npm/a@1.0", "pkg:npm/b@1.0"], action_statement="update"))
+        bob = self.by("Bob", statement("fixed", ["pkg:npm/a@1.0", "pkg:npm/b@1.0"]))
+        printed, report = self.merge(ann, bob, expect=1)
+        self.assertIn("! a 1.0: CVE-2026-0001: affects (Ann, 2026-01-01T00:00:00Z", printed)
+        self.assertEqual([len(claims) for claims in report["conflicts"]], [2, 2])
+        policy = 'authors = ["ann@example.org", "Bob"]\n[[exception]]\nproduct = "pkg:npm/b"\nauthor = "Bo*"\nreason = "tested"\n'
+        merged, report = self.merge(ann, bob, policy=policy)
+        self.assertEqual(self.said(merged), [("CVE-2026-0001", "affected", "pkg:npm/a@1.0"), ("CVE-2026-0001", "fixed", "pkg:npm/b@1.0")])
+        self.assertEqual({lost["reason"] for lost in report["lost"]}, {"the policy prefers another author"})
+
+    def test_a_policy_does_not_decide_between_claims_of_one_author_and_time(self):
+        documents = openvex(statement("fixed")), openvex(statement("under_investigation"))
+        self.merge(*documents, policy='authors = ["Ann"]\n', expect=1)
+
+    def test_a_wrong_policy_is_an_error(self):
+        for policy, message in [("autors = []", "unknown key autors"), ('[[exception]]\nproduct = "a"\nauthor = "b"', "exception entry 1: reason is absent"),
+                                ('[[exception]]\nauthor = "b"\nreason = "c"', "vulnerability and product are absent")]:
+            self.assertIn(message, self.merge(openvex(statement()), openvex(statement()), policy=policy, expect=2))
+
+    def test_the_output_in_spdx3_is_no_sbom_and_keeps_the_origins(self):
+        ann, bob = self.by("Ann", statement()), self.by("Bob", statement("fixed", name="CVE-2026-0002"))
+        merged, _ = self.merge(ann, bob, to="spdx3")
+        c = Converted(merged, {})
+        self.assertEqual(c.of("software_Sbom"), [])
+        [document] = c.of("SpdxDocument")
+        self.assertEqual(document["profileConformance"], ["security"])
+        self.assertIn("This is not an SBOM", document["comment"])
+        self.assertEqual(sorted(document["rootElement"]), sorted(v["spdxId"] for v in c.statements()))
+        self.assertEqual(len(c.of("software_Package")), 1)
+        self.assertEqual(sorted(r["locator"][0] for r in document["externalRef"]), ["https://example.org/Ann", "https://example.org/Bob"])
+
+    def test_the_statements_of_an_sbom_merge_with_openvex(self):
+        sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "metadata": {"timestamp": "2025-01-01T00:00:00Z", "authors": [{"name": "Ann"}]},
+                "components": [{"type": "library", "name": "a", "bom-ref": "a", "version": "1.0", "purl": "pkg:npm/a@1.0"}, {"type": "library", "name": "z", "bom-ref": "z"}],
+                "vulnerabilities": [{"id": "CVE-2026-0001", "affects": [{"ref": "a"}], "analysis": {"state": "in_triage"}}, {"id": "CVE-2026-0009", "affects": [{"ref": "z"}]}]}
+        merged, report = self.merge(sbom, self.by("Ann", statement("fixed")))
+        self.assertEqual(self.said(merged), [("CVE-2026-0001", "fixed", "pkg:npm/a@1.0")])
+        self.assertTrue(any("CVE-2026-0009" in loss["detail"] for loss in report["inputs"][0]["losses"]))
+        merged, _ = self.merge(sbom, self.by("Ann", statement("fixed", name="CVE-2026-0002")), to="spdx3")
+        self.assertNotIn('"z"', json.dumps(merged))
+
+    def test_a_document_without_a_statement_is_an_error(self):
+        sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "name": "a", "bom-ref": "a"}]}
+        self.assertIn("no VEX statement", self.merge(sbom, openvex(statement()), expect=2))
+
+
 class Extract(unittest.TestCase):
     def extract(self, sbom, *formats, expect=0):
         with tempfile.TemporaryDirectory() as d:

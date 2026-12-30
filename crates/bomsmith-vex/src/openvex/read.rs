@@ -29,7 +29,6 @@ struct Claimed {
     is_new: bool,
 }
 
-/// The values that tell one component from another, by their names in OpenVEX.
 type Facts = BTreeMap<String, String>;
 
 struct Known {

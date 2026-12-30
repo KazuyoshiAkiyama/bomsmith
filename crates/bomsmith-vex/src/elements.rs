@@ -1,12 +1,10 @@
 use std::collections::BTreeSet;
 
+use bomsmith_compare::document::NO_SBOM;
 use bomsmith_model::graph::{Graph, Term, key, rdf_type, xsd};
 use bomsmith_model::vocabulary::iri;
 
 pub(crate) const BOMSMITH: &str = "bomsmith";
-const NO_SBOM: &str = "Made by bomsmith from a VEX document. This is not an SBOM. \
-     It lists only the products that the VEX statements name, and their dependencies are unknown.";
-
 pub(crate) fn is_iri(text: &str) -> bool {
     let Some((scheme, rest)) = text.split_once(':') else {
         return false;

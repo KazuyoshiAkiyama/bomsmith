@@ -3,7 +3,11 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, key, rdf_type, xsd};
 use bomsmith_model::vocabulary::{iri, short};
 
+use crate::vex::is_vex_statement;
+
 const BOMSMITH: &str = "bomsmith";
+pub const NO_SBOM: &str = "Made by bomsmith from a VEX document. This is not an SBOM. \
+     It lists only the products that the VEX statements name, and their dependencies are unknown.";
 
 pub fn objects<'g>(properties: &'g Properties, property: &str) -> impl Iterator<Item = &'g Term> {
     let objects = properties.get(&iri(property));
@@ -42,18 +46,14 @@ pub fn document_ids(graph: &Graph) -> impl Iterator<Item = String> {
     documents.map(|(node, _)| key(node).into_owned())
 }
 
-fn is_vex_document(graph: &Graph, documents: &[&Term]) -> bool {
+pub fn is_vex_document(graph: &Graph) -> bool {
+    let documents = graph.nodes.values().filter(|of| is_a(of, "SpdxDocument"));
     let mut roots = documents
-        .iter()
-        .flat_map(|document| objects(&graph.nodes[*document], "rootElement"))
+        .flat_map(|document| objects(document, "rootElement"))
         .peekable();
     let is_statement = |root: &Term| {
-        let is_vex = |class: &Term| {
-            let class = short(&key(class));
-            class.starts_with("security_Vex") && class.ends_with("VulnAssessmentRelationship")
-        };
         let root = graph.nodes.get(root);
-        root.is_some_and(|properties| types(properties).any(is_vex))
+        root.is_some_and(is_vex_statement)
     };
     roots.peek().is_some() && roots.all(is_statement)
 }
@@ -112,7 +112,7 @@ impl NewDocument {
             left_out: BTreeSet::new(),
             names: Vec::new(),
             profiles: BTreeSet::new(),
-            has_only_vex: is_vex_document(graph, &documents),
+            has_only_vex: is_vex_document(graph),
         };
         let kept_of_both = [
             "import",
@@ -163,8 +163,10 @@ impl NewDocument {
             }
         }
         // https://spdx.github.io/spdx-spec/v3.0.1/model/Core/Classes/ElementCollection/
-        let core = Term::Iri(iri("ProfileIdentifierType/core"));
-        rest.profiles.insert(core);
+        if !rest.has_only_vex {
+            let core = Term::Iri(iri("ProfileIdentifierType/core"));
+            rest.profiles.insert(core);
+        }
         rest
     }
 
@@ -199,7 +201,14 @@ impl NewDocument {
         }
     }
 
-    pub fn write(&self, name: &str, time: &str, out: &mut Graph) {
+    pub fn write(&self, name: &str, time: &str, has_only_vex: bool, out: &mut Graph) {
+        let roots: Vec<Term> = if has_only_vex {
+            out.nodes.remove(&self.sbom);
+            let statements = out.nodes.iter().filter(|(_, of)| is_vex_statement(of));
+            statements.map(|(node, _)| node.clone()).collect()
+        } else {
+            vec![self.sbom.clone()]
+        };
         let info = Term::Blank("creationinfo".into());
         let (agent, tool) = (self.agent.clone(), self.tool.clone());
         let class = |name: &str| Term::Iri(iri(name));
@@ -214,7 +223,12 @@ impl NewDocument {
         if !name.is_empty() {
             add(&self.document, "name", string(name));
         }
-        add(&self.document, "rootElement", self.sbom.clone());
+        for root in roots {
+            add(&self.document, "rootElement", root);
+        }
+        if has_only_vex {
+            add(&self.document, "comment", string(NO_SBOM));
+        }
         let creators = [(&agent, "SoftwareAgent"), (&tool, "Tool")];
         let creators = creators
             .into_iter()
@@ -228,7 +242,8 @@ impl NewDocument {
             (&self.document, "SpdxDocument"),
             (&self.sbom, "software_Sbom"),
         ];
-        for (node, name) in types.into_iter().chain(creators) {
+        let types = types.into_iter().take(if has_only_vex { 2 } else { 3 });
+        for (node, name) in types.chain(creators) {
             out.insert(node, &rdf_type(), class(name));
             if *node != info {
                 out.insert(node, &iri("creationInfo"), info.clone());

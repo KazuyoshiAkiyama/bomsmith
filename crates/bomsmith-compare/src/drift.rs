@@ -64,7 +64,7 @@ pub(crate) fn one_of<T: Copy>(table: &[(&str, T)], key: &str, value: &str) -> Re
     })
 }
 
-pub(crate) fn text(entry: &mut Table, key: &str) -> Result<Option<String>, String> {
+pub fn text(entry: &mut Table, key: &str) -> Result<Option<String>, String> {
     match entry.remove(key) {
         None => Ok(None),
         Some(Value::String(text)) if !text.trim().is_empty() => Ok(Some(text)),
@@ -139,20 +139,11 @@ impl Allow {
         let Some(pattern) = &self.purl else {
             return true;
         };
-        let pattern = canonical_purl(pattern);
         let mut purls = component
             .into_iter()
             .flat_map(|c| c.all(Field::PackageUrl))
             .peekable();
-        purls.peek().is_some()
-            && purls.all(|purl| {
-                let purl = &*purl.compared;
-                let version = purl.split(['?', '#']).next().unwrap_or(purl);
-                let without_version = format!("{}{}", package_of(purl), &purl[version.len()..]);
-                let forms = [purl, version, package_of(purl), &without_version];
-                let names_source = pattern.contains('?') || source_of(purl).is_empty();
-                names_source && forms.into_iter().any(|form| fits(&pattern, Some(form)))
-            })
+        purls.peek().is_some() && purls.all(|purl| fits_purl(pattern, &purl.compared))
     }
 
     fn is_expired(&self, now: &str) -> bool {
@@ -177,7 +168,16 @@ fn sources(component: &Component) -> BTreeSet<&str> {
 }
 
 /// A `*` at the end stands for any rest.
-pub(crate) fn fits(pattern: &str, value: Option<&str>) -> bool {
+pub fn fits_purl(pattern: &str, purl: &str) -> bool {
+    let (pattern, purl) = (canonical_purl(pattern), &*canonical_purl(purl));
+    let version = purl.split(['?', '#']).next().unwrap_or(purl);
+    let without_version = format!("{}{}", package_of(purl), &purl[version.len()..]);
+    let forms = [purl, version, package_of(purl), &without_version];
+    let names_source = pattern.contains('?') || source_of(purl).is_empty();
+    names_source && forms.into_iter().any(|form| fits(&pattern, Some(form)))
+}
+
+pub fn fits(pattern: &str, value: Option<&str>) -> bool {
     match (pattern.strip_suffix('*'), value) {
         (Some(""), _) => true,
         (Some(start), Some(value)) => value.starts_with(start),

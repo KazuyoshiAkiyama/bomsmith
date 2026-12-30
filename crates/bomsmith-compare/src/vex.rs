@@ -13,26 +13,23 @@ pub(crate) struct About {
     vulnerability: String,
 }
 
-struct Statement {
-    node: Term,
-    product_before_merge: Term,
-}
+/// A statement, and one product of it.
+pub type Said = (Term, Term);
 
 #[derive(Default)]
 pub(crate) struct Claim {
     pub statuses: BTreeSet<String>,
     pub vulnerability_names: BTreeSet<String>,
-    statements: Vec<Statement>,
-    vulnerabilities: BTreeSet<Term>,
+    pub statements: Vec<Said>,
 }
 
 pub(crate) type Claims = BTreeMap<About, Claim>;
 
-fn is_vex(properties: &Properties) -> bool {
+pub fn is_vex_statement(properties: &Properties) -> bool {
     types(properties).any(|class| short(&key(class)).starts_with("security_Vex"))
 }
 
-fn names(graph: &Graph, vulnerability: &Term) -> Vec<String> {
+pub fn vulnerability_names(graph: &Graph, vulnerability: &Term) -> Vec<String> {
     let Some(properties) = graph.nodes.get(vulnerability) else {
         return vec![key(vulnerability).into_owned()];
     };
@@ -52,23 +49,23 @@ fn cve(names: &[String]) -> Option<String> {
     names.find(|name| name.starts_with("CVE-"))
 }
 
-pub(crate) struct Identities {
+pub struct Identities {
     parent: HashMap<String, String>,
     cves: HashMap<String, BTreeSet<String>>,
 }
 
 impl Identities {
-    pub(crate) fn new(graphs: [&Graph; 2]) -> Identities {
+    pub fn new(graphs: &[&Graph]) -> Identities {
         let mut identities = Identities {
             parent: HashMap::new(),
             cves: HashMap::new(),
         };
         let mut with_cve = Vec::new();
         for graph in graphs {
-            let statements = graph.nodes.values().filter(|of| is_vex(of));
+            let statements = graph.nodes.values().filter(|of| is_vex_statement(of));
             let vulnerabilities = statements.flat_map(|of| objects(of, "from"));
             for vulnerability in vulnerabilities.collect::<HashSet<_>>() {
-                let names = names(graph, vulnerability);
+                let names = vulnerability_names(graph, vulnerability);
                 match cve(&names) {
                     Some(cve) => with_cve.push((cve, names)),
                     None => {
@@ -97,7 +94,7 @@ impl Identities {
         name
     }
 
-    fn of(&self, names: &[String]) -> String {
+    pub fn of(&self, names: &[String]) -> String {
         if let Some(cve) = cve(names) {
             return cve;
         }
@@ -117,7 +114,8 @@ pub(crate) fn claims(
     let named = |term: &Term| new_name.get(term).unwrap_or(term).clone();
     let mut claims = Claims::new();
     for (node, properties) in &graph.nodes {
-        if !is_vex(properties) || properties.contains_key(&iri("security_withdrawnTime")) {
+        if !is_vex_statement(properties) || properties.contains_key(&iri("security_withdrawnTime"))
+        {
             continue;
         }
         let one = |property| objects(properties, property).next();
@@ -128,7 +126,7 @@ pub(crate) fn claims(
         let Some(status) = member("RelationshipType", kind) else {
             continue;
         };
-        let names = names(graph, vulnerability);
+        let names = vulnerability_names(graph, vulnerability);
         for product in objects(properties, "to") {
             let part = one("security_assessedElement").filter(|part| *part != product);
             let about = About {
@@ -139,30 +137,26 @@ pub(crate) fn claims(
             let claim = claims.entry(about).or_default();
             claim.statuses.insert(status.to_owned());
             claim.vulnerability_names.insert(names[0].clone());
-            claim.statements.push(Statement {
-                node: node.clone(),
-                product_before_merge: product.clone(),
-            });
-            claim.vulnerabilities.insert(vulnerability.clone());
+            claim.statements.push((node.clone(), product.clone()));
         }
     }
     claims
 }
 
-pub(crate) fn take_out_products(graph: &mut Graph, claims: &Claims, lost: &[About]) -> Vec<Term> {
+pub fn take_out_products(graph: &mut Graph, lost: &[Said]) -> Vec<Term> {
     let mut statements_without_product = Vec::new();
-    for statement in lost.iter().flat_map(|about| &claims[about].statements) {
-        retain_objects(graph, &statement.node, "to", |to| {
-            *to != statement.product_before_merge
-        });
-        let left = graph.nodes.get(&statement.node);
-        if left.is_some_and(|left| objects(left, "to").next().is_none()) {
-            statements_without_product.push(statement.node.clone());
+    let mut silent: HashSet<Term> = HashSet::new();
+    for (statement, product) in lost {
+        retain_objects(graph, statement, "to", |to| to != product);
+        let Some(left) = graph.nodes.get(statement) else {
+            continue;
+        };
+        silent.extend(objects(left, "from").cloned());
+        if objects(left, "to").next().is_none() {
+            statements_without_product.push(statement.clone());
         }
     }
-    let of_lost = lost.iter().flat_map(|about| &claims[about].vulnerabilities);
-    let mut silent: HashSet<Term> = of_lost.cloned().collect();
-    for properties in graph.nodes.values().filter(|of| is_vex(of)) {
+    for properties in graph.nodes.values().filter(|of| is_vex_statement(of)) {
         if objects(properties, "to").next().is_some() {
             for vulnerability in objects(properties, "from") {
                 silent.remove(vulnerability);

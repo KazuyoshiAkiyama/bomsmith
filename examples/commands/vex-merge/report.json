@@ -1,0 +1,37 @@
+{
+  "conflicts": [],
+  "differences": [],
+  "inputs": [
+    {
+      "input": "vendor.openvex.json",
+      "losses": [],
+      "warnings": []
+    },
+    {
+      "input": "upstream.openvex.json",
+      "losses": [],
+      "warnings": []
+    }
+  ],
+  "lost": [
+    {
+      "author": "Upstream Project",
+      "input": "upstream.openvex.json",
+      "product": "web 2.1.0",
+      "reason": "the policy prefers another author",
+      "status": "underInvestigationFor",
+      "time": "2026-01-20T09:00:00Z",
+      "vulnerability": "CVE-2026-0002"
+    }
+  ],
+  "output": {
+    "losses": [],
+    "warnings": [
+      {
+        "pattern": "spdx3-to-openvex/several-authors",
+        "location": "/author",
+        "detail": "the statements have several authors, and OpenVEX has one place for all"
+      }
+    ]
+  }
+}

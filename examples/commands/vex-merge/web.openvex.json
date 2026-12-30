@@ -1,0 +1,71 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "urn:uuid:30cb8d92-ae49-8c41-8cdb-46dc596af870",
+  "author": "Example Security <security@example.org>, Upstream Project",
+  "timestamp": "2026-01-20T09:00:00Z",
+  "statements": [
+    {
+      "@id": "https://example.org/vex/web-1#statement-1",
+      "timestamp": "2026-01-15T09:00:00Z",
+      "impact_statement": "web does not start the server that has the flaw.",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "products": [
+        {
+          "@id": "pkg:npm/web@2.1.0",
+          "identifiers": {
+            "purl": "pkg:npm/web@2.1.0"
+          },
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/openssl@3.0.11",
+              "identifiers": {
+                "purl": "pkg:generic/openssl@3.0.11"
+              }
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "vulnerability": {
+        "@id": "https://example.org/vex/web-1#vulnerability-da65fc18ef42a764",
+        "name": "CVE-2026-0001"
+      }
+    },
+    {
+      "@id": "https://example.org/vex/web-1#statement-2",
+      "timestamp": "2026-01-15T09:00:00Z",
+      "action_statement": "Update to web 2.1.1.",
+      "products": [
+        {
+          "@id": "pkg:npm/web@2.1.0",
+          "identifiers": {
+            "purl": "pkg:npm/web@2.1.0"
+          }
+        }
+      ],
+      "status": "affected",
+      "vulnerability": {
+        "@id": "https://example.org/vex/web-1#vulnerability-da65ff18ef42ac7d",
+        "name": "CVE-2026-0002"
+      }
+    },
+    {
+      "@id": "https://example.com/vex/openssl-7#statement-2",
+      "timestamp": "2026-01-20T09:00:00Z",
+      "products": [
+        {
+          "@id": "pkg:generic/openssl@3.0.11",
+          "identifiers": {
+            "purl": "pkg:generic/openssl@3.0.11"
+          }
+        }
+      ],
+      "status": "fixed",
+      "vulnerability": {
+        "@id": "https://example.com/vex/openssl-7#vulnerability-da65fe18ef42aaca",
+        "name": "CVE-2026-0003"
+      }
+    }
+  ],
+  "version": 1
+}

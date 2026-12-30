@@ -376,6 +376,34 @@ bomsmith vex extract CONTEXT SBOM REPORT --openvex FILE [--sbom FILE]
 
 OpenVEX has one author for the whole document. When the statements of the SBOM have several authors, `author` names all of them, and a warning says so.
 
+## Merge VEX documents
+
+```sh
+bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|spdx3) [--policy FILE] INPUT INPUT...
+```
+
+`vex merge` makes one VEX document of several. An input can be OpenVEX, or an SBOM with VEX statements in SPDX 3 or CycloneDX. `--to` chooses the format of the output. The output has only the VEX statements and the products that they name, with one claim for each vulnerability and product. The following rules choose the claim, in this order.
+
+1. When claims of one author disagree, the newest one counts.
+2. When claims of several authors have different statuses, the policy decides.
+3. When the claims that are left have the same status, the newest one counts.
+
+`vex merge` finds the same product in the inputs by the rules of `merge`. The CVE identifier, or another identifier when there is no CVE, tells which vulnerabilities are the same. A claim about a part of a product is not compared with a claim about the whole product.
+
+```toml
+authors = ["security@example.com", "Upstream *"]
+
+[[exception]]
+vulnerability = "CVE-2026-0001"
+product = "pkg:npm/a@1.0"
+author = "Upstream *"
+reason = "The upstream project tested this version"
+```
+
+The first author in `authors` wins over the ones after it. An author is a name or an email address, and a `*` at the end stands for any rest. An `exception` wins over `authors`. It needs `author`, `reason`, and `vulnerability` or `product`. `product` can be a Package URL, with or without the version, or the name with the version.
+
+When the policy does not decide, `vex merge` lists the claims, writes no output, and exits with 1. `lost` in `REPORT` has each claim that does not count, with the reason. `differences` has the other values in which the inputs disagree, such as the description of a vulnerability. There the value of the first input counts.
+
 ## Sign an SBOM
 
 ```sh
@@ -422,7 +450,7 @@ cosign verify-blob-attestation --key sbom.pub --bundle app.spdx.json.sigstore.js
 | Code | Meaning |
 | --- | --- |
 | 0 | The command succeeded. `restore` exits with 0 also when `givesInputBack` is `false`. |
-| 1 | `validate`, `check`, `drift`, or `vex validate` found a violation, `--verify` found a difference, tag-value cannot hold the document of `--tv`, `merge` found a disagreement that the policy does not decide, or `verify` found that the signature is not valid. |
+| 1 | `validate`, `check`, `drift`, or `vex validate` found a violation, `--verify` found a difference, tag-value cannot hold the document of `--tv`, `merge` or `vex merge` found a disagreement that the policy does not decide, or `verify` found that the signature is not valid. |
 | 2 | The arguments are wrong, or a file cannot be read or written, or the input is over a [limit](conversion-rules.md#13-input-limits). |
 | 3 | `--fail-on-loss` is given and `summary.total` of the loss list is not 0, or `--fail-on-missing` is given and `notice` misses something. |
 

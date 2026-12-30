@@ -1,6 +1,6 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "urn:uuid:3df9ebe6-439d-87a2-8ceb-e62d391d1c13",
+  "@id": "urn:uuid:01caae2c-3a28-86d1-8c5d-79d71c5ae918",
   "author": "Example Security <security@example.org>",
   "timestamp": "2026-01-15T09:00:00Z",
   "statements": [
