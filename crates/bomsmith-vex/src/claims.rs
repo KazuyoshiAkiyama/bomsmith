@@ -75,6 +75,18 @@ fn author(graph: &Graph, agent: &Term) -> Author {
     }
 }
 
+/// The IRI that bomsmith gives to the component behind a BOM-Link, https://cyclonedx.org/capabilities/bomlink/.
+pub(crate) fn without_bom_link(node: &Term) -> Term {
+    let iri = key(node);
+    let link = iri.strip_prefix("urn:cdx:");
+    let link = link.and_then(|link| link.split_once('#'));
+    let target = link.and_then(|(bom, component)| {
+        let (serial, _version) = bom.split_once('/')?;
+        Some(format!("urn:uuid:{serial}#{component}"))
+    });
+    target.map_or_else(|| node.clone(), |target| Term::Iri(target.into()))
+}
+
 pub(crate) struct Claims {
     pub claims: Vec<Claim>,
     pub shared: Vec<SharedComponent>,
@@ -98,6 +110,7 @@ pub(crate) fn claims(graphs: &[&Graph], sboms: &[Sbom]) -> Claims {
             if let Some(place) = place_of_node.get(node) {
                 return *place;
             }
+            let node = &without_bom_link(node);
             *place_of_external.entry(node.clone()).or_insert_with(|| {
                 let label = key(node).into_owned();
                 let names = [label.clone()].into();

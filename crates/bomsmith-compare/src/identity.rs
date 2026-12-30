@@ -139,6 +139,7 @@ pub fn shared_components(sboms: &[Sbom]) -> SharedComponents {
         class: components.iter().map(|c| special_class(c)).collect(),
     };
     groups.unite_by(&components, purl_keys);
+    groups.unite_by(&components, keys_without_version);
     groups.unite_by(&components, id_keys);
     groups.unite_by(&components, |c| hash_keys(c, true, c.compared(Field::Name)));
     groups.unite_by(&components, supplier_keys);
@@ -185,6 +186,21 @@ fn purl_keys(c: &Component) -> Vec<(&Value, &str)> {
         Some((purl, if has_version { "" } else { version? }))
     });
     purls.collect()
+}
+
+/// Syft gives one CPE to several packages, so a CPE counts only beside the name and without a Package URL.
+fn keys_without_version(c: &Component) -> Vec<(&str, Option<&str>)> {
+    let mut purls = c.all(Field::PackageUrl).peekable();
+    if purls.peek().is_none() {
+        let cpes = c.cpes.iter();
+        return cpes
+            .map(|cpe| (cpe.as_str(), c.compared(Field::Name)))
+            .collect();
+    }
+    if c.compared(Field::Version).is_some() {
+        return Vec::new();
+    }
+    purls.map(|purl| (purl.compared.as_str(), None)).collect()
 }
 
 /// SPDX 2 and CycloneDX use an identifier such as `1` again for another component.

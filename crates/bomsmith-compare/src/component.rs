@@ -108,6 +108,7 @@ pub struct Component {
     pub node: Term,
     pub kind: &'static str,
     pub values: Values,
+    pub(crate) cpes: BTreeSet<String>,
 }
 
 impl Component {
@@ -188,6 +189,7 @@ impl Sbom {
                     node: node.clone(),
                     kind,
                     values: values(graph, properties, class, kind),
+                    cpes: cpes(graph, properties),
                 });
             } else if class_of(properties, &document_classes).is_some() {
                 ends.insert(node, End::Document);
@@ -542,6 +544,17 @@ fn without_email(name: &str) -> &str {
     let has_email = |(_, email): &(&str, &str)| email.contains('@') && email.ends_with('>');
     let parts = name.rsplit_once(" <").filter(has_email);
     parts.map_or(name, |(name, _)| name.trim_end())
+}
+
+fn cpes(graph: &Graph, properties: &Properties) -> BTreeSet<String> {
+    let kinds = ["cpe23", "cpe22"].map(|kind| iri(&format!("ExternalIdentifierType/{kind}")));
+    let kinds = kinds.map(Term::Iri);
+    let identifiers = objects(properties, "externalIdentifier");
+    let identifiers = identifiers.filter_map(|node| graph.nodes.get(node));
+    let of_cpe = identifiers.filter(|identifier| {
+        objects(identifier, "externalIdentifierType").any(|kind| kinds.contains(kind))
+    });
+    of_cpe.flat_map(|of| texts(of, "identifier")).collect()
 }
 
 fn values(

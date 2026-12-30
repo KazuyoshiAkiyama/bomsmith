@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::component::{Component, End, Field, Sbom};
@@ -16,6 +17,9 @@ const DEPENDENCIES: [&str; 8] = [
 ];
 const SCOPES_BEFORE_USE: [&str; 4] = ["(design)", "(development)", "(build)", "(test)"];
 
+/// Other qualifiers, such as `distro` and `tag`, change with an update or with the tool.
+const VARIANTS: [&str; 5] = ["arch", "classifier", "os", "platform", "type"];
+
 pub enum Found {
     Here(Vec<usize>),
     OtherVersion(Vec<usize>),
@@ -30,14 +34,26 @@ pub struct Inventory<'s> {
 }
 
 type Hashes<'s> = BTreeMap<&'s str, BTreeSet<&'s str>>;
-type Versions<'s> = BTreeMap<Option<&'s str>, Hashes<'s>>;
+type Versions<'s> = BTreeMap<Option<Cow<'s, str>>, Hashes<'s>>;
 
-fn version(component: &Component) -> Option<&str> {
+/// Trivy writes the epoch of a Debian or RPM package in a qualifier, and Syft writes it in the version.
+fn version(component: &Component) -> Option<Cow<'_, str>> {
     let of_purl = component.all(Field::PackageUrl).find_map(|purl| {
-        let purl = purl.compared.split(['?', '#']).next()?;
-        purl[package_of(purl).len()..].strip_prefix('@')
+        let path = purl.compared.split(['?', '#']).next()?;
+        let version = path[package_of(path).len()..].strip_prefix('@')?;
+        let version = match version.contains('%') {
+            true => Cow::Owned(version.replace("%3A", ":").replace("%3a", ":")),
+            false => Cow::Borrowed(version),
+        };
+        let epoch = qualifiers(&purl.compared).remove("epoch");
+        Some(match epoch.filter(|epoch| *epoch != "0") {
+            Some(epoch) if !version.starts_with(&format!("{epoch}:")) => {
+                Cow::Owned(format!("{epoch}:{version}"))
+            }
+            _ => version,
+        })
     });
-    of_purl.or_else(|| component.compared(Field::Version))
+    of_purl.or_else(|| component.compared(Field::Version).map(Cow::Borrowed))
 }
 
 fn qualifiers(purl: &str) -> BTreeMap<&str, &str> {
@@ -51,8 +67,11 @@ fn can_be_one_package(a: &Component, b: &Component) -> bool {
         let of_a = qualifiers(&a.compared);
         b.all(Field::PackageUrl).any(|b| {
             let of_b = qualifiers(&b.compared);
-            let agrees = |(name, value)| of_b.get(name).is_none_or(|of_b| of_b == value);
-            package_of(&a.compared) == package_of(&b.compared) && of_a.iter().all(agrees)
+            let agrees = |name: &&str| match (of_a.get(name), of_b.get(name)) {
+                (Some(a), Some(b)) => a == b,
+                _ => true,
+            };
+            package_of(&a.compared) == package_of(&b.compared) && VARIANTS.iter().all(agrees)
         })
     })
 }
@@ -91,8 +110,14 @@ impl<'s> Inventory<'s> {
         inventory
     }
 
-    pub fn label(&self, place: usize) -> String {
-        label(&self.components[place])
+    /// The epoch of a package is only in the Package URL, so that tells it from another with the same label.
+    pub fn label(&self, place: usize, other: &str) -> String {
+        let component = &self.components[place];
+        let label = label(component);
+        match component.shown(Field::PackageUrl) {
+            Some(purl) if label == other => purl.to_owned(),
+            _ => label,
+        }
     }
 
     pub fn find(&self, wanted: &Component) -> Found {
@@ -120,7 +145,8 @@ impl<'s> Inventory<'s> {
             .into_iter()
             .filter_map(|place| Some((place, version(&self.components[place])?)));
         let (here, others): (Vec<_>, Vec<_>) = places.partition(|(_, version)| *version == wanted);
-        let only_places = |found: Vec<(usize, &str)>| found.into_iter().map(|of| of.0).collect();
+        let only_places =
+            |found: Vec<(usize, Cow<str>)>| found.into_iter().map(|of| of.0).collect();
         match (here.is_empty(), others.is_empty()) {
             (false, _) => Found::Here(only_places(here)),
             (true, false) => Found::OtherVersion(only_places(others)),
@@ -141,10 +167,23 @@ impl<'s> Inventory<'s> {
         found
     }
 
-    fn packages(&self, places: &BTreeSet<usize>) -> BTreeMap<&'s str, Versions<'s>> {
+    fn has_files(&self) -> bool {
+        self.components
+            .iter()
+            .any(|component| component.kind == "file")
+    }
+
+    fn packages(
+        &self,
+        places: &BTreeSet<usize>,
+        with_files: bool,
+    ) -> BTreeMap<&'s str, Versions<'s>> {
         let mut packages: BTreeMap<&str, Versions> = BTreeMap::new();
         for place in places {
             let component = &self.components[*place];
+            if component.kind == "file" && !with_files {
+                continue;
+            }
             let purl = component.compared(Field::PackageUrl).map(package_of);
             let name = purl.or_else(|| component.compared(Field::Name));
             let versions = packages.entry(name.unwrap_or("a component without a name"));
@@ -164,8 +203,10 @@ impl<'s> Inventory<'s> {
         old: &Inventory,
         old_places: &[usize],
     ) -> Vec<String> {
-        let after = self.packages(&self.with_dependencies(places));
-        let before = old.packages(&old.with_dependencies(old_places));
+        // CycloneDX of Trivy and Syft has no files, and their SPDX 2 has them.
+        let with_files = self.has_files() && old.has_files();
+        let after = self.packages(&self.with_dependencies(places), with_files);
+        let before = old.packages(&old.with_dependencies(old_places), with_files);
         let names: BTreeSet<&str> = before.keys().chain(after.keys()).copied().collect();
         let nothing = Versions::new();
         let mut changes = Vec::new();
@@ -176,13 +217,15 @@ impl<'s> Inventory<'s> {
                 let versions = these
                     .keys()
                     .filter(|version| !others.contains_key(*version));
-                let versions = versions.map(|version| version.unwrap_or("no version"));
+                let versions = versions.map(|version| version.as_deref().unwrap_or("no version"));
                 versions.collect::<Vec<_>>().join(", ")
             };
             let gone = only(before, after);
             let new = only(after, before);
             match (gone.as_str(), new.as_str()) {
                 ("", "") => {}
+                ("", "no version") => changes.push(format!("{name} is new")),
+                ("no version", "") => changes.push(format!("{name} is gone")),
                 ("", new) => changes.push(format!("{name} {new} is new")),
                 (gone, "") => changes.push(format!("{name} {gone} is gone")),
                 (gone, new) => changes.push(format!("{name} {gone} -> {new}")),
@@ -195,6 +238,7 @@ impl<'s> Inventory<'s> {
                     after.get(*algorithm).is_some_and(|after| after != before)
                 };
                 if before.iter().any(differs) {
+                    let version = version.as_ref();
                     let version = version.map_or(String::new(), |version| format!(" {version}"));
                     changes.push(format!("{name}{version} has another hash"));
                 }

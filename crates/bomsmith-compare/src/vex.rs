@@ -66,7 +66,12 @@ impl Identities {
         let mut with_cve = Vec::new();
         for graph in graphs {
             let statements = graph.nodes.values().filter(|of| is_vex_statement(of));
-            let vulnerabilities = statements.flat_map(|of| objects(of, "from"));
+            let class = Term::Iri(iri("security_Vulnerability"));
+            let elements = graph.nodes.iter();
+            let elements = elements.filter(|(_, of)| types(of).any(|of| *of == class));
+            let vulnerabilities = statements
+                .flat_map(|of| objects(of, "from"))
+                .chain(elements.map(|(node, _)| node));
             for vulnerability in vulnerabilities.collect::<HashSet<_>>() {
                 let names = vulnerability_names(graph, vulnerability);
                 match cve(&names) {

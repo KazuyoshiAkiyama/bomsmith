@@ -397,6 +397,12 @@ class Differ(unittest.TestCase):
         _, report = self.diff(old, openvex(statement()))
         self.assertEqual((report["changed"], report["equal"]), ([], 1))
 
+    def test_a_product_without_a_version_is_the_same_in_a_new_document(self):
+        cpe = {"identifiers": {"cpe23": "cpe:2.3:a:e:a:1.0:*:*:*:*:*:*:*"}}
+        for product in ("pkg:npm/a", cpe):
+            old, new = (openvex(statement(products=[product]), **{"@id": id}) for id in ("https://e.org/1", "https://e.org/2"))
+            self.assertEqual(self.diff(old, new)[1]["equal"], 1)
+
 
 class Drift(unittest.TestCase):
     def sbom(self, *packages, depends=(), vulnerabilities=(), hashes={}):
@@ -457,6 +463,78 @@ class Drift(unittest.TestCase):
         cut = self.sbom("a@1.0", "b@1.0", "c@1.0", depends=[chain[0]])
         self.assertIn("pkg:npm/c 1.0 is gone", self.drift(openvex(self.not_affected), cut, approved, expect=1)[0])
         self.assertIn("the approved SBOM does not have a 1.0", self.drift(openvex(self.not_affected), now, self.sbom("a@0.9"), expect=1)[0])
+
+    def test_the_tool_and_the_update_decide_the_qualifiers(self):
+        def sbom(*purls):
+            sbom = self.sbom()
+            sbom["components"] = [{"type": "library", "bom-ref": purl, "name": "z", "purl": purl} for purl in purls]
+            return sbom
+        for claimed, now, expect in [
+            ("pkg:apk/alpine/z@1-r1?arch=x86_64&distro=3.21.10", "pkg:apk/alpine/z@1-r2?arch=x86_64&distro=3.21.11", "version-changed"),
+            ("pkg:apk/alpine/z@1-r1?distro=3.21.10", "pkg:apk/alpine/z@1-r1?distro=alpine-3.21.10", None),
+            ("pkg:apk/alpine/z?distro=3.21.10", "pkg:apk/alpine/z@1-r2?distro=3.21.11", None),
+            ("pkg:deb/debian/z@1.2?epoch=1", "pkg:deb/debian/z@1%3A1.2", None),
+            ("pkg:rpm/fedora/z@1.2?epoch=1", "pkg:rpm/fedora/z@1.2?epoch=2", "version-changed"),
+            ("pkg:apk/alpine/z@1?arch=x86_64", "pkg:apk/alpine/z@2?arch=aarch64", "product-gone"),
+        ]:
+            with self.subTest(claimed=claimed, now=now):
+                lines = self.drift(openvex(statement(products=[claimed])), sbom(now), expect=int(expect == "version-changed"))
+                self.assertEqual([line.partition(":")[0] for line in lines], [expect] if expect else [])
+
+    def test_a_part_that_is_gone(self):
+        def about_part(status, **more):
+            return openvex(dict(statement(status, **more), products=[{"@id": "pkg:npm/a@1.0", "subcomponents": [{"@id": "pkg:npm/b@1.0"}]}]))
+        approved = self.sbom("a@1.0", "b@1.0", "c@1.0", depends=[("a@1.0", "b@1.0"), ("a@1.0", "c@1.0")])
+        now = self.sbom("a@1.0", "c@2.0", depends=[("a@1.0", "c@2.0")])
+        lines = self.drift(about_part("not_affected", justification="vulnerable_code_not_in_execute_path"), now, approved, expect=1)
+        self.assertEqual([line.partition(":")[0] for line in lines], ["product-gone", "basis-changed"])
+        self.assertIn("(pkg:npm/b 1.0 is gone; pkg:npm/c 1.0 -> 2.0)", lines[1])
+        found = about_part("affected", action_statement="update")
+        lines = self.drift(about_part("fixed"), now, detected=[found], expect=1)
+        self.assertEqual([line.partition(":")[0] for line in lines], ["product-gone", "fixed-but-detected"])
+        lines = self.drift(openvex(statement()), now, detected=[found], expect=1)
+        self.assertEqual(lines, ["fixed-but-detected: a 1.0: CVE-2026-0001: fixedIn (a scanner finds it in b 1.0)"])
+        other = openvex(dict(statement("affected", action_statement="update"), products=[{"@id": "pkg:npm/c@2.0", "subcomponents": [{"@id": "pkg:npm/b@1.0"}]}]))
+        lines = self.drift(about_part("fixed"), now, detected=[other])
+        self.assertIn("undecided: b 1.0: CVE-2026-0001 has no claim", lines)
+
+    def test_a_scan_that_refers_to_the_sbom(self):
+        sbom = dict(self.sbom("a@1.0"), serialNumber="urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79")
+        link = "urn:cdx:3e671687-395b-41f5-a30f-a58921a69b79/1#a%401.0"
+        scan = self.sbom(vulnerabilities=[("CVE-2026-0001", link), ("CVE-2026-0009", link)])
+        scan["vulnerabilities"].append({"id": "CVE-2026-0010"})
+        lines = self.drift(openvex(statement()), sbom, detected=[scan], expect=1)
+        self.assertEqual(lines[0], "fixed-but-detected: a 1.0: CVE-2026-0001: fixedIn (a scanner finds it in a 1.0)")
+        self.assertEqual(sorted(lines[1:]), ["undecided: a 1.0: CVE-2026-0009 has no claim", "undecided: a component that the scan does not name: CVE-2026-0010 has no claim"])
+
+    def test_an_alias_that_only_the_scan_has(self):
+        def element(type, id, **more):
+            return {"type": type, "spdxId": f"urn:{id}", "creationInfo": "_:c", **more}
+        ghsa = {"type": "ExternalIdentifier", "externalIdentifierType": "securityOther", "identifier": "GHSA-xxxx-xxxx-xxxx"}
+        scan = {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+            {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": ["urn:ann"]},
+            element("Person", "ann", name="ann"), element("software_Package", "a", name="a", software_packageUrl="pkg:npm/a@1.0"),
+            element("security_Vulnerability", "v", name="CVE-2026-0001", externalIdentifier=[ghsa]),
+            element("Relationship", "r", **{"from": "urn:a", "relationshipType": "hasAssociatedVulnerability", "to": ["urn:v"]})]}
+        claim = openvex(dict(statement(), vulnerability={"name": "GHSA-xxxx-xxxx-xxxx"}))
+        self.assertEqual([line.partition(":")[0] for line in self.drift(claim, self.sbom("a@1.0"), detected=[scan], expect=1)], ["fixed-but-detected"])
+
+    def test_the_newest_statement_of_a_scan_counts(self):
+        old = statement("affected", action_statement="update", timestamp="2026-01-01T00:00:00Z")
+        scan = openvex(old, statement(timestamp="2026-02-01T00:00:00Z"))
+        self.assertEqual(self.drift(openvex(statement()), self.sbom("a@1.0"), detected=[scan]), [])
+
+    def test_the_approved_sbom_tells_what_an_iri_named(self):
+        def spdx(version, id):
+            package = {"type": "software_Package", "spdxId": id, "creationInfo": "_:c", "name": "firmware", "software_packageVersion": version}
+            return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+                {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": ["urn:ann"]},
+                {"type": "Person", "spdxId": "urn:ann", "creationInfo": "_:c", "name": "ann"}, package]}
+        claim = openvex(dict(self.not_affected, products=[{"@id": "https://e.org/fw"}]))
+        for id in ("https://e.org/fw", "https://e.org/new"):
+            lines = self.drift(claim, spdx("2.0", id), spdx("1.0", "https://e.org/fw"), expect=1)
+            self.assertEqual(lines, ["version-changed: firmware 1.0: CVE-2026-0001: doesNotAffect (the SBOM has only firmware 2.0)"])
+        self.assertEqual(self.drift(claim, spdx("1.0", "https://e.org/new"), spdx("1.0", "https://e.org/fw")), [])
 
     def test_a_tool_of_the_build_is_no_basis(self):
         def spdx(version, scope):

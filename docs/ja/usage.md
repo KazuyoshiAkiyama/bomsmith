@@ -431,9 +431,11 @@ bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]..
 | `product-gone` | 判定の対象の製品か部品が SBOM にない。 | 警告 |
 | `undecided` | スキャナーが検出した脆弱性について、判定がない。`--detected` が必要である。 | 警告 |
 
-`--approved` には、判定を承認した時点の SBOM を指定する。`vex drift` は、両方の SBOM で `contains` や `dependsOn` などの関係を最後までたどる。比較するのはバージョンである。両方の SBOM に同じアルゴリズムのハッシュがある場合は、ハッシュも比較する。設計、開発、ビルド、テストのための関係は対象にしない。ツールが違うと記載されるコンポーネントも変わるため、2つの SBOM は同じツールで作成する。
+`--approved` には、判定を承認した時点の SBOM を指定する。`vex drift` は、両方の SBOM で `contains` や `dependsOn` などの関係を最後までたどる。比較するのはバージョンである。両方の SBOM に同じアルゴリズムのハッシュがある場合は、ハッシュも比較する。設計、開発、ビルド、テストのための関係は対象にしない。
 
-`--detected` には、CycloneDX、SPDX 3、OpenVEX のいずれかで書かれたスキャナーの結果を指定する。このオプションは複数回指定できる。例えば Trivy では、`trivy image --format cyclonedx --scanners vuln` でこの形式のファイルを作成できる。`--policy` の形式は `vex merge` と同じである。
+ツールや形式が違うと、記載されるコンポーネントと関係も変わる。このため、2つの SBOM は同じツールを使い、同じ形式で作成する。
+
+`--detected` には、CycloneDX、SPDX 3、OpenVEX のいずれかで書かれたスキャナーの結果を指定する。このオプションは複数回指定できる。スキャナーが製品の部品を示している場合は、製品についての判定がその部品にも適用される。例えば Trivy では、`trivy image --format cyclonedx --scanners vuln` でこの形式のファイルを作成できる。`--policy` の形式は `vex merge` と同じである。
 
 バージョンのない Package URL への判定は、すべてのバージョンを対象とする。製品への判定は、その製品が必要とするものからスキャナーが検出した脆弱性も対象に含む。オプションを省略した場合は、確認できなかった項目を `not-checked` で示す。
 

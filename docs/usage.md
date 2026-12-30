@@ -431,9 +431,11 @@ bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]..
 | `product-gone` | The SBOM does not have the product or the part. | Warning |
 | `undecided` | A scanner finds a vulnerability that no claim is about. Needs `--detected`. | Warning |
 
-`--approved` is the SBOM for which the team accepted the claims. `vex drift` follows the relationships such as `contains` and `dependsOn` in both SBOMs, over any number of steps. It compares the versions, and the hashes when both SBOMs have one of the same algorithm. A relationship for the design, the development, the build, or a test does not count. Make both SBOMs with the same tool, because another tool often lists other components.
+`--approved` is the SBOM for which the team accepted the claims. `vex drift` follows the relationships such as `contains` and `dependsOn` in both SBOMs, over any number of steps. It compares the versions, and the hashes when both SBOMs have one of the same algorithm. A relationship for the design, the development, the build, or a test does not count.
 
-`--detected` is the result of a scanner in CycloneDX, SPDX 3, or OpenVEX, and it can be given several times. For example, Trivy writes such a file with `trivy image --format cyclonedx --scanners vuln`. `--policy` has the form that `vex merge` reads.
+Make both SBOMs with the same tool and in the same format, because another tool or format often lists other components and relationships.
+
+`--detected` is the result of a scanner in CycloneDX, SPDX 3, or OpenVEX, and it can be given several times. When a scan names a part of a product, a claim about the product covers it. For example, Trivy writes such a file with `trivy image --format cyclonedx --scanners vuln`. `--policy` has the form that `vex merge` reads.
 
 A claim about a Package URL without a version is about every version. A claim about a product also covers a vulnerability that a scanner finds in something that the product needs. When an option is absent, the finding `not-checked` names the checks that did not run.
 

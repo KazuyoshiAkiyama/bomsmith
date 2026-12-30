@@ -1,12 +1,14 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use bomsmith_compare::document::objects;
-use bomsmith_compare::{Component, Found, Inventory, Sbom, one_line, vulnerability_names};
+use bomsmith_compare::document::{is_a, objects};
+use bomsmith_compare::{
+    Component, Found, Inventory, Sbom, is_vex_statement, one_line, vulnerability_names,
+};
 use bomsmith_model::diagnostic::{Diagnostic, Outcome, Severity, Subject};
 use bomsmith_model::graph::{Graph, Iri, Term, key};
 use bomsmith_model::vocabulary::member;
 
-use crate::claims::{Claim, Claims, claims, text};
+use crate::claims::{About, Claim, Claims, claims, text, without_bom_link};
 use crate::merge::{Decision, decide};
 use crate::policy::AuthorPolicy;
 
@@ -21,13 +23,26 @@ const VEX: usize = 0;
 const SBOM: usize = 1;
 const FIRST_DETECTED: usize = 2;
 
+struct Named {
+    shared: usize,
+    places: Vec<usize>,
+}
+
 struct Detection {
     vulnerability: String,
     name: String,
     node: Term,
     label: String,
-    shared: usize,
-    places: Vec<usize>,
+    component: Option<Named>,
+    /// OpenVEX names a product and the part of it.
+    product: Option<Named>,
+}
+
+impl Named {
+    fn is(&self, shared: usize, places: Option<&Vec<usize>>) -> bool {
+        let is_at = |places: &Vec<usize>| self.places.iter().any(|place| places.contains(place));
+        self.shared == shared || places.is_some_and(is_at)
+    }
 }
 
 struct Findings(Vec<Diagnostic>);
@@ -77,8 +92,12 @@ impl<'s> Places<'s> {
     }
 
     fn component(&self, input: usize, shared: usize) -> Option<&'s Component> {
-        let place = self.components[input].get(&shared)?.first()?;
-        Some(&self.sboms[input].components[*place])
+        let inputs = [input].into_iter().chain(0..self.sboms.len());
+        let mut found = inputs.filter_map(|input| {
+            let place = self.components[input].get(&shared)?.first()?;
+            Some(&self.sboms[input].components[*place])
+        });
+        found.next()
     }
 
     fn find(&self, target_sbom: usize, naming_input: usize, shared: usize) -> Found {
@@ -109,31 +128,54 @@ impl<'s> Places<'s> {
 
 fn detections(graph: &Graph, input: usize, claims: &Claims, places: &Places) -> Vec<Detection> {
     let mut found = Vec::new();
-    let mut add = |vulnerability: String, name: &str, node: &Term, shared: usize| {
-        found.push(Detection {
-            vulnerability,
-            name: name.to_owned(),
-            node: node.clone(),
-            label: claims.shared[shared].label.clone(),
-            shared,
-            places: match places.find(SBOM, input, shared) {
-                Found::Here(places) => places,
-                _ => Vec::new(),
-            },
-        });
+    let named = |shared: usize| Named {
+        shared,
+        places: match places.find(SBOM, input, shared) {
+            Found::Here(places) => places,
+            _ => Vec::new(),
+        },
     };
+    let superseded: HashSet<usize> = claims
+        .groups(Some(input))
+        .iter()
+        .filter_map(
+            |group| match decide(claims, group, &AuthorPolicy::default()) {
+                Decision::Decided(lost) => Some(lost.into_iter().map(|lost| lost.claim)),
+                Decision::Undecided => None,
+            },
+        )
+        .flatten()
+        .collect();
     let mut settled = HashSet::new();
-    for claim in claims.claims.iter().filter(|of| of.input_index == input) {
-        let shared = claim.about.part.unwrap_or(claim.about.product);
-        let vulnerability = &claim.about.vulnerability;
+    for (place, claim) in claims.claims.iter().enumerate() {
+        if claim.input_index != input || superseded.contains(&place) {
+            continue;
+        }
+        let About {
+            vulnerability,
+            product,
+            part,
+        } = &claim.about;
+        let shared = part.unwrap_or(*product);
         if ["affects", "underInvestigationFor"].contains(&claim.status.as_str()) {
-            let name = &claim.vulnerability_names[0];
-            add(vulnerability.clone(), name, &claim.product, shared);
+            found.push(Detection {
+                vulnerability: vulnerability.clone(),
+                name: claim.vulnerability_names[0].clone(),
+                node: claim.product.clone(),
+                label: claims.shared[shared].label.clone(),
+                component: Some(named(shared)),
+                product: part.map(|_| named(*product)),
+            });
         } else {
             settled.insert((vulnerability, shared));
         }
     }
+    let mut associated: HashSet<&Term> = HashSet::new();
     for properties in graph.nodes.values() {
+        if is_vex_statement(properties) {
+            associated.extend(objects(properties, "from"));
+            continue;
+        }
         let kind = text(properties, "relationshipType");
         let kind = kind
             .as_deref()
@@ -142,18 +184,68 @@ fn detections(graph: &Graph, input: usize, claims: &Claims, places: &Places) -> 
             continue;
         }
         for vulnerability in objects(properties, "to") {
+            associated.insert(vulnerability);
             let names = vulnerability_names(graph, vulnerability);
             let vulnerability = claims.identities.of(&names);
             for node in objects(properties, "from") {
-                let shared = claims.place_of_node[input].get(node);
-                let shared = shared.filter(|of| !settled.contains(&(&vulnerability, **of)));
-                if let Some(shared) = shared {
-                    add(vulnerability.clone(), &names[0], node, *shared);
+                let target = without_bom_link(node);
+                let of_node = |input: usize| claims.place_of_node[input].get(&target).copied();
+                let mut inputs = [input, SBOM].into_iter().chain(0..places.sboms.len());
+                let shared = inputs.find_map(of_node);
+                if shared.is_some_and(|shared| settled.contains(&(&vulnerability, shared))) {
+                    continue;
                 }
+                let label = shared.map(|shared| claims.shared[shared].label.clone());
+                found.push(Detection {
+                    vulnerability: vulnerability.clone(),
+                    name: names[0].clone(),
+                    node: node.clone(),
+                    label: label.unwrap_or_else(|| key(node).into_owned()),
+                    component: shared.map(named),
+                    product: None,
+                });
             }
         }
     }
+    let vulnerabilities = graph.nodes.iter();
+    let vulnerabilities = vulnerabilities.filter(|(_, of)| is_a(of, "security_Vulnerability"));
+    for (node, _) in vulnerabilities.filter(|(node, _)| !associated.contains(node)) {
+        let names = vulnerability_names(graph, node);
+        found.push(Detection {
+            vulnerability: claims.identities.of(&names),
+            name: names[0].clone(),
+            node: node.clone(),
+            label: "a component that the scan does not name".to_owned(),
+            component: None,
+            product: None,
+        });
+    }
     found
+}
+
+/// `here` has the places in the SBOM of each component of the claim that the SBOM has.
+fn is_about(
+    detection: &Detection,
+    about: &About,
+    here: &HashMap<usize, Vec<usize>>,
+    places: &mut Places,
+) -> bool {
+    let Some(component) = &detection.component else {
+        return false;
+    };
+    let is = |named: &Named, shared: usize| named.is(shared, here.get(&shared));
+    let product = detection.product.as_ref();
+    let is_product = product.is_some_and(|product| is(product, about.product));
+    if !here.contains_key(&about.product) {
+        return is_product || component.shared == about.product;
+    }
+    if let Some(part) = about.part {
+        let is_other_product = product.is_some() && !is_product;
+        return !is_other_product && (is(component, part) || is(component, about.product));
+    }
+    is_product
+        || is(component, about.product)
+        || places.need(&here[&about.product], &component.places)
 }
 
 pub fn drift(
@@ -182,7 +274,12 @@ pub fn drift(
     let detections = detected.flat_map(|(graph, input)| detections(graph, input, &claims, &places));
     let mut detections: Vec<Detection> = detections.collect();
     let mut known = HashSet::new();
-    detections.retain(|of| known.insert((of.vulnerability.clone(), of.shared)));
+    detections.retain(|of| {
+        let shared = |named: &Option<Named>| named.as_ref().map(|named| named.shared);
+        let node = of.component.is_none().then(|| of.node.clone());
+        let name = of.vulnerability.clone();
+        known.insert((name, shared(&of.component), shared(&of.product), node))
+    });
 
     let mut findings = Findings(Vec::new());
     let mut is_covered = vec![false; detections.len()];
@@ -209,15 +306,18 @@ pub fn drift(
         };
         let named = [Some(claim.about.product), claim.about.part];
         let named: Vec<usize> = named.into_iter().flatten().collect();
-        let mut here: Vec<Vec<usize>> = Vec::new();
+        let mut here: HashMap<usize, Vec<usize>> = HashMap::new();
+        let mut is_in_another_version = false;
         for shared in &named {
             let (severity, rule, message) = match places.find(SBOM, VEX, *shared) {
                 Found::Here(found) => {
-                    here.push(found);
+                    here.insert(*shared, found);
                     continue;
                 }
                 Found::OtherVersion(others) => {
-                    let label = |place: &usize| places.inventories[&SBOM].label(*place);
+                    is_in_another_version = true;
+                    let claimed = &claims.shared[*shared].label;
+                    let label = |place: &usize| places.inventories[&SBOM].label(*place, claimed);
                     let others: BTreeSet<String> = others.iter().map(label).collect();
                     let others = Vec::from_iter(others).join(", ");
                     let message = format!("the SBOM has only {others}");
@@ -236,21 +336,9 @@ pub fn drift(
         let mut still_detected = BTreeSet::new();
         for place in of_vulnerability.into_iter().flatten() {
             let detection = &detections[*place];
-            let is_named = |found: &Vec<usize>| {
-                let mut places = detection.places.iter();
-                places.any(|place| found.contains(place))
-            };
-            let is_covered_by = named.contains(&detection.shared)
-                || here.iter().any(is_named)
-                || (claim.about.part.is_none()
-                    && here
-                        .iter()
-                        .any(|found| places.need(found, &detection.places)));
-            if is_covered_by {
+            if is_about(detection, &claim.about, &here, &mut places) {
                 is_covered[*place] = true;
-                if here.len() == named.len() {
-                    still_detected.insert(detection.label.as_str());
-                }
+                still_detected.insert(detection.label.as_str());
             }
         }
         if is_decided && claim.status == "fixedIn" && !still_detected.is_empty() {
@@ -266,20 +354,14 @@ pub fn drift(
                 &message,
             );
         }
-        let Some(approved) = approved
-            .filter(|_| is_decided && claim.status == "doesNotAffect" && here.len() == named.len())
-        else {
+        let has_basis = is_decided
+            && claim.status == "doesNotAffect"
+            && here.contains_key(&claim.about.product)
+            && !is_in_another_version;
+        let Some(approved) = approved.filter(|_| has_basis) else {
             continue;
         };
-        let changes = basis(
-            claim,
-            &named,
-            &here,
-            approved,
-            &claims,
-            &places,
-            &mut changes_of,
-        );
+        let changes = basis(claim, &here, approved, &claims, &places, &mut changes_of);
         if !changes.is_empty() {
             let message = format!(
                 "{}: doesNotAffect ({})",
@@ -323,15 +405,14 @@ pub fn drift(
 
 fn basis(
     claim: &Claim,
-    named: &[usize],
-    here: &[Vec<usize>],
+    here: &HashMap<usize, Vec<usize>>,
     approved: usize,
     claims: &Claims,
     places: &Places,
     known: &mut HashMap<(usize, Vec<usize>), Vec<String>>,
 ) -> BTreeSet<String> {
     let mut changes = BTreeSet::new();
-    for (shared, here) in named.iter().zip(here) {
+    for (shared, here) in here {
         let of_component = known.entry((*shared, here.clone())).or_insert_with(|| {
             let Found::Here(before) = places.find(approved, claim.input_index, *shared) else {
                 let label = &claims.shared[*shared].label;
