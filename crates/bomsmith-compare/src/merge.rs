@@ -35,16 +35,19 @@ struct Resolve {
 #[derive(Debug, Default)]
 pub struct Resolutions {
     resolve: Vec<Resolve>,
+    has_decided_statuses: bool,
 }
 
 impl Resolutions {
-    pub fn prefer_first_input() -> Resolutions {
+    /// For VEX documents that no longer disagree in a status. The first input wins in every other field.
+    pub fn for_decided_vex() -> Resolutions {
         Resolutions {
             resolve: vec![Resolve {
                 field: "*".to_owned(),
                 name: None,
                 decides: Use::First,
             }],
+            has_decided_statuses: true,
         }
     }
 
@@ -66,6 +69,7 @@ impl Resolutions {
         });
         Ok(Resolutions {
             resolve: entries.collect::<Result<_, _>>()?,
+            has_decided_statuses: false,
         })
     }
 }
@@ -412,7 +416,9 @@ impl Merger<'_> {
         let mut dropped = Dropped::default();
         let joins_first =
             self.decide_licenses(&graph, &pairs, &part.name, &mut new_name, &mut dropped);
-        self.decide_statuses(&mut graph, &pairs, &part.name, &new_name, &mut dropped);
+        if !self.resolutions.has_decided_statuses {
+            self.decide_statuses(&mut graph, &pairs, &part.name, &new_name, &mut dropped);
+        }
         for removed in [
             remove_with_dependents(&mut self.out, dropped.of_first),
             remove_with_dependents(&mut graph, dropped.of_last),

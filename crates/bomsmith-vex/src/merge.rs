@@ -2,14 +2,14 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use bomsmith_compare::document::{is_a, objects, remove_with_dependents, types};
 use bomsmith_compare::{
-    Part, ProductOfStatement, Resolutions, Settings, is_vex_document, is_vex_statement, one_line,
-    take_out_products,
+    Part, ProductOfStatement, Resolutions, Settings, SharedComponent, is_vex_document,
+    is_vex_statement, one_line, take_out_products,
 };
 use bomsmith_model::graph::{Graph, Iri, Properties, Term, key, rdf_type};
 use bomsmith_model::json::Json;
 use bomsmith_model::vocabulary::{iri, short};
 
-use crate::claims::{About, Claim, claims};
+use crate::claims::{About, Claim, Claims, claims};
 use crate::extract::{is_security, lost_dependents};
 use crate::policy::{AuthorPolicy, is_by};
 use crate::{Note, Read, Report};
@@ -27,6 +27,7 @@ struct Lost {
 pub struct Merged {
     pub graph: Option<Graph>,
     claims: Vec<Claim>,
+    shared: Vec<SharedComponent>,
     lost: Vec<Lost>,
     conflicts: Vec<Vec<usize>>,
     inputs: Vec<(String, Report)>,
@@ -107,6 +108,11 @@ fn turn_into_vex_document(graph: &mut Graph) -> Vec<Note> {
     let kept = reachable_from_vex(graph, &documents);
     let mut losses = losses_without(&kept, graph);
     losses.extend(lost_dependents(graph, LOSS));
+    losses.extend(withdrawn(graph).into_iter().map(|statement| Note {
+        pattern: LOSS,
+        location: key(&statement).into_owned(),
+        detail: "the statement was withdrawn".to_owned(),
+    }));
     graph.nodes.retain(|node, _| kept.contains(node));
     let subjects = &mut graph.subjects_in_insertion_order;
     subjects.retain(|node| kept.contains(node));
@@ -121,7 +127,12 @@ enum Decision {
     Undecided,
 }
 
-fn decide(claims: &[Claim], places: &[usize], policy: &AuthorPolicy) -> Decision {
+fn decide(
+    claims: &[Claim],
+    shared: &[SharedComponent],
+    places: &[usize],
+    policy: &AuthorPolicy,
+) -> Decision {
     let mut lost = Vec::new();
     let mut newest: BTreeMap<_, Vec<usize>> = BTreeMap::new();
     for place in places {
@@ -146,7 +157,9 @@ fn decide(claims: &[Claim], places: &[usize], policy: &AuthorPolicy) -> Decision
     };
     if statuses(&open).len() > 1 {
         let of_open: Vec<&Claim> = open.iter().map(|place| &claims[*place]).collect();
-        let mut authors = policy.author_patterns_by_priority(&of_open).into_iter();
+        let mut authors = policy
+            .author_patterns_by_priority(&of_open, shared)
+            .into_iter();
         let author = authors.find(|author| of_open.iter().any(|claim| is_by(claim, author)));
         let Some(author) = author else {
             return Decision::Undecided;
@@ -217,10 +230,12 @@ pub fn merge(
         reports.push(input.read.report);
     }
     let all: Vec<&Graph> = graphs.iter().collect();
-    let claims = claims(&all, settings.classes);
+    let Claims { claims, shared } = claims(&all, settings.classes);
     for (place, name) in names.iter().enumerate() {
         if claims.iter().all(|claim| claim.input_index != place) {
-            return Err(format!("{name}: no VEX statement is in the document"));
+            return Err(format!(
+                "{name}: no VEX statement that counts is in the document"
+            ));
         }
     }
     let mut groups: BTreeMap<&About, Vec<usize>> = BTreeMap::new();
@@ -229,7 +244,7 @@ pub fn merge(
     }
     let (mut lost, mut conflicts) = (Vec::new(), Vec::new());
     for places in groups.into_values() {
-        match decide(&claims, &places, policy) {
+        match decide(&claims, &shared, &places, policy) {
             Decision::Decided(of_group) => lost.extend(of_group),
             Decision::Undecided => conflicts.push(places),
         }
@@ -241,6 +256,7 @@ pub fn merge(
         inputs: names.iter().cloned().zip(reports).collect(),
         differences: Json::Array(Vec::new()),
         claims,
+        shared,
     };
     if !merged.conflicts.is_empty() {
         return Ok(merged);
@@ -263,7 +279,7 @@ pub fn merge(
         parts.push(Part { name, graph });
     }
     rename_repeated_statements(&mut parts);
-    let of_parts = bomsmith_compare::merge(parts, &Resolutions::prefer_first_input(), settings)?;
+    let of_parts = bomsmith_compare::merge(parts, &Resolutions::for_decided_vex(), settings)?;
     merged.differences = of_parts.conflicts_json();
     merged.graph = of_parts.graph;
     Ok(merged)
@@ -272,14 +288,14 @@ pub fn merge(
 impl Merged {
     fn claim(&self, place: usize) -> Json {
         let claim = &self.claims[place];
-        let part = claim.part_name.as_ref();
-        let part = part.map(|part| ("part", part.label.as_str().into()));
+        let label = |place: usize| self.shared[place].label.as_str().into();
+        let part = claim.about.part.map(|part| ("part", label(part)));
         let fields = [
             (
                 "vulnerability",
                 claim.vulnerability_names[0].as_str().into(),
             ),
-            ("product", claim.product_name.label.as_str().into()),
+            ("product", label(claim.about.product)),
             ("status", claim.status.as_str().into()),
             ("author", claim.author().as_str().into()),
             ("time", claim.time.as_str().into()),
@@ -325,8 +341,9 @@ impl Merged {
         let mut out = String::new();
         for places in &self.conflicts {
             let claims: Vec<&Claim> = places.iter().map(|place| &self.claims[*place]).collect();
-            let part = claims[0].part_name.as_ref();
-            let part = part.map_or(String::new(), |part| format!(" in {}", part.label));
+            let label = |place: usize| self.shared[place].label.as_str();
+            let part = claims[0].about.part;
+            let part = part.map_or(String::new(), |part| format!(" in {}", label(part)));
             let said = claims.iter().map(|claim| {
                 let input = &self.inputs[claim.input_index].0;
                 format!(
@@ -337,8 +354,8 @@ impl Merged {
                 )
             });
             let said = said.collect::<Vec<_>>().join(" | ");
-            let (name, product) = (&claims[0].vulnerability_names[0], &claims[0].product_name);
-            let line = format!("! {}: {name}{part}: {said}", product.label);
+            let name = &claims[0].vulnerability_names[0];
+            let line = format!("! {}: {name}{part}: {said}", label(claims[0].about.product));
             out.push_str(&one_line(&line));
             out.push('\n');
         }

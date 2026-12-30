@@ -152,8 +152,12 @@ pub(crate) fn claims(
 pub fn take_out_products(graph: &mut Graph, lost: &[ProductOfStatement]) -> Vec<Term> {
     let mut statements_without_product = Vec::new();
     let mut silent: HashSet<Term> = HashSet::new();
+    let mut products_of: BTreeMap<&Term, HashSet<&Term>> = BTreeMap::new();
     for ProductOfStatement { statement, product } in lost {
-        retain_objects(graph, statement, "to", |to| to != product);
+        products_of.entry(statement).or_default().insert(product);
+    }
+    for (statement, products) in products_of {
+        retain_objects(graph, statement, "to", |to| !products.contains(to));
         let Some(left) = graph.nodes.get(statement) else {
             continue;
         };

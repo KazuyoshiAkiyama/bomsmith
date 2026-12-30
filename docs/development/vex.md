@@ -94,7 +94,12 @@ A claim about a Package URL without a version is for every version, so `version-
 
 A CSAF document of another category is ignored, so a command can end up with no statement at all. The maintainer has to decide what the command does then. `vex to-spdx3` with one such file is the plain case.
 
-Two questions about `vex merge` are open. The code has the first option of each until the maintainer decides.
+Some questions about `vex merge` are open. The code has the first option of each until the maintainer decides.
 
-- Several authors agree on the status. Only one claim can be in the output. The code takes the newest claim, so its justification and text count, and the report lists the others. Another option is the claim of the author that the policy prefers.
-- One author has two claims with the same time and different statuses. The rule above names the policy, but a policy entry chooses only between authors. The code fails and lists the claims. Another option is a policy key that chooses an input.
+| Case | What the code does | Another option |
+| --- | --- | --- |
+| Several authors agree on the status, and only one claim can be in the output | The newest claim counts, with its justification and text. The report lists the others. | The claim of the author that the policy prefers counts. |
+| One author has two claims with the same time and different statuses. A policy entry chooses only between authors. | The command fails and lists the claims. | A policy key chooses an input. |
+| One author has two claims with the same time and the same status, but different reasons | The claim of the last input counts, and the report lists the other. | The command fails, as for different statuses. |
+| One input has a statement, and another input has the same statement with `security_withdrawnTime` | The statement without that time counts, and the report lists the withdrawn one. | The withdrawal removes the statement with the same IRI from every input. |
+| The times of two OpenVEX statements differ only in the fraction of a second | The mapping normalizes a time to the second, so the times are equal. | An extension property keeps the fraction, which changes the mapping. |

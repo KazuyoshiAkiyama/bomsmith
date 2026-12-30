@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::Hash;
 
@@ -64,49 +65,159 @@ pub(crate) fn matches(old: &[Component], new: &[Component]) -> Match {
     }
 }
 
-#[derive(Clone)]
+/// One component of several graphs, with every name, Package URL, and IRI that they give it.
 pub struct SharedComponent {
-    pub first_node: Term,
     pub label: String,
-    /// The Package URLs and the IRI.
-    pub identifiers: Vec<String>,
+    pub names: BTreeSet<String>,
 }
 
-pub fn same_components(
-    graphs: &[&Graph],
-    classes: &HashSet<Iri>,
-) -> Vec<HashMap<Term, SharedComponent>> {
-    let mut known: Vec<Component> = Vec::new();
-    let mut names: Vec<SharedComponent> = Vec::new();
-    let mut of_graphs = Vec::new();
-    for graph in graphs {
-        let components = Sbom::new(graph, classes).components;
-        let mut same_as: Vec<Option<usize>> = vec![None; components.len()];
-        for (of_known, of_new) in same(&known, &components).into_iter().enumerate() {
-            if let Some(of_new) = of_new {
-                same_as[of_new] = Some(of_known);
-            }
+pub struct SharedComponents {
+    pub shared: Vec<SharedComponent>,
+    /// The place in `shared` of each component of each graph.
+    pub place_of_node: Vec<HashMap<Term, usize>>,
+}
+
+struct Groups<'c> {
+    parent: Vec<usize>,
+    packages: Vec<BTreeSet<&'c str>>,
+    class: Vec<Option<&'c str>>,
+}
+
+impl Groups<'_> {
+    fn root(&self, mut place: usize) -> usize {
+        while self.parent[place] != place {
+            place = self.parent[place];
         }
-        let mut of_graph = HashMap::new();
-        for (component, same_as) in components.into_iter().zip(same_as) {
-            let place = same_as.unwrap_or(names.len());
-            let node = component.node.clone();
-            if same_as.is_none() {
-                let purls = component.all(Field::PackageUrl);
-                let purls = purls.map(|purl| purl.shown.clone());
-                let identifiers = purls.chain([key(&node).into_owned()]).collect();
-                names.push(SharedComponent {
-                    first_node: node.clone(),
-                    label: label(&component),
-                    identifiers,
-                });
-                known.push(component);
-            }
-            of_graph.insert(node, names[place].clone());
-        }
-        of_graphs.push(of_graph);
+        place
     }
-    of_graphs
+
+    /// The first component stays the root, so a label does not depend on the evidence.
+    fn unite(&mut self, a: usize, b: usize) {
+        let (a, b) = (self.root(a), self.root(b));
+        let (first, last) = (a.min(b), a.max(b));
+        let is_one_class = match (self.class[a], self.class[b]) {
+            (Some(a), Some(b)) => a == b,
+            _ => true,
+        };
+        let packages = &self.packages;
+        let is_one_package = packages[a].is_empty()
+            || packages[b].is_empty()
+            || !packages[a].is_disjoint(&packages[b]);
+        if first == last || !is_one_class || !is_one_package {
+            return;
+        }
+        self.parent[last] = first;
+        let packages = std::mem::take(&mut self.packages[last]);
+        self.packages[first].extend(packages);
+        self.class[first] = self.class[first].or(self.class[last]);
+    }
+
+    fn unite_by<'c, K: Ord>(
+        &mut self,
+        components: &[&'c Component],
+        keys: impl Fn(&'c Component) -> Vec<K>,
+    ) {
+        let mut members: BTreeMap<K, Vec<usize>> = BTreeMap::new();
+        for (place, component) in components.iter().enumerate() {
+            for key in keys(component) {
+                members.entry(key).or_default().push(place);
+            }
+        }
+        for members in members.into_values() {
+            for place in &members[1..] {
+                self.unite(members[0], *place);
+            }
+        }
+    }
+}
+
+/// Unlike `same`, this joins any number of components, also those of one graph.
+pub fn shared_components(graphs: &[&Graph], classes: &HashSet<Iri>) -> SharedComponents {
+    let sboms = graphs.iter().map(|graph| Sbom::new(graph, classes));
+    let sboms: Vec<Sbom> = sboms.collect();
+    let components = sboms.iter().flat_map(|sbom| &sbom.components);
+    let components: Vec<&Component> = components.collect();
+    let mut groups = Groups {
+        parent: (0..components.len()).collect(),
+        packages: components.iter().map(|c| packages(c)).collect(),
+        class: components.iter().map(|c| special_class(c)).collect(),
+    };
+    groups.unite_by(&components, purl_keys);
+    groups.unite_by(&components, id_keys);
+    groups.unite_by(&components, |c| hash_keys(c, true, c.compared(Field::Name)));
+    groups.unite_by(&components, supplier_keys);
+    let mut place_of_root = HashMap::new();
+    let mut shared: Vec<SharedComponent> = Vec::new();
+    let mut places = Vec::new();
+    for (place, component) in components.iter().enumerate() {
+        let place = *place_of_root.entry(groups.root(place)).or_insert_with(|| {
+            shared.push(SharedComponent {
+                label: label(component),
+                names: BTreeSet::new(),
+            });
+            shared.len() - 1
+        });
+        let purls = component.all(Field::PackageUrl);
+        let names = purls.map(|purl| purl.shown.clone());
+        let names = names.chain([label(component), key(&component.node).into_owned()]);
+        shared[place].names.extend(names);
+        places.push(place);
+    }
+    let mut places = places.into_iter();
+    let place_of_node = sboms.iter().map(|sbom| {
+        let nodes = sbom.components.iter().map(|c| c.node.clone());
+        nodes.zip(places.by_ref()).collect()
+    });
+    SharedComponents {
+        place_of_node: place_of_node.collect(),
+        shared,
+    }
+}
+
+fn special_class(component: &Component) -> Option<&str> {
+    component
+        .compared(Field::Class)
+        .filter(|class| *class != "Package")
+}
+
+fn purl_keys(c: &Component) -> Vec<(&Value, &str)> {
+    let version = c.compared(Field::Version);
+    let purls = c.all(Field::PackageUrl).filter_map(|purl| {
+        let has_version = purl
+            .compared
+            .contains(&format!("{}@", package_of(&purl.compared)));
+        Some((purl, if has_version { "" } else { version? }))
+    });
+    purls.collect()
+}
+
+/// SPDX 2 and CycloneDX use an identifier such as `1` again for another component.
+fn id_keys(c: &Component) -> Vec<(Cow<'_, str>, Option<&str>, Option<&str>)> {
+    let (name, version) = (c.compared(Field::Name), c.compared(Field::Version));
+    vec![(key(&c.node), name, version)]
+}
+
+fn hash_keys<'c>(
+    c: &'c Component,
+    makes_one: bool,
+    beside: Option<&'c str>,
+) -> Vec<(&'static str, &'c Value, Option<&'c str>)> {
+    let starts =
+        |hash: &Value, starts: &[&str]| starts.iter().any(|start| hash.compared.starts_with(start));
+    if c.all(Field::Hashes).any(|hash| starts(hash, &OF_NOTHING)) {
+        return Vec::new();
+    }
+    let is_strong =
+        |hash: &&Value| !starts(hash, &WEAK_HASHES) && !(makes_one && starts(hash, &["sha1:"]));
+    let strong = c.all(Field::Hashes).filter(is_strong);
+    strong.map(|hash| (c.kind, hash, beside)).collect()
+}
+
+fn supplier_keys(c: &Component) -> Vec<(&'static str, [&str; 3])> {
+    let (name, version) = (c.compared(Field::Name), c.compared(Field::Version));
+    let key = name.zip(version).zip(c.compared(Field::Supplier));
+    let key = key.map(|((name, version), supplier)| (c.kind, [name, version, supplier]));
+    key.into_iter().collect()
 }
 
 pub(crate) fn same(first: &[Component], last: &[Component]) -> Vec<Option<usize>> {
@@ -131,39 +242,10 @@ impl<'c> Matcher<'c> {
 
     fn pass_one_version(&mut self, beside_hash: impl Fn(&'c Component) -> Option<&'c str>) {
         let makes_one = self.makes_one;
-        self.pass(false, |c| {
-            let version = c.compared(Field::Version);
-            let purls = c.all(Field::PackageUrl).filter_map(|purl| {
-                let has_version = purl
-                    .compared
-                    .contains(&format!("{}@", package_of(&purl.compared)));
-                Some((purl, if has_version { "" } else { version? }))
-            });
-            purls.collect()
-        });
-        // SPDX 2 and CycloneDX use an identifier such as `1` again for another component.
-        self.pass(false, |c| {
-            let (name, version) = (c.compared(Field::Name), c.compared(Field::Version));
-            vec![(key(&c.node), name, version)]
-        });
-        self.pass(false, |c| {
-            let starts = |hash: &Value, starts: &[&str]| {
-                starts.iter().any(|start| hash.compared.starts_with(start))
-            };
-            if c.all(Field::Hashes).any(|hash| starts(hash, &OF_NOTHING)) {
-                return Vec::new();
-            }
-            let is_strong = |hash: &&Value| {
-                !starts(hash, &WEAK_HASHES) && !(makes_one && starts(hash, &["sha1:"]))
-            };
-            let strong = c.all(Field::Hashes).filter(is_strong);
-            strong.map(|hash| (c.kind, hash, beside_hash(c))).collect()
-        });
-        self.pass(false, |c| {
-            let (name, version) = (c.compared(Field::Name), c.compared(Field::Version));
-            let key = name.zip(version).zip(c.compared(Field::Supplier));
-            key.map(|key| (c.kind, key)).into_iter().collect()
-        });
+        self.pass(false, purl_keys);
+        self.pass(false, id_keys);
+        self.pass(false, |c| hash_keys(c, makes_one, beside_hash(c)));
+        self.pass(false, supplier_keys);
     }
 
     fn pass<K: Ord>(&mut self, reports_ambiguous: bool, keys: impl Fn(&'c Component) -> Vec<K>) {
@@ -266,7 +348,7 @@ impl<'c> Matcher<'c> {
 
     fn can_pair(&self, old: usize, new: usize) -> bool {
         let (old, new) = (&self.old[old], &self.new[new]);
-        let classes = [old, new].map(|c| c.compared(Field::Class).filter(|c| *c != "Package"));
+        let classes = [old, new].map(special_class);
         let has_one_class = matches!(classes, [None, _] | [_, None]) || classes[0] == classes[1];
         can_be_same(old, new) && (has_one_class || !self.makes_one)
     }

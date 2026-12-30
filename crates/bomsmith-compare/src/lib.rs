@@ -16,7 +16,7 @@ pub use component::Sbom;
 pub use diff::{Change, Changed, Diff, diff, one_line};
 pub use document::is_vex_document;
 pub use drift::{Policy, drift, fits_purl, fits_with_wildcard, text as policy_text};
-pub use identity::{SharedComponent, same_components};
+pub use identity::{SharedComponent, SharedComponents, shared_components};
 pub use merge::{Merged, Part, Resolutions, Settings, merge};
 pub use notice::{Form, Notice, notice};
 pub use purl::name_and_version;

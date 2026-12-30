@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import itertools
 import json
 import os
 import pathlib
@@ -328,6 +329,41 @@ class MergeVex(unittest.TestCase):
         self.assertTrue(any("CVE-2026-0009" in loss["detail"] for loss in report["inputs"][0]["losses"]))
         merged, _ = self.merge(sbom, self.by("Ann", statement("fixed", name="CVE-2026-0002")), to="spdx3")
         self.assertNotIn('"z"', json.dumps(merged))
+
+    def test_every_order_of_the_inputs_gives_the_same_claims(self):
+        twice = {"bomFormat": "CycloneDX", "specVersion": "1.6", "metadata": {"timestamp": "2026-01-01T00:00:00Z", "authors": [{"name": "Ann"}]},
+                 "components": [{"type": "library", "name": "a", "version": "1.0", "bom-ref": ref, "purl": "pkg:npm/a@1.0"} for ref in ("a1", "a2")],
+                 "vulnerabilities": [{"id": "CVE-2026-0001", "affects": [{"ref": "a1"}, {"ref": "a2"}], "analysis": {"state": "exploitable", "detail": "d"}}]}
+        newer = self.by("Ann", statement("fixed"), timestamp="2026-02-01T00:00:00Z")
+        for documents in itertools.permutations((twice, newer)):
+            merged, _ = self.merge(*documents)
+            self.assertEqual(self.said(merged), [("CVE-2026-0001", "fixed", "pkg:npm/a@1.0")])
+        alias = lambda name: statement("fixed", vulnerability={"name": name, "aliases": ["GHSA-1"]})
+        for documents in itertools.permutations((self.by("Ann", statement("under_investigation", name="GHSA-1")), self.by("Bob", alias("CVE-2026-0001")), self.by("Cy", alias("CVE-2026-0002")))):
+            merged, _ = self.merge(*documents)
+            self.assertEqual([name for name, *_ in self.said(merged)], ["CVE-2026-0001", "CVE-2026-0002", "GHSA-1"])
+
+    def test_a_chain_of_evidence_makes_one_product(self):
+        digest = "ab" * 32
+        package = lambda **more: {"type": "library", "name": "a", "version": "1.0", "bom-ref": "a", **more}
+        by = lambda name, state, cve, component: {"bomFormat": "CycloneDX", "specVersion": "1.6", "metadata": {"timestamp": "2026-01-01T00:00:00Z", "authors": [{"name": name}]}, "components": [component],
+                                                  "vulnerabilities": [{"id": cve, "affects": [{"ref": "a"}], "analysis": {"state": state, "detail": "d"}}]}
+        hashes = [{"alg": "SHA-256", "content": digest}]
+        documents = (by("Ann", "exploitable", "CVE-2026-0001", package(purl="pkg:npm/a@1.0")), by("Cy", "resolved", "CVE-2026-0002", package(purl="pkg:npm/a@1.0", hashes=hashes)), by("Bob", "resolved", "CVE-2026-0001", package(hashes=hashes)))
+        policy = '[[exception]]\nproduct = "pkg:npm/a@1.0"\nauthor = "Bob"\nreason = "tested"\n'
+        for order in itertools.permutations(documents):
+            _, report = self.merge(*order, expect=1)
+            self.assertEqual([len(claims) for claims in report["conflicts"]], [2])
+            merged, _ = self.merge(*order, policy=policy)
+            self.assertEqual([said[:2] for said in self.said(merged)], [("CVE-2026-0001", "fixed"), ("CVE-2026-0002", "fixed")])
+
+    def test_a_withdrawn_statement_is_in_the_report(self):
+        graph, _ = self.merge(self.by("Ann", statement()), self.by("Ann", statement("fixed", name="CVE-2026-0002")), to="spdx3")
+        gone = next(e for e in graph["@graph"] if "Vex" in e["type"])
+        gone["security_withdrawnTime"] = "2026-03-01T00:00:00Z"
+        merged, report = self.merge(graph, self.by("Bob", statement("fixed", name="CVE-2026-0003")))
+        self.assertEqual(len(merged["statements"]), 2)
+        self.assertIn((gone["spdxId"], "the statement was withdrawn"), [(loss["location"], loss["detail"]) for loss in report["inputs"][0]["losses"]])
 
     def test_a_document_without_a_statement_is_an_error(self):
         sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "name": "a", "bom-ref": "a"}]}

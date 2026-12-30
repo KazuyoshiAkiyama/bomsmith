@@ -1,4 +1,4 @@
-use bomsmith_compare::{fits_purl, fits_with_wildcard, policy_text as text};
+use bomsmith_compare::{SharedComponent, fits_purl, fits_with_wildcard, policy_text as text};
 use toml::{Table, Value};
 
 use crate::claims::Claim;
@@ -32,17 +32,15 @@ impl Exception {
         Ok(exception)
     }
 
-    fn fits(&self, claim: &Claim) -> bool {
+    fn fits(&self, claim: &Claim, shared: &[SharedComponent]) -> bool {
         let vulnerability = self.vulnerability.as_ref().is_none_or(|pattern| {
             let names = &mut claim.vulnerability_names.iter();
             names
                 .any(|name| fits_with_wildcard(&pattern.to_uppercase(), Some(&name.to_uppercase())))
         });
         let product = self.product.as_ref().is_none_or(|pattern| {
-            let identifiers = &mut claim.product_name.identifiers.iter();
-            fits_with_wildcard(pattern, Some(&claim.product_name.label))
-                || identifiers
-                    .any(|id| fits_with_wildcard(pattern, Some(id)) || fits_purl(pattern, id))
+            let names = &mut shared[claim.about.product].names.iter();
+            names.any(|name| fits_with_wildcard(pattern, Some(name)) || fits_purl(pattern, name))
         });
         vulnerability && product
     }
@@ -86,9 +84,13 @@ impl AuthorPolicy {
         })
     }
 
-    pub(crate) fn author_patterns_by_priority(&self, claims: &[&Claim]) -> Vec<&str> {
+    pub(crate) fn author_patterns_by_priority(
+        &self,
+        claims: &[&Claim],
+        shared: &[SharedComponent],
+    ) -> Vec<&str> {
         let exceptions = self.exceptions.iter();
-        let exceptions = exceptions.filter(|of| claims.iter().any(|claim| of.fits(claim)));
+        let exceptions = exceptions.filter(|of| claims.iter().any(|claim| of.fits(claim, shared)));
         let exceptions = exceptions.map(|of| of.author.as_str());
         exceptions
             .chain(self.authors.iter().map(String::as_str))

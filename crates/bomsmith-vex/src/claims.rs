@@ -1,8 +1,9 @@
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use bomsmith_compare::document::objects;
 use bomsmith_compare::{
-    Identities, SharedComponent, is_vex_statement, same_components, vulnerability_names,
+    Identities, SharedComponent, SharedComponents, is_vex_statement, shared_components,
+    vulnerability_names,
 };
 use bomsmith_model::graph::{Graph, Iri, Properties, Term, key};
 use bomsmith_model::vocabulary::member;
@@ -12,8 +13,9 @@ use crate::elements::BOMSMITH;
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct About {
     pub vulnerability: String,
-    pub product: Term,
-    pub part: Option<Term>,
+    /// The place of a component that the inputs share.
+    pub product: usize,
+    pub part: Option<usize>,
 }
 
 /// The name of an author, and then the external identifiers.
@@ -28,8 +30,6 @@ pub(crate) struct Claim {
     pub authors: BTreeSet<Author>,
     pub time: String,
     pub vulnerability_names: Vec<String>,
-    pub product_name: SharedComponent,
-    pub part_name: Option<SharedComponent>,
 }
 
 impl Claim {
@@ -59,17 +59,32 @@ fn author(graph: &Graph, agent: &Term) -> Author {
     names.map(|name| key(name).into_owned()).collect()
 }
 
-pub(crate) fn claims(graphs: &[&Graph], classes: &HashSet<Iri>) -> Vec<Claim> {
+pub(crate) struct Claims {
+    pub claims: Vec<Claim>,
+    pub shared: Vec<SharedComponent>,
+}
+
+pub(crate) fn claims(graphs: &[&Graph], classes: &HashSet<Iri>) -> Claims {
     let identities = Identities::new(graphs);
-    let same = same_components(graphs, classes);
+    let SharedComponents {
+        mut shared,
+        place_of_node,
+    } = shared_components(graphs, classes);
+
+    let all = place_of_node.iter().flatten();
+    let mut place_of_external: HashMap<Term, usize> =
+        all.map(|(node, place)| (node.clone(), *place)).collect();
     let mut claims = Vec::new();
-    for (input, (graph, same)) in graphs.iter().zip(same).enumerate() {
-        let named = |node: &Term| {
-            let known = same.get(node).cloned();
-            known.unwrap_or_else(|| SharedComponent {
-                first_node: node.clone(),
-                label: key(node).into_owned(),
-                identifiers: vec![key(node).into_owned()],
+    for (input, (graph, place_of_node)) in graphs.iter().zip(&place_of_node).enumerate() {
+        let mut place = |node: &Term| {
+            if let Some(place) = place_of_node.get(node) {
+                return *place;
+            }
+            *place_of_external.entry(node.clone()).or_insert_with(|| {
+                let label = key(node).into_owned();
+                let names = [label.clone()].into();
+                shared.push(SharedComponent { label, names });
+                shared.len() - 1
             })
         };
         for (node, properties) in &graph.nodes {
@@ -97,26 +112,24 @@ pub(crate) fn claims(graphs: &[&Graph], classes: &HashSet<Iri>) -> Vec<Claim> {
             let names = vulnerability_names(graph, vulnerability);
             for product in objects(properties, "to") {
                 let part = objects(properties, "security_assessedElement").next();
-                let part = part.filter(|part| *part != product).map(named);
-                let product_name = named(product);
+                let part = part.filter(|part| *part != product).map(&mut place);
+                let product_place = place(product);
                 claims.push(Claim {
                     input_index: input,
                     statement: node.clone(),
                     product: product.clone(),
                     about: About {
                         vulnerability: identities.of(&names),
-                        product: product_name.first_node.clone(),
-                        part: part.as_ref().map(|part| part.first_node.clone()),
+                        product: product_place,
+                        part,
                     },
                     status: status.to_owned(),
                     authors: authors.clone(),
                     time: time.clone().unwrap_or_default(),
                     vulnerability_names: names.clone(),
-                    product_name,
-                    part_name: part,
                 });
             }
         }
     }
-    claims
+    Claims { claims, shared }
 }
