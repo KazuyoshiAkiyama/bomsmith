@@ -1143,6 +1143,7 @@ Decided on 2026-12-27. The maintainer decided to publish all seven crates on cra
 - Each crate names the exact version of the other crates, such as `=0.1.0`. Their interface can change in any version, so an older `bomsmith` must not get a newer `bomsmith-check`. A release therefore publishes all crates again. The other option is `^0.1.0`, which lets one crate have a release of its own but needs a stable interface in each 0.1 version.
 - The links of `README.md` start with `/`. crates.io resolves a relative link from the folder of the crate, and a link that starts with `/` from the root of the repository, as GitHub does.
 - On 2026-12-29, the maintainer ordered the publication of version 0.1.0. There are nine crates since B59 and B70 added `bomsmith-validate` and `bomsmith-compare`. Only `xtask` keeps `publish = false`.
+- On 2026-12-30, the maintainer ordered version 0.2.0. It has ten crates, because B79 added `bomsmith-vex`.
 
 The publication has these steps:
 

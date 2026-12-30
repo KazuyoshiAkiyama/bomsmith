@@ -526,15 +526,15 @@ cosign verify-blob-attestation --key sbom.pub --bundle app.spdx.json.sigstore.js
 
 ## Write the results as SARIF
 
-`--sarif FILE` of `validate`, `check`, `drift`, and `vex validate` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.
+`--sarif FILE` of `validate`, `check`, `drift`, `vex validate`, and `vex drift` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.
 
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | The command succeeded. `restore` exits with 0 also when `givesInputBack` is `false`. |
-| 1 | `validate`, `check`, `drift`, or `vex validate` found a violation, `--verify` found a difference, tag-value cannot hold the document of `--tv`, `merge` or `vex merge` found a disagreement that the policy does not decide, or `verify` found that the signature is not valid. |
-| 2 | The arguments are wrong, or a file cannot be read or written, or the input is over a [limit](conversion-rules.md#13-input-limits). |
+| 1 | `validate`, `check`, `drift`, `vex validate`, or `vex drift` found a violation, `--verify` found a difference, tag-value cannot hold the document of `--tv`, `merge` or `vex merge` found a disagreement that the policy does not decide, or `verify` found that the signature is not valid. |
+| 2 | The arguments are wrong, or a file cannot be read or written, or the input is over a [limit](conversion-rules.md#13-input-limits), or a VEX statement cannot be written in the format of the output. |
 | 3 | `--fail-on-loss` is given and `summary.total` of the loss list is not 0, or `--fail-on-missing` is given and `notice` misses something. |
 
 ## Print the rules

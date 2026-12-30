@@ -526,15 +526,15 @@ bomsmith はオフラインで動作し、Sigstore の公開ログに記録し�
 
 ## SARIF 形式での結果の出力
 
-`validate`、`check`、`drift`、`vex validate` で `--sarif FILE` を指定すると、結果を SARIF 2.1.0 でも書く。GitHub などのコードスキャンのサービスは、このファイルを SBOM の該当する行に表示できる。違反は `error`、警告は `warning` になる。ファイルには `INPUT` のパスがそのまま入るので、リポジトリのルートからのパスで指定する。位置のない結果は1行目になる。GitHub が1つのファイルで受け付ける結果は、25,000件までである。
+`validate`、`check`、`drift`、`vex validate`、`vex drift` で `--sarif FILE` を指定すると、結果を SARIF 2.1.0 でも書く。GitHub などのコードスキャンのサービスは、このファイルを SBOM の該当する行に表示できる。違反は `error`、警告は `warning` になる。ファイルには `INPUT` のパスがそのまま入るので、リポジトリのルートからのパスで指定する。位置のない結果は1行目になる。GitHub が1つのファイルで受け付ける結果は、25,000件までである。
 
 ## 終了コード
 
 | コード | 意味 |
 | --- | --- |
 | 0 | コマンドが成功した。`restore` は、`givesInputBack` が `false` の場合も0で終わる。 |
-| 1 | `validate`、`check`、`drift`、`vex validate` のいずれかが違反を検出したか、`--verify` が違いを検出したか、`--tv` の文書を tag-value で表せないか、`merge` か `vex merge` がポリシーで決まらない相違を検出したか、`verify` が有効でない署名を検出した。 |
-| 2 | 引数が誤っているか、ファイルを読み書きできないか、入力が[上限](conversion-rules.md#13-入力の上限)を超えている。 |
+| 1 | `validate`、`check`、`drift`、`vex validate`、`vex drift` のいずれかが違反を検出したか、`--verify` が違いを検出したか、`--tv` の文書を tag-value で表せないか、`merge` か `vex merge` がポリシーで決まらない相違を検出したか、`verify` が有効でない署名を検出した。 |
+| 2 | 引数が誤っているか、ファイルを読み書きできないか、入力が[上限](conversion-rules.md#13-入力の上限)を超えているか、VEX の判定を出力の形式で書けない。 |
 | 3 | `--fail-on-loss` の指定があり、損失リストの `summary.total` が0でない。または、`--fail-on-missing` の指定があり、`notice` に不足がある。 |
 
 ## 規則の表示

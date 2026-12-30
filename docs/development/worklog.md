@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-30 | Prepared version 0.2.0 for crates.io, as the maintainer ordered (B44). It has ten crates, and `bomsmith-vex` is new. `CHANGELOG.md` lists the changes for users. No crate of this version is published yet. |
 | 2026-12-30 | The maintainer decided S1 to S11 (B80). In `vex merge`, a withdrawal counts in every input, and `--to csaf` keeps the CVSS scores. The IRIs of a CSAF document have a hash of its tracking identifier. |
 | 2026-12-30 | `vex extract --csaf` and `vex merge --to csaf` write CSAF 2.0. In a terminal, the commands ask for the values that no SBOM has. In a CI job, options give them (B78). |
 | 2026-12-30 | The `vex` commands read CSAF 2.0 documents of the category `csaf_vex`, and `vex validate` checks CSAF with the schemas of OASIS and FIRST (B78). |

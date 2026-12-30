@@ -1,0 +1,35 @@
+# Changelog
+
+This file lists the changes in each version of bomsmith that a user can notice.
+
+## Version 0.2.0
+
+### Added
+
+- `bomsmith vex` handles VEX documents in OpenVEX 0.2, CSAF 2.0, and SPDX 3.0.1. The [usage guide](/docs/usage.md#read-a-vex-document) describes its commands:
+  - `vex validate` checks a document against the official JSON Schema of its format.
+  - `vex to-spdx3` converts an OpenVEX or CSAF document to SPDX 3.0.1.
+  - `vex extract` writes the VEX statements of an SBOM as OpenVEX or CSAF. It can also write the SBOM without its security elements.
+  - `vex merge` makes one document of several, and a policy decides between authors who disagree.
+  - `vex diff` lists the claims that differ between two documents.
+  - `vex drift` compares claims with the SBOM of today and the results of scanners, and fails on a violation.
+- The policy of `merge` accepts the field `vexStatus`, which chooses the input whose VEX statements the output has.
+
+### Changed
+
+- `slice` reads only SPDX 3.0.1. For SPDX 2.3 or CycloneDX, run `bomsmith convert` first and slice its output.
+- `merge` stops when two inputs give one vulnerability different VEX statuses in the same product. In 0.1.0, the output had both statuses and no warning. To choose an input, set `vexStatus` in the policy. An entry with the field `*` also decides VEX statuses.
+- `merge` exits with 2 when two inputs use one IRI for VEX statements of different authors. In 0.1.0, the output had only one of the two statements and no warning.
+- `merge` accepts a document that has only VEX statements. Its statements join the components of the SBOMs, and a warning names each component that no SBOM has.
+- The report of `merge` has the new list `onlyInVex`. In `leftOut`, `annotation of a license` is now `annotation of a relationship`.
+- `slice` refuses a `--namespace` that is not an IRI.
+
+### Fixed
+
+- `slice` could turn a VEX statement about a part of a product into a statement about the whole product. It now keeps the identifier of the part. With `--drop-references`, it leaves the statement out and counts it in the report.
+- `slice` could write the name of a component that is not in the output, in the `tools` of a vulnerability.
+- `merge` could write a relationship to a license relationship that the policy had removed, so the output was not valid.
+
+## Version 0.1.0
+
+The first release. The [release notes](https://github.com/KazuyoshiAkiyama/bomsmith/releases/tag/v0.1.0) describe it.

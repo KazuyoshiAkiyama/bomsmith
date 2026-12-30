@@ -3,21 +3,21 @@ members = ["bomsmith", "crates/*", "xtask"]
 resolver = "2"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/KazuyoshiAkiyama/bomsmith"
 
 [workspace.dependencies]
-bomsmith-check = { path = "crates/bomsmith-check", version = "=0.1.0" }
-bomsmith-compare = { path = "crates/bomsmith-compare", version = "=0.1.0" }
-bomsmith-convert = { path = "crates/bomsmith-convert", version = "=0.1.0" }
-bomsmith-fmt-cdx = { path = "crates/bomsmith-fmt-cdx", version = "=0.1.0" }
-bomsmith-fmt-spdx2 = { path = "crates/bomsmith-fmt-spdx2", version = "=0.1.0" }
-bomsmith-fmt-spdx3 = { path = "crates/bomsmith-fmt-spdx3", version = "=0.1.0" }
-bomsmith-validate = { path = "crates/bomsmith-validate", version = "=0.1.0" }
-bomsmith-vex = { path = "crates/bomsmith-vex", version = "=0.1.0" }
-bomsmith-model = { path = "crates/bomsmith-model", version = "=0.1.0" }
+bomsmith-check = { path = "crates/bomsmith-check", version = "=0.2.0" }
+bomsmith-compare = { path = "crates/bomsmith-compare", version = "=0.2.0" }
+bomsmith-convert = { path = "crates/bomsmith-convert", version = "=0.2.0" }
+bomsmith-fmt-cdx = { path = "crates/bomsmith-fmt-cdx", version = "=0.2.0" }
+bomsmith-fmt-spdx2 = { path = "crates/bomsmith-fmt-spdx2", version = "=0.2.0" }
+bomsmith-fmt-spdx3 = { path = "crates/bomsmith-fmt-spdx3", version = "=0.2.0" }
+bomsmith-validate = { path = "crates/bomsmith-validate", version = "=0.2.0" }
+bomsmith-vex = { path = "crates/bomsmith-vex", version = "=0.2.0" }
+bomsmith-model = { path = "crates/bomsmith-model", version = "=0.2.0" }
 jsonschema = { version = "0.68", default-features = false, features = ["arbitrary-precision"] }
 regex = "1"
 serde_json = "1"

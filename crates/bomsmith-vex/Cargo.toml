@@ -1,7 +1,7 @@
 [package]
 name = "bomsmith-vex"
 version.workspace = true
-description = "Reads, writes, extracts, and merges VEX documents with the SPDX 3.0.1 model. The interface can change in any version."
+description = "Reads, writes, extracts, merges, and compares VEX documents with the SPDX 3.0.1 model. The interface can change in any version."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

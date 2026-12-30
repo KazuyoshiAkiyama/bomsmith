@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import json
 import pathlib
+import re
 import subprocess
+import tomllib
 import unittest
 
 ROOT = pathlib.Path(__file__).parent.parent
@@ -22,6 +24,13 @@ class ThirdParty(unittest.TestCase):
         rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in text.partition("| Dependency |")[2].partition("\n\n")[0].splitlines()[2:]]
         table = {tuple(row[:3]): set(row[3].split(", ")) for row in rows if row[3] != "CI checks"}
         self.assertEqual(table, expected)
+
+
+class Changelog(unittest.TestCase):
+    def test_the_first_version_is_the_version_of_the_workspace(self):
+        version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+        first = re.search(r"(?m)^## Version (.+)$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))[1]
+        self.assertEqual(first, version)
 
 
 if __name__ == "__main__":

@@ -75,7 +75,7 @@ bomsmith restore CONTEXT OUTPUT LOSSES.json RESTORED.json REPORT.json
 {
   "version": 5,
   "tool": "bomsmith",
-  "toolVersion": "0.1.0",
+  "toolVersion": "0.2.0",
   "from": {
     "version": "2.3",
     "format": "SPDX",

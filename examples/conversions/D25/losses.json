@@ -1,7 +1,7 @@
 {
   "version": 5,
   "tool": "bomsmith",
-  "toolVersion": "0.1.0",
+  "toolVersion": "0.2.0",
   "from": {
     "version": "1.6",
     "format": "CycloneDX",

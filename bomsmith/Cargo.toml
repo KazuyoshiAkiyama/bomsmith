@@ -1,7 +1,7 @@
 [package]
 name = "bomsmith"
 version.workspace = true
-description = "Converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, validates them, and checks them against rule packs"
+description = "Converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, validates and checks them, and handles VEX documents in OpenVEX and CSAF"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
