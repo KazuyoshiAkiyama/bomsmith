@@ -404,6 +404,39 @@ The first author in `authors` wins over the ones after it. An author is a name o
 
 When the policy does not decide, `vex merge` lists the claims, writes no output, and exits with 1. `lost` in `REPORT` has each claim that does not count, with the reason. `differences` has the other values in which the inputs disagree, such as the description of a vulnerability. There the value of the first input counts.
 
+## Compare VEX documents
+
+```sh
+bomsmith vex diff CONTEXT OLD NEW REPORT
+```
+
+`vex diff` lists the claims that `NEW` adds, removes, or changes. An input can be OpenVEX, or an SBOM with VEX statements in SPDX 3 or CycloneDX. A claim is what one author says about one vulnerability in one product. When a file has several claims of one author about the same product and vulnerability, `vex diff` compares the newest ones.
+
+It compares the status, the justification, the impact statement, the status notes, and the action statement. `onlyTimeChanged` in `REPORT` counts the claims in which only the time changed. The exit code is 0 even when the documents differ.
+
+## Find VEX claims that need a new look
+
+```sh
+bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]... [--policy FILE] [--sarif FILE]
+```
+
+`vex drift` compares the claims in `VEX` with `SBOM`, the SBOM of today. It exits with 1 when it finds a violation, so a CI job can stop there.
+
+| Finding | Meaning | Severity |
+| --- | --- | --- |
+| `version-changed` | The SBOM has the product, or the part that the claim names, only in another version. | Violation |
+| `fixed-but-detected` | The claim is `fixed`, but a scanner still finds the vulnerability. Needs `--detected`. | Violation |
+| `basis-changed` | The claim is `not_affected`, but the product, the part, or something that they need changed after the approval. Needs `--approved`. | Violation |
+| `conflict` | Claims disagree, and the policy does not decide. | Violation |
+| `product-gone` | The SBOM does not have the product or the part. | Warning |
+| `undecided` | A scanner finds a vulnerability that no claim is about. Needs `--detected`. | Warning |
+
+`--approved` is the SBOM for which the team accepted the claims. `vex drift` follows the relationships such as `contains` and `dependsOn` in both SBOMs, over any number of steps. It compares the versions, and the hashes when both SBOMs have one of the same algorithm. A relationship for the design, the development, the build, or a test does not count. Make both SBOMs with the same tool, because another tool often lists other components.
+
+`--detected` is the result of a scanner in CycloneDX, SPDX 3, or OpenVEX, and it can be given several times. For example, Trivy writes such a file with `trivy image --format cyclonedx --scanners vuln`. `--policy` has the form that `vex merge` reads.
+
+A claim about a Package URL without a version is about every version. A claim about a product also covers a vulnerability that a scanner finds in something that the product needs. When an option is absent, the finding `not-checked` names the checks that did not run.
+
 ## Sign an SBOM
 
 ```sh

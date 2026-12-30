@@ -404,6 +404,39 @@ reason = "The upstream project tested this version"
 
 ポリシーで決まらない場合、`vex merge` は判定を表示して、出力を書かずに終了コード1で終わる。`REPORT` の `lost` は、採用しなかった判定とその理由を示す。`differences` は、脆弱性の説明など、入力の間で異なるその他の値を示す。この場合は、先の入力の値を採用する。
 
+## VEX 文書の比較
+
+```sh
+bomsmith vex diff CONTEXT OLD NEW REPORT
+```
+
+`vex diff` は、`NEW` で追加、削除、変更された判定を表示する。入力には、OpenVEX のほか、VEX の判定を含む SPDX 3 か CycloneDX の SBOM を指定できる。1つの判定は、1人の作者が、1つの製品の1つの脆弱性について述べた内容である。同じ製品と脆弱性について、同じ作者の判定がファイルに複数ある場合は、最も新しい判定を比較する。
+
+比較するのは、状態、根拠、影響の説明、状態の補足、対応の内容である。`REPORT` の `onlyTimeChanged` は、時刻だけが変わった判定の件数を示す。違いがあっても、終了コードは0である。
+
+## 見直しが必要な VEX の判定の検出
+
+```sh
+bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]... [--policy FILE] [--sarif FILE]
+```
+
+`vex drift` は、`VEX` の判定を、今の SBOM である `SBOM` と照合する。違反を検出すると終了コード1で終わるため、CI のジョブを止められる。
+
+| 検出項目 | 意味 | 重大度 |
+| --- | --- | --- |
+| `version-changed` | 判定の対象の製品か部品が、SBOM には別のバージョンでしか存在しない。 | 違反 |
+| `fixed-but-detected` | 判定は `fixed` だが、スキャナーがその脆弱性をまだ検出している。`--detected` が必要である。 | 違反 |
+| `basis-changed` | 判定は `not_affected` だが、製品、部品、またはそれらが必要とするものが承認後に変わった。`--approved` が必要である。 | 違反 |
+| `conflict` | 判定が食い違い、ポリシーでも決まらない。 | 違反 |
+| `product-gone` | 判定の対象の製品か部品が SBOM にない。 | 警告 |
+| `undecided` | スキャナーが検出した脆弱性について、判定がない。`--detected` が必要である。 | 警告 |
+
+`--approved` には、判定を承認した時点の SBOM を指定する。`vex drift` は、両方の SBOM で `contains` や `dependsOn` などの関係を最後までたどる。比較するのはバージョンである。両方の SBOM に同じアルゴリズムのハッシュがある場合は、ハッシュも比較する。設計、開発、ビルド、テストのための関係は対象にしない。ツールが違うと記載されるコンポーネントも変わるため、2つの SBOM は同じツールで作成する。
+
+`--detected` には、CycloneDX、SPDX 3、OpenVEX のいずれかで書かれたスキャナーの結果を指定する。このオプションは複数回指定できる。例えば Trivy では、`trivy image --format cyclonedx --scanners vuln` でこの形式のファイルを作成できる。`--policy` の形式は `vex merge` と同じである。
+
+バージョンのない Package URL への判定は、すべてのバージョンを対象とする。製品への判定は、その製品が必要とするものからスキャナーが検出した脆弱性も対象に含む。オプションを省略した場合は、確認できなかった項目を `not-checked` で示す。
+
 ## SBOM への署名
 
 ```sh

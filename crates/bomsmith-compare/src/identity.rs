@@ -1,8 +1,8 @@
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::Hash;
 
-use bomsmith_model::graph::{Graph, Iri, Term, key};
+use bomsmith_model::graph::{Term, key};
 
 use crate::component::{Component, Field, Sbom, Value};
 use crate::diff::label;
@@ -132,9 +132,7 @@ impl Groups<'_> {
 }
 
 /// Unlike `same`, this joins any number of components, also those of one graph.
-pub fn shared_components(graphs: &[&Graph], classes: &HashSet<Iri>) -> SharedComponents {
-    let sboms = graphs.iter().map(|graph| Sbom::new(graph, classes));
-    let sboms: Vec<Sbom> = sboms.collect();
+pub fn shared_components(sboms: &[Sbom]) -> SharedComponents {
     let components = sboms.iter().flat_map(|sbom| &sbom.components);
     let components: Vec<&Component> = components.collect();
     let mut groups = Groups {

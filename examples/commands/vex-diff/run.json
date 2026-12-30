@@ -1,0 +1,9 @@
+{
+ "steps": [
+  {
+   "command": "vex diff spdx-context.jsonld vendor.openvex.json vendor-2.openvex.json report.json",
+   "exit": 0,
+   "message": "+ web 2.1.0: CVE-2026-0003: underInvestigationFor (Example Security)\n~ web 2.1.0: CVE-2026-0002 (Example Security): actionStatement Update to web 2.1.1. -> Update to web 2.1.2. The fix in 2.1.1 is not complete.\nclaims: added=1 removed=0 changed=1 onlyTimeChanged=1 equal=0"
+  }
+ ]
+}

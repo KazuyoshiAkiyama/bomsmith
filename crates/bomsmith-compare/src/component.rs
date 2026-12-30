@@ -141,7 +141,7 @@ pub(crate) struct Relationship {
 }
 
 pub struct Sbom {
-    pub(crate) components: Vec<Component>,
+    pub components: Vec<Component>,
     pub(crate) relationships: Vec<Relationship>,
 }
 

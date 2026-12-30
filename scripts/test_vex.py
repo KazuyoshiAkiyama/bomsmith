@@ -370,6 +370,122 @@ class MergeVex(unittest.TestCase):
         self.assertIn("no VEX statement", self.merge(sbom, openvex(statement()), expect=2))
 
 
+class Differ(unittest.TestCase):
+    def diff(self, old, new):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "old").write_text(json.dumps(old), encoding="utf-8")
+            (d / "new").write_text(json.dumps(new), encoding="utf-8")
+            p = run("diff", CONTEXT, d / "old", d / "new", d / "report")
+            self.assertEqual((p.returncode, p.stderr), (0, ""))
+            return p.stdout.splitlines(), json.loads((d / "report").read_text(encoding="utf-8"))
+
+    def test_what_the_claims_say_is_compared(self):
+        later = {"timestamp": "2026-02-01T00:00:00Z", "version": 2}
+        reason = lambda text: statement("not_affected", name="CVE-2026-0003", justification=text)
+        lines, report = self.diff(
+            openvex(statement(), statement("under_investigation", name="CVE-2026-0002"), reason("component_not_present"), statement(name="CVE-2026-0004")),
+            openvex(statement(), statement("affected", name="CVE-2026-0002", action_statement="update"), reason("vulnerable_code_not_present"), statement(name="CVE-2026-0005"), **later))
+        self.assertEqual([line[0] for line in lines], ["-", "+", "~", "~", "c"])
+        self.assertIn("status underInvestigationFor -> affects; actionStatement (none) -> update", lines[2])
+        self.assertIn("justification componentNotPresent -> vulnerableCodeNotPresent", lines[3])
+        self.assertEqual((report["removed"][0]["vulnerability"], report["added"][0]["vulnerability"]), ("CVE-2026-0004", "CVE-2026-0005"))
+        self.assertEqual((report["onlyTimeChanged"], report["equal"]), (1, 0))
+
+    def test_the_newest_claim_of_an_author_is_compared(self):
+        old = openvex(statement("under_investigation", timestamp="2025-01-01T00:00:00Z"), statement())
+        _, report = self.diff(old, openvex(statement()))
+        self.assertEqual((report["changed"], report["equal"]), ([], 1))
+
+
+class Drift(unittest.TestCase):
+    def sbom(self, *packages, depends=(), vulnerabilities=(), hashes={}):
+        """Each package is `name@version`, and `depends` has pairs of them."""
+        def component(text):
+            name, _, version = text.partition("@")
+            digest = [{"alg": "SHA-256", "content": hashes[text] * 32}] if text in hashes else []
+            return {"type": "library", "bom-ref": text, "name": name, "version": version, "purl": f"pkg:npm/{text}", "hashes": digest}
+        return {"bomFormat": "CycloneDX", "specVersion": "1.6", "metadata": {"timestamp": "2026-01-01T00:00:00Z"}, "components": [component(p) for p in packages],
+                "dependencies": [{"ref": a, "dependsOn": [b]} for a, b in depends],
+                "vulnerabilities": [{"id": name, "affects": [{"ref": ref}]} for name, ref in vulnerabilities]}
+
+    def drift(self, vex, sbom, approved=None, detected=(), policy=None, expect=0):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            def write(name, document):
+                (d / name).write_text(json.dumps(document), encoding="utf-8")
+                return d / name
+            options = ["--approved", write("approved", approved)] if approved else []
+            for place, document in enumerate(detected):
+                options += ["--detected", write(f"detected{place}", document)]
+            if policy:
+                (d / "policy").write_text(policy, encoding="utf-8")
+                options += ["--policy", d / "policy"]
+            p = run("drift", CONTEXT, write("vex", vex), write("sbom", sbom), d / "report", *options)
+            self.assertEqual((p.returncode, p.stderr), (expect, ""), p.stdout)
+            return [line.removeprefix("vex-drift/") for line in p.stdout.splitlines() if line.startswith("vex-drift/") and "not-checked" not in line]
+
+    not_affected = statement("not_affected", justification="vulnerable_code_not_in_execute_path")
+
+    def test_another_version_and_an_absent_product(self):
+        other = openvex(statement(), statement(products=["pkg:npm/gone@1"]))
+        lines = self.drift(other, self.sbom("a@2.0"), expect=1)
+        self.assertEqual(lines, ["version-changed: a 1.0: CVE-2026-0001: fixedIn (the SBOM has only a 2.0)", "product-gone: gone 1: CVE-2026-0001: fixedIn (the SBOM does not have gone 1)"])
+        self.assertEqual(self.drift(other, self.sbom("a@1.0", "a@2.0", "gone@1")), [])
+        self.assertEqual(self.drift(openvex(statement(products=["pkg:npm/a"])), self.sbom("a@2.0")), [])
+
+    def test_a_scanner_still_finds_a_fixed_vulnerability(self):
+        found = self.sbom("a@1.0", vulnerabilities=[("CVE-2026-0001", "a@1.0"), ("CVE-2026-0009", "a@1.0")])
+        lines = self.drift(openvex(statement()), self.sbom("a@1.0"), detected=[found, found], expect=1)
+        self.assertEqual(lines, ["fixed-but-detected: a 1.0: CVE-2026-0001: fixedIn (a scanner finds it in a 1.0)", "undecided: a 1.0: CVE-2026-0009 has no claim"])
+        by_trowl = openvex(statement("under_investigation"))
+        self.assertEqual(len(self.drift(openvex(statement()), self.sbom("a@1.0"), detected=[by_trowl], expect=1)), 1)
+        self.assertEqual(self.drift(openvex(statement()), self.sbom("a@1.0"), detected=[openvex(statement())]), [])
+
+    def test_a_claim_about_a_product_covers_what_is_in_it(self):
+        sbom = self.sbom("a@1.0", "b@1.0", "c@1.0", depends=[("a@1.0", "b@1.0")])
+        found = self.sbom("b@1.0", "c@1.0", vulnerabilities=[("CVE-2026-0001", "b@1.0"), ("CVE-2026-0001", "c@1.0")])
+        self.assertEqual(self.drift(openvex(self.not_affected), sbom, detected=[found]), ["undecided: c 1.0: CVE-2026-0001 has no claim"])
+
+    def test_the_basis_is_every_dependency(self):
+        chain = [("a@1.0", "b@1.0"), ("b@1.0", "c@1.0")]
+        approved = self.sbom("a@1.0", "b@1.0", "c@1.0", "x@1.0", depends=chain, hashes={"b@1.0": "aa"})
+        self.assertEqual(self.drift(openvex(self.not_affected), approved, approved), [])
+        now = self.sbom("a@1.0", "b@1.0", "c@2.0", "x@2.0", depends=[chain[0], ("b@1.0", "c@2.0")], hashes={"b@1.0": "bb"})
+        (line,) = self.drift(openvex(self.not_affected), now, approved, expect=1)
+        self.assertEqual(line, "basis-changed: a 1.0: CVE-2026-0001: doesNotAffect (pkg:npm/b 1.0 has another hash; pkg:npm/c 1.0 -> 2.0)")
+        self.assertEqual(self.drift(openvex(statement()), now, approved), [])
+        cut = self.sbom("a@1.0", "b@1.0", "c@1.0", depends=[chain[0]])
+        self.assertIn("pkg:npm/c 1.0 is gone", self.drift(openvex(self.not_affected), cut, approved, expect=1)[0])
+        self.assertIn("the approved SBOM does not have a 1.0", self.drift(openvex(self.not_affected), now, self.sbom("a@0.9"), expect=1)[0])
+
+    def test_a_tool_of_the_build_is_no_basis(self):
+        def spdx(version, scope):
+            package = lambda name, version: {"type": "software_Package", "spdxId": f"urn:{name}", "creationInfo": "_:c", "name": name, "software_packageVersion": version, "software_packageUrl": f"pkg:npm/{name}@{version}"}
+            needs = {"type": "LifecycleScopedRelationship", "spdxId": "urn:r", "creationInfo": "_:c", "from": "urn:a", "relationshipType": "dependsOn", "scope": scope, "to": ["urn:b"]}
+            return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+                {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": ["urn:ann"]},
+                {"type": "Person", "spdxId": "urn:ann", "creationInfo": "_:c", "name": "ann"}, package("a", "1.0"), package("b", version), needs]}
+        self.assertEqual(self.drift(openvex(self.not_affected), spdx("2", "test"), spdx("1", "test")), [])
+        self.assertEqual(len(self.drift(openvex(self.not_affected), spdx("2", "runtime"), spdx("1", "runtime"), expect=1)), 1)
+
+    def test_a_conflict_needs_the_policy(self):
+        of = Extract()
+        vex = of.sbom(of.vex("Fixed", "fixedIn"), of.vex("Affected", "affects", id="urn:other", creationInfo="_:other", security_actionStatement="update"))
+        vex["@graph"] += [{"type": "CreationInfo", "@id": "_:other", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": ["urn:bob"]},
+                          {"type": "Person", "spdxId": "urn:bob", "creationInfo": "_:other", "name": "bob"}]
+        (line,) = self.drift(vex, vex, expect=1)
+        self.assertTrue(line.startswith("conflict: "), line)
+        self.assertEqual(self.drift(vex, vex, policy='authors = ["bob"]'), [])
+
+    def test_a_document_without_a_statement_is_an_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "sbom").write_text(json.dumps(self.sbom("a@1.0")), encoding="utf-8")
+            p = run("drift", CONTEXT, d / "sbom", d / "sbom", d / "report")
+            self.assertEqual((p.returncode, "no VEX statement" in p.stderr, (d / "report").exists()), (2, True, False))
+
+
 class Extract(unittest.TestCase):
     def extract(self, sbom, *formats, expect=0):
         with tempfile.TemporaryDirectory() as d:

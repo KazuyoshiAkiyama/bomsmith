@@ -1,12 +1,16 @@
 //! The interface of this crate can change in any version.
 
 mod claims;
+mod diff;
+mod drift;
 mod elements;
 mod extract;
 mod merge;
 mod openvex;
 mod policy;
 
+pub use diff::{Diff, diff};
+pub use drift::{DriftInputs, drift};
 pub use extract::{CountOfClass, without_security};
 pub use merge::{Input, Merged, merge};
 pub use openvex::{Identity, read as read_openvex, write as write_openvex};

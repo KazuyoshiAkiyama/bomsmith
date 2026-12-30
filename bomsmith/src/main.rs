@@ -45,6 +45,8 @@ const USAGE: &str = "usage:
   bomsmith vex validate CONTEXT INPUT REPORT [--sarif FILE]
   bomsmith vex to-spdx3 CONTEXT INPUT OUTPUT REPORT
   bomsmith vex extract CONTEXT SBOM REPORT --openvex FILE [--sbom FILE]
+  bomsmith vex diff CONTEXT OLD NEW REPORT
+  bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]... [--policy FILE] [--sarif FILE]
   bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|spdx3) [--policy FILE] INPUT INPUT...
   bomsmith loss-list-schema
   bomsmith tables

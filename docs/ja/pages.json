@@ -475,5 +475,15 @@
  "The vendor of `web` and an upstream project both send a VEX document. For CVE-2026-0002 in `web`, the vendor says `affected`, and the upstream project says `under_investigation`.": "`web` の供給元と上流のプロジェクトが、それぞれ VEX 文書を送ってきた。`web` の CVE-2026-0002 について、供給元は `affected`、上流のプロジェクトは `under_investigation` と判定している。",
  "The first command stops with exit code 1 and lists the two claims. With `vex.toml`, the claim of the vendor counts, and `vex merge` writes one document with three claims.": "1つ目のコマンドは、2つの判定を表示して終了コード1で止まる。`vex.toml` を指定すると、供給元の判定が有効になる。その結果、`vex merge` は3つの判定を持つ1つの文書を書く。",
  "The newest claim is not always the right one when the authors differ. `vex merge` does not choose between two authors without a policy.": "作者が違う場合は、新しい判定が正しいとは限らない。そのため、`vex merge` はポリシーなしで作者を選ばない。",
- "The policy names the vendor by its address before the upstream project. The report lists the claim that lost and the reason.": "ポリシーでは、上流のプロジェクトより先に供給元のメールアドレスを指定している。報告には、採用しなかった判定とその理由が記載される。"
+ "The policy names the vendor by its address before the upstream project. The report lists the claim that lost and the reason.": "ポリシーでは、上流のプロジェクトより先に供給元のメールアドレスを指定している。報告には、採用しなかった判定とその理由が記載される。",
+ "List what a new VEX document changes with `vex diff`": "`vex diff` による新旧の VEX 文書の比較",
+ "The vendor of `web` sends a second version of its VEX document. The team wants to read only what is new in it.": "`web` の供給元が、VEX 文書の新しいバージョンを送ってきた。チームは、新しくなった部分だけを読みたい。",
+ "`vex diff` lists one new claim and one changed claim. It counts the claim that has only a new time.": "`vex diff` は、追加された判定を1件、変更された判定を1件表示する。時刻だけが新しい判定は、件数だけを示す。",
+ "The time and the version of the document change in every version, so a comparison of the text shows every statement. `vex diff` compares the claims.": "文書の時刻とバージョンは毎回変わるため、テキストを比較するとすべての判定が違って見える。`vex diff` は判定の内容を比較する。",
+ "The status of CVE-2026-0002 is still `affected`, but the action is another one. A reader who compares only the status does not see this.": "CVE-2026-0002 の状態は `affected` のままだが、対応の内容が変わっている。状態だけを比べると、この変更に気付かない。",
+ "Find the VEX claims that a new build makes doubtful with `vex drift`": "`vex drift` による、新しいビルドで見直しが必要な VEX の判定の検出",
+ "The team accepted `vendor.openvex.json` for the build in `web.cdx.json`. `web-rebuilt.cdx.json` is the SBOM of a new build, and `web-scan.cdx.json` is what a scanner finds in it.": "チームは、`web.cdx.json` のビルドについて `vendor.openvex.json` を承認した。`web-rebuilt.cdx.json` は新しいビルドの SBOM、`web-scan.cdx.json` はそのビルドをスキャナーで調べた結果である。",
+ "With only the new SBOM, `vex drift` finds no violation. With the approved SBOM and the scan, it exits with 1, because the vendor did not judge this build of `openssl`.": "新しい SBOM だけを指定すると、`vex drift` は違反を検出しない。承認時の SBOM とスキャンの結果も指定すると、終了コード1で終わる。供給元がこの構成の `openssl` を判定していないためである。",
+ "The claim says that CVE-2026-0001 does not affect `web` in its part `openssl`. `openssl` now needs `zlib`, so the ground of the claim changed although its version is the same.": "この判定は、CVE-2026-0001 が `web` の部品 `openssl` を通じて影響することはないと述べている。`openssl` のバージョンは同じだが、新たに `zlib` を必要とするため、判定の前提が変わった。",
+ "The first report names the checks that did not run. The second one also warns about CVE-2026-0004, for which no claim exists.": "1つ目の報告は、確認できなかった項目を示す。2つ目の報告は、判定のない CVE-2026-0004 についても警告する。"
 }

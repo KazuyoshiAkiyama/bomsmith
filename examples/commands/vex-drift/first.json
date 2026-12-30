@@ -1,0 +1,23 @@
+{
+  "checks": [
+    {
+      "id": "vex-drift",
+      "violations": 0,
+      "warnings": 0,
+      "results": [
+        {
+          "rule": "vex-drift/not-checked",
+          "severity": "info",
+          "component": "vex-drift",
+          "message": "without --approved, bomsmith does not check basis-changed"
+        },
+        {
+          "rule": "vex-drift/not-checked",
+          "severity": "info",
+          "component": "vex-drift",
+          "message": "without --detected, bomsmith does not check fixed-but-detected and undecided"
+        }
+      ]
+    }
+  ]
+}

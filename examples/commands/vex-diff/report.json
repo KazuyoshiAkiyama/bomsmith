@@ -1,0 +1,51 @@
+{
+  "added": [
+    {
+      "author": "Example Security",
+      "product": "web 2.1.0",
+      "status": "underInvestigationFor",
+      "time": "2026-02-01T09:00:00Z",
+      "vulnerability": "CVE-2026-0003"
+    }
+  ],
+  "changed": [
+    {
+      "changes": [
+        {
+          "field": "actionStatement",
+          "new": "Update to web 2.1.2. The fix in 2.1.1 is not complete.",
+          "old": "Update to web 2.1.1."
+        }
+      ],
+      "new": {
+        "author": "Example Security",
+        "product": "web 2.1.0",
+        "status": "affects",
+        "time": "2026-02-01T09:00:00Z",
+        "vulnerability": "CVE-2026-0002"
+      },
+      "old": {
+        "author": "Example Security",
+        "product": "web 2.1.0",
+        "status": "affects",
+        "time": "2026-01-15T09:00:00Z",
+        "vulnerability": "CVE-2026-0002"
+      }
+    }
+  ],
+  "equal": 0,
+  "inputs": [
+    {
+      "input": "vendor.openvex.json",
+      "losses": [],
+      "warnings": []
+    },
+    {
+      "input": "vendor-2.openvex.json",
+      "losses": [],
+      "warnings": []
+    }
+  ],
+  "onlyTimeChanged": 1,
+  "removed": []
+}

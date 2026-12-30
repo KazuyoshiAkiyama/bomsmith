@@ -5,7 +5,7 @@ use bomsmith_compare::Settings;
 use bomsmith_fmt_spdx3::Model;
 use bomsmith_model::json::{self, Json, Number};
 use bomsmith_validate::{Format, check_schema};
-use bomsmith_vex::{AuthorPolicy, Identity, Input, REPORT_KEYS, Read, Report};
+use bomsmith_vex::{AuthorPolicy, DriftInputs, Identity, Input, REPORT_KEYS, Read, Report};
 use bomsmith_vex::{read_openvex, without_security, write_openvex};
 
 use super::comparison::{is_spdx3, read_graph, read_policy};
@@ -25,6 +25,10 @@ pub(super) fn run(arguments: &[&str]) -> Result<ExitCode, String> {
         ["to-spdx3", context, input, output, report] => to_spdx3(context, input, output, report),
         ["extract", context, sbom, report, ref options @ ..] => {
             extract(context, sbom, report, options)
+        }
+        ["diff", context, old, new, report] => diff(context, old, new, report),
+        ["drift", context, vex, sbom, report, ref options @ ..] => {
+            drift(context, [vex, sbom, report], options)
         }
         ["merge", context, output, report, ref rest @ ..] => merge(context, output, report, rest),
         _ => Err(USAGE.to_owned()),
@@ -145,6 +149,87 @@ fn read_as_graph(input: &str, time: &str, model: &Model) -> Result<Read, String>
         graph: read_graph(input, file_name(input), Some(time), model)?.1,
         report: Report::default(),
     })
+}
+
+fn report_of_input(input: &str, report: &Report) -> Json {
+    let Json::Object(mut fields) = report.to_json() else {
+        return Json::Null;
+    };
+    fields.insert("input".to_owned(), input.into());
+    Json::Object(fields)
+}
+
+fn diff(context: &str, old: &str, new: &str, report: &str) -> Result<ExitCode, String> {
+    let model = read_model(context)?;
+    let time = time_of_run()?;
+    let of_old = read_as_graph(old, &time, &model)?;
+    let of_new = read_as_graph(new, &time, &model)?;
+    let diff = bomsmith_vex::diff(&of_old.graph, &of_new.graph, &model.classes);
+    let Json::Object(mut json) = diff.report() else {
+        return Err("the report is no object".to_owned());
+    };
+    let inputs = [(old, &of_old.report), (new, &of_new.report)];
+    let inputs = inputs.map(|(input, report)| report_of_input(input, report));
+    json.insert("inputs".to_owned(), Json::Array(inputs.into()));
+    write_file(report, &Json::Object(json).pretty(&REPORT_KEYS))?;
+    print(&diff.summary())?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn drift(
+    context: &str,
+    [vex, sbom, report]: [&str; 3],
+    mut options: &[&str],
+) -> Result<ExitCode, String> {
+    let (mut approved, mut policy, mut sarif) = (None, None, None);
+    let mut detected = Vec::new();
+    while let [option, rest @ ..] = options {
+        let (file, rest) = rest.split_first().ok_or(USAGE)?;
+        options = rest;
+        let slot = match *option {
+            "--approved" => &mut approved,
+            "--policy" => &mut policy,
+            "--sarif" => &mut sarif,
+            "--detected" => {
+                detected.push(*file);
+                continue;
+            }
+            _ => return Err(USAGE.to_owned()),
+        };
+        if slot.replace(*file).is_some() {
+            return Err(USAGE.to_owned());
+        }
+    }
+    let policy = match policy {
+        None => AuthorPolicy::default(),
+        Some(path) => read_policy(path, AuthorPolicy::parse)?,
+    };
+    let model = read_model(context)?;
+    let time = time_of_run()?;
+    let graph = |input: &str| Ok::<_, String>(read_as_graph(input, &time, &model)?.graph);
+    let sbom_graph = |input: &str| {
+        let read = read_graph(input, file_name(input), Some(&time), &model)?;
+        Ok::<_, String>(read.1)
+    };
+    let approved = approved.map(sbom_graph).transpose()?;
+    let detected = detected.into_iter().map(graph);
+    let detected = detected.collect::<Result<Vec<_>, _>>()?;
+    let inputs = DriftInputs {
+        vex: (vex, &graph(vex)?),
+        sbom: &sbom_graph(sbom)?,
+        approved: approved.as_ref(),
+        detected: &detected,
+    };
+    let outcome = bomsmith_vex::drift(&inputs, &policy, &model.classes)?;
+    for diagnostic in &outcome.diagnostics {
+        print(&format!("{}: {}\n", diagnostic.rule, diagnostic.message))?;
+    }
+    let files = Files {
+        format: "vex",
+        input: vex,
+        report,
+    };
+    files.write(vec![outcome], sarif)
 }
 
 fn merge(context: &str, output: &str, report: &str, mut rest: &[&str]) -> Result<ExitCode, String> {

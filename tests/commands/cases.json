@@ -170,6 +170,46 @@
      "outputs": {"web.openvex.json": ["\"status\": \"affected\""], "report.json": ["\"reason\": "]}}
    ],
    "checks": [["web.openvex.json", "has", "CVE-2026-0003"], ["web.openvex.json", "lacks", "under_investigation"], ["report.json", "has", "the policy prefers another author"]]
+  },
+  {
+   "id": "vex-diff",
+   "title": "List what a new VEX document changes with `vex diff`",
+   "situation": "The vendor of `web` sends a second version of its VEX document. The team wants to read only what is new in it.",
+   "result": "`vex diff` lists one new claim and one changed claim. It counts the claim that has only a new time.",
+   "reason": "The time and the version of the document change in every version, so a comparison of the text shows every statement. `vex diff` compares the claims.",
+   "look": "The status of CVE-2026-0002 is still `affected`, but the action is another one. A reader who compares only the status does not see this.",
+   "record": "B78",
+   "inputs": {
+    "vendor.openvex.json": ["Update to web 2.1.1."],
+    "vendor-2.openvex.json": ["Update to web 2.1.2.", "\"name\": \"CVE-2026-0003\""]
+   },
+   "steps": [
+    {"command": "vex diff spdx-context.jsonld vendor.openvex.json vendor-2.openvex.json report.json", "exit": 0,
+     "outputs": {"report.json": ["\"field\": \"actionStatement\"", "\"onlyTimeChanged\": 1"]}}
+   ],
+   "checks": [["report.json", "has", "CVE-2026-0003"], ["report.json", "lacks", "CVE-2026-0001"]]
+  },
+  {
+   "id": "vex-drift",
+   "title": "Find the VEX claims that a new build makes doubtful with `vex drift`",
+   "situation": "The team accepted `vendor.openvex.json` for the build in `web.cdx.json`. `web-rebuilt.cdx.json` is the SBOM of a new build, and `web-scan.cdx.json` is what a scanner finds in it.",
+   "result": "With only the new SBOM, `vex drift` finds no violation. With the approved SBOM and the scan, it exits with 1, because the vendor did not judge this build of `openssl`.",
+   "reason": "The claim says that CVE-2026-0001 does not affect `web` in its part `openssl`. `openssl` now needs `zlib`, so the ground of the claim changed although its version is the same.",
+   "look": "The first report names the checks that did not run. The second one also warns about CVE-2026-0004, for which no claim exists.",
+   "record": "B78",
+   "inputs": {
+    "vendor.openvex.json": ["\"status\": \"not_affected\""],
+    "web.cdx.json": ["\"dependsOn\": [\"openssl\"]"],
+    "web-rebuilt.cdx.json": ["\"dependsOn\": [\"zlib\"]"],
+    "web-scan.cdx.json": ["\"id\": \"CVE-2026-0004\""]
+   },
+   "steps": [
+    {"command": "vex drift spdx-context.jsonld vendor.openvex.json web-rebuilt.cdx.json first.json", "exit": 0,
+     "outputs": {"first.json": ["vex-drift/not-checked"]}},
+    {"command": "vex drift spdx-context.jsonld vendor.openvex.json web-rebuilt.cdx.json second.json --approved web.cdx.json --detected web-scan.cdx.json", "exit": 1,
+     "outputs": {"second.json": ["vex-drift/basis-changed", "vex-drift/undecided"]}}
+   ],
+   "checks": [["second.json", "has", "pkg:generic/zlib 1.3.1 is new"], ["second.json", "lacks", "not-checked"]]
   }
  ]
 }

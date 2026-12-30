@@ -1,0 +1,14 @@
+{
+ "steps": [
+  {
+   "command": "vex drift spdx-context.jsonld vendor.openvex.json web-rebuilt.cdx.json first.json",
+   "exit": 0,
+   "message": "vex-drift/not-checked: without --approved, bomsmith does not check basis-changed\nvex-drift/not-checked: without --detected, bomsmith does not check fixed-but-detected and undecided\nvex-drift\tviolations=0\twarnings=0"
+  },
+  {
+   "command": "vex drift spdx-context.jsonld vendor.openvex.json web-rebuilt.cdx.json second.json --approved web.cdx.json --detected web-scan.cdx.json",
+   "exit": 1,
+   "message": "vex-drift/basis-changed: web 2.1.0: CVE-2026-0001 in openssl 3.0.11: doesNotAffect (pkg:generic/zlib 1.3.1 is new)\nvex-drift/undecided: zlib 1.3.1: CVE-2026-0004 has no claim\nvex-drift\tviolations=1\twarnings=1"
+  }
+ ]
+}

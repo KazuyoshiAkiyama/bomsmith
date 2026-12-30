@@ -1,0 +1,27 @@
+{
+  "checks": [
+    {
+      "id": "vex-drift",
+      "violations": 1,
+      "warnings": 1,
+      "results": [
+        {
+          "rule": "vex-drift/basis-changed",
+          "severity": "violation",
+          "component": "vex-drift",
+          "focus": "https://example.org/vex/web-1#statement-1",
+          "path": [],
+          "message": "web 2.1.0: CVE-2026-0001 in openssl 3.0.11: doesNotAffect (pkg:generic/zlib 1.3.1 is new)"
+        },
+        {
+          "rule": "vex-drift/undecided",
+          "severity": "warning",
+          "component": "vex-drift",
+          "focus": "urn:bomsmith:cdx:3390fa8b9ca7148a#zlib",
+          "path": [],
+          "message": "zlib 1.3.1: CVE-2026-0004 has no claim"
+        }
+      ]
+    }
+  ]
+}

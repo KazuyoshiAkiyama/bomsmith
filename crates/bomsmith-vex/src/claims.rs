@@ -1,11 +1,12 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use bomsmith_compare::document::objects;
 use bomsmith_compare::{
-    Identities, SharedComponent, SharedComponents, is_vex_statement, shared_components,
+    Identities, Sbom, SharedComponent, SharedComponents, is_vex_statement, shared_components,
     vulnerability_names,
 };
-use bomsmith_model::graph::{Graph, Iri, Properties, Term, key};
+use bomsmith_model::graph::{Graph, Properties, Term, key};
+use bomsmith_model::json;
 use bomsmith_model::vocabulary::member;
 
 use crate::elements::BOMSMITH;
@@ -43,7 +44,7 @@ impl Claim {
     }
 }
 
-fn text(properties: &Properties, property: &str) -> Option<String> {
+pub(crate) fn text(properties: &Properties, property: &str) -> Option<String> {
     let first = objects(properties, property).next()?;
     Some(key(first).into_owned())
 }
@@ -59,17 +60,20 @@ fn author(graph: &Graph, agent: &Term) -> Author {
     names.map(|name| key(name).into_owned()).collect()
 }
 
+/// The claims of several documents, whose products are compared across all of them.
 pub(crate) struct Claims {
     pub claims: Vec<Claim>,
     pub shared: Vec<SharedComponent>,
+    pub identities: Identities,
+    pub place_of_node: Vec<HashMap<Term, usize>>,
 }
 
-pub(crate) fn claims(graphs: &[&Graph], classes: &HashSet<Iri>) -> Claims {
+pub(crate) fn claims(graphs: &[&Graph], sboms: &[Sbom]) -> Claims {
     let identities = Identities::new(graphs);
     let SharedComponents {
         mut shared,
         place_of_node,
-    } = shared_components(graphs, classes);
+    } = shared_components(sboms);
 
     let all = place_of_node.iter().flatten();
     let mut place_of_external: HashMap<Term, usize> =
@@ -131,5 +135,60 @@ pub(crate) fn claims(graphs: &[&Graph], classes: &HashSet<Iri>) -> Claims {
             }
         }
     }
-    Claims { claims, shared }
+    Claims {
+        claims,
+        shared,
+        identities,
+        place_of_node,
+    }
+}
+
+impl Claims {
+    pub fn groups(&self, input_index: Option<usize>) -> Vec<Vec<usize>> {
+        let mut groups: BTreeMap<&About, Vec<usize>> = BTreeMap::new();
+        for (place, claim) in self.claims.iter().enumerate() {
+            if input_index.is_none_or(|input| claim.input_index == input) {
+                groups.entry(&claim.about).or_default().push(place);
+            }
+        }
+        groups.into_values().collect()
+    }
+
+    /// The product and the vulnerability of a claim.
+    pub fn subject(&self, claim: &Claim) -> String {
+        let label = |place: usize| self.shared[place].label.as_str();
+        let part = claim.about.part;
+        let part = part.map_or(String::new(), |part| format!(" in {}", label(part)));
+        let name = &claim.vulnerability_names[0];
+        format!("{}: {name}{part}", label(claim.about.product))
+    }
+
+    pub fn conflict(&self, places: &[usize], inputs: &[&str]) -> String {
+        let claims = places.iter().map(|place| &self.claims[*place]);
+        let said = claims.map(|claim| {
+            let input = inputs[claim.input_index];
+            let (status, author) = (&claim.status, claim.author());
+            format!("{status} ({author}, {}, {input})", claim.time)
+        });
+        let said = said.collect::<Vec<_>>().join(" | ");
+        format!("{}: {said}", self.subject(&self.claims[places[0]]))
+    }
+
+    pub fn json(&self, claim: &Claim) -> json::Object {
+        let label = |place: usize| self.shared[place].label.as_str().into();
+        let fields = [
+            (
+                "vulnerability",
+                claim.vulnerability_names[0].as_str().into(),
+            ),
+            ("product", label(claim.about.product)),
+            ("status", claim.status.as_str().into()),
+            ("author", claim.author().as_str().into()),
+            ("time", claim.time.as_str().into()),
+        ];
+        let part = claim.about.part.map(|part| ("part", label(part)));
+        let fields = fields.into_iter().chain(part);
+        let fields = fields.map(|(name, value)| (name.to_owned(), value));
+        fields.collect()
+    }
 }

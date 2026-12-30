@@ -1,0 +1,18 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-02-01T09:00:00Z",
+    "authors": [{ "name": "Example Security", "email": "security@example.org" }],
+    "component": { "bom-ref": "web", "type": "application", "name": "web", "version": "2.1.0", "purl": "pkg:npm/web@2.1.0" }
+  },
+  "components": [
+    { "bom-ref": "openssl", "type": "library", "name": "openssl", "version": "3.0.11", "purl": "pkg:generic/openssl@3.0.11" },
+    { "bom-ref": "zlib", "type": "library", "name": "zlib", "version": "1.3.1", "purl": "pkg:generic/zlib@1.3.1" }
+  ],
+  "dependencies": [
+    { "ref": "web", "dependsOn": ["openssl"] },
+    { "ref": "openssl", "dependsOn": ["zlib"] }
+  ]
+}
