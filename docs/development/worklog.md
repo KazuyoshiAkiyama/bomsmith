@@ -212,7 +212,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 ## What to do next
 
-1. Treat the slow inputs of `docs/development/rust-implementation.md`, "Speed and memory".
+1. Treat the slow inputs of `docs/development/rust-implementation.md`, "Speed and memory". The size of a loss list for a large SBOM waits for the decision of B81.
 2. Changes that the maintainer orders after a review. The maintainer has not reviewed these parts.
    - The judgments of B43 in `docs/development/open-questions.md`, which the conversion examples show.
    - Rows G1 to G48 of `docs/development/ambiguities.md`, and the loss patterns of `docs/conversion-rules.md`.

@@ -190,3 +190,72 @@ These changes were tried on 2026-12-28 and left out, because the number of instr
 - A linear search in the properties of a node.
 - For the labels of blank nodes, a table with only the blank nodes and the nodes that name them. This was tried on 2026-12-29 with two images of Yocto 5.3.4. The search for the new name of each node costs more than the table.
 - `write_pretty` without a sort of the keys.
+
+## Large real SBOMs
+
+These numbers are of two SBOMs of Automotive Grade Linux Vimba 22.0.1, both SPDX 3.0.1. `docs/development/real-sboms.md` gives their origin. The old one has 83 MB and 108,390 elements. The new one has 91 MB and 117,098 elements, of which 81,139 are files and 7,704 are packages. The commands with one input read the new one, and `convert json`, `convert tv`, and `convert cdx` read the output of the conversion from it.
+
+`scripts/measure_large.py` ran every command in turn three times on 2026-12-31, on a computer with 16 cores that also did other work, so some runs needed up to twice the time of others. Memory is the highest value of the three runs.
+
+| Command | Median | Range | Memory |
+| --- | --- | --- | --- |
+| `convert spdx3` | 13.6 s | 12.5 s to 14.1 s | 1.04 GB |
+| `convert spdx3 --loss-list` | 60.8 s | 60.2 s to 63.6 s | 4.34 GB |
+| `convert spdx3-to-cdx` | 14.9 s | 11.1 s to 16.0 s | 1.10 GB |
+| `convert spdx3-to-cdx --loss-list` | 42.4 s | 37.5 s to 50.6 s | 3.54 GB |
+| `convert json` | 6.9 s | 6.4 s to 7.2 s | 0.83 GB |
+| `convert json --loss-list` | 22.4 s | 20.7 s to 27.2 s | 2.17 GB |
+| `convert tv` | 7.6 s | 7.1 s to 11.3 s | 0.82 GB |
+| `convert cdx` | 3.8 s | 3.7 s to 5.7 s | 0.53 GB |
+| `convert cdx --loss-list` | 9.9 s | 9.3 s to 14.4 s | 1.28 GB |
+| `restore from SPDX 2.3` | 27.5 s | 25.5 s to 48.5 s | 3.77 GB |
+| `restore from CycloneDX` | 29.0 s | 16.7 s to 37.8 s | 2.55 GB |
+| `validate spdx3` | 23.9 s | 13.7 s to 25.5 s | 0.62 GB |
+| `validate json` | 3.4 s | 1.7 s to 3.4 s | 0.52 GB |
+| `validate cdx` | 2.1 s | 1.0 s to 2.3 s | 0.37 GB |
+| `check spdx3` | 8.6 s | 4.3 s to 9.6 s | 0.49 GB |
+| `check spdx3, 4 packs` | 7.9 s | 4.8 s to 10.9 s | 0.56 GB |
+| `diff` | 8.5 s | 5.4 s to 13.2 s | 1.12 GB |
+| `drift` | 8.1 s | 5.6 s to 13.7 s | 1.08 GB |
+| `merge` | 24.7 s | 15.9 s to 31.2 s | 0.92 GB |
+| `merge, with a policy` | 23.7 s | 17.7 s to 26.2 s | 1.07 GB |
+| `merge with itself` | 20.1 s | 16.8 s to 24.7 s | 0.93 GB |
+| `slice` | 4.8 s | 4.1 s to 5.4 s | 0.62 GB |
+| `notice` | 4.0 s | 3.6 s to 4.9 s | 0.51 GB |
+| `vex extract` | 8.3 s | 7.0 s to 9.3 s | 0.51 GB |
+| `vex extract, old` | 2.4 s | 2.1 s to 2.6 s | 0.28 GB |
+| `vex drift` | 7.9 s | 6.8 s to 8.9 s | 1.00 GB |
+| `vex merge of the SBOMs` | 5.7 s | 5.4 s to 6.8 s | 0.64 GB |
+
+`sign`, `vex validate`, `vex to-spdx3`, `vex diff`, and `vex merge` need 0.1 s or less, because the VEX documents of these SBOMs are small.
+
+No command crashed or reached the limits of 900 s and 20 GB. `merge` stops with exit code 1, because the inputs give three tools another name and one package another summary. With a policy for these fields it writes the output. The other exit codes 1 state violations or drift in the input.
+
+The larger inputs below join the new SBOM with copies of itself that have other IRIs, because no real SBOM of this size was at hand. The one of 377 MB has 4 copies. The one of 1.04 GB has 11 copies and about 1.29 million elements. Each value is one run on 2026-12-30. `diff` compares the input with itself.
+
+| Command | Time, 377 MB | Memory, 377 MB | Time, 1.04 GB | Memory, 1.04 GB |
+| --- | --- | --- | --- | --- |
+| `notice` | 31 s | 2.0 GB | 46 s | 5.6 GB |
+| `check` | 25 s | 2.0 GB | 54 s | 5.4 GB |
+| `slice` | 26 s | 2.5 GB | 71 s | 6.9 GB |
+| `validate` | 68 s | 2.4 GB | 164 s | 6.6 GB |
+| `vex extract` | 10 s | 1.2 GB | 28 s | 3.3 GB |
+| `convert spdx3` | 70 s | 4.0 GB | 206 s | 10.9 GB |
+| `convert spdx3-to-cdx` | 58 s | 4.3 GB | 146 s | 11.3 GB |
+| `diff` | 19 s | 4.0 GB | 52 s | 11.0 GB |
+
+Section 11 of `docs/development/spec.md` asks for 1 GB in a few minutes, and these commands meet it. `merge`, `drift`, and `--loss-list` were not measured at this size. The time and the memory grow about in proportion to the input. The memory is 3 to 13 times the size of the file, because the commands hold the whole document in memory.
+
+The report of `convert spdx3-to-cdx` on the larger input has 2.2 GB, twice the size of the input.
+
+No single function limits these commands. In `convert spdx3`, the conversion itself needs 68 % of the time and the made namespace 12 %. In `validate spdx3`, the library for JSON Schema needs most of it. Each command uses one core, except the comparison of `diff`, `drift`, and `--loss-list`, which uses two.
+
+`--loss-list` needs the most. For the input of 91 MB, `convert spdx3` needs 61 s and 4.3 GB with it.
+
+The loss list has 538 MB and 631,847 entries, because each equal loss is an entry of its own. The memory is highest at the end, when the conversion reads the written text again to check that it gives the input back. By proportion, an input of 1 GB would need about 46 GB. This was not measured. B81 of `docs/development/open-questions.md` has the options.
+
+To measure again, give the script two SPDX 3.0.1 files, a directory for the outputs, and the IRI of a package for `slice`. The option `--copies 11` makes the input of 1.04 GB.
+
+```sh
+python3 scripts/measure_large.py OLD.json NEW.json WORK --root IRI --runs 3
+```

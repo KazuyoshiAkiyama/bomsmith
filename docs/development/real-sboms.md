@@ -85,7 +85,8 @@ Automotive Grade Linux publishes the SBOMs of its images on `download.automotive
 - Every command of the method ended normally, and every file was converted.
 - 406 of the 407 files of Unagi are valid, and so are all their outputs. 177 meet the rules of NTIA. No file meets those of CISA or BSI.
 - Three files are not valid, and `validate` says why: both files of Vimba and `linux-firmware` of Unagi have license names with `_`, such as `LicenseRef-Firmware-adsp_sst`. SPDX allows letters, digits, `.`, and `-`.
-- The file with 91 MB is the largest of all. While other jobs ran, `convert spdx3 --loss-list` needed 105 s and 4.3 GB, `merge` with itself 32 s, and `diff` with itself and `notice` 8 s each.
+- The file with 91 MB is the largest of all. The section "Large real SBOMs" of `docs/development/rust-implementation.md` has the time and the memory of every command on the two files of Vimba.
+- The files of Vimba come from the directory `AGL/release/vimba/22.0.1/` of that site. They have no `dataLicense`, so they are not in this repository.
 
 ## The other commands
 

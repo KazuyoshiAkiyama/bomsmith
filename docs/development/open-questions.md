@@ -134,6 +134,8 @@ Provisional answer. Adopt it. Put a generator of synthetic data at GB scale in `
 
 Implementation on 2026-11-03. `cargo xtask bench-cli <package count>` and `.github/workflows/bench.yml` (push to main, and manual dispatch). The default is 100,000 packages, about 115 MB, with `continue-on-error`. Results are the job summary (a table) and the artifact `bench-results` (JSON). GitHub runners vary in speed, so the job does not fail on a threshold. Look for a regression by comparing summaries. GB-scale runs take too long for the default, so they are selected as the input of a manual run.
 
+The Rust version has `scripts/measure_large.py` in place of this command and has no such CI job. The script reads real SBOMs, which are not in the repository, and makes an input of GB scale from copies.
+
 ## B8. Streaming JSON parser
 
 Provisional answer. Choose a parser that can track position (line and column) and a JSON Pointer, and that can yield a value per element. The candidates are `struson`, and `serde_json`'s `StreamDeserializer` combined with private position tracking. The M0 ADR fixes the choice.
@@ -1667,3 +1669,15 @@ The maintainer decided the points S1 to S11 on 2026-12-30. [vex.md](vex.md) and 
 | S9. Two tracking identifiers give one file name | The IRI has a hash of the identifier. The recommendation was to fail, because the case is rare. | The command fails |
 | S10. The CVSS scores of the inputs of `vex merge --to csaf` | The output keeps them. This changed the code. | The report lists them as losses |
 | S11. Inputs have different scores of one CVSS version for one vulnerability and product. Test 6.1.7 of CSAF 2.0 allows only one. | The score from the input of the claim that counts is in the output, so the status and the score have one source. If that input has no score, the output has the one from the last input. | The highest score, or the command fails |
+
+## B81. The size of a loss list for a large SBOM
+
+This point is open. The code does what option A describes.
+
+For an SPDX 3.0.1 document of 91 MB with 117,098 elements, `convert spdx3 --loss-list` writes a loss list of 538 MB with 631,847 entries and needs 4.3 GB of memory. The section "Large real SBOMs" of [rust-implementation.md](rust-implementation.md) has the measurement and the cause.
+
+| Option | Advantage | Disadvantage |
+| --- | --- | --- |
+| A. Change nothing (recommended) | The format and the check stay. The largest real SBOM at hand works, and `gzip -1` makes 26 MB of its loss list. | An input of 1 GB needs more memory than most computers have. |
+| B. Write equal losses as one entry with many places | An estimate gives 19,434 entries and half the size. | The format of the loss list becomes version 6. |
+| C. Do not read the written loss list again | The highest memory falls. | Nothing shows that the written file itself gives the input back. |

@@ -85,7 +85,8 @@ Automotive Grade Linux は、イメージの SBOM を `download.automotivelinux.
 - 「方法」のどのコマンドも正常に終了し、すべてのファイルを変換できた。
 - Unagi の407ファイルのうち406ファイルは妥当であり、その出力もすべて妥当だった。NTIA の規則は177ファイルが満たす。CISA と BSI の規則を満たすファイルはない。
 - 妥当でないのは3ファイルであり、`validate` がその理由を示す。Vimba の2ファイルと Unagi の `linux-firmware` には、`LicenseRef-Firmware-adsp_sst` のように `_` を含むライセンス名がある。SPDX で使える文字は、英数字、`.`、`-` である。
-- 91 MB のファイルは、全体で最大である。ほかの処理も動いている状態で、`convert spdx3 --loss-list` は105秒と4.3 GB を使った。同じファイル2つの `merge` は32秒、同じファイルどうしの `diff` と `notice` はそれぞれ8秒だった。
+- 91 MB のファイルは、全体で最大である。Vimba の2ファイルに対する全コマンドの時間とメモリは、`docs/development/rust-implementation.md` の「Large real SBOMs」にある。
+- Vimba のファイルの入手元は、同じサイトのディレクトリ `AGL/release/vimba/22.0.1/` である。`dataLicense` の記載がないため、このリポジトリには入れていない。
 
 ## そのほかのコマンド
 
