@@ -14,13 +14,15 @@ use crate::elements::BOMSMITH;
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct About {
     pub vulnerability: String,
-    /// The place of a component that the inputs share.
     pub product: usize,
     pub part: Option<usize>,
 }
 
-/// The name of an author, and then the external identifiers.
-pub(crate) type Author = Vec<String>;
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Author {
+    pub shown: String,
+    pub identifiers: Vec<String>,
+}
 
 pub(crate) struct Claim {
     pub input_index: usize,
@@ -33,10 +35,16 @@ pub(crate) struct Claim {
     pub vulnerability_names: Vec<String>,
 }
 
+impl Author {
+    pub fn names(&self) -> impl Iterator<Item = &String> {
+        [&self.shown].into_iter().chain(&self.identifiers)
+    }
+}
+
 impl Claim {
     pub fn author(&self) -> String {
-        let names = self.authors.iter().filter_map(|author| author.first());
-        let names: Vec<&str> = names.map(String::as_str).collect();
+        let names = self.authors.iter().map(|author| author.shown.as_str());
+        let names: Vec<&str> = names.collect();
         match &names[..] {
             [] => "NOASSERTION".to_owned(),
             names => names.join(", "),
@@ -51,16 +59,22 @@ pub(crate) fn text(properties: &Properties, property: &str) -> Option<String> {
 
 fn author(graph: &Graph, agent: &Term) -> Author {
     let Some(properties) = graph.nodes.get(agent) else {
-        return vec![key(agent).into_owned()];
+        return Author {
+            shown: key(agent).into_owned(),
+            identifiers: Vec::new(),
+        };
     };
     let identifiers = objects(properties, "externalIdentifier");
     let identifiers = identifiers.filter_map(|node| graph.nodes.get(node));
     let identifiers = identifiers.flat_map(|of| objects(of, "identifier"));
-    let names = objects(properties, "name").chain(identifiers);
-    names.map(|name| key(name).into_owned()).collect()
+    let identifiers: Vec<String> = identifiers.map(|of| key(of).into_owned()).collect();
+    let shown = text(properties, "name").or_else(|| identifiers.first().cloned());
+    Author {
+        shown: shown.unwrap_or_else(|| key(agent).into_owned()),
+        identifiers,
+    }
 }
 
-/// The claims of several documents, whose products are compared across all of them.
 pub(crate) struct Claims {
     pub claims: Vec<Claim>,
     pub shared: Vec<SharedComponent>,
@@ -108,7 +122,8 @@ pub(crate) fn claims(graphs: &[&Graph], sboms: &[Sbom]) -> Claims {
             let info = info.and_then(|info| graph.nodes.get(info));
             let authors = info.into_iter().flat_map(|info| objects(info, "createdBy"));
             let authors = authors.map(|agent| author(graph, agent));
-            let is_bomsmith = |author: &Author| author[..] == [BOMSMITH.to_owned()];
+            let is_bomsmith =
+                |author: &Author| author.shown == BOMSMITH && author.identifiers.is_empty();
             let authors: BTreeSet<_> = authors.filter(|author| !is_bomsmith(author)).collect();
             let time = text(properties, "security_modifiedTime")
                 .or_else(|| text(properties, "security_publishedTime"))
@@ -154,7 +169,6 @@ impl Claims {
         groups.into_values().collect()
     }
 
-    /// The product and the vulnerability of a claim.
     pub fn subject(&self, claim: &Claim) -> String {
         let label = |place: usize| self.shared[place].label.as_str();
         let part = claim.about.part;

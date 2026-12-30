@@ -7,7 +7,7 @@ use bomsmith_model::vocabulary::{iri, member, short};
 use crate::component::{Component, Field, Sbom};
 use crate::diff::label;
 use crate::document::{
-    NewDocument, Rest, document_ids, is_a, literal, objects, remove_unused_nodes,
+    Content, NewDocument, Rest, document_ids, is_a, literal, objects, remove_unused_nodes,
     remove_with_dependents,
 };
 use crate::drift::fits_with_wildcard;
@@ -289,7 +289,7 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
     let name = settings
         .name
         .map_or_else(|| shown.join(", "), str::to_owned);
-    new.write(&name, settings.time, false, &mut out.graph);
+    new.write(&name, settings.time, Content::Sbom, &mut out.graph);
     remove_unused_nodes(&mut out.graph);
     let mut left_out = out.left_out;
     if !slicer.parts.collections.is_empty() {

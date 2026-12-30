@@ -58,6 +58,12 @@ pub fn is_vex_document(graph: &Graph) -> bool {
     roots.peek().is_some() && roots.all(is_statement)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Content {
+    Sbom,
+    OnlyVex,
+}
+
 pub struct NewDocument {
     pub document: Term,
     pub sbom: Term,
@@ -201,13 +207,14 @@ impl NewDocument {
         }
     }
 
-    pub fn write(&self, name: &str, time: &str, has_only_vex: bool, out: &mut Graph) {
-        let roots: Vec<Term> = if has_only_vex {
-            out.nodes.remove(&self.sbom);
-            let statements = out.nodes.iter().filter(|(_, of)| is_vex_statement(of));
-            statements.map(|(node, _)| node.clone()).collect()
-        } else {
-            vec![self.sbom.clone()]
+    pub fn write(&self, name: &str, time: &str, content: Content, out: &mut Graph) {
+        let roots: Vec<Term> = match content {
+            Content::Sbom => vec![self.sbom.clone()],
+            Content::OnlyVex => {
+                out.nodes.remove(&self.sbom);
+                let statements = out.nodes.iter().filter(|(_, of)| is_vex_statement(of));
+                statements.map(|(node, _)| node.clone()).collect()
+            }
         };
         let info = Term::Blank("creationinfo".into());
         let (agent, tool) = (self.agent.clone(), self.tool.clone());
@@ -226,7 +233,7 @@ impl NewDocument {
         for root in roots {
             add(&self.document, "rootElement", root);
         }
-        if has_only_vex {
+        if content == Content::OnlyVex {
             add(&self.document, "comment", string(NO_SBOM));
         }
         let creators = [(&agent, "SoftwareAgent"), (&tool, "Tool")];
@@ -238,7 +245,7 @@ impl NewDocument {
             out.insert(node, &iri("name"), string(BOMSMITH));
         }
         let types = [(&info, "CreationInfo"), (&self.document, "SpdxDocument")];
-        let sbom = (!has_only_vex).then_some((&self.sbom, "software_Sbom"));
+        let sbom = (content == Content::Sbom).then_some((&self.sbom, "software_Sbom"));
         for (node, name) in types.into_iter().chain(sbom).chain(creators) {
             out.insert(node, &rdf_type(), class(name));
             if *node != info {

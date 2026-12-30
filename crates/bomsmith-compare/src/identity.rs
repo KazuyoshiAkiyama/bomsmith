@@ -91,10 +91,8 @@ impl Groups<'_> {
         place
     }
 
-    /// The first component stays the root, so a label does not depend on the evidence.
     fn unite(&mut self, a: usize, b: usize) {
         let (a, b) = (self.root(a), self.root(b));
-        let (first, last) = (a.min(b), a.max(b));
         let is_one_class = match (self.class[a], self.class[b]) {
             (Some(a), Some(b)) => a == b,
             _ => true,
@@ -103,13 +101,13 @@ impl Groups<'_> {
         let is_one_package = packages[a].is_empty()
             || packages[b].is_empty()
             || !packages[a].is_disjoint(&packages[b]);
-        if first == last || !is_one_class || !is_one_package {
+        if a == b || !is_one_class || !is_one_package {
             return;
         }
-        self.parent[last] = first;
-        let packages = std::mem::take(&mut self.packages[last]);
-        self.packages[first].extend(packages);
-        self.class[first] = self.class[first].or(self.class[last]);
+        self.parent[b] = a;
+        let packages = std::mem::take(&mut self.packages[b]);
+        self.packages[a].extend(packages);
+        self.class[a] = self.class[a].or(self.class[b]);
     }
 
     fn unite_by<'c, K: Ord>(

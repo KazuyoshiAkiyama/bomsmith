@@ -22,7 +22,6 @@ fn is_creator(properties: &Properties) -> bool {
     CREATORS.iter().any(|class| is_a(properties, class))
 }
 
-/// The relationships and the annotations that say something about a VEX statement or its vulnerability.
 pub(crate) fn lost_dependents(graph: &Graph, pattern: &'static str) -> Vec<Note> {
     let mut about: HashSet<&Term> = HashSet::new();
     let mut products_of: HashSet<(&Term, &Term)> = HashSet::new();

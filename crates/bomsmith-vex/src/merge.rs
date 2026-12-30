@@ -292,13 +292,8 @@ impl Merged {
     }
 
     pub fn report(&self, output_report: Option<&Report>) -> Json {
-        let inputs = self.inputs.iter().map(|(name, report)| {
-            let Json::Object(mut fields) = report.to_json() else {
-                return Json::Null;
-            };
-            fields.insert("input".to_owned(), name.as_str().into());
-            Json::Object(fields)
-        });
+        let inputs = self.inputs.iter();
+        let inputs = inputs.map(|(name, report)| report.of_input(name));
         let lost = self.lost.iter().map(|lost| {
             let mut fields = self.claim(lost.claim);
             fields.insert("reason".to_owned(), lost.reason.into());

@@ -12,6 +12,7 @@ use super::{
     Component, Document, HASHES, Identifiers, JUSTIFICATIONS, KEPT, STATUSES, Statement,
     Vulnerability,
 };
+use crate::claims::text;
 use crate::elements::BOMSMITH;
 use crate::extract::lost_dependents;
 use crate::{Note, Report, Written};
@@ -50,8 +51,7 @@ const CYCLONEDX_FIELDS_IN_SPDX3: [&str; 3] = ["bom-ref", "id", "description"];
 
 struct Writer<'g> {
     graph: &'g Graph,
-    /// The texts of the statements about each vulnerability.
-    texts: BTreeMap<Term, String>,
+    statement_texts_by_vulnerability: BTreeMap<Term, String>,
     without_purl: BTreeMap<String, String>,
     report: Report,
 }
@@ -61,16 +61,12 @@ fn openvex_name<'t>(table: &[(&'t str, &str)], spdx3: &str) -> Option<&'t str> {
     row.map(|(openvex, _)| *openvex)
 }
 
-fn is_vex(properties: &Properties) -> bool {
-    STATUSES.iter().any(|(_, class, _)| is_a(properties, class))
+fn status_of(properties: &Properties) -> Option<&'static str> {
+    let mut statuses = STATUSES.iter();
+    let status = statuses.find(|(_, class, _)| is_a(properties, class));
+    status.map(|(status, ..)| *status)
 }
 
-fn text(properties: &Properties, property: &str) -> Option<String> {
-    let first = objects(properties, property).next()?;
-    Some(key(first).into_owned())
-}
-
-/// Whether the output is the VEX document that the graph comes from, or a new one.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Identity {
     OfSource,
@@ -80,19 +76,22 @@ pub enum Identity {
 pub fn write(graph: &Graph, identity: Identity) -> Result<Written, String> {
     let mut writer = Writer {
         graph,
-        texts: BTreeMap::new(),
+        statement_texts_by_vulnerability: BTreeMap::new(),
         without_purl: BTreeMap::new(),
         report: Report::default(),
     };
     let mut statements = Vec::new();
     let mut infos = BTreeSet::new();
     let mut vulnerabilities = BTreeSet::new();
-    for (node, properties) in graph.nodes.iter().filter(|(_, of)| is_vex(of)) {
+    for (node, properties) in &graph.nodes {
+        let Some(status) = status_of(properties) else {
+            continue;
+        };
         if text(properties, "security_withdrawnTime").is_some() {
             writer.lose(node, "the statement was withdrawn".to_owned());
             continue;
         }
-        let statement = writer.statement(node, properties)?;
+        let statement = writer.statement(node, properties, status)?;
         infos.extend(objects(properties, "creationInfo").cloned());
         vulnerabilities.extend(objects(properties, "from").cloned());
         statements.push((statement.timestamp.clone(), node, statement));
@@ -169,7 +168,7 @@ impl Writer<'_> {
                     let name = &vulnerability_names(self.graph, node)[0];
                     self.lose(node, format!("{name}: no VEX statement is about it"));
                 }
-            } else if !is_vex(properties) {
+            } else if status_of(properties).is_none() {
                 let class = class.trim_start_matches("security_").to_owned();
                 self.lose(node, class);
             }
@@ -202,7 +201,11 @@ impl Writer<'_> {
             }
             self.lose_other_properties(node, identifier, &written);
         }
-        let texts = self.texts.get(node).cloned().unwrap_or_default();
+        let texts = self
+            .statement_texts_by_vulnerability
+            .get(node)
+            .cloned()
+            .unwrap_or_default();
         let entries = self.extension_entries(properties);
         let fields = entries.into_iter().filter_map(cyclonedx_vulnerability);
         let mut lost = Vec::new();
@@ -359,11 +362,12 @@ impl Writer<'_> {
         }
     }
 
-    fn statement(&mut self, node: &Term, properties: &Properties) -> Result<Statement, String> {
-        let status = STATUSES
-            .iter()
-            .find(|(_, class, _)| is_a(properties, class));
-        let status = status.map(|(status, ..)| *status).unwrap_or_default();
+    fn statement(
+        &mut self,
+        node: &Term,
+        properties: &Properties,
+        status: &str,
+    ) -> Result<Statement, String> {
         self.lose_other_properties(node, properties, &WRITTEN_OF_STATEMENT);
         self.lose_extensions(node, properties);
         let version = text(properties, "security_vexVersion");
@@ -418,7 +422,10 @@ impl Writer<'_> {
         let vulnerability = objects(properties, "from").next();
         let vulnerability = vulnerability
             .ok_or_else(|| format!("{}: the statement has no vulnerability", key(node)))?;
-        let texts = self.texts.entry(vulnerability.clone()).or_default();
+        let texts = self
+            .statement_texts_by_vulnerability
+            .entry(vulnerability.clone())
+            .or_default();
         for text in [
             &statement.impact_statement,
             &statement.action_statement,

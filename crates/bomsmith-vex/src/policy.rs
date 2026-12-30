@@ -1,7 +1,7 @@
 use bomsmith_compare::{SharedComponent, fits_purl, fits_with_wildcard, policy_text as text};
 use toml::{Table, Value};
 
-use crate::claims::Claim;
+use crate::claims::{Author, Claim};
 
 pub(crate) struct Exception {
     vulnerability: Option<String>,
@@ -47,7 +47,7 @@ impl Exception {
 }
 
 pub(crate) fn is_by(claim: &Claim, author: &str) -> bool {
-    let mut names = claim.authors.iter().flatten();
+    let mut names = claim.authors.iter().flat_map(Author::names);
     names.any(|name| fits_with_wildcard(author, Some(name)))
 }
 

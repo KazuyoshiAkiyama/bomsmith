@@ -400,7 +400,6 @@ class Differ(unittest.TestCase):
 
 class Drift(unittest.TestCase):
     def sbom(self, *packages, depends=(), vulnerabilities=(), hashes={}):
-        """Each package is `name@version`, and `depends` has pairs of them."""
         def component(text):
             name, _, version = text.partition("@")
             digest = [{"alg": "SHA-256", "content": hashes[text] * 32}] if text in hashes else []

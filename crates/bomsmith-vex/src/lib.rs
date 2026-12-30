@@ -21,7 +21,6 @@ pub const REPORT_KEYS: [&str; 3] = ["pattern", "location", "detail"];
 use bomsmith_model::graph::Graph;
 use bomsmith_model::json::Json;
 
-/// Something in the input that the graph does not have, or has in another form.
 pub struct Note {
     pub pattern: &'static str,
     pub location: String,
@@ -47,7 +46,16 @@ pub struct Written {
 }
 
 impl Report {
+    pub fn of_input(&self, input: &str) -> Json {
+        let [losses, warnings] = self.fields();
+        Json::object([losses, warnings, ("input", input.into())])
+    }
+
     pub fn to_json(&self) -> Json {
+        Json::object(self.fields())
+    }
+
+    fn fields(&self) -> [(&'static str, Json); 2] {
         let list = |notes: &[Note]| {
             let note = |note: &Note| {
                 Json::object([
@@ -58,9 +66,9 @@ impl Report {
             };
             Json::Array(notes.iter().map(note).collect())
         };
-        Json::object([
+        [
             ("losses", list(&self.losses)),
             ("warnings", list(&self.warnings)),
-        ])
+        ]
     }
 }

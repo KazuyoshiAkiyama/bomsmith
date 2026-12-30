@@ -22,7 +22,6 @@ pub enum Found {
     Gone,
 }
 
-/// The components of an SBOM by place, with what each one needs to run.
 pub struct Inventory<'s> {
     components: &'s [Component],
     by_package: HashMap<&'s str, Vec<usize>>,
@@ -31,7 +30,7 @@ pub struct Inventory<'s> {
 }
 
 type Hashes<'s> = BTreeMap<&'s str, BTreeSet<&'s str>>;
-type Versions<'s> = BTreeMap<&'s str, Hashes<'s>>;
+type Versions<'s> = BTreeMap<Option<&'s str>, Hashes<'s>>;
 
 fn version(component: &Component) -> Option<&str> {
     let of_purl = component.all(Field::PackageUrl).find_map(|purl| {
@@ -149,7 +148,7 @@ impl<'s> Inventory<'s> {
             let purl = component.compared(Field::PackageUrl).map(package_of);
             let name = purl.or_else(|| component.compared(Field::Name));
             let versions = packages.entry(name.unwrap_or("a component without a name"));
-            let version = version(component).unwrap_or_default();
+            let version = version(component);
             let hashes = versions.or_default().entry(version).or_default();
             for hash in component.all(Field::Hashes) {
                 let (algorithm, value) = hash.compared.split_once(':').unwrap_or_default();
@@ -159,8 +158,7 @@ impl<'s> Inventory<'s> {
         packages
     }
 
-    /// Reads no identifier, because a new SBOM often has new ones.
-    pub fn changes_of_dependencies(
+    pub fn changes_of_dependencies_by_package(
         &self,
         places: &[usize],
         old: &Inventory,
@@ -178,10 +176,7 @@ impl<'s> Inventory<'s> {
                 let versions = these
                     .keys()
                     .filter(|version| !others.contains_key(*version));
-                let versions = versions.map(|version| match *version {
-                    "" => "no version".to_owned(),
-                    version => version.to_owned(),
-                });
+                let versions = versions.map(|version| version.unwrap_or("no version"));
                 versions.collect::<Vec<_>>().join(", ")
             };
             let gone = only(before, after);
@@ -200,7 +195,8 @@ impl<'s> Inventory<'s> {
                     after.get(*algorithm).is_some_and(|after| after != before)
                 };
                 if before.iter().any(differs) {
-                    changes.push(format!("{name} {version} has another hash").replace("  ", " "));
+                    let version = version.map_or(String::new(), |version| format!(" {version}"));
+                    changes.push(format!("{name}{version} has another hash"));
                 }
             }
         }

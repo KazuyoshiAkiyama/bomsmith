@@ -103,7 +103,7 @@ pub fn diff(old: &Graph, new: &Graph, classes: &HashSet<Iri>) -> Diff {
 }
 
 impl Diff {
-    pub fn report(&self) -> Json {
+    pub fn report(&self, inputs: Vec<Json>) -> Json {
         let row = |place: &usize| Json::Object(self.claims.json(&self.claims.claims[*place]));
         let rows = |places: &[usize]| Json::Array(places.iter().map(row).collect());
         let changed = self.changed.iter().map(|changed| {
@@ -128,6 +128,7 @@ impl Diff {
             ("changed", Json::Array(changed.collect())),
             ("onlyTimeChanged", count(self.only_time_changed)),
             ("equal", count(self.equal)),
+            ("inputs", Json::Array(inputs)),
         ])
     }
 

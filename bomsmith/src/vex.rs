@@ -151,27 +151,14 @@ fn read_as_graph(input: &str, time: &str, model: &Model) -> Result<Read, String>
     })
 }
 
-fn report_of_input(input: &str, report: &Report) -> Json {
-    let Json::Object(mut fields) = report.to_json() else {
-        return Json::Null;
-    };
-    fields.insert("input".to_owned(), input.into());
-    Json::Object(fields)
-}
-
 fn diff(context: &str, old: &str, new: &str, report: &str) -> Result<ExitCode, String> {
     let model = read_model(context)?;
     let time = time_of_run()?;
     let of_old = read_as_graph(old, &time, &model)?;
     let of_new = read_as_graph(new, &time, &model)?;
     let diff = bomsmith_vex::diff(&of_old.graph, &of_new.graph, &model.classes);
-    let Json::Object(mut json) = diff.report() else {
-        return Err("the report is no object".to_owned());
-    };
-    let inputs = [(old, &of_old.report), (new, &of_new.report)];
-    let inputs = inputs.map(|(input, report)| report_of_input(input, report));
-    json.insert("inputs".to_owned(), Json::Array(inputs.into()));
-    write_file(report, &Json::Object(json).pretty(&REPORT_KEYS))?;
+    let inputs = vec![of_old.report.of_input(old), of_new.report.of_input(new)];
+    write_file(report, &diff.report(inputs).pretty(&REPORT_KEYS))?;
     print(&diff.summary())?;
     Ok(ExitCode::SUCCESS)
 }

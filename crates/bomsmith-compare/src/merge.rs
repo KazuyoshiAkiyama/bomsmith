@@ -8,8 +8,8 @@ use toml::{Table, Value as Toml};
 use crate::component::{Component, Field, Sbom};
 use crate::diff::label;
 use crate::document::{
-    NewDocument, Rest, document_ids, is_a, objects, remove_unused_nodes, remove_with_dependents,
-    retain_objects, types,
+    Content, NewDocument, Rest, document_ids, is_a, objects, remove_unused_nodes,
+    remove_with_dependents, retain_objects, types,
 };
 use crate::drift::{fits_with_wildcard, one_of, text};
 use crate::identity::same;
@@ -345,6 +345,11 @@ pub fn merge(
     let unused = (0..resolutions.resolve.len()).filter(|place| !merger.used.contains(place));
     let unused = unused.map(|place| place + 1).collect();
     let is_only_vex = inputs.iter().all(|input| input.has_only_vex);
+    let content = if is_only_vex {
+        Content::OnlyVex
+    } else {
+        Content::Sbom
+    };
     let of_sboms = inputs.iter().zip(&merger.profiles);
     let of_sboms = of_sboms.filter(|(input, _)| is_only_vex || !input.has_only_vex);
     let profiles = of_sboms.map(|(_, profiles)| profiles.clone());
@@ -365,7 +370,7 @@ pub fn merge(
         remove_unused_nodes(&mut merger.out);
         merger
             .new
-            .write(&name, settings.time, is_only_vex, &mut merger.out);
+            .write(&name, settings.time, content, &mut merger.out);
     }
     Ok(Merged {
         graph: is_complete.then_some(merger.out),

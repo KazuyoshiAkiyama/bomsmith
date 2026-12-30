@@ -10,7 +10,6 @@ use crate::claims::{Claim, Claims, claims, text};
 use crate::merge::{Decision, decide};
 use crate::policy::AuthorPolicy;
 
-/// Each input has the name that the messages give it.
 pub struct DriftInputs<'a> {
     pub vex: (&'a str, &'a Graph),
     pub sbom: &'a Graph,
@@ -20,6 +19,7 @@ pub struct DriftInputs<'a> {
 
 const VEX: usize = 0;
 const SBOM: usize = 1;
+const FIRST_DETECTED: usize = 2;
 
 struct Detection {
     vulnerability: String,
@@ -81,12 +81,11 @@ impl<'s> Places<'s> {
         Some(&self.sboms[input].components[*place])
     }
 
-    /// Looks in the SBOM `target` for a component that `input` names.
-    fn find(&self, target: usize, input: usize, shared: usize) -> Found {
-        let same = self.components[target].get(&shared);
+    fn find(&self, target_sbom: usize, naming_input: usize, shared: usize) -> Found {
+        let same = self.components[target_sbom].get(&shared);
         let same = same.cloned().unwrap_or_default();
-        let wanted = self.component(input, shared);
-        match wanted.map_or(Found::Gone, |of| self.inventories[&target].find(of)) {
+        let wanted = self.component(naming_input, shared);
+        match wanted.map_or(Found::Gone, |of| self.inventories[&target_sbom].find(of)) {
             Found::Here(mut places) => {
                 places.extend(same);
                 places.sort_unstable();
@@ -179,7 +178,7 @@ pub fn drift(
     let with_inventory: Vec<usize> = [SBOM].into_iter().chain(approved).collect();
     let mut places = Places::new(&sboms, &claims, &with_inventory);
     let of_input = |place: usize| (graphs[place], place);
-    let detected = (2..2 + inputs.detected.len()).map(of_input);
+    let detected = (FIRST_DETECTED..FIRST_DETECTED + inputs.detected.len()).map(of_input);
     let detections = detected.flat_map(|(graph, input)| detections(graph, input, &claims, &places));
     let mut detections: Vec<Detection> = detections.collect();
     let mut known = HashSet::new();
@@ -339,7 +338,11 @@ fn basis(
                 return vec![format!("the approved SBOM does not have {label}")];
             };
             let inventories = &places.inventories;
-            inventories[&SBOM].changes_of_dependencies(here, &inventories[&approved], &before)
+            inventories[&SBOM].changes_of_dependencies_by_package(
+                here,
+                &inventories[&approved],
+                &before,
+            )
         });
         changes.extend(of_component.iter().cloned());
     }
