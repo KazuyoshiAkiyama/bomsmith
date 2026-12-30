@@ -1,0 +1,19 @@
+{
+  "csaf": {
+    "losses": [
+      {
+        "pattern": "spdx3-to-csaf/unsupported",
+        "location": "urn:bomsmith:cdx:c1bcac84424bc96f#bomsmith-19d974d75822d608",
+        "detail": "ratings: [{\"method\":\"CVSSv31\",\"score\":7.5,\"severity\":\"high\"}]"
+      }
+    ],
+    "warnings": [
+      {
+        "pattern": "spdx3-to-csaf/time-of-statement",
+        "location": "/document/tracking/current_release_date",
+        "detail": "CSAF has one time for all statements. The times of the statements, with their number: 2026-01-15T09:00:00Z (1)"
+      }
+    ]
+  },
+  "removed": {}
+}

@@ -203,6 +203,27 @@
    "checks": [["web.spdx3.json", "lacks", "CVE-2026-0001"], ["web.spdx3.json", "lacks", "security_"], ["web.openvex.json", "has", "vulnerable_code_not_in_execute_path"], ["report.json", "has", "ratings"]]
   },
   {
+   "id": "vex-write-csaf",
+   "title": "Write the VEX statements of an SBOM as CSAF with `vex extract`",
+   "situation": "`web.cdx.json` is the SBOM of `web` and has a VEX statement. A customer reads only CSAF, which requires values that the SBOM does not have, such as the namespace of the publisher.",
+   "result": "In a CI job, the first command lists the absent options and writes nothing. With the options, the second command writes a CSAF 2.0 document of the category `csaf_vex`, and `vex validate` finds no violation in it.",
+   "reason": "bomsmith does not invent the name of a publisher or a title. In a terminal, it asks for the values and then shows the options for the next run.",
+   "look": "The statement about `openssl` is in `known_not_affected`. Its justification is a flag, and its explanation is a threat of the category `impact`. The report lists the CVSS rating as a loss, because it has no vector string and CSAF requires one.",
+   "record": "B78",
+   "inputs": {
+    "web.cdx.json": ["\"id\": \"CVE-2026-0001\"", "\"ratings\"", "\"state\": \"not_affected\""]
+   },
+   "steps": [
+    {"command": "vex extract spdx-context.jsonld web.cdx.json report.json --csaf example-2026-0001.json", "exit": 2,
+     "outputs": {}},
+    {"command": "vex extract spdx-context.jsonld web.cdx.json report.json --csaf example-2026-0001.json --publisher-name 'Example Security' --publisher-namespace https://example.com --publisher-category vendor --title 'VEX of web 2.1.0' --tracking-id EXAMPLE-2026-0001 --tracking-status final --revision-summary 'Initial version' --default-note 'See the CVE record.'", "exit": 0,
+     "outputs": {"example-2026-0001.json": ["\"known_not_affected\"", "\"category\": \"csaf_vex\"", "\"category\": \"impact\""], "report.json": ["ratings"]}},
+    {"command": "vex validate spdx-context.jsonld example-2026-0001.json validation.json", "exit": 0,
+     "outputs": {}}
+   ],
+   "checks": [["example-2026-0001.json", "has", "vulnerable_code_not_in_execute_path"], ["report.json", "has", "ratings"], ["example-2026-0001.json", "has", "pkg:generic/openssl@3.0.11"]]
+  },
+  {
    "id": "vex-merge",
    "title": "Make one VEX document of two with `vex merge`",
    "situation": "The vendor of `web` and an upstream project both send a VEX document. For CVE-2026-0002 in `web`, the vendor says `affected`, and the upstream project says `under_investigation`.",

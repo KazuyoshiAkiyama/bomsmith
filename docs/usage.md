@@ -367,10 +367,10 @@ To convert the VEX statements of a CycloneDX document, use `bomsmith convert cdx
 ## Take the VEX statements out of an SBOM
 
 ```sh
-bomsmith vex extract CONTEXT SBOM REPORT --openvex FILE [--sbom FILE]
+bomsmith vex extract CONTEXT SBOM REPORT [--openvex FILE] [--csaf FILE [CSAF OPTIONS]] [--sbom FILE]
 ```
 
-`vex extract` writes the VEX statements of an SBOM as an OpenVEX 0.2 document to the file of `--openvex`. `SBOM` can have each format that `merge` reads, and it can also be a document of `vex to-spdx3`. An SBOM without a VEX statement is an error.
+`vex extract` writes the VEX statements of an SBOM as an OpenVEX 0.2 document to the file of `--openvex`, as a CSAF 2.0 document to the file of `--csaf`, or both. [Write CSAF](#write-csaf) describes the CSAF OPTIONS. `SBOM` can have each format that `merge` reads, and it can also be a document of `vex to-spdx3`. An SBOM without a VEX statement is an error.
 
 `--sbom FILE` also writes the SBOM as SPDX 3.0.1 without its security elements. These are the vulnerabilities, all assessments, such as VEX, CVSS, EPSS, and SSVC, and the relationships that name a vulnerability. The external references of a package stay, such as the address of its security advisories. When the roots of the input are only VEX statements, as in a document of `vex to-spdx3`, no SBOM is left, and `--sbom` is an error.
 
@@ -381,7 +381,7 @@ OpenVEX has one author for the whole document. When the statements of the SBOM h
 ## Merge VEX documents
 
 ```sh
-bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|spdx3) [--policy FILE] INPUT INPUT...
+bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|csaf|spdx3) [--policy FILE] [CSAF OPTIONS] INPUT INPUT...
 ```
 
 `vex merge` makes one VEX document of several. An input can be OpenVEX, CSAF, or an SBOM with VEX statements in SPDX 3 or CycloneDX. `--to` chooses the format of the output. The output has only the VEX statements and the products that they name, with one claim for each vulnerability and product. The following rules choose the claim, in this order.
@@ -405,6 +405,48 @@ reason = "The upstream project tested this version"
 The first author in `authors` wins over the ones after it. An author is a name or an email address, and a `*` at the end stands for any rest. An `exception` wins over `authors`. It needs `author`, `reason`, and `vulnerability` or `product`. `product` can be a Package URL, with or without the version, or the name with the version.
 
 When the policy does not decide, `vex merge` lists the claims, writes no output, and exits with 1. `lost` in `REPORT` has each claim that does not count, with the reason. `differences` has the other values in which the inputs disagree, such as the description of a vulnerability. There the value of the first input counts.
+
+## Write CSAF
+
+`vex extract --csaf FILE` and `vex merge --to csaf` write a CSAF 2.0 document of the category `csaf_vex`. CSAF requires values that no SBOM has, so both commands take them as CSAF OPTIONS.
+
+```sh
+bomsmith vex extract spdx-context.jsonld app.cdx.json report.json --csaf example-2026-0001.json \
+  --publisher-name "Example Security" --publisher-namespace https://example.com --publisher-category vendor \
+  --title "VEX of app 2.1.0" --tracking-id EXAMPLE-2026-0001 --tracking-status final \
+  --revision-summary "Initial version" --default-note "See the CVE record."
+```
+
+| Option | Value in CSAF |
+| --- | --- |
+| `--publisher-name` | Name of the publisher |
+| `--publisher-namespace` | IRI of the publisher, such as the address of its website |
+| `--publisher-category` | `coordinator`, `discoverer`, `other`, `translator`, `user`, or `vendor` |
+| `--title` | Title of the document |
+| `--tracking-id` | Identifier of the document, which each version keeps |
+| `--tracking-status` | `draft`, `final`, or `interim` |
+| `--revision-summary` | What this version changes |
+| `--note CVE=TEXT` | Note of one vulnerability, in place of its description. The option can be given several times. |
+| `--default-note` | Note of each vulnerability that has no description and no `--note` |
+| `--previous FILE` | The CSAF document that the new one replaces |
+
+When a value is absent and the command runs in a terminal, it asks for the value. The Enter key accepts the suggestion in brackets. At the end, the command prints the options that give the same answers. Without a terminal, as in a CI job, the command lists the absent options, writes nothing, and exits with 2.
+
+With `--previous`, the new document takes the publisher, the title, the tracking identifier, the status, and the revision history from the previous one. The version is one higher. `--revision-summary` is still necessary. The document of `vex to-spdx3` for a CSAF file also has these values, so a CSAF document that comes from it is the next version of that file.
+
+A statement with the status `not_affected` needs a justification or an impact statement, and one with `affected` needs an action statement. When one is absent, the command lists the statements and writes nothing, because only their author can give the reason. When statements of the SBOM contradict each other, `vex extract --csaf` lists them and writes nothing. Use `vex merge` with a policy for them.
+
+An action statement becomes a remediation of the category `mitigation`. A line that starts with a CSAF category, such as `vendor_fix: Update to 2.1.1`, gets that category instead.
+
+`REPORT` lists what CSAF does not have, such as an EPSS score or a CVSS rating of a CycloneDX SBOM, and has these warnings:
+
+- A product has no Package URL and no CPE, so a scanner cannot match it.
+- The file name is not the one that CSAF derives from the tracking identifier.
+- A statement has an author other than the publisher, or a time of its own. CSAF has one publisher and one date for the whole document.
+
+After a merge, bomsmith cannot tell to which product a threat or the `url` of a remediation in a CSAF input belongs. The output does not have them, and `REPORT` lists them.
+
+The commands check the output against the CSAF schema. They do not run the tests of section 6 of the CSAF specification.
 
 ## Compare VEX documents
 

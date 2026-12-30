@@ -9,8 +9,10 @@ mod extract;
 mod merge;
 mod openvex;
 mod policy;
+mod source;
 
 pub use csaf::{CATEGORY as CSAF_CATEGORY, category as category_of_csaf, read as read_csaf};
+pub use csaf::{CsafOutcome, CsafRequest, Question, write as write_csaf};
 pub use diff::{Diff, diff};
 pub use drift::{DriftInputs, drift};
 pub use extract::{CountOfClass, without_security};

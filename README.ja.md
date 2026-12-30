@@ -5,7 +5,7 @@
 
 [English](README.md)
 
-bomsmith は、SBOM を SPDX 2.3、SPDX 3.0.1、CycloneDX 1.6 の間で変換するコマンドラインプログラムである。SBOM を検証する機能と、規則パックでチェックする機能も持つ。さらに、SBOM の比較、マージ、一部の取り出し、署名と、ライセンス掲示の作成ができる。
+bomsmith は、SBOM を SPDX 2.3、SPDX 3.0.1、CycloneDX 1.6 の間で変換するコマンドラインプログラムである。SBOM を検証する機能と、規則パックでチェックする機能も持つ。さらに、SBOM の比較、マージ、一部の取り出し、署名、ライセンス掲示の作成と、OpenVEX、CSAF、SPDX 3.0.1 の VEX 文書の処理ができる。
 
 3つの形式は持てるデータが異なるので、変換によって値が失われることがある。bomsmith は、出力が持てない値をすべて報告する。これらの値を損失リストに保存することもでき、`bomsmith restore` はこのリストを使って入力を元に戻す。
 
@@ -42,7 +42,7 @@ bomsmith validate spdx3 spec-sources/spdx-context.jsonld output.spdx3.json valid
 bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.json --pack ntia
 ```
 
-復元した文書が入力と同じ内容を持つ場合、`restore` は `givesInputBack=true` と表示する。SBOM の比較、マージ、一部の取り出し、署名、ライセンス掲示の作成の方法は、[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/)で示す。
+復元した文書が入力と同じ内容を持つ場合、`restore` は `givesInputBack=true` と表示する。SBOM の比較、マージ、一部の取り出し、署名、ライセンス掲示の作成、VEX 文書の処理の方法は、[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/)で示す。
 
 ## 文書
 

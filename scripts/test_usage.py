@@ -34,6 +34,12 @@ class Usage(unittest.TestCase):
         text = re.sub(r"```.*?```", "", PAGE, flags=re.S)
         self.assertEqual(options - set(re.findall(OPTION, text)), set())
 
+    def test_the_page_describes_each_csaf_option(self):
+        usage = subprocess.run([BOMSMITH], capture_output=True, text=True, timeout=60).stderr
+        [line] = [line for line in usage.splitlines() if line.strip().startswith("CSAF OPTIONS:")]
+        table = set(re.findall(rf"^\| `({OPTION})", PAGE, re.M))
+        self.assertEqual(set(re.findall(OPTION, line)) - table, set())
+
 
 if __name__ == "__main__":
     unittest.main()

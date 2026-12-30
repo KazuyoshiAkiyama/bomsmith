@@ -1,4 +1,6 @@
 use std::collections::HashSet;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use bomsmith_compare::Settings;
@@ -10,6 +12,7 @@ use bomsmith_vex::{CSAF_CATEGORY, category_of_csaf, read_csaf};
 use bomsmith_vex::{read_openvex, without_security, write_openvex};
 
 use super::comparison::{is_spdx3, read_graph, read_policy};
+use super::csaf_request::{CsafInput, CsafOptions};
 use super::validation::Files;
 use super::{USAGE, file_bytes, file_name, print, read_model, time_of_run, write_file};
 
@@ -60,6 +63,33 @@ fn format_of(json: &Json) -> Result<Format, String> {
     }
 }
 
+/// Fails when an output would replace an input or another output.
+fn check_places<'f>(
+    outputs: impl IntoIterator<Item = Option<&'f str>>,
+    inputs: impl IntoIterator<Item = Option<&'f str>>,
+) -> Result<(), String> {
+    let is_device = |file: &&str| fs::metadata(file).is_ok_and(|of| !of.is_file());
+    let mut known: HashSet<PathBuf> = inputs.into_iter().flatten().map(place).collect();
+    for output in outputs.into_iter().flatten().filter(|of| !is_device(of)) {
+        if !known.insert(place(output)) {
+            return Err(format!(
+                "{output}: an output needs a file that no other argument names"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The path without symbolic links, also for a file that does not exist yet.
+fn place(file: &str) -> PathBuf {
+    let path = Path::new(file);
+    fs::canonicalize(path).unwrap_or_else(|_| {
+        let parent = path.parent().filter(|of| !of.as_os_str().is_empty());
+        let parent = fs::canonicalize(parent.unwrap_or(Path::new("."))).unwrap_or_default();
+        parent.join(path.file_name().unwrap_or_default())
+    })
+}
+
 fn has(json: &Json, list: &str) -> bool {
     json.get(list).is_some_and(|list| list.as_array().is_some())
 }
@@ -100,6 +130,7 @@ fn read(input: &str, file: &VexFile, time: &str) -> Result<Option<Read>, String>
 }
 
 fn validate(input: &str, report: &str, sarif: Option<&str>) -> Result<ExitCode, String> {
+    check_places([Some(report), sarif], [Some(input)])?;
     let file = open(input)?;
     let outcome = check_schema(file.format, &file.bytes).map_err(|e| format!("{input}: {e}"))?;
     let files = Files {
@@ -111,6 +142,7 @@ fn validate(input: &str, report: &str, sarif: Option<&str>) -> Result<ExitCode, 
 }
 
 fn to_spdx3(context: &str, input: &str, output: &str, report: &str) -> Result<ExitCode, String> {
+    check_places([Some(output), Some(report)], [Some(context), Some(input)])?;
     let read = read(input, &open(input)?, &time_of_run()?)?;
     let read = read.ok_or_else(|| format!("{input}: `vex to-spdx3` reads OpenVEX and CSAF"))?;
     write_file(output, &read_model(context)?.write_text(&read.graph))?;
@@ -129,47 +161,71 @@ fn extract(
     report: &str,
     mut options: &[&str],
 ) -> Result<ExitCode, String> {
-    let (mut openvex, mut rest) = (None, None);
+    let (mut openvex, mut csaf, mut rest) = (None, None, None);
+    let mut of_csaf = CsafOptions::default();
     while let [option, file, others @ ..] = options {
         let slot = match *option {
             "--openvex" => &mut openvex,
+            "--csaf" => &mut csaf,
             "--sbom" => &mut rest,
-            _ => return Err(USAGE.to_owned()),
+            option => {
+                of_csaf.set(option, file)?;
+                options = others;
+                continue;
+            }
         };
         if slot.replace(*file).is_some() {
             return Err(USAGE.to_owned());
         }
         options = others;
     }
-    let openvex = openvex.filter(|_| options.is_empty()).ok_or(USAGE)?;
-    let files: Vec<&str> = [sbom, report, openvex].into_iter().chain(rest).collect();
-    let places = files.iter().map(|file| std::path::absolute(file).ok());
-    if places.collect::<HashSet<_>>().len() < files.len() {
-        return Err("SBOM, REPORT, --openvex, and --sbom need four different files".to_owned());
+    let is_usable = csaf.is_some() || (openvex.is_some() && !of_csaf.is_used);
+    if !options.is_empty() || !is_usable {
+        return Err(USAGE.to_owned());
     }
+    let outputs = [Some(report), openvex, csaf, rest];
+    let inputs = [Some(context), Some(sbom), of_csaf.previous()];
+    check_places(outputs, inputs)?;
     let model = read_model(context)?;
     let time = time_of_run()?;
     let mut graph = read_graph(sbom, file_name(sbom), Some(&time), &model)?.1;
     let at_sbom = |e| format!("{sbom}: {e}");
-    let written = write_openvex(&graph, Identity::OfSource).map_err(at_sbom)?;
+    let mut written = Vec::new();
+    if let Some(file) = openvex {
+        let openvex = write_openvex(&graph, Identity::OfSource).map_err(at_sbom)?;
+        written.push(("openvex", file, openvex));
+    }
+    if let Some(file) = csaf {
+        let input = CsafInput {
+            graph: &graph,
+            classes: &model.classes,
+            identity: Identity::OfSource,
+            time: &time,
+        };
+        written.push(("csaf", file, of_csaf.write(&input, file).map_err(at_sbom)?));
+    }
     let mut removed = Vec::new();
     if let Some(rest) = rest {
         let count = without_security(&mut graph).map_err(at_sbom)?;
         write_file(rest, &model.write_text(&graph))?;
         removed.extend(count);
     }
-    write_file(openvex, &written.text)?;
     let count = |(class, count): (String, usize)| (class, Json::Number(Number::from_count(count)));
     let removed = Json::Object(removed.into_iter().map(count).collect());
-    let report_of_openvex = written.report.to_json();
-    let json = Json::object([("openvex", report_of_openvex), ("removed", removed)]);
+    let mut json = Vec::new();
+    for (format, file, written) in &written {
+        write_file(file, &written.text)?;
+        json.push(((*format).to_owned(), written.report.to_json()));
+        print(&format!(
+            "{format}: statements={} losses={} warnings={}\n",
+            written.report.statement_count,
+            written.report.losses.len(),
+            written.report.warnings.len()
+        ))?;
+    }
+    json.push(("removed".to_owned(), removed));
+    let json = Json::Object(json.into_iter().collect());
     write_file(report, &json.pretty(&REPORT_KEYS))?;
-    print(&format!(
-        "statements={} losses={} warnings={}\n",
-        written.report.statement_count,
-        written.report.losses.len(),
-        written.report.warnings.len()
-    ))?;
     Ok(ExitCode::SUCCESS)
 }
 
@@ -195,6 +251,7 @@ fn read_file(input: &str, file: &VexFile, time: &str, model: &Model) -> Result<R
 }
 
 fn diff(context: &str, old: &str, new: &str, report: &str) -> Result<ExitCode, String> {
+    check_places([Some(report)], [context, old, new].map(Some))?;
     let model = read_model(context)?;
     let time = time_of_run()?;
     let of_old = read_as_graph(old, &time, &model)?;
@@ -230,6 +287,9 @@ fn drift(
             return Err(USAGE.to_owned());
         }
     }
+    let inputs = [Some(context), Some(vex), Some(sbom), approved, policy];
+    let inputs = inputs.into_iter().chain(detected.iter().copied().map(Some));
+    check_places([Some(report), sarif], inputs)?;
     let policy = match policy {
         None => AuthorPolicy::default(),
         Some(path) => read_policy(path, AuthorPolicy::parse)?,
@@ -267,12 +327,18 @@ fn drift(
 
 fn merge(context: &str, output: &str, report: &str, mut rest: &[&str]) -> Result<ExitCode, String> {
     let (mut to, mut policy, mut inputs) = (None, None, Vec::new());
+    let mut of_csaf = CsafOptions::default();
     while let [first, others @ ..] = rest {
         rest = others;
         let slot = match *first {
             "--to" => &mut to,
             "--policy" => &mut policy,
-            option if option.starts_with("--") => return Err(USAGE.to_owned()),
+            option if option.starts_with("--") => {
+                let (value, others) = rest.split_first().ok_or(USAGE)?;
+                of_csaf.set(option, value)?;
+                rest = others;
+                continue;
+            }
             input => {
                 inputs.push(input);
                 continue;
@@ -285,11 +351,14 @@ fn merge(context: &str, output: &str, report: &str, mut rest: &[&str]) -> Result
         rest = others;
     }
     let to = to
-        .filter(|to| ["openvex", "spdx3"].contains(to))
+        .filter(|to| ["openvex", "csaf", "spdx3"].contains(to))
         .ok_or(USAGE)?;
-    if inputs.len() < 2 {
+    if inputs.len() < 2 || (of_csaf.is_used && to != "csaf") {
         return Err(USAGE.to_owned());
     }
+    let others = [Some(context), policy, of_csaf.previous()].into_iter();
+    let others = others.chain(inputs.iter().copied().map(Some));
+    check_places([Some(output), Some(report)], others)?;
     let policy = match policy {
         None => AuthorPolicy::default(),
         Some(path) => read_policy(path, AuthorPolicy::parse)?,
@@ -317,12 +386,25 @@ fn merge(context: &str, output: &str, report: &str, mut rest: &[&str]) -> Result
     let merged = bomsmith_vex::merge(inputs, &policy, &settings)?;
     let mut of_output = None;
     if let Some(graph) = &merged.graph {
-        let text = if to == "openvex" {
-            let written = write_openvex(graph, Identity::New)?;
-            of_output = Some(written.report);
-            written.text
-        } else {
-            model.write_text(graph)
+        let written = match to {
+            "openvex" => Some(write_openvex(graph, Identity::New)?),
+            "csaf" => {
+                let input = CsafInput {
+                    graph,
+                    classes: &model.classes,
+                    identity: Identity::New,
+                    time: &time,
+                };
+                Some(of_csaf.write(&input, output)?)
+            }
+            _ => None,
+        };
+        let text = match written {
+            Some(written) => {
+                of_output = Some(written.report);
+                written.text
+            }
+            None => model.write_text(graph),
         };
         write_file(output, &text)?;
     }

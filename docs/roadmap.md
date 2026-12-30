@@ -4,7 +4,7 @@
 
 bomsmith converts, validates, and checks SBOMs. This page lists the functions that build on these, and their state.
 
-`diff`, `drift`, `merge`, and `notice` read SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6. They convert the input to SPDX 3.0.1 first, so they also work on files of different formats. `slice` reads SPDX 3.0.1. `sign` and `verify` work on any file.
+`diff`, `drift`, `merge`, and `notice` read SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6. They convert the input to SPDX 3.0.1 first, so they also work on files of different formats. `slice` reads SPDX 3.0.1. `sign` and `verify` work on any file. The `vex` commands also read OpenVEX 0.2 and CSAF 2.0.
 
 | Order | Command | What it is for | State |
 | --- | --- | --- | --- |
@@ -14,6 +14,7 @@ bomsmith converts, validates, and checks SBOMs. This page lists the functions th
 | 4 | `bomsmith slice` | Give a customer the part of an SBOM that concerns one product | [Available](usage.md#take-a-part-of-an-sbom) |
 | 5 | `bomsmith notice` | Write the notices with the licenses and copyright texts for a release | [Available](usage.md#write-the-third-party-notices) |
 | 6 | `bomsmith sign` and `bomsmith verify` | Prove who published an SBOM, and that nobody changed it | [Available](usage.md#sign-an-sbom) |
+| 7 | `bomsmith vex` | Keep the VEX statements of a product in files of their own, and check that they still fit its SBOM | [Available](usage.md#read-a-vex-document) in the source, not in release 0.1.0 |
 
 ## What each function does
 
@@ -40,6 +41,10 @@ bomsmith converts, validates, and checks SBOMs. This page lists the functions th
 ### `sign` and `verify`
 
 `sign` writes a signature into a separate file and does not change the SBOM. `verify` checks the signature and says whether it fits the file. A conversion, a merge, or a slice gives a new file, which needs a new signature.
+
+### `vex`
+
+The `vex` commands validate VEX documents, convert them to SPDX 3.0.1, take the VEX statements out of an SBOM, and merge and compare them. They write OpenVEX, CSAF, and SPDX 3.0.1. `vex drift` fails when a statement no longer fits the SBOM of today or the result of a scanner.
 
 ## When a function is done
 

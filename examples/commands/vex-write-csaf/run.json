@@ -1,0 +1,19 @@
+{
+ "steps": [
+  {
+   "command": "vex extract spdx-context.jsonld web.cdx.json report.json --csaf example-2026-0001.json",
+   "exit": 2,
+   "message": "web.cdx.json: CSAF requires values that the input does not have. Give these options, or run the command in a terminal to be asked:\n  --publisher-name  publisher.name\n  --publisher-namespace  publisher.namespace\n  --publisher-category  publisher.category, for example 'vendor'\n  --title  title\n  --tracking-id  tracking.id\n  --tracking-status  tracking.status, for example 'final'\n  --revision-summary  the summary of this version in tracking.revision_history, for example 'Initial version'\n  --default-note  the note for each vulnerability without a description (CVE-2026-0001)"
+  },
+  {
+   "command": "vex extract spdx-context.jsonld web.cdx.json report.json --csaf example-2026-0001.json --publisher-name 'Example Security' --publisher-namespace https://example.com --publisher-category vendor --title 'VEX of web 2.1.0' --tracking-id EXAMPLE-2026-0001 --tracking-status final --revision-summary 'Initial version' --default-note 'See the CVE record.'",
+   "exit": 0,
+   "message": "csaf: statements=1 losses=1 warnings=1"
+  },
+  {
+   "command": "vex validate spdx-context.jsonld example-2026-0001.json validation.json",
+   "exit": 0,
+   "message": "json-schema\tviolations=0\twarnings=0"
+  }
+ ]
+}

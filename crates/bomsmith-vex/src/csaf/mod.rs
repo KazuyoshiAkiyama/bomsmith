@@ -1,7 +1,12 @@
 mod products;
 mod read;
+mod request;
+mod tree;
+mod write;
 
 pub use read::read;
+pub use request::{CsafRequest, Question};
+pub use write::{CsafOutcome, write};
 
 use bomsmith_model::json::{self, Json, Object};
 use bomsmith_model::record::{Field, Record, Value};

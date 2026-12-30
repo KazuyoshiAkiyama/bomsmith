@@ -12,7 +12,7 @@ use crate::openvex::{JUSTIFICATIONS, STATUSES};
 use crate::{Note, Read, Report, found, time};
 
 const WRITTEN_FOR_EACH_PRODUCT: [&str; 3] = ["product_status", "flags", "scores"];
-const SEVERITIES: [(&str, &str); 5] = [
+pub(super) const SEVERITIES: [(&str, &str); 5] = [
     ("NONE", "none"),
     ("LOW", "low"),
     ("MEDIUM", "medium"),

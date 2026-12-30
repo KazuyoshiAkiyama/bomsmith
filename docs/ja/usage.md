@@ -367,10 +367,10 @@ CycloneDX 文書の VEX の判定を変換する場合は、`bomsmith convert cd
 ## SBOM からの VEX の判定の取り出し
 
 ```sh
-bomsmith vex extract CONTEXT SBOM REPORT --openvex FILE [--sbom FILE]
+bomsmith vex extract CONTEXT SBOM REPORT [--openvex FILE] [--csaf FILE [CSAF OPTIONS]] [--sbom FILE]
 ```
 
-`vex extract` は、SBOM に含まれる VEX の判定を、`--openvex` のファイルに OpenVEX 0.2 の文書として書く。`SBOM` には、`merge` が読む形式のほか、`vex to-spdx3` で作った文書も指定できる。VEX の判定がない SBOM はエラーになる。
+`vex extract` は、SBOM に含まれる VEX の判定を、`--openvex` のファイルに OpenVEX 0.2 の文書として、`--csaf` のファイルに CSAF 2.0 の文書として書く。両方を同時に指定できる。CSAF OPTIONS は「[CSAF の書き出し](#csaf-の書き出し)」で説明する。`SBOM` には、`merge` が読む形式のほか、`vex to-spdx3` で作った文書も指定できる。VEX の判定がない SBOM はエラーになる。
 
 `--sbom FILE` を指定すると、セキュリティの要素を除いた SBOM も SPDX 3.0.1 で書く。除く対象は、脆弱性、VEX、CVSS、EPSS、SSVC などのすべての評価と、脆弱性を指す関係である。セキュリティ勧告のアドレスなど、パッケージの外部参照は残る。`vex to-spdx3` の文書のように、入力のルートが VEX の判定だけの場合は、SBOM が残らないため `--sbom` はエラーになる。
 
@@ -381,7 +381,7 @@ OpenVEX の作者は、文書全体で1つである。SBOM の判定に複数の
 ## VEX 文書のマージ
 
 ```sh
-bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|spdx3) [--policy FILE] INPUT INPUT...
+bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|csaf|spdx3) [--policy FILE] [CSAF OPTIONS] INPUT INPUT...
 ```
 
 `vex merge` は、複数の VEX 文書を1つにまとめる。入力には、OpenVEX と CSAF のほか、VEX の判定を含む SPDX 3 か CycloneDX の SBOM を指定できる。出力の形式は `--to` で指定する。出力に入るのは、VEX の判定と、判定の対象の製品だけである。脆弱性と製品の組ごとに、次の順で判定を1つ選ぶ。
@@ -405,6 +405,48 @@ reason = "The upstream project tested this version"
 `authors` では、先に書いた作者を優先する。作者は名前かメールアドレスで指定し、末尾の `*` は任意の文字列を表す。`exception` は `authors` より優先される。この項目には、`author`、`reason` と、`vulnerability` か `product` が必要である。`product` には、Package URL か、名前とバージョンを指定する。Package URL のバージョンは省略できる。
 
 ポリシーで決まらない場合、`vex merge` は判定を表示して、出力を書かずに終了コード1で終わる。`REPORT` の `lost` は、採用しなかった判定とその理由を示す。`differences` は、脆弱性の説明など、入力の間で異なるその他の値を示す。この場合は、先の入力の値を採用する。
+
+## CSAF の書き出し
+
+`vex extract --csaf FILE` と `vex merge --to csaf` は、カテゴリが `csaf_vex` の CSAF 2.0 の文書を書く。CSAF の必須項目には、SBOM にない値がある。その値は、CSAF OPTIONS として指定する。
+
+```sh
+bomsmith vex extract spdx-context.jsonld app.cdx.json report.json --csaf example-2026-0001.json \
+  --publisher-name "Example Security" --publisher-namespace https://example.com --publisher-category vendor \
+  --title "VEX of app 2.1.0" --tracking-id EXAMPLE-2026-0001 --tracking-status final \
+  --revision-summary "Initial version" --default-note "See the CVE record."
+```
+
+| オプション | CSAF での値 |
+| --- | --- |
+| `--publisher-name` | 発行者の名前 |
+| `--publisher-namespace` | 発行者の IRI。Web サイトのアドレスなどを指定する |
+| `--publisher-category` | `coordinator`、`discoverer`、`other`、`translator`、`user`、`vendor` のいずれか |
+| `--title` | 文書のタイトル |
+| `--tracking-id` | 文書の識別子。バージョンが変わっても同じ値を使う |
+| `--tracking-status` | `draft`、`final`、`interim` のいずれか |
+| `--revision-summary` | このバージョンでの変更の要約 |
+| `--note CVE=TEXT` | 1つの脆弱性の注記。説明がある場合は置き換える。複数回指定できる |
+| `--default-note` | 説明も `--note` もない、すべての脆弱性の注記 |
+| `--previous FILE` | 新しい文書で置き換える、前の CSAF 文書 |
+
+端末で実行した場合は、不足している値をコマンドが質問する。角括弧の中の候補は、Enter キーで採用できる。最後に、同じ回答になるオプションを表示する。CI のように端末がない場合は、不足しているオプションを表示し、何も書かずに終了コード2で終わる。
+
+`--previous` を指定すると、発行者、タイトル、識別子、状態、改訂履歴を前の文書から引き継ぎ、バージョンを1つ上げる。この場合も `--revision-summary` は必要である。CSAF のファイルから `vex to-spdx3` で作った文書も、これらの値を持つ。そのため、その文書から書いた CSAF は、元のファイルの次のバージョンになる。
+
+状態が `not_affected` の判定には正当化の理由か影響の説明が、`affected` の判定には対応の説明が必要である。これらの理由は判定の作者にしか書けない。そのため、不足している場合は該当する判定を表示し、何も書かない。SBOM の判定が互いに矛盾する場合も、`vex extract --csaf` は判定を表示して何も書かない。この場合は、`vex merge` でポリシーを指定する。
+
+対応の説明は、カテゴリが `mitigation` の対応策になる。ただし、`vendor_fix: Update to 2.1.1` のように CSAF のカテゴリで始まる行には、そのカテゴリを使う。
+
+`REPORT` は、EPSS のスコアや CycloneDX の SBOM の CVSS の評価など、CSAF の文書にない値を示す。次の警告も出力する。
+
+- 製品に Package URL も CPE もないため、スキャナーが照合できない。
+- ファイル名が、CSAF の規則で識別子から決まる名前と異なる。
+- 判定に、発行者と違う作者か、独自の日時がある。CSAF の発行者と日時は、文書全体で1つである。
+
+マージした後は、CSAF の入力にある脅威や対応策の `url` がどの製品のものかを判断できない。そのため、これらは出力に書かず、`REPORT` に示す。
+
+出力は CSAF のスキーマで検査する。CSAF の仕様の6節にあるテストは実行しない。
 
 ## VEX 文書の比較
 

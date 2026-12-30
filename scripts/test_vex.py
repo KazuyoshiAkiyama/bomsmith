@@ -3,6 +3,8 @@ import itertools
 import json
 import os
 import pathlib
+import pty
+import re
 import subprocess
 import tempfile
 import unittest
@@ -376,6 +378,265 @@ class FromCsaf(unittest.TestCase):
                 p = run("validate", CONTEXT, d / "in", d / "report")
                 self.assertEqual(p.returncode, expect, p.stdout + p.stderr)
                 self.assertIn("section 6 of CSAF 2.0", (d / "report").read_text(encoding="utf-8"))
+
+
+CSAF_OPTIONS = {
+    "--publisher-name": "Acme PSIRT", "--publisher-namespace": "https://acme.example", "--publisher-category": "vendor", "--title": "VEX of a",
+    "--tracking-id": "ACME-1", "--tracking-status": "final", "--revision-summary": "Initial version", "--default-note": "See the CVE record."}
+
+
+class ToCsaf(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.d = pathlib.Path(directory.name)
+
+    def graph(self, document, name="graph"):
+        (self.d / "in").write_text(json.dumps(document), encoding="utf-8")
+        self.assertEqual(run("to-spdx3", CONTEXT, self.d / "in", self.d / name, self.d / "report").returncode, 0)
+        return self.d / name
+
+    def arguments(self, document, options, output="acme-1.json"):
+        return ["extract", CONTEXT, self.graph(document), self.d / "report", "--csaf", self.d / output, *(part for option in options.items() for part in option)]
+
+    def write(self, document, options=CSAF_OPTIONS, expect=0, more=()):
+        p = run(*self.arguments(document, options), *more)
+        self.assertEqual(p.returncode, expect, p.stderr)
+        if expect:
+            self.assertFalse((self.d / "acme-1.json").exists())
+            return p.stderr
+        self.assertEqual(run("validate", CONTEXT, self.d / "acme-1.json", self.d / "checked").returncode, 0)
+        self.report = json.loads((self.d / "report").read_text(encoding="utf-8"))["csaf"]
+        return json.loads((self.d / "acme-1.json").read_text(encoding="utf-8"))
+
+    def test_what_csaf_does_not_carry_is_the_only_change_of_a_round_trip(self):
+        text = ACME.read_text(encoding="utf-8").replace("2026-11-0", "2026-01-0")
+        written = self.write(json.loads(text), {"--revision-summary": "Again"})
+        expected = json.loads(re.sub(r'"group_ids": \[\s*"ALL-ROUTERS"\s*\]', '"product_ids": ["ROUTER-2.0", "ROUTER-2.1"]', text))
+        del expected["product_tree"]["product_groups"], expected["document"]["tracking"]
+        tracking = written["document"].pop("tracking")
+        self.assertEqual(written, expected)
+        self.assertEqual(self.report["losses"], [])
+        self.assertEqual((tracking["version"], tracking["revision_history"][-1]), ("3", {"date": "2026-02-01T00:00:00Z", "number": "3", "summary": "Again"}))
+
+    def test_the_statuses_and_their_reasons(self):
+        written = self.write(openvex(
+            statement("not_affected", ["pkg:npm/a@1.0", "pkg:npm/b@1.0"], justification="component_not_present", impact_statement="It is not there."),
+            statement("affected", name="CVE-2026-0002", action_statement="Update to 1.1."),
+            statement("fixed", name="GHSA-aaaa-bbbb-cccc"), statement("under_investigation", name="CVE-2026-0003")))
+        ids = {name["name"]: name["branches"][0]["product"]["product_id"] for name in written["product_tree"]["branches"]}
+        by_name = {v.get("cve") or v["ids"][0]["text"]: v for v in written["vulnerabilities"]}
+        first = by_name["CVE-2026-0001"]
+        both = [ids["a"], ids["b"]]
+        self.assertEqual(first["product_status"], {"known_not_affected": both})
+        self.assertEqual(first["flags"], [{"label": "component_not_present", "product_ids": both}])
+        self.assertEqual([(t["category"], t["details"], t["product_ids"]) for t in first["threats"]], [("impact", "It is not there.", both)])
+        [remediation] = by_name["CVE-2026-0002"]["remediations"]
+        self.assertEqual((remediation["category"], remediation["details"], remediation["product_ids"]), ("mitigation", "Update to 1.1.", [ids["a"]]))
+        self.assertEqual(by_name["GHSA-aaaa-bbbb-cccc"]["ids"], [{"system_name": "GHSA", "text": "GHSA-aaaa-bbbb-cccc"}])
+        self.assertEqual({k: v["product_status"] for k, v in by_name.items()}["CVE-2026-0003"], {"under_investigation": [ids["a"]]})
+        self.assertIn("Ann", " ".join(w["detail"] for w in self.report["warnings"] if w["pattern"] == "spdx3-to-csaf/authors"))
+
+    def test_a_part_becomes_a_relationship(self):
+        written = self.write(openvex(statement(products=[{"@id": "pkg:npm/a@1.0", "subcomponents": [{"@id": "pkg:npm/b@2.0"}]}])))
+        [relationship] = written["product_tree"]["relationships"]
+        names = {b["product"]["product_id"]: b["product"]["name"] for name in written["product_tree"]["branches"] for b in name["branches"]}
+        self.assertEqual([names[relationship[end]] for end in ("product_reference", "relates_to_product_reference")], ["b 2.0", "a 1.0"])
+        self.assertEqual(written["vulnerabilities"][0]["product_status"]["fixed"], [relationship["full_product_name"]["product_id"]])
+
+    def test_absent_values_are_listed_without_a_terminal(self):
+        message = self.write(openvex(statement()), {"--title": "x"}, expect=2)
+        self.assertEqual({option for option in CSAF_OPTIONS if option in message}, set(CSAF_OPTIONS) - {"--title"})
+
+    def test_a_terminal_is_asked_and_the_answers_are_shown_as_options(self):
+        arguments = [str(part) for part in self.arguments(openvex(statement(), statement(name="CVE-2026-0002")), {"--title": "x"})]
+        controller, terminal = pty.openpty()
+        answers = ["Acme's PSIRT", "no IRI", "https://acme.example", "", "ACME-1", "", "", "Same note"]
+        os.write(controller, "".join(answer + "\n" for answer in answers).encode())
+        environment = {**os.environ, "SOURCE_DATE_EPOCH": "1769904000"}
+        p = subprocess.run([BOMSMITH, "vex", *arguments], stdin=terminal, stderr=terminal, stdout=subprocess.PIPE, text=True, timeout=60, env=environment)
+        os.close(terminal)
+        shown = b""
+        try:
+            while part := os.read(controller, 65536):
+                shown += part
+        except OSError:
+            pass
+        os.close(controller)
+        shown = shown.decode()
+        self.assertEqual(p.returncode, 0, shown)
+        first = (self.d / "acme-1.json").read_text(encoding="utf-8")
+        document = json.loads(first)
+        self.assertEqual(document["document"]["publisher"], {"category": "vendor", "name": "Acme's PSIRT", "namespace": "https://acme.example"})
+        self.assertEqual([v["notes"][0]["text"] for v in document["vulnerabilities"]], ["Same note"] * 2)
+        self.assertIn("--publisher-namespace needs an IRI", shown)
+        [options] = [line.strip() for line in shown.splitlines() if line.strip().startswith("--publisher-name '")]
+        again = subprocess.run(["sh", "-c", 'program=$0; "$program" "$@" ' + options, BOMSMITH, "vex", *arguments], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, env=environment)
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertEqual((self.d / "acme-1.json").read_text(encoding="utf-8"), first)
+
+    def test_a_note_for_one_vulnerability(self):
+        options = {**CSAF_OPTIONS, "--note": "CVE-2026-0002=Only this one."}
+        written = self.write(openvex(statement(), statement(name="CVE-2026-0002")), options)
+        notes = {v["cve"]: v["notes"][0]["text"] for v in written["vulnerabilities"]}
+        self.assertEqual(notes, {"CVE-2026-0001": "See the CVE record.", "CVE-2026-0002": "Only this one."})
+        self.assertIn("CVE-2026-0009", self.write_again(openvex(statement()), {**CSAF_OPTIONS, "--note": "CVE-2026-0009=x"}))
+
+    def write_again(self, document, options):
+        (self.d / "acme-1.json").unlink()
+        return self.write(document, options, expect=2)
+
+    def test_the_previous_document_gives_its_values_and_history(self):
+        self.write(openvex(statement()))
+        previous = self.d / "previous"
+        (self.d / "acme-1.json").rename(previous)
+        written = self.write(openvex(statement(), statement(name="CVE-2026-0002")), {"--previous": previous, "--revision-summary": "One more", "--default-note": "x"})
+        tracking = written["document"]["tracking"]
+        self.assertEqual((written["document"]["title"], tracking["id"], tracking["version"]), ("VEX of a", "ACME-1", "2"))
+        self.assertEqual([entry["summary"] for entry in tracking["revision_history"]], ["Initial version", "One more"])
+        message = self.write_again(openvex(statement()), {"--previous": previous, "--revision-summary": "x", "--default-note": "x", "--tracking-id": "OTHER"})
+        self.assertIn("--tracking-id", message)
+
+    def test_a_statement_that_csaf_cannot_have_stops_the_command(self):
+        self.assertIn("vex merge", self.write(openvex(statement("fixed"), statement("under_investigation")), expect=2))
+        arguments = self.arguments(openvex(statement("affected", action_statement="Update.")), CSAF_OPTIONS)
+        graph = json.loads(arguments[2].read_text(encoding="utf-8"))
+        for element in graph["@graph"]:
+            element.pop("security_actionStatement", None)
+        arguments[2].write_text(json.dumps(graph), encoding="utf-8")
+        p = run(*arguments)
+        self.assertEqual((p.returncode, (self.d / "acme-1.json").exists()), (2, False))
+        self.assertIn("an action statement for affects", p.stderr)
+        self.assertIn("CVE-2026-0001", p.stderr)
+
+    def test_a_file_name_that_is_not_the_one_of_csaf(self):
+        p = run(*self.arguments(openvex(statement()), CSAF_OPTIONS, "other.json"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("acme-1.json", (self.d / "report").read_text(encoding="utf-8"))
+
+    def test_both_formats_and_the_options_that_do_not_fit(self):
+        self.write(openvex(statement()), more=("--openvex", self.d / "openvex"))
+        self.assertTrue((self.d / "openvex").exists())
+        for arguments in (["--openvex", self.d / "o", "--title", "x"], ["--title", "x"], [], ["--csaf", self.d / "c", "--titel", "x"]):
+            with self.subTest(arguments):
+                p = run("extract", CONTEXT, self.d / "graph", self.d / "report", *arguments)
+                self.assertEqual((p.returncode, "vex extract CONTEXT" in p.stderr), (2, True))
+
+    def test_merge_writes_csaf(self):
+        for name, document in [("a", openvex(statement())), ("b", json.loads(ACME.read_text(encoding="utf-8")))]:
+            (self.d / name).write_text(json.dumps(document), encoding="utf-8")
+        options = [part for option in CSAF_OPTIONS.items() for part in option]
+        p = run("merge", CONTEXT, self.d / "acme-1.json", self.d / "report", "--to", "csaf", *options, self.d / "a", self.d / "b")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(run("validate", CONTEXT, self.d / "acme-1.json", self.d / "checked").returncode, 0)
+        written = json.loads((self.d / "acme-1.json").read_text(encoding="utf-8"))
+        self.assertEqual({v["cve"] for v in written["vulnerabilities"]}, {"CVE-2026-0001", "CVE-2026-1111", "CVE-2026-2222"})
+        self.assertEqual((written["document"]["title"], written["document"]["tracking"]["version"]), ("VEX of a", "1"))
+        wrong = run("merge", CONTEXT, self.d / "o", self.d / "report", "--to", "openvex", *options, self.d / "a", self.d / "b")
+        self.assertEqual(wrong.returncode, 2)
+
+    def csaf(self, products, *vulnerabilities):
+        """A CSAF document whose products are Package URLs by product id."""
+        document = json.loads(ACME.read_text(encoding="utf-8"))["document"]
+        document["tracking"] = {**document["tracking"], "version": "1", "initial_release_date": "2026-01-01T00:00:00Z", "current_release_date": "2026-01-01T00:00:00Z", "revision_history": [{"date": "2026-01-01T00:00:00Z", "number": "1", "summary": "x"}]}
+        names = [{"name": purl, "product_id": id, "product_identification_helper": {"purl": purl}} for id, purl in products.items()]
+        notes = [{"category": "description", "text": "x"}]
+        return {"document": document, "product_tree": {"full_product_names": names}, "vulnerabilities": [{"notes": notes, **v} for v in vulnerabilities]}
+
+    def test_a_merge_does_not_move_a_fix_or_a_threat_to_another_product(self):
+        fix = {"category": "vendor_fix", "details": "Update."}
+        first = self.csaf({"P1": "pkg:npm/a@1", "P2": "pkg:npm/b@1"}, {"cve": "CVE-2026-0001", "product_status": {"fixed": ["P1", "P2"]}})
+        second = self.csaf({"P1": "pkg:npm/b@1", "P2": "pkg:npm/c@1"}, {
+            "cve": "CVE-2026-0002", "product_status": {"known_affected": ["P1", "P2"]},
+            "remediations": [{**fix, "product_ids": ["P1"], "url": "https://acme.example/b"}, {**fix, "product_ids": ["P2"], "url": "https://acme.example/c"}],
+            "threats": [{"category": "exploit_status", "details": "Exploited", "product_ids": ["P1"]}]})
+        second["document"]["tracking"]["id"] = "ACME-2"
+        for name, document in [("a", first), ("b", second)]:
+            (self.d / name).write_text(json.dumps(document), encoding="utf-8")
+        options = [part for option in CSAF_OPTIONS.items() for part in option]
+        merged = run("merge", CONTEXT, self.d / "graph", self.d / "report", "--to", "spdx3", self.d / "a", self.d / "b")
+        self.assertEqual(merged.returncode, 0, merged.stderr)
+        for arguments in (["extract", CONTEXT, self.d / "graph", self.d / "report", "--csaf", self.d / "acme-1.json"], ["merge", CONTEXT, self.d / "acme-1.json", self.d / "report", "--to", "csaf", self.d / "a", self.d / "b"]):
+            with self.subTest(arguments[0]):
+                p = run(*arguments, *options)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                written = json.loads((self.d / "acme-1.json").read_text(encoding="utf-8"))
+                of = next(v for v in written["vulnerabilities"] if v["cve"] == "CVE-2026-0002")
+                self.assertEqual(of["remediations"], [{**fix, "product_ids": of["product_status"]["known_affected"]}])
+                self.assertNotIn("threats", of)
+                report = (self.d / "report").read_text(encoding="utf-8")
+                for lost in ("acme.example/b", "acme.example/c", "Exploited"):
+                    self.assertIn(lost, report)
+
+    def test_entries_that_look_alike_stay(self):
+        source = self.csaf({"P1": "pkg:npm/a@1"}, {
+            "cve": "CVE-2026-0001", "product_status": {"fixed": ["P1"]},
+            "ids": [{"system_name": "Bugzilla", "text": "12345"}, {"system_name": "Tracker", "text": "12345"}],
+            "references": [{"category": "self", "summary": "Ours", "url": "https://a.example/x"}, {"category": "external", "summary": "Other", "url": "https://a.example/x"}]})
+        source["product_tree"] = {"branches": [{"category": "product_name", "name": "Router", "branches": [{"category": "product_version", "name": "2.0", "product": {"name": "Router", "product_id": "P1"}}]}]}
+        written = self.write(source, {"--revision-summary": "x"})
+        for field in ("ids", "references"):
+            self.assertCountEqual(written["vulnerabilities"][0][field], source["vulnerabilities"][0][field])
+        self.assertEqual(written["product_tree"], source["product_tree"])
+        self.assertEqual(self.report["losses"], [])
+
+    def test_two_products_that_are_one_component_are_reported(self):
+        source = self.csaf({"P1": "pkg:npm/a@1", "P2": "pkg:npm/a@1"}, {"cve": "CVE-2026-0001", "product_status": {"fixed": ["P1", "P2"]}})
+        self.write(source, {"--revision-summary": "x"})
+        self.assertIn("product P2: it is the same component as P1", [loss["detail"] for loss in self.report["losses"]])
+
+    def test_an_assessment_that_no_longer_holds(self):
+        score = {"baseScore": 9.8, "baseSeverity": "CRITICAL", "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "version": "3.1"}
+        source = self.csaf({"P1": "pkg:npm/a@1"}, {"cve": "CVE-2026-0001", "product_status": {"fixed": ["P1"]}, "scores": [{"cvss_v3": score, "products": ["P1"]}]})
+        graph = json.loads(self.graph(source).read_text(encoding="utf-8"))
+        [of_score] = [e for e in graph["@graph"] if e["type"] == "security_CvssV3VulnAssessmentRelationship"]
+        catalog = {k: v for k, v in of_score.items() if k in ("creationInfo", "from", "to", "relationshipType")}
+        catalog |= {"type": "security_ExploitCatalogVulnAssessmentRelationship", "spdxId": "https://a.example/kev", "security_catalogType": "kev", "security_locator": "https://kev.example/1"}
+        cases = [
+            ([of_score], [{"cvss_v3": score, "products": ["P1"]}], [], []),
+            ([of_score, {**of_score, "spdxId": "https://a.example/again"}], [{"cvss_v3": score, "products": ["P1"]}], [], []),
+            ([{**of_score, "security_withdrawnTime": "2026-01-02T00:00:00Z"}], [], [], ["withdrawn"]),
+            ([{**catalog, "security_exploited": True}], [], ["exploit_status"], []),
+            ([{**catalog, "security_exploited": False}], [], [], ["exploited is false"])]
+        for elements, scores, threats, losses in cases:
+            with self.subTest(losses=losses, threats=threats, count=len(elements)):
+                changed = {**graph, "@graph": [e for e in graph["@graph"] if e != of_score] + elements}
+                (self.d / "graph").write_text(json.dumps(changed), encoding="utf-8")
+                p = run("extract", CONTEXT, self.d / "graph", self.d / "report", "--csaf", self.d / "acme-1.json", "--revision-summary", "x")
+                self.assertEqual(p.returncode, 0, p.stderr)
+                [of] = json.loads((self.d / "acme-1.json").read_text(encoding="utf-8"))["vulnerabilities"]
+                self.assertEqual((of.get("scores", []), [t["category"] for t in of.get("threats", [])]), (scores, threats))
+                found = [loss["detail"] for loss in json.loads((self.d / "report").read_text(encoding="utf-8"))["csaf"]["losses"]]
+                self.assertEqual([len(found), all(text in found[0] for text in losses)] if losses else found, [1, True] if losses else [])
+
+    def test_a_note_that_replaces_a_description_is_a_loss(self):
+        source = self.csaf({"P1": "pkg:npm/a@1"}, {"cve": "CVE-2026-0001", "product_status": {"fixed": ["P1"]}, "notes": [{"category": "description", "text": "The old text"}]})
+        written = self.write(source, {"--revision-summary": "x", "--note": "CVE-2026-0001=The new text"})
+        self.assertEqual(written["vulnerabilities"][0]["notes"], [{"category": "description", "text": "The new text"}])
+        self.assertIn("The old text", json.dumps(self.report["losses"]))
+
+    def test_an_output_never_replaces_an_input(self):
+        graph = self.graph(openvex(statement()))
+        (self.d / "b").write_text(json.dumps(openvex(statement(name="CVE-2026-0002"))), encoding="utf-8")
+        (self.d / "link").symlink_to(graph)
+        (self.d / "sub").mkdir()
+        options = [part for option in CSAF_OPTIONS.items() for part in option]
+        contents = {name: (self.d / name).read_text(encoding="utf-8") for name in ("graph", "b", "in")}
+        for arguments in (
+            ["extract", CONTEXT, graph, self.d / "r", "--csaf", self.d / "link", *options],
+            ["extract", CONTEXT, graph, self.d / "r", "--csaf", self.d / "sub" / ".." / "graph", *options],
+            ["merge", CONTEXT, self.d / "b", self.d / "r", "--to", "csaf", *options, graph, self.d / "b"],
+            ["merge", CONTEXT, self.d / "o", self.d / "o", "--to", "csaf", *options, graph, self.d / "b"],
+            ["to-spdx3", CONTEXT, self.d / "in", self.d / "in", self.d / "r"],
+            ["diff", CONTEXT, graph, self.d / "b", graph],
+            ["drift", CONTEXT, self.d / "b", graph, self.d / "b"],
+            ["validate", CONTEXT, graph, graph],
+        ):
+            with self.subTest([str(part) for part in arguments[:5]]):
+                p = run(*arguments)
+                self.assertEqual((p.returncode, "no other argument" in p.stderr), (2, True), p.stderr)
+                self.assertEqual({name: (self.d / name).read_text(encoding="utf-8") for name in contents}, contents)
+                self.assertFalse((self.d / "o").exists())
 
 
 class Merge(unittest.TestCase):
@@ -827,7 +1088,7 @@ class Extract(unittest.TestCase):
             self.assertEqual(run("to-spdx3", CONTEXT, d / "in", d / "graph", d / "report").returncode, 0)
             self.assertIn("no SBOM is left", self.extract(json.loads((d / "graph").read_text(encoding="utf-8")), expect=2))
             p = run("extract", CONTEXT, d / "graph", d / "report", "--openvex", d / "graph")
-            self.assertEqual((p.returncode, "different files" in p.stderr), (2, True))
+            self.assertEqual((p.returncode, "no other argument" in p.stderr), (2, True))
 
     def test_two_packages_with_one_package_url_are_one_product(self):
         same = {"type": "software_Package", "spdxId": "urn:same", "name": "p-dev", "software_packageUrl": "pkg:npm/p@1"}

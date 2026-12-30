@@ -1,4 +1,5 @@
 mod comparison;
+mod csaf_request;
 mod signing;
 mod validation;
 mod vex;
@@ -44,10 +45,11 @@ const USAGE: &str = "usage:
   bomsmith verify INPUT SIGNATURE --key FILE
   bomsmith vex validate CONTEXT INPUT REPORT [--sarif FILE]
   bomsmith vex to-spdx3 CONTEXT INPUT OUTPUT REPORT
-  bomsmith vex extract CONTEXT SBOM REPORT --openvex FILE [--sbom FILE]
+  bomsmith vex extract CONTEXT SBOM REPORT [--openvex FILE] [--csaf FILE [CSAF OPTIONS]] [--sbom FILE]
   bomsmith vex diff CONTEXT OLD NEW REPORT
   bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]... [--policy FILE] [--sarif FILE]
-  bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|spdx3) [--policy FILE] INPUT INPUT...
+  bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|csaf|spdx3) [--policy FILE] [CSAF OPTIONS] INPUT INPUT...
+  CSAF OPTIONS: [--previous FILE] [--publisher-name TEXT] [--publisher-namespace IRI] [--publisher-category CATEGORY] [--title TEXT] [--tracking-id ID] [--tracking-status (draft|final|interim)] [--revision-summary TEXT] [--note CVE=TEXT]... [--default-note TEXT]
   bomsmith loss-list-schema
   bomsmith tables
   bomsmith cdx-json FILE...

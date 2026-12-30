@@ -2,12 +2,13 @@ mod read;
 mod write;
 
 pub use read::read;
+pub(crate) use write::status_of;
 pub use write::{Identity, write};
 
 use bomsmith_model::json::Json;
 use bomsmith_model::record::{Field, Record, Value, records};
 
-const KEPT: &str = "bomsmith:openvex:";
+pub(crate) const KEPT: &str = "bomsmith:openvex:";
 const CONTEXT: &str = "https://openvex.dev/ns/v0.2.";
 
 pub(crate) const STATUSES: [(&str, &str, &str); 4] = [

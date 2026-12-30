@@ -11,7 +11,6 @@ use super::{Branch, HASHES, KEPT, Product, Tree};
 use crate::elements::Elements;
 use crate::{Note, found};
 
-/// The component that a statement names, and the part of it that the statement is about.
 #[derive(Clone)]
 pub(super) struct Target {
     pub component: String,

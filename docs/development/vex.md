@@ -48,6 +48,20 @@ A claim is what one author says about one vulnerability in one product. It has t
 - A product id is local to its document. `bomsmith merge` and `vex merge` therefore use the first id of a component and do not call a different id a conflict. The kept relationships of every input stay.
 - When an ignored document leaves no statement to read, the command writes nothing and exits with 2.
 
+## Writing CSAF
+Both writers share `source.rs`, which reads the graph and records what the output lacks. `csaf/request.rs` has the values of the options, `csaf/tree.rs` the products, and `csaf/write.rs` the rest. The library returns the absent values as questions. `bomsmith/src/csaf_request.rs` asks them or lists them, and checks the output against the schema.
+
+The mapping leaves these points open, and the implementation decides them.
+
+- A claim that another one replaces is a loss. Statements that still contradict each other are an error.
+- A product gets the id that it had in CSAF, or the next free `CSAFPID-<number>`. Elements that `merge` treats as one component are one product, and each of their former ids stands for it. The report lists the ids that are no longer in the output.
+- A kept remediation is written again when its line is still in the action statement of a product. The other lines become remediations of their own.
+- Product groups are written as the products in them.
+- The kept product ids count only in a graph of one CSAF document. After a merge, one id can mean two products. A kept threat is then a loss, and so is each kept remediation with a field that the action statement does not have, such as `url`.
+- A graph of a CSAF document has that document as its previous version, unless `--previous` names another one.
+- After a version with a dot, such as `1.2.3`, the next one is `2.0.0`.
+- A CVSS rating that only the extension of a CycloneDX vulnerability has is a loss.
+
 ## `vex extract`
 
 The VEX statements go to the files of `--openvex` and `--csaf`. At least one of the two is required.
@@ -101,7 +115,7 @@ A claim about a Package URL without a version is for every version, so `version-
 
 There is one finding for each claim, and it lists the changes. A part that the SBOM no longer has is a change too. Files count only when both SBOMs have files.
 
-`--detected` reads CycloneDX, SPDX 3, and OpenVEX. Trivy writes the first two with `--scanners vuln`, and Trowl writes OpenVEX. Of the statements of one author about one product, the newest counts. A CycloneDX scan can name a component of the SBOM with a BOM-Link. A vulnerability for which the scan names no component is `undecided`. When a claim names an IRI that the VEX document does not describe, the SBOM of today or the approved one tells which component it is.
+`--detected` reads CycloneDX, SPDX 3, OpenVEX, and CSAF. Trivy writes the first two with `--scanners vuln`, and Trowl writes OpenVEX. Of the statements of one author about one product, the newest counts. A CycloneDX scan can name a component of the SBOM with a BOM-Link. A vulnerability for which the scan names no component is `undecided`. When a claim names an IRI that the VEX document does not describe, the SBOM of today or the approved one tells which component it is.
 
 ## Not decided
 
