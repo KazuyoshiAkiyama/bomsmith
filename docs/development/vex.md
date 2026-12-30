@@ -83,7 +83,7 @@ The output has only the claim that counts for each vulnerability and product. Th
 
 An input can have only withdrawn statements, and it then withdraws them from the other inputs. When no claim is left, the command writes nothing and exits with 2.
 
-With `--to csaf`, the output keeps the CVSS 2 and CVSS 3 scores of its vulnerabilities and products. A score stays even when the claim of its input lost. CSAF allows one score of a version for each product and vulnerability. When inputs have different scores, the output has the one from the input of the claim that counts. If that input has no score, the output has the one from the last input. The report lists every score that is not in the output. The output of `--to spdx3` and `--to openvex` has only statements, and the report lists the scores.
+With `--to csaf`, the output keeps the CVSS 2 and CVSS 3 scores of its vulnerabilities and products. A score stays even when the claim of its input lost. CSAF allows one score of a version for each product and vulnerability. When inputs have different scores, the output has the one from the input of the claim that counts. If that input has no score, the output has the one from the last input. A score from another input brings only its values, and no name or text of its product or vulnerability. The report lists every score that is not in the output. The output of `--to spdx3` and `--to openvex` has only statements, and the report lists the scores.
 
 ```toml
 authors = ["security@example.com", "Upstream *"]

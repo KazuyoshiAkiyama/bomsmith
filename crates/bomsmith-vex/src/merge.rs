@@ -12,7 +12,7 @@ use bomsmith_model::vocabulary::{iri, short};
 use crate::claims::{Claim, Claims, claims};
 use crate::extract::{is_security, lost_dependents};
 use crate::policy::{AuthorPolicy, is_by};
-use crate::scores::{choose_scores, is_score, move_scores_to_statements, scores};
+use crate::scores::{is_score, keep_one_score_for_each_claim, scores};
 use crate::{Note, Read, Report};
 
 pub struct Input {
@@ -218,6 +218,17 @@ fn ratings(graph: &Graph) -> Vec<(Term, String)> {
     found
 }
 
+fn ratings_without_node(ratings: Vec<(Term, String)>, graph: &Graph) -> Vec<Note> {
+    let lost = ratings.into_iter();
+    let lost = lost.filter(|(node, _)| !graph.nodes.contains_key(node));
+    let losses = lost.map(|(node, ratings)| Note {
+        pattern: LOSS,
+        location: key(&node).into_owned(),
+        detail: format!("ratings: {ratings}"),
+    });
+    losses.collect()
+}
+
 fn withdraw_everywhere(names: &[String], graphs: &mut [Graph], reports: &mut [Report]) {
     let property = iri("security_withdrawnTime");
     let mut withdrawals: HashMap<Term, (usize, Term)> = HashMap::new();
@@ -251,8 +262,7 @@ fn withdraw_everywhere(names: &[String], graphs: &mut [Graph], reports: &mut [Re
 fn rename_repeated_statements(parts: &mut [Part]) {
     let mut known: HashSet<Term> = HashSet::new();
     for (place, Part { graph, .. }) in parts.iter_mut().enumerate() {
-        let mut statements = vex_statements(graph);
-        statements.extend(scores(graph));
+        let statements = vex_statements(graph);
         let mut new_name = HashMap::new();
         for statement in statements {
             let mut name = statement.clone();
@@ -278,7 +288,10 @@ pub fn merge(
 ) -> Result<Merged, String> {
     let (mut names, mut graphs, mut reports) = (Vec::new(), Vec::new(), Vec::new());
     for mut input in inputs {
+        let ratings = ratings(&input.read.graph);
         let losses = turn_into_vex_document(&mut input.read.graph, keeps_scores);
+        input.read.report.losses.extend(losses);
+        let losses = ratings_without_node(ratings, &input.read.graph);
         input.read.report.losses.extend(losses);
         names.push(input.name);
         graphs.push(input.read.graph);
@@ -310,7 +323,7 @@ pub fn merge(
         let lost: HashSet<usize> = lost.iter().map(|lost: &Lost| lost.claim).collect();
         let counted = (0..claims.claims.len()).filter(|place| !lost.contains(place));
         let counted: Vec<usize> = counted.collect();
-        choose_scores(&mut graphs, &claims, &counted, &mut reports);
+        keep_one_score_for_each_claim(&mut graphs, &claims, &counted, &mut reports);
     }
     let mut merged = Merged {
         graph: None,
@@ -339,15 +352,9 @@ pub fn merge(
         silent.extend(withdrawn(&graph));
         remove_with_dependents(&mut graph, silent);
         turn_into_vex_document(&mut graph, keeps_scores);
-        let lost = ratings.into_iter();
-        let lost = lost.filter(|(node, _)| !graph.nodes.contains_key(node));
         let losses = &mut merged.inputs[place].1.losses;
-        losses.extend(lost.map(|(node, ratings)| Note {
-            pattern: LOSS,
-            location: key(&node).into_owned(),
-            detail: format!("ratings: {ratings}"),
-        }));
-        if !vex_statements(&graph).is_empty() || !scores(&graph).is_empty() {
+        losses.extend(ratings_without_node(ratings, &graph));
+        if !vex_statements(&graph).is_empty() {
             parts.push(Part { name, graph });
         }
     }
@@ -355,9 +362,6 @@ pub fn merge(
     let of_parts = bomsmith_compare::merge(parts, &Resolutions::for_decided_vex(), settings)?;
     merged.differences = of_parts.conflicts_json();
     merged.graph = of_parts.graph;
-    if let Some(graph) = merged.graph.as_mut().filter(|_| keeps_scores) {
-        move_scores_to_statements(graph, &merged.claims);
-    }
     Ok(merged)
 }
 

@@ -374,8 +374,8 @@ fn pairs_of_element(
     node_of_shared: &BTreeMap<usize, Term>,
 ) -> Vec<Pair> {
     let node = |node: &Term| {
-        let shared = claims.place_of_node[0].get(node);
-        shared.map_or_else(|| node.clone(), |shared| node_of_shared[shared].clone())
+        let shared = claims.place(0, node);
+        shared.map_or_else(|| node.clone(), |shared| node_of_shared[&shared].clone())
     };
     let part = objects(properties, "security_assessedElement").next();
     let products = objects(properties, "to");

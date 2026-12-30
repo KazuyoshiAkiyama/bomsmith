@@ -1,11 +1,11 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::BTreeMap;
 
-use bomsmith_compare::document::{is_a, objects, remove_with_dependents, retain_objects};
-use bomsmith_compare::{is_vex_statement, vulnerability_names};
-use bomsmith_model::graph::{Graph, Properties, Term, key};
-use bomsmith_model::vocabulary::iri;
+use bomsmith_compare::document::{is_a, objects, remove_with_dependents};
+use bomsmith_compare::vulnerability_names;
+use bomsmith_model::graph::{Graph, Iri, Properties, Term, key};
+use bomsmith_model::vocabulary::{iri, short};
 
-use crate::claims::{About, Claims, text};
+use crate::claims::{About, Claim, Claims, text};
 use crate::csaf::CVSS;
 use crate::{Note, Report};
 
@@ -14,6 +14,13 @@ const VALUES: [&str; 3] = [
     "security_score",
     "security_severity",
     "security_vectorString",
+];
+
+const OF_VOCABULARY: [&str; 4] = [
+    "type",
+    "relationshipType",
+    "completeness",
+    "security_severity",
 ];
 
 struct ScoreOfProduct {
@@ -37,25 +44,56 @@ pub(crate) fn scores(graph: &Graph) -> Vec<Term> {
     scores.map(|(node, _)| node.clone()).collect()
 }
 
-/// Leaves one score of each CVSS version for each vulnerability and product of the claims in `counted`.
-pub(crate) fn choose_scores(
+fn shown_value(properties: &Properties, name: &str) -> Option<String> {
+    let value = text(properties, name)?;
+    let number = value.parse::<f64>().ok();
+    Some(number.map_or(value, |number| number.to_string()))
+}
+
+fn score_for(
+    claim: &Claim,
+    score: &ScoreOfProduct,
+    graphs: &[Graph],
+) -> (Vec<(Iri, Term)>, Vec<Note>) {
+    let mut entries = Vec::new();
+    let mut losses = Vec::new();
+    let is_of_input = score.input_index == claim.input_index;
+    let of_score = graphs[score.input_index].nodes.get(&score.node);
+    for (property, objects) in of_score.into_iter().flatten() {
+        let name = short(property);
+        if ["from", "to", "security_assessedElement", "creationInfo"].contains(&&*name) {
+            continue;
+        }
+        let is_literal = |of: &Term| matches!(of, Term::Literal { .. });
+        let is_value = OF_VOCABULARY.contains(&&*name) || objects.iter().all(is_literal);
+        if is_of_input || is_value {
+            entries.extend(objects.iter().map(|of| (property.clone(), of.clone())));
+        } else {
+            losses.push(Note {
+                pattern: LOSS,
+                location: key(&score.node).into_owned(),
+                detail: format!("{name}: only the values of the score are in the output"),
+            });
+        }
+    }
+    let statement = graphs[claim.input_index].nodes.get(&claim.statement);
+    for name in ["from", "security_assessedElement", "creationInfo"] {
+        let objects = statement.into_iter().flat_map(|of| objects(of, name));
+        entries.extend(objects.map(|of| (iri(name), of.clone())));
+    }
+    entries.push((iri("to"), claim.product.clone()));
+    (entries, losses)
+}
+
+pub(crate) fn keep_one_score_for_each_claim(
     graphs: &mut [Graph],
     claims: &Claims,
     counted: &[usize],
     reports: &mut [Report],
 ) {
     let counted = counted.iter().map(|place| &claims.claims[*place]);
-    let input_of: BTreeMap<&About, usize> = counted
-        .clone()
-        .map(|claim| (&claim.about, claim.input_index))
-        .collect();
-    let vulnerabilities: HashSet<&str> = counted
-        .clone()
-        .map(|claim| claim.about.vulnerability.as_str())
-        .collect();
-    let products: HashSet<(usize, Option<usize>)> = counted
-        .map(|claim| (claim.about.product, claim.about.part))
-        .collect();
+    let claim_about: BTreeMap<&About, &Claim> =
+        counted.map(|claim| (&claim.about, claim)).collect();
 
     let mut lost: Vec<(ScoreOfProduct, String)> = Vec::new();
     let mut scores_of: BTreeMap<(&str, About), Vec<ScoreOfProduct>> = BTreeMap::new();
@@ -72,7 +110,7 @@ pub(crate) fn choose_scores(
                     input_index,
                     node: node.clone(),
                     product: product.clone(),
-                    value: VALUES.map(|name| text(properties, name)),
+                    value: VALUES.map(|name| shown_value(properties, name)),
                 };
                 if is_withdrawn {
                     lost.push((score, "the score was withdrawn".to_owned()));
@@ -87,101 +125,52 @@ pub(crate) fn choose_scores(
                     (Some(product), Some(Some(part))) => Some((product, Some(part))),
                     _ => None,
                 };
-                let about = about.filter(|about| {
-                    products.contains(about) && vulnerabilities.contains(vulnerability.as_str())
+                let about = about.map(|(product, part)| About {
+                    vulnerability: vulnerability.clone(),
+                    product,
+                    part,
                 });
-                let Some((product, part)) = about else {
+                let Some(about) = about.filter(|about| claim_about.contains_key(about)) else {
                     let detail =
                         "no statement in the output is about its vulnerability and product";
                     lost.push((score, detail.to_owned()));
                     continue;
                 };
-                let about = About {
-                    vulnerability: vulnerability.clone(),
-                    product,
-                    part,
-                };
                 scores_of.entry((class, about)).or_default().push(score);
             }
         }
     }
-    let mut repeated = Vec::new();
+    let mut added = Vec::new();
     for ((_, about), mut scores) in scores_of {
-        let input = input_of.get(&about);
-        scores.sort_by_key(|score| (Some(&score.input_index) == input, score.input_index));
+        let Some(claim) = claim_about.get(&about) else {
+            continue;
+        };
+        scores.sort_by_key(|score| (score.input_index == claim.input_index, score.input_index));
         let Some(best) = scores.pop() else { continue };
-        for score in scores {
-            if score.value == best.value {
-                repeated.push(score);
-            } else {
-                let shown: Vec<&str> = score.value.iter().flatten().map(String::as_str).collect();
-                let detail = format!("{}: another score counts", shown.join(" "));
-                lost.push((score, detail));
-            }
+        for score in scores.into_iter().filter(|score| score.value != best.value) {
+            let shown: Vec<&str> = score.value.iter().flatten().map(String::as_str).collect();
+            let detail = format!("{}: another score counts", shown.join(" "));
+            lost.push((score, detail));
         }
+        let mut name = Term::Iri(format!("{}-{}", key(&best.node), added.len() + 1).into());
+        while graphs.iter().any(|graph| graph.nodes.contains_key(&name)) {
+            name = Term::Iri(format!("{}-score", key(&name)).into());
+        }
+        let (entries, losses) = score_for(claim, &best, graphs);
+        reports[best.input_index].losses.extend(losses);
+        added.push((claim.input_index, name, entries));
     }
-    let mut removed: BTreeMap<(usize, Term), HashSet<Term>> = BTreeMap::new();
     for (score, detail) in lost {
         reports[score.input_index].losses.push(Note {
             pattern: LOSS,
             location: key(&score.node).into_owned(),
             detail: format!("{}: {detail}", key(&score.product)),
         });
-        repeated.push(score);
     }
-    for score in repeated {
-        let products = removed.entry((score.input_index, score.node)).or_default();
-        products.insert(score.product);
+    for graph in graphs.iter_mut() {
+        remove_with_dependents(graph, scores(graph));
     }
-    let mut without_product: BTreeMap<usize, Vec<Term>> = BTreeMap::new();
-    for ((input_index, node), products) in removed {
-        let graph = &mut graphs[input_index];
-        retain_objects(graph, &node, "to", |to| !products.contains(to));
-        let left = graph.nodes.get(&node);
-        if left.is_some_and(|of| objects(of, "to").next().is_none()) {
-            without_product.entry(input_index).or_default().push(node);
-        }
+    for (input_index, node, mut entries) in added {
+        graphs[input_index].insert_and_drain(&node, &mut entries);
     }
-    for (input_index, nodes) in without_product {
-        remove_with_dependents(&mut graphs[input_index], nodes);
-    }
-}
-
-/// The claim about the vulnerability of a score can come from another input, which has its own element for it.
-pub(crate) fn move_scores_to_statements(graph: &mut Graph, claims: &Claims) {
-    let mut products_of: BTreeMap<Term, BTreeSet<Term>> = BTreeMap::new();
-    for properties in graph.nodes.values().filter(|of| is_vex_statement(of)) {
-        for vulnerability in objects(properties, "from") {
-            let products = products_of.entry(vulnerability.clone()).or_default();
-            products.extend(objects(properties, "to").cloned());
-        }
-    }
-    let mut nodes_of: HashMap<String, Vec<&Term>> = HashMap::new();
-    for node in products_of.keys() {
-        let identity = claims.identities.of(&vulnerability_names(graph, node));
-        nodes_of.entry(identity).or_default().push(node);
-    }
-    let mut moves = Vec::new();
-    for (score, properties) in graph.nodes.iter().filter(|(_, of)| is_score(of)) {
-        let Some(from) = objects(properties, "from").next() else {
-            continue;
-        };
-        if products_of.contains_key(from) {
-            continue;
-        }
-        let identity = claims.identities.of(&vulnerability_names(graph, from));
-        let nodes = nodes_of.get(&identity).into_iter().flatten();
-        let is_about = |node: &Term| {
-            objects(properties, "to").any(|product| products_of[node].contains(product))
-        };
-        if let Some(node) = nodes.max_by_key(|node| is_about(node)) {
-            moves.push((score.clone(), from.clone(), (*node).clone()));
-        }
-    }
-    let unused: HashSet<Term> = moves.iter().map(|(_, from, _)| from.clone()).collect();
-    for (score, _, to) in moves {
-        retain_objects(graph, &score, "from", |_| false);
-        graph.insert(&score, &iri("from"), to);
-    }
-    remove_with_dependents(graph, unused.into_iter().collect());
 }

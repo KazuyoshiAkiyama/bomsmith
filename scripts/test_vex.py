@@ -628,9 +628,11 @@ class ToCsaf(unittest.TestCase):
         return json.loads(output.read_text(encoding="utf-8"))
 
     def scored(self, id, status, scores, day=1, products=None):
-        entry = {"cve": "CVE-2026-0001", "product_status": {status: ["P1"]}, "scores": [{"cvss_v3": {
+        entry = {"cve": "CVE-2026-0001", "scores": [{"cvss_v3": {
             "baseScore": base, "baseSeverity": "HIGH", "vectorString": f"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:{c}/I:H/A:H", "version": "3.1"}, "products": [product]} for product, base, c in scores]}
-        document = self.csaf(products or {"P1": "pkg:npm/a@1"}, entry)
+        products = products or {"P1": "pkg:npm/a@1"}
+        entry["product_status"] = {status: [next(iter(products))]}
+        document = self.csaf(products, entry)
         document["document"]["tracking"].update(id=id, current_release_date=f"2026-01-0{day}T00:00:00Z")
         return document
 
@@ -651,8 +653,9 @@ class ToCsaf(unittest.TestCase):
                 self.assertEqual(self.report["inputs"][1 - lost]["losses"], [])
         with self.subTest("the claim that counts has no score"):
             others = [self.scored(id, "under_investigation", [("P1", base, c)]) for id, base, c in (("A-1", 8.1, "L"), ("A-3", 7.5, "H"))]
-            written = self.merged(others[0], others[1], new)
-            self.assertEqual(of(written), [(ids(written), 7.5)])
+            for first, last, expected in ((*others, 7.5), (*reversed(others), 8.1)):
+                written = self.merged(new, first, last)
+                self.assertEqual(of(written), [(ids(written), expected)])
         with self.subTest("one score in both inputs"):
             written = self.merged(self.scored("A-1", "fixed", [("P1", 7.5, "H")]), rescored)
             self.assertEqual(of(written), [(ids(written), 7.5)])
@@ -687,6 +690,68 @@ class ToCsaf(unittest.TestCase):
             self.assertEqual(self.scores_by_purl(written), {("CVE-2026-0001", "pkg:npm/a@1"): 8.1, ("CVE-2026-0001", "pkg:npm/b@1"): 8.1})
             self.assertEqual([i["losses"] for i in self.report["inputs"]], [[], []])
 
+    def test_a_score_of_a_claim_that_lost_brings_no_text_with_it(self):
+        old, new = self.scored("A-1", "under_investigation", [("P1", 8.1, "L")]), self.scored("A-1", "fixed", [], day=2)
+        for document, text in ((old, "Old"), (new, "New")):
+            [vulnerability] = document["vulnerabilities"]
+            vulnerability.update(title=text, notes=[{"category": "description", "text": text}], threats=[{"category": "impact", "details": text, "product_ids": ["P1"]}])
+        for documents in ((old, new), (new, old)):
+            with self.subTest(first=documents[0]["vulnerabilities"][0]["title"]):
+                written = self.merged(*documents)
+                [vulnerability] = written["vulnerabilities"]
+                self.assertEqual((vulnerability["title"], vulnerability["notes"][0]["text"], vulnerability["scores"][0]["cvss_v3"]["baseScore"]), ("New", "New", 8.1))
+                self.assertNotIn("Old", json.dumps(written))
+
+    def test_a_score_is_on_the_product_that_a_bom_link_names(self):
+        document = json.loads(self.graph(self.scored("A-1", "fixed", [("P1", 8.1, "L")])).read_text(encoding="utf-8"))
+        [package] = [e["spdxId"] for e in document["@graph"] if e["type"] == "software_Package"]
+        link = "urn:cdx:11111111-3333-4333-8333-333333333333/1#a"
+        document = json.loads(json.dumps({**document, "@graph": [e for e in document["@graph"] if e["type"] != "software_Package"]}).replace(json.dumps(package), json.dumps(link)))
+        for element in document["@graph"]:
+            if element["type"] == "SpdxDocument" and "element" in element:
+                element["element"].remove(link)
+        written = self.merged(document, self.scored("A-2", "fixed", [], day=2, products={"P1": "pkg:npm/b@1"}))
+        [vulnerability] = written["vulnerabilities"]
+        [score] = vulnerability["scores"]
+        self.assertEqual(len(written["product_tree"]["full_product_names"]), 1)
+        self.assertLess(set(score["products"]), set(vulnerability["product_status"]["fixed"]))
+
+    def test_the_iri_of_a_copied_score_is_new(self):
+        source = self.scored("A-1", "fixed", [("P1", 8.1, "L")], products={"P1": "pkg:npm/a@1", "P2": "pkg:npm/b@1"})
+        source["vulnerabilities"][0]["product_status"]["fixed"].append("P2")
+        document = json.loads(self.graph(source).read_text(encoding="utf-8"))
+        [score] = [e["spdxId"] for e in document["@graph"] if "Cvss" in e["type"]]
+        statement, *others = [e for e in document["@graph"] if "Vex" in e["type"]]
+        for other in others:
+            statement["to"] += other["to"]
+            document["@graph"].remove(other)
+        gone = {other["spdxId"] for other in others}
+        for element in document["@graph"]:
+            if element["type"] == "SpdxDocument" and "element" in element:
+                element["element"] = [id for id in element["element"] if id not in gone]
+        document = json.loads(json.dumps(document).replace(json.dumps(statement["spdxId"]), json.dumps(score + "-1")))
+        written = self.merged(document, self.scored("A-2", "fixed", [], day=2, products={"P1": "pkg:npm/c@1"}))
+        self.assertEqual(self.scores_by_purl(written), {("CVE-2026-0001", "pkg:npm/a@1"): 8.1})
+
+    def test_a_score_of_several_products_follows_each_of_their_statements(self):
+        ghsa = [{"system_name": "GHSA", "text": "GHSA-aaaa-bbbb-cccc"}]
+        a, b = {"P1": "pkg:npm/a@1"}, {"P2": "pkg:npm/b@1"}
+        both = self.scored("A-1", "under_investigation", [("P1", 8.1, "L"), ("P2", 8.1, "L")], products={**a, **b})
+        both["vulnerabilities"][0]["ids"] = ghsa
+        both["vulnerabilities"][0]["product_status"] = {"under_investigation": ["P1", "P2"]}
+        document = json.loads(self.graph(both).read_text(encoding="utf-8"))
+        first, second = [e for e in document["@graph"] if "Cvss" in e["type"]]
+        first["to"] += second["to"]
+        document["@graph"].remove(second)
+        for element in document["@graph"]:
+            if element["type"] == "SpdxDocument" and "element" in element:
+                element["element"] = [id for id in element["element"] if id != second["spdxId"]]
+        of_a, of_b = self.scored("A-2", "fixed", [], day=2, products=a), self.scored("A-3", "fixed", [], day=2, products=b)
+        del of_a["vulnerabilities"][0]["cve"]
+        of_a["vulnerabilities"][0]["ids"] = ghsa
+        self.assertEqual(self.scores_by_purl(self.merged(document, of_a, of_b)), {("GHSA-aaaa-bbbb-cccc", "pkg:npm/a@1"): 8.1, ("CVE-2026-0001", "pkg:npm/b@1"): 8.1})
+        self.assertEqual([i["losses"] for i in self.report["inputs"]], [[], [], []])
+
     def test_a_merge_keeps_the_score_of_a_product_that_another_input_describes(self):
         full = json.loads(self.graph(self.scored("A-1", "fixed", [("P1", 8.1, "L")])).read_text(encoding="utf-8"))
         scored = {**full, "@graph": [e for e in full["@graph"] if e["type"] != "software_Package"]}
@@ -711,6 +776,11 @@ class ToCsaf(unittest.TestCase):
             with self.subTest(to):
                 self.merged(cyclonedx("1", "resolved", 8.1, 2), cyclonedx("2", "in_triage", 7.5, 1), to=to)
                 self.assertIn("7.5", json.dumps(self.report["inputs"][1]["losses"]))
+        with self.subTest("no statement about the vulnerability"):
+            document = cyclonedx("2", "in_triage", 7.5, 1)
+            document["vulnerabilities"].append({"id": "CVE-2026-0002", "ratings": [{"method": "CVSSv31", "score": 3.3}], "affects": [{"ref": "a"}]})
+            self.merged(cyclonedx("1", "resolved", 8.1, 2), document)
+            self.assertIn("3.3", json.dumps(self.report["inputs"][1]["losses"]))
 
     def test_other_formats_of_a_merge_report_the_scores(self):
         self.merged(self.scored("A-1", "fixed", [("P1", 7.5, "H")]), self.scored("A-2", "fixed", [], day=2), to="openvex")
