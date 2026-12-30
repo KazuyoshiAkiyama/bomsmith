@@ -52,6 +52,7 @@ Each function has one crate (J76). The binary `bomsmith` is in `bomsmith/`, and 
 | `bomsmith-validate` | | The official JSON Schemas, with the crate `jsonschema` (B59). |
 | `bomsmith-check` | | The rule packs. `cargo run -p xtask -- gen-rust` writes `generated.rs` from `spec-sources`. |
 | `bomsmith-compare` | `component`, `identity`, `diff`, `drift`, `merge`, `vex`, `slice`, `notice` | Reads the components of an SBOM, finds the same component in two SBOMs, compares them (B70), applies a policy to the changes (B71), makes one SBOM of several (B72), finds VEX statements that disagree (B77), takes a part of an SBOM (B73), and writes the third-party notices (B74) |
+| `bomsmith-vex` | `openvex`, `elements`, `purl` | Reads OpenVEX into an SPDX 3 graph that is no SBOM (B78, B79) |
 | `bomsmith` | | The commands |
 
 ## Units of work

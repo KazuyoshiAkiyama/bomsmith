@@ -1,6 +1,7 @@
 mod comparison;
 mod signing;
 mod validation;
+mod vex;
 
 use bomsmith_convert::{cdx_to_spdx3, mapping, spdx3_to_cdx, spdx3_to_spdx2};
 use std::ffi::OsStr;
@@ -41,6 +42,8 @@ const USAGE: &str = "usage:
   bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (txt|csv|html|md)]... [--license-texts DIR] [--files] [--fail-on-missing]
   bomsmith sign INPUT SIGNATURE --key FILE
   bomsmith verify INPUT SIGNATURE --key FILE
+  bomsmith vex validate CONTEXT INPUT REPORT [--sarif FILE]
+  bomsmith vex to-spdx3 CONTEXT INPUT OUTPUT REPORT
   bomsmith loss-list-schema
   bomsmith tables
   bomsmith cdx-json FILE...
@@ -177,6 +180,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
         ["merge", context, output, report, ref rest @ ..] => {
             return comparison::merge(context, output, report, rest);
         }
+        ["vex", ref rest @ ..] => return vex::run(rest),
         ["loss-list-schema"] => print(LOSS_LIST_SCHEMA),
         ["cdx-json", ref files @ ..] => return read_and_write_cyclonedx(files),
         ["cdx-tables"] => print(&cdx::tables::tables()),

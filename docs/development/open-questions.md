@@ -1639,3 +1639,12 @@ The maintainer reviewed the documents on the same day and answered the points th
 | R4. The identifier of the SPDX 3 document that comes from a VEX document | `<@id>#document`, with the `@id` of the VEX document in the external reference |
 | R5. CSAF documents of another category | Ignored with a warning. The recommendation was to refuse them. |
 | R6. The CSAF and CVSS schemas | Shipped unchanged, with their notices |
+
+## B79. The crate of the VEX commands
+
+Decided on 2026-12-30.
+
+- Problem. The commands of [vex.md](vex.md) read and write OpenVEX and CSAF, and work on the claims in them. Section 9.1 of `docs/development/spec.md` does not name a crate.
+- Adopted. One crate, `bomsmith-vex`, has the two formats, their mappings, and the functions of the commands. It uses `bomsmith-compare` for the rules that find the same product. It is published with the other crates.
+- Reason. The record types of the formats stay private, and one crate knows how a document that is no SBOM looks in SPDX 3.
+- Other options. Add `bomsmith-fmt-openvex` and `bomsmith-fmt-csaf`, with their mappings in `bomsmith-convert`. This follows the crates of the SBOM formats, but it makes the record types public for one user and adds two crates to each release. Extend `bomsmith-compare`. This adds no crate, but a user of `diff` then compiles the VEX formats too.

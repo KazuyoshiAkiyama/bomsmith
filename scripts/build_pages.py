@@ -484,7 +484,7 @@ def example_of_command(tr, case, other_language: str) -> str:
 def index_of_commands(tr, cases, other_language: str) -> str:
     return "\n".join([
         page_head(tr, tr("Command examples"), [other_language], "../../ja/"),
-        tr("bomsmith also compares, merges, slices, and signs SBOMs, and writes third-party notices. Each page shows one command with real files: the input, the command line, the printed text, and the output.") + "\n", STYLE,
+        tr("bomsmith also compares, merges, slices, and signs SBOMs, writes third-party notices, and converts VEX documents. Each page shows one command with real files: the input, the command line, the printed text, and the output.") + "\n", STYLE,
         table_of_examples(tr, cases)])
 
 

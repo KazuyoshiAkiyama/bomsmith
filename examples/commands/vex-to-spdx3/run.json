@@ -1,0 +1,14 @@
+{
+ "steps": [
+  {
+   "command": "vex validate spdx-context.jsonld vendor.openvex.json validation.json",
+   "exit": 0,
+   "message": "json-schema\tviolations=0\twarnings=0"
+  },
+  {
+   "command": "vex to-spdx3 spdx-context.jsonld vendor.openvex.json vendor.spdx3.json report.json",
+   "exit": 0,
+   "message": "statements=2 losses=0 warnings=0"
+  }
+ ]
+}

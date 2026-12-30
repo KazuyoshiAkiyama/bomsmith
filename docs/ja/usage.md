@@ -269,6 +269,8 @@ reason = "Only a note of the tool"
 
 入力は、マージの前に SPDX 3 へ変換される。SPDX 2.3 の値のうち SPDX 3 にないものは、その種類を警告に示す。CycloneDX の SBOM をマージした結果を CycloneDX へ戻すと、2つのサービスや脆弱性の `bom-ref` が同じになることがある。この重複は `validate cdx` で検出できる。
 
+入力には、`vex to-spdx3` で作った VEX 文書も指定できる。その判定は、SBOM の対応するコンポーネントに結び付く。どの SBOM にもないコンポーネントへの判定がある場合は、そのコンポーネントも出力に加え、名前を警告で示す。
+
 1つの IRI が2つの入力で別の要素を指す場合、`merge` は2で終わる。その場合は、どちらかの入力の名前空間を変更する。
 
 ## SBOM の一部の取り出し
@@ -339,6 +341,27 @@ CSV のファイルは、カンマで区切る。文書の名前、各コンポ�
 
 掲示には、ビルドだけに必要なものも含めて、SBOM のすべてのパッケージが載る。リリースに含まれるパッケージがそれより少ない場合は、先に [`slice`](#sbom-の一部の取り出し) を `--scope runtime` を付けて実行し、その出力を `notice` に渡す。この掲示は法的な助言ではなく、ライセンスの義務を満たすことを保証しない。
 
+## VEX 文書の読み取り
+
+VEX 文書は、製品が脆弱性の影響を受けるかどうかを示す。bomsmith は [OpenVEX](https://github.com/openvex/spec) 0.2 を読む。
+
+```sh
+bomsmith vex validate CONTEXT INPUT REPORT [--sarif FILE]
+bomsmith vex to-spdx3 CONTEXT INPUT OUTPUT REPORT
+```
+
+`vex validate` は、`INPUT` をその形式の公式 JSON Schema だけで検査する。形式は内容から判別し、OpenVEX 0.2、CycloneDX 1.6、SPDX 3.0.1 に対応する。`REPORT` の形式は `validate` の報告と同じである。
+
+`vex to-spdx3` は、OpenVEX 文書の判定を SPDX 3.0.1 の文書として書く。出力のパッケージは、判定に書かれた Package URL の名前とバージョンを持つ。出力は SBOM ではなく、そのことを次の形で示す。
+
+- `software_Sbom` はなく、プロファイルは `security` だけである。`SpdxDocument` のコメントにも、SBOM ではないと書かれている。
+- `SpdxDocument` の外部参照は、OpenVEX 文書の `@id` を持つ。
+- 判定の `createdBy` は OpenVEX 文書の作者であり、`CreationInfo` のコメントは元の文書を示す。SBOM にマージしても、この2つは残る。
+
+`REPORT` には2つのリストがある。`losses` は、OpenVEX で定義されていないフィールドなど、出力にない値を示す。`warnings` は、SPDX 3 にないハッシュアルゴリズムなど、出力で別の形になった値を示す。製品、脆弱性、既知の状態のいずれかがない判定はエラーになる。
+
+CycloneDX 文書の VEX の判定を変換する場合は、`bomsmith convert cdx` を使う。
+
 ## SBOM への署名
 
 ```sh
@@ -378,14 +401,14 @@ bomsmith はオフラインで動作し、Sigstore の公開ログに記録し�
 
 ## SARIF 形式での結果の出力
 
-`validate`、`check`、`drift` で `--sarif FILE` を指定すると、結果を SARIF 2.1.0 でも書く。GitHub などのコードスキャンのサービスは、このファイルを SBOM の該当する行に表示できる。違反は `error`、警告は `warning` になる。ファイルには `INPUT` のパスがそのまま入るので、リポジトリのルートからのパスで指定する。位置のない結果は1行目になる。GitHub が1つのファイルで受け付ける結果は、25,000件までである。
+`validate`、`check`、`drift`、`vex validate` で `--sarif FILE` を指定すると、結果を SARIF 2.1.0 でも書く。GitHub などのコードスキャンのサービスは、このファイルを SBOM の該当する行に表示できる。違反は `error`、警告は `warning` になる。ファイルには `INPUT` のパスがそのまま入るので、リポジトリのルートからのパスで指定する。位置のない結果は1行目になる。GitHub が1つのファイルで受け付ける結果は、25,000件までである。
 
 ## 終了コード
 
 | コード | 意味 |
 | --- | --- |
 | 0 | コマンドが成功した。`restore` は、`givesInputBack` が `false` の場合も0で終わる。 |
-| 1 | `validate`、`check`、`drift` のいずれかが違反を検出したか、`--verify` が違いを検出したか、`--tv` の文書を tag-value で表せないか、`merge` がポリシーで決まらない相違を検出したか、`verify` が有効でない署名を検出した。 |
+| 1 | `validate`、`check`、`drift`、`vex validate` のいずれかが違反を検出したか、`--verify` が違いを検出したか、`--tv` の文書を tag-value で表せないか、`merge` がポリシーで決まらない相違を検出したか、`verify` が有効でない署名を検出した。 |
 | 2 | 引数が誤っているか、ファイルを読み書きできないか、入力が[上限](conversion-rules.md#13-入力の上限)を超えている。 |
 | 3 | `--fail-on-loss` の指定があり、損失リストの `summary.total` が0でない。または、`--fail-on-missing` の指定があり、`notice` に不足がある。 |
 

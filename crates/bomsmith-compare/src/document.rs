@@ -33,12 +33,30 @@ pub struct Rest {
     pub left_out: BTreeSet<String>,
     pub names: Vec<String>,
     pub profiles: BTreeSet<Term>,
+    /// The graph has VEX statements and no SBOM.
+    pub is_vex: bool,
 }
 
 pub fn document_ids(graph: &Graph) -> impl Iterator<Item = String> {
     let nodes = graph.nodes.iter();
     let documents = nodes.filter(|(_, properties)| is_a(properties, "SpdxDocument"));
     documents.map(|(node, _)| key(node).into_owned())
+}
+
+fn is_vex_document(graph: &Graph, documents: &[&Term]) -> bool {
+    let mut roots = documents
+        .iter()
+        .flat_map(|document| objects(&graph.nodes[*document], "rootElement"))
+        .peekable();
+    let is_statement = |root: &Term| {
+        let is_vex = |class: &Term| {
+            let class = short(&key(class));
+            class.starts_with("security_Vex") && class.ends_with("VulnAssessmentRelationship")
+        };
+        let root = graph.nodes.get(root);
+        root.is_some_and(|properties| types(properties).any(is_vex))
+    };
+    roots.peek().is_some() && roots.all(is_statement)
 }
 
 pub struct NewDocument {
@@ -95,6 +113,7 @@ impl NewDocument {
             left_out: BTreeSet::new(),
             names: Vec::new(),
             profiles: BTreeSet::new(),
+            is_vex: is_vex_document(graph, &documents),
         };
         let kept_of_both = [
             "import",
@@ -113,6 +132,7 @@ impl NewDocument {
                 let is_root = short == "rootElement";
                 let to = match &*short {
                     "type" | "element" => continue,
+                    "rootElement" if rest.is_vex => continue,
                     "creationInfo" => {
                         let mut info = objects.iter().filter_map(|info| rest.graph.nodes.get(info));
                         if info.any(|info| info.get(&iri("comment")).is_some()) {

@@ -113,6 +113,25 @@
     {"command": "verify app-changed.spdx.json app.sigstore.json --key public.pem", "exit": 1, "outputs": {}}
    ],
    "checks": [["app.sigstore.json", "has", "\"payload\""]]
+  },
+  {
+   "id": "vex-to-spdx3",
+   "title": "Make an SPDX 3 document from OpenVEX with `vex to-spdx3`",
+   "situation": "The vendor of `web` sends `vendor.openvex.json`. It says that `web` 2.1.0 is not affected by CVE-2026-0001 of its part `openssl`, and that CVE-2026-0002 affects it.",
+   "result": "`vex validate` finds no violation of the OpenVEX schema. `vex to-spdx3` writes the two statements as VEX relationships of SPDX 3, with the reason and the advice of the vendor.",
+   "reason": "A tool for SPDX 3 can then read the statements, and `bomsmith merge` can add them to the SBOM of the product. An OpenVEX file does not list the parts of a product, so the output is no SBOM.",
+   "look": "The comment of the `SpdxDocument` says that the document is not an SBOM, and there is no `software_Sbom`. `createdBy` names the vendor, because the vendor made the statements.",
+   "record": "B78",
+   "inputs": {
+    "vendor.openvex.json": ["\"status\": \"not_affected\"", "\"status\": \"affected\""]
+   },
+   "steps": [
+    {"command": "vex validate spdx-context.jsonld vendor.openvex.json validation.json", "exit": 0,
+     "outputs": {}},
+    {"command": "vex to-spdx3 spdx-context.jsonld vendor.openvex.json vendor.spdx3.json report.json", "exit": 0,
+     "outputs": {"vendor.spdx3.json": ["This is not an SBOM", "\"relationshipType\": \"doesNotAffect\"", "\"relationshipType\": \"affects\""], "report.json": []}}
+   ],
+   "checks": [["vendor.spdx3.json", "lacks", "software_Sbom"], ["vendor.spdx3.json", "has", "Example Security"], ["vendor.spdx3.json", "has", "vulnerableCodeNotInExecutePath"]]
   }
  ]
 }

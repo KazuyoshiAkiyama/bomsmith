@@ -76,6 +76,13 @@ SPDX-License-Identifier = "Apache-2.0 AND Community-Spec-1.0"
 SPDX-FileComment = "Holds tables of docs/diffs-from-previous-editions.md in https://github.com/spdx/using, commit 10e4b14, which names no copyright holder."
 
 [[annotations]]
+path = "spec-sources/schemas/openvex-0.2.0.schema.json"
+precedence = "override"
+SPDX-FileCopyrightText = "NOASSERTION"
+SPDX-License-Identifier = "CC0-1.0"
+SPDX-FileComment = "Retrieved from openvex_json_schema.json of https://github.com/openvex/spec, commit 93139bd. The license is that of the repository, which names no copyright holder."
+
+[[annotations]]
 path = "spec-sources/schemas/spdx-3.0.1.schema.json"
 precedence = "override"
 SPDX-FileCopyrightText = "NOASSERTION"

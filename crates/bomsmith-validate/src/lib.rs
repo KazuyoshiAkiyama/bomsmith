@@ -24,6 +24,7 @@ pub enum Format {
     Spdx2,
     Spdx3,
     CycloneDx,
+    OpenVex,
 }
 
 const CYCLONEDX_PARTS: [(&str, &str, &str); 2] = [
@@ -54,6 +55,10 @@ impl Format {
                 "cyclonedx-1.6.schema.json",
                 include_str!("../schemas/cyclonedx-1.6.schema.json"),
             ),
+            Format::OpenVex => (
+                "openvex-0.2.0.schema.json",
+                include_str!("../schemas/openvex-0.2.0.schema.json"),
+            ),
         }
     }
 
@@ -62,6 +67,7 @@ impl Format {
             Format::Spdx2 => Some(("spdxVersion", "SPDX-2.3")),
             Format::Spdx3 => None,
             Format::CycloneDx => Some(("specVersion", "1.6")),
+            Format::OpenVex => Some(("@context", "https://openvex.dev/ns/v0.2.0")),
         }
     }
 }

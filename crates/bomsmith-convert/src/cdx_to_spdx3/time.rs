@@ -57,7 +57,7 @@ pub fn of_unix_seconds(seconds: u64) -> Option<String> {
         .then(|| format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z"))
 }
 
-pub(crate) fn to_utc(text: &str) -> Option<String> {
+pub fn to_utc(text: &str) -> Option<String> {
     let (time, rest) = text.as_bytes().split_at_checked(19)?;
     let has_marks = [(4, b'-'), (7, b'-'), (13, b':'), (16, b':')]
         .iter()

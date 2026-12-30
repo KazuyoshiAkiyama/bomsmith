@@ -1,0 +1,167 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "Agent",
+      "spdxId": "https://example.org/vex/web-1#author",
+      "creationInfo": "_:creationinfo",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "email",
+          "identifier": "security@example.org"
+        }
+      ],
+      "name": "Example Security"
+    },
+    {
+      "type": "SoftwareAgent",
+      "spdxId": "https://example.org/vex/web-1#bomsmith",
+      "creationInfo": "_:creationinfo",
+      "name": "bomsmith"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/vex/web-1#bomsmith-tool",
+      "creationInfo": "_:creationinfo",
+      "name": "bomsmith"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/vex/web-1#component-2e1aa2c4a4ac8716",
+      "creationInfo": "_:creationinfo",
+      "name": "openssl",
+      "software_packageUrl": "pkg:generic/openssl@3.0.11",
+      "software_packageVersion": "3.0.11"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/vex/web-1#component-f757e932b4a83030",
+      "creationInfo": "_:creationinfo",
+      "name": "web",
+      "software_packageUrl": "pkg:npm/web@2.1.0",
+      "software_packageVersion": "2.1.0"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/vex/web-1#document",
+      "comment": "Made by bomsmith from a VEX document. This is not an SBOM. It lists only the products that the VEX statements name, and their dependencies are unknown.",
+      "creationInfo": {
+        "type": "CreationInfo",
+        "created": "2026-01-01T00:00:00Z",
+        "createdBy": [
+          "https://example.org/vex/web-1#author",
+          "https://example.org/vex/web-1#bomsmith"
+        ],
+        "createdUsing": [
+          "https://example.org/vex/web-1#bomsmith-tool"
+        ],
+        "specVersion": "3.0.1"
+      },
+      "element": [
+        "https://example.org/vex/web-1#author",
+        "https://example.org/vex/web-1#bomsmith",
+        "https://example.org/vex/web-1#bomsmith-tool",
+        "https://example.org/vex/web-1#component-2e1aa2c4a4ac8716",
+        "https://example.org/vex/web-1#component-f757e932b4a83030",
+        "https://example.org/vex/web-1#statement-1",
+        "https://example.org/vex/web-1#statement-2",
+        "https://example.org/vex/web-1#vulnerability-da65fc18ef42a764",
+        "https://example.org/vex/web-1#vulnerability-da65ff18ef42ac7d"
+      ],
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:openvex:version",
+              "extension_cdxPropValue": "1"
+            }
+          ]
+        }
+      ],
+      "externalRef": [
+        {
+          "type": "ExternalRef",
+          "externalRefType": "vulnerabilityExploitabilityAssessment",
+          "locator": [
+            "https://example.org/vex/web-1"
+          ]
+        }
+      ],
+      "profileConformance": [
+        "security"
+      ],
+      "rootElement": [
+        "https://example.org/vex/web-1#statement-1",
+        "https://example.org/vex/web-1#statement-2"
+      ]
+    },
+    {
+      "type": "security_VexNotAffectedVulnAssessmentRelationship",
+      "spdxId": "https://example.org/vex/web-1#statement-1",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/vex/web-1#vulnerability-da65fc18ef42a764",
+      "relationshipType": "doesNotAffect",
+      "security_assessedElement": "https://example.org/vex/web-1#component-2e1aa2c4a4ac8716",
+      "security_impactStatement": "web does not start the server that has the flaw.",
+      "security_justificationType": "vulnerableCodeNotInExecutePath",
+      "security_publishedTime": "2026-01-15T09:00:00Z",
+      "to": [
+        "https://example.org/vex/web-1#component-f757e932b4a83030"
+      ]
+    },
+    {
+      "type": "security_VexAffectedVulnAssessmentRelationship",
+      "spdxId": "https://example.org/vex/web-1#statement-2",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/vex/web-1#vulnerability-da65ff18ef42ac7d",
+      "relationshipType": "affects",
+      "security_actionStatement": "Update to web 2.1.1.",
+      "security_publishedTime": "2026-01-15T09:00:00Z",
+      "to": [
+        "https://example.org/vex/web-1#component-f757e932b4a83030"
+      ]
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/vex/web-1#vulnerability-da65fc18ef42a764",
+      "creationInfo": "_:creationinfo",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "cve",
+          "identifier": "CVE-2026-0001"
+        }
+      ],
+      "name": "CVE-2026-0001"
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/vex/web-1#vulnerability-da65ff18ef42ac7d",
+      "creationInfo": "_:creationinfo",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "cve",
+          "identifier": "CVE-2026-0002"
+        }
+      ],
+      "name": "CVE-2026-0002"
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "comment": "Made by bomsmith from the VEX document https://example.org/vex/web-1",
+      "created": "2026-01-15T09:00:00Z",
+      "createdBy": [
+        "https://example.org/vex/web-1#author"
+      ],
+      "createdUsing": [
+        "https://example.org/vex/web-1#bomsmith-tool"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

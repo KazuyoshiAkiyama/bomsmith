@@ -101,6 +101,7 @@ dependencies = [
  "bomsmith-fmt-spdx3",
  "bomsmith-model",
  "bomsmith-validate",
+ "bomsmith-vex",
  "p256",
  "sha2 0.11.3",
 ]
@@ -169,6 +170,14 @@ dependencies = [
  "bomsmith-model",
  "jsonschema",
  "serde_json",
+]
+
+[[package]]
+name = "bomsmith-vex"
+version = "0.1.0"
+dependencies = [
+ "bomsmith-convert",
+ "bomsmith-model",
 ]
 
 [[package]]

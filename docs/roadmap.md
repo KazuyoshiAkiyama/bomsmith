@@ -51,5 +51,5 @@ A function is done when all of these points are met:
 
 ## What bomsmith does not do
 
-- It does not look up vulnerabilities. It reads and converts the VEX statements in an SBOM.
+- It does not look up vulnerabilities. It reads and converts the VEX statements in an SBOM or in a VEX document.
 - It does not scan source code for licenses.

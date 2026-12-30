@@ -43,7 +43,7 @@ class Examples(unittest.TestCase):
 
     def test_each_index_lists_each_example(self):
         for folder in self.folders:
-            listed = re.findall(r"\]\((\w+)\.html\)", (folder / "index.md").read_text(encoding="utf-8"))
+            listed = re.findall(r"\]\(([\w-]+)\.html\)", (folder / "index.md").read_text(encoding="utf-8"))
             self.assertEqual(sorted(listed), sorted(p.stem for p in folder.glob("*.md") if p.stem != "index"))
 
     def test_each_table_of_the_index_has_the_same_columns(self):

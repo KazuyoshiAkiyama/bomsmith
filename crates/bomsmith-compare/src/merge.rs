@@ -108,6 +108,7 @@ struct Input {
     components: usize,
     merged: usize,
     left_out: BTreeSet<String>,
+    is_vex: bool,
 }
 
 pub struct Merged {
@@ -117,6 +118,7 @@ pub struct Merged {
     inputs: Vec<Input>,
     components: usize,
     unused: Vec<usize>,
+    only_in_vex: Vec<String>,
 }
 
 fn says_nothing(term: &Term) -> bool {
@@ -237,6 +239,8 @@ struct Merger<'s> {
     profiles: Vec<BTreeSet<Term>>,
     replaced_by: HashMap<Term, Term>,
     conflicts: Vec<Conflict>,
+    /// The components of the VEX documents that no SBOM has so far.
+    only_in_vex: BTreeMap<Term, String>,
 }
 
 type LicenseOf = (Term, Field);
@@ -288,6 +292,7 @@ pub fn merge(
         profiles: Vec::new(),
         replaced_by: HashMap::new(),
         conflicts: Vec::new(),
+        only_in_vex: BTreeMap::new(),
     };
     let mut inputs = Vec::new();
     for (place, part) in parts.into_iter().enumerate() {
@@ -296,10 +301,13 @@ pub fn merge(
     let components = Sbom::new(&merger.out, settings.classes).components.len();
     let unused = (0..resolutions.resolve.len()).filter(|place| !merger.used.contains(place));
     let unused = unused.map(|place| place + 1).collect();
-    let of_all = merger.profiles.iter().skip(1);
-    let profiles = of_all.fold(merger.profiles[0].clone(), |a, b| &a & b);
+    let is_only_vex = inputs.iter().all(|input| input.is_vex);
+    let of_sboms = inputs.iter().zip(&merger.profiles);
+    let of_sboms = of_sboms.filter(|(input, _)| is_only_vex || !input.is_vex);
+    let profiles = of_sboms.map(|(_, profiles)| profiles.clone());
+    let profiles = profiles.reduce(|a, b| &a & &b).unwrap_or_default();
     for (input, of_input) in inputs.iter_mut().zip(&merger.profiles) {
-        if *of_input != profiles {
+        if !input.is_vex && *of_input != profiles {
             input.left_out.insert("profileConformance".to_owned());
         }
     }
@@ -320,6 +328,11 @@ pub fn merge(
         inputs,
         components,
         unused,
+        only_in_vex: if is_only_vex {
+            Vec::new()
+        } else {
+            merger.only_in_vex.into_values().collect()
+        },
     })
 }
 
@@ -332,6 +345,7 @@ impl Merger<'_> {
             mut left_out,
             names,
             profiles,
+            is_vex,
         } = self.new.take_out(&format!("m{place}-"), &part.graph);
         self.names.extend(names);
         self.profiles.push(profiles);
@@ -371,6 +385,18 @@ impl Merger<'_> {
         self.check_identifiers(&graph, &of_last, &pairs, &new_name, &part.name)?;
         self.rename_external(&new_name);
         self.replaced_by.extend(new_name.clone());
+        if is_vex {
+            let paired: HashSet<&Term> = pairs.iter().map(|pair| &pair.last.node).collect();
+            let new = of_last
+                .iter()
+                .filter(|component| !paired.contains(&component.node));
+            self.only_in_vex
+                .extend(new.map(|component| (component.node.clone(), label(component))));
+        } else {
+            for pair in &pairs {
+                self.only_in_vex.remove(&pair.first.node);
+            }
+        }
 
         let of_pair: HashMap<&Term, &Pair> =
             pairs.iter().map(|pair| (&pair.last.node, pair)).collect();
@@ -427,6 +453,7 @@ impl Merger<'_> {
             components: of_last.len(),
             merged: pairs.len(),
             left_out,
+            is_vex,
         })
     }
 
@@ -1218,6 +1245,9 @@ impl Merged {
                 ));
             }
         }
+        for name in &self.only_in_vex {
+            line(format!("warning: only a VEX document has {name}"));
+        }
         for place in &self.unused {
             line(format!("resolve entry {place} fits no conflict"));
         }
@@ -1260,13 +1290,16 @@ impl Merged {
                 ("resolved", Json::Bool(conflict.is_resolved)),
             ])
         });
+        let only_in_vex = self.only_in_vex.iter().map(|name| name.as_str().into());
         let report = Json::object([
             ("inputs", Json::Array(inputs.collect())),
             ("conflicts", Json::Array(conflicts.collect())),
+            ("onlyInVex", Json::Array(only_in_vex.collect())),
         ]);
         report.pretty(&[
             "inputs",
             "conflicts",
+            "onlyInVex",
             "input",
             "components",
             "merged",

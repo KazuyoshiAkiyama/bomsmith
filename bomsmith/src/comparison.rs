@@ -9,13 +9,20 @@ use bomsmith_compare::{
 };
 use bomsmith_fmt_spdx3::Model;
 use bomsmith_model::graph::Graph;
-use bomsmith_model::json;
+use bomsmith_model::json::{self, Json};
 
 use super::validation::{Files, read_as_spdx3, read_spdx3};
 use super::{USAGE, file_bytes, file_name, print, read_model, time_of_run, write_file};
 
 /// The usual size for the main thread, because a reader calls itself for nested values.
 const STACK: usize = 8 << 20;
+
+pub(super) fn is_spdx3(json: &Json) -> bool {
+    // The context can be a local file with any name.
+    let is_graph = || json.to_string().contains("\"CreationInfo\"");
+    let context = json.get("@context");
+    context.is_some_and(|context| context.to_string().contains("spdx") || is_graph())
+}
 
 fn format_of(path: &str) -> Result<&'static str, String> {
     let unknown = || format!("{path}: neither SPDX nor CycloneDX");
@@ -43,9 +50,8 @@ fn format_of(path: &str) -> Result<&'static str, String> {
     ];
     let format = formats.iter().find(|(key, part, format)| {
         let value = json.get(key);
-        // The context can be a local file with any name.
-        let is_graph = || *format == "spdx3" && json.to_string().contains("\"CreationInfo\"");
-        value.is_some_and(|value| value.to_string().contains(part) || is_graph())
+        *format == "spdx3" && is_spdx3(&json)
+            || value.is_some_and(|value| value.to_string().contains(part))
     });
     format.map(|(_, _, format)| *format).ok_or_else(unknown)
 }

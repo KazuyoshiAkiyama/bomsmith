@@ -18,7 +18,7 @@ use bomsmith_model::graph::{Graph, Term, rdf_type, xsd};
 use bomsmith_model::json::{Json, Object};
 use bomsmith_model::record::Value;
 use bomsmith_model::vocabulary::iri;
-use input::{Component, Input, ROOT_COMPONENT, digest, is_uuid_urn, text};
+use input::{Component, Input, ROOT_COMPONENT, is_uuid_urn, text};
 
 pub(crate) const KEPT: &str = "bomsmith:cdx:";
 pub(crate) const KEPT_TYPE: &str = "cdx:";
@@ -26,8 +26,8 @@ pub(crate) const SYFT_CPE: &str = "syft:cpe23";
 pub(crate) const CONTAINED_BY: &str = "bomsmith:cdx-contained-by";
 pub(crate) const NESTED_IN_METADATA: &str = "bomsmith:cdx-nested-in-metadata";
 pub(crate) const ROOTS: &str = "bomsmith:cdx-roots";
-pub use input::percent_encode;
-pub use time::of_unix_seconds;
+pub use input::{digest, percent_encode};
+pub use time::{of_unix_seconds, to_utc};
 const BOMSMITH: &str = "bomsmith";
 
 pub(crate) fn creation_info() -> Term {

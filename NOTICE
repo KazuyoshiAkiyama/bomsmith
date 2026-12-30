@@ -30,6 +30,8 @@ The files in spec-sources/schemas/ are official JSON Schemas, unchanged:
 - cyclonedx-1.6.schema.json, cyclonedx-spdx.schema.json, and
   jsf-0.82.schema.json, from https://github.com/CycloneDX/specification,
   under the Apache License 2.0.
+- openvex-0.2.0.schema.json, from https://github.com/openvex/spec, under
+  CC0 1.0 Universal (LICENSES/CC0-1.0.txt).
 
 Three test inputs hold values of examples in the OpenVEX specification
 (https://github.com/openvex/spec), which is under CC0-1.0. REUSE.toml names

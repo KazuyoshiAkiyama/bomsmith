@@ -269,6 +269,8 @@ The output has a new document and one new `software_Sbom` with the root elements
 
 The inputs become SPDX 3 before the merge. A warning names the kinds of SPDX 2.3 values that SPDX 3 does not have. When you merge CycloneDX SBOMs and convert the result back to CycloneDX, two services or vulnerabilities can have the same `bom-ref`. `validate cdx` reports this.
 
+An input can also be a VEX document that `vex to-spdx3` made. Its statements then belong to the components of the SBOMs. When a statement is about a component that no SBOM has, the output gets this component too, and a warning names it.
+
 When one IRI names different elements in two inputs, `merge` exits with 2. Change the namespace of one of the inputs.
 
 ## Take a part of an SBOM
@@ -339,6 +341,27 @@ A license that is not written as a license expression, such as `Not MIT licensed
 
 The notices list every package of the SBOM, including the packages that you need only for the build. Use [`slice`](#take-a-part-of-an-sbom) with `--scope runtime` first when the release has fewer packages, and give its output to `notice`. The notices are not legal advice, and they do not show that you meet the obligations of a license.
 
+## Read a VEX document
+
+A VEX document says for a product whether a vulnerability affects it. bomsmith reads [OpenVEX](https://github.com/openvex/spec) 0.2.
+
+```sh
+bomsmith vex validate CONTEXT INPUT REPORT [--sarif FILE]
+bomsmith vex to-spdx3 CONTEXT INPUT OUTPUT REPORT
+```
+
+`vex validate` checks `INPUT` against the official JSON Schema of its format and nothing else. It finds the format from the content, which can be OpenVEX 0.2, CycloneDX 1.6, or SPDX 3.0.1. `REPORT` has the same form as the report of `validate`.
+
+`vex to-spdx3` writes the statements of an OpenVEX document as an SPDX 3.0.1 document. A package in the output has the name and the version of the Package URL in the statement. The output is not an SBOM. These parts of the document tell that:
+
+- It has no `software_Sbom`, its only profile is `security`, and the comment of the `SpdxDocument` states that the document is not an SBOM.
+- The external reference of the `SpdxDocument` has the `@id` of the OpenVEX document.
+- `createdBy` of a statement is the author of the OpenVEX document, and the comment of its `CreationInfo` names the document. The statement keeps both when you merge it into an SBOM.
+
+`REPORT` has two lists. `losses` has the values that are not in the output, such as a field that OpenVEX does not define. `warnings` has the values that the output has in another form, such as a hash algorithm that SPDX 3 does not have. A statement without a product, a vulnerability, or a known status is an error.
+
+To convert the VEX statements of a CycloneDX document, use `bomsmith convert cdx`.
+
 ## Sign an SBOM
 
 ```sh
@@ -378,14 +401,14 @@ cosign verify-blob-attestation --key sbom.pub --bundle app.spdx.json.sigstore.js
 
 ## Write the results as SARIF
 
-`--sarif FILE` of `validate`, `check`, and `drift` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.
+`--sarif FILE` of `validate`, `check`, `drift`, and `vex validate` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.
 
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | The command succeeded. `restore` exits with 0 also when `givesInputBack` is `false`. |
-| 1 | `validate`, `check`, or `drift` found a violation, `--verify` found a difference, tag-value cannot hold the document of `--tv`, `merge` found a disagreement that the policy does not decide, or `verify` found that the signature is not valid. |
+| 1 | `validate`, `check`, `drift`, or `vex validate` found a violation, `--verify` found a difference, tag-value cannot hold the document of `--tv`, `merge` found a disagreement that the policy does not decide, or `verify` found that the signature is not valid. |
 | 2 | The arguments are wrong, or a file cannot be read or written, or the input is over a [limit](conversion-rules.md#13-input-limits). |
 | 3 | `--fail-on-loss` is given and `summary.total` of the loss list is not 0, or `--fail-on-missing` is given and `notice` misses something. |
 

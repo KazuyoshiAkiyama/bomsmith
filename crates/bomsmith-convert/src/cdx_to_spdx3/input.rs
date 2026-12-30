@@ -10,7 +10,7 @@ fn with_length(part: &str) -> String {
     format!("{}:{part}", part.len())
 }
 
-pub(crate) fn digest<T: AsRef<str>>(parts: &[T]) -> String {
+pub fn digest<T: AsRef<str>>(parts: &[T]) -> String {
     let mut hash = Fnv::of("");
     for (i, part) in parts.iter().map(AsRef::as_ref).enumerate() {
         if i > 0 {
