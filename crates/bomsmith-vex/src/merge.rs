@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use bomsmith_compare::document::{is_a, objects, remove_with_dependents, types};
 use bomsmith_compare::{
-    Part, ProductOfStatement, Resolutions, Sbom, Settings, is_vex_document, is_vex_statement,
-    one_line, take_out_products,
+    Part, ProductOfStatement, Resolutions, Sbom, Settings, cyclonedx_vulnerability,
+    is_vex_document, is_vex_statement, one_line, take_out_products,
 };
 use bomsmith_model::graph::{Graph, Iri, Properties, Term, key, rdf_type};
 use bomsmith_model::json::{self, Json};
@@ -12,6 +12,7 @@ use bomsmith_model::vocabulary::{iri, short};
 use crate::claims::{Claim, Claims, claims};
 use crate::extract::{is_security, lost_dependents};
 use crate::policy::{AuthorPolicy, is_by};
+use crate::scores::{choose_scores, is_score, move_scores_to_statements, scores};
 use crate::{Note, Read, Report};
 
 pub struct Input {
@@ -49,11 +50,14 @@ fn documents(graph: &Graph) -> Vec<(Term, Properties)> {
         .collect()
 }
 
-fn reachable_from_vex(graph: &Graph, documents: &[(Term, Properties)]) -> HashSet<Term> {
+fn reachable_from(
+    mut open: Vec<Term>,
+    graph: &Graph,
+    documents: &[(Term, Properties)],
+) -> HashSet<Term> {
     let is_vex = is_vex_document(graph);
     let (import, lists) = (iri("import"), [iri("element"), iri("rootElement")]);
     let mut reachable: HashSet<Term> = HashSet::new();
-    let mut open = vex_statements(graph);
     for (document, properties) in documents {
         if is_vex {
             reachable.insert(document.clone());
@@ -73,9 +77,9 @@ fn reachable_from_vex(graph: &Graph, documents: &[(Term, Properties)]) -> HashSe
     reachable
 }
 
-fn losses_without(kept: &HashSet<Term>, graph: &Graph) -> Vec<Note> {
+fn losses_without(kept: &HashSet<Term>, graph: &Graph, keeps_scores: bool) -> Vec<Note> {
     let left_out = graph.nodes.iter().filter(|(node, _)| !kept.contains(*node));
-    let left_out = left_out.filter(|(_, of)| is_security(of));
+    let left_out = left_out.filter(|(_, of)| is_security(of) && !(keeps_scores && is_score(of)));
     let losses = left_out.map(|(node, of)| Note {
         pattern: LOSS,
         location: key(node).into_owned(),
@@ -101,11 +105,14 @@ fn add_vex_document(graph: &mut Graph, documents: &[(Term, Properties)]) {
     }
 }
 
-fn turn_into_vex_document(graph: &mut Graph) -> Vec<Note> {
+fn turn_into_vex_document(graph: &mut Graph, keeps_scores: bool) -> Vec<Note> {
     let is_vex = is_vex_document(graph);
     let documents = documents(graph);
-    let kept = reachable_from_vex(graph, &documents);
-    let mut losses = losses_without(&kept, graph);
+    let mut kept = reachable_from(vex_statements(graph), graph, &documents);
+    let mut losses = losses_without(&kept, graph, keeps_scores);
+    if keeps_scores {
+        kept.extend(reachable_from(scores(graph), graph, &documents));
+    }
     losses.extend(lost_dependents(graph, LOSS));
     losses.extend(withdrawn(graph).into_iter().map(|statement| Note {
         pattern: LOSS,
@@ -193,6 +200,24 @@ pub(crate) fn withdrawn(graph: &Graph) -> Vec<Term> {
     statements.filter(is_withdrawn).collect()
 }
 
+fn ratings(graph: &Graph) -> Vec<(Term, String)> {
+    let below = |of: &Properties, property| -> Vec<&Properties> {
+        let below = objects(of, property);
+        below.filter_map(|node| graph.nodes.get(node)).collect()
+    };
+    let mut found = Vec::new();
+    for (node, properties) in &graph.nodes {
+        if is_a(properties, "security_Vulnerability") {
+            let extensions = below(properties, "extension").into_iter();
+            let entries = extensions.flat_map(|of| below(of, "extension_cdxProperty"));
+            let ratings = entries.filter_map(cyclonedx_vulnerability);
+            let ratings = ratings.filter_map(|of| Some(of.get("ratings")?.to_string()));
+            found.extend(ratings.map(|ratings| (node.clone(), ratings)));
+        }
+    }
+    found
+}
+
 fn withdraw_everywhere(names: &[String], graphs: &mut [Graph], reports: &mut [Report]) {
     let property = iri("security_withdrawnTime");
     let mut withdrawals: HashMap<Term, (usize, Term)> = HashMap::new();
@@ -226,7 +251,8 @@ fn withdraw_everywhere(names: &[String], graphs: &mut [Graph], reports: &mut [Re
 fn rename_repeated_statements(parts: &mut [Part]) {
     let mut known: HashSet<Term> = HashSet::new();
     for (place, Part { graph, .. }) in parts.iter_mut().enumerate() {
-        let statements = vex_statements(graph);
+        let mut statements = vex_statements(graph);
+        statements.extend(scores(graph));
         let mut new_name = HashMap::new();
         for statement in statements {
             let mut name = statement.clone();
@@ -248,10 +274,11 @@ pub fn merge(
     inputs: Vec<Input>,
     policy: &AuthorPolicy,
     settings: &Settings,
+    keeps_scores: bool,
 ) -> Result<Merged, String> {
     let (mut names, mut graphs, mut reports) = (Vec::new(), Vec::new(), Vec::new());
     for mut input in inputs {
-        let losses = turn_into_vex_document(&mut input.read.graph);
+        let losses = turn_into_vex_document(&mut input.read.graph, keeps_scores);
         input.read.report.losses.extend(losses);
         names.push(input.name);
         graphs.push(input.read.graph);
@@ -279,6 +306,12 @@ pub fn merge(
             Decision::Undecided => conflicts.push(places),
         }
     }
+    if keeps_scores && conflicts.is_empty() {
+        let lost: HashSet<usize> = lost.iter().map(|lost: &Lost| lost.claim).collect();
+        let counted = (0..claims.claims.len()).filter(|place| !lost.contains(place));
+        let counted: Vec<usize> = counted.collect();
+        choose_scores(&mut graphs, &claims, &counted, &mut reports);
+    }
     let mut merged = Merged {
         graph: None,
         lost,
@@ -301,19 +334,30 @@ pub fn merge(
             statement: claim.statement.clone(),
             product: claim.product.clone(),
         });
+        let ratings = ratings(&graph);
         let mut silent = take_out_products(&mut graph, &lost.collect::<Vec<_>>());
         silent.extend(withdrawn(&graph));
         remove_with_dependents(&mut graph, silent);
-        if vex_statements(&graph).is_empty() {
-            continue;
+        turn_into_vex_document(&mut graph, keeps_scores);
+        let lost = ratings.into_iter();
+        let lost = lost.filter(|(node, _)| !graph.nodes.contains_key(node));
+        let losses = &mut merged.inputs[place].1.losses;
+        losses.extend(lost.map(|(node, ratings)| Note {
+            pattern: LOSS,
+            location: key(&node).into_owned(),
+            detail: format!("ratings: {ratings}"),
+        }));
+        if !vex_statements(&graph).is_empty() || !scores(&graph).is_empty() {
+            parts.push(Part { name, graph });
         }
-        turn_into_vex_document(&mut graph);
-        parts.push(Part { name, graph });
     }
     rename_repeated_statements(&mut parts);
     let of_parts = bomsmith_compare::merge(parts, &Resolutions::for_decided_vex(), settings)?;
     merged.differences = of_parts.conflicts_json();
     merged.graph = of_parts.graph;
+    if let Some(graph) = merged.graph.as_mut().filter(|_| keeps_scores) {
+        move_scores_to_statements(graph, &merged.claims);
+    }
     Ok(merged)
 }
 

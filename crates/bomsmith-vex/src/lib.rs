@@ -9,6 +9,7 @@ mod extract;
 mod merge;
 mod openvex;
 mod policy;
+mod scores;
 mod source;
 
 pub use csaf::{CATEGORY as CSAF_CATEGORY, category as category_of_csaf, read as read_csaf};

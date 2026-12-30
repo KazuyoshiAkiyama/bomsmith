@@ -383,7 +383,7 @@ fn merge(context: &str, output: &str, report: &str, mut rest: &[&str]) -> Result
         has_one_value: &|property| model.has_one_value(property),
     };
     let inputs = inputs.collect::<Result<_, String>>()?;
-    let merged = bomsmith_vex::merge(inputs, &policy, &settings)?;
+    let merged = bomsmith_vex::merge(inputs, &policy, &settings, to == "csaf")?;
     let mut of_output = None;
     if let Some(graph) = &merged.graph {
         let written = match to {

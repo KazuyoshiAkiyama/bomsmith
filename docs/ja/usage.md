@@ -392,6 +392,8 @@ bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|csaf|spdx3) [--policy FIL
 
 1つの入力が `security_withdrawnTime` で撤回した判定は、どの入力の判定も採用しない。対象になるのは、IRI が同じ判定である。
 
+`--to csaf` では、出力の製品の CVSS 2 と CVSS 3 のスコアも書く。同じ脆弱性と製品のスコアが入力によって違う場合は、採用した判定と同じ入力のスコアを書く。その入力にスコアがない場合は、最後の入力のスコアを書く。`REPORT` は、書かなかったスコアを示す。
+
 同じ製品かどうかは、`merge` と同じ規則で判断する。同じ脆弱性かどうかは CVE 識別子で判断し、CVE がない場合は別の識別子を使う。製品の一部への判定と、製品全体への判定は比較しない。
 
 ```toml

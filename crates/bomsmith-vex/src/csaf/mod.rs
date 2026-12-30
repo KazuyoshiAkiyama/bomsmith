@@ -15,6 +15,10 @@ use bomsmith_model::records;
 pub const CATEGORY: &str = "csaf_vex";
 const VERSION: &str = "2.0";
 pub(crate) const KEPT: &str = "bomsmith:csaf:";
+pub(crate) const CVSS: [(&str, &str); 2] = [
+    ("security_CvssV2VulnAssessmentRelationship", "cvss_v2"),
+    ("security_CvssV3VulnAssessmentRelationship", "cvss_v3"),
+];
 
 const LISTS_BY_PRECEDENCE: [(&str, &str); 8] = [
     ("known_not_affected", "not_affected"),

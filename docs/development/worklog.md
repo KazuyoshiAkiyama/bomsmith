@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-30 | The maintainer decided S1 to S10 (B80). In `vex merge`, a withdrawal counts in every input, and `--to csaf` keeps the CVSS scores. The IRIs of a CSAF document have a hash of its tracking identifier. |
 | 2026-12-30 | `vex extract --csaf` and `vex merge --to csaf` write CSAF 2.0. In a terminal, the commands ask for the values that no SBOM has. In a CI job, options give them (B78). |
 | 2026-12-30 | The `vex` commands read CSAF 2.0 documents of the category `csaf_vex`, and `vex validate` checks CSAF with the schemas of OASIS and FIRST (B78). |
 | 2026-12-30 | `vex merge` makes one VEX document of several, with a policy for the authors. |

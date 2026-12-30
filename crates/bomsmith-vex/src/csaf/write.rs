@@ -10,7 +10,7 @@ use bomsmith_model::vocabulary::{member, short};
 use super::read::{SEVERITIES, file_name};
 use super::request::{CsafRequest, FIELDS, NOTE, Question, SUMMARY, TRACKING_ID, at_path, text_at};
 use super::tree::{Pair, ProductIds};
-use super::{CATEGORY, KEPT, LISTS_BY_PRECEDENCE, Remark, VERSION};
+use super::{CATEGORY, CVSS, KEPT, LISTS_BY_PRECEDENCE, Remark, VERSION};
 use crate::claims::{Claim, Claims, claims, text};
 use crate::elements::{BOMSMITH, is_iri};
 use crate::extract::lost_dependents;
@@ -27,10 +27,6 @@ const REMEDIATIONS: [&str; 5] = [
     "none_available",
     "vendor_fix",
     "workaround",
-];
-const CVSS: [(&str, &str); 2] = [
-    ("security_CvssV2VulnAssessmentRelationship", "cvss_v2"),
-    ("security_CvssV3VulnAssessmentRelationship", "cvss_v3"),
 ];
 const EXPLOIT: &str = "security_ExploitCatalogVulnAssessmentRelationship";
 const TEXTS_OF_STATEMENT: [&str; 2] = ["security_impactStatement", "security_actionStatement"];

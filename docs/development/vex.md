@@ -35,7 +35,7 @@ A claim is what one author says about one vulnerability in one product. It has t
 - **Product.** Two products are the same by the rules of B70, which `bomsmith merge` uses too.
 - **Vulnerability.** Two vulnerabilities are the same by the rules of B77, which `bomsmith merge` uses too. The CVE identifier decides, and an alias decides only for a vulnerability without one.
 - **Time.** The time of a claim is `security_modifiedTime`, or else `security_publishedTime`, or else the time of the document.
-- **Withdrawn.** A claim with `security_withdrawnTime` does not count.
+- **Withdrawn.** A claim with `security_withdrawnTime` does not count. In `vex merge`, a withdrawal in one input counts for the statement with the same IRI in every input.
 
 ## Reading CSAF
 [mapping/spdx3-csaf.md](mapping/spdx3-csaf.md) has the mapping. These points are details of the implementation.
@@ -45,6 +45,8 @@ A claim is what one author says about one vulnerability in one product. It has t
 - A second entry of `vulnerabilities` with the same name gets the suffix `-<n>` in its IRI, where `n` is its place in the file. The suffix is added again when that IRI is taken too.
 - For a branch below a branch of the same category, the product has the inner name, and `bomsmith:csaf:branch:<category>` has the outer one.
 - The reader reports a CVSS field that the vector does not have, the date of an impact threat when a later one is for the same product, and a score that names no product.
+- When the commands ignore every CSAF input because of its category, no statement is left. They then write nothing and exit with 2.
+- `recommended` is read as `fixed`. A product that is in `known_affected` too then has two statements that contradict each other.
 - A product id is local to its document. `bomsmith merge` and `vex merge` therefore use the first id of a component and do not call a different id a conflict. The kept relationships of every input stay.
 - When an ignored document leaves no statement to read, the command writes nothing and exits with 2.
 
@@ -74,8 +76,14 @@ OpenVEX has no place for a CVSS score, and neither format has one for EPSS or SS
 
 The output has only the claim that counts for each vulnerability and product. The report lists every claim that lost, with the reason.
 
-1. When claims of one author disagree, the newest one counts. When their times are equal, the policy decides.
+1. When claims of one author disagree, the newest one counts. Times are compared by the second, because the mapping of OpenVEX has no fraction.
 2. When claims of several authors disagree, the policy decides. Without an entry that fits, the command fails and lists the claims.
+3. When claims of one author have the same time and different statuses, the command fails and lists them, because a policy chooses only between authors.
+4. When the claims that are left have the same status, the newest one counts with its reason and texts. When their times are equal too, the one of the last input counts.
+
+An input can have only withdrawn statements, and it then withdraws them from the other inputs. When no claim is left, the command writes nothing and exits with 2.
+
+With `--to csaf`, the output keeps the CVSS 2 and CVSS 3 scores of its vulnerabilities and products. A score stays even when the claim of its input lost. CSAF allows one score of a version for each product and vulnerability. When inputs have different scores, the output has the one from the input of the claim that counts. If that input has no score, the output has the one from the last input. The report lists every score that is not in the output. The output of `--to spdx3` and `--to openvex` has only statements, and the report lists the scores.
 
 ```toml
 authors = ["security@example.com", "Upstream *"]
@@ -116,22 +124,3 @@ A claim about a Package URL without a version is for every version, so `version-
 There is one finding for each claim, and it lists the changes. A part that the SBOM no longer has is a change too. Files count only when both SBOMs have files.
 
 `--detected` reads CycloneDX, SPDX 3, OpenVEX, and CSAF. Trivy writes the first two with `--scanners vuln`, and Trowl writes OpenVEX. Of the statements of one author about one product, the newest counts. A CycloneDX scan can name a component of the SBOM with a BOM-Link. A vulnerability for which the scan names no component is `undecided`. When a claim names an IRI that the VEX document does not describe, the SBOM of today or the approved one tells which component it is.
-
-## Not decided
-
-A CSAF document of another category is ignored, so a command can end up with no statement at all. The maintainer has to decide what the command does then. `vex to-spdx3` with one such file is the plain case.
-
-Some questions about `vex merge` are open. The code has the first option of each until the maintainer decides.
-
-| Case | What the code does | Another option |
-| --- | --- | --- |
-| Several authors agree on the status, and only one claim can be in the output | The newest claim counts, with its justification and text. The report lists the others. | The claim of the author that the policy prefers counts. |
-| One author has two claims with the same time and different statuses. A policy entry chooses only between authors. | The command fails and lists the claims. | A policy key chooses an input. |
-| One author has two claims with the same time and the same status, but different reasons | The claim of the last input counts, and the report lists the other. | The command fails, as for different statuses. |
-| One input has a statement, and another input has the same statement with `security_withdrawnTime` | The statement without that time counts, and the report lists the withdrawn one. | The withdrawal removes the statement with the same IRI from every input. |
-| The times of two OpenVEX statements differ only in the fraction of a second | The mapping normalizes a time to the second, so the times are equal. | An extension property keeps the fraction, which changes the mapping. |
-| Ignoring the CSAF documents of another category leaves no statement | The command writes nothing and exits with 2. | The command writes an output without statements and exits with 0. |
-| CSAF lists one product in `known_affected` and `recommended` | The mapping reads `recommended` as `fixed`, so the statements contradict each other. | `recommended` is not a status, and the report lists it. |
-| A document that `vex to-spdx3` made from CSAF is written as CSAF again without `--previous` | It is the next version of that CSAF document. | It is a new document, and the command asks for every value. |
-| Two CSAF inputs have tracking identifiers that give the same file name, so their elements have the same IRIs | `vex merge` fails. | The namespace of a CSAF input also has a hash of its tracking identifier. |
-| A CSAF input of `vex merge --to csaf` has CVSS scores | The output has only statements, and the report lists the scores. | The output keeps the scores of the products in it. |

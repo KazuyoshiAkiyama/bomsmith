@@ -392,6 +392,8 @@ bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|csaf|spdx3) [--policy FIL
 
 A statement that one input withdraws with `security_withdrawnTime` does not count in any input. The inputs must have the same IRI for it.
 
+With `--to csaf`, the output also has the CVSS 2 and CVSS 3 scores of its products. When inputs have different scores for one vulnerability and product, the output has the score from the input of the chosen claim. If that input has no score, the output has the one from the last input. `REPORT` lists the others.
+
 `vex merge` finds the same product in the inputs by the rules of `merge`. The CVE identifier, or another identifier when there is no CVE, tells which vulnerabilities are the same. A claim about a part of a product is not compared with a claim about the whole product.
 
 ```toml

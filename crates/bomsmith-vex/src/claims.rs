@@ -92,6 +92,7 @@ pub(crate) struct Claims {
     pub shared: Vec<SharedComponent>,
     pub identities: Identities,
     pub place_of_node: Vec<HashMap<Term, usize>>,
+    place_of_external: HashMap<Term, usize>,
 }
 
 pub(crate) fn claims(graphs: &[&Graph], sboms: &[Sbom]) -> Claims {
@@ -168,10 +169,17 @@ pub(crate) fn claims(graphs: &[&Graph], sboms: &[Sbom]) -> Claims {
         shared,
         identities,
         place_of_node,
+        place_of_external,
     }
 }
 
 impl Claims {
+    pub fn place(&self, input_index: usize, node: &Term) -> Option<usize> {
+        let external = || self.place_of_external.get(&without_bom_link(node));
+        let place = self.place_of_node[input_index].get(node);
+        place.or_else(external).copied()
+    }
+
     pub fn groups(&self, input_index: Option<usize>) -> Vec<Vec<usize>> {
         let mut groups: BTreeMap<&About, Vec<usize>> = BTreeMap::new();
         for (place, claim) in self.claims.iter().enumerate() {

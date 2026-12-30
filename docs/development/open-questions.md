@@ -1648,3 +1648,22 @@ Decided on 2026-12-30.
 - Adopted. One crate, `bomsmith-vex`, has the two formats, their mappings, and the functions of the commands. It uses `bomsmith-compare` for the rules that find the same product. It is published with the other crates.
 - Reason. The record types of the formats stay private, and one crate knows how a document that is no SBOM looks in SPDX 3.
 - Other options. Add `bomsmith-fmt-openvex` and `bomsmith-fmt-csaf`, with their mappings in `bomsmith-convert`. This follows the crates of the SBOM formats, but it makes the record types public for one user and adds two crates to each release. Extend `bomsmith-compare`. This adds no crate, but a user of `diff` then compiles the VEX formats too.
+
+## B80. Points that the implementation of the `vex` commands left open
+
+The maintainer decided the points S1 to S10 on 2026-12-30. [vex.md](vex.md) and [mapping/spdx3-csaf.md](mapping/spdx3-csaf.md) have the resulting rules.
+
+| Point | Decision | Other option |
+| --- | --- | --- |
+| S1. No statement is left after the CSAF documents of another category are ignored | Nothing is written, and the exit code is 2. | Write an output without statements and exit with 0 |
+| S2. Several authors agree on the status | The newest claim counts. | The claim of the author that the policy prefers |
+| S3. One author has two claims with the same time and different statuses | The command fails and lists the claims. | A policy key that chooses an input |
+| S4. One author has two claims with the same time and status, but different reasons | The claim of the last input counts. | The command fails |
+| S5. Only one input withdraws a statement | The withdrawal counts in every input. This changed the code. | The statement without the withdrawal counts |
+| S6. Two times of OpenVEX differ only in the fraction of a second | The times are equal. | An extension property keeps the fraction |
+| S7. A document made from CSAF is written as CSAF without `--previous` | It is the next version of that document. | A new document |
+| S8. The CSAF status `recommended` | It is read as `fixed`. | It is no status, and the report lists it |
+| S9. Two tracking identifiers give one file name | The IRI has a hash of the identifier. The recommendation was to fail, because the case is rare. | The command fails |
+| S10. The CVSS scores of the inputs of `vex merge --to csaf` | The output keeps them. This changed the code. | The report lists them as losses |
+
+The implementation of S10 had to choose between different scores for one product and vulnerability, because test 6.1.7 of CSAF 2.0 allows only one for each CVSS version. It takes the score from the input of the claim that counts, so the status and the score have one source. Another option is the highest score, so that the output never has a lower one than an input. A third option is to fail, so that a person decides. No policy key exists for that.
