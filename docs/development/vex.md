@@ -130,3 +130,8 @@ Some questions about `vex merge` are open. The code has the first option of each
 | One author has two claims with the same time and the same status, but different reasons | The claim of the last input counts, and the report lists the other. | The command fails, as for different statuses. |
 | One input has a statement, and another input has the same statement with `security_withdrawnTime` | The statement without that time counts, and the report lists the withdrawn one. | The withdrawal removes the statement with the same IRI from every input. |
 | The times of two OpenVEX statements differ only in the fraction of a second | The mapping normalizes a time to the second, so the times are equal. | An extension property keeps the fraction, which changes the mapping. |
+| Ignoring the CSAF documents of another category leaves no statement | The command writes nothing and exits with 2. | The command writes an output without statements and exits with 0. |
+| CSAF lists one product in `known_affected` and `recommended` | The mapping reads `recommended` as `fixed`, so the statements contradict each other. | `recommended` is not a status, and the report lists it. |
+| A document that `vex to-spdx3` made from CSAF is written as CSAF again without `--previous` | It is the next version of that CSAF document. | It is a new document, and the command asks for every value. |
+| Two CSAF inputs have tracking identifiers that give the same file name, so their elements have the same IRIs | `vex merge` fails. | The namespace of a CSAF input also has a hash of its tracking identifier. |
+| A CSAF input of `vex merge --to csaf` has CVSS scores | The output has only statements, and the report lists the scores. | The output keeps the scores of the products in it. |
