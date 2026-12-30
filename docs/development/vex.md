@@ -20,11 +20,13 @@ The exit codes are those of the other commands: 0 for success, 1 for a finding t
 | Content | Format |
 | --- | --- |
 | `@context` starts with `https://openvex.dev/ns`, and `statements` is an array | OpenVEX |
-| `document.category` is `csaf_vex` | CSAF |
+| `document` has a `category` and a `csaf_version` | CSAF |
 | `bomFormat` is `CycloneDX` | CycloneDX |
 | `@context` is the one of SPDX 3 | SPDX 3 |
 
-A file that fits none of the rows, or more than one, is an error. The message says what the file has, such as another category of CSAF.
+A file that fits none of the rows, or more than one, is an error.
+
+A CSAF document whose `category` is not `csaf_vex`, such as `csaf_security_advisory`, has no statements for bomsmith. The command warns with the category, says that it ignores the file, and goes on with the other files.
 
 ## Claims
 
@@ -90,13 +92,4 @@ A claim about a Package URL without a version is for every version, so `version-
 
 ## Not decided
 
-The maintainer has to confirm these points before the implementation starts.
-
-| Point | What this document proposes |
-| --- | --- |
-| R1. A CSAF vulnerability without a description | `--note` for one, `--default-note` for the rest, and one question at the terminal |
-| R2. An action statement that names no CSAF category | `mitigation`, as in version 0.1 |
-| R3. The dependencies of `basis-changed` | The relationships of the list above, without tools, tests, and documentation |
-| R4. The identifier of the SPDX 3 document that comes from a VEX document | `<@id>#document`, with the `@id` of the VEX document in the external reference |
-| R5. CSAF documents of another category | Refused |
-| R6. The CSAF and CVSS schemas | Shipped unchanged, with their notices |
+A CSAF document of another category is ignored, so a command can end up with no statement at all. The maintainer has to decide what the command does then. `vex to-spdx3` with one such file is the plain case.

@@ -1,6 +1,6 @@
 # Mapping between SPDX 3.0.1 and CSAF 2.0 (VEX)
 
-Correspondence between CSAF 2.0 JSON (OASIS standard, 2022-11) and the SPDX 3.0.1 Security profile. The decisions are B24 and B78. bomsmith reads and writes only documents with the `category` `csaf_vex` and the `csaf_version` `2.0`, and refuses others by name. Sources. The CSAF 2.0 specification and JSON Schema (https://github.com/oasis-tcs/csaf, commit c8047c8, `csaf_2.0/prose/csaf-v2-editor-draft.md` and `csaf_2.0/json_schema/csaf_json_schema.json`). Section numbers are those of that specification.
+Correspondence between CSAF 2.0 JSON (OASIS standard, 2022-11) and the SPDX 3.0.1 Security profile. The decisions are B24 and B78. bomsmith reads and writes only documents with the `category` `csaf_vex` and the `csaf_version` `2.0`, and ignores a document of another category with a warning that names it. Sources. The CSAF 2.0 specification and JSON Schema (https://github.com/oasis-tcs/csaf, commit c8047c8, `csaf_2.0/prose/csaf-v2-editor-draft.md` and `csaf_2.0/json_schema/csaf_json_schema.json`). Section numbers are those of that specification.
 
 ## 1. Document
 
@@ -116,7 +116,8 @@ The commands that convert stop on what they cannot read, and name the place in t
 
 | Input | What happens |
 | --- | --- |
-| The JSON is not valid, `category` is not `csaf_vex`, or `csaf_version` is not `2.0` | Error |
+| The JSON is not valid, or `csaf_version` is not `2.0` | Error |
+| `category` is not `csaf_vex` | A warning, and the file is ignored |
 | A product id that is not in the product tree, or one that occurs twice | Error |
 | A product without an id, or a relationship entry with an absent field | Error |
 | A flag label that CSAF does not have | Error |

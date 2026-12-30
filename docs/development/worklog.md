@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-30 | The maintainer reviewed the documents of the `vex` commands and decided R1 to R6 (B78). [vex.md](vex.md) has the rules, and the implementation follows them in six steps. |
 | 2026-12-30 | `merge` stops when two inputs give one vulnerability different VEX statuses in one product (B77). It wrote both statuses before. |
 | 2026-12-30 | `slice` keeps the part that a VEX statement is about, or leaves the statement out with `--drop-references` (B73). It made a statement about the whole product before. |
 | 2026-12-29 | `slice` leaves out the `tools` of a vulnerability, which could name a component that is not in the output, and refuses a `--namespace` that is no IRI. A review found both. |

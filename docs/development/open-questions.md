@@ -1628,3 +1628,14 @@ These answers differ from the recommendation:
 | J16. What `vex validate` checks | The schema, the minimum of CISA, and contradictions | The schema only |
 | J24. A product that the SBOM does not have, in `merge` | Leave it out | Keep it, with a warning |
 | J25. The order of the review | OpenVEX first, CSAF later | Everything before the implementation |
+
+The maintainer reviewed the documents on the same day and answered the points that they left open:
+
+| Point | Decision |
+| --- | --- |
+| R1. A CSAF vulnerability without a description | `--note` for one, `--default-note` for the rest, and one question at the terminal |
+| R2. An action statement that names no CSAF category | `mitigation` |
+| R3. The dependencies of `basis-changed` | The eight types of relationship in `vex.md` |
+| R4. The identifier of the SPDX 3 document that comes from a VEX document | `<@id>#document`, with the `@id` of the VEX document in the external reference |
+| R5. CSAF documents of another category | Ignored with a warning. The recommendation was to refuse them. |
+| R6. The CSAF and CVSS schemas | Shipped unchanged, with their notices |
