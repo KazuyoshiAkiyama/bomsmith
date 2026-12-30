@@ -390,6 +390,8 @@ bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|csaf|spdx3) [--policy FIL
 2. 作者が違う判定の状態が食い違う場合は、ポリシーで決める。
 3. 残った判定の状態が同じ場合は、最も新しい判定を採用する。
 
+1つの入力が `security_withdrawnTime` で撤回した判定は、どの入力の判定も採用しない。対象になるのは、IRI が同じ判定である。
+
 同じ製品かどうかは、`merge` と同じ規則で判断する。同じ脆弱性かどうかは CVE 識別子で判断し、CVE がない場合は別の識別子を使う。製品の一部への判定と、製品全体への判定は比較しない。
 
 ```toml

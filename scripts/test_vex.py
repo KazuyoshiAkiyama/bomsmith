@@ -639,6 +639,27 @@ class ToCsaf(unittest.TestCase):
         written = self.merged(first, second)
         self.assertEqual(len(written["vulnerabilities"][0]["product_status"]["fixed"]), 2)
 
+    def test_a_withdrawal_counts_in_every_input(self):
+        two = openvex(statement(**{"@id": "https://a.example/s1"}), statement(name="CVE-2026-0002", **{"@id": "https://a.example/s2"}))
+        graph = json.loads(self.graph(two).read_text(encoding="utf-8"))
+        [gone, _] = sorted((e for e in graph["@graph"] if e["type"].startswith("security_Vex")), key=lambda e: e["spdxId"])
+        gone["security_withdrawnTime"] = "2026-03-01T00:00:00Z"
+        for documents, place in (((graph, two), 1), ((two, graph), 0)):
+            with self.subTest(place=place):
+                written = self.merged(*documents)
+                self.assertEqual([v["cve"] for v in written["vulnerabilities"]], ["CVE-2026-0002"])
+                losses = self.report["inputs"][place]["losses"]
+                self.assertIn((gone["spdxId"], f"the statement was withdrawn in {self.d / f'input-{1 - place}'}"), [(l["location"], l["detail"]) for l in losses])
+        only = openvex(statement(**{"@id": "https://a.example/s1"}))
+        withdrawal = json.loads(self.graph(only).read_text(encoding="utf-8"))
+        for element in withdrawal["@graph"]:
+            if element["type"].startswith("security_Vex"):
+                element["security_withdrawnTime"] = "2026-03-01T00:00:00Z"
+        with self.subTest("an input with only a withdrawal"):
+            self.assertEqual([v["cve"] for v in self.merged(two, withdrawal)["vulnerabilities"]], ["CVE-2026-0002"])
+        with self.subTest("nothing is left"):
+            self.assertIn("withdrawn", self.merged(only, withdrawal, expect=2))
+
     def test_a_note_that_replaces_a_description_is_a_loss(self):
         source = self.csaf({"P1": "pkg:npm/a@1"}, {"cve": "CVE-2026-0001", "product_status": {"fixed": ["P1"]}, "notes": [{"category": "description", "text": "The old text"}]})
         written = self.write(source, {"--revision-summary": "x", "--note": "CVE-2026-0001=The new text"})

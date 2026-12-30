@@ -193,6 +193,36 @@ pub(crate) fn withdrawn(graph: &Graph) -> Vec<Term> {
     statements.filter(is_withdrawn).collect()
 }
 
+fn withdraw_everywhere(names: &[String], graphs: &mut [Graph], reports: &mut [Report]) {
+    let property = iri("security_withdrawnTime");
+    let mut withdrawals: HashMap<Term, (usize, Term)> = HashMap::new();
+    for (place, graph) in graphs.iter().enumerate() {
+        for statement in withdrawn(graph) {
+            let time = objects(&graph.nodes[&statement], "security_withdrawnTime").next();
+            if let Some(time) = time.filter(|_| matches!(statement, Term::Iri(_))) {
+                let withdrawal = (place, time.clone());
+                withdrawals.entry(statement).or_insert(withdrawal);
+            }
+        }
+    }
+    for (graph, report) in graphs.iter_mut().zip(reports) {
+        for statement in vex_statements(graph) {
+            let Some((by, time)) = withdrawals.get(&statement) else {
+                continue;
+            };
+            if graph.nodes[&statement].contains_key(&property) {
+                continue;
+            }
+            graph.insert(&statement, &property, time.clone());
+            report.losses.push(Note {
+                pattern: LOSS,
+                location: key(&statement).into_owned(),
+                detail: format!("the statement was withdrawn in {}", names[*by]),
+            });
+        }
+    }
+}
+
 fn rename_repeated_statements(parts: &mut [Part]) {
     let mut known: HashSet<Term> = HashSet::new();
     for (place, Part { graph, .. }) in parts.iter_mut().enumerate() {
@@ -227,15 +257,20 @@ pub fn merge(
         graphs.push(input.read.graph);
         reports.push(input.read.report);
     }
+    withdraw_everywhere(&names, &mut graphs, &mut reports);
     let all: Vec<&Graph> = graphs.iter().collect();
     let sboms = all.iter().map(|graph| Sbom::new(graph, settings.classes));
     let claims = claims(&all, &sboms.collect::<Vec<_>>());
     for (place, name) in names.iter().enumerate() {
-        if claims.claims.iter().all(|claim| claim.input_index != place) {
+        let has_claim = claims.claims.iter().any(|claim| claim.input_index == place);
+        if !has_claim && withdrawn(&graphs[place]).is_empty() {
             return Err(format!(
                 "{name}: no VEX statement that counts is in the document"
             ));
         }
+    }
+    if claims.claims.is_empty() {
+        return Err("every VEX statement of the inputs was withdrawn".to_owned());
     }
     let (mut lost, mut conflicts) = (Vec::new(), Vec::new());
     for places in claims.groups(None) {

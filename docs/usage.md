@@ -390,6 +390,8 @@ bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|csaf|spdx3) [--policy FIL
 2. When claims of several authors have different statuses, the policy decides.
 3. When the claims that are left have the same status, the newest one counts.
 
+A statement that one input withdraws with `security_withdrawnTime` does not count in any input. The inputs must have the same IRI for it.
+
 `vex merge` finds the same product in the inputs by the rules of `merge`. The CVE identifier, or another identifier when there is no CVE, tells which vulnerabilities are the same. A claim about a part of a product is not compared with a claim about the whole product.
 
 ```toml
