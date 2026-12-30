@@ -11,7 +11,7 @@ use crate::document::{
     NewDocument, Rest, document_ids, is_a, objects, remove_unused_nodes, remove_with_dependents,
     retain_objects, types,
 };
-use crate::drift::{fits, one_of, text};
+use crate::drift::{fits_with_wildcard, one_of, text};
 use crate::identity::same;
 use crate::purl::name_and_version;
 use crate::text::{canonical_purl, digest};
@@ -38,7 +38,7 @@ pub struct Resolutions {
 }
 
 impl Resolutions {
-    pub fn first() -> Resolutions {
+    pub fn prefer_first_input() -> Resolutions {
         Resolutions {
             resolve: vec![Resolve {
                 field: "*".to_owned(),
@@ -854,7 +854,11 @@ impl Merger<'_> {
         let mut entries = self.resolutions.resolve.iter().enumerate();
         let entry = entries.find(|(_, entry)| {
             let is_field = entry.field == field || entry.field == "*";
-            let fits_label = |name: &String| labels.iter().any(|label| fits(name, Some(label)));
+            let fits_label = |name: &String| {
+                labels
+                    .iter()
+                    .any(|label| fits_with_wildcard(name, Some(label)))
+            };
             is_field && entry.name.as_ref().is_none_or(fits_label)
         });
         if let Some((place, _)) = entry {

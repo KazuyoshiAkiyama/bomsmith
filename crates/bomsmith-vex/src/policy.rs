@@ -1,4 +1,4 @@
-use bomsmith_compare::{fits, fits_purl, policy_text as text};
+use bomsmith_compare::{fits_purl, fits_with_wildcard, policy_text as text};
 use toml::{Table, Value};
 
 use crate::claims::Claim;
@@ -9,9 +9,8 @@ pub(crate) struct Exception {
     pub author: String,
 }
 
-/// Which author counts when the claims of several authors disagree.
 #[derive(Default)]
-pub struct Policy {
+pub struct AuthorPolicy {
     authors: Vec<String>,
     exceptions: Vec<Exception>,
 }
@@ -36,11 +35,14 @@ impl Exception {
     fn fits(&self, claim: &Claim) -> bool {
         let vulnerability = self.vulnerability.as_ref().is_none_or(|pattern| {
             let names = &mut claim.vulnerability_names.iter();
-            names.any(|name| fits(&pattern.to_uppercase(), Some(&name.to_uppercase())))
+            names
+                .any(|name| fits_with_wildcard(&pattern.to_uppercase(), Some(&name.to_uppercase())))
         });
         let product = self.product.as_ref().is_none_or(|pattern| {
-            let labels = &mut claim.product_name.labels.iter();
-            labels.any(|label| fits(pattern, Some(label)) || fits_purl(pattern, label))
+            let identifiers = &mut claim.product_name.identifiers.iter();
+            fits_with_wildcard(pattern, Some(&claim.product_name.label))
+                || identifiers
+                    .any(|id| fits_with_wildcard(pattern, Some(id)) || fits_purl(pattern, id))
         });
         vulnerability && product
     }
@@ -48,11 +50,11 @@ impl Exception {
 
 pub(crate) fn is_by(claim: &Claim, author: &str) -> bool {
     let mut names = claim.authors.iter().flatten();
-    names.any(|name| fits(author, Some(name)))
+    names.any(|name| fits_with_wildcard(author, Some(name)))
 }
 
-impl Policy {
-    pub fn parse(text: &str) -> Result<Policy, String> {
+impl AuthorPolicy {
+    pub fn parse(text: &str) -> Result<AuthorPolicy, String> {
         let mut file: Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
         let authors = match file.remove("authors") {
             None => Vec::new(),
@@ -78,14 +80,13 @@ impl Policy {
             };
             Exception::parse(entry).map_err(|e| format!("exception entry {}: {e}", place + 1))
         });
-        Ok(Policy {
+        Ok(AuthorPolicy {
             authors,
             exceptions: entries.collect::<Result<_, _>>()?,
         })
     }
 
-    /// The author patterns to try for these claims, the strongest first.
-    pub(crate) fn authors_for(&self, claims: &[&Claim]) -> Vec<&str> {
+    pub(crate) fn author_patterns_by_priority(&self, claims: &[&Claim]) -> Vec<&str> {
         let exceptions = self.exceptions.iter();
         let exceptions = exceptions.filter(|of| claims.iter().any(|claim| of.fits(claim)));
         let exceptions = exceptions.map(|of| of.author.as_str());

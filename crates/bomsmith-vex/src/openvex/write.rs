@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use bomsmith_compare::cyclonedx_vulnerability;
 use bomsmith_compare::document::{is_a, objects, types};
+use bomsmith_compare::{cyclonedx_vulnerability, vulnerability_names};
 use bomsmith_convert::cdx_to_spdx3::digest;
 use bomsmith_model::graph::{Graph, Properties, Term, key};
 use bomsmith_model::json::{self, Json, Number, Object};
@@ -13,6 +13,7 @@ use super::{
     Vulnerability,
 };
 use crate::elements::BOMSMITH;
+use crate::extract::lost_dependents;
 use crate::{Note, Report, Written};
 
 const LOSS: &str = "spdx3-to-openvex/unsupported";
@@ -45,11 +46,12 @@ const WRITTEN_OF_VULNERABILITY: [&str; 6] = [
     "externalIdentifier",
 ];
 
-const CYCLONEDX_FIELDS_IN_SPDX3: [&str; 5] =
-    ["bom-ref", "id", "description", "analysis", "affects"];
+const CYCLONEDX_FIELDS_IN_SPDX3: [&str; 3] = ["bom-ref", "id", "description"];
 
 struct Writer<'g> {
     graph: &'g Graph,
+    /// The texts of the statements about each vulnerability.
+    texts: BTreeMap<Term, String>,
     without_purl: BTreeMap<String, String>,
     report: Report,
 }
@@ -68,10 +70,17 @@ fn text(properties: &Properties, property: &str) -> Option<String> {
     Some(key(first).into_owned())
 }
 
-/// With `is_new`, the output gets its own `@id` and not the one of the VEX document that the graph comes from.
-pub fn write(graph: &Graph, is_new: bool) -> Result<Written, String> {
+/// Whether the output is the VEX document that the graph comes from, or a new one.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Identity {
+    OfSource,
+    New,
+}
+
+pub fn write(graph: &Graph, identity: Identity) -> Result<Written, String> {
     let mut writer = Writer {
         graph,
+        texts: BTreeMap::new(),
         without_purl: BTreeMap::new(),
         report: Report::default(),
     };
@@ -92,13 +101,14 @@ pub fn write(graph: &Graph, is_new: bool) -> Result<Written, String> {
         return Err("no VEX statement is in the document".to_owned());
     }
     writer.lose_other_security(&vulnerabilities);
+    writer.report.losses.extend(lost_dependents(graph, LOSS));
     statements.sort_unstable_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
     let contents: Vec<_> = statements
         .iter()
         .map(|(.., statement)| statement.to_json().to_string())
         .collect();
     let generated = uuid_v8(&digest(&contents));
-    let document = writer.document(&infos, generated, is_new);
+    let document = writer.document(&infos, generated, identity);
     let document = Document {
         statements: statements.iter().map(|(.., of)| of.to_json()).collect(),
         ..document
@@ -156,7 +166,7 @@ impl Writer<'_> {
                 if written.contains(node) {
                     self.lose_rest_of_vulnerability(node, properties);
                 } else {
-                    let name = text(properties, "name").unwrap_or_default();
+                    let name = &vulnerability_names(self.graph, node)[0];
                     self.lose(node, format!("{name}: no VEX statement is about it"));
                 }
             } else if !is_vex(properties) {
@@ -180,17 +190,43 @@ impl Writer<'_> {
 
     fn lose_rest_of_vulnerability(&mut self, node: &Term, properties: &Properties) {
         self.lose_other_properties(node, properties, &WRITTEN_OF_VULNERABILITY);
-        let extensions = self.below(properties, "extension");
-        let entries = extensions
-            .iter()
-            .flat_map(|extension| self.below(extension, "extension_cdxProperty"));
-        let fields: Vec<_> = entries
-            .filter_map(cyclonedx_vulnerability)
-            .flat_map(|fields| fields.into_iter().collect::<Vec<_>>())
-            .filter(|(name, _)| !CYCLONEDX_FIELDS_IN_SPDX3.contains(&name.as_str()))
-            .collect();
-        for (name, value) in fields {
-            self.lose(node, format!("{name}: {value}"));
+        self.lose_extensions(node, properties);
+        let identifiers = self.below(properties, "externalIdentifier").into_iter();
+        for identifier in &identifiers.cloned().collect::<Vec<_>>() {
+            let kind = text(identifier, "externalIdentifierType");
+            let kind = kind.as_deref();
+            let kind = kind.and_then(|kind| member("ExternalIdentifierType", kind));
+            let mut written = vec!["type", "externalIdentifierType"];
+            if kind.is_some_and(|kind| ["cve", "securityOther"].contains(&kind)) {
+                written.push("identifier");
+            }
+            self.lose_other_properties(node, identifier, &written);
+        }
+        let texts = self.texts.get(node).cloned().unwrap_or_default();
+        let entries = self.extension_entries(properties);
+        let fields = entries.into_iter().filter_map(cyclonedx_vulnerability);
+        let mut lost = Vec::new();
+        for (name, value) in fields.flat_map(IntoIterator::into_iter) {
+            match (&*name, &value) {
+                ("analysis", Json::Object(analysis)) => {
+                    let values = analysis.iter().filter(|(name, value)| {
+                        !["state", "justification"].contains(&name.as_str())
+                            && !are_texts_in(value, &texts)
+                    });
+                    lost.extend(values.map(|(name, value)| format!("analysis/{name}: {value}")));
+                }
+                ("affects", Json::Array(affects)) => {
+                    let versions = affects
+                        .iter()
+                        .filter_map(|affected| affected.get("versions"));
+                    lost.extend(versions.map(|versions| format!("affects/versions: {versions}")));
+                }
+                (name, _) if CYCLONEDX_FIELDS_IN_SPDX3.contains(&name) => {}
+                (name, value) => lost.push(format!("{name}: {value}")),
+            }
+        }
+        for detail in lost {
+            self.lose(node, detail);
         }
     }
 
@@ -201,11 +237,35 @@ impl Writer<'_> {
             .collect()
     }
 
+    fn extension_entries<'a>(&'a self, properties: &'a Properties) -> Vec<&'a Properties> {
+        let extensions = self.below(properties, "extension").into_iter();
+        extensions
+            .flat_map(|extension| self.below(extension, "extension_cdxProperty"))
+            .collect()
+    }
+
+    fn lose_extensions(&mut self, node: &Term, properties: &Properties) {
+        let mut lost = Vec::new();
+        for extension in self.below(properties, "extension") {
+            if !is_a(extension, "extension_CdxPropertiesExtension") {
+                let classes = types(extension).map(|class| short(&key(class)));
+                lost.extend(classes.map(|class| format!("extension: {class}")));
+            }
+        }
+        for entry in self.extension_entries(properties) {
+            let name = text(entry, "extension_cdxPropName").unwrap_or_default();
+            if !name.starts_with("bomsmith:") {
+                let value = text(entry, "extension_cdxPropValue").unwrap_or_default();
+                lost.push(format!("extension: {name}: {value}"));
+            }
+        }
+        for detail in lost {
+            self.lose(node, detail);
+        }
+    }
+
     fn kept(&self, properties: &Properties) -> BTreeMap<String, String> {
-        let extensions = self.below(properties, "extension");
-        let entries = extensions
-            .iter()
-            .flat_map(|extension| self.below(extension, "extension_cdxProperty"));
+        let entries = self.extension_entries(properties).into_iter();
         let kept = entries.filter_map(|entry| {
             let name = text(entry, "extension_cdxPropName")?;
             let name = name.strip_prefix(KEPT)?.to_owned();
@@ -214,8 +274,11 @@ impl Writer<'_> {
         kept.collect()
     }
 
-    fn agent(&self, node: &Term) -> Option<String> {
-        let properties = self.graph.nodes.get(node)?;
+    fn agent(&self, node: &Term) -> String {
+        let iri = || key(node).into_owned();
+        let Some(properties) = self.graph.nodes.get(node) else {
+            return iri();
+        };
         let is_email = |of: &&&Properties| {
             let kind = text(of, "externalIdentifierType");
             kind.is_some_and(|kind| kind.ends_with("/email"))
@@ -224,12 +287,19 @@ impl Writer<'_> {
         let email = identifiers.iter().find(is_email);
         let email = email.and_then(|of| text(of, "identifier"));
         match (text(properties, "name"), email) {
-            (Some(name), Some(email)) => Some(format!("{name} <{email}>")),
-            (name, email) => name.or(email.map(|email| format!("<{email}>"))),
+            (Some(name), Some(email)) => format!("{name} <{email}>"),
+            (Some(name), None) => name,
+            (None, Some(email)) => format!("<{email}>"),
+            (None, None) => iri(),
         }
     }
 
-    fn document(&mut self, infos: &BTreeSet<Term>, generated: String, is_new: bool) -> Document {
+    fn document(
+        &mut self,
+        infos: &BTreeSet<Term>,
+        generated: String,
+        identity: Identity,
+    ) -> Document {
         let mut authors = Vec::new();
         let mut tools = Vec::new();
         let mut created = None;
@@ -237,7 +307,7 @@ impl Writer<'_> {
         for info in infos.iter().filter_map(|info| self.graph.nodes.get(info)) {
             created = created.max(text(info, "created"));
             for (property, names) in [("createdBy", &mut authors), ("createdUsing", &mut tools)] {
-                for name in objects(info, property).filter_map(|node| self.agent(node)) {
+                for name in objects(info, property).map(|node| self.agent(node)) {
                     if !is_bomsmith(&name) && !names.contains(&name) {
                         names.push(name);
                     }
@@ -260,7 +330,7 @@ impl Writer<'_> {
             .values()
             .any(|of| is_a(of, "software_Sbom"));
         let source = match documents[..] {
-            [document] if !is_sbom && !is_new => Some(document),
+            [document] if !is_sbom && identity == Identity::OfSource => Some(document),
             _ => None,
         };
         let locator = source.and_then(|document| {
@@ -295,6 +365,7 @@ impl Writer<'_> {
             .find(|(_, class, _)| is_a(properties, class));
         let status = status.map(|(status, ..)| *status).unwrap_or_default();
         self.lose_other_properties(node, properties, &WRITTEN_OF_STATEMENT);
+        self.lose_extensions(node, properties);
         let version = text(properties, "security_vexVersion");
         let natural_version = version.as_deref().and_then(natural);
         if let Some(version) = version.filter(|_| natural_version.is_none()) {
@@ -327,7 +398,7 @@ impl Writer<'_> {
                 .or_else(|| kept.remove("justification")),
             supplier: objects(properties, "suppliedBy")
                 .next()
-                .and_then(|agent| self.agent(agent)),
+                .map(|agent| self.agent(agent)),
             vulnerability: None,
             products: Vec::new(),
         };
@@ -347,6 +418,18 @@ impl Writer<'_> {
         let vulnerability = objects(properties, "from").next();
         let vulnerability = vulnerability
             .ok_or_else(|| format!("{}: the statement has no vulnerability", key(node)))?;
+        let texts = self.texts.entry(vulnerability.clone()).or_default();
+        for text in [
+            &statement.impact_statement,
+            &statement.action_statement,
+            &statement.status_notes,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            texts.push_str(text);
+            texts.push('\n');
+        }
         let part = objects(properties, "security_assessedElement").next();
         let mut products = Vec::new();
         for product in objects(properties, "to") {
@@ -363,7 +446,9 @@ impl Writer<'_> {
             }
             let part = part.filter(|part| *part != product);
             component.subcomponents = part.map(|part| self.component(part)).into_iter().collect();
-            products.push(component);
+            if !products.contains(&component) {
+                products.push(component);
+            }
         }
         if products.is_empty() {
             return Err(format!("{}: the statement has no product", key(node)));
@@ -466,6 +551,13 @@ impl Writer<'_> {
             hashes: (hashes.iter().next().is_some()).then_some(Json::Object(hashes)),
             subcomponents: Vec::new(),
         }
+    }
+}
+
+fn are_texts_in(value: &Json, texts: &str) -> bool {
+    match value {
+        Json::Array(values) => values.iter().all(|value| are_texts_in(value, texts)),
+        value => value.as_text().is_some_and(|text| texts.contains(text)),
     }
 }
 

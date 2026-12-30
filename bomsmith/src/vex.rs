@@ -1,10 +1,11 @@
+use std::collections::HashSet;
 use std::process::ExitCode;
 
 use bomsmith_compare::Settings;
 use bomsmith_fmt_spdx3::Model;
 use bomsmith_model::json::{self, Json, Number};
 use bomsmith_validate::{Format, check_schema};
-use bomsmith_vex::{Input, Policy, REPORT_KEYS, Read, Report};
+use bomsmith_vex::{AuthorPolicy, Identity, Input, REPORT_KEYS, Read, Report};
 use bomsmith_vex::{read_openvex, without_security, write_openvex};
 
 use super::comparison::{is_spdx3, read_graph, read_policy};
@@ -104,17 +105,23 @@ fn extract(
         options = others;
     }
     let openvex = openvex.filter(|_| options.is_empty()).ok_or(USAGE)?;
+    let files: Vec<&str> = [sbom, report, openvex].into_iter().chain(rest).collect();
+    let places = files.iter().map(|file| std::path::absolute(file).ok());
+    if places.collect::<HashSet<_>>().len() < files.len() {
+        return Err("SBOM, REPORT, --openvex, and --sbom need four different files".to_owned());
+    }
     let model = read_model(context)?;
     let time = time_of_run()?;
     let mut graph = read_graph(sbom, file_name(sbom), Some(&time), &model)?.1;
-    let written = write_openvex(&graph, false).map_err(|e| format!("{sbom}: {e}"))?;
-    write_file(openvex, &written.text)?;
+    let at_sbom = |e| format!("{sbom}: {e}");
+    let written = write_openvex(&graph, Identity::OfSource).map_err(at_sbom)?;
     let mut removed = Vec::new();
     if let Some(rest) = rest {
-        let count = without_security(&mut graph);
+        let count = without_security(&mut graph).map_err(at_sbom)?;
         write_file(rest, &model.write_text(&graph))?;
         removed.extend(count);
     }
+    write_file(openvex, &written.text)?;
     let count = |(class, count): (String, usize)| (class, Json::Number(Number::from_count(count)));
     let removed = Json::Object(removed.into_iter().map(count).collect());
     let report_of_openvex = written.report.to_json();
@@ -166,8 +173,8 @@ fn merge(context: &str, output: &str, report: &str, mut rest: &[&str]) -> Result
         return Err(USAGE.to_owned());
     }
     let policy = match policy {
-        None => Policy::default(),
-        Some(path) => read_policy(path, Policy::parse)?,
+        None => AuthorPolicy::default(),
+        Some(path) => read_policy(path, AuthorPolicy::parse)?,
     };
     let model = read_model(context)?;
     let time = time_of_run()?;
@@ -189,7 +196,7 @@ fn merge(context: &str, output: &str, report: &str, mut rest: &[&str]) -> Result
     let mut of_output = None;
     if let Some(graph) = &merged.graph {
         let text = if to == "openvex" {
-            let written = write_openvex(graph, true)?;
+            let written = write_openvex(graph, Identity::New)?;
             of_output = Some(written.report);
             written.text
         } else {

@@ -371,6 +371,64 @@ class Extract(unittest.TestCase):
     def vex(self, kind, status, to=("urn:p",), id="urn:vex", **more):
         return {"type": f"security_Vex{kind}VulnAssessmentRelationship", "spdxId": id, "from": "urn:v", "relationshipType": status, "to": list(to), **more}
 
+    def details(self, report):
+        return sorted(loss["detail"] for loss in report["openvex"]["losses"])
+
+    def test_values_of_the_cyclonedx_analysis_are_losses(self):
+        entry = lambda number, state, **analysis: {"bom-ref": f"v{number}", "id": f"CVE-2026-{number}", "analysis": {"state": state, **analysis}, "affects": [{"ref": "a"}]}
+        old = entry(3, "exploitable", detail="update")
+        old["affects"][0]["versions"] = [{"version": "1.0", "status": "affected"}]
+        annotation = {"subjects": ["v1"], "annotator": {"individual": {"name": "Z"}}, "timestamp": "2026-01-01T00:00:00Z", "text": "secret"}
+        sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "name": "a", "bom-ref": "a", "purl": "pkg:npm/a@1.0"}],
+                "vulnerabilities": [entry(1, "resolved", detail="backported"), entry(2, "exploitable", response=["update"], firstIssued="2025-03-01T00:00:00Z"), old],
+                "annotations": [annotation], "compositions": [{"aggregate": "complete", "vulnerabilities": ["v1"]}, {"aggregate": "complete", "assemblies": ["a"]}]}
+        _, rest, report = self.extract(sbom)
+        lost = self.details(report)
+        self.assertIn('affects/versions: [{"status":"affected","version":"1.0"}]', lost)
+        self.assertEqual([loss for loss in lost if loss.startswith("analysis")], ['analysis/detail: "backported"', 'analysis/firstIssued: "2025-03-01T00:00:00Z"'])
+        self.assertNotIn("secret", json.dumps(rest))
+        self.assertNotIn("v1", json.dumps(rest))
+
+    def test_what_is_about_a_statement_is_a_loss(self):
+        note = {"type": "Annotation", "spdxId": "urn:note", "annotationType": "other", "subject": "urn:v", "statement": "look here"}
+        patch = {"type": "Relationship", "spdxId": "urn:patch", "from": "urn:vex", "relationshipType": "patchedBy", "to": ["urn:q"]}
+        found = {"type": "Relationship", "spdxId": "urn:has", "from": "urn:q", "relationshipType": "hasAssociatedVulnerability", "to": ["urn:v"]}
+        tagged = self.vex("Fixed", "fixedIn", extension=[{"type": "extension_CdxPropertiesExtension", "extension_cdxProperty": [
+            {"type": "extension_CdxPropertyEntry", "extension_cdxPropName": "ticket", "extension_cdxPropValue": "SEC-1"}]}])
+        _, _, report = self.extract(self.sbom(tagged, note, patch, found))
+        self.assertEqual(self.details(report), ["Annotation look here", "Relationship hasAssociatedVulnerability urn:v", "Relationship patchedBy urn:q", "extension: ticket: SEC-1"])
+
+    def test_an_author_without_a_name_counts(self):
+        sbom = self.sbom(self.vex("Fixed", "fixedIn"), self.vex("Fixed", "fixedIn", id="urn:other", creationInfo="_:other"))
+        sbom["@graph"].append({"type": "CreationInfo", "@id": "_:other", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": ["https://example.com/bob"]})
+        vex, _, report = self.extract(sbom)
+        self.assertEqual(vex["author"], "ann, https://example.com/bob")
+        self.assertIn("spdx3-to-openvex/several-authors", [w["pattern"] for w in report["openvex"]["warnings"]])
+
+    def test_a_document_without_an_sbom_leaves_no_sbom(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "in").write_text(json.dumps(openvex(statement())), encoding="utf-8")
+            self.assertEqual(run("to-spdx3", CONTEXT, d / "in", d / "graph", d / "report").returncode, 0)
+            self.assertIn("no SBOM is left", self.extract(json.loads((d / "graph").read_text(encoding="utf-8")), expect=2))
+            p = run("extract", CONTEXT, d / "graph", d / "report", "--openvex", d / "graph")
+            self.assertEqual((p.returncode, "different files" in p.stderr), (2, True))
+
+    def test_two_packages_with_one_package_url_are_one_product(self):
+        same = {"type": "software_Package", "spdxId": "urn:same", "name": "p-dev", "software_packageUrl": "pkg:npm/p@1"}
+        vex, _, _ = self.extract(self.sbom(same, self.vex("Fixed", "fixedIn", ["urn:p", "urn:same"])))
+        self.assertEqual([p["@id"] for p in vex["statements"][0]["products"]], ["pkg:npm/p@1"])
+
+    def test_a_creator_that_another_creator_needs_stays(self):
+        idle = {"type": "Person", "spdxId": "urn:idle", "name": "idle", "creationInfo": "_:ann"}
+        _, rest, _ = self.extract(self.sbom(idle, self.vex("Fixed", "fixedIn")))
+        self.assertIn("urn:ann", [e.get("spdxId") for e in rest["@graph"]])
+
+    def test_an_external_vulnerability_leaves_too(self):
+        found = {"type": "Relationship", "spdxId": "urn:has", "from": "urn:p", "relationshipType": "hasAssociatedVulnerability", "to": ["https://example.org/vuln"]}
+        _, rest, _ = self.extract(self.sbom(self.vex("Fixed", "fixedIn"), found, **{"import": [{"type": "ExternalMap", "externalSpdxId": "https://example.org/vuln"}]}))
+        self.assertNotIn("https://example.org/vuln", json.dumps(rest))
+
     def test_the_statements_leave_the_sbom(self):
         affects = self.vex("Affected", "affects", ["urn:p", "urn:q"], security_actionStatement="update", security_vexVersion="2", suppliedBy="urn:tester")
         score = {"type": "security_CvssV3VulnAssessmentRelationship", "spdxId": "urn:cvss", "from": "urn:v", "relationshipType": "hasAssessmentFor", "to": ["urn:p"],

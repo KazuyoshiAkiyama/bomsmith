@@ -13,14 +13,17 @@ pub(crate) struct About {
     vulnerability: String,
 }
 
-/// A statement, and one product of it.
-pub type Said = (Term, Term);
+#[derive(Clone)]
+pub struct ProductOfStatement {
+    pub statement: Term,
+    pub product: Term,
+}
 
 #[derive(Default)]
 pub(crate) struct Claim {
     pub statuses: BTreeSet<String>,
     pub vulnerability_names: BTreeSet<String>,
-    pub statements: Vec<Said>,
+    pub statements: Vec<ProductOfStatement>,
 }
 
 pub(crate) type Claims = BTreeMap<About, Claim>;
@@ -137,16 +140,19 @@ pub(crate) fn claims(
             let claim = claims.entry(about).or_default();
             claim.statuses.insert(status.to_owned());
             claim.vulnerability_names.insert(names[0].clone());
-            claim.statements.push((node.clone(), product.clone()));
+            claim.statements.push(ProductOfStatement {
+                statement: node.clone(),
+                product: product.clone(),
+            });
         }
     }
     claims
 }
 
-pub fn take_out_products(graph: &mut Graph, lost: &[Said]) -> Vec<Term> {
+pub fn take_out_products(graph: &mut Graph, lost: &[ProductOfStatement]) -> Vec<Term> {
     let mut statements_without_product = Vec::new();
     let mut silent: HashSet<Term> = HashSet::new();
-    for (statement, product) in lost {
+    for ProductOfStatement { statement, product } in lost {
         retain_objects(graph, statement, "to", |to| to != product);
         let Some(left) = graph.nodes.get(statement) else {
             continue;

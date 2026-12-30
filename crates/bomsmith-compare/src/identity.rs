@@ -64,17 +64,20 @@ pub(crate) fn matches(old: &[Component], new: &[Component]) -> Match {
     }
 }
 
-/// A component by its first node, and by the names that a policy can use for it.
 #[derive(Clone)]
-pub struct Named {
-    pub node: Term,
-    pub labels: Vec<String>,
+pub struct SharedComponent {
+    pub first_node: Term,
+    pub label: String,
+    /// The Package URLs and the IRI.
+    pub identifiers: Vec<String>,
 }
 
-/// For each graph, the first component of all graphs that is the same.
-pub fn same_components(graphs: &[&Graph], classes: &HashSet<Iri>) -> Vec<HashMap<Term, Named>> {
+pub fn same_components(
+    graphs: &[&Graph],
+    classes: &HashSet<Iri>,
+) -> Vec<HashMap<Term, SharedComponent>> {
     let mut known: Vec<Component> = Vec::new();
-    let mut names: Vec<Named> = Vec::new();
+    let mut names: Vec<SharedComponent> = Vec::new();
     let mut of_graphs = Vec::new();
     for graph in graphs {
         let components = Sbom::new(graph, classes).components;
@@ -89,12 +92,13 @@ pub fn same_components(graphs: &[&Graph], classes: &HashSet<Iri>) -> Vec<HashMap
             let place = same_as.unwrap_or(names.len());
             let node = component.node.clone();
             if same_as.is_none() {
-                let mut labels = vec![label(&component)];
-                labels.extend(component.shown(Field::PackageUrl).map(str::to_owned));
-                labels.push(key(&node).into_owned());
-                names.push(Named {
-                    node: node.clone(),
-                    labels,
+                let purls = component.all(Field::PackageUrl);
+                let purls = purls.map(|purl| purl.shown.clone());
+                let identifiers = purls.chain([key(&node).into_owned()]).collect();
+                names.push(SharedComponent {
+                    first_node: node.clone(),
+                    label: label(&component),
+                    identifiers,
                 });
                 known.push(component);
             }

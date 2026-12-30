@@ -467,6 +467,22 @@ impl Reader {
             facts.all(|(name, value)| of.facts.get(name).is_none_or(|known| known == value))
         };
         if let Some(known) = known.iter_mut().find(agrees) {
+            let named = |facts: &Facts| -> Vec<(String, String)> {
+                let facts = facts.iter().filter(|(name, _)| !name.starts_with(KEPT));
+                facts
+                    .map(|(name, value)| (name.clone(), value.clone()))
+                    .collect()
+            };
+            if named(&known.facts) != named(&facts) {
+                let detail = format!(
+                    "{key}: another statement names this component with other identifiers or hashes, and the element has all of them"
+                );
+                self.warnings.push(Note {
+                    pattern: "openvex/joined-component",
+                    location: location.to_owned(),
+                    detail,
+                });
+            }
             facts.retain(|name, _| !known.facts.contains_key(name));
             let is_unwritten = known.facts.is_empty();
             known.facts.extend(facts.clone());

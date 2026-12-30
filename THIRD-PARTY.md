@@ -43,7 +43,7 @@ repository.
 | p256 | 0.14.0 | Apache-2.0 OR MIT | `bomsmith/` |
 | base64ct | 1.8.3 | Apache-2.0 OR MIT | `bomsmith/`, `crates/bomsmith-compare/` |
 | spdx3-rs | 0.1.0 | MIT OR Apache-2.0 | `crates/bomsmith-fmt-spdx3/` |
-| toml | 1.2.3 | MIT OR Apache-2.0 | `crates/bomsmith-compare/` |
+| toml | 1.2.3 | MIT OR Apache-2.0 | `crates/bomsmith-compare/`, `crates/bomsmith-vex/` |
 | pyshacl | 0.40.2 | Apache-2.0 | CI checks |
 | rdflib | 7.6.0 | BSD-3-Clause | CI checks |
 | reuse | 6.3.0 | Apache-2.0 AND CC0-1.0 AND CC-BY-SA-4.0 AND GPL-3.0-or-later | CI checks |

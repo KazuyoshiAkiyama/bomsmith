@@ -2,7 +2,7 @@ mod read;
 mod write;
 
 pub use read::read;
-pub use write::write;
+pub use write::{Identity, write};
 
 use bomsmith_model::json::Json;
 use bomsmith_model::record::{Field, Record, Value, records};

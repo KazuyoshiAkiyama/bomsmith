@@ -370,9 +370,9 @@ bomsmith vex extract CONTEXT SBOM REPORT --openvex FILE [--sbom FILE]
 
 `vex extract` writes the VEX statements of an SBOM as an OpenVEX 0.2 document to the file of `--openvex`. `SBOM` can have each format that `merge` reads, and it can also be a document of `vex to-spdx3`. An SBOM without a VEX statement is an error.
 
-`--sbom FILE` also writes the SBOM as SPDX 3.0.1 without its security elements. These are the vulnerabilities, all assessments, such as VEX, CVSS, EPSS, and SSVC, and the relationships that name a vulnerability. The external references of a package stay, such as the address of its security advisories.
+`--sbom FILE` also writes the SBOM as SPDX 3.0.1 without its security elements. These are the vulnerabilities, all assessments, such as VEX, CVSS, EPSS, and SSVC, and the relationships that name a vulnerability. The external references of a package stay, such as the address of its security advisories. When the roots of the input are only VEX statements, as in a document of `vex to-spdx3`, no SBOM is left, and `--sbom` is an error.
 
-`openvex.losses` in `REPORT` lists what the OpenVEX document does not have. Examples are a CVSS score, a statement that its author withdrew, and a vulnerability that no VEX statement is about. `openvex.warnings` lists each product without a Package URL, because a scanner cannot match it. `removed` counts the elements that the SBOM of `--sbom` no longer has.
+`openvex.losses` in `REPORT` lists what the OpenVEX document does not have. Examples are a CVSS score, an annotation about a vulnerability, a statement that its author withdrew, and a vulnerability that no VEX statement is about. `openvex.warnings` lists each product without a Package URL, because a scanner cannot match it. `removed` counts the elements that the SBOM of `--sbom` no longer has.
 
 OpenVEX has one author for the whole document. When the statements of the SBOM have several authors, `author` names all of them, and a warning says so.
 

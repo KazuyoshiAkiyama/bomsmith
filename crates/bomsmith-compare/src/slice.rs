@@ -10,7 +10,7 @@ use crate::document::{
     NewDocument, Rest, document_ids, is_a, literal, objects, remove_unused_nodes,
     remove_with_dependents,
 };
-use crate::drift::fits;
+use crate::drift::fits_with_wildcard;
 use crate::identity::package_of;
 use crate::merge::Settings;
 use crate::text::{canonical_purl, digest};
@@ -147,12 +147,12 @@ fn find<'g>(graph: &'g Graph, components: &[Component], pattern: &str) -> Vec<&'
                 let without_qualifiers = value.compared.split(['?', '#']).next();
                 let forms = [&*value.compared, package_of(&value.compared)];
                 let mut forms = forms.into_iter().chain(without_qualifiers);
-                forms.any(|form| fits(&purl, Some(form)))
+                forms.any(|form| fits_with_wildcard(&purl, Some(form)))
             });
         }
-        fits(pattern, component.shown(Field::Name))
-            || fits(pattern, Some(&label(component)))
-            || fits(pattern, Some(&key(&component.node)))
+        fits_with_wildcard(pattern, component.shown(Field::Name))
+            || fits_with_wildcard(pattern, Some(&label(component)))
+            || fits_with_wildcard(pattern, Some(&key(&component.node)))
     };
     let found = components.iter().filter(fits_component);
     found

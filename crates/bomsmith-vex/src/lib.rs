@@ -9,8 +9,8 @@ mod policy;
 
 pub use extract::{CountOfClass, without_security};
 pub use merge::{Input, Merged, merge};
-pub use openvex::{read as read_openvex, write as write_openvex};
-pub use policy::Policy;
+pub use openvex::{Identity, read as read_openvex, write as write_openvex};
+pub use policy::AuthorPolicy;
 
 pub const REPORT_KEYS: [&str; 3] = ["pattern", "location", "detail"];
 

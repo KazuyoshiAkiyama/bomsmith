@@ -119,8 +119,9 @@ impl Allow {
     }
 
     fn is_for(&self, component: Option<&Component>) -> bool {
-        let is_name =
-            |pattern: &String| fits(pattern, component.and_then(|c| c.shown(Field::Name)));
+        let is_name = |pattern: &String| {
+            fits_with_wildcard(pattern, component.and_then(|c| c.shown(Field::Name)))
+        };
         self.name.as_ref().is_none_or(is_name) && self.fits_purl(component)
     }
 
@@ -128,7 +129,8 @@ impl Allow {
     fn is_for_change(&self, old: &Component, new: &Component) -> bool {
         let is_one = |field| old.compared(field) == new.compared(field);
         let is_name = is_one(Field::Name)
-            || (self.name.as_ref()).is_none_or(|pattern| fits(pattern, new.shown(Field::Name)));
+            || (self.name.as_ref())
+                .is_none_or(|pattern| fits_with_wildcard(pattern, new.shown(Field::Name)));
         let is_new_purl = self.purl.is_none() && packages(old).is_empty();
         let is_purl = (self.purl.is_some() && self.fits_purl(Some(new)))
             || ((is_new_purl || packages(old) == packages(new)) && sources(old) == sources(new));
@@ -167,17 +169,19 @@ fn sources(component: &Component) -> BTreeSet<&str> {
     purls.flat_map(|purl| source_of(&purl.compared)).collect()
 }
 
-/// A `*` at the end stands for any rest.
 pub fn fits_purl(pattern: &str, purl: &str) -> bool {
     let (pattern, purl) = (canonical_purl(pattern), &*canonical_purl(purl));
     let version = purl.split(['?', '#']).next().unwrap_or(purl);
     let without_version = format!("{}{}", package_of(purl), &purl[version.len()..]);
     let forms = [purl, version, package_of(purl), &without_version];
     let names_source = pattern.contains('?') || source_of(purl).is_empty();
-    names_source && forms.into_iter().any(|form| fits(&pattern, Some(form)))
+    names_source
+        && forms
+            .into_iter()
+            .any(|form| fits_with_wildcard(&pattern, Some(form)))
 }
 
-pub fn fits(pattern: &str, value: Option<&str>) -> bool {
+pub fn fits_with_wildcard(pattern: &str, value: Option<&str>) -> bool {
     match (pattern.strip_suffix('*'), value) {
         (Some(""), _) => true,
         (Some(start), Some(value)) => value.starts_with(start),

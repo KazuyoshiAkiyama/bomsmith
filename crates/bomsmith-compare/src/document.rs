@@ -237,13 +237,9 @@ impl NewDocument {
         for (node, _) in &creators {
             out.insert(node, &iri("name"), string(BOMSMITH));
         }
-        let types = [
-            (&info, "CreationInfo"),
-            (&self.document, "SpdxDocument"),
-            (&self.sbom, "software_Sbom"),
-        ];
-        let types = types.into_iter().take(if has_only_vex { 2 } else { 3 });
-        for (node, name) in types.chain(creators) {
+        let types = [(&info, "CreationInfo"), (&self.document, "SpdxDocument")];
+        let sbom = (!has_only_vex).then_some((&self.sbom, "software_Sbom"));
+        for (node, name) in types.into_iter().chain(sbom).chain(creators) {
             out.insert(node, &rdf_type(), class(name));
             if *node != info {
                 out.insert(node, &iri("creationInfo"), info.clone());

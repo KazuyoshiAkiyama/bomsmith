@@ -370,9 +370,9 @@ bomsmith vex extract CONTEXT SBOM REPORT --openvex FILE [--sbom FILE]
 
 `vex extract` は、SBOM に含まれる VEX の判定を、`--openvex` のファイルに OpenVEX 0.2 の文書として書く。`SBOM` には、`merge` が読む形式のほか、`vex to-spdx3` で作った文書も指定できる。VEX の判定がない SBOM はエラーになる。
 
-`--sbom FILE` を指定すると、セキュリティの要素を除いた SBOM も SPDX 3.0.1 で書く。除く対象は、脆弱性、VEX、CVSS、EPSS、SSVC などのすべての評価と、脆弱性を指す関係である。セキュリティ勧告のアドレスなど、パッケージの外部参照は残る。
+`--sbom FILE` を指定すると、セキュリティの要素を除いた SBOM も SPDX 3.0.1 で書く。除く対象は、脆弱性、VEX、CVSS、EPSS、SSVC などのすべての評価と、脆弱性を指す関係である。セキュリティ勧告のアドレスなど、パッケージの外部参照は残る。`vex to-spdx3` の文書のように、入力のルートが VEX の判定だけの場合は、SBOM が残らないため `--sbom` はエラーになる。
 
-`REPORT` の `openvex.losses` は、OpenVEX の文書にない値を示す。例えば、CVSS のスコア、作者が撤回した判定、VEX の判定がない脆弱性が該当する。`openvex.warnings` は、スキャナーが照合できない、Package URL のない製品を示す。`removed` は、`--sbom` の SBOM から除いた要素の数を示す。
+`REPORT` の `openvex.losses` は、OpenVEX の文書にない値を示す。例えば、CVSS のスコア、脆弱性への注釈、作者が撤回した判定、VEX の判定がない脆弱性が該当する。`openvex.warnings` は、スキャナーが照合できない、Package URL のない製品を示す。`removed` は、`--sbom` の SBOM から除いた要素の数を示す。
 
 OpenVEX の作者は、文書全体で1つである。SBOM の判定に複数の作者がいる場合は、`author` に全員を書き、警告で示す。
 

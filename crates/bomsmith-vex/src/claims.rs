@@ -1,7 +1,9 @@
 use std::collections::{BTreeSet, HashSet};
 
 use bomsmith_compare::document::objects;
-use bomsmith_compare::{Identities, Named, is_vex_statement, same_components, vulnerability_names};
+use bomsmith_compare::{
+    Identities, SharedComponent, is_vex_statement, same_components, vulnerability_names,
+};
 use bomsmith_model::graph::{Graph, Iri, Properties, Term, key};
 use bomsmith_model::vocabulary::member;
 
@@ -14,19 +16,20 @@ pub(crate) struct About {
     pub part: Option<Term>,
 }
 
-/// What one statement of the input at `input` says about one vulnerability in one product.
+/// The name of an author, and then the external identifiers.
+pub(crate) type Author = Vec<String>;
+
 pub(crate) struct Claim {
-    pub input: usize,
+    pub input_index: usize,
     pub statement: Term,
     pub product: Term,
     pub about: About,
     pub status: String,
-    /// The names and the addresses of each author.
-    pub authors: BTreeSet<Vec<String>>,
+    pub authors: BTreeSet<Author>,
     pub time: String,
     pub vulnerability_names: Vec<String>,
-    pub product_name: Named,
-    pub part_name: Option<Named>,
+    pub product_name: SharedComponent,
+    pub part_name: Option<SharedComponent>,
 }
 
 impl Claim {
@@ -45,7 +48,7 @@ fn text(properties: &Properties, property: &str) -> Option<String> {
     Some(key(first).into_owned())
 }
 
-fn author(graph: &Graph, agent: &Term) -> Vec<String> {
+fn author(graph: &Graph, agent: &Term) -> Author {
     let Some(properties) = graph.nodes.get(agent) else {
         return vec![key(agent).into_owned()];
     };
@@ -63,9 +66,10 @@ pub(crate) fn claims(graphs: &[&Graph], classes: &HashSet<Iri>) -> Vec<Claim> {
     for (input, (graph, same)) in graphs.iter().zip(same).enumerate() {
         let named = |node: &Term| {
             let known = same.get(node).cloned();
-            known.unwrap_or_else(|| Named {
-                node: node.clone(),
-                labels: vec![key(node).into_owned()],
+            known.unwrap_or_else(|| SharedComponent {
+                first_node: node.clone(),
+                label: key(node).into_owned(),
+                identifiers: vec![key(node).into_owned()],
             })
         };
         for (node, properties) in &graph.nodes {
@@ -85,7 +89,7 @@ pub(crate) fn claims(graphs: &[&Graph], classes: &HashSet<Iri>) -> Vec<Claim> {
             let info = info.and_then(|info| graph.nodes.get(info));
             let authors = info.into_iter().flat_map(|info| objects(info, "createdBy"));
             let authors = authors.map(|agent| author(graph, agent));
-            let is_bomsmith = |author: &Vec<String>| author[..] == [BOMSMITH.to_owned()];
+            let is_bomsmith = |author: &Author| author[..] == [BOMSMITH.to_owned()];
             let authors: BTreeSet<_> = authors.filter(|author| !is_bomsmith(author)).collect();
             let time = text(properties, "security_modifiedTime")
                 .or_else(|| text(properties, "security_publishedTime"))
@@ -96,13 +100,13 @@ pub(crate) fn claims(graphs: &[&Graph], classes: &HashSet<Iri>) -> Vec<Claim> {
                 let part = part.filter(|part| *part != product).map(named);
                 let product_name = named(product);
                 claims.push(Claim {
-                    input,
+                    input_index: input,
                     statement: node.clone(),
                     product: product.clone(),
                     about: About {
                         vulnerability: identities.of(&names),
-                        product: product_name.node.clone(),
-                        part: part.as_ref().map(|part| part.node.clone()),
+                        product: product_name.first_node.clone(),
+                        part: part.as_ref().map(|part| part.first_node.clone()),
                     },
                     status: status.to_owned(),
                     authors: authors.clone(),
