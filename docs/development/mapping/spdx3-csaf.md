@@ -12,7 +12,7 @@ Correspondence between CSAF 2.0 JSON (OASIS standard, 2022-11) and the SPDX 3.0.
 | `document.publisher.name` | `createdBy` in the creation information (an Organization) |
 | `document.tracking.generator.engine` | `createdUsing` in the creation information (a Tool, name and version) |
 | `document.tracking.current_release_date` | `created` in the creation information. If it is absent, use `initial_release_date`. |
-| Element IRIs | `<publisher.namespace>/csaf/<file name of tracking.id (5.1)>#…` (`document`, `product-<ID>`, `vulnerability-<CVE>`, `statement-<n>-<list>-<ID>`, and similar). If the namespace or the id is absent, `urn:bomsmith:csaf:<hash>#`. |
+| Element IRIs | `<publisher.namespace>/csaf/<hash of tracking.id>/<file name of tracking.id (5.1)>#…` (`document`, `product-<ID>`, `vulnerability-<CVE>`, `statement-<n>-<list>-<ID>`, and similar). The hash tells apart two identifiers that give one file name. If the namespace or the id is absent, `urn:bomsmith:csaf:<hash>#`. |
 | `product_tree.product_groups` | A document extension property, `bomsmith:csaf:product_groups`. On read, each entry's `group_ids` are expanded to product ids. |
 
 ### Values that an SBOM does not have

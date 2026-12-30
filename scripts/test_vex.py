@@ -211,7 +211,7 @@ class FromCsaf(unittest.TestCase):
     def test_the_document_and_its_publisher(self):
         c = self.convert(self.acme())
         [document] = c.of("SpdxDocument")
-        base = "https://psirt.acme.example/csaf/acme-vex-2026-0007.json"
+        base = "https://psirt.acme.example/csaf/6e0c25f8d71f2a1b/acme-vex-2026-0007.json"
         self.assertEqual((document["spdxId"], document["name"]), (base + "#document", "Acme Router VEX"))
         self.assertEqual(document["externalRef"][0]["locator"], [base])
         self.assertEqual((document["profileConformance"], c.of("software_Sbom")), (["security"], []))
@@ -608,6 +608,36 @@ class ToCsaf(unittest.TestCase):
                 self.assertEqual((of.get("scores", []), [t["category"] for t in of.get("threats", [])]), (scores, threats))
                 found = [loss["detail"] for loss in json.loads((self.d / "report").read_text(encoding="utf-8"))["csaf"]["losses"]]
                 self.assertEqual([len(found), all(text in found[0] for text in losses)] if losses else found, [1, True] if losses else [])
+
+    def merged(self, *documents, to="csaf", expect=0):
+        names = []
+        for place, document in enumerate(documents):
+            names.append(self.d / f"input-{place}")
+            names[-1].write_text(json.dumps(document), encoding="utf-8")
+        options = [part for option in CSAF_OPTIONS.items() for part in option] if to == "csaf" else []
+        output = self.d / "acme-1.json"
+        output.unlink(missing_ok=True)
+        p = run("merge", CONTEXT, output, self.d / "report", "--to", to, *options, *names)
+        self.assertEqual(p.returncode, expect, p.stderr)
+        if expect:
+            self.assertFalse(output.exists())
+            return p.stderr
+        self.assertEqual(run("validate", CONTEXT, output, self.d / "checked").returncode, 0)
+        self.report = json.loads((self.d / "report").read_text(encoding="utf-8"))
+        return json.loads(output.read_text(encoding="utf-8"))
+
+    def scored(self, id, status, scores, day=1, products=None):
+        entry = {"cve": "CVE-2026-0001", "product_status": {status: ["P1"]}, "scores": [{"cvss_v3": {
+            "baseScore": base, "baseSeverity": "HIGH", "vectorString": f"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:{c}/I:H/A:H", "version": "3.1"}, "products": [product]} for product, base, c in scores]}
+        document = self.csaf(products or {"P1": "pkg:npm/a@1"}, entry)
+        document["document"]["tracking"].update(id=id, current_release_date=f"2026-01-0{day}T00:00:00Z")
+        return document
+
+    def test_documents_with_one_file_name_merge(self):
+        first = self.scored("αβγ", "fixed", [], products={"P1": "pkg:npm/a@1"})
+        second = self.scored("δεζηθ", "fixed", [], products={"P1": "pkg:npm/b@1"})
+        written = self.merged(first, second)
+        self.assertEqual(len(written["vulnerabilities"][0]["product_status"]["fixed"]), 2)
 
     def test_a_note_that_replaces_a_description_is_a_loss(self):
         source = self.csaf({"P1": "pkg:npm/a@1"}, {"cve": "CVE-2026-0001", "product_status": {"fixed": ["P1"]}, "notes": [{"category": "description", "text": "The old text"}]})

@@ -133,7 +133,7 @@ pub fn read(bytes: &[u8], time_of_run: &str) -> Result<Read, String> {
         || format!("urn:bomsmith:csaf:{}", digest(&[json.to_string().as_str()])),
         |(namespace, id)| {
             let namespace = namespace.trim_end_matches('/');
-            format!("{namespace}/csaf/{}", file_name(id))
+            format!("{namespace}/csaf/{}/{}", digest(&[id]), file_name(id))
         },
     );
     let engine = ["tracking", "generator", "engine"];
