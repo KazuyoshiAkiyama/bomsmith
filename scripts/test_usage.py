@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-import pathlib
 import re
 import subprocess
+import tomllib
 import unittest
 
-from binary import BOMSMITH
+from binary import BOMSMITH, ROOT
 
-PAGE = (pathlib.Path(__file__).parent.parent / "docs/usage.md").read_text(encoding="utf-8")
+PAGE = (ROOT / "docs/usage.md").read_text(encoding="utf-8")
 OPTION = r"--[a-z-]+"
+
+
+def bomsmith(*args):
+    return subprocess.run([BOMSMITH, *args], capture_output=True, text=True, timeout=60)
 
 
 def command_lines(text):
@@ -17,7 +21,24 @@ def command_lines(text):
 
 class Usage(unittest.TestCase):
     def setUp(self):
-        self.program = command_lines(subprocess.run([BOMSMITH], capture_output=True, text=True, timeout=60).stderr)
+        self.help = bomsmith("--help")
+        self.program = command_lines(self.help.stdout)
+
+    def test_help_lists_the_options_on_standard_output(self):
+        self.assertEqual((self.help.returncode, self.help.stderr), (0, ""))
+        for option in ("--help", "--version"):
+            self.assertIn(f"bomsmith {option}", self.help.stdout)
+
+    def test_version_prints_the_version_of_the_workspace(self):
+        version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+        result = bomsmith("--version")
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, f"bomsmith {version}\n", ""))
+
+    def test_invalid_arguments_print_the_usage_on_standard_error(self):
+        for args in ((), ("--unknown",), ("--help", "extra"), ("--version", "extra")):
+            with self.subTest(args=args):
+                result = bomsmith(*args)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (2, "", self.help.stdout))
 
     def test_a_command_with_one_form_has_the_line_of_the_program(self):
         blocks = re.findall(r"```sh\n(.*?)```", PAGE, re.S)
@@ -35,8 +56,7 @@ class Usage(unittest.TestCase):
         self.assertEqual(options - set(re.findall(OPTION, text)), set())
 
     def test_the_page_describes_each_csaf_option(self):
-        usage = subprocess.run([BOMSMITH], capture_output=True, text=True, timeout=60).stderr
-        [line] = [line for line in usage.splitlines() if line.strip().startswith("CSAF OPTIONS:")]
+        [line] = [line for line in self.help.stdout.splitlines() if line.strip().startswith("CSAF OPTIONS:")]
         table = set(re.findall(rf"^\| `({OPTION})", PAGE, re.M))
         self.assertEqual(set(re.findall(OPTION, line)) - table, set())
 
