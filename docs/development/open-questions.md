@@ -1672,12 +1672,12 @@ The maintainer decided the points S1 to S11 on 2026-12-30. [vex.md](vex.md) and 
 
 ## B81. The size of a loss list for a large SBOM
 
-This point is open. The code does what option A describes.
+The maintainer chose option A on 2026-12-31. The code stays as it is.
 
 For an SPDX 3.0.1 document of 91 MB with 117,098 elements, `convert spdx3 --loss-list` writes a loss list of 538 MB with 631,847 entries and needs 4.3 GB of memory. The section "Large real SBOMs" of [rust-implementation.md](rust-implementation.md) has the measurement and the cause.
 
 | Option | Advantage | Disadvantage |
 | --- | --- | --- |
-| A. Change nothing (recommended) | The format and the check stay. The largest real SBOM at hand works, and `gzip -1` makes 26 MB of its loss list. | An input of 1 GB needs more memory than most computers have. |
+| A. Change nothing (chosen) | The format and the check stay. The largest real SBOM at hand works, and `gzip -1` makes 26 MB of its loss list. | An input of 1 GB needs more memory than most computers have. |
 | B. Write equal losses as one entry with many places | An estimate gives 19,434 entries and half the size. | The format of the loss list becomes version 6. |
 | C. Do not read the written loss list again | The highest memory falls. | Nothing shows that the written file itself gives the input back. |

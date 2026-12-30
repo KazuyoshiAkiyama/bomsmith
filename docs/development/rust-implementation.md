@@ -252,7 +252,7 @@ No single function limits these commands. In `convert spdx3`, the conversion its
 
 `--loss-list` needs the most. For the input of 91 MB, `convert spdx3` needs 61 s and 4.3 GB with it.
 
-The loss list has 538 MB and 631,847 entries, because each equal loss is an entry of its own. The memory is highest at the end, when the conversion reads the written text again to check that it gives the input back. By proportion, an input of 1 GB would need about 46 GB. This was not measured. B81 of `docs/development/open-questions.md` has the options.
+The loss list has 538 MB and 631,847 entries, because each equal loss is an entry of its own. The memory is highest at the end, when the conversion reads the written text again to check that it gives the input back. By proportion, an input of 1 GB would need about 46 GB. This was not measured. B81 of `docs/development/open-questions.md` records why this stays.
 
 To measure again, give the script two SPDX 3.0.1 files, a directory for the outputs, and the IRI of a package for `slice`. The option `--copies 11` makes the input of 1.04 GB.
 
