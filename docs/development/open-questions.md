@@ -1651,7 +1651,7 @@ Decided on 2026-12-30.
 
 ## B80. Points that the implementation of the `vex` commands left open
 
-The maintainer decided the points S1 to S10 on 2026-12-30. [vex.md](vex.md) and [mapping/spdx3-csaf.md](mapping/spdx3-csaf.md) have the resulting rules.
+The maintainer decided the points S1 to S11 on 2026-12-30. [vex.md](vex.md) and [mapping/spdx3-csaf.md](mapping/spdx3-csaf.md) have the resulting rules.
 
 | Point | Decision | Other option |
 | --- | --- | --- |
@@ -1665,5 +1665,4 @@ The maintainer decided the points S1 to S10 on 2026-12-30. [vex.md](vex.md) and 
 | S8. The CSAF status `recommended` | It is read as `fixed`. | It is no status, and the report lists it |
 | S9. Two tracking identifiers give one file name | The IRI has a hash of the identifier. The recommendation was to fail, because the case is rare. | The command fails |
 | S10. The CVSS scores of the inputs of `vex merge --to csaf` | The output keeps them. This changed the code. | The report lists them as losses |
-
-The implementation of S10 had to choose between different scores for one product and vulnerability, because test 6.1.7 of CSAF 2.0 allows only one for each CVSS version. It takes the score from the input of the claim that counts, so the status and the score have one source. Another option is the highest score, so that the output never has a lower one than an input. A third option is to fail, so that a person decides. No policy key exists for that.
+| S11. Inputs have different scores of one CVSS version for one vulnerability and product. Test 6.1.7 of CSAF 2.0 allows only one. | The score from the input of the claim that counts is in the output, so the status and the score have one source. If that input has no score, the output has the one from the last input. | The highest score, or the command fails |
