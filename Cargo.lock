@@ -176,6 +176,8 @@ dependencies = [
 name = "bomsmith-vex"
 version = "0.1.0"
 dependencies = [
+ "bomsmith-check",
+ "bomsmith-compare",
  "bomsmith-convert",
  "bomsmith-model",
 ]

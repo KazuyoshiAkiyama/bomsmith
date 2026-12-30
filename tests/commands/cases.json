@@ -132,6 +132,23 @@
      "outputs": {"vendor.spdx3.json": ["This is not an SBOM", "\"relationshipType\": \"doesNotAffect\"", "\"relationshipType\": \"affects\""], "report.json": []}}
    ],
    "checks": [["vendor.spdx3.json", "lacks", "software_Sbom"], ["vendor.spdx3.json", "has", "Example Security"], ["vendor.spdx3.json", "has", "vulnerableCodeNotInExecutePath"]]
+  },
+  {
+   "id": "vex-extract",
+   "title": "Take the VEX statements out of an SBOM with `vex extract`",
+   "situation": "`web.cdx.json` is the SBOM of `web`, and it also says that CVE-2026-0001 does not affect `openssl`. The team wants to send the SBOM once and the VEX statements each time they change.",
+   "result": "`vex extract` writes the statement as OpenVEX. It also writes the SBOM in SPDX 3 without the vulnerability and the statement.",
+   "reason": "The parts of a release do not change after the release, but what the team knows about its vulnerabilities does. In two files, each part has its own version.",
+   "look": "The product in the OpenVEX file has the Package URL of `openssl`, so a scanner can match it. The report lists the CVSS rating as a loss, because OpenVEX has no place for it.",
+   "record": "B78",
+   "inputs": {
+    "web.cdx.json": ["\"id\": \"CVE-2026-0001\"", "\"ratings\"", "\"state\": \"not_affected\""]
+   },
+   "steps": [
+    {"command": "vex extract spdx-context.jsonld web.cdx.json report.json --openvex web.openvex.json --sbom web.spdx3.json", "exit": 0,
+     "outputs": {"web.openvex.json": ["\"status\": \"not_affected\"", "\"@id\": \"pkg:generic/openssl@3.0.11\""], "web.spdx3.json": ["\"name\": \"openssl\""], "report.json": ["ratings"]}}
+   ],
+   "checks": [["web.spdx3.json", "lacks", "CVE-2026-0001"], ["web.spdx3.json", "lacks", "security_"], ["web.openvex.json", "has", "vulnerable_code_not_in_execute_path"], ["report.json", "has", "ratings"]]
   }
  ]
 }

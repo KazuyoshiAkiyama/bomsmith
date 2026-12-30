@@ -358,9 +358,23 @@ bomsmith vex to-spdx3 CONTEXT INPUT OUTPUT REPORT
 - `SpdxDocument` の外部参照は、OpenVEX 文書の `@id` を持つ。
 - 判定の `createdBy` は OpenVEX 文書の作者であり、`CreationInfo` のコメントは元の文書を示す。SBOM にマージしても、この2つは残る。
 
-`REPORT` には2つのリストがある。`losses` は、OpenVEX で定義されていないフィールドなど、出力にない値を示す。`warnings` は、SPDX 3 にないハッシュアルゴリズムなど、出力で別の形になった値を示す。製品、脆弱性、既知の状態のいずれかがない判定はエラーになる。
+`REPORT` には2つのリストがある。`losses` は、OpenVEX で定義されていないフィールドなど、出力にない値を示す。`warnings` は、SPDX 3 にないハッシュアルゴリズムなど、出力で別の形になった値を示す。製品、脆弱性、既知の状態のいずれかがない判定はエラーになる。`action_statement` のない `affected` と、`justification` も `impact_statement` もない `not_affected` もエラーになる。どちらも、OpenVEX と SPDX 3 で必須の値だからである。
 
 CycloneDX 文書の VEX の判定を変換する場合は、`bomsmith convert cdx` を使う。
+
+## SBOM からの VEX の判定の取り出し
+
+```sh
+bomsmith vex extract CONTEXT SBOM REPORT --openvex FILE [--sbom FILE]
+```
+
+`vex extract` は、SBOM に含まれる VEX の判定を、`--openvex` のファイルに OpenVEX 0.2 の文書として書く。`SBOM` には、`merge` が読む形式のほか、`vex to-spdx3` で作った文書も指定できる。VEX の判定がない SBOM はエラーになる。
+
+`--sbom FILE` を指定すると、セキュリティの要素を除いた SBOM も SPDX 3.0.1 で書く。除く対象は、脆弱性、VEX、CVSS、EPSS、SSVC などのすべての評価と、脆弱性を指す関係である。セキュリティ勧告のアドレスなど、パッケージの外部参照は残る。
+
+`REPORT` の `openvex.losses` は、OpenVEX の文書にない値を示す。例えば、CVSS のスコア、作者が撤回した判定、VEX の判定がない脆弱性が該当する。`openvex.warnings` は、スキャナーが照合できない、Package URL のない製品を示す。`removed` は、`--sbom` の SBOM から除いた要素の数を示す。
+
+OpenVEX の作者は、文書全体で1つである。SBOM の判定に複数の作者がいる場合は、`author` に全員を書き、警告で示す。
 
 ## SBOM への署名
 

@@ -13,6 +13,7 @@ use crate::document::{
 };
 use crate::drift::{fits, one_of, text};
 use crate::identity::same;
+use crate::purl::name_and_version;
 use crate::text::{canonical_purl, digest};
 use crate::vex::{Claim, Identities, claims, take_out_products};
 
@@ -108,7 +109,7 @@ struct Input {
     components: usize,
     merged: usize,
     left_out: BTreeSet<String>,
-    is_vex: bool,
+    has_only_vex: bool,
 }
 
 pub struct Merged {
@@ -126,6 +127,36 @@ fn says_nothing(term: &Term) -> bool {
         Term::Literal { text, .. } => matches!(text.trim(), "" | "NOASSERTION"),
         _ => false,
     }
+}
+
+/// A VEX document names a product by its Package URL alone.
+fn is_guessed_from_purl(properties: &Properties, property: &str) -> bool {
+    let purl = objects(properties, "software_packageUrl").next();
+    let Some((name, version)) = purl.and_then(|purl| name_and_version(&key(purl))) else {
+        return false;
+    };
+    let guess = match &*field_name(property) {
+        "name" => Some(name),
+        "version" => version,
+        _ => None,
+    };
+    let value = properties.get(property).and_then(|of| of.iter().next());
+    guess.is_some_and(|guess| value.is_some_and(|value| key(value) == guess))
+}
+
+fn authors(graph: &Graph, properties: &Properties) -> BTreeSet<String> {
+    let infos = objects(properties, "creationInfo").filter_map(|info| graph.nodes.get(info));
+    let agents = infos.flat_map(|info| objects(info, "createdBy"));
+    agents.map(|agent| shown_in_full(graph, agent)).collect()
+}
+
+fn external_products(graph: &Graph) -> BTreeSet<&Term> {
+    let statements = graph.nodes.values().filter(|of| is_statement(of));
+    let products =
+        statements.flat_map(|of| objects(of, "to").chain(objects(of, "security_assessedElement")));
+    products
+        .filter(|product| !graph.nodes.contains_key(*product))
+        .collect()
 }
 
 fn field_name(property: &str) -> String {
@@ -239,8 +270,7 @@ struct Merger<'s> {
     profiles: Vec<BTreeSet<Term>>,
     replaced_by: HashMap<Term, Term>,
     conflicts: Vec<Conflict>,
-    /// The components of the VEX documents that no SBOM has so far.
-    only_in_vex: BTreeMap<Term, String>,
+    not_in_an_sbom_yet: BTreeMap<Term, String>,
 }
 
 type LicenseOf = (Term, Field);
@@ -292,7 +322,7 @@ pub fn merge(
         profiles: Vec::new(),
         replaced_by: HashMap::new(),
         conflicts: Vec::new(),
-        only_in_vex: BTreeMap::new(),
+        not_in_an_sbom_yet: BTreeMap::new(),
     };
     let mut inputs = Vec::new();
     for (place, part) in parts.into_iter().enumerate() {
@@ -301,13 +331,13 @@ pub fn merge(
     let components = Sbom::new(&merger.out, settings.classes).components.len();
     let unused = (0..resolutions.resolve.len()).filter(|place| !merger.used.contains(place));
     let unused = unused.map(|place| place + 1).collect();
-    let is_only_vex = inputs.iter().all(|input| input.is_vex);
+    let is_only_vex = inputs.iter().all(|input| input.has_only_vex);
     let of_sboms = inputs.iter().zip(&merger.profiles);
-    let of_sboms = of_sboms.filter(|(input, _)| is_only_vex || !input.is_vex);
+    let of_sboms = of_sboms.filter(|(input, _)| is_only_vex || !input.has_only_vex);
     let profiles = of_sboms.map(|(_, profiles)| profiles.clone());
     let profiles = profiles.reduce(|a, b| &a & &b).unwrap_or_default();
     for (input, of_input) in inputs.iter_mut().zip(&merger.profiles) {
-        if !input.is_vex && *of_input != profiles {
+        if !input.has_only_vex && *of_input != profiles {
             input.left_out.insert("profileConformance".to_owned());
         }
     }
@@ -331,7 +361,7 @@ pub fn merge(
         only_in_vex: if is_only_vex {
             Vec::new()
         } else {
-            merger.only_in_vex.into_values().collect()
+            merger.not_in_an_sbom_yet.into_values().collect()
         },
     })
 }
@@ -345,7 +375,7 @@ impl Merger<'_> {
             mut left_out,
             names,
             profiles,
-            is_vex,
+            has_only_vex,
         } = self.new.take_out(&format!("m{place}-"), &part.graph);
         self.names.extend(names);
         self.profiles.push(profiles);
@@ -385,19 +415,6 @@ impl Merger<'_> {
         self.check_identifiers(&graph, &of_last, &pairs, &new_name, &part.name)?;
         self.rename_external(&new_name);
         self.replaced_by.extend(new_name.clone());
-        if is_vex {
-            let paired: HashSet<&Term> = pairs.iter().map(|pair| &pair.last.node).collect();
-            let new = of_last
-                .iter()
-                .filter(|component| !paired.contains(&component.node));
-            self.only_in_vex
-                .extend(new.map(|component| (component.node.clone(), label(component))));
-        } else {
-            for pair in &pairs {
-                self.only_in_vex.remove(&pair.first.node);
-            }
-        }
-
         let of_pair: HashMap<&Term, &Pair> =
             pairs.iter().map(|pair| (&pair.last.node, pair)).collect();
         for (node, properties) in &graph.nodes {
@@ -413,7 +430,14 @@ impl Merger<'_> {
             match (self.out.nodes.contains_key(&target), of_pair.get(node)) {
                 (false, _) => copy.all(properties, &target, &mut self.out),
                 (true, Some(pair)) => {
-                    self.combine(copy, &target, properties, Some(pair), &part.name);
+                    self.combine(
+                        copy,
+                        &target,
+                        properties,
+                        Some(pair),
+                        &part.name,
+                        has_only_vex,
+                    );
                 }
                 (true, None) => {
                     let own;
@@ -423,9 +447,23 @@ impl Merger<'_> {
                     } else {
                         properties
                     };
-                    self.combine(copy, &target, properties, None, &part.name);
+                    self.combine(copy, &target, properties, None, &part.name, has_only_vex);
                 }
             }
+        }
+        if has_only_vex {
+            let paired: HashSet<&Term> = pairs.iter().map(|pair| &pair.last.node).collect();
+            let new = of_last.iter().filter(|of| !paired.contains(&of.node));
+            let new = new.map(|component| (component.node.clone(), label(component)));
+            let external = external_products(&graph).into_iter();
+            let external = external.map(|node| new_name.get(node).unwrap_or(node));
+            let external = external.filter(|node| !self.out.nodes.contains_key(*node));
+            let external = external.map(|node| (node.clone(), key(node).into_owned()));
+            self.not_in_an_sbom_yet.extend(new.chain(external));
+        } else {
+            self.not_in_an_sbom_yet.retain(|node, _| {
+                !graph.nodes.contains_key(node) && pairs.iter().all(|pair| pair.first.node != *node)
+            });
         }
         let copy = Copy {
             graph: &graph,
@@ -453,7 +491,7 @@ impl Merger<'_> {
             components: of_last.len(),
             merged: pairs.len(),
             left_out,
-            is_vex,
+            has_only_vex,
         })
     }
 
@@ -550,6 +588,9 @@ impl Merger<'_> {
             let is_named = first.get(&name).is_some() || last.get(&name).is_some();
             let is_class = |of: &Properties| types(of).cloned().collect::<Vec<_>>();
             if is_class(first) != is_class(last) || first.get(&name) != last.get(&name) {
+                return false;
+            }
+            if is_statement(first) && authors(&self.out, first) != authors(graph, last) {
                 return false;
             }
             let mut of_both = last.iter().filter_map(|(property, last)| {
@@ -820,6 +861,7 @@ impl Merger<'_> {
         properties: &Properties,
         pair: Option<&Pair>,
         input: &str,
+        has_only_vex: bool,
     ) {
         let creation = iri("creationInfo");
         let labels = match pair {
@@ -878,10 +920,14 @@ impl Merger<'_> {
                 }
                 _ => copy.contents(last) == contents_in(&self.out, &first),
             };
-            if is_equal || last.iter().all(says_nothing) {
+            let is_last_guessed = has_only_vex && is_guessed_from_purl(properties, property);
+            if is_equal || (pair.is_some() && is_last_guessed) || last.iter().all(says_nothing) {
                 continue;
             }
-            let decides = if first.iter().all(says_nothing) {
+            let is_first_guessed = self.not_in_an_sbom_yet.contains_key(target)
+                && is_guessed_from_purl(&self.out.nodes[target], property);
+            let is_replaced = pair.is_some() && is_first_guessed;
+            let decides = if is_replaced || first.iter().all(says_nothing) {
                 Use::Last
             } else {
                 let (mut a, mut b) = (shown_in(&self.out, &first), shown_in(copy.graph, last));

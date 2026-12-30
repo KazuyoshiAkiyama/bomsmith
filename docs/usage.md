@@ -352,15 +352,29 @@ bomsmith vex to-spdx3 CONTEXT INPUT OUTPUT REPORT
 
 `vex validate` checks `INPUT` against the official JSON Schema of its format and nothing else. It finds the format from the content, which can be OpenVEX 0.2, CycloneDX 1.6, or SPDX 3.0.1. `REPORT` has the same form as the report of `validate`.
 
-`vex to-spdx3` writes the statements of an OpenVEX document as an SPDX 3.0.1 document. A package in the output has the name and the version of the Package URL in the statement. The output is not an SBOM. These parts of the document tell that:
+`vex to-spdx3` writes the statements of an OpenVEX document as an SPDX 3.0.1 document. A package in the output has the name and the version of the Package URL in the statement. The output is not an SBOM, and it states this in the following ways:
 
 - It has no `software_Sbom`, its only profile is `security`, and the comment of the `SpdxDocument` states that the document is not an SBOM.
 - The external reference of the `SpdxDocument` has the `@id` of the OpenVEX document.
 - `createdBy` of a statement is the author of the OpenVEX document, and the comment of its `CreationInfo` names the document. The statement keeps both when you merge it into an SBOM.
 
-`REPORT` has two lists. `losses` has the values that are not in the output, such as a field that OpenVEX does not define. `warnings` has the values that the output has in another form, such as a hash algorithm that SPDX 3 does not have. A statement without a product, a vulnerability, or a known status is an error.
+`REPORT` has two lists. `losses` has the values that are not in the output, such as a field that OpenVEX does not define. `warnings` has the values that the output has in another form, such as a hash algorithm that SPDX 3 does not have. A statement without a product, a vulnerability, or a known status is an error. So is `affected` without an `action_statement`, and `not_affected` without a `justification` or an `impact_statement`, because OpenVEX and SPDX 3 require them.
 
 To convert the VEX statements of a CycloneDX document, use `bomsmith convert cdx`.
+
+## Take the VEX statements out of an SBOM
+
+```sh
+bomsmith vex extract CONTEXT SBOM REPORT --openvex FILE [--sbom FILE]
+```
+
+`vex extract` writes the VEX statements of an SBOM as an OpenVEX 0.2 document to the file of `--openvex`. `SBOM` can have each format that `merge` reads, and it can also be a document of `vex to-spdx3`. An SBOM without a VEX statement is an error.
+
+`--sbom FILE` also writes the SBOM as SPDX 3.0.1 without its security elements. These are the vulnerabilities, all assessments, such as VEX, CVSS, EPSS, and SSVC, and the relationships that name a vulnerability. The external references of a package stay, such as the address of its security advisories.
+
+`openvex.losses` in `REPORT` lists what the OpenVEX document does not have. Examples are a CVSS score, a statement that its author withdrew, and a vulnerability that no VEX statement is about. `openvex.warnings` lists each product without a Package URL, because a scanner cannot match it. `removed` counts the elements that the SBOM of `--sbom` no longer has.
+
+OpenVEX has one author for the whole document. When the statements of the SBOM have several authors, `author` names all of them, and a warning says so.
 
 ## Sign an SBOM
 

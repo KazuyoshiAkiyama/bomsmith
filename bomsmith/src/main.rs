@@ -44,6 +44,7 @@ const USAGE: &str = "usage:
   bomsmith verify INPUT SIGNATURE --key FILE
   bomsmith vex validate CONTEXT INPUT REPORT [--sarif FILE]
   bomsmith vex to-spdx3 CONTEXT INPUT OUTPUT REPORT
+  bomsmith vex extract CONTEXT SBOM REPORT --openvex FILE [--sbom FILE]
   bomsmith loss-list-schema
   bomsmith tables
   bomsmith cdx-json FILE...

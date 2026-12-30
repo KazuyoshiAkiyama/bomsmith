@@ -1,122 +1,17 @@
-//! Reads OpenVEX 0.2 by sections 1 to 4 of `docs/development/mapping/spdx3-openvex.md`.
+use std::collections::{BTreeMap, HashMap, HashSet};
 
-use std::collections::{HashMap, HashSet};
-
+use bomsmith_check::syntax::{is_cpe_22, is_cpe_23, is_package_url};
+use bomsmith_compare::name_and_version;
 use bomsmith_convert::cdx_to_spdx3::{digest, to_utc};
 use bomsmith_model::graph::Term;
 use bomsmith_model::json::{self, Json, Object};
-use bomsmith_model::record::{Field, Record, Value, records, unread_keys};
+use bomsmith_model::record::{Value, unread_keys};
 
+use super::{
+    CONTEXT, Component, Document, HASHES, JUSTIFICATIONS, KEPT, STATUSES, Statement, Vulnerability,
+};
 use crate::elements::{Elements, Source, is_iri};
-use crate::purl::name_and_version;
-use crate::{Note, Read};
-
-const KEPT: &str = "bomsmith:openvex:";
-const CONTEXT: &str = "https://openvex.dev/ns/v0.2.";
-
-const STATUSES: [(&str, &str, &str); 4] = [
-    (
-        "not_affected",
-        "security_VexNotAffectedVulnAssessmentRelationship",
-        "doesNotAffect",
-    ),
-    (
-        "affected",
-        "security_VexAffectedVulnAssessmentRelationship",
-        "affects",
-    ),
-    (
-        "fixed",
-        "security_VexFixedVulnAssessmentRelationship",
-        "fixedIn",
-    ),
-    (
-        "under_investigation",
-        "security_VexUnderInvestigationVulnAssessmentRelationship",
-        "underInvestigationFor",
-    ),
-];
-
-const JUSTIFICATIONS: [(&str, &str); 5] = [
-    ("component_not_present", "componentNotPresent"),
-    ("vulnerable_code_not_present", "vulnerableCodeNotPresent"),
-    (
-        "vulnerable_code_not_in_execute_path",
-        "vulnerableCodeNotInExecutePath",
-    ),
-    (
-        "vulnerable_code_cannot_be_controlled_by_adversary",
-        "vulnerableCodeCannotBeControlledByAdversary",
-    ),
-    (
-        "inline_mitigations_already_exist",
-        "inlineMitigationsAlreadyExist",
-    ),
-];
-
-const HASHES: [(&str, &str); 11] = [
-    ("md5", "md5"),
-    ("sha1", "sha1"),
-    ("sha-256", "sha256"),
-    ("sha-384", "sha384"),
-    ("sha-512", "sha512"),
-    ("sha3-224", "sha3_224"),
-    ("sha3-256", "sha3_256"),
-    ("sha3-384", "sha3_384"),
-    ("sha3-512", "sha3_512"),
-    ("blake2b-256", "blake2b256"),
-    ("blake2b-512", "blake2b512"),
-];
-
-records! {
-    Document {
-        context: Option<String> = "@context",
-        id: Option<String> = "@id",
-        author: Option<String> = "author",
-        role: Option<String> = "role",
-        timestamp: Option<String> = "timestamp",
-        last_updated: Option<String> = "last_updated",
-        version: Option<Json> = "version",
-        tooling: Option<String> = "tooling",
-        statements: Vec<Json> = "statements",
-    }
-
-    Statement {
-        id: Option<String> = "@id",
-        version: Option<Json> = "version",
-        vulnerability: Option<Vulnerability> = "vulnerability",
-        timestamp: Option<String> = "timestamp",
-        last_updated: Option<String> = "last_updated",
-        products: Vec<Component> = "products",
-        status: Option<String> = "status",
-        supplier: Option<String> = "supplier",
-        status_notes: Option<String> = "status_notes",
-        justification: Option<String> = "justification",
-        impact_statement: Option<String> = "impact_statement",
-        action_statement: Option<String> = "action_statement",
-        action_statement_timestamp: Option<String> = "action_statement_timestamp",
-    }
-
-    Vulnerability {
-        id: Option<String> = "@id",
-        name: Option<String> = "name",
-        description: Option<String> = "description",
-        aliases: Vec<String> = "aliases",
-    }
-
-    Component {
-        id: Option<String> = "@id",
-        identifiers: Option<Identifiers> = "identifiers",
-        hashes: Option<Json> = "hashes",
-        subcomponents: Vec<Component> = "subcomponents",
-    }
-
-    Identifiers {
-        purl: Option<String> = "purl",
-        cpe23: Option<String> = "cpe23",
-        cpe22: Option<String> = "cpe22",
-    }
-}
+use crate::{Note, Read, Report};
 
 fn found<'t>(table: &[(&str, &'t str)], name: &str) -> Option<&'t str> {
     let mut rows = table.iter();
@@ -127,15 +22,26 @@ fn time(text: &str, field: &str) -> Result<String, String> {
     to_utc(text).ok_or_else(|| format!("{field}: {text:?} is no time of RFC 3339"))
 }
 
-fn is_package_url(text: &str) -> bool {
-    text.starts_with("pkg:")
+const HASH: &str = "hash ";
+
+struct Claimed {
+    iri: String,
+    is_new: bool,
+}
+
+/// The values that tell one component from another, by their names in OpenVEX.
+type Facts = BTreeMap<String, String>;
+
+struct Known {
+    iri: String,
+    facts: Facts,
 }
 
 struct Reader {
     elements: Elements,
     timestamp: String,
-    /// The IRIs in use, with the content that each one stands for.
-    used: HashMap<String, String>,
+    owner_of_iri: HashMap<String, String>,
+    components: HashMap<String, Vec<Known>>,
     vulnerability_of_name: HashMap<String, String>,
     aliases: HashSet<(String, String)>,
     descriptions: HashMap<String, String>,
@@ -175,17 +81,20 @@ pub fn read(bytes: &[u8], time_of_run: &str) -> Result<Read, String> {
         format!("urn:bomsmith:openvex:{}", digest(&[text.as_str()]))
     };
     let elements = Elements::new(&Source {
-        name,
+        document_id: name,
         base,
         author: document.author.as_deref(),
         tooling: document.tooling.as_deref(),
         time: &timestamp,
         time_of_run,
     });
+    let own_names = elements.names().map(|name| (name, "bomsmith".to_owned()));
+    let owner_of_iri = own_names.collect();
     let mut reader = Reader {
         elements,
         timestamp,
-        used: HashMap::new(),
+        owner_of_iri,
+        components: HashMap::new(),
         vulnerability_of_name: HashMap::new(),
         aliases: HashSet::new(),
         descriptions: HashMap::new(),
@@ -211,9 +120,11 @@ pub fn read(bytes: &[u8], time_of_run: &str) -> Result<Read, String> {
     }
     Ok(Read {
         graph: reader.elements.finish(),
-        statements: document.statements.len(),
-        losses: reader.losses,
-        warnings: reader.warnings,
+        report: Report {
+            statement_count: document.statements.len(),
+            losses: reader.losses,
+            warnings: reader.warnings,
+        },
     })
 }
 
@@ -247,23 +158,31 @@ impl Reader {
         let present = values
             .into_iter()
             .filter_map(|(name, value)| Some((format!("{KEPT}{name}"), value?)));
-        self.elements.keep(node, &present.collect::<Vec<_>>());
+        self.elements
+            .keep_as_extension(node, &present.collect::<Vec<_>>());
     }
 
-    /// The IRI for this content: the wanted one, or a generated one when other content has it.
-    fn iri_for(&mut self, wanted: String, content: &str, location: &str) -> String {
-        let owner = self.used.entry(wanted.clone());
-        if owner.or_insert_with(|| content.to_owned()) == content {
-            return wanted;
+    fn claim_iri(&mut self, wanted: String, owner: &str, location: &str) -> Claimed {
+        let known = self.owner_of_iri.get(&wanted);
+        if known.is_none_or(|known| known == owner) {
+            let is_new = known.is_none();
+            self.owner_of_iri.insert(wanted.clone(), owner.to_owned());
+            return Claimed {
+                iri: wanted,
+                is_new,
+            };
         }
-        let detail =
-            format!("{wanted}: this IRI already stands for something else in the document");
-        self.warn("openvex/id-used-twice", location, detail);
-        let generated = self
-            .elements
-            .local(&format!("other-{}", digest(&[content])));
-        self.used.insert(generated.clone(), content.to_owned());
-        generated
+        let iri = self.elements.local(&format!("other-{}", digest(&[owner])));
+        let is_new = self
+            .owner_of_iri
+            .insert(iri.clone(), owner.to_owned())
+            .is_none();
+        if is_new {
+            let detail =
+                format!("{wanted}: this IRI already stands for something else in the document");
+            self.warn("openvex/id-used-twice", location, detail);
+        }
+        Claimed { iri, is_new }
     }
 
     fn statement(
@@ -284,24 +203,32 @@ impl Reader {
         let vulnerability = vulnerability.ok_or("no vulnerability")?;
         let vulnerability = self.vulnerability(vulnerability, location)?;
 
-        let mut products_of_part: Vec<(Option<String>, Vec<String>)> = Vec::new();
+        let mut parts: Vec<(Option<String>, Vec<String>)> = Vec::new();
+        let mut place_of_part = HashMap::new();
         for (place, product) in statement.products.iter().enumerate() {
             let location = format!("{location}/products/{place}");
             let name = self.component(product, &location)?;
-            let mut parts = Vec::new();
+            let mut of_product = Vec::new();
             for (place, part) in product.subcomponents.iter().enumerate() {
                 let location = format!("{location}/subcomponents/{place}");
-                parts.push(Some(self.component(part, &location)?));
-            }
-            if parts.is_empty() {
-                parts.push(None);
-            }
-            for part in parts {
-                let mut entries = products_of_part.iter_mut();
-                match entries.find(|(of, _)| *of == part) {
-                    Some((_, products)) => products.push(name.clone()),
-                    None => products_of_part.push((part, vec![name.clone()])),
+                of_product.push(Some(self.component(part, &location)?));
+                for (place, nested) in part.subcomponents.iter().enumerate() {
+                    self.losses.push(Note {
+                        pattern: "openvex-to-spdx3/unknown-field",
+                        location: format!("{location}/subcomponents/{place}"),
+                        detail: nested.to_json().to_string(),
+                    });
                 }
+            }
+            if of_product.is_empty() {
+                of_product.push(None);
+            }
+            for part in of_product {
+                let place = *place_of_part.entry(part.clone()).or_insert_with(|| {
+                    parts.push((part, Vec::new()));
+                    parts.len() - 1
+                });
+                parts[place].1.push(name.clone());
             }
         }
 
@@ -312,14 +239,18 @@ impl Reader {
         }
         let wanted = own.cloned();
         let wanted = wanted.unwrap_or_else(|| self.elements.local(&format!("statement-{number}")));
-        let name = self.iri_for(wanted, location, location);
-        let is_split = products_of_part.len() > 1;
-        for (place, (part, products)) in products_of_part.iter().enumerate() {
-            let name = if is_split {
-                self.iri_for(format!("{name}-{}", place + 1), location, location)
+        let is_split = parts.len() > 1;
+        for (place, (part, products)) in parts.iter().enumerate() {
+            let (wanted, owner) = if is_split {
+                let number = place + 1;
+                (
+                    format!("{wanted}-{number}"),
+                    format!("{location}, part {number}"),
+                )
             } else {
-                name.clone()
+                (wanted.clone(), location.to_owned())
             };
+            let name = self.claim_iri(wanted, &owner, location).iri;
             let node = self.elements.statement(&name, class);
             self.elements.link(&node, "from", &vulnerability);
             let kind = format!("RelationshipType/{kind}");
@@ -330,12 +261,18 @@ impl Reader {
             if let Some(part) = part {
                 self.elements.link(&node, "security_assessedElement", part);
             }
-            self.values(&node, statement, status)?;
+            self.values(&node, statement, status, location)?;
         }
         Ok(())
     }
 
-    fn values(&mut self, node: &Term, statement: &Statement, status: &str) -> Result<(), String> {
+    fn values(
+        &mut self,
+        node: &Term,
+        statement: &Statement,
+        status: &str,
+        location: &str,
+    ) -> Result<(), String> {
         let published = match &statement.timestamp {
             Some(text) => time(text, "timestamp")?,
             None => self.timestamp.clone(),
@@ -353,13 +290,15 @@ impl Reader {
             elements.text(node, "security_statusNotes", notes);
         }
         if let Some(supplier) = &statement.supplier {
-            let name = elements.local(&format!("supplier-{}", digest(&[supplier.as_str()])));
-            if !self.used.contains_key(&name) {
-                elements.agent(&name, supplier);
-                self.used.insert(name.clone(), supplier.clone());
+            let wanted = elements.local(&format!("supplier-{}", digest(&[supplier.as_str()])));
+            let Claimed { iri, is_new } =
+                self.claim_iri(wanted, &format!("supplier {supplier}"), location);
+            if is_new {
+                self.elements.agent(&iri, supplier);
             }
-            elements.link(node, "suppliedBy", &name);
+            self.elements.link(node, "suppliedBy", &iri);
         }
+        let elements = &mut self.elements;
         let justification = statement.justification.as_deref();
         let justification = justification
             .map(|name| {
@@ -369,6 +308,10 @@ impl Reader {
             .transpose()?;
         let mut kept = Vec::new();
         if status == "not_affected" {
+            if justification.is_none() && statement.impact_statement.is_none() {
+                let needed = "a justification or an impact_statement";
+                return Err(format!("the status {status:?} needs {needed}"));
+            }
             if let Some(justification) = justification {
                 let value = format!("security_VexJustificationType/{justification}");
                 elements.value(node, "security_justificationType", &value);
@@ -381,9 +324,9 @@ impl Reader {
             kept.push(("impact_statement", &statement.impact_statement));
         }
         if status == "affected" {
-            if let Some(action) = &statement.action_statement {
-                elements.text(node, "security_actionStatement", action);
-            }
+            let action = statement.action_statement.as_deref();
+            let action = action.ok_or("the status \"affected\" needs an action_statement")?;
+            elements.text(node, "security_actionStatement", action);
             if let Some(text) = &statement.action_statement_timestamp {
                 let time = time(text, "action_statement_timestamp")?;
                 elements.typed(node, "security_actionStatementTime", &time, "dateTimeStamp");
@@ -396,7 +339,7 @@ impl Reader {
         let kept = kept
             .into_iter()
             .filter_map(|(name, value)| Some((format!("{KEPT}{name}"), value.clone()?)));
-        elements.keep(node, &kept.collect::<Vec<_>>());
+        elements.keep_as_extension(node, &kept.collect::<Vec<_>>());
         Ok(())
     }
 
@@ -420,7 +363,9 @@ impl Reader {
                 .elements
                 .local(&format!("vulnerability-{}", digest(&[name]))),
         };
-        let iri = self.iri_for(wanted, &format!("vulnerability {name}"), &location);
+        let iri = self
+            .claim_iri(wanted, &format!("vulnerability {name}"), &location)
+            .iri;
         let known = self.vulnerability_of_name.entry(name.to_owned());
         known.or_insert_with(|| iri.clone());
         let node = self.elements.element(&iri, "security_Vulnerability");
@@ -450,89 +395,140 @@ impl Reader {
         Ok(iri)
     }
 
-    fn component(&mut self, component: &Component, location: &str) -> Result<String, String> {
+    fn facts(&mut self, component: &Component, location: &str) -> Result<Facts, String> {
         let identifiers = component.identifiers.clone().unwrap_or_default();
-        let of_identifiers = [&identifiers.purl, &identifiers.cpe23, &identifiers.cpe22];
-        let has_identifier = of_identifiers.iter().any(|value| value.is_some());
+        let mut facts = Facts::new();
         let id = component.id.as_deref();
-        let own = id.filter(|id| is_iri(id) && !is_package_url(id));
-        if id.is_none() && !has_identifier {
-            return Err(format!(
-                "{location}: the component has no @id and no identifier"
-            ));
-        }
-        if let Some(own) = own
-            && !has_identifier
-            && component.hashes.is_none()
-        {
-            self.elements.refer_to_external(own);
-            return Ok(own.to_owned());
-        }
-        let content = Component {
-            subcomponents: Vec::new(),
-            ..component.clone()
-        };
-        let content = content.to_json().to_string();
-        let generated = || format!("component-{}", digest(&[content.as_str()]));
-        let wanted = own.map_or_else(|| self.elements.local(&generated()), str::to_owned);
-        let is_new = !self.used.contains_key(&wanted);
-        let iri = self.iri_for(wanted.clone(), &content, location);
-        if !is_new && iri == wanted {
-            return Ok(iri);
-        }
-        let node = self.elements.element(&iri, "software_Package");
-        let purl_of_id = id.filter(|id| is_package_url(id));
-        let purl = identifiers.purl.as_deref().or(purl_of_id);
-        if let Some(purl) = purl {
-            self.elements
-                .typed(&node, "software_packageUrl", purl, "anyURI");
-        }
-        if let Some((name, version)) = purl.and_then(name_and_version) {
-            self.elements.text(&node, "name", &name);
-            if let Some(version) = version {
-                self.elements
-                    .text(&node, "software_packageVersion", &version);
-            }
-        }
-        for (kind, cpe) in [("cpe23", &identifiers.cpe23), ("cpe22", &identifiers.cpe22)] {
-            if let Some(cpe) = cpe {
-                self.elements.identifier(&node, kind, cpe);
-            }
-        }
         if let Some(id) = id.filter(|id| !is_iri(id)) {
             let detail = format!("{id}: this is no IRI, so the component has a generated one");
             self.warn("openvex/component-id", location, detail);
-            if purl.is_none() {
-                self.elements.text(&node, "name", id);
+        }
+        for (kind, value, is_valid) in [
+            ("purl", identifiers.purl, is_package_url as fn(&str) -> bool),
+            ("cpe23", identifiers.cpe23, is_cpe_23),
+            ("cpe22", identifiers.cpe22, is_cpe_22),
+        ] {
+            let Some(value) = value else { continue };
+            if is_valid(&value) {
+                facts.insert(kind.to_owned(), value);
+            } else {
+                let detail = format!("{value}: this is no valid {kind}");
+                self.warn("openvex/invalid-identifier", location, detail);
+                facts.insert(format!("{KEPT}{kind}"), value);
             }
         }
-        let is_written_elsewhere = |id: &&str| own.is_some() || purl == Some(*id);
-        let other_id = id.filter(|id| !is_written_elsewhere(id));
-        self.keep(&node, [("@id", other_id.map(str::to_owned))]);
-        self.hashes(&node, component.hashes.as_ref(), location)?;
-        Ok(iri)
-    }
-
-    fn hashes(&mut self, node: &Term, hashes: Option<&Json>, location: &str) -> Result<(), String> {
-        let Some(hashes) = hashes else { return Ok(()) };
+        if let Some(id) = id.filter(|id| is_package_url(id)) {
+            facts
+                .entry("purl".to_owned())
+                .or_insert_with(|| id.to_owned());
+        }
+        if let Some(id) = id
+            && (is_package_url(id) || !is_iri(id))
+            && facts.get("purl").is_none_or(|purl| purl != id)
+        {
+            facts.insert(format!("{KEPT}@id"), id.to_owned());
+        }
+        let Some(hashes) = &component.hashes else {
+            return Ok(facts);
+        };
         let hashes = hashes.as_object().ok_or("hashes: expected an object")?;
         let mut kept = Object::default();
         for (algorithm, value) in hashes {
             let text = value.as_text();
             let text = text.ok_or_else(|| format!("hashes: {algorithm}: expected a string"))?;
             if let Some(known) = found(&HASHES, algorithm) {
-                self.elements.hash(node, known, text);
+                facts.insert(format!("{HASH}{known}"), text.to_owned());
             } else {
                 let detail = format!("{algorithm}: SPDX 3 does not have this algorithm");
                 self.warn("openvex/unsupported-hash", location, detail);
                 kept.insert(algorithm.clone(), value.clone());
             }
         }
-        let kept = kept
-            .iter()
-            .next()
-            .map(|_| Json::Object(kept.clone()).to_string());
-        self.keep(node, [("hashes", kept)]);
-        Ok(())
+        if kept.iter().next().is_some() {
+            facts.insert(format!("{KEPT}hashes"), Json::Object(kept).to_string());
+        }
+        Ok(facts)
+    }
+
+    fn component(&mut self, component: &Component, location: &str) -> Result<String, String> {
+        if component.id.is_none() && component.identifiers.is_none() {
+            return Err(format!(
+                "{location}: the component has no @id and no identifier"
+            ));
+        }
+        let mut facts = self.facts(component, location)?;
+        let id = component.id.as_deref();
+        let own = id.filter(|id| is_iri(id) && !is_package_url(id));
+        let content = format!("component {own:?} {facts:?}");
+        let key = own.or(facts.get("purl").map(String::as_str));
+        let key = key.unwrap_or(&content).to_owned();
+        let known = self.components.entry(key.clone()).or_default();
+        let agrees = |of: &&mut Known| {
+            let mut facts = facts.iter();
+            facts.all(|(name, value)| of.facts.get(name).is_none_or(|known| known == value))
+        };
+        if let Some(known) = known.iter_mut().find(agrees) {
+            facts.retain(|name, _| !known.facts.contains_key(name));
+            let is_unwritten = known.facts.is_empty();
+            known.facts.extend(facts.clone());
+            let iri = known.iri.clone();
+            self.write_component(&iri, &facts, is_unwritten);
+            return Ok(iri);
+        }
+        let generated = || format!("component-{}", digest(&[content.as_str()]));
+        let wanted = own.map_or_else(|| self.elements.local(&generated()), str::to_owned);
+        let iri = self.claim_iri(wanted, &content, location).iri;
+        if let Some(own) = own.filter(|own| *own != iri) {
+            facts.insert(format!("{KEPT}@id"), own.to_owned());
+        }
+        self.write_component(&iri, &facts, true);
+        let known = self.components.entry(key).or_default();
+        known.push(Known {
+            iri: iri.clone(),
+            facts,
+        });
+        Ok(iri)
+    }
+
+    fn write_component(&mut self, iri: &str, facts: &Facts, is_new: bool) {
+        if facts.is_empty() {
+            self.elements.refer_to_external(iri);
+            return;
+        }
+        let node = if is_new {
+            self.elements.element(iri, "software_Package")
+        } else {
+            Term::Iri(iri.into())
+        };
+        let purl = facts.get("purl");
+        if let Some(purl) = purl {
+            self.elements
+                .typed(&node, "software_packageUrl", purl, "anyURI");
+        }
+        let kept_id = facts.get(&format!("{KEPT}@id"));
+        let named = purl.and_then(|purl| name_and_version(purl));
+        if let Some((name, version)) = named {
+            self.elements.text(&node, "name", &name);
+            if let Some(version) = version {
+                self.elements
+                    .text(&node, "software_packageVersion", &version);
+            }
+        } else if let Some(id) = kept_id.filter(|_| is_new) {
+            self.elements.text(&node, "name", id);
+        }
+        for kind in ["cpe23", "cpe22"] {
+            if let Some(cpe) = facts.get(kind) {
+                self.elements.identifier(&node, kind, cpe);
+            }
+        }
+        for (name, value) in facts {
+            if let Some(algorithm) = name.strip_prefix(HASH) {
+                self.elements.hash(&node, algorithm, value);
+            }
+        }
+        let kept = facts.iter().filter(|(name, _)| name.starts_with(KEPT));
+        let kept = kept.map(|(name, value)| (name.clone(), value.clone()));
+        self.elements
+            .keep_as_extension(&node, &kept.collect::<Vec<_>>());
     }
 }

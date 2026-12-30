@@ -1,0 +1,103 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "SpdxDocument",
+      "spdxId": "urn:bomsmith:cdx:c1bcac84424bc96f#SPDXRef-DOCUMENT",
+      "creationInfo": "_:creationinfo",
+      "element": [
+        "urn:bomsmith:cdx:c1bcac84424bc96f#SPDXRef-Sbom",
+        "urn:bomsmith:cdx:c1bcac84424bc96f#bomsmith-1648158f4059c2ac",
+        "urn:bomsmith:cdx:c1bcac84424bc96f#bomsmith-a74508f6ae18ed35",
+        "urn:bomsmith:cdx:c1bcac84424bc96f#openssl",
+        "urn:bomsmith:cdx:c1bcac84424bc96f#web"
+      ],
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:serialNumber",
+              "extension_cdxPropValue": "null"
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:specVersion",
+              "extension_cdxPropValue": "\"1.6\""
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:cdx:version",
+              "extension_cdxPropValue": "1"
+            }
+          ]
+        }
+      ],
+      "rootElement": [
+        "urn:bomsmith:cdx:c1bcac84424bc96f#SPDXRef-Sbom"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "urn:bomsmith:cdx:c1bcac84424bc96f#SPDXRef-Sbom",
+      "creationInfo": "_:creationinfo",
+      "element": [
+        "urn:bomsmith:cdx:c1bcac84424bc96f#openssl"
+      ],
+      "rootElement": [
+        "urn:bomsmith:cdx:c1bcac84424bc96f#web"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "urn:bomsmith:cdx:c1bcac84424bc96f#bomsmith-1648158f4059c2ac",
+      "creationInfo": "_:creationinfo",
+      "from": "urn:bomsmith:cdx:c1bcac84424bc96f#web",
+      "relationshipType": "dependsOn",
+      "to": [
+        "urn:bomsmith:cdx:c1bcac84424bc96f#openssl"
+      ]
+    },
+    {
+      "type": "Person",
+      "spdxId": "urn:bomsmith:cdx:c1bcac84424bc96f#bomsmith-a74508f6ae18ed35",
+      "creationInfo": "_:creationinfo",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "email",
+          "identifier": "security@example.org"
+        }
+      ],
+      "name": "Example Security"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:bomsmith:cdx:c1bcac84424bc96f#openssl",
+      "creationInfo": "_:creationinfo",
+      "name": "openssl",
+      "software_packageUrl": "pkg:generic/openssl@3.0.11",
+      "software_packageVersion": "3.0.11",
+      "software_primaryPurpose": "library"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:bomsmith:cdx:c1bcac84424bc96f#web",
+      "creationInfo": "_:creationinfo",
+      "name": "web",
+      "software_packageUrl": "pkg:npm/web@2.1.0",
+      "software_packageVersion": "2.1.0",
+      "software_primaryPurpose": "application"
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "created": "2026-01-15T09:00:00Z",
+      "createdBy": [
+        "urn:bomsmith:cdx:c1bcac84424bc96f#bomsmith-a74508f6ae18ed35"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

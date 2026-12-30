@@ -1,10 +1,13 @@
 //! The interface of this crate can change in any version.
 
 mod elements;
+mod extract;
 mod openvex;
-mod purl;
 
-pub use openvex::read as read_openvex;
+pub use extract::{CountOfClass, without_security};
+pub use openvex::{read as read_openvex, write as write_openvex};
+
+pub const REPORT_KEYS: [&str; 3] = ["pattern", "location", "detail"];
 
 use bomsmith_model::graph::Graph;
 use bomsmith_model::json::Json;
@@ -16,16 +19,26 @@ pub struct Note {
     pub detail: String,
 }
 
-pub struct Read {
-    pub graph: Graph,
-    /// The statements of the VEX document.
-    pub statements: usize,
+/// `losses` are values that the output does not have, and `warnings` are the others.
+#[derive(Default)]
+pub struct Report {
+    pub statement_count: usize,
     pub losses: Vec<Note>,
     pub warnings: Vec<Note>,
 }
 
-impl Read {
-    pub fn report(&self) -> String {
+pub struct Read {
+    pub graph: Graph,
+    pub report: Report,
+}
+
+pub struct Written {
+    pub text: String,
+    pub report: Report,
+}
+
+impl Report {
+    pub fn to_json(&self) -> Json {
         let list = |notes: &[Note]| {
             let note = |note: &Note| {
                 Json::object([
@@ -36,10 +49,9 @@ impl Read {
             };
             Json::Array(notes.iter().map(note).collect())
         };
-        let report = Json::object([
+        Json::object([
             ("losses", list(&self.losses)),
             ("warnings", list(&self.warnings)),
-        ]);
-        report.pretty(&["pattern", "location", "detail"])
+        ])
     }
 }

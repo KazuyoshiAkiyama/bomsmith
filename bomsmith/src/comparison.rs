@@ -56,7 +56,7 @@ fn format_of(path: &str) -> Result<&'static str, String> {
     format.map(|(_, _, format)| *format).ok_or_else(unknown)
 }
 
-fn read_graph(
+pub(super) fn read_graph(
     path: &str,
     name: &str,
     time: Option<&str>,

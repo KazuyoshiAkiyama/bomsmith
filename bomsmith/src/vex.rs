@@ -1,12 +1,12 @@
 use std::process::ExitCode;
 
-use bomsmith_model::json::{self, Json};
+use bomsmith_model::json::{self, Json, Number};
 use bomsmith_validate::{Format, check_schema};
-use bomsmith_vex::read_openvex;
+use bomsmith_vex::{REPORT_KEYS, read_openvex, without_security, write_openvex};
 
-use super::comparison::is_spdx3;
+use super::comparison::{is_spdx3, read_graph};
 use super::validation::Files;
-use super::{USAGE, file_bytes, print, read_model, time_of_run, write_file};
+use super::{USAGE, file_bytes, file_name, print, read_model, time_of_run, write_file};
 
 pub(super) fn run(arguments: &[&str]) -> Result<ExitCode, String> {
     match *arguments {
@@ -19,6 +19,9 @@ pub(super) fn run(arguments: &[&str]) -> Result<ExitCode, String> {
             validate(input, report, sarif)
         }
         ["to-spdx3", context, input, output, report] => to_spdx3(context, input, output, report),
+        ["extract", context, sbom, report, ref options @ ..] => {
+            extract(context, sbom, report, options)
+        }
         _ => Err(USAGE.to_owned()),
     }
 }
@@ -69,11 +72,55 @@ fn to_spdx3(context: &str, input: &str, output: &str, report: &str) -> Result<Ex
     }
     let read = read_openvex(&bytes, &time_of_run()?).map_err(|e| format!("{input}: {e}"))?;
     write_file(output, &read_model(context)?.write_text(&read.graph))?;
-    write_file(report, &read.report())?;
-    let (losses, warnings) = (read.losses.len(), read.warnings.len());
+    write_file(report, &read.report.to_json().pretty(&REPORT_KEYS))?;
+    let (losses, warnings) = (read.report.losses.len(), read.report.warnings.len());
     print(&format!(
         "statements={} losses={losses} warnings={warnings}\n",
-        read.statements
+        read.report.statement_count
+    ))?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn extract(
+    context: &str,
+    sbom: &str,
+    report: &str,
+    mut options: &[&str],
+) -> Result<ExitCode, String> {
+    let (mut openvex, mut rest) = (None, None);
+    while let [option, file, others @ ..] = options {
+        let slot = match *option {
+            "--openvex" => &mut openvex,
+            "--sbom" => &mut rest,
+            _ => return Err(USAGE.to_owned()),
+        };
+        if slot.replace(*file).is_some() {
+            return Err(USAGE.to_owned());
+        }
+        options = others;
+    }
+    let openvex = openvex.filter(|_| options.is_empty()).ok_or(USAGE)?;
+    let model = read_model(context)?;
+    let time = time_of_run()?;
+    let mut graph = read_graph(sbom, file_name(sbom), Some(&time), &model)?.1;
+    let written = write_openvex(&graph).map_err(|e| format!("{sbom}: {e}"))?;
+    write_file(openvex, &written.text)?;
+    let mut removed = Vec::new();
+    if let Some(rest) = rest {
+        let count = without_security(&mut graph);
+        write_file(rest, &model.write_text(&graph))?;
+        removed.extend(count);
+    }
+    let count = |(class, count): (String, usize)| (class, Json::Number(Number::from_count(count)));
+    let removed = Json::Object(removed.into_iter().map(count).collect());
+    let report_of_openvex = written.report.to_json();
+    let json = Json::object([("openvex", report_of_openvex), ("removed", removed)]);
+    write_file(report, &json.pretty(&REPORT_KEYS))?;
+    print(&format!(
+        "statements={} losses={} warnings={}\n",
+        written.report.statement_count,
+        written.report.losses.len(),
+        written.report.warnings.len()
     ))?;
     Ok(ExitCode::SUCCESS)
 }

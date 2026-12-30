@@ -28,7 +28,7 @@
     },
     {
       "type": "software_Package",
-      "spdxId": "https://example.org/vex/web-1#component-2e1aa2c4a4ac8716",
+      "spdxId": "https://example.org/vex/web-1#component-a48c67d631b765a8",
       "creationInfo": "_:creationinfo",
       "name": "openssl",
       "software_packageUrl": "pkg:generic/openssl@3.0.11",
@@ -36,7 +36,7 @@
     },
     {
       "type": "software_Package",
-      "spdxId": "https://example.org/vex/web-1#component-f757e932b4a83030",
+      "spdxId": "https://example.org/vex/web-1#component-fcaada7e64a76448",
       "creationInfo": "_:creationinfo",
       "name": "web",
       "software_packageUrl": "pkg:npm/web@2.1.0",
@@ -62,8 +62,8 @@
         "https://example.org/vex/web-1#author",
         "https://example.org/vex/web-1#bomsmith",
         "https://example.org/vex/web-1#bomsmith-tool",
-        "https://example.org/vex/web-1#component-2e1aa2c4a4ac8716",
-        "https://example.org/vex/web-1#component-f757e932b4a83030",
+        "https://example.org/vex/web-1#component-a48c67d631b765a8",
+        "https://example.org/vex/web-1#component-fcaada7e64a76448",
         "https://example.org/vex/web-1#statement-1",
         "https://example.org/vex/web-1#statement-2",
         "https://example.org/vex/web-1#vulnerability-da65fc18ef42a764",
@@ -104,12 +104,12 @@
       "creationInfo": "_:creationinfo",
       "from": "https://example.org/vex/web-1#vulnerability-da65fc18ef42a764",
       "relationshipType": "doesNotAffect",
-      "security_assessedElement": "https://example.org/vex/web-1#component-2e1aa2c4a4ac8716",
+      "security_assessedElement": "https://example.org/vex/web-1#component-a48c67d631b765a8",
       "security_impactStatement": "web does not start the server that has the flaw.",
       "security_justificationType": "vulnerableCodeNotInExecutePath",
       "security_publishedTime": "2026-01-15T09:00:00Z",
       "to": [
-        "https://example.org/vex/web-1#component-f757e932b4a83030"
+        "https://example.org/vex/web-1#component-fcaada7e64a76448"
       ]
     },
     {
@@ -121,7 +121,7 @@
       "security_actionStatement": "Update to web 2.1.1.",
       "security_publishedTime": "2026-01-15T09:00:00Z",
       "to": [
-        "https://example.org/vex/web-1#component-f757e932b4a83030"
+        "https://example.org/vex/web-1#component-fcaada7e64a76448"
       ]
     },
     {

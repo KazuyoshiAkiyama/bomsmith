@@ -203,7 +203,7 @@ fn remove_status_from_kept_cyclonedx(graph: &mut Graph, vulnerability: &Term) {
     }
 }
 
-pub(crate) fn cyclonedx_vulnerability(properties: &Properties) -> Option<json::Object> {
+pub fn cyclonedx_vulnerability(properties: &Properties) -> Option<json::Object> {
     let text = |property| Some(key(objects(properties, property).next()?));
     text("extension_cdxPropName").filter(|name| name == "bomsmith:cdx:vulnerability")?;
     let json = json::parse(text("extension_cdxPropValue")?.as_bytes()).ok()?;

@@ -1,0 +1,9 @@
+{
+ "steps": [
+  {
+   "command": "vex extract spdx-context.jsonld web.cdx.json report.json --openvex web.openvex.json --sbom web.spdx3.json",
+   "exit": 0,
+   "message": "statements=1 losses=1 warnings=0"
+  }
+ ]
+}

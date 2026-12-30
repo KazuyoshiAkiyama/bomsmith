@@ -1,0 +1,28 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "urn:uuid:3df9ebe6-439d-87a2-8ceb-e62d391d1c13",
+  "author": "Example Security <security@example.org>",
+  "timestamp": "2026-01-15T09:00:00Z",
+  "statements": [
+    {
+      "@id": "urn:bomsmith:cdx:c1bcac84424bc96f#bomsmith-573568dab943e865",
+      "timestamp": "2026-01-15T09:00:00Z",
+      "impact_statement": "web does not start the server that has the flaw.",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "products": [
+        {
+          "@id": "pkg:generic/openssl@3.0.11",
+          "identifiers": {
+            "purl": "pkg:generic/openssl@3.0.11"
+          }
+        }
+      ],
+      "status": "not_affected",
+      "vulnerability": {
+        "@id": "urn:bomsmith:cdx:c1bcac84424bc96f#bomsmith-19d974d75822d608",
+        "name": "CVE-2026-0001"
+      }
+    }
+  ],
+  "version": 1
+}

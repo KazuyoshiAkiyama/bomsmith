@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
-use bomsmith_model::graph::{Graph, Term, rdf_type, xsd};
+use bomsmith_model::graph::{Graph, Term, key, rdf_type, xsd};
 use bomsmith_model::vocabulary::iri;
 
-const BOMSMITH: &str = "bomsmith";
+pub(crate) const BOMSMITH: &str = "bomsmith";
 const NO_SBOM: &str = "Made by bomsmith from a VEX document. This is not an SBOM. \
      It lists only the products that the VEX statements name, and their dependencies are unknown.";
 
@@ -19,7 +19,6 @@ pub(crate) fn is_iri(text: &str) -> bool {
     is_scheme && !rest.is_empty() && !rest.contains(is_refused)
 }
 
-/// Builds an SPDX 3 document that is no SBOM.
 pub(crate) struct Elements {
     base: String,
     graph: Graph,
@@ -30,8 +29,7 @@ pub(crate) struct Elements {
 }
 
 pub(crate) struct Source<'a> {
-    /// What the VEX document calls itself.
-    pub name: &'a str,
+    pub document_id: &'a str,
     pub base: String,
     pub author: Option<&'a str>,
     pub tooling: Option<&'a str>,
@@ -84,7 +82,10 @@ impl Elements {
         if let Some(tooling) = tooling {
             elements.add(&made, "createdUsing", tooling);
         }
-        let from = format!("Made by bomsmith from the VEX document {}", source.name);
+        let from = format!(
+            "Made by bomsmith from the VEX document {}",
+            source.document_id
+        );
         elements.text(&made, "comment", &from);
 
         elements.is_a(&document, "SpdxDocument");
@@ -101,12 +102,18 @@ impl Elements {
             "externalRefType",
             "ExternalRefType/vulnerabilityExploitabilityAssessment",
         );
-        elements.text(&reference, "locator", source.name);
+        elements.text(&reference, "locator", source.document_id);
         elements
     }
 
     pub(crate) fn local(&self, name: &str) -> String {
         format!("{}#{name}", self.base)
+    }
+
+    pub(crate) fn names(&self) -> impl Iterator<Item = String> {
+        let nodes = self.graph.nodes.keys();
+        let names = nodes.filter(|node| matches!(node, Term::Iri(_)));
+        names.map(|node| key(node).into_owned())
     }
 
     pub(crate) fn document(&self) -> Term {
@@ -161,7 +168,6 @@ impl Elements {
         node
     }
 
-    /// `text` can be `name <email>`.
     pub(crate) fn agent(&mut self, name: &str, text: &str) -> Term {
         let node = self.element(name, "Agent");
         let parts = text
@@ -191,8 +197,7 @@ impl Elements {
         self.text(&part, "hashValue", value);
     }
 
-    /// Keeps values that SPDX 3 has no property for.
-    pub(crate) fn keep(&mut self, node: &Term, values: &[(String, String)]) {
+    pub(crate) fn keep_as_extension(&mut self, node: &Term, values: &[(String, String)]) {
         if values.is_empty() {
             return;
         }

@@ -1,0 +1,16 @@
+{
+  "openvex": {
+    "losses": [
+      {
+        "pattern": "spdx3-to-openvex/unsupported",
+        "location": "urn:bomsmith:cdx:c1bcac84424bc96f#bomsmith-19d974d75822d608",
+        "detail": "ratings: [{\"method\":\"CVSSv31\",\"score\":7.5,\"severity\":\"high\"}]"
+      }
+    ],
+    "warnings": []
+  },
+  "removed": {
+    "security_VexNotAffectedVulnAssessmentRelationship": 1,
+    "security_Vulnerability": 1
+  }
+}

@@ -1,4 +1,3 @@
-/// The name and the version of a Package URL.
 pub fn name_and_version(purl: &str) -> Option<(String, Option<String>)> {
     let path = purl.strip_prefix("pkg:")?.split(['?', '#']).next()?;
     let (path, version) = match path.rsplit_once('@') {

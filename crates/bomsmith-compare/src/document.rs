@@ -33,8 +33,7 @@ pub struct Rest {
     pub left_out: BTreeSet<String>,
     pub names: Vec<String>,
     pub profiles: BTreeSet<Term>,
-    /// The graph has VEX statements and no SBOM.
-    pub is_vex: bool,
+    pub has_only_vex: bool,
 }
 
 pub fn document_ids(graph: &Graph) -> impl Iterator<Item = String> {
@@ -113,7 +112,7 @@ impl NewDocument {
             left_out: BTreeSet::new(),
             names: Vec::new(),
             profiles: BTreeSet::new(),
-            is_vex: is_vex_document(graph, &documents),
+            has_only_vex: is_vex_document(graph, &documents),
         };
         let kept_of_both = [
             "import",
@@ -132,7 +131,7 @@ impl NewDocument {
                 let is_root = short == "rootElement";
                 let to = match &*short {
                     "type" | "element" => continue,
-                    "rootElement" if rest.is_vex => continue,
+                    "rootElement" if rest.has_only_vex => continue,
                     "creationInfo" => {
                         let mut info = objects.iter().filter_map(|info| rest.graph.nodes.get(info));
                         if info.any(|info| info.get(&iri("comment")).is_some()) {

@@ -124,6 +124,48 @@ class ToSpdx3(unittest.TestCase):
         self.assertEqual(sorted(e["relationshipType"] for e in c.statements()), ["fixedIn", "underInvestigationFor"])
         self.assertEqual([w["pattern"] for w in c.report["warnings"]], ["openvex/id-used-twice"])
 
+    def test_one_id_for_two_products_gives_two_packages(self):
+        one, other = ({"@id": "https://example.org/p", "identifiers": {"cpe23": f"cpe:2.3:a:x:{name}:1:*:*:*:*:*:*:*"}} for name in "ab")
+        c = self.convert(openvex(statement(products=[one]), statement("affected", [other], action_statement="u"), statement("under_investigation", [other], name="CVE-2026-0002")))
+        self.assertEqual([len(p["externalIdentifier"]) for p in c.of("software_Package")], [1, 1])
+        self.assertEqual([w["pattern"] for w in c.report["warnings"]], ["openvex/id-used-twice"])
+
+    def test_ids_of_other_things_are_not_taken_again(self):
+        own = "https://example.org/x"
+        for first, second in [({"@id": own}, {}), ({}, {"@id": own}), ({}, {"@id": f"{ID}#author"}), ({}, {"@id": f"{ID}#document"})]:
+            c = self.convert(openvex(statement(products=[{"@id": own}], **first), statement("fixed", **second)))
+            for node in c.elements:
+                self.assertIsInstance(node["type"], str, node)
+            [package] = [p for p in c.of("software_Package") if p["spdxId"] == own] or [None]
+            self.assertIsNone(package)
+            self.assertEqual([w["pattern"] for w in c.report["warnings"]], ["openvex/id-used-twice"])
+
+    def test_the_parts_of_a_statement_do_not_share_an_id(self):
+        two = [{"@id": "pkg:npm/a@1", "subcomponents": [{"@id": "pkg:npm/p@1"}, {"@id": "pkg:npm/q@1"}]}]
+        c = self.convert(openvex(statement(**{"@id": "https://example.org/x-1"}), statement(name="CVE-2026-0002", **{"@id": "https://example.org/x-2"}),
+                                 statement("fixed", two, **{"@id": "https://example.org/x"})))
+        self.assertEqual(len(c.statements()), 4)
+
+    def test_one_package_url_is_one_package(self):
+        purl = "pkg:npm/web@2.1.0"
+        c = self.convert(openvex(statement(products=[{"@id": purl}]), statement("fixed", [{"@id": purl, "identifiers": {"purl": purl}, "hashes": {"sha1": "a" * 40}}], name="CVE-2026-0002")))
+        [package] = c.of("software_Package")
+        self.assertEqual(package["verifiedUsing"][0]["hashValue"], "a" * 40)
+
+    def test_an_invalid_identifier_is_kept_beside_the_model(self):
+        c = self.convert(openvex(statement(products=[{"@id": "https://example.org/p", "identifiers": {"cpe23": "nonsense"}}, {"@id": "pkg:a"}])))
+        self.assertEqual([w["pattern"] for w in c.report["warnings"]], ["openvex/invalid-identifier"])
+        self.assertIn("nonsense", json.dumps(c.of("software_Package")))
+
+    def test_a_status_without_its_reason_is_an_error(self):
+        self.assertIn("/statements/0: the status \"affected\" needs an action_statement", self.convert(openvex(statement("affected")), expect=2))
+        self.assertIn("/statements/0: the status \"not_affected\" needs", self.convert(openvex(statement("not_affected")), expect=2))
+
+    def test_a_part_of_a_part_is_a_loss(self):
+        part = {"@id": "pkg:npm/p@1", "subcomponents": [{"@id": "pkg:npm/deep@1"}]}
+        c = self.convert(openvex(statement(products=[{"@id": "pkg:npm/a@1", "subcomponents": [part]}])))
+        self.assertEqual([loss["location"] for loss in c.report["losses"]], ["/statements/0/products/0/subcomponents/0/subcomponents/0"])
+
     def test_a_document_id_without_a_place_for_parts(self):
         for name in ("vex-1", "https://example.org/a#b"):
             c = self.convert(openvex(statement(), **{"@id": name}))
@@ -150,12 +192,29 @@ class ToSpdx3(unittest.TestCase):
 
 
 class Merge(unittest.TestCase):
-    def merge(self, vex, vex_first=False):
+    def test_the_name_in_a_package_url_does_not_contradict_the_sbom(self):
+        for vex_first in (False, True):
+            of_sbom = package("@angular/core", "1.0", "pkg:npm/%40angular/core@1.0")
+            c, _ = self.merge(openvex(statement(products=["pkg:npm/%40angular/core@1.0"])), vex_first, of_sbom)
+            self.assertEqual(sorted(e["name"] for e in c.of("software_Package")), ["@angular/core", "app"])
+
+    def test_one_statement_id_of_two_authors_is_an_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            for name, more in (("Ann", {}), ("Bob", {"status_notes": "Bob tested it"})):
+                document = openvex(statement(**{"@id": "https://example.org/s", **more}), author=name, **{"@id": f"https://example.org/{name}"})
+                (d / "in").write_text(json.dumps(document), encoding="utf-8")
+                self.assertEqual(run("to-spdx3", CONTEXT, d / "in", d / name, d / "report").returncode, 0)
+            p = subprocess.run([BOMSMITH, "merge", CONTEXT, d / "out", d / "report", d / "Ann", d / "Bob"], capture_output=True, text=True, timeout=60)
+            self.assertEqual(p.returncode, 2, p.stdout)
+            self.assertIn("https://example.org/s is another element", p.stderr)
+
+    def merge(self, vex, vex_first=False, of_sbom=package("a", "1.0", "pkg:npm/a@1.0")):
         with tempfile.TemporaryDirectory() as d:
             d = pathlib.Path(d)
             (d / "in").write_text(json.dumps(vex), encoding="utf-8")
             self.assertEqual(run("to-spdx3", CONTEXT, d / "in", d / "vex", d / "report").returncode, 0)
-            (d / "spdx2").write_text(json.dumps(spdx2(package("a", "1.0", "pkg:npm/a@1.0"), package("app", "1"))), encoding="utf-8")
+            (d / "spdx2").write_text(json.dumps(spdx2(of_sbom, package("app", "1"))), encoding="utf-8")
             converted = subprocess.run([BOMSMITH, "convert", "json", CONTEXT, d / "spdx2", d / "sbom", d / "report"], capture_output=True, timeout=60)
             self.assertEqual(converted.returncode, 0)
             sbom = json.loads((d / "sbom").read_text(encoding="utf-8"))
@@ -184,10 +243,118 @@ class Merge(unittest.TestCase):
 
     def test_a_product_that_no_sbom_has_is_added_with_a_warning(self):
         for vex_first in (False, True):
-            c, printed = self.merge(openvex(statement(products=["pkg:npm/new@3"])), vex_first)
+            c, printed = self.merge(openvex(statement(products=["pkg:npm/new@3", "https://example.org/nothing"])), vex_first)
             self.assertIn("new", [e["name"] for e in c.of("software_Package")])
-            self.assertEqual(c.report["onlyInVex"], ["new 3"])
+            self.assertEqual(sorted(c.report["onlyInVex"]), ["https://example.org/nothing", "new 3"])
             self.assertIn("warning: only a VEX document has new 3", printed)
+
+
+class Extract(unittest.TestCase):
+    def extract(self, sbom, *formats, expect=0):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "in").write_text(json.dumps(sbom), encoding="utf-8")
+            p = run("extract", CONTEXT, d / "in", d / "report", "--openvex", d / "vex", "--sbom", d / "rest")
+            self.assertEqual(p.returncode, expect, p.stderr)
+            if expect:
+                self.assertFalse((d / "vex").exists() or (d / "rest").exists())
+                return p.stderr
+            self.assertEqual(run("validate", CONTEXT, d / "vex", d / "x").returncode, 0)
+            checked = subprocess.run([BOMSMITH, "validate", "spdx3", CONTEXT, d / "rest", d / "x"], capture_output=True, text=True, timeout=60)
+            self.assertEqual(checked.returncode, 0, checked.stdout)
+            read = lambda name: json.loads((d / name).read_text(encoding="utf-8"))
+            return read("vex"), read("rest"), read("report")
+
+    def sbom(self, *elements, **document):
+        vulnerability = {"type": "security_Vulnerability", "spdxId": "urn:v", "name": "CVE-2026-0001",
+                         "externalIdentifier": [{"type": "ExternalIdentifier", "externalIdentifierType": "securityOther", "identifier": "GHSA-1"}]}
+        packages = [{"type": "software_Package", "spdxId": "urn:p", "name": "p", "software_packageUrl": "pkg:npm/p@1", "suppliedBy": "urn:maker"},
+                    {"type": "software_Package", "spdxId": "urn:q", "name": "q", "externalIdentifier": [
+                        {"type": "ExternalIdentifier", "externalIdentifierType": "cpe23", "identifier": "cpe:2.3:a:x:q:1:*:*:*:*:*:*:*"}],
+                     "externalRef": [{"type": "ExternalRef", "externalRefType": "securityAdvisory", "locator": ["https://example.org/advisories"]}]}]
+        agents = [{"type": "Person", "spdxId": f"urn:{name}", "name": name} for name in ("maker", "tester", "ann")]
+        elements = [*agents, *packages, vulnerability, *elements]
+        ids = [e["spdxId"] for e in elements]
+        info = lambda name, who: {"type": "CreationInfo", "@id": name, "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": [who]}
+        of_ann = [vulnerability, *(e for e in elements if "Vex" in e["type"])]
+        return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+            info("_:c", "urn:maker"), info("_:ann", "urn:ann"),
+            {"type": "SpdxDocument", "spdxId": "urn:d", "creationInfo": "_:c", "element": [*ids, "urn:s"], "rootElement": ["urn:s"], "profileConformance": ["core", "software", "security"], **document},
+            {"type": "software_Sbom", "spdxId": "urn:s", "creationInfo": "_:c", "element": ids, "rootElement": ["urn:p"]},
+            *({"creationInfo": "_:ann" if e in of_ann else "_:c", **e} for e in elements)]}
+
+    def vex(self, kind, status, to=("urn:p",), id="urn:vex", **more):
+        return {"type": f"security_Vex{kind}VulnAssessmentRelationship", "spdxId": id, "from": "urn:v", "relationshipType": status, "to": list(to), **more}
+
+    def test_the_statements_leave_the_sbom(self):
+        affects = self.vex("Affected", "affects", ["urn:p", "urn:q"], security_actionStatement="update", security_vexVersion="2", suppliedBy="urn:tester")
+        score = {"type": "security_CvssV3VulnAssessmentRelationship", "spdxId": "urn:cvss", "from": "urn:v", "relationshipType": "hasAssessmentFor", "to": ["urn:p"],
+                 "security_score": 9.8, "security_severity": "critical", "security_vectorString": "CVSS:3.1/AV:N"}
+        found = {"type": "Relationship", "spdxId": "urn:has", "from": "urn:p", "relationshipType": "hasAssociatedVulnerability", "to": ["urn:v"]}
+        vex, rest, report = self.extract(self.sbom(affects, score, found))
+        [statement] = vex["statements"]
+        self.assertEqual((vex["author"], vex["timestamp"], vex["version"]), ("ann", "2026-01-01T00:00:00Z", 1))
+        self.assertTrue(vex["@id"].startswith("urn:uuid:"))
+        self.assertEqual((statement["status"], statement["action_statement"], statement["version"], statement["supplier"]), ("affected", "update", 2, "tester"))
+        self.assertEqual(statement["vulnerability"], {"@id": "urn:v", "name": "CVE-2026-0001", "aliases": ["GHSA-1"]})
+        self.assertEqual([p["@id"] for p in statement["products"]], ["pkg:npm/p@1", "urn:q"])
+        [warning] = report["openvex"]["warnings"]
+        self.assertEqual((warning["pattern"], warning["location"]), ("spdx3-to-openvex/no-purl", "urn:q"))
+        self.assertIn("cpe:2.3:a:x:q", warning["detail"])
+        self.assertEqual([loss["location"] for loss in report["openvex"]["losses"]], ["urn:cvss"])
+        c = Converted(rest, {})
+        self.assertNotIn("security_", json.dumps(rest))
+        self.assertEqual(sorted(c.of("SpdxDocument")[0]["profileConformance"]), ["core", "software"])
+        self.assertEqual(sorted(e["name"] for e in c.of("Person")), ["maker"])
+        self.assertIn("https://example.org/advisories", json.dumps(rest))
+        self.assertEqual(c.of("Relationship"), [])
+        self.assertEqual(report["removed"]["security_Vulnerability"], 1)
+
+    def test_a_part_and_the_losses_of_a_statement(self):
+        part = self.vex("NotAffected", "doesNotAffect", security_justificationType="componentNotPresent", security_assessedElement="urn:q", security_vexVersion="1.2", security_impactStatementTime="2026-01-02T00:00:00Z")
+        gone = self.vex("Fixed", "fixedIn", id="urn:gone", security_withdrawnTime="2026-01-03T00:00:00Z")
+        vex, _, report = self.extract(self.sbom(part, gone))
+        [statement] = vex["statements"]
+        self.assertEqual([p["@id"] for p in statement["products"][0]["subcomponents"]], ["urn:q"])
+        self.assertNotIn("version", statement)
+        self.assertEqual(sorted((loss["location"], loss["detail"].split(":")[0]) for loss in report["openvex"]["losses"]),
+                         [("urn:gone", "the statement was withdrawn"), ("urn:vex", "impactStatementTime"), ("urn:vex", "vexVersion")])
+
+    def test_the_statements_are_in_the_order_of_time(self):
+        late = self.vex("Fixed", "fixedIn", id="urn:a", security_publishedTime="2026-03-01T00:00:00Z")
+        early = self.vex("UnderInvestigation", "underInvestigationFor", id="urn:b", security_publishedTime="2026-02-01T00:00:00Z")
+        vex, _, _ = self.extract(self.sbom(late, early))
+        self.assertEqual([s["@id"] for s in vex["statements"]], ["urn:b", "urn:a"])
+
+    def test_the_rating_of_cyclonedx_is_a_loss(self):
+        sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "name": "a", "bom-ref": "a", "purl": "pkg:npm/a@1"}],
+                "vulnerabilities": [{"id": "CVE-2026-1", "affects": [{"ref": "a"}], "ratings": [{"score": 9.8}], "analysis": {"state": "not_affected", "justification": "code_not_reachable"}},
+                                    {"id": "CVE-2026-2", "affects": [{"ref": "a"}]}]}
+        vex, _, report = self.extract(sbom)
+        self.assertEqual([s["vulnerability"]["name"] for s in vex["statements"]], ["CVE-2026-1"])
+        self.assertEqual(sorted(loss["detail"].split(":")[0] for loss in report["openvex"]["losses"]), ["CVE-2026-2", "ratings"])
+
+    def test_an_sbom_without_a_statement_is_an_error(self):
+        self.assertIn("no VEX statement", self.extract(self.sbom(), expect=2))
+
+    def test_openvex_comes_back(self):
+        document = openvex(
+            statement("not_affected", [{"@id": "pkg:npm/a@1.0", "hashes": {"sha-256": "a" * 64, "blake2s-256": "b" * 64}, "subcomponents": [{"@id": "pkg:npm/x@1"}]}, "https://example.org/b"],
+                      justification="component_not_present", impact_statement="gone", timestamp="2026-01-02T00:00:00Z", **{"@id": "https://example.org/s1"}),
+            statement("fixed", ["pkg:npm/b@1.0"], action_statement="none", timestamp="2026-01-03T00:00:00Z", supplier="Sup <s@example.org>"),
+            role="r", tooling="vexctl", version=3, last_updated="2026-01-05T00:00:00Z", timestamp="2026-01-01T00:00:00Z")
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "in").write_text(json.dumps(document), encoding="utf-8")
+            self.assertEqual(run("to-spdx3", CONTEXT, d / "in", d / "spdx3", d / "x").returncode, 0)
+            self.assertEqual(run("extract", CONTEXT, d / "spdx3", d / "report", "--openvex", d / "out").returncode, 0)
+            back = json.loads((d / "out").read_text(encoding="utf-8"))
+            self.assertEqual(json.loads((d / "report").read_text(encoding="utf-8"))["openvex"]["losses"], [])
+        said = lambda d: sorted((s["status"], v["name"], p["@id"], json.dumps(p.get("hashes"), sort_keys=True), [q["@id"] for q in p.get("subcomponents", [])],
+                                 *(s.get(k) for k in ("justification", "impact_statement", "action_statement", "timestamp", "supplier")))
+                                for s in d["statements"] for v in [s["vulnerability"]] for p in s["products"])
+        self.assertEqual(said(back), said(document))
+        self.assertEqual({k: v for k, v in back.items() if k != "statements"}, {k: v for k, v in document.items() if k != "statements"})
 
 
 class Validate(unittest.TestCase):
