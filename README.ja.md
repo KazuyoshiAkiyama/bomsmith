@@ -5,6 +5,8 @@
 
 [English](README.md)
 
+<img src="docs/assets/logo-512.png" alt="bomsmith のロゴ。鍛冶屋が金床の上で依存グラフを打ち、火花が散っている" width="240">
+
 bomsmith は、SBOM を SPDX 2.3、SPDX 3.0.1、CycloneDX 1.6 の間で変換するコマンドラインプログラムである。SBOM を検証する機能と、規則パックでチェックする機能も持つ。さらに、SBOM の比較、マージ、一部の取り出し、署名、ライセンス掲示の作成と、OpenVEX、CSAF、SPDX 3.0.1 の VEX 文書の処理ができる。
 
 3つの形式は持てるデータが異なるので、変換によって値が失われることがある。bomsmith は、出力が持てない値をすべて報告する。これらの値を損失リストに保存することもでき、`bomsmith restore` はこのリストを使って入力を元に戻す。

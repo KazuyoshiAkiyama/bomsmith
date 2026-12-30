@@ -5,6 +5,7 @@ description = "Reads and writes SPDX 2.3 in JSON and tag-value"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 bomsmith-model.workspace = true

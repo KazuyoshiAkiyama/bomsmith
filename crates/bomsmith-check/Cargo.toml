@@ -5,6 +5,7 @@ description = "Checks an SPDX 3.0.1 document against the SPDX model and rule pac
 edition.workspace = true
 license = "Apache-2.0 AND Community-Spec-1.0"
 repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 bomsmith-model.workspace = true

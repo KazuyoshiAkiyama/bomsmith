@@ -5,6 +5,8 @@
 
 [Japanese](/README.ja.md)
 
+<img src="/docs/assets/logo-512.png" alt="The bomsmith logo: a blacksmith at an anvil hammers a dependency graph, and sparks fly" width="240">
+
 bomsmith is a command-line program that converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, validates them, and checks them against rule packs. It also compares, merges, slices, and signs SBOMs, writes third-party notices, and handles VEX documents in OpenVEX, CSAF, and SPDX 3.0.1.
 
 The three formats hold different data, so a conversion can lose values. bomsmith reports each value that the output cannot hold. It can also save these values in a loss list, and `bomsmith restore` uses the list to give the input back.

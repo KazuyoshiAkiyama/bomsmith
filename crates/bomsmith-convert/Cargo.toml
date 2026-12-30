@@ -5,6 +5,7 @@ description = "Converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, a
 edition.workspace = true
 license = "Apache-2.0 AND Community-Spec-1.0"
 repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 bomsmith-fmt-cdx.workspace = true

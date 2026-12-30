@@ -226,9 +226,18 @@ class Site(unittest.TestCase):
             file /= "index.html"
         return file if file.exists() else file.with_suffix(".md")
 
+    def test_the_images_of_every_page_exist(self):
+        paths = re.findall(r"/(assets/[\w-]+\.png)", build_pages.CONFIG + build_pages.HEAD)
+        self.assertEqual(len(paths), 2)
+        for path in paths:
+            with self.subTest(path):
+                self.assertTrue((self.site / path).is_file())
+
     def test_no_link_is_broken(self):
         checked = 0
         for page in [*self.site.rglob("*.md"), *self.site.rglob("*.html")]:
+            if page.parent.name == "_includes":
+                continue
             for link in link_targets(page.read_text(encoding="utf-8")):
                 target, _, anchor = link.partition("#")
                 if ":" in target and not target.startswith(build_pages.REPOSITORY.rsplit("/blob/", 1)[0] + "/"):

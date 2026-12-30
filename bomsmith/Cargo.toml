@@ -5,7 +5,7 @@ description = "Converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX 1.6, v
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-readme = "../README.md"
+readme.workspace = true
 
 [dependencies]
 bomsmith-check.workspace = true

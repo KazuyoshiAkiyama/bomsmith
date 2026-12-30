@@ -33,6 +33,8 @@ JAPANESE_INDEX = ROOT / "docs" / "ja" / "start-page.md"
 
 INDEX = """# bomsmith
 
+<img src="assets/logo-512.png" alt="The bomsmith logo: a blacksmith at an anvil hammers a dependency graph, and sparks fly" width="240">
+
 bomsmith converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX, validates them, and checks them against rule packs. It also compares, merges, slices, and signs SBOMs, and writes third-party notices. Each conversion can write a loss list of the values that the output cannot give back. `bomsmith restore` uses the loss list to restore the input.
 
 - [Usage](usage.html) describes each command, its files, and its exit codes.
@@ -55,6 +57,13 @@ Each page shows where each SPDX 2.3 element went in the output. The files are in
 CONFIG = """title: bomsmith
 description: Conversions between SBOM formats, with a list of every loss
 theme: minima
+twitter:
+  card: summary
+defaults:
+  - scope:
+      path: ""
+    values:
+      image: /assets/logo-512.png
 header_pages:
   - conversion-examples/index.md
   - command-examples/index.md
@@ -65,6 +74,17 @@ header_pages:
   - roadmap.md
   - ja/index.md
 """
+
+HEAD = """<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% seo %}
+  <link rel="icon" type="image/png" href="{{ "/assets/favicon.png" | relative_url }}">
+  <link rel="stylesheet" href="{{ "/assets/main.css" | relative_url }}">
+  {% feed_meta %}
+</head>
+"""
+
 
 def cell(value) -> str:
     if isinstance(value, (dict, list)):
@@ -599,6 +619,11 @@ def main() -> int:
     (out / "index.md").write_text(index_page(INDEX, "index.html", names), encoding="utf-8")
     (out / "ja" / "index.md").write_text(index_page(JAPANESE_INDEX.read_text(encoding="utf-8"), "ja/index.html", names), encoding="utf-8")
     (out / "_config.yml").write_text(CONFIG, encoding="utf-8")
+    (out / "_includes").mkdir()
+    (out / "_includes" / "head.html").write_text(HEAD, encoding="utf-8")
+    (out / "assets").mkdir()
+    for name in ("logo-512.png", "favicon.png"):
+        shutil.copy(ROOT / "docs" / "assets" / name, out / "assets" / name)
     print(f"built {out} with {len(names)} whole documents and {examples} examples in each language")
     return 0
 

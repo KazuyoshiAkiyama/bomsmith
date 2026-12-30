@@ -5,6 +5,7 @@ description = "Reads and writes CycloneDX 1.6 in JSON"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 bomsmith-model.workspace = true

@@ -24,6 +24,13 @@ SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama"
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
+path = "docs/assets/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama"
+SPDX-License-Identifier = "Apache-2.0"
+SPDX-FileComment = "The image generation of Muse made the logo for this project in 2026."
+
+[[annotations]]
 path = "spec-sources/spdx-model.ttl"
 precedence = "override"
 SPDX-FileCopyrightText = "2024 SPDX Project"

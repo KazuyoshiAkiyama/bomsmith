@@ -26,6 +26,9 @@ model by `xtask`, and are under Apache-2.0 and the Community Specification
 License 1.0. The rule packs in `spec-sources/packs/` are
 original work and are Apache-2.0 like the rest of the repository.
 
+The logo in `docs/assets/` is not from a third party. The image generation of
+Muse made it for this project in 2026.
+
 ## Build-time dependencies (not redistributed)
 
 Fetched or installed at build time; none of their code is in this

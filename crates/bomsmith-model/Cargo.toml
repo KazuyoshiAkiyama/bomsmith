@@ -5,6 +5,7 @@ description = "The RDF graph, the JSON values, and the vocabulary of SPDX 3.0.1 
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme.workspace = true
 
 [lints]
 workspace = true

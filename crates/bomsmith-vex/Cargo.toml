@@ -5,6 +5,7 @@ description = "Reads, writes, extracts, merges, and compares VEX documents with 
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 bomsmith-check.workspace = true
