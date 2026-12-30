@@ -343,22 +343,24 @@ The notices list every package of the SBOM, including the packages that you need
 
 ## Read a VEX document
 
-A VEX document says for a product whether a vulnerability affects it. bomsmith reads [OpenVEX](https://github.com/openvex/spec) 0.2.
+A VEX document says for a product whether a vulnerability affects it. bomsmith reads [OpenVEX](https://github.com/openvex/spec) 0.2 and [CSAF](https://docs.oasis-open.org/csaf/csaf/v2.0/os/csaf-v2.0-os.html) 2.0. Of CSAF, it reads the documents of the category `csaf_vex`. It ignores a CSAF document of another category and prints a warning that names the category.
 
 ```sh
 bomsmith vex validate CONTEXT INPUT REPORT [--sarif FILE]
 bomsmith vex to-spdx3 CONTEXT INPUT OUTPUT REPORT
 ```
 
-`vex validate` checks `INPUT` against the official JSON Schema of its format and nothing else. It finds the format from the content, which can be OpenVEX 0.2, CycloneDX 1.6, or SPDX 3.0.1. `REPORT` has the same form as the report of `validate`.
+`vex validate` checks `INPUT` against the official JSON Schema of its format and nothing else. It finds the format from the content, which can be OpenVEX 0.2, CSAF 2.0, CycloneDX 1.6, or SPDX 3.0.1. `REPORT` has the same form as the report of `validate`. For CSAF, `REPORT` also states that the tests of section 6 of the CSAF specification did not run.
 
-`vex to-spdx3` writes the statements of an OpenVEX document as an SPDX 3.0.1 document. A package in the output has the name and the version of the Package URL in the statement. The output is not an SBOM, and it states this in the following ways:
+`vex to-spdx3` writes the statements of an OpenVEX or CSAF document as an SPDX 3.0.1 document. For OpenVEX, a package in the output has the name and the version of the Package URL in the statement. For CSAF, it has those of the `product_name` and `product_version` branches, or else those of the Package URL. The output is not an SBOM, and it states this in the following ways:
 
 - It has no `software_Sbom`, its only profile is `security`, and the comment of the `SpdxDocument` states that the document is not an SBOM.
-- The external reference of the `SpdxDocument` has the `@id` of the OpenVEX document.
-- `createdBy` of a statement is the author of the OpenVEX document, and the comment of its `CreationInfo` names the document. The statement keeps both when you merge it into an SBOM.
+- The external reference of the `SpdxDocument` has the `@id` of the OpenVEX document. For CSAF, it has the `url` of the reference with the category `self`.
+- `createdBy` of a statement is the author of the OpenVEX document or the publisher of the CSAF document, and the comment of its `CreationInfo` names the document. The statement keeps both when you merge it into an SBOM.
 
 `REPORT` has two lists. `losses` has the values that are not in the output, such as a field that OpenVEX does not define. `warnings` has the values that the output has in another form, such as a hash algorithm that SPDX 3 does not have. A statement without a product, a vulnerability, or a known status is an error. So is `affected` without an `action_statement`, and `not_affected` without a `justification` or an `impact_statement`, because OpenVEX and SPDX 3 require them.
+
+The same is true for CSAF. A product in `known_affected` needs an entry in `remediations`, and a product in `known_not_affected` needs one in `flags` or a threat of the category `impact`. A product that names a part of a part is an error, because SPDX 3 has no place for it. The output also has the CVSS 2 and CVSS 3 scores.
 
 To convert the VEX statements of a CycloneDX document, use `bomsmith convert cdx`.
 
@@ -382,7 +384,7 @@ OpenVEX has one author for the whole document. When the statements of the SBOM h
 bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|spdx3) [--policy FILE] INPUT INPUT...
 ```
 
-`vex merge` makes one VEX document of several. An input can be OpenVEX, or an SBOM with VEX statements in SPDX 3 or CycloneDX. `--to` chooses the format of the output. The output has only the VEX statements and the products that they name, with one claim for each vulnerability and product. The following rules choose the claim, in this order.
+`vex merge` makes one VEX document of several. An input can be OpenVEX, CSAF, or an SBOM with VEX statements in SPDX 3 or CycloneDX. `--to` chooses the format of the output. The output has only the VEX statements and the products that they name, with one claim for each vulnerability and product. The following rules choose the claim, in this order.
 
 1. When claims of one author disagree, the newest one counts.
 2. When claims of several authors have different statuses, the policy decides.
@@ -410,7 +412,7 @@ When the policy does not decide, `vex merge` lists the claims, writes no output,
 bomsmith vex diff CONTEXT OLD NEW REPORT
 ```
 
-`vex diff` lists the claims that `NEW` adds, removes, or changes. An input can be OpenVEX, or an SBOM with VEX statements in SPDX 3 or CycloneDX. A claim is what one author says about one vulnerability in one product. When a file has several claims of one author about the same product and vulnerability, `vex diff` compares the newest ones.
+`vex diff` lists the claims that `NEW` adds, removes, or changes. An input can be OpenVEX, CSAF, or an SBOM with VEX statements in SPDX 3 or CycloneDX. A claim is what one author says about one vulnerability in one product. When a file has several claims of one author about the same product and vulnerability, `vex diff` compares the newest ones.
 
 It compares the status, the justification, the impact statement, the status notes, and the action statement. `onlyTimeChanged` in `REPORT` counts the claims in which only the time changed. The exit code is 0 even when the documents differ.
 
@@ -435,7 +437,7 @@ bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]..
 
 Make both SBOMs with the same tool and in the same format, because another tool or format often lists other components and relationships.
 
-`--detected` is the result of a scanner in CycloneDX, SPDX 3, or OpenVEX, and it can be given several times. When a scan names a part of a product, a claim about the product covers it. For example, Trivy writes such a file with `trivy image --format cyclonedx --scanners vuln`. `--policy` has the form that `vex merge` reads.
+`--detected` is the result of a scanner in CycloneDX, SPDX 3, OpenVEX, or CSAF, and it can be given several times. When a scan names a part of a product, a claim about the product covers it. For example, Trivy writes such a file with `trivy image --format cyclonedx --scanners vuln`. `--policy` has the form that `vex merge` reads.
 
 A claim about a Package URL without a version is about every version. A claim about a product also covers a vulnerability that a scanner finds in something that the product needs. When an option is absent, the finding `not-checked` names the checks that did not run.
 

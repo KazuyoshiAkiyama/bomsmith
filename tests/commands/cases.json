@@ -134,6 +134,58 @@
    "checks": [["vendor.spdx3.json", "lacks", "software_Sbom"], ["vendor.spdx3.json", "has", "Example Security"], ["vendor.spdx3.json", "has", "vulnerableCodeNotInExecutePath"]]
   },
   {
+    "id": "vex-csaf",
+    "title": "Make an SPDX 3 document from CSAF with `vex to-spdx3`",
+    "situation": "The vendor of `web` publishes `vendor.csaf.json`, a CSAF document of the category `csaf_vex`. It says that CVE-2026-0001 of the part `openssl` does not affect `web` 2.1.0, and that CVE-2026-0002 does.",
+    "result": "`vex validate` finds no violation of the CSAF schema. `vex to-spdx3` writes the two products as packages and the two statements as VEX relationships of SPDX 3.",
+    "reason": "CSAF gives each product an identifier of its own, and a relationship makes the product \"openssl in web\". SPDX 3 has a component and an assessed part, so one statement names both packages.",
+    "look": "The statement about `openssl` has `web` in `to` and `openssl` in `security_assessedElement`. The category of the remediation, `vendor_fix`, is the start of the action statement.",
+    "record": "B78",
+    "inputs": {
+      "vendor.csaf.json": [
+        "\"category\": \"csaf_vex\"",
+        "\"known_not_affected\"",
+        "\"known_affected\""
+      ]
+    },
+    "steps": [
+      {
+        "command": "vex validate spdx-context.jsonld vendor.csaf.json validation.json",
+        "exit": 0,
+        "outputs": {}
+      },
+      {
+        "command": "vex to-spdx3 spdx-context.jsonld vendor.csaf.json vendor.spdx3.json report.json",
+        "exit": 0,
+        "outputs": {
+          "vendor.spdx3.json": [
+            "This is not an SBOM",
+            "\"security_assessedElement\"",
+            "vendor_fix: Update to web 2.1.1."
+          ],
+          "report.json": []
+        }
+      }
+    ],
+    "checks": [
+      [
+        "vendor.spdx3.json",
+        "lacks",
+        "software_Sbom"
+      ],
+      [
+        "vendor.spdx3.json",
+        "has",
+        "Example Security"
+      ],
+      [
+        "vendor.spdx3.json",
+        "has",
+        "vulnerableCodeNotInExecutePath"
+      ]
+    ]
+  },
+  {
    "id": "vex-extract",
    "title": "Take the VEX statements out of an SBOM with `vex extract`",
    "situation": "`web.cdx.json` is the SBOM of `web`, and it also says that CVE-2026-0001 does not affect `openssl`. The team wants to send the SBOM once and the VEX statements each time they change.",

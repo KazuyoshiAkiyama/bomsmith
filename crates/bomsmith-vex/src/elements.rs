@@ -29,7 +29,7 @@ pub(crate) struct Elements {
 pub(crate) struct Source<'a> {
     pub document_id: &'a str,
     pub base: String,
-    pub author: Option<&'a str>,
+    pub author: Option<(&'a str, &'a str)>,
     pub tooling: Option<&'a str>,
     pub time: &'a str,
     pub time_of_run: &'a str,
@@ -61,7 +61,7 @@ impl Elements {
         }
         let author = source
             .author
-            .map(|author| elements.agent(&elements.local("author"), author));
+            .map(|(class, author)| elements.agent(&elements.local("author"), class, author));
         let tooling = source.tooling.map(|tooling| {
             let tool = elements.element(&elements.local("tooling"), "Tool");
             elements.text(&tool, "name", tooling);
@@ -166,8 +166,8 @@ impl Elements {
         node
     }
 
-    pub(crate) fn agent(&mut self, name: &str, text: &str) -> Term {
-        let node = self.element(name, "Agent");
+    pub(crate) fn agent(&mut self, name: &str, class: &str, text: &str) -> Term {
+        let node = self.element(name, class);
         let parts = text
             .strip_suffix('>')
             .and_then(|text| text.rsplit_once('<'));
@@ -182,17 +182,19 @@ impl Elements {
         node
     }
 
-    pub(crate) fn identifier(&mut self, node: &Term, kind: &str, identifier: &str) {
+    pub(crate) fn identifier(&mut self, node: &Term, kind: &str, identifier: &str) -> Term {
         let part = self.part(node, "externalIdentifier", "ExternalIdentifier");
         let kind = format!("ExternalIdentifierType/{kind}");
         self.value(&part, "externalIdentifierType", &kind);
         self.text(&part, "identifier", identifier);
+        part
     }
 
-    pub(crate) fn hash(&mut self, node: &Term, algorithm: &str, value: &str) {
+    pub(crate) fn hash(&mut self, node: &Term, algorithm: &str, value: &str) -> Term {
         let part = self.part(node, "verifiedUsing", "Hash");
         self.value(&part, "algorithm", &format!("HashAlgorithm/{algorithm}"));
         self.text(&part, "hashValue", value);
+        part
     }
 
     pub(crate) fn keep_as_extension(&mut self, node: &Term, values: &[(String, String)]) {

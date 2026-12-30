@@ -25,9 +25,10 @@ pub enum Format {
     Spdx3,
     CycloneDx,
     OpenVex,
+    Csaf,
 }
 
-const CYCLONEDX_PARTS: [(&str, &str, &str); 2] = [
+const PARTS: [(&str, &str, &str); 5] = [
     (
         "http://cyclonedx.org/schema/spdx.schema.json",
         "cyclonedx-spdx.schema.json",
@@ -37,6 +38,21 @@ const CYCLONEDX_PARTS: [(&str, &str, &str); 2] = [
         "http://cyclonedx.org/schema/jsf-0.82.schema.json",
         "jsf-0.82.schema.json",
         include_str!("../schemas/jsf-0.82.schema.json"),
+    ),
+    (
+        "https://www.first.org/cvss/cvss-v2.0.json",
+        "cvss-2.0.schema.json",
+        include_str!("../schemas/cvss-2.0.schema.json"),
+    ),
+    (
+        "https://www.first.org/cvss/cvss-v3.0.json",
+        "cvss-3.0.schema.json",
+        include_str!("../schemas/cvss-3.0.schema.json"),
+    ),
+    (
+        "https://www.first.org/cvss/cvss-v3.1.json",
+        "cvss-3.1.schema.json",
+        include_str!("../schemas/cvss-3.1.schema.json"),
     ),
 ];
 
@@ -59,13 +75,17 @@ impl Format {
                 "openvex-0.2.0.schema.json",
                 include_str!("../schemas/openvex-0.2.0.schema.json"),
             ),
+            Format::Csaf => (
+                "csaf-2.0.schema.json",
+                include_str!("../schemas/csaf-2.0.schema.json"),
+            ),
         }
     }
 
     fn version(self) -> Option<(&'static str, &'static str)> {
         match self {
             Format::Spdx2 => Some(("spdxVersion", "SPDX-2.3")),
-            Format::Spdx3 => None,
+            Format::Spdx3 | Format::Csaf => None,
             Format::CycloneDx => Some(("specVersion", "1.6")),
             Format::OpenVex => Some(("@context", "https://openvex.dev/ns/v0.2.0")),
         }
@@ -83,6 +103,19 @@ fn other_version(format: Format, document: &Value) -> Option<Diagnostic> {
         path: Vec::new(),
         value: Some(stated.to_owned()),
         message: format!("the rules are those of {version}"),
+    })
+}
+
+fn not_checked(format: Format) -> Option<Diagnostic> {
+    (format == Format::Csaf).then(|| Diagnostic {
+        rule: format.schema().0.to_owned(),
+        severity: Severity::Info,
+        component: "not-checked".to_owned(),
+        subject: Subject::at(String::new()),
+        path: Vec::new(),
+        value: None,
+        message: "only the JSON Schema was checked, not the other tests of section 6 of CSAF 2.0"
+            .to_owned(),
     })
 }
 
@@ -104,7 +137,7 @@ pub fn check_schema(format: Format, document: &[u8]) -> Result<Outcome, String> 
             let mut schema = parsed(schema)?;
             dispatch::on_type(&mut schema);
             let mut registry = Registry::new();
-            for (uri, _, part) in CYCLONEDX_PARTS {
+            for (uri, _, part) in PARTS {
                 registry = registry
                     .add(uri, parsed(part)?)
                     .map_err(|e| e.to_string())?;
@@ -127,6 +160,7 @@ pub fn check_schema(format: Format, document: &[u8]) -> Result<Outcome, String> 
                 a.subject == b.subject && a.component == "pattern" && b.component == "pattern"
             });
             diagnostics.extend(other_version(format, &document));
+            diagnostics.extend(not_checked(format));
             diagnostics
         }
         Err(e) => vec![Diagnostic {
@@ -272,7 +306,7 @@ fn message(error: &ValidationError) -> String {
 
 fn rule(schema: &str, error: &ValidationError) -> String {
     let location = error.absolute_keyword_location().map(ToString::to_string);
-    let part = CYCLONEDX_PARTS.iter().find_map(|(uri, file, _)| {
+    let part = PARTS.iter().find_map(|(uri, file, _)| {
         let pointer = location.as_ref()?.strip_prefix(uri)?;
         Some(format!("{file}{pointer}"))
     });

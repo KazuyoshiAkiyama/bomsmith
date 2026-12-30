@@ -6,6 +6,7 @@ use bomsmith_fmt_spdx3::Model;
 use bomsmith_model::json::{self, Json, Number};
 use bomsmith_validate::{Format, check_schema};
 use bomsmith_vex::{AuthorPolicy, DriftInputs, Identity, Input, REPORT_KEYS, Read, Report};
+use bomsmith_vex::{CSAF_CATEGORY, category_of_csaf, read_csaf};
 use bomsmith_vex::{read_openvex, without_security, write_openvex};
 
 use super::comparison::{is_spdx3, read_graph, read_policy};
@@ -40,15 +41,21 @@ fn format_of(json: &Json) -> Result<Format, String> {
     let context = context.unwrap_or_default();
     let is_openvex = context.starts_with("\"https://openvex.dev/ns") && has(json, "statements");
     let is_cyclonedx = json.get("bomFormat").and_then(Json::as_text) == Some("CycloneDX");
+    let is_csaf = json.get("document").is_some_and(|document| {
+        ["category", "csaf_version"]
+            .iter()
+            .all(|field| document.get(field).is_some())
+    });
     let formats = [
         (is_openvex, Format::OpenVex),
+        (is_csaf, Format::Csaf),
         (is_cyclonedx, Format::CycloneDx),
         (!is_openvex && is_spdx3(json), Format::Spdx3),
     ];
     let mut fits = formats.into_iter().filter(|(fits, _)| *fits);
     match (fits.next(), fits.next()) {
         (Some((_, format)), None) => Ok(format),
-        (None, _) => Err("neither OpenVEX, CycloneDX, nor SPDX 3".to_owned()),
+        (None, _) => Err("neither OpenVEX, CSAF, CycloneDX, nor SPDX 3".to_owned()),
         _ => Err("the file has the marks of more than one format".to_owned()),
     }
 }
@@ -57,15 +64,44 @@ fn has(json: &Json, list: &str) -> bool {
     json.get(list).is_some_and(|list| list.as_array().is_some())
 }
 
-fn read(input: &str) -> Result<(Vec<u8>, Format), String> {
+struct VexFile {
+    bytes: Vec<u8>,
+    format: Format,
+    is_ignored: bool,
+}
+
+fn open(input: &str) -> Result<VexFile, String> {
     let bytes = file_bytes(input)?;
-    let format = json::parse_sbom(&bytes).and_then(|json| format_of(&json));
-    Ok((bytes, format.map_err(|e| format!("{input}: {e}"))?))
+    let at = |e| format!("{input}: {e}");
+    let json = json::parse_sbom(&bytes).map_err(at)?;
+    let format = format_of(&json).map_err(at)?;
+    let category = category_of_csaf(&json).filter(|_| format == Format::Csaf);
+    let other = category.filter(|category| *category != CSAF_CATEGORY);
+    if let Some(other) = other {
+        eprintln!(
+            "{input}: warning: the CSAF category is {other:?}, not {CSAF_CATEGORY}, so bomsmith ignores the VEX statements of this file"
+        );
+    }
+    Ok(VexFile {
+        bytes,
+        format,
+        is_ignored: other.is_some(),
+    })
+}
+
+fn read(input: &str, file: &VexFile, time: &str) -> Result<Option<Read>, String> {
+    let read = match file.format {
+        _ if file.is_ignored => return Err(format!("{input}: the file has no VEX statement")),
+        Format::OpenVex => read_openvex(&file.bytes, time),
+        Format::Csaf => read_csaf(&file.bytes, time),
+        _ => return Ok(None),
+    };
+    read.map(Some).map_err(|e| format!("{input}: {e}"))
 }
 
 fn validate(input: &str, report: &str, sarif: Option<&str>) -> Result<ExitCode, String> {
-    let (bytes, format) = read(input)?;
-    let outcome = check_schema(format, &bytes).map_err(|e| format!("{input}: {e}"))?;
+    let file = open(input)?;
+    let outcome = check_schema(file.format, &file.bytes).map_err(|e| format!("{input}: {e}"))?;
     let files = Files {
         format: "vex",
         input,
@@ -75,11 +111,8 @@ fn validate(input: &str, report: &str, sarif: Option<&str>) -> Result<ExitCode, 
 }
 
 fn to_spdx3(context: &str, input: &str, output: &str, report: &str) -> Result<ExitCode, String> {
-    let (bytes, format) = read(input)?;
-    if format != Format::OpenVex {
-        return Err(format!("{input}: `vex to-spdx3` reads OpenVEX"));
-    }
-    let read = read_openvex(&bytes, &time_of_run()?).map_err(|e| format!("{input}: {e}"))?;
+    let read = read(input, &open(input)?, &time_of_run()?)?;
+    let read = read.ok_or_else(|| format!("{input}: `vex to-spdx3` reads OpenVEX and CSAF"))?;
     write_file(output, &read_model(context)?.write_text(&read.graph))?;
     write_file(report, &read.report.to_json().pretty(&REPORT_KEYS))?;
     let (losses, warnings) = (read.report.losses.len(), read.report.warnings.len());
@@ -140,10 +173,20 @@ fn extract(
     Ok(ExitCode::SUCCESS)
 }
 
+fn open_all<'i>(inputs: &[&'i str]) -> Result<Vec<(&'i str, VexFile)>, String> {
+    let files = inputs.iter().map(|input| Ok((*input, open(input)?)));
+    let files = files.filter(|file| file.as_ref().map_or(true, |(_, file)| !file.is_ignored));
+    files.collect()
+}
+
 fn read_as_graph(input: &str, time: &str, model: &Model) -> Result<Read, String> {
-    let (bytes, format) = read(input)?;
-    if format == Format::OpenVex {
-        return read_openvex(&bytes, time).map_err(|e| format!("{input}: {e}"));
+    let file = open(input)?;
+    read_file(input, &file, time, model)
+}
+
+fn read_file(input: &str, file: &VexFile, time: &str, model: &Model) -> Result<Read, String> {
+    if let Some(read) = read(input, file, time)? {
+        return Ok(read);
     }
     Ok(Read {
         graph: read_graph(input, file_name(input), Some(time), model)?.1,
@@ -199,8 +242,11 @@ fn drift(
         Ok::<_, String>(read.1)
     };
     let approved = approved.map(sbom_graph).transpose()?;
-    let detected = detected.into_iter().map(graph);
-    let detected = detected.collect::<Result<Vec<_>, _>>()?;
+    let detected = open_all(&detected)?;
+    let detected = detected
+        .iter()
+        .map(|(input, file)| Ok(read_file(input, file, &time, &model)?.graph));
+    let detected = detected.collect::<Result<Vec<_>, String>>()?;
     let inputs = DriftInputs {
         vex: (vex, &graph(vex)?),
         sbom: &sbom_graph(sbom)?,
@@ -250,10 +296,14 @@ fn merge(context: &str, output: &str, report: &str, mut rest: &[&str]) -> Result
     };
     let model = read_model(context)?;
     let time = time_of_run()?;
-    let inputs = inputs.into_iter().map(|input| {
+    let files = open_all(&inputs)?;
+    if files.is_empty() {
+        return Err("no input has a VEX statement".to_owned());
+    }
+    let inputs = files.iter().map(|(input, file)| {
         Ok(Input {
-            name: input.to_owned(),
-            read: read_as_graph(input, &time, &model)?,
+            name: (*input).to_owned(),
+            read: read_file(input, file, &time, &model)?,
         })
     });
     let settings = Settings {

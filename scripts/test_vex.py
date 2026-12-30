@@ -192,6 +192,192 @@ class ToSpdx3(unittest.TestCase):
             self.assertIn(message, self.convert(document, expect=2))
 
 
+ACME = pathlib.Path(__file__).parent.parent / "tests/regression/files/bomsmith-fmt-csaf/acme.csaf.json"
+
+
+class FromCsaf(unittest.TestCase):
+    convert = ToSpdx3.convert
+
+    def acme(self, change=lambda of: None):
+        document = json.loads(ACME.read_text(encoding="utf-8"))
+        change(document)
+        return document
+
+    def kept(self, element):
+        return {p["extension_cdxPropName"]: p.get("extension_cdxPropValue") for e in element.get("extension", []) for p in e["extension_cdxProperty"]}
+
+    def test_the_document_and_its_publisher(self):
+        c = self.convert(self.acme())
+        [document] = c.of("SpdxDocument")
+        base = "https://psirt.acme.example/csaf/acme-vex-2026-0007.json"
+        self.assertEqual((document["spdxId"], document["name"]), (base + "#document", "Acme Router VEX"))
+        self.assertEqual(document["externalRef"][0]["locator"], [base])
+        self.assertEqual((document["profileConformance"], c.of("software_Sbom")), (["security"], []))
+        self.assertIn("Acme PSIRT", [e["name"] for e in c.of("Organization")])
+        self.assertIn("acme-vex-tool 0.3", [e["name"] for e in c.of("Tool")])
+        self.assertEqual(json.loads(self.kept(document)["bomsmith:csaf:document"]), self.acme()["document"])
+
+    def test_products_have_the_values_of_their_branches(self):
+        c = self.convert(self.acme())
+        packages = {e["name"] + " " + e["software_packageVersion"]: e for e in c.of("software_Package")}
+        self.assertEqual(sorted(packages), ["Router 2.0", "Router 2.1", "openssl 3.0.15"])
+        openssl = packages["openssl 3.0.15"]
+        self.assertEqual(openssl["software_packageUrl"], "pkg:generic/openssl@3.0.15")
+        self.assertEqual(openssl["verifiedUsing"][0]["comment"], "libssl.so.3")
+        self.assertEqual(c.by_id[openssl["suppliedBy"]]["name"], "OpenSSL Project")
+        self.assertEqual(self.kept(openssl)["bomsmith:csaf:relationship_id"], "ROUTER-2.0:OPENSSL")
+        self.assertEqual(packages["Router 2.0"]["externalIdentifier"][0]["externalIdentifierType"], "cpe23")
+
+    def test_each_product_of_a_list_gets_a_statement(self):
+        c = self.convert(self.acme())
+        name = lambda id: c.by_id[id]["name"] + " " + c.by_id[id]["software_packageVersion"]
+        rows = {(c.by_id[s["from"]]["name"], s["relationshipType"], name(s["to"][0])): s for s in c.statements()}
+        self.assertEqual(sorted(rows), [
+            ("CVE-2026-1111", "affects", "Router 2.0"), ("CVE-2026-1111", "fixedIn", "Router 2.1"),
+            ("CVE-2026-2222", "doesNotAffect", "Router 2.0"), ("CVE-2026-2222", "doesNotAffect", "Router 2.1"),
+            ("CVE-2026-2222", "underInvestigationFor", "openssl 3.0.15")])
+        affected = rows["CVE-2026-1111", "affects", "Router 2.0"]
+        self.assertEqual(name(affected["security_assessedElement"]), "openssl 3.0.15")
+        self.assertEqual(affected["security_actionStatement"], "vendor_fix: Upgrade to Acme Router 2.1.")
+        self.assertEqual((affected["security_vexVersion"], affected["security_publishedTime"], affected["security_modifiedTime"]), ("2", "2026-11-01T00:00:00Z", "2026-11-02T00:00:00Z"))
+        with_flag, without = (rows["CVE-2026-2222", "doesNotAffect", f"Router 2.{n}"] for n in (0, 1))
+        self.assertEqual(with_flag["security_justificationType"], "componentNotPresent")
+        self.assertNotIn("security_justificationType", without)
+        self.assertEqual(without["security_impactStatement"], "The web interface is disabled at build time.")
+        [score] = c.of("security_CvssV3VulnAssessmentRelationship")
+        self.assertEqual((float(score["security_score"]), score["security_severity"], name(score["to"][0])), (9.8, "critical", "Router 2.0"))
+        self.assertEqual(c.report["losses"], [])
+
+    def test_a_list_that_spdx_does_not_have(self):
+        def change(of):
+            of["vulnerabilities"][0]["product_status"] = {"first_fixed": ["ROUTER-2.1"], "recommended": ["ROUTER-2.1", "ROUTER-2.0"], "fixed": ["ROUTER-2.1"]}
+            del of["vulnerabilities"][0]["remediations"], of["vulnerabilities"][0]["scores"]
+        c = self.convert(self.acme(change))
+        fixed = [s for s in c.statements() if s["relationshipType"] == "fixedIn"]
+        self.assertEqual(sorted(s.get("security_statusNotes", "") for s in fixed), ["", "CSAF product status: recommended"])
+        self.assertEqual([loss["pattern"] for loss in c.report["losses"]], ["csaf-to-spdx3/second-list"] * 2)
+
+    def test_a_reason_that_no_statement_has_is_a_loss(self):
+        def change(of):
+            of["vulnerabilities"][1]["flags"][0].update(date="2026-11-01T00:00:00Z", product_ids=["ROUTER-2.0", "OPENSSL-3.0.15"])
+            of["vulnerabilities"][1]["flags"].append({"label": "vulnerable_code_not_present", "product_ids": ["ROUTER-2.0"]})
+            of["vulnerabilities"][0]["scores"][0]["cvss_v3"]["temporalScore"] = 9.1
+            of["x"] = 1
+        patterns = [loss["pattern"] for loss in self.convert(self.acme(change)).report["losses"]]
+        self.assertEqual(sorted(patterns), [f"csaf-to-spdx3/{p}" for p in ("date-of-flag", "second-flag", "unknown-field", "unsupported", "unused-reason")])
+
+    def test_what_cannot_be_read_is_an_error_with_its_place(self):
+        vulnerability = lambda n, **more: lambda of: of["vulnerabilities"][n].update(more)
+        def nested(of):
+            of["product_tree"]["relationships"].append({"category": "installed_on", "product_reference": "ROUTER-2.0:OPENSSL", "relates_to_product_reference": "ROUTER-2.1",
+                                                        "full_product_name": {"name": "x", "product_id": "X"}})
+        for change, message in [
+            (lambda of: of["document"].update(csaf_version="2.1"), "csaf_version"),
+            (vulnerability(0, product_status={"fixed": ["NONE"]}), '/vulnerabilities/0/product_status/fixed: the product tree has no product "NONE"'),
+            (vulnerability(0, product_status={"mended": ["ROUTER-2.1"]}), "/product_status/mended: the list is unknown"),
+            (vulnerability(0, product_status={"fixed": "ROUTER-2.1"}), "/product_status/fixed: expected an array"),
+            (lambda of: of["vulnerabilities"][0]["scores"][0]["cvss_v3"].update(baseScore="9.8"), "/scores/0/cvss_v3: expected a number as baseScore"),
+            (vulnerability(0, remediations=[]), "an affected product needs a remediation"),
+            (vulnerability(1, flags=[], threats=[]), "a product that is not affected needs a flag"),
+            (vulnerability(1, flags=[{"label": "safe", "product_ids": ["ROUTER-2.0"]}]), '/flags/0: the label "safe" is unknown'),
+            (vulnerability(1, threats=[{"category": "impact", "details": "x", "group_ids": ["G"]}]), 'no product group "G"'),
+            (lambda of: of["product_tree"].update(full_product_names=[{"name": "x", "product_id": "ROUTER-2.0"}]), 'the product id "ROUTER-2.0" occurs twice'),
+            (nested, "a part of a part"),
+        ]:
+            with self.subTest(message):
+                self.assertIn(message, self.convert(self.acme(change), expect=2))
+
+    def test_an_identifier_that_ends_like_a_number_is_no_other_vulnerability(self):
+        def change(of):
+            [first, *_] = of["vulnerabilities"]
+            entry = {"notes": first["notes"], "product_status": {"fixed": ["ROUTER-2.1"]}}
+            of["vulnerabilities"] = [{**entry, "ids": [{"system_name": "Acme", "text": text}]} for text in ("BUG-1", "BUG-1-3", "BUG-1")]
+        names = [e["name"] for e in self.convert(self.acme(change)).of("security_Vulnerability")]
+        self.assertEqual(sorted(names), ["BUG-1", "BUG-1", "BUG-1-3"])
+
+    def test_a_value_that_spdx_has_no_place_for_is_a_loss(self):
+        def change(of):
+            affected, other = of["vulnerabilities"]
+            [score] = affected["scores"]
+            score["cvss_v3"].update(exploitCodeMaturity="PROOF_OF_CONCEPT", attackVector="NETWORK", x="CVSSX")
+            affected["scores"] += [{"products": ["ROUTER-2.0"], "cvss_v4": {"baseScore": 9}}, {"products": [], "cvss_v3": score["cvss_v3"]}]
+            other["flags"][0]["x"] = "FLAGX"
+            other["threats"] = [{"category": "impact", "details": day, "date": f"2024-03-0{day}T00:00:00Z", "product_ids": ["ROUTER-2.1"], "x": "THREATX"} for day in "12"]
+        losses = {(loss["location"].removeprefix("/vulnerabilities/"), loss["detail"]) for loss in self.convert(self.acme(change)).report["losses"]}
+        self.assertEqual(losses, {
+            ("0/scores/0/cvss_v3/exploitCodeMaturity", '"PROOF_OF_CONCEPT"'), ("0/scores/0/cvss_v3/x", '"CVSSX"'), ("0/scores/1/cvss_v4", '{"baseScore":9}'),
+            ("0/scores/2", "a score that names no product"), ("1/flags/0/x", '"FLAGX"'), ("1/threats/0/x", '"THREATX"'), ("1/threats/1/x", '"THREATX"'),
+            ("1/threats/0", "2024-03-01T00:00:00Z: a later impact is for ROUTER-2.1")})
+
+    def test_a_branch_below_a_branch_of_its_category(self):
+        def change(of):
+            tree = of["product_tree"]
+            tree["branches"] = [{"category": "vendor", "name": "Outer", "branches": tree["branches"]}]
+        packages = self.convert(self.acme(change)).of("software_Package")
+        self.assertEqual({self.kept(e)["bomsmith:csaf:branch:vendor"] for e in packages}, {"Outer"})
+
+    def test_a_product_that_is_named_twice_has_one_text(self):
+        def change(of):
+            of["product_tree"]["product_groups"].append({"group_id": "G", "product_ids": ["ROUTER-2.1", "ROUTER-2.0"]})
+            of["vulnerabilities"][1]["threats"][0].update(group_ids=["G"], product_ids=["ROUTER-2.1"])
+        impacts = {s.get("security_impactStatement") for s in self.convert(self.acme(change)).statements()}
+        self.assertEqual(impacts, {None, "The web interface is disabled at build time."})
+
+    def test_two_documents_can_give_one_product_different_ids(self):
+        def change(of):
+            text = json.dumps(of).replace("ROUTER-2", "R-2").replace("OPENSSL-3", "O-3").replace("CVE-2026-", "CVE-2025-").replace("acme-vex-2026", "acme-vex-2025").replace("ACME-VEX-2026", "ACME-VEX-2025")
+            of.update(json.loads(text))
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            for name, document in [("a", self.acme()), ("b", self.acme(change))]:
+                (d / name).write_text(json.dumps(document), encoding="utf-8")
+                self.assertEqual(run("to-spdx3", CONTEXT, d / name, d / f"{name}3", d / "report").returncode, 0)
+            merged = subprocess.run([BOMSMITH, "merge", CONTEXT, d / "out", d / "report", d / "a3", d / "b3"], capture_output=True, text=True, timeout=60)
+            self.assertEqual(merged.returncode, 0, merged.stdout + merged.stderr)
+
+    def test_openvex_reports_what_only_csaf_has(self):
+        def change(of):
+            of["vulnerabilities"][0]["notes"].append({"category": "faq", "text": "FAQTEXT"})
+            of["vulnerabilities"][0]["remediations"][0]["url"] = "https://remedy.example"
+            of["vulnerabilities"][0]["references"] = [{"summary": "x", "url": "https://reference.example"}]
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "a").write_text(json.dumps(self.acme(change)), encoding="utf-8")
+            p = run("merge", CONTEXT, d / "out", d / "report", "--to", "openvex", d / "a", d / "a")
+            self.assertEqual(p.returncode, 0, p.stderr)
+            report = (d / "report").read_text(encoding="utf-8")
+        for lost in ("FAQTEXT", "https://remedy.example", "externalRef: https://reference.example"):
+            self.assertIn(lost, report)
+
+    def test_another_category_is_ignored_with_a_warning(self):
+        advisory = self.acme(lambda of: of["document"].update(category="csaf_security_advisory"))
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "advisory").write_text(json.dumps(advisory), encoding="utf-8")
+            (d / "a").write_text(json.dumps(openvex(statement())), encoding="utf-8")
+            (d / "b").write_text(json.dumps(self.acme()), encoding="utf-8")
+            alone = run("to-spdx3", CONTEXT, d / "advisory", d / "out", d / "report")
+            self.assertEqual((alone.returncode, (d / "out").exists()), (2, False))
+            merged = run("merge", CONTEXT, d / "out", d / "report", "--to", "spdx3", d / "a", d / "advisory", d / "b")
+            self.assertEqual(merged.returncode, 0, merged.stderr)
+            names = {e.get("name") for e in json.loads((d / "out").read_text(encoding="utf-8"))["@graph"]}
+            self.assertLessEqual({"a", "Router"}, names)
+            for p in (alone, merged):
+                self.assertIn("warning", p.stderr)
+                self.assertIn("csaf_security_advisory", p.stderr)
+
+    def test_the_schema_is_checked_and_nothing_else(self):
+        contradiction = self.acme(lambda of: of["vulnerabilities"][0]["product_status"].update(known_not_affected=["ROUTER-2.1"]))
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            for document, expect in [(contradiction, 0), (self.acme(lambda of: of["document"].pop("title")), 1),
+                                     (self.acme(lambda of: of["vulnerabilities"][0]["scores"][0]["cvss_v3"].update(baseScore=11)), 1)]:
+                (d / "in").write_text(json.dumps(document), encoding="utf-8")
+                p = run("validate", CONTEXT, d / "in", d / "report")
+                self.assertEqual(p.returncode, expect, p.stdout + p.stderr)
+                self.assertIn("section 6 of CSAF 2.0", (d / "report").read_text(encoding="utf-8"))
+
+
 class Merge(unittest.TestCase):
     def test_the_name_in_a_package_url_does_not_contradict_the_sbom(self):
         for vex_first in (False, True):

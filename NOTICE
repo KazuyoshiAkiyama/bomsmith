@@ -32,6 +32,14 @@ The files in spec-sources/schemas/ are official JSON Schemas, unchanged:
   under the Apache License 2.0.
 - openvex-0.2.0.schema.json, from https://github.com/openvex/spec, under
   CC0 1.0 Universal (LICENSES/CC0-1.0.txt).
+- csaf-2.0.schema.json, from
+  https://docs.oasis-open.org/csaf/csaf/v2.0/os/schemas/. Copyright (c)
+  OASIS Open 2022. All Rights Reserved. Its terms are in
+  LICENSES/LicenseRef-OASIS-Notices.txt, and in the file of that name in
+  the package bomsmith-validate.
+- cvss-2.0.schema.json, cvss-3.0.schema.json, and cvss-3.1.schema.json,
+  from https://www.first.org/cvss/, under the BSD 3-Clause License, whose
+  text and copyright notice are in each file.
 
 Three test inputs hold values of examples in the OpenVEX specification
 (https://github.com/openvex/spec), which is under CC0-1.0. REUSE.toml names

@@ -1025,11 +1025,17 @@ impl Merger<'_> {
                 continue;
             };
             let field = name.rsplit(':').next().unwrap_or(&name);
-            let decides = if field == "bom-ref" {
-                Use::First
-            } else {
-                let (a, b) = (first.value.clone(), last.value);
-                self.decide(labels, &format!("cyclonedx.{field}"), a, b, input)
+            let format = match name.starts_with("bomsmith:csaf:") {
+                true => "csaf",
+                false => "cyclonedx",
+            };
+            let decides = match field {
+                "bom-ref" | "product_id" => Use::First,
+                "relationship" | "relationship_id" => continue,
+                _ => {
+                    let (a, b) = (first.value.clone(), last.value);
+                    self.decide(labels, &format!("{format}.{field}"), a, b, input)
+                }
             };
             if decides == Use::First {
                 copy.skipped.insert(last.entry);

@@ -1,6 +1,7 @@
 //! The interface of this crate can change in any version.
 
 mod claims;
+mod csaf;
 mod diff;
 mod drift;
 mod elements;
@@ -9,6 +10,7 @@ mod merge;
 mod openvex;
 mod policy;
 
+pub use csaf::{CATEGORY as CSAF_CATEGORY, category as category_of_csaf, read as read_csaf};
 pub use diff::{Diff, diff};
 pub use drift::{DriftInputs, drift};
 pub use extract::{CountOfClass, without_security};
@@ -18,8 +20,18 @@ pub use policy::AuthorPolicy;
 
 pub const REPORT_KEYS: [&str; 3] = ["pattern", "location", "detail"];
 
+use bomsmith_convert::cdx_to_spdx3::to_utc;
 use bomsmith_model::graph::Graph;
 use bomsmith_model::json::Json;
+
+pub(crate) fn found<'t>(table: &[(&str, &'t str)], name: &str) -> Option<&'t str> {
+    let mut rows = table.iter();
+    rows.find(|(other, _)| *other == name).map(|row| row.1)
+}
+
+pub(crate) fn time(text: &str, field: &str) -> Result<String, String> {
+    to_utc(text).ok_or_else(|| format!("{field}: {text:?} is no time of RFC 3339"))
+}
 
 pub struct Note {
     pub pattern: &'static str,

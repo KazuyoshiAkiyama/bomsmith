@@ -13,6 +13,7 @@ use super::{
     Vulnerability,
 };
 use crate::claims::text;
+use crate::csaf::{KEPT as CSAF, only_in_kept_value};
 use crate::elements::BOMSMITH;
 use crate::extract::lost_dependents;
 use crate::{Note, Report, Written};
@@ -99,7 +100,7 @@ pub fn write(graph: &Graph, identity: Identity) -> Result<Written, String> {
     if statements.is_empty() {
         return Err("no VEX statement is in the document".to_owned());
     }
-    writer.lose_other_security(&vulnerabilities);
+    writer.lose_others(&vulnerabilities);
     writer.report.losses.extend(lost_dependents(graph, LOSS));
     statements.sort_unstable_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
     let contents: Vec<_> = statements
@@ -152,8 +153,15 @@ impl Writer<'_> {
         });
     }
 
-    fn lose_other_security(&mut self, written: &BTreeSet<Term>) {
+    fn lose_others(&mut self, written: &BTreeSet<Term>) {
         for (node, properties) in &self.graph.nodes {
+            if is_a(properties, "SpdxDocument") {
+                for (name, value) in self.kept_of_csaf(properties) {
+                    for detail in only_in_kept_value(&name, &value) {
+                        self.lose(node, format!("{CSAF}{name}: {detail}"));
+                    }
+                }
+            }
             let class = types(properties).map(|class| short(&key(class)));
             let Some(class) = class
                 .into_iter()
@@ -181,7 +189,14 @@ impl Writer<'_> {
             if !written.contains(&&*property) {
                 for value in values.iter() {
                     let name = property.trim_start_matches("security_");
-                    self.lose(node, format!("{name}: {}", key(value)));
+                    let below = self
+                        .graph
+                        .nodes
+                        .get(value)
+                        .filter(|_| property == "externalRef");
+                    let locator = below.and_then(|of| text(of, "locator"));
+                    let value = locator.unwrap_or_else(|| key(value).into_owned());
+                    self.lose(node, format!("{name}: {value}"));
                 }
             }
         }
@@ -257,14 +272,28 @@ impl Writer<'_> {
         }
         for entry in self.extension_entries(properties) {
             let name = text(entry, "extension_cdxPropName").unwrap_or_default();
+            let value = text(entry, "extension_cdxPropValue").unwrap_or_default();
             if !name.starts_with("bomsmith:") {
-                let value = text(entry, "extension_cdxPropValue").unwrap_or_default();
                 lost.push(format!("extension: {name}: {value}"));
             }
+        }
+        for (name, value) in self.kept_of_csaf(properties) {
+            let found = only_in_kept_value(&name, &value).into_iter();
+            lost.extend(found.map(|found| format!("{CSAF}{name}: {found}")));
         }
         for detail in lost {
             self.lose(node, detail);
         }
+    }
+
+    fn kept_of_csaf(&self, properties: &Properties) -> Vec<(String, String)> {
+        let entries = self.extension_entries(properties).into_iter();
+        let kept = entries.filter_map(|entry| {
+            let name = text(entry, "extension_cdxPropName")?;
+            let name = name.strip_prefix(CSAF)?.to_owned();
+            Some((name, text(entry, "extension_cdxPropValue")?))
+        });
+        kept.collect()
     }
 
     fn kept(&self, properties: &Properties) -> BTreeMap<String, String> {

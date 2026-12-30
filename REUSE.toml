@@ -83,6 +83,24 @@ SPDX-License-Identifier = "CC0-1.0"
 SPDX-FileComment = "Retrieved from openvex_json_schema.json of https://github.com/openvex/spec, commit 93139bd. The license is that of the repository, which names no copyright holder."
 
 [[annotations]]
+path = "spec-sources/schemas/csaf-2.0.schema.json"
+precedence = "override"
+SPDX-FileCopyrightText = "OASIS Open 2022. All Rights Reserved."
+SPDX-License-Identifier = "LicenseRef-OASIS-Notices"
+SPDX-FileComment = "Retrieved from https://docs.oasis-open.org/csaf/csaf/v2.0/os/schemas/csaf_json_schema.json."
+
+[[annotations]]
+path = [
+  "spec-sources/schemas/cvss-2.0.schema.json",
+  "spec-sources/schemas/cvss-3.0.schema.json",
+  "spec-sources/schemas/cvss-3.1.schema.json",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2017-2021 FIRST.ORG, INC."
+SPDX-License-Identifier = "BSD-3-Clause"
+SPDX-FileComment = "Retrieved from https://www.first.org/cvss/."
+
+[[annotations]]
 path = "spec-sources/schemas/spdx-3.0.1.schema.json"
 precedence = "override"
 SPDX-FileCopyrightText = "NOASSERTION"

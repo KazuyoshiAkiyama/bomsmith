@@ -1,0 +1,129 @@
+{
+  "document": {
+    "category": "csaf_vex",
+    "csaf_version": "2.0",
+    "publisher": {
+      "category": "vendor",
+      "name": "Example Security",
+      "namespace": "https://example.org"
+    },
+    "title": "VEX of web 2.1.0",
+    "tracking": {
+      "id": "WEB-2026-1",
+      "status": "final",
+      "version": "1",
+      "initial_release_date": "2026-01-15T09:00:00Z",
+      "current_release_date": "2026-01-15T09:00:00Z",
+      "revision_history": [
+        {
+          "number": "1",
+          "date": "2026-01-15T09:00:00Z",
+          "summary": "Initial version"
+        }
+      ]
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "Example",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "web",
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "2.1.0",
+                "product": {
+                  "product_id": "WEB",
+                  "name": "web 2.1.0",
+                  "product_identification_helper": {
+                    "purl": "pkg:npm/web@2.1.0"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "full_product_names": [
+      {
+        "product_id": "OPENSSL",
+        "name": "openssl 3.0.11",
+        "product_identification_helper": {
+          "purl": "pkg:generic/openssl@3.0.11"
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "category": "default_component_of",
+        "product_reference": "OPENSSL",
+        "relates_to_product_reference": "WEB",
+        "full_product_name": {
+          "product_id": "WEB:OPENSSL",
+          "name": "openssl 3.0.11 in web 2.1.0"
+        }
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2026-0001",
+      "notes": [
+        {
+          "category": "description",
+          "text": "A flaw in the server of openssl."
+        }
+      ],
+      "product_status": {
+        "known_not_affected": [
+          "WEB:OPENSSL"
+        ]
+      },
+      "flags": [
+        {
+          "label": "vulnerable_code_not_in_execute_path",
+          "product_ids": [
+            "WEB:OPENSSL"
+          ]
+        }
+      ],
+      "threats": [
+        {
+          "category": "impact",
+          "details": "web does not start the server that has the flaw.",
+          "product_ids": [
+            "WEB:OPENSSL"
+          ]
+        }
+      ]
+    },
+    {
+      "cve": "CVE-2026-0002",
+      "notes": [
+        {
+          "category": "description",
+          "text": "A flaw in web."
+        }
+      ],
+      "product_status": {
+        "known_affected": [
+          "WEB"
+        ]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Update to web 2.1.1.",
+          "product_ids": [
+            "WEB"
+          ]
+        }
+      ]
+    }
+  ]
+}

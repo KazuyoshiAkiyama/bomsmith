@@ -139,7 +139,7 @@ pub(super) fn validate(files: &Files, context: &str, options: &[&str]) -> Result
     match format {
         Format::Spdx2 => outcomes.push(check_spdx2(&json)),
         Format::CycloneDx => outcomes.push(check_cyclonedx(&json)),
-        Format::Spdx3 | Format::OpenVex => {}
+        Format::Spdx3 | Format::OpenVex | Format::Csaf => {}
     }
     if format == Format::Spdx3 {
         let bytes = with_graph(json).map_or(bytes, |json| json.to_string().into_bytes());

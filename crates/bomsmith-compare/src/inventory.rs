@@ -36,8 +36,7 @@ pub struct Inventory<'s> {
 type Hashes<'s> = BTreeMap<&'s str, BTreeSet<&'s str>>;
 type Versions<'s> = BTreeMap<Option<Cow<'s, str>>, Hashes<'s>>;
 
-/// Trivy writes the epoch of a Debian or RPM package in a qualifier, and Syft writes it in the version.
-fn version(component: &Component) -> Option<Cow<'_, str>> {
+fn version_with_epoch(component: &Component) -> Option<Cow<'_, str>> {
     let of_purl = component.all(Field::PackageUrl).find_map(|purl| {
         let path = purl.compared.split(['?', '#']).next()?;
         let version = path[package_of(path).len()..].strip_prefix('@')?;
@@ -110,8 +109,7 @@ impl<'s> Inventory<'s> {
         inventory
     }
 
-    /// The epoch of a package is only in the Package URL, so that tells it from another with the same label.
-    pub fn label(&self, place: usize, other: &str) -> String {
+    pub fn label_unlike(&self, place: usize, other: &str) -> String {
         let component = &self.components[place];
         let label = label(component);
         match component.shown(Field::PackageUrl) {
@@ -133,7 +131,7 @@ impl<'s> Inventory<'s> {
             component.kind == wanted.kind && !(has_purl(wanted) && has_purl(component))
         });
         places.extend(of_name);
-        let Some(wanted) = version(wanted) else {
+        let Some(wanted) = version_with_epoch(wanted) else {
             let places: Vec<usize> = places.into_iter().collect();
             return if places.is_empty() {
                 Found::Gone
@@ -143,7 +141,7 @@ impl<'s> Inventory<'s> {
         };
         let places = places
             .into_iter()
-            .filter_map(|place| Some((place, version(&self.components[place])?)));
+            .filter_map(|place| Some((place, version_with_epoch(&self.components[place])?)));
         let (here, others): (Vec<_>, Vec<_>) = places.partition(|(_, version)| *version == wanted);
         let only_places =
             |found: Vec<(usize, Cow<str>)>| found.into_iter().map(|of| of.0).collect();
@@ -154,7 +152,6 @@ impl<'s> Inventory<'s> {
         }
     }
 
-    /// The places themselves, and everything that they need directly or indirectly.
     pub fn with_dependencies(&self, places: &[usize]) -> BTreeSet<usize> {
         let mut found: BTreeSet<usize> = places.iter().copied().collect();
         let mut open = places.to_vec();
@@ -176,18 +173,18 @@ impl<'s> Inventory<'s> {
     fn packages(
         &self,
         places: &BTreeSet<usize>,
-        with_files: bool,
+        both_have_files: bool,
     ) -> BTreeMap<&'s str, Versions<'s>> {
         let mut packages: BTreeMap<&str, Versions> = BTreeMap::new();
         for place in places {
             let component = &self.components[*place];
-            if component.kind == "file" && !with_files {
+            if component.kind == "file" && !both_have_files {
                 continue;
             }
             let purl = component.compared(Field::PackageUrl).map(package_of);
             let name = purl.or_else(|| component.compared(Field::Name));
             let versions = packages.entry(name.unwrap_or("a component without a name"));
-            let version = version(component);
+            let version = version_with_epoch(component);
             let hashes = versions.or_default().entry(version).or_default();
             for hash in component.all(Field::Hashes) {
                 let (algorithm, value) = hash.compared.split_once(':').unwrap_or_default();
@@ -203,10 +200,9 @@ impl<'s> Inventory<'s> {
         old: &Inventory,
         old_places: &[usize],
     ) -> Vec<String> {
-        // CycloneDX of Trivy and Syft has no files, and their SPDX 2 has them.
-        let with_files = self.has_files() && old.has_files();
-        let after = self.packages(&self.with_dependencies(places), with_files);
-        let before = old.packages(&old.with_dependencies(old_places), with_files);
+        let both_have_files = self.has_files() && old.has_files();
+        let after = self.packages(&self.with_dependencies(places), both_have_files);
+        let before = old.packages(&old.with_dependencies(old_places), both_have_files);
         let names: BTreeSet<&str> = before.keys().chain(after.keys()).copied().collect();
         let nothing = Versions::new();
         let mut changes = Vec::new();

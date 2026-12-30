@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-30 | The `vex` commands read CSAF 2.0 documents of the category `csaf_vex`, and `vex validate` checks CSAF with the schemas of OASIS and FIRST (B78). |
 | 2026-12-30 | `vex merge` makes one VEX document of several, with a policy for the authors. |
 | 2026-12-30 | `vex diff` compares the claims of two VEX documents, and `vex drift` compares claims with the SBOM of today, the approved one, and scanner results. |
 | 2026-12-30 | `vex extract` writes the VEX statements of an SBOM as OpenVEX, and the SBOM without its security elements. |

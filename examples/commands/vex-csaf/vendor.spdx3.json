@@ -1,0 +1,248 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/csaf/web-2026-1.json#author",
+      "creationInfo": "_:creationinfo",
+      "name": "Example Security"
+    },
+    {
+      "type": "SoftwareAgent",
+      "spdxId": "https://example.org/csaf/web-2026-1.json#bomsmith",
+      "creationInfo": "_:creationinfo",
+      "name": "bomsmith"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/csaf/web-2026-1.json#bomsmith-tool",
+      "creationInfo": "_:creationinfo",
+      "name": "bomsmith"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/csaf/web-2026-1.json#document",
+      "comment": "Made by bomsmith from a VEX document. This is not an SBOM. It lists only the products that the VEX statements name, and their dependencies are unknown.",
+      "creationInfo": {
+        "type": "CreationInfo",
+        "created": "2026-01-01T00:00:00Z",
+        "createdBy": [
+          "https://example.org/csaf/web-2026-1.json#author",
+          "https://example.org/csaf/web-2026-1.json#bomsmith"
+        ],
+        "createdUsing": [
+          "https://example.org/csaf/web-2026-1.json#bomsmith-tool"
+        ],
+        "specVersion": "3.0.1"
+      },
+      "element": [
+        "https://example.org/csaf/web-2026-1.json#author",
+        "https://example.org/csaf/web-2026-1.json#bomsmith",
+        "https://example.org/csaf/web-2026-1.json#bomsmith-tool",
+        "https://example.org/csaf/web-2026-1.json#product-OPENSSL",
+        "https://example.org/csaf/web-2026-1.json#product-WEB",
+        "https://example.org/csaf/web-2026-1.json#statement-1-known_not_affected-WEB%3AOPENSSL",
+        "https://example.org/csaf/web-2026-1.json#statement-2-known_affected-WEB",
+        "https://example.org/csaf/web-2026-1.json#vendor-Example",
+        "https://example.org/csaf/web-2026-1.json#vulnerability-CVE-2026-0001",
+        "https://example.org/csaf/web-2026-1.json#vulnerability-CVE-2026-0002"
+      ],
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:csaf:document",
+              "extension_cdxPropValue": "{\"category\":\"csaf_vex\",\"csaf_version\":\"2.0\",\"publisher\":{\"category\":\"vendor\",\"name\":\"Example Security\",\"namespace\":\"https://example.org\"},\"title\":\"VEX of web 2.1.0\",\"tracking\":{\"current_release_date\":\"2026-01-15T09:00:00Z\",\"id\":\"WEB-2026-1\",\"initial_release_date\":\"2026-01-15T09:00:00Z\",\"revision_history\":[{\"date\":\"2026-01-15T09:00:00Z\",\"number\":\"1\",\"summary\":\"Initial version\"}],\"status\":\"final\",\"version\":\"1\"}}"
+            }
+          ]
+        }
+      ],
+      "externalRef": [
+        {
+          "type": "ExternalRef",
+          "externalRefType": "vulnerabilityExploitabilityAssessment",
+          "locator": [
+            "https://example.org/csaf/web-2026-1.json"
+          ]
+        }
+      ],
+      "name": "VEX of web 2.1.0",
+      "profileConformance": [
+        "security"
+      ],
+      "rootElement": [
+        "https://example.org/csaf/web-2026-1.json#statement-1-known_not_affected-WEB%3AOPENSSL",
+        "https://example.org/csaf/web-2026-1.json#statement-2-known_affected-WEB"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/csaf/web-2026-1.json#product-OPENSSL",
+      "creationInfo": "_:creationinfo",
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:csaf:full_product_name",
+              "extension_cdxPropValue": "openssl 3.0.11"
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:csaf:product_id",
+              "extension_cdxPropValue": "OPENSSL"
+            }
+          ]
+        },
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:csaf:relationship",
+              "extension_cdxPropValue": "{\"category\":\"default_component_of\",\"full_product_name\":{\"name\":\"openssl 3.0.11 in web 2.1.0\",\"product_id\":\"WEB:OPENSSL\"},\"product_reference\":\"OPENSSL\",\"relates_to_product_reference\":\"WEB\"}"
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:csaf:relationship_id",
+              "extension_cdxPropValue": "WEB:OPENSSL"
+            }
+          ]
+        }
+      ],
+      "name": "openssl",
+      "software_packageUrl": "pkg:generic/openssl@3.0.11",
+      "software_packageVersion": "3.0.11"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/csaf/web-2026-1.json#product-WEB",
+      "creationInfo": "_:creationinfo",
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:csaf:full_product_name",
+              "extension_cdxPropValue": "web 2.1.0"
+            },
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:csaf:product_id",
+              "extension_cdxPropValue": "WEB"
+            }
+          ]
+        }
+      ],
+      "name": "web",
+      "software_packageUrl": "pkg:npm/web@2.1.0",
+      "software_packageVersion": "2.1.0",
+      "suppliedBy": "https://example.org/csaf/web-2026-1.json#vendor-Example"
+    },
+    {
+      "type": "security_VexNotAffectedVulnAssessmentRelationship",
+      "spdxId": "https://example.org/csaf/web-2026-1.json#statement-1-known_not_affected-WEB%3AOPENSSL",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/csaf/web-2026-1.json#vulnerability-CVE-2026-0001",
+      "relationshipType": "doesNotAffect",
+      "security_assessedElement": "https://example.org/csaf/web-2026-1.json#product-OPENSSL",
+      "security_impactStatement": "web does not start the server that has the flaw.",
+      "security_justificationType": "vulnerableCodeNotInExecutePath",
+      "security_modifiedTime": "2026-01-15T09:00:00Z",
+      "security_publishedTime": "2026-01-15T09:00:00Z",
+      "security_vexVersion": "1",
+      "to": [
+        "https://example.org/csaf/web-2026-1.json#product-WEB"
+      ]
+    },
+    {
+      "type": "security_VexAffectedVulnAssessmentRelationship",
+      "spdxId": "https://example.org/csaf/web-2026-1.json#statement-2-known_affected-WEB",
+      "creationInfo": "_:creationinfo",
+      "from": "https://example.org/csaf/web-2026-1.json#vulnerability-CVE-2026-0002",
+      "relationshipType": "affects",
+      "security_actionStatement": "vendor_fix: Update to web 2.1.1.",
+      "security_modifiedTime": "2026-01-15T09:00:00Z",
+      "security_publishedTime": "2026-01-15T09:00:00Z",
+      "security_vexVersion": "1",
+      "to": [
+        "https://example.org/csaf/web-2026-1.json#product-WEB"
+      ]
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/csaf/web-2026-1.json#vendor-Example",
+      "creationInfo": "_:creationinfo",
+      "name": "Example"
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/csaf/web-2026-1.json#vulnerability-CVE-2026-0001",
+      "creationInfo": "_:creationinfo",
+      "description": "A flaw in the server of openssl.",
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:csaf:vulnerability",
+              "extension_cdxPropValue": "{\"cve\":\"CVE-2026-0001\",\"notes\":[{\"category\":\"description\",\"text\":\"A flaw in the server of openssl.\"}]}"
+            }
+          ]
+        }
+      ],
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "cve",
+          "identifier": "CVE-2026-0001"
+        }
+      ],
+      "name": "CVE-2026-0001"
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/csaf/web-2026-1.json#vulnerability-CVE-2026-0002",
+      "creationInfo": "_:creationinfo",
+      "description": "A flaw in web.",
+      "extension": [
+        {
+          "type": "extension_CdxPropertiesExtension",
+          "extension_cdxProperty": [
+            {
+              "type": "extension_CdxPropertyEntry",
+              "extension_cdxPropName": "bomsmith:csaf:vulnerability",
+              "extension_cdxPropValue": "{\"cve\":\"CVE-2026-0002\",\"notes\":[{\"category\":\"description\",\"text\":\"A flaw in web.\"}],\"remediations\":[{\"category\":\"vendor_fix\",\"details\":\"Update to web 2.1.1.\",\"product_ids\":[\"WEB\"]}]}"
+            }
+          ]
+        }
+      ],
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "cve",
+          "identifier": "CVE-2026-0002"
+        }
+      ],
+      "name": "CVE-2026-0002"
+    },
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo",
+      "comment": "Made by bomsmith from the VEX document https://example.org/csaf/web-2026-1.json",
+      "created": "2026-01-15T09:00:00Z",
+      "createdBy": [
+        "https://example.org/csaf/web-2026-1.json#author"
+      ],
+      "createdUsing": [
+        "https://example.org/csaf/web-2026-1.json#bomsmith-tool"
+      ],
+      "specVersion": "3.0.1"
+    }
+  ]
+}

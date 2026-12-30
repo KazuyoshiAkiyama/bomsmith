@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use bomsmith_check::syntax::{is_cpe_22, is_cpe_23, is_package_url};
 use bomsmith_compare::name_and_version;
-use bomsmith_convert::cdx_to_spdx3::{digest, to_utc};
+use bomsmith_convert::cdx_to_spdx3::digest;
 use bomsmith_model::graph::Term;
 use bomsmith_model::json::{self, Json, Object};
 use bomsmith_model::record::{Value, unread_keys};
@@ -11,16 +11,7 @@ use super::{
     CONTEXT, Component, Document, HASHES, JUSTIFICATIONS, KEPT, STATUSES, Statement, Vulnerability,
 };
 use crate::elements::{Elements, Source, is_iri};
-use crate::{Note, Read, Report};
-
-fn found<'t>(table: &[(&str, &'t str)], name: &str) -> Option<&'t str> {
-    let mut rows = table.iter();
-    rows.find(|(openvex, _)| *openvex == name).map(|row| row.1)
-}
-
-fn time(text: &str, field: &str) -> Result<String, String> {
-    to_utc(text).ok_or_else(|| format!("{field}: {text:?} is no time of RFC 3339"))
-}
+use crate::{Note, Read, Report, found, time};
 
 const HASH: &str = "hash ";
 
@@ -82,7 +73,7 @@ pub fn read(bytes: &[u8], time_of_run: &str) -> Result<Read, String> {
     let elements = Elements::new(&Source {
         document_id: name,
         base,
-        author: document.author.as_deref(),
+        author: document.author.as_deref().map(|author| ("Agent", author)),
         tooling: document.tooling.as_deref(),
         time: &timestamp,
         time_of_run,
@@ -293,7 +284,7 @@ impl Reader {
             let Claimed { iri, is_new } =
                 self.claim_iri(wanted, &format!("supplier {supplier}"), location);
             if is_new {
-                self.elements.agent(&iri, supplier);
+                self.elements.agent(&iri, "Agent", supplier);
             }
             self.elements.link(node, "suppliedBy", &iri);
         }

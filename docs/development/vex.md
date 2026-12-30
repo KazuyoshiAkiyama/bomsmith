@@ -37,6 +37,17 @@ A claim is what one author says about one vulnerability in one product. It has t
 - **Time.** The time of a claim is `security_modifiedTime`, or else `security_publishedTime`, or else the time of the document.
 - **Withdrawn.** A claim with `security_withdrawnTime` does not count.
 
+## Reading CSAF
+[mapping/spdx3-csaf.md](mapping/spdx3-csaf.md) has the mapping. These points are details of the implementation.
+
+- `bomsmith:csaf:relationship` on the part has the whole entry of `relationships` as JSON, so a writer has its category, its name, and both products.
+- A relationship whose product is a relationship itself is an error, because SPDX 3 has no place for a part of a part.
+- A second entry of `vulnerabilities` with the same name gets the suffix `-<n>` in its IRI, where `n` is its place in the file. The suffix is added again when that IRI is taken too.
+- For a branch below a branch of the same category, the product has the inner name, and `bomsmith:csaf:branch:<category>` has the outer one.
+- The reader reports a CVSS field that the vector does not have, the date of an impact threat when a later one is for the same product, and a score that names no product.
+- A product id is local to its document. `bomsmith merge` and `vex merge` therefore use the first id of a component and do not call a different id a conflict. The kept relationships of every input stay.
+- When an ignored document leaves no statement to read, the command writes nothing and exits with 2.
+
 ## `vex extract`
 
 The VEX statements go to the files of `--openvex` and `--csaf`. At least one of the two is required.
@@ -86,7 +97,9 @@ The first author in `authors` wins over the ones after it. An `exception` wins o
 
 A claim about a Package URL without a version is for every version, so `version-changed` does not apply to it. Of the qualifiers of a Package URL, only `arch`, `classifier`, `os`, `platform`, and `type` tell two packages apart, and `epoch` is a part of the version. Others, such as `distro` and `tag`, change with an update or with the tool. When an option is absent, the report names the checks that did not run.
 
-`basis-changed` follows the relationships from the product, and from the part, to every dependency in the approved SBOM and in the SBOM of today. A dependency that was added or removed, or that has another version or hash, is a change. It follows only these relationships: `contains`, `dependsOn`, `hasDynamicLink`, `hasStaticLink`, `hasOptionalComponent`, `hasOptionalDependency`, `hasPrerequisite`, and `hasProvidedDependency`. Tools, tests, and documentation do not count. There is one finding for each claim, and it lists the changes. A part that the SBOM no longer has is a change too. Files count only when both SBOMs have files.
+`basis-changed` follows the relationships from the product, and from the part, to every dependency in the approved SBOM and in the SBOM of today. A dependency that was added or removed, or that has another version or hash, is a change. It follows only these relationships: `contains`, `dependsOn`, `hasDynamicLink`, `hasStaticLink`, `hasOptionalComponent`, `hasOptionalDependency`, `hasPrerequisite`, and `hasProvidedDependency`. Tools, tests, and documentation do not count.
+
+There is one finding for each claim, and it lists the changes. A part that the SBOM no longer has is a change too. Files count only when both SBOMs have files.
 
 `--detected` reads CycloneDX, SPDX 3, and OpenVEX. Trivy writes the first two with `--scanners vuln`, and Trowl writes OpenVEX. Of the statements of one author about one product, the newest counts. A CycloneDX scan can name a component of the SBOM with a BOM-Link. A vulnerability for which the scan names no component is `undecided`. When a claim names an IRI that the VEX document does not describe, the SBOM of today or the approved one tells which component it is.
 

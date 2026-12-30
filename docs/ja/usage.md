@@ -343,22 +343,24 @@ CSV のファイルは、カンマで区切る。文書の名前、各コンポ�
 
 ## VEX 文書の読み取り
 
-VEX 文書は、製品が脆弱性の影響を受けるかどうかを示す。bomsmith は [OpenVEX](https://github.com/openvex/spec) 0.2 を読む。
+VEX 文書は、製品が脆弱性の影響を受けるかどうかを示す。bomsmith は [OpenVEX](https://github.com/openvex/spec) 0.2 と [CSAF](https://docs.oasis-open.org/csaf/csaf/v2.0/os/csaf-v2.0-os.html) 2.0 を読む。CSAF では、カテゴリが `csaf_vex` の文書を読む。別のカテゴリの CSAF 文書は、カテゴリ名を示す警告を表示して無視する。
 
 ```sh
 bomsmith vex validate CONTEXT INPUT REPORT [--sarif FILE]
 bomsmith vex to-spdx3 CONTEXT INPUT OUTPUT REPORT
 ```
 
-`vex validate` は、`INPUT` をその形式の公式 JSON Schema だけで検査する。形式は内容から判別し、OpenVEX 0.2、CycloneDX 1.6、SPDX 3.0.1 に対応する。`REPORT` の形式は `validate` の報告と同じである。
+`vex validate` は、`INPUT` をその形式の公式 JSON Schema だけで検査する。形式は内容から判別し、OpenVEX 0.2、CSAF 2.0、CycloneDX 1.6、SPDX 3.0.1 に対応する。`REPORT` の形式は `validate` の報告と同じである。CSAF の場合は、CSAF の仕様の6節にあるテストを実行していないことも `REPORT` に記載する。
 
-`vex to-spdx3` は、OpenVEX 文書の判定を SPDX 3.0.1 の文書として書く。出力のパッケージは、判定に書かれた Package URL の名前とバージョンを持つ。出力は SBOM ではなく、そのことを次の形で示す。
+`vex to-spdx3` は、OpenVEX か CSAF の文書の判定を SPDX 3.0.1 の文書として書く。OpenVEX の場合、出力のパッケージは、判定に書かれた Package URL の名前とバージョンを持つ。CSAF の場合は、`product_name` と `product_version` のブランチの値を持つ。ブランチがなければ、Package URL の値を使う。出力は SBOM ではなく、そのことを次の形で示す。
 
 - `software_Sbom` はなく、プロファイルは `security` だけである。`SpdxDocument` のコメントにも、SBOM ではないと書かれている。
-- `SpdxDocument` の外部参照は、OpenVEX 文書の `@id` を持つ。
-- 判定の `createdBy` は OpenVEX 文書の作者であり、`CreationInfo` のコメントは元の文書を示す。SBOM にマージしても、この2つは残る。
+- `SpdxDocument` の外部参照は、OpenVEX 文書の `@id` を持つ。CSAF の場合は、カテゴリが `self` の参照の `url` を持つ。
+- 判定の `createdBy` は OpenVEX 文書の作者か CSAF 文書の発行者であり、`CreationInfo` のコメントは元の文書を示す。SBOM にマージしても、この2つは残る。
 
 `REPORT` には2つのリストがある。`losses` は、OpenVEX で定義されていないフィールドなど、出力にない値を示す。`warnings` は、SPDX 3 にないハッシュアルゴリズムなど、出力で別の形になった値を示す。製品、脆弱性、既知の状態のいずれかがない判定はエラーになる。`action_statement` のない `affected` と、`justification` も `impact_statement` もない `not_affected` もエラーになる。どちらも、OpenVEX と SPDX 3 で必須の値だからである。
+
+CSAF でも、同じ理由が必要である。`known_affected` の製品には `remediations` の項目が、`known_not_affected` の製品には `flags` の項目かカテゴリが `impact` の脅威が必要である。部品の中の部品を示す製品は、SPDX 3 に書く場所がないためエラーになる。出力には、CVSS 2 と CVSS 3 のスコアも入る。
 
 CycloneDX 文書の VEX の判定を変換する場合は、`bomsmith convert cdx` を使う。
 
@@ -382,7 +384,7 @@ OpenVEX の作者は、文書全体で1つである。SBOM の判定に複数の
 bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|spdx3) [--policy FILE] INPUT INPUT...
 ```
 
-`vex merge` は、複数の VEX 文書を1つにまとめる。入力には、OpenVEX のほか、VEX の判定を含む SPDX 3 か CycloneDX の SBOM を指定できる。出力の形式は `--to` で指定する。出力に入るのは、VEX の判定と、判定の対象の製品だけである。脆弱性と製品の組ごとに、次の順で判定を1つ選ぶ。
+`vex merge` は、複数の VEX 文書を1つにまとめる。入力には、OpenVEX と CSAF のほか、VEX の判定を含む SPDX 3 か CycloneDX の SBOM を指定できる。出力の形式は `--to` で指定する。出力に入るのは、VEX の判定と、判定の対象の製品だけである。脆弱性と製品の組ごとに、次の順で判定を1つ選ぶ。
 
 1. 同じ作者の判定が食い違う場合は、最も新しい判定を採用する。
 2. 作者が違う判定の状態が食い違う場合は、ポリシーで決める。
@@ -410,7 +412,7 @@ reason = "The upstream project tested this version"
 bomsmith vex diff CONTEXT OLD NEW REPORT
 ```
 
-`vex diff` は、`NEW` で追加、削除、変更された判定を表示する。入力には、OpenVEX のほか、VEX の判定を含む SPDX 3 か CycloneDX の SBOM を指定できる。1つの判定は、1人の作者が、1つの製品の1つの脆弱性について述べた内容である。同じ製品と脆弱性について、同じ作者の判定がファイルに複数ある場合は、最も新しい判定を比較する。
+`vex diff` は、`NEW` で追加、削除、変更された判定を表示する。入力には、OpenVEX と CSAF のほか、VEX の判定を含む SPDX 3 か CycloneDX の SBOM を指定できる。1つの判定は、1人の作者が、1つの製品の1つの脆弱性について述べた内容である。同じ製品と脆弱性について、同じ作者の判定がファイルに複数ある場合は、最も新しい判定を比較する。
 
 比較するのは、状態、根拠、影響の説明、状態の補足、対応の内容である。`REPORT` の `onlyTimeChanged` は、時刻だけが変わった判定の件数を示す。違いがあっても、終了コードは0である。
 
@@ -435,7 +437,7 @@ bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]..
 
 ツールや形式が違うと、記載されるコンポーネントと関係も変わる。このため、2つの SBOM は同じツールを使い、同じ形式で作成する。
 
-`--detected` には、CycloneDX、SPDX 3、OpenVEX のいずれかで書かれたスキャナーの結果を指定する。このオプションは複数回指定できる。スキャナーが製品の部品を示している場合は、製品についての判定がその部品にも適用される。例えば Trivy では、`trivy image --format cyclonedx --scanners vuln` でこの形式のファイルを作成できる。`--policy` の形式は `vex merge` と同じである。
+`--detected` には、CycloneDX、SPDX 3、OpenVEX、CSAF のいずれかで書かれたスキャナーの結果を指定する。このオプションは複数回指定できる。スキャナーが製品の部品を示している場合は、製品についての判定がその部品にも適用される。例えば Trivy では、`trivy image --format cyclonedx --scanners vuln` でこの形式のファイルを作成できる。`--policy` の形式は `vex merge` と同じである。
 
 バージョンのない Package URL への判定は、すべてのバージョンを対象とする。製品への判定は、その製品が必要とするものからスキャナーが検出した脆弱性も対象に含む。オプションを省略した場合は、確認できなかった項目を `not-checked` で示す。
 

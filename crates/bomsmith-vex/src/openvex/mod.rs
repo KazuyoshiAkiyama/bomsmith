@@ -10,7 +10,7 @@ use bomsmith_model::record::{Field, Record, Value, records};
 const KEPT: &str = "bomsmith:openvex:";
 const CONTEXT: &str = "https://openvex.dev/ns/v0.2.";
 
-const STATUSES: [(&str, &str, &str); 4] = [
+pub(crate) const STATUSES: [(&str, &str, &str); 4] = [
     (
         "not_affected",
         "security_VexNotAffectedVulnAssessmentRelationship",
@@ -33,7 +33,7 @@ const STATUSES: [(&str, &str, &str); 4] = [
     ),
 ];
 
-const JUSTIFICATIONS: [(&str, &str); 5] = [
+pub(crate) const JUSTIFICATIONS: [(&str, &str); 5] = [
     ("component_not_present", "componentNotPresent"),
     ("vulnerable_code_not_present", "vulnerableCodeNotPresent"),
     (
