@@ -61,10 +61,24 @@ Each page shows where each SPDX 2.3 element went in the output. The files are in
 
 SBOM = """# SBOM of bomsmith
 
-This SBOM lists the crates that bomsmith {version} is built from. You can [open it in the viewer](sbom/viewer.html). These files are available for download.
+This SBOM lists the crates that bomsmith {version} is built from, and their known vulnerabilities. You can [open it in the viewer](sbom/viewer.html). These files are available for download.
 
 - [`bomsmith.spdx3.json`](sbom/bomsmith.spdx3.json) in SPDX 3.0.1
 - [`bomsmith.cdx.json`](sbom/bomsmith.cdx.json) in CycloneDX 1.6
+
+## Vulnerabilities
+
+| Item | Value |
+| --- | --- |
+| Known vulnerabilities | {count} |
+| Time of the scan | {scanned} |
+| Source | [OSV](https://osv.dev), which includes the RustSec advisories |
+
+| Vulnerability | Crate | Fixed in |
+| --- | --- | --- |
+{findings}
+
+The scan covers every crate in this SBOM. It compares names and versions only, so a listed vulnerability does not always affect bomsmith. The list leaves out notices without a vulnerability, such as the notice that a crate is no longer maintained. Both files contain the vulnerabilities and a note with the time of the scan. The viewer shows the vulnerabilities on the **Vulnerabilities** tab.
 
 ## Origin
 
@@ -76,7 +90,7 @@ This SBOM lists the crates that bomsmith {version} is built from. You can [open 
 | Conversion to SPDX 3.0.1 | bomsmith, built from the same commit (Apache-2.0) |
 | Viewer | [spdx3tohtml](https://github.com/KazuyoshiAkiyama/spdx3tohtml) (MIT) |
 
-Each change of the `main` branch builds this page and the SBOM again. The creation time in the SBOM is the time of the commit, so the same commit and the same tools give the same files. [`scripts/self_sbom.py`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/scripts/self_sbom.py) makes both files. It removes the optional crates that bomsmith does not use from the output of cargo-cyclonedx, and replaces the local folder names with the address of the commit.
+Each change of the `main` branch builds this page and the SBOM again, and so does a daily run, which repeats the scan. If OSV does not answer, the site keeps the last version of this page. The creation time in the SBOM is the time of the commit. [`scripts/self_sbom.py`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/scripts/self_sbom.py) makes both files. It removes the optional crates that bomsmith does not use from the output of cargo-cyclonedx, and replaces the local folder names with the address of the commit.
 
 ## Content
 
@@ -615,8 +629,18 @@ def index_page(text: str, target: str, names) -> str:
     return document_head(heading, target) + text.format(links=links)
 
 
+def rows_of_findings(document) -> str:
+    crates = {c["bom-ref"]: f"`{c['name']}` {c['version']}" for c in [document["metadata"]["component"], *document["components"]]}
+    rows = [f"| [{v['id']}]({v['source']['url']}) | {', '.join(crates[a['ref']] for a in v['affects'])} | {v.get('recommendation', '').removeprefix('Fixed in ')} |"
+            for v in document.get("vulnerabilities", [])]
+    return "\n".join(rows)
+
+
 def sbom_page(text: str, target: str, document) -> str:
     heading, text = text.split("\n", 1)
+    findings = rows_of_findings(document)
+    if not findings:
+        text = re.sub(r"\|.+\|\n\| --- \| --- \| --- \|\n\{findings\}\n\n", "", text)
     metadata = document["metadata"]
     root = metadata["component"]
     commit = re.search(r"%40([0-9a-f]{40})#", root["purl"])[1]
@@ -625,6 +649,8 @@ def sbom_page(text: str, target: str, document) -> str:
     return document_head(heading, target) + text.format(
         version=root["version"], commit=commit, short_commit=commit[:7], created=metadata["timestamp"][:16].replace("T", " ") + " UTC",
         generator=metadata["tools"][0]["version"], own=len(own) + 1, external=len(crates) - len(own),
+        count=self_sbom.count(document.get("vulnerabilities", [])), scanned=document["annotations"][0]["timestamp"][:16].replace("T", " ") + " UTC",
+        findings=findings,
         build=sum(c.get("scope") == "excluded" for c in crates))
 
 

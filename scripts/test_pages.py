@@ -216,12 +216,12 @@ def generated_sbom(tree: str):
         "metadata": {
             "timestamp": "2026-01-02T03:04:05.000000000Z",
             "tools": [{"name": "cargo-cyclonedx", "version": "9.8.7"}],
-            "component": {"bom-ref": f"path+file://{tree}/bomsmith#1.2.3", "version": "1.2.3", "purl": "pkg:cargo/bomsmith@1.2.3?download_url=file://.",
+            "component": {"bom-ref": f"path+file://{tree}/bomsmith#1.2.3", "name": "bomsmith", "version": "1.2.3", "purl": "pkg:cargo/bomsmith@1.2.3?download_url=file://.",
                           "components": [{"purl": "pkg:cargo/bomsmith@1.2.3?download_url=file://.#src/main.rs"}]},
         },
         "components": [
-            {"bom-ref": f"path+file://{tree}/crates/a#1.2.3", "purl": "pkg:cargo/a@1.2.3?download_url=file://../crates/a"},
-            *({"bom-ref": f"registry+x#{name}@1.0.0", "purl": f"pkg:cargo/{name}@1.0.0+x", "scope": scope} for name, scope in (("b", "required"), ("c", "required"), ("d", "excluded"))),
+            {"bom-ref": f"path+file://{tree}/crates/a#1.2.3", "name": "a", "version": "1.2.3", "purl": "pkg:cargo/a@1.2.3?download_url=file://../crates/a"},
+            *({"bom-ref": f"registry+x#{name}@1.0.0", "name": name, "version": "1.0.0", "purl": f"pkg:cargo/{name}@1.0.0+x", "scope": scope} for name, scope in (("b", "required"), ("c", "required"), ("d", "excluded"))),
         ],
         "dependencies": [{"ref": f"path+file://{tree}/bomsmith#1.2.3", "dependsOn": [f"path+file://{tree}/crates/a#1.2.3"]}],
     }
@@ -259,6 +259,26 @@ class SelfSbom(unittest.TestCase):
             self_sbom.with_used_crates(document, edges | {(("c", "1"), ("e", "1"))})
 
 
+    def test_the_sbom_has_each_vulnerability_and_the_time_of_the_scan(self):
+        document = {"metadata": {"component": {"bom-ref": "r", "name": "bomsmith", "version": "1"}}, "components": [{"bom-ref": f"b-{version}", "name": "b", "version": version} for version in ("1.0.0+x", "0.9.0")]}
+        finding = {"id": "RUSTSEC-1", "names": ["CVE-1", "RUSTSEC-1", "TROVE-1"], "is_notice": False, "name": "b", "version": "1.0.0+x", "fixed": "1.0.1", "title": "t"}
+        merged = self_sbom.with_vulnerabilities(document, [finding, {**finding, "version": "0.9.0"}, {**finding, "id": "RUSTSEC-2", "is_notice": True}], "2026-01-02T03:04:05Z")
+        [vulnerability], [note] = merged["vulnerabilities"], merged["annotations"]
+        self.assertEqual([vulnerability["id"], vulnerability["affects"], [r["id"] for r in vulnerability["references"]], vulnerability["recommendation"]],
+                         ["RUSTSEC-1", [{"ref": "b-1.0.0+x"}, {"ref": "b-0.9.0"}], ["CVE-1"], "Fixed in 1.0.1"])
+        self.assertTrue(note["text"].endswith("the 3 crates of this SBOM: 1"))
+        row = "| [RUSTSEC-1](https://osv.dev/vulnerability/RUSTSEC-1) | `b` 1.0.0+x, `b` 0.9.0 | 1.0.1 |"
+        self.assertEqual(build_pages.rows_of_findings(merged), row)
+        clean = self_sbom.with_vulnerabilities(document, [], "2026-01-02T03:04:05Z")
+        self.assertNotIn("vulnerabilities", clean)
+        self.assertEqual((clean["annotations"][0]["timestamp"], clean["annotations"][0]["text"][-3:]), ("2026-01-02T03:04:05Z", ": 0"))
+        site = self_sbom.with_portable_names(generated_sbom("/tmp/x"), "/tmp/x", COMMIT)
+        for text in (build_pages.SBOM, build_pages.JAPANESE_SBOM.read_text(encoding="utf-8")):
+            pages = [build_pages.sbom_page(text, "sbom.html", self_sbom.with_vulnerabilities(site, found, "2026-01-02T03:04:05Z")) for found in ([{**finding, "version": "1.0.0"}], [])]
+            self.assertEqual([page.count("| --- | --- | --- |\n| [RUSTSEC-1]") for page in pages], [1, 0])
+            self.assertEqual([page.count("| --- | --- | --- |") for page in pages], [1, 0])
+
+
 class Site(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -269,7 +289,7 @@ class Site(unittest.TestCase):
         viewer.write_text("import sys\nopen(sys.argv[-1], 'w').close()\n", encoding="utf-8")
         sbom = Path(temporary.name) / "sbom"
         sbom.mkdir()
-        (sbom / self_sbom.CYCLONEDX).write_text(json.dumps(self_sbom.with_portable_names(generated_sbom("/tmp/x"), "/tmp/x", COMMIT)), encoding="utf-8")
+        (sbom / self_sbom.CYCLONEDX).write_text(json.dumps(self_sbom.with_vulnerabilities(self_sbom.with_portable_names(generated_sbom("/tmp/x"), "/tmp/x", COMMIT), [], "2026-02-03T04:05:06Z")), encoding="utf-8")
         (sbom / self_sbom.SPDX3).write_text("{}", encoding="utf-8")
         with mock.patch.dict(os.environ, SPDX3TOHTML=f"{sys.executable} {viewer}"):
             subprocess.run([sys.executable, build_pages.__file__, str(cls.site), str(sbom)], check=True, stdout=subprocess.DEVNULL)
@@ -287,9 +307,9 @@ class Site(unittest.TestCase):
         for page in (self.site / "sbom.md", self.site / "ja" / "sbom.md"):
             text = page.read_text(encoding="utf-8")
             with self.subTest(page=page):
-                for value in ("bomsmith 1.2.3", f"/tree/{COMMIT}", "| 2026-01-02 03:04 UTC |", "9.8.7"):
+                for value in ("bomsmith 1.2.3", f"/tree/{COMMIT}", "| 2026-01-02 03:04 UTC |", "| 2026-02-03 04:05 UTC |", "9.8.7"):
                     self.assertIn(value, text)
-                self.assertEqual(re.findall(r"(?m)^\| .+ \| (\d+) \|$", text), ["2", "3", "1"])
+                self.assertEqual(re.findall(r"(?m)^\| .+ \| (\d+) \|$", text), ["0", "2", "3", "1"])
 
     def test_the_images_of_every_page_exist(self):
         paths = re.findall(r"/(assets/[\w-]+\.png)", build_pages.CONFIG + build_pages.HEAD)

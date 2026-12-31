@@ -1,9 +1,23 @@
 # bomsmith の SBOM
 
-この SBOM は、bomsmith {version} のビルドに使うクレートのリストである。このリストは[ビューアー](../sbom/viewer-ja.html)で見られる。次のファイルはダウンロードできる。
+この SBOM は、bomsmith {version} のビルドに使うクレートと、その既知の脆弱性のリストである。このリストは[ビューアー](../sbom/viewer-ja.html)で見られる。次のファイルはダウンロードできる。
 
 - SPDX 3.0.1 の [`bomsmith.spdx3.json`](../sbom/bomsmith.spdx3.json)
 - CycloneDX 1.6 の [`bomsmith.cdx.json`](../sbom/bomsmith.cdx.json)
+
+## 脆弱性
+
+| 項目 | 値 |
+| --- | --- |
+| 既知の脆弱性の数 | {count} |
+| スキャンの時刻 | {scanned} |
+| 情報源 | [OSV](https://osv.dev)（RustSec の情報を含む） |
+
+| 脆弱性 | クレート | 修正版 |
+| --- | --- | --- |
+{findings}
+
+スキャンの対象は、この SBOM のすべてのクレートである。名前とバージョンだけを照合するため、表示された脆弱性が bomsmith に影響するとは限らない。メンテナンスが終了したという通知のように、脆弱性ではない情報は表示しない。脆弱性とスキャンの時刻は、どちらのファイルにも記録している。ビューアーでは、**脆弱性**タブに表示される。
 
 ## 来歴
 
@@ -15,7 +29,7 @@
 | SPDX 3.0.1 への変換 | 同じコミットからビルドした bomsmith（Apache-2.0） |
 | ビューアー | [spdx3tohtml](https://github.com/KazuyoshiAkiyama/spdx3tohtml)（MIT） |
 
-このページと SBOM は、`main` ブランチを変更するたびに作り直される。SBOM の作成時刻はコミットの時刻なので、コミットとツールが同じであれば、同じファイルになる。どちらのファイルも [`scripts/self_sbom.py`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/scripts/self_sbom.py) が生成する。このスクリプトは、bomsmith が使わないオプションのクレートを cargo-cyclonedx の出力から除き、ローカルのフォルダー名をコミットの URL に置き換える。
+このページと SBOM は、`main` ブランチを変更するたびに作り直される。変更がない日も、1日に1回スキャンして作り直す。OSV が応答しない場合、サイトには前回のページが残る。SBOM の作成時刻はコミットの時刻である。どちらのファイルも [`scripts/self_sbom.py`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/scripts/self_sbom.py) が生成する。このスクリプトは、bomsmith が使わないオプションのクレートを cargo-cyclonedx の出力から除き、ローカルのフォルダー名をコミットの URL に置き換える。
 
 ## 内容
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Write the SBOM of bomsmith at the last commit, in CycloneDX and in SPDX 3.0.1.
+"""Write the SBOM of bomsmith at the last commit, with the vulnerabilities that OSV lists now, in CycloneDX and in SPDX 3.0.1.
 
 Usage: scripts/self_sbom.py <output-dir>
-Needs cargo-cyclonedx. The bomsmith command comes from $BOMSMITH, default target/release/bomsmith.
+Needs cargo-cyclonedx and the network (osv.dev). The bomsmith command comes from $BOMSMITH, default target/release/bomsmith.
 """
 
+import datetime
 import json
 import os
 import re
@@ -14,11 +15,18 @@ import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
+import osv
+
 ROOT = Path(__file__).resolve().parent.parent
 CONTEXT = ROOT / "spec-sources" / "spdx-context.jsonld"
 REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith"
 CYCLONEDX = "bomsmith.cdx.json"
 SPDX3 = "bomsmith.spdx3.json"
+PAGES = {
+    "CVE": ("CVE", "https://www.cve.org/CVERecord?id={}"),
+    "GHSA": ("GitHub", "https://github.com/advisories/{}"),
+    "RUSTSEC": ("RustSec", "https://rustsec.org/advisories/{}.html"),
+}
 
 
 def git(*arguments) -> str:
@@ -93,6 +101,35 @@ def generate(tree: Path, commit: str):
     return with_used_crates(json.loads((tree / "bomsmith" / "sbom.json").read_text(encoding="utf-8")), edges_of_cargo_tree(listed.splitlines()))
 
 
+def references(finding) -> list:
+    known = [(name, *PAGES[name.partition("-")[0]]) for name in finding["names"] if name != finding["id"] and name.partition("-")[0] in PAGES]
+    return [{"id": name, "source": {"name": source, "url": page.format(name)}} for name, source, page in known]
+
+
+def with_vulnerabilities(document, findings, scanned: str):
+    root = document["metadata"]["component"]
+    crates = [root, *document["components"]]
+    refs = {(c["name"], c["version"]): c["bom-ref"] for c in crates}
+    by_crate = {}
+    for finding in findings:
+        if not finding["is_notice"]:
+            by_crate.setdefault((finding["id"], finding["name"]), []).append(finding)
+    vulnerabilities = [{
+        "bom-ref": f"{name}/{crate}", "id": name, "source": {"name": "OSV", "url": f"https://osv.dev/vulnerability/{name}"},
+        **({"references": others} if (others := references(same[0])) else {}),
+        **({"description": same[0]["title"]} if same[0]["title"] else {}),
+        **({"recommendation": f"Fixed in {same[0]['fixed']}"} if same[0]["fixed"] else {}),
+        "affects": [{"ref": refs[f["name"], f["version"]]} for f in same],
+    } for (name, crate), same in by_crate.items()]
+    note = {"subjects": [root["bom-ref"]], "annotator": {"component": {"type": "application", "name": "scripts/self_sbom.py"}}, "timestamp": scanned,
+            "text": f"Known vulnerabilities that OSV (https://osv.dev) lists for the {len(crates)} crates of this SBOM: {count(vulnerabilities)}"}
+    return {**document, **({"vulnerabilities": vulnerabilities} if vulnerabilities else {}), "annotations": [note]}
+
+
+def count(vulnerabilities) -> int:
+    return len({v["id"] for v in vulnerabilities})
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__)
@@ -103,6 +140,9 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as temporary:
         tree = Path(temporary).resolve()
         document = with_portable_names(generate(tree, commit), str(tree), commit)
+        crates = [document["metadata"]["component"], *document["components"]]
+        findings = osv.scan({osv.crate(c["name"], c["version"]): c["version"] for c in crates})
+        document = with_vulnerabilities(document, findings.values(), datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         if "file://" in (text := json.dumps(document, ensure_ascii=False, indent=2)):
             raise SystemExit("the SBOM has a path of this computer")
         (out / CYCLONEDX).write_text(text + "\n", encoding="utf-8")

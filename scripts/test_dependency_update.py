@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 import dependency_update as du
+import osv
 
 SCRIPT = pathlib.Path(du.__file__).resolve()
 NEWEST = {"a": "1.0.3", "b": "1.1.0", "c": "0.3.1", "d": "0.3.1", "e": "1.0.1", "f": "1.1.0", "g": "2.6.4", "h": "2.6.0", "young": "1.0.1"}
@@ -99,9 +100,9 @@ class Scan(unittest.TestCase):
 
         def fetch(url, body=None):
             return {"results": list(answers)} if body else {"summary": "s", "affected": affected, **entries[url.rpartition("/")[2]]}
-        du.advisory.cache_clear()
-        self.addCleanup(du.advisory.cache_clear)
-        with mock.patch.object(du, "fetch", fetch):
+        osv.advisory.cache_clear()
+        self.addCleanup(osv.advisory.cache_clear)
+        with mock.patch.object(osv, "fetch", fetch):
             return du.scan({du.Crate("a", "1"): "1.0.1+x"})
 
     def test_two_names_of_one_vulnerability_count_once(self):
@@ -110,6 +111,19 @@ class Scan(unittest.TestCase):
         other_name = self.scan({"vulns": [{"id": "RUSTSEC-1"}]})
         self.assertEqual(du.only_in(other_name, found), [])
         self.assertEqual([key[0] for key in du.only_in(found, other_name)], ["RUSTSEC-2"])
+
+    def test_the_fix_of_either_name_counts(self):
+        def fetch(url, body=None):
+            if body:
+                return {"results": [{"vulns": [{"id": "GHSA-1"}, {"id": "RUSTSEC-1"}]}]}
+            is_first = url.endswith("GHSA-1")
+            return {"aliases": [] if is_first else ["GHSA-1"], "affected": [{"package": {"name": "a"}, "database_specific": {} if is_first else {"informational": "notice"},
+                    "ranges": [{"events": [{"last_affected": "1.0.1"} if is_first else {"fixed": "1.0.2"}]}]}]}
+        osv.advisory.cache_clear()
+        self.addCleanup(osv.advisory.cache_clear)
+        with mock.patch.object(osv, "fetch", fetch):
+            [found] = osv.scan({osv.Crate("a", "1"): "1.0.1"}).values()
+        self.assertEqual((found["fixed"], found["is_notice"]), ("1.0.2", False))
 
     def test_an_incomplete_answer_is_no_clean_result(self):
         for answers in ([], [{"vulns": [{"id": "GHSA-1"}], "next_page_token": "x"}]):
