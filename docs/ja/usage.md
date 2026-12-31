@@ -6,6 +6,8 @@ bomsmith は、SBOM の変換、変換の入力の復元、SBOM の検証、規�
 
 `CONTEXT` は、SPDX 3.0.1 の JSON-LD コンテキストファイルである。リポジトリの `spec-sources/spdx-context.jsonld` にあり、SPDX も <https://spdx.org/rdf/3.0.1/spdx-context.jsonld> で公開している。bomsmith はネットワークを使わないので、どのコマンドでもこのファイルを引数で指定する。
 
+`bomsmith --help` は各コマンドの使い方を、`bomsmith --version` はバージョンを表示する。どちらも標準出力に表示し、終了コード0で終わる。
+
 ## SBOM の変換
 
 ```sh

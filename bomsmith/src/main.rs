@@ -29,6 +29,8 @@ const REFUSED: u8 = 2;
 const HAS_LOSSES: u8 = 3;
 const LOSS_LIST_SCHEMA: &str = include_str!("../loss-list.schema.json");
 const USAGE: &str = "usage:
+  bomsmith --help
+  bomsmith --version
   bomsmith convert (json|tv|cdx) CONTEXT INPUT OUTPUT REPORT [--nt FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
   bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
   bomsmith convert spdx3-to-cdx CONTEXT INPUT OUTPUT REPORT [--loss-list FILE] [--fail-on-loss]
@@ -81,6 +83,8 @@ fn main() -> ExitCode {
 fn run(arguments: &[String]) -> Result<ExitCode, String> {
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
     match arguments[..] {
+        ["--help"] => print(&format!("{USAGE}\n")),
+        ["--version"] => print(concat!("bomsmith ", env!("CARGO_PKG_VERSION"), "\n")),
         ["read-jsonld", context, file, "--nt"] => {
             print_triples_without_blank_nodes(&read_graph(&read_model(context)?, file)?)
         }

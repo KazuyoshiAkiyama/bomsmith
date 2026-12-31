@@ -6,6 +6,8 @@ bomsmith converts an SBOM, restores the input of a conversion, validates an SBOM
 
 `CONTEXT` is the JSON-LD context file of SPDX 3.0.1. The repository has it as `spec-sources/spdx-context.jsonld`, and SPDX publishes it at <https://spdx.org/rdf/3.0.1/spdx-context.jsonld>. bomsmith does not use the network, so every command takes the file as an argument.
 
+`bomsmith --help` prints the usage of each command, and `bomsmith --version` prints the version. Both print to standard output and exit with 0.
+
 ## Convert an SBOM
 
 ```sh

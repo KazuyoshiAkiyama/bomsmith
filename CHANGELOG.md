@@ -2,6 +2,12 @@
 
 This file lists the changes in each version of bomsmith that a user can notice.
 
+## Unreleased
+
+### Fixed
+
+- `bomsmith --help` and `bomsmith --version` print to standard output and exit with 0. In 0.2.0, they printed the usage to standard error and exited with 2.
+
 ## Version 0.2.0
 
 ### Added

@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-import pathlib
 import re
 import subprocess
+import tomllib
 import unittest
 
-from binary import BOMSMITH
+from binary import BOMSMITH, ROOT
 
-PAGE = (pathlib.Path(__file__).parent.parent / "docs/usage.md").read_text(encoding="utf-8")
+PAGE = (ROOT / "docs/usage.md").read_text(encoding="utf-8")
 OPTION = r"--[a-z-]+"
+
+
+def run(*arguments):
+    result = subprocess.run([BOMSMITH, *arguments], capture_output=True, text=True, timeout=60)
+    return result.returncode, result.stdout, result.stderr
 
 
 def command_lines(text):
@@ -17,7 +22,19 @@ def command_lines(text):
 
 class Usage(unittest.TestCase):
     def setUp(self):
-        self.program = command_lines(subprocess.run([BOMSMITH], capture_output=True, text=True, timeout=60).stderr)
+        self.usage = run("--help")[1]
+        self.program = command_lines(self.usage)
+
+    def test_help_and_version_go_to_standard_output(self):
+        self.assertEqual(run("--help"), (0, self.usage, ""))
+        self.assertIn("\n  bomsmith --help\n  bomsmith --version\n  bomsmith convert ", self.usage)
+        version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+        self.assertEqual(run("--version"), (0, f"bomsmith {version}\n", ""))
+
+    def test_missing_or_wrong_arguments_give_the_usage_on_standard_error(self):
+        for arguments in ((), ("--unknown",), ("help",), ("--help", "x"), ("--version", "x"), ("convert", "--help")):
+            with self.subTest(arguments=arguments):
+                self.assertEqual(run(*arguments), (2, "", self.usage))
 
     def test_a_command_with_one_form_has_the_line_of_the_program(self):
         blocks = re.findall(r"```sh\n(.*?)```", PAGE, re.S)
@@ -35,8 +52,7 @@ class Usage(unittest.TestCase):
         self.assertEqual(options - set(re.findall(OPTION, text)), set())
 
     def test_the_page_describes_each_csaf_option(self):
-        usage = subprocess.run([BOMSMITH], capture_output=True, text=True, timeout=60).stderr
-        [line] = [line for line in usage.splitlines() if line.strip().startswith("CSAF OPTIONS:")]
+        [line] = [line for line in self.usage.splitlines() if line.strip().startswith("CSAF OPTIONS:")]
         table = set(re.findall(rf"^\| `({OPTION})", PAGE, re.M))
         self.assertEqual(set(re.findall(OPTION, line)) - table, set())
 
