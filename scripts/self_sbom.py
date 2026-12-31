@@ -25,6 +25,8 @@ CONTEXT = ROOT / "spec-sources" / "spdx-context.jsonld"
 REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith"
 CYCLONEDX = "bomsmith.cdx.json"
 SPDX3 = "bomsmith.spdx3.json"
+BUILD_TYPE = "https://kazuyoshiakiyama.github.io/bomsmith/sbom.html#build"
+BUILD_COMMAND = "cargo build --release --locked -p bomsmith"
 PAGES = {
     "CVE": ("CVE", "https://www.cve.org/CVERecord?id={}"),
     "GHSA": ("GitHub", "https://github.com/advisories/{}"),
@@ -131,22 +133,30 @@ def with_files(document, files, commit: str):
     return {**document, "components": [*document["components"], source]}
 
 
-def with_source_package(spdx3, document, commit: str):
+def with_build(spdx3, document, commit: str):
     root = document["metadata"]["component"]
     ids = {e["software_packageUrl"]: e["spdxId"] for e in spdx3["@graph"] if "software_packageUrl" in e}
     source = ids[source_purl(commit)]
     namespace = source.partition("#")[0]
-    generates = {"type": "Relationship", "spdxId": f"{namespace}#source-generates-product", "creationInfo": "_:creationinfo", "from": source,
-                 "relationshipType": "generates", "to": [ids[c["purl"]] for c in [root, *root["components"]]]}
 
-    def changed(element):
-        if element.get("spdxId") == source:
-            return {**element, "software_primaryPurpose": "source"}
-        if element["type"] == "SpdxDocument":
-            return {**element, "element": [*element["element"], generates["spdxId"]]}
-        return element
+    def element(kind, fragment, **properties):
+        return {"type": kind, "spdxId": f"{namespace}#{fragment}", "creationInfo": "_:creationinfo", **properties}
 
-    return {**spdx3, "@graph": [*map(changed, spdx3["@graph"]), generates]}
+    build = element("build_Build", "build", name=root["name"], build_buildType=BUILD_TYPE,
+                    build_parameter=[{"type": "DictionaryEntry", "key": "command", "value": BUILD_COMMAND}])
+    ends = {"from": build["spdxId"], "scope": "build"}
+    added = [build,
+             element("LifecycleScopedRelationship", "build-input", **ends, relationshipType="hasInput", to=[source], completeness="incomplete"),
+             element("LifecycleScopedRelationship", "build-output", **ends, relationshipType="hasOutput", to=[ids[c["purl"]] for c in [root, *root["components"]]])]
+
+    def changed(own):
+        if own.get("spdxId") == source:
+            return {**own, "software_primaryPurpose": "source"}
+        if own["type"] == "SpdxDocument":
+            return {**own, "element": [*own["element"], *(e["spdxId"] for e in added)]}
+        return own
+
+    return {**spdx3, "@graph": [*map(changed, spdx3["@graph"]), *added]}
 
 
 def crates_of(document) -> list:
@@ -225,7 +235,7 @@ def main() -> int:
 
         run("validate", "cdx", CONTEXT, out / CYCLONEDX, report)
         run("convert", "cdx", CONTEXT, out / CYCLONEDX, out / SPDX3, report, "--loss-list", tree / "losses.json", "--fail-on-loss")
-        spdx3 = with_source_package(json.loads((out / SPDX3).read_text(encoding="utf-8")), document, commit)
+        spdx3 = with_build(json.loads((out / SPDX3).read_text(encoding="utf-8")), document, commit)
         (out / SPDX3).write_text(json.dumps(spdx3, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         run("validate", "spdx3", CONTEXT, out / SPDX3, report)
     print(f"wrote {out / CYCLONEDX} and {out / SPDX3} for commit {commit}")

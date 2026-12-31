@@ -300,7 +300,7 @@ class SelfSbom(unittest.TestCase):
         self.assertEqual(c["hashes"], [{"alg": "SHA-256", "content": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"}])
         self.assertEqual((link["licenses"], link["hashes"], link["description"]), (a["licenses"], a["hashes"], "Symbolic link to schemas/a.json"))
 
-    def test_the_source_generates_the_product_and_has_the_commit_as_its_version(self):
+    def test_the_build_leads_from_the_source_to_the_product_and_the_source_has_the_commit_as_its_version(self):
         root = {"name": "bomsmith", "purl": "pkg:cargo/bomsmith@1", "components": [{"purl": "pkg:cargo/bomsmith@1#src/main.rs"}]}
         document = self_sbom.with_files({"metadata": {"component": root}, "components": []}, [{"type": "file", "name": "a"}], COMMIT)
         [source] = document["components"]
@@ -308,9 +308,13 @@ class SelfSbom(unittest.TestCase):
         purls = [root["purl"], root["components"][0]["purl"], source["purl"], "pkg:cargo/other@1"]
         packages = [{"type": "software_Package", "spdxId": f"urn:x#{at}", "software_packageUrl": purl, "software_primaryPurpose": "application"} for at, purl in enumerate(purls)]
         converted = {"@graph": [{"type": "SpdxDocument", "spdxId": "urn:x#d", "element": ["urn:x#0"]}, *packages]}
-        listing, *others, generates = self_sbom.with_source_package(converted, document, COMMIT)["@graph"]
-        self.assertEqual((generates["from"], generates["relationshipType"], generates["to"]), ("urn:x#2", "generates", ["urn:x#0", "urn:x#1"]))
-        self.assertEqual(listing["element"], ["urn:x#0", generates["spdxId"]])
+        listing, *others, build, takes, makes = self_sbom.with_build(converted, document, COMMIT)["@graph"]
+        self.assertEqual((takes["from"], takes["relationshipType"], takes["to"]), (build["spdxId"], "hasInput", ["urn:x#2"]))
+        self.assertEqual((makes["from"], makes["relationshipType"], makes["to"]), (build["spdxId"], "hasOutput", ["urn:x#0", "urn:x#1"]))
+        self.assertEqual((build["name"], build["build_buildType"], [(p["key"], p["value"]) for p in build["build_parameter"]]),
+                         ("bomsmith", self_sbom.BUILD_TYPE, [("command", self_sbom.BUILD_COMMAND)]))
+        self.assertEqual((takes["scope"], takes["completeness"], makes["scope"]), ("build", "incomplete", "build"))
+        self.assertEqual(listing["element"], ["urn:x#0", *(e["spdxId"] for e in (build, takes, makes))])
         self.assertEqual([p["software_primaryPurpose"] for p in others], ["application", "application", "source", "application"])
 
 
@@ -351,6 +355,15 @@ class Site(unittest.TestCase):
     def test_the_site_uses_the_newest_viewer(self):
         workflow = (build_pages.ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"spdx3tohtml@(\S+)", workflow), ["latest"])
+        self.assertRegex(workflow, r"\n  schedule:\n    - cron: \S")
+
+    def test_the_build_in_the_sbom_is_the_one_of_the_workflow_and_of_the_page(self):
+        workflow = (build_pages.ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+        self.assertIn(f"- run: {self_sbom.BUILD_COMMAND}\n", workflow)
+        for page in (self.site / "sbom.md", self.site / "ja" / "sbom.md"):
+            self.assertIn(self_sbom.BUILD_COMMAND, page.read_text(encoding="utf-8"))
+        page, _, anchor = self_sbom.BUILD_TYPE.rpartition("/")[2].partition("#")
+        self.assertIn(anchor, anchors((self.site / page).with_suffix(".md").read_text(encoding="utf-8")))
 
     def test_the_images_of_every_page_exist(self):
         paths = re.findall(r"/(assets/[\w-]+\.png)", build_pages.CONFIG + build_pages.HEAD)

@@ -30,7 +30,7 @@ After a revert, the scheduled runs push nothing to `main` until `Cargo.lock` cha
 
 ## The viewer of the site
 
-This workflow does not update spdx3tohtml, the viewer of the site. `.github/workflows/pages.yml` runs `spdx3tohtml@latest`, so each push to `main` and each daily run use the newest version on npm (rec-384 in the ledger). The version has no waiting time and no test before it. If it cannot build the pages, the run fails and the site keeps the last pages. The SBOM page names the version.
+This workflow does not update spdx3tohtml, the viewer of the site. `.github/workflows/pages.yml` runs `spdx3tohtml@latest`, so each push to `main` and each daily run use the newest version on npm (rec-384 in the ledger). The version has no waiting time and no test before it. If it cannot build the pages, the run fails and the site keeps the last pages. The SBOM page names the version. GitHub turns off the daily run after 60 days without activity in the repository.
 
 ## Pull requests
 
