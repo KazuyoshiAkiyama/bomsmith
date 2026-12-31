@@ -114,7 +114,7 @@ The SPDX file has these packages with the name `bomsmith`: the product and its b
 
 The CycloneDX file has the source as a component of the same name, without this relationship.
 
-Each file has its path and its SHA-256 hash. The files belong to the source package `bomsmith`, whose version is the commit hash, and the viewer shows them on the **Files** tab. For a symbolic link, the hash and the license are those of the file that it points to. Build outputs that Git does not track are not in the list.
+Each file has its path and its SHA-256 hash. The files belong to the source package `bomsmith`, whose version is the commit hash, and the viewer shows them on the **Files** tab. To list them in the package tree, select the card `bomsmith`, and press **Files: {files}** below the source in the **Build** section. For a symbolic link, the hash and the license are those of the file that it points to. Build outputs that Git does not track are not in the list.
 
 The license and the copyright holder of a file come from [`REUSE.toml`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/REUSE.toml), as the [REUSE tool](https://reuse.software) reads it. The tool leaves out SPDX documents such as `*.spdx.json`, the license texts, and `REUSE.toml` itself, so these files have no license in the SBOM. The JSON Schemas and the SPDX model that bomsmith contains are in the list of files, and [`THIRD-PARTY.md`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/THIRD-PARTY.md) describes where they come from.
 """
