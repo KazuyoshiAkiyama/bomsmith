@@ -1684,7 +1684,9 @@ For an SPDX 3.0.1 document of 91 MB with 117,098 elements, `convert spdx3 --loss
 
 ## B82. An automatic patch release for a vulnerable dependency
 
-On 2026-12-31, the maintainer ordered a workflow that releases a fix of a vulnerable dependency without a person. The release may change only the dependencies, the version, and the changelog. It needs passed tests and a clean scan, and it must be a patch version. In every other case it stops and asks. The publication by hand of B44 stays until trial runs show that the new gate works. [patch-release.md](patch-release.md) describes the workflow.
+On 2026-12-31, the maintainer ordered a workflow that releases a fix of a vulnerable dependency without a person. The release may change only the dependencies, the version, and the changelog. It needs passed tests and a clean scan, and it must be a patch version. In every other case it stops and asks.
+
+Four trial runs on GitHub showed that the gate works, and on the same day the maintainer turned the workflow on without an approval of each release (rec-366 in the ledger). Every other release follows B44. [patch-release.md](patch-release.md) describes the workflow.
 
 | Point | Choice | Other option |
 | --- | --- | --- |

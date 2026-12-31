@@ -28,6 +28,10 @@ def manifest(version):
     return f'[workspace.package]\nversion = "{version}"\n\n[workspace.dependencies]\nbomsmith-check = {{ path = "crates/bomsmith-check", version = "={version}" }}\nother = {{ version = "0.2.0" }}\n'
 
 
+def losses(version, other):
+    return json.dumps({"toolVersion": version, "other": other})
+
+
 def scan(versions):
     fixed_in = {"a": ("BAD-a", (1, 0, 2), False), "tool": ("BAD-tool", (9, 0, 0), False), "quiet": ("NOTE-quiet", (9, 0, 0), True)}
     return {(fixed_in[c.name][0], *c): {"id": fixed_in[c.name][0], "names": [fixed_in[c.name][0]], "name": c.name, "version": v, "is_notice": fixed_in[c.name][2]}
@@ -48,7 +52,7 @@ class Repository(unittest.TestCase):
         self.git("config", "user.name", "t")
         self.git("config", "user.email", "t@example.com")
         self.write(self.main, {"Cargo.lock": lock(a="1.0.1", b="1.0.0", tool="1.0.0", quiet="1.0.0"), "Cargo.toml": manifest("0.2.0"), "THIRD-PARTY.md": "| a | 1.0.1 | MIT |\n| b | 1.0.0 | MIT |\n",
-                               "CHANGELOG.md": "# Changelog\n\n## Version 0.2.0\n\n- First.\n", "src.rs": "code\n", "losses.json": '{"toolVersion": "0.2.1", "other": "0.2.0"}\n'})
+                               "CHANGELOG.md": "# Changelog\n\n## Version 0.2.0\n\n- First.\n", "src.rs": "code\n", "losses.json": losses("0.2.0", "0.2.0")})
         self.commit("release")
         for tag in ("v0.2.0", "v0.1.9", "v0.10"):
             self.git("tag", tag)
@@ -88,7 +92,7 @@ class Gate(Repository):
     def test_a_fix_with_its_version_and_changelog_passes_without_the_new_feature(self):
         self.assertEqual(self.reasons_for(), [])
         self.assertEqual((self.tree / "src.rs").read_text(), "code\n")
-        self.assertEqual((self.tree / "losses.json").read_text(), '{"toolVersion": "0.2.1", "other": "0.2.0"}\n')
+        self.assertEqual((self.tree / "losses.json").read_text(), losses("0.2.1", "0.2.0"))
         self.assertIn('other = { version = "0.2.0" }', (self.tree / "Cargo.toml").read_text())
         self.assertIn("## Version 0.2.1\n\n### Security\n\n- `a` is updated from 1.0.1 to 1.0.3. The update fixes BAD-a.\n\n## Version 0.2.0", (self.tree / "CHANGELOG.md").read_text())
 
@@ -98,7 +102,7 @@ class Gate(Repository):
             "src.rs has another change": {"src.rs": "changed\n"},
             "src.rs has another change than the version": {"src.rs": "code\r\n"},
             "new.rs is added": {"new.rs": "x\n"},
-            "losses.json has another change": {"losses.json": '{"toolVersion": "0.2.1", "other": "0.2.1"}\n'},
+            "losses.json has another change": {"losses.json": losses("0.2.1", "0.2.1")},
             "Cargo.toml has another change": {"Cargo.toml": manifest("0.2.1") + 'c = "1"\n'},
             "version 0.3.0 is not the next patch version": {"Cargo.toml": manifest("0.3.0")},
             "version 0.2.2 is not the next patch version": {"Cargo.toml": manifest("0.2.2")},

@@ -83,7 +83,7 @@ def known(versions: dict) -> dict:
 
 def shipped_vulnerabilities(tree: Path) -> dict:
     shipped = shipped_crates(tree)
-    return known({c: v for c, v in locked((tree / LOCK).read_text(encoding="utf-8")).items() if c in shipped})
+    return known({c: v for c, v in locked(text_of(tree / LOCK)).items() if c in shipped})
 
 
 def section(version: str, changes: list, findings: dict) -> str:
@@ -96,6 +96,11 @@ def section(version: str, changes: list, findings: dict) -> str:
 
 def with_section(changelog: str, text: str) -> str:
     return re.sub(r"(?m)^(?=## Version )", lambda _: text, changelog, count=1)
+
+
+def section_of(changelog: str, version: str) -> str:
+    found = re.search(rf"(?ms)^## Version {re.escape(version)}\n.*?(?=^## Version )", changelog)
+    return found[0] if found else ""
 
 
 def write_version(tree: Path, old: str, new: str):
@@ -135,8 +140,8 @@ def prepare(tree: Path, folder: Path):
         print("\n".join(reasons))
         return
     old, new = tag[1:], next_patch(tag[1:])
-    on_main = locked(LOCK.read_text(encoding="utf-8"))
-    before = (tree / LOCK).read_text(encoding="utf-8")
+    on_main = locked(text_of(LOCK))
+    before = text_of(tree / LOCK)
     findings = shipped_vulnerabilities(tree)
     vulnerable = {crate(f["name"], f["version"]): f["version"] for f in findings.values()}
     left = known({c: on_main[c] for c in vulnerable if c in on_main})
@@ -151,7 +156,7 @@ def prepare(tree: Path, folder: Path):
     for target, version in vulnerable.items():
         if target in on_main:
             subprocess.run(["cargo", "update", "--quiet", f"{target.name}@{version}", "--precise", on_main[target]], cwd=tree, check=False)
-    changes = changes_of(before, (tree / LOCK).read_text(encoding="utf-8"))
+    changes = changes_of(before, text_of(tree / LOCK))
     write_version(tree, old, new)
     run("cargo", "update", "--quiet", "--workspace", cwd=tree)
     for path, change in ((THIRD_PARTY, lambda t: with_new_versions(t, changes)), (CHANGELOG, lambda t: with_section(t, section(new, changes, findings)))):
@@ -192,7 +197,7 @@ def reasons_in_lock(before: str, after: str, on_main: dict, old: str, new: str) 
 def reasons_to_stop(tree: Path, tag: str) -> list:
     old, new = tag[1:], next_patch(tag[1:])
     reasons = []
-    if (version := version_of((tree / MANIFEST).read_text(encoding="utf-8"))) != new:
+    if (version := version_of(text_of(tree / MANIFEST))) != new:
         reasons.append(f"version {version} is not the next patch version after {old}")
     newest = fetch("https://crates.io/api/v1/crates/bomsmith")["crate"]["max_version"]
     if newest not in (old, new):
@@ -205,13 +210,13 @@ def reasons_to_stop(tree: Path, tag: str) -> list:
             continue
         before, after = text_at(tag, name), text_of(tree / name)
         if name == str(LOCK):
-            reasons += reasons_in_lock(before, after, locked(LOCK.read_text(encoding="utf-8")), old, new)
+            reasons += reasons_in_lock(before, after, locked(text_of(LOCK)), old, new)
         elif name == str(THIRD_PARTY):
             if after != with_new_versions(before, changes_of(text_at(tag, LOCK), text_of(tree / LOCK))):
                 reasons.append(f"{name} has another change than the versions of the crates")
         elif name == str(CHANGELOG):
-            added = re.search(rf"(?ms)^## Version {re.escape(new)}\n.*?(?=^## Version )", after)
-            if not added or after.replace(added[0], "", 1) != before:
+            added = section_of(after, new)
+            if not added or after.replace(added, "", 1) != before:
                 reasons.append(f"{name} has another change than a section for {new}")
         elif after != with_version(before, old, new):
             reasons.append(f"{name} has another change than the version")
@@ -228,9 +233,7 @@ def gate(tree: Path, folder: Path):
     tag = last_release()
     reasons = reasons_to_stop(tree, tag)
     new = next_patch(tag[1:])
-    text = (tree / CHANGELOG).read_text(encoding="utf-8")
-    added = re.search(rf"(?ms)^## Version {re.escape(new)}\n.*?(?=^## Version )", text)
-    write_release(folder, **{"from": tag[1:], "to": new, "section": added[0] if added else "", "reasons": reasons})
+    write_release(folder, **{"from": tag[1:], "to": new, "section": section_of(text_of(tree / CHANGELOG), new), "reasons": reasons})
     (folder / "release.patch").write_bytes(subprocess.run(["git", "diff", "--cached", "--binary", tag], cwd=tree, check=True, stdout=subprocess.PIPE).stdout)
     set_output("ready", str(not reasons).lower())
     print("\n".join(["The gate stops the release:", *(f"- {r}" for r in reasons)]) if reasons else f"The gate lets {new} pass.")
@@ -300,7 +303,7 @@ def notify(folder: Path):
             run("gh", "issue", "close", issues[0]["number"], "--comment", "Nothing waits for you.")
         return
     url = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    text = f"The automatic patch release stopped. You decide what happens next.\n\n{''.join(f'- {line}{chr(10)}' for line in lines)}"
+    text = "The automatic patch release stopped. You decide what happens next.\n\n" + "".join(f"- {line}\n" for line in lines)
     if not issues:
         run("gh", "label", "create", LABEL, "--description", "Opened by the workflow patch-release", "--force")
         run("gh", "issue", "create", "--title", "A patch release needs you", "--label", LABEL, "--assignee", os.environ["GITHUB_REPOSITORY_OWNER"], "--body", f"{text}\nRun: {url}\n")
