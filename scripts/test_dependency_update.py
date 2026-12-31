@@ -54,24 +54,25 @@ class Update(unittest.TestCase):
                     for k, v in finding(c.name, version).items()}
         with mock.patch.object(du, "run", self.cargo_update), mock.patch.object(du, "scan", scan), \
                 mock.patch.object(du, "usable_versions", lambda name: frozenset(OLD_ENOUGH.get(name, []))):
-            updates, held, left = du.update({du.Crate("a", "1"): "1.0.1", du.Crate("b", "1"): "1.0.0"}, scan(du.locked(du.LOCK.read_text())))
-        return {u["name"]: u for u in updates}, {c["name"]: h["reasons"] for h in held for c in h["changes"]}, left
+            updates, proposals, self.waiting, left = du.update({du.Crate("a", "1"): "1.0.1", du.Crate("b", "1"): "1.0.0"}, scan(du.locked(du.LOCK.read_text())))
+        return {u["name"]: u for u in updates}, {tuple(c["name"] for c in p["changes"]): p for p in proposals.values()}, left
 
-    def test_patches_go_and_a_minor_update_or_a_new_crate_waits(self):
-        updates, held, _ = self.update()
-        self.assertEqual(set(updates), {"a", "c", "d", "f"})
-        self.assertEqual(updates["f"]["to"], "1.0.5")
-        minor = "is a minor update that fixes no known vulnerability"
-        self.assertEqual(held, {"b": [f"b {minor}"], "e": ["added adds a crate"], "f": [f"f {minor}"], "g": [du.TOO_YOUNG, f"g {minor}"], "h": [f"h {minor}"]})
+    def test_a_minor_update_goes_unless_the_crate_is_shipped(self):
+        updates, proposals, _ = self.update()
+        self.assertEqual(set(updates), {"a", "c", "d", "f", "h"})
+        self.assertEqual((updates["f"]["to"], updates["a"]["to"]), ("1.1.0", "1.0.2"))
+        self.assertEqual({names: p["reasons"] for names, p in proposals.items()}, {
+            ("b",): ["b is part of bomsmith, and its minor update fixes no known vulnerability"], ("added", "e"): ["added adds a crate"]})
+        self.assertEqual(self.waiting, {"dependency-update/g-2"})
+        self.assertEqual(proposals["b",]["branch"], "dependency-update/b-1")
         self.assertEqual(du.locked(du.LOCK.read_text())[du.Crate("b", "1")], "1.0.0")
-        self.assertEqual(updates["a"]["to"], "1.0.2")
         self.assertTrue(updates["a"]["shipped"])
         self.assertFalse(updates["c"]["shipped"])
 
     def test_a_fix_goes_although_it_is_minor_or_young(self):
-        updates, held, left = self.update([("b", "1.1.0"), ("young", "1.0.1")])
+        updates, proposals, left = self.update([("b", "1.1.0"), ("young", "1.0.1")])
         self.assertEqual((updates["b"]["fixes"], updates["young"]["fixes"], left), (["CVE-b"], ["CVE-young"], {}))
-        self.assertNotIn("b", held)
+        self.assertNotIn(("b",), proposals)
 
     def test_a_fix_uses_a_young_version_only_when_no_older_one_has_it(self):
         self.assertEqual(self.update([("a", "1.0.2")])[0]["a"]["to"], "1.0.2")
@@ -84,9 +85,8 @@ class Update(unittest.TestCase):
         self.assertEqual(self.update([("g", "2.6.1")])[0]["g"]["to"], "2.6.3")
 
     def test_a_crate_that_moves_only_with_others_is_fixed_although_another_one_waits(self):
-        updates, held, left = self.update([("c", "0.3.1")])
+        updates, proposals, left = self.update([("c", "0.3.1")])
         self.assertEqual((updates["c"]["fixes"], updates["d"]["to"], left), (["CVE-c"], "0.3.1", {}))
-        self.assertIn("h", held)
 
     def test_a_vulnerability_without_an_update_stays_in_the_list(self):
         self.assertEqual(list(self.update([("still", "9.0.0")])[2]), [("CVE-still", "still", "2")])
@@ -119,7 +119,7 @@ class Scan(unittest.TestCase):
 
 class Rules(unittest.TestCase):
     def held(self, old, new, fixes=()):
-        return du.why_held({"from": old, "to": new, "fixes": list(fixes)})
+        return du.why_held({"from": old, "to": new, "fixes": list(fixes), "shipped": True})
 
     def test_versions(self):
         self.assertIsNone(self.held("0.3.5", "0.3.6"))
@@ -135,7 +135,7 @@ class Rules(unittest.TestCase):
 
 
 def needs(**results):
-    state = {job: {"result": "success", "outputs": {}} for job in ("plan", "triage", "check", "pyshacl", "publish", "watch")}
+    state = {job: {"result": "success", "outputs": {}} for job in ("plan", "triage", "check", "pyshacl", "publish", "watch", "propose")}
     state["triage"]["outputs"]["proceed"] = "true"
     for job, value in results.items():
         state[job].update(value)
@@ -171,15 +171,16 @@ class Triage(unittest.TestCase):
         with http.server.HTTPServer(("127.0.0.1", 0), Handler) as server, tempfile.TemporaryDirectory() as folder:
             threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
             root = pathlib.Path(folder)
-            (root / "plan.json").write_text(json.dumps(plan))
-            result = subprocess.run(["python3", SCRIPT, "triage", folder], capture_output=True, text=True, env={
+            (root / "plan").mkdir()
+            (root / "plan/plan.json").write_text(json.dumps(plan))
+            result = subprocess.run(["python3", SCRIPT, "triage", str(root / "plan")], capture_output=True, text=True, env={
                 **os.environ, "ANTHROPIC_API_KEY": key, "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}", "POLL_SECONDS": "0",
                 "GITHUB_OUTPUT": str(root / "output"), **environment})
             server.shutdown()
             self.assertEqual(waiting, [])
             self.assertNotIn("Traceback", result.stderr)
             self.code = result.returncode
-            return (root / "output").read_text().strip().removeprefix("proceed="), json.loads((root / "verdict.json").read_text())
+            return (root / "output").read_text().strip().removeprefix("proceed="), json.loads((root / "verdict/verdict.json").read_text())
 
     @staticmethod
     def answer(proceed=True, stop="end_turn", text=None):
@@ -206,6 +207,7 @@ class Triage(unittest.TestCase):
                     proceed, verdict = self.triage(*answers, plan=plan)
                     self.assertEqual((proceed, list(verdict), self.code), (expected, ["unavailable"], 0))
         self.assertEqual(self.triage(key="")[0], "false")
+        self.assertIn("401: invalid x-api-key", self.triage((401, "invalid x-api-key"))[1]["unavailable"])
         self.assertEqual(self.triage(self.answer(), key="k\n")[0], "true")
         self.assertEqual(self.triage(busy, self.answer())[0], "true")
 
@@ -215,16 +217,20 @@ class Triage(unittest.TestCase):
         self.triage(self.answer(), REHEARSE="true")
         self.assertEqual(self.code, 0)
 
-    def test_the_issue_names_a_stopped_fix(self):
+    def test_an_update_that_is_not_on_main_says_why(self):
         stopped = needs(triage={"outputs": {"proceed": "false"}})
-        text = du.state_text(self.fixing, stopped, {"proceed": False, "reason": "@someone", "findings": []})
-        self.assertIn("Claude Haiku stopped it.\n  - Draft of Claude Haiku: `@someone`", text)
-        self.assertIn("fixes `CVE-1`", text)
-        self.assertIn("gave no verdict: `no key`", du.state_text(self.fixing, stopped, {"unavailable": "no key"}))
+        self.assertEqual(du.why_not_on_main(needs(), {}), [])
+        self.assertEqual(du.why_not_on_main(stopped, {"proceed": False, "reason": "@someone"}), ["Claude Haiku stopped it: `@someone`"])
+        self.assertEqual(du.why_not_on_main(stopped, {"unavailable": "no key"}), ["Claude Haiku gave no verdict: `no key`."])
+        self.assertEqual(du.why_not_on_main(needs(triage={"result": "failure", "outputs": {"proceed": "false"}}), {}), ["`triage` did not succeed."])
+        self.assertEqual(du.why_not_on_main(needs(check={"result": "failure"}), {}), ["`check` did not succeed."])
 
-    def test_no_issue_blames_the_model_without_reason(self):
-        self.assertEqual(du.state_text({**self.fixing, "updates": []}, needs(triage={"outputs": {"proceed": "false"}}), {"proceed": False, "reason": "r"}), "")
-        self.assertNotIn("Haiku", du.state_text(self.fixing, needs(triage={"result": "failure", "outputs": {"proceed": "false"}}), {}))
+    def test_no_issue_has_an_update_that_waits(self):
+        change = {**self.fixing["updates"][0]}
+        left = [{**self.fixing["vulnerabilities"][0], "is_left": True}]
+        self.assertEqual(du.state_text({**self.fixing, "proposals": [{"changes": [change]}]}, needs(triage={"outputs": {"proceed": "false"}}, check={"result": "failure"}), {}), "")
+        self.assertEqual(du.state_text({"vulnerabilities": left, "updates": [], "proposals": [{"changes": [{**change, "from": "1.0.5"}]}]}, needs(), {}), "")
+        self.assertIn("CVE-1", du.state_text({"vulnerabilities": left, "updates": [], "proposals": []}, needs(), {}))
 
     def test_a_draft_names_its_vulnerability_and_belongs_to_one_version(self):
         entries = [{**self.fixing["vulnerabilities"][0], "version": version, "is_left": True} for version in ("1.0.1", "2.0.0")]
@@ -245,7 +251,7 @@ class Workflow(unittest.TestCase):
     jobs = dict(re.findall(r"^  ([\w-]+):\n((?:    .*\n|\n|  #.*\n)+)", text.partition("\njobs:\n")[2], re.M))
 
     def test_the_key_is_only_in_a_job_that_installs_nothing_and_cannot_write(self):
-        self.assertEqual(list(self.jobs), ["plan", "triage", "check", "pyshacl", "publish", "watch", "notify"])
+        self.assertEqual(list(self.jobs), ["plan", "triage", "check", "pyshacl", "publish", "watch", "propose", "notify"])
         self.assertEqual([name for name, job in self.jobs.items() if "secrets." in job or "environment:" in job], ["triage"])
         self.assertNotRegex(self.jobs["triage"], r"permissions:|cargo|\bpip\b|rust")
         self.assertRegex(self.text, r"(?m)^permissions:\n  contents: read\n\w")
@@ -258,14 +264,14 @@ class Text(unittest.TestCase):
     fix = {"name": "a", "from": "1.0.1", "to": "1.0.2", "shipped": True, "fixes": ["CVE-1"]}
 
     def test_nothing_to_do_gives_no_text(self):
-        self.assertEqual(du.state_text({"vulnerabilities": [], "updates": [self.fix], "held": []}, needs(), {}), "")
+        self.assertEqual(du.state_text({"vulnerabilities": [], "updates": [self.fix], "proposals": []}, needs(), {}), "")
 
     def test_the_text_of_an_advisory_is_a_code_span(self):
         self.assertEqual(du.plain("a\0b\ud83d\u202ec"), "`a b c`")
         self.assertEqual(len(du.plain("x" * 9000)), 1002)
         title = "`@someone` &commat;someone <b>\nhttps://evil.example"
         entry = {"id": "CVE-1", "name": "a", "version": "1.0.1", "fixed": "", "title": title, "shipped": True, "is_left": True}
-        text = du.state_text({"vulnerabilities": [entry], "updates": [], "held": []}, needs(), {})
+        text = du.state_text({"vulnerabilities": [entry], "updates": [], "proposals": []}, needs(), {})
         self.assertIn("`CVE-1` in `a` `1.0.1`, part of bomsmith: `@someone &commat;someone <b> https://evil.example`.", text)
 
     def test_a_failed_job_is_named_without_a_plan(self):
@@ -392,11 +398,246 @@ class Push(unittest.TestCase):
         self.assertEqual(self.output()["reverted"], "true")
         self.assertNotIn("pages.yml", (self.root / "log").read_text())
         self.person_pushes()
-        self.assertNotEqual(self.update().returncode, 0)
-        self.assertEqual(len(self.on_main()), 4)
+        self.assertEqual(self.update().returncode, 0)
+        self.assertEqual((len(self.on_main()), self.output()["after_revert"]), (4, "true"))
         self.git("checkout", "-q", "--detach", "origin/main")
         self.assertEqual(self.update(event="workflow_dispatch").returncode, 0)
         self.assertEqual(len(self.on_main()), 5)
+
+    def test_a_squash_merge_after_a_revert_lets_the_scheduled_runs_push_again(self):
+        self.update()
+        (self.work / "other").unlink()
+        self.step("watch", self.output()["commit"], conclusion="failure")
+        self.git("checkout", "-q", "-B", "main", "origin/main")
+        self.commit(f"{du.SUBJECT} (#1)", "merged")
+        self.git("push", "-q", "origin", "main")
+        self.assertEqual(self.update(content="next").returncode, 0)
+        self.assertEqual(self.on_main()[0], du.SUBJECT)
+
+
+class PullRequests(Push):
+    GH = """#!/usr/bin/env python3
+import json, os, subprocess, sys
+a = sys.argv[1:]
+open(os.environ["GH_LOG"], "a").write(" ".join(a[:3]) + "\\n")
+path = os.environ["GH_LOG"] + ".prs"
+head = lambda branch: subprocess.run(["git", "ls-remote", "origin", "refs/heads/" + branch], capture_output=True, text=True).stdout[:40]
+runs = os.environ["GH_LOG"] + ".runs"
+if a[:2] == ["run", "list"]:
+    print(json.dumps([1] if "workflow_dispatch" not in a or os.path.exists(runs) and a[a.index("--commit") + 1] in open(runs).read() else []))
+if a[:2] == ["workflow", "run"]:
+    if os.environ.get("CI_FAILS"):
+        sys.exit(1)
+    open(runs, "a").write(head(a[a.index("--ref") + 1]))
+prs = json.load(open(path)) if os.path.exists(path) else []
+option = lambda name: a[a.index(name) + 1]
+if a[:2] == ["pr", "list"]:
+    print(json.dumps([{"headRefOid": head(p["headRefName"]), **p} for p in prs]))
+elif a[:2] == ["pr", "create"]:
+    prs.append({"number": len(prs) + 1, "title": option("--title"), "body": option("--body"), "state": "OPEN", "headRefName": option("--head"), "isCrossRepository": False})
+elif a[:2] == ["pr", "edit"]:
+    prs[int(a[2]) - 1].update({key: option("--" + key) for key in ("title", "body") if "--" + key in a})
+elif a[:2] == ["pr", "close"]:
+    prs[int(a[2]) - 1]["state"] = "CLOSED"
+json.dump(prs, open(path, "w"))
+"""
+
+    def setUp(self):
+        super().setUp()
+        (self.root / "gh").write_text(self.GH)
+        self.base = self.git("rev-parse", "HEAD")
+
+    def proposal(self, name, version):
+        return {"branch": f"dependency-update/{name}-1", "changes": [{"name": name, "from": "1.0.0", "to": version, "shipped": True, "fixes": []}], "reasons": ["it is minor"]}
+
+    def propose(self, proposals=(), updates=(), text="", waiting=(), code=0, **results):
+        folder = self.root / "plan"
+        shutil.rmtree(folder, ignore_errors=True)
+        for number, proposal in enumerate(proposals):
+            (folder / "proposals" / str(number)).mkdir(parents=True)
+            for name in ("Cargo.lock", "THIRD-PARTY.md"):
+                (folder / "proposals" / str(number) / name).write_text(proposal["changes"][0]["to"] + text)
+        folder.mkdir(exist_ok=True)
+        for name in ("Cargo.lock", "THIRD-PARTY.md"):
+            (folder / name).write_text("bundle" + text)
+        (folder / "plan.json").write_text(json.dumps({"vulnerabilities": [], "updates": list(updates), "proposals": list(proposals), "waiting": list(waiting)}))
+        with mock.patch.dict(os.environ, NEEDS=json.dumps(needs(**results)), BASE=self.base):
+            result = self.step("propose", str(folder))
+        self.assertEqual(result.returncode, code, result.stderr)
+
+    def requests(self):
+        path = self.root / "log.prs"
+        return [(r["headRefName"].removeprefix("dependency-update/"), r["title"], r["state"]) for r in json.loads(path.read_text())] if path.exists() else []
+
+    def set_state(self, number, **values):
+        path = self.root / "log.prs"
+        prs = json.loads(path.read_text())
+        prs[number].update(values)
+        path.write_text(json.dumps(prs))
+
+    def checkout(self, branch):
+        self.git("fetch", "-q", "origin", branch)
+        self.git("checkout", "-q", "--force", "--detach", "FETCH_HEAD")
+        self.git("config", "user.email", "person@example.com")
+
+    def push(self, branch):
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+        self.git("fetch", "-q")
+        self.base = self.git("rev-parse", "origin/main")
+
+    def at(self, branch, name="Cargo.lock"):
+        self.git("fetch", "-q", "origin", f"dependency-update/{branch}")
+        return self.git("show", f"FETCH_HEAD:{name}")
+
+    def test_each_update_gets_one_pull_request_with_ci(self):
+        proposals = [self.proposal("b", "1.1.0"), self.proposal("e", "1.2.0")]
+        for _ in range(2):
+            self.propose(proposals)
+            self.assertEqual(self.requests(), [("b-1", "Update b to 1.1.0", "OPEN"), ("e-1", "Update e to 1.2.0", "OPEN")])
+        self.assertEqual((self.at("b-1"), self.at("e-1", "THIRD-PARTY.md")), ("1.1.0", "1.2.0"))
+        self.assertEqual((self.root / "log").read_text().count("workflow run ci.yml"), 2)
+        self.assertEqual(self.on_main(), ["base"])
+
+    def test_a_newer_version_moves_the_branch_and_keeps_the_new_main(self):
+        self.propose([self.proposal("b", "1.1.0")])
+        self.git("checkout", "-q", "--force", "main")
+        self.person_pushes()
+        self.propose([self.proposal("b", "1.2.0")])
+        self.assertEqual(self.requests(), [("b-1", "Update b to 1.2.0", "OPEN")])
+        self.assertEqual((self.at("b-1"), self.at("b-1", "third")), ("1.2.0", "1"))
+
+    def test_a_closed_pull_request_comes_back_only_with_another_version(self):
+        self.propose([self.proposal("b", "1.1.0")])
+        self.set_state(0, state="CLOSED")
+        self.propose([self.proposal("b", "1.1.0")], text="x")
+        self.assertEqual(len(self.requests()), 1)
+        self.propose([self.proposal("b", "1.2.0")])
+        self.assertEqual([r[2] for r in self.requests()], ["CLOSED", "OPEN"])
+
+    def test_the_workflow_leaves_a_branch_that_a_person_changed(self):
+        for change in (["commit", "-q", "--amend", "-am", "x"], ["commit", "-q", "-am", "x"]):
+            name = "ab"[len(change) == 4]
+            self.propose([self.proposal(name, "1.1.0")], waiting=["dependency-update/a-1"])
+            self.checkout(f"dependency-update/{name}-1")
+            (self.work / "Cargo.lock").write_text("by hand")
+            self.git("config", "user.name", "person")
+            self.git(*change)
+            if "--amend" in change:
+                self.git("push", "-q", "origin", f":refs/heads/dependency-update/{name}-1")
+            self.push(f"dependency-update/{name}-1")
+            self.propose([self.proposal(name, "1.2.0")], waiting=["dependency-update/a-1"])
+            self.propose([])
+            self.assertEqual((self.at(f"{name}-1"), self.requests()[-1][1:]), ("by hand", (f"Update {name} to 1.1.0", "OPEN")))
+
+    def test_an_update_that_is_no_longer_proposed_is_closed_and_can_come_back(self):
+        self.propose([self.proposal("b", "1.1.0")])
+        self.propose([], waiting=["dependency-update/b-1"])
+        self.assertEqual(self.requests()[0][2], "OPEN")
+        self.propose([])
+        self.assertEqual(self.requests()[0][2], "CLOSED")
+        self.propose([self.proposal("b", "1.1.0")])
+        self.assertEqual([r[2] for r in self.requests()], ["CLOSED", "OPEN"])
+
+    def merge(self, branch):
+        self.checkout("main")
+        self.git("fetch", "-q", "origin", branch)
+        head = self.git("rev-parse", "FETCH_HEAD")
+        self.git("merge", "-q", "--no-ff", "-m", "merge", "FETCH_HEAD")
+        self.push("main")
+        self.set_state(-1, state="MERGED", headRefOid=head)
+
+    def test_a_closed_pull_request_with_a_commit_of_a_person_comes_back_with_other_versions(self):
+        self.propose([self.proposal("b", "1.1.0")])
+        self.checkout("dependency-update/b-1")
+        self.commit("by hand", "by hand")
+        self.push("dependency-update/b-1")
+        self.set_state(0, state="CLOSED")
+        self.propose([self.proposal("b", "1.2.0")])
+        self.assertEqual((self.at("b-1"), [r[2] for r in self.requests()]), ("1.2.0", ["CLOSED", "OPEN"]))
+
+    def test_the_owner_declines_versions_and_not_a_branch(self):
+        self.propose([self.proposal("b", "1.1.0")])
+        self.set_state(0, state="CLOSED")
+        self.propose([{**self.proposal("b", "1.1.0"), "branch": "dependency-update/d-1"}])
+        self.assertEqual(len(self.requests()), 1)
+        self.propose([self.proposal("b", "1.2.0")])
+        self.propose([self.proposal("b", "1.1.0")])
+        self.assertEqual([r[2] for r in self.requests()], ["CLOSED", "CLOSED"])
+
+    def test_text_after_the_identity_does_not_make_the_owner_the_closer(self):
+        self.propose([self.proposal("b", "1.1.0")])
+        self.set_state(0, body=json.loads((self.root / "log.prs").read_text())[0]["body"] + "a note")
+        self.propose([])
+        self.propose([self.proposal("b", "1.1.0")])
+        self.assertEqual([r[2] for r in self.requests()], ["CLOSED", "OPEN"])
+
+    def test_a_merged_branch_is_used_again(self):
+        self.propose([self.proposal("b", "1.1.0")])
+        self.checkout("dependency-update/b-1")
+        self.commit("by hand", "by hand")
+        self.push("dependency-update/b-1")
+        self.merge("dependency-update/b-1")
+        self.propose([self.proposal("b", "1.2.0")])
+        self.assertEqual((self.at("b-1"), [r[2] for r in self.requests()]), ("1.2.0", ["MERGED", "OPEN"]))
+
+    def test_an_update_that_was_reverted_after_its_merge_gets_a_new_commit(self):
+        self.propose([self.proposal("b", "1.1.0")])
+        self.merge("dependency-update/b-1")
+        self.checkout("main")
+        self.git("revert", "--no-edit", "-m", "1", "HEAD")
+        self.push("main")
+        self.propose([self.proposal("b", "1.1.0")])
+        self.at("b-1")
+        self.assertEqual(self.git("rev-list", "--count", "origin/main..FETCH_HEAD"), "1")
+
+    def test_ci_starts_in_the_next_run_when_its_start_failed(self):
+        with mock.patch.dict(os.environ, CI_FAILS="1"):
+            self.propose([self.proposal("b", "1.1.0")], code=1)
+        self.assertFalse((self.root / "log.runs").exists())
+        self.propose([self.proposal("b", "1.1.0")])
+        self.assertEqual(len((self.root / "log.runs").read_text()), 40)
+
+    def test_a_branch_follows_the_dependencies_of_main(self):
+        self.propose([self.proposal("b", "1.1.0")])
+        self.checkout("main")
+        self.commit("a person", "other")
+        self.push("main")
+        self.propose([self.proposal("b", "1.1.0")])
+        self.at("b-1")
+        self.assertEqual(self.git("merge-base", "origin/main", "FETCH_HEAD"), self.base)
+
+    def test_a_crate_that_changes_its_range_can_be_proposed(self):
+        proposal = self.proposal("b", "1.1.0")
+        proposal["changes"] += [{**proposal["changes"][0], "name": "c", "from": "0.7.0", "to": None}, {**proposal["changes"][0], "name": "c", "from": None}]
+        self.propose([proposal])
+        self.assertEqual(self.requests(), [("b-1", "Update b to 1.1.0", "OPEN")])
+
+    def test_a_pull_request_of_a_fork_has_no_influence(self):
+        self.propose([self.proposal("b", "1.1.0")])
+        self.set_state(0, state="CLOSED", isCrossRepository=True)
+        self.propose([self.proposal("b", "1.1.0")])
+        self.assertEqual([r[2] for r in self.requests()], ["CLOSED", "OPEN"])
+
+    def test_the_whole_update_goes_to_a_pull_request_when_it_cannot_go_to_main(self):
+        updates = self.proposal("a", "1.0.2")["changes"]
+        self.propose([self.proposal("b", "1.1.0")], updates, check={"result": "failure"}, publish={"result": "skipped"})
+        self.assertEqual((self.requests(), self.at("all")), ([("all", du.SUBJECT, "OPEN")], "bundle"))
+        self.propose([self.proposal("b", "1.1.0")], updates, publish={"result": "failure"})
+        self.assertEqual(len(self.requests()), 1)
+
+    def test_no_pull_request_starts_from_other_dependencies_on_main(self):
+        (self.work / "crates").mkdir()
+        for name in ("third", "crates/Cargo.toml"):
+            (self.work / name).write_text("a person")
+            self.git("add", name)
+            self.git("commit", "-q", "-m", name)
+            self.git("push", "-q", "origin", "HEAD:main")
+            self.propose([self.proposal(name[:5], "1.1.0")])
+        self.assertEqual([r[0] for r in self.requests()], ["third-1"])
+
+
+for inherited in [name for name in dir(Push) if name.startswith("test_")]:
+    setattr(PullRequests, inherited, None)
 
 
 if __name__ == "__main__":

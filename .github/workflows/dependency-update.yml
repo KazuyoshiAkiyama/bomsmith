@@ -43,7 +43,7 @@ jobs:
           python3 scripts/dependency_update.py plan "$RUNNER_TEMP/plan"
           {
             echo "base=$(git rev-parse HEAD)"
-            echo "hash=$(sha256sum Cargo.lock THIRD-PARTY.md | sha256sum)"
+            echo "hash=$(cd "$RUNNER_TEMP/plan" && find . -type f | sort | xargs sha256sum | sha256sum)"
             jq -r '"updates=\(.updates | length > 0)", "vulnerable=\(.vulnerabilities | length > 0)"' "$RUNNER_TEMP/plan/plan.json"
           } >> "$GITHUB_OUTPUT"
           if [ "$REHEARSE" = true ]; then jq -e '.vulnerabilities | length > 0' "$RUNNER_TEMP/plan/plan.json"; fi
@@ -81,7 +81,7 @@ jobs:
         if: always()
         with:
           name: verdict
-          path: ${{ runner.temp }}/plan/verdict.json
+          path: ${{ runner.temp }}/verdict/verdict.json
 
   # The new crates run here for the first time, so these two jobs have no secret and no right to write.
   check:
@@ -143,6 +143,7 @@ jobs:
       contents: write
     outputs:
       commit: ${{ steps.publish.outputs.commit }}
+      after_revert: ${{ steps.publish.outputs.after_revert }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -152,11 +153,11 @@ jobs:
         with:
           name: plan
           path: ${{ runner.temp }}/plan
-      - run: cp "$RUNNER_TEMP/plan/Cargo.lock" "$RUNNER_TEMP/plan/THIRD-PARTY.md" .
       - name: Require the files of the plan, because a new crate ran after it
-        run: test "$(sha256sum Cargo.lock THIRD-PARTY.md | sha256sum)" = "$HASH"
+        run: test "$(cd "$RUNNER_TEMP/plan" && find . -type f | sort | xargs sha256sum | sha256sum)" = "$HASH"
         env:
           HASH: ${{ needs.plan.outputs.hash }}
+      - run: cp "$RUNNER_TEMP/plan/Cargo.lock" "$RUNNER_TEMP/plan/THIRD-PARTY.md" .
       - id: publish
         run: python3 scripts/dependency_update.py publish "$BASE"
         env:
@@ -186,8 +187,42 @@ jobs:
           COMMIT: ${{ needs.publish.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
 
-  notify:
+  propose:
     needs: [plan, triage, check, pyshacl, publish, watch]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && !inputs.dry-run && !inputs.rehearse }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - name: Require the files of the plan, because a new crate ran after it
+        run: test "$(cd "$RUNNER_TEMP/plan" && find . -type f | sort | xargs sha256sum | sha256sum)" = "$HASH"
+        env:
+          HASH: ${{ needs.plan.outputs.hash }}
+      - uses: actions/download-artifact@v4
+        if: needs.triage.result == 'success'
+        with:
+          name: verdict
+          path: ${{ runner.temp }}/verdict
+      - run: python3 scripts/dependency_update.py propose "$RUNNER_TEMP/plan"
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}
+
+  notify:
+    needs: [plan, triage, check, pyshacl, publish, watch, propose]
     if: ${{ always() && needs.plan.result != 'skipped' && !inputs.dry-run && !inputs.rehearse }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -203,11 +238,16 @@ jobs:
         with:
           name: plan
           path: ${{ runner.temp }}/plan
+      - name: Require the files of the plan, because a new crate ran after it
+        if: needs.plan.result == 'success'
+        run: test "$(cd "$RUNNER_TEMP/plan" && find . -type f | sort | xargs sha256sum | sha256sum)" = "$HASH"
+        env:
+          HASH: ${{ needs.plan.outputs.hash }}
       - uses: actions/download-artifact@v4
         if: needs.triage.result == 'success'
         with:
           name: verdict
-          path: ${{ runner.temp }}/plan
+          path: ${{ runner.temp }}/verdict
       - run: python3 scripts/dependency_update.py notify "$RUNNER_TEMP/plan"
         env:
           GH_TOKEN: ${{ github.token }}
