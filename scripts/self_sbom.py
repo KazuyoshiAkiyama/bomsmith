@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Write the SBOM of bomsmith at the last commit, with the vulnerabilities that OSV lists now, in CycloneDX and in SPDX 3.0.1.
+"""Write the SBOM of bomsmith at the last commit, with its files and the vulnerabilities that OSV lists now, in CycloneDX and in SPDX 3.0.1.
 
 Usage: scripts/self_sbom.py <output-dir>
-Needs cargo-cyclonedx and the network (osv.dev). The bomsmith command comes from $BOMSMITH, default target/release/bomsmith.
+Needs cargo-cyclonedx and the network (osv.dev). The bomsmith command comes from $BOMSMITH, default target/release/bomsmith,
+and the reuse command from $REUSE, default `reuse`.
 """
 
 import datetime
+import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -85,11 +88,54 @@ def with_used_crates(document, edges):
     return {**document, "components": [c for c in document["components"] if crate_by_ref[c["bom-ref"]] in used], "dependencies": dependencies}
 
 
-def generate(tree: Path, commit: str):
+def check_out(tree: Path, commit: str):
     with subprocess.Popen(["git", "-C", str(ROOT), "archive", commit], stdout=subprocess.PIPE) as archive:
         subprocess.run(["tar", "-x", "-C", str(tree)], stdin=archive.stdout, check=True)
     if archive.returncode:
         raise SystemExit("git archive failed")
+
+
+def declared_licenses(report) -> dict:
+    """`reuse lint --json` also takes text such as "Copyright Example" in test data for a notice, so only the entries of REUSE.toml count."""
+    by_path = {}
+    for file in report["files"]:
+        expressions, notices = ([e["value"] for e in file[key] if e["source_type"] == "reuse-toml"] for key in ("spdx_expressions", "copyrights"))
+        names = [n.removeprefix("SPDX-FileCopyrightText: ") for n in notices]
+        by_path[file["path"]] = {
+            **({"licenses": [{"expression": " AND ".join(f"({e})" for e in expressions) if expressions[1:] else expressions[0], "acknowledgement": "declared"}]} if expressions else {}),
+            **({"copyright": "\n".join(known)} if (known := [n for n in names if n != "NOASSERTION"]) else {}),
+        }
+    return by_path
+
+
+def file_components(tree: Path, paths, licenses: dict) -> list:
+    components = []
+    for path in paths:
+        file = tree / path
+        components.append({
+            "type": "file", "bom-ref": f"file:{path}", "name": path,
+            **({"description": f"Symbolic link to {os.readlink(file)}"} if file.is_symlink() else {}),
+            "hashes": [{"alg": "SHA-256", "content": hashlib.sha256(file.read_bytes()).hexdigest()}],
+            **licenses.get(str(file.resolve().relative_to(tree)), {}),
+        })
+    return components
+
+
+def with_files(document, files, commit: str):
+    repository = {"type": "application", "bom-ref": source_url(commit), "name": "bomsmith repository", "version": commit,
+                  "purl": f"pkg:github/kazuyoshiakiyama/bomsmith@{commit}", "components": files}
+    return {**document, "components": [*document["components"], repository]}
+
+
+def crates_of(document) -> list:
+    return [c for c in [document["metadata"]["component"], *document["components"]] if c["purl"].startswith("pkg:cargo/")]
+
+
+def files_of(document) -> list:
+    return [file for c in document["components"] for file in c.get("components", []) if file["type"] == "file"]
+
+
+def generate(tree: Path, commit: str):
     lock = (tree / "Cargo.lock").read_bytes()
     subprocess.run(["cargo", "cyclonedx", "--manifest-path", str(tree / "bomsmith" / "Cargo.toml"), "--format", "json",
                     "--spec-version", "1.6", "--target", "all", "--override-filename", "sbom"],
@@ -139,10 +185,13 @@ def main() -> int:
     commit = git("rev-parse", "HEAD")
     with tempfile.TemporaryDirectory() as temporary:
         tree = Path(temporary).resolve()
+        check_out(tree, commit)
+        reuse = subprocess.run([*shlex.split(os.environ.get("REUSE", "reuse")), "--root", str(tree), "lint", "--json"], check=True, capture_output=True, text=True)
+        files = file_components(tree, git("ls-tree", "-r", "-z", "--name-only", commit).split("\0")[:-1], declared_licenses(json.loads(reuse.stdout)))
         document = with_portable_names(generate(tree, commit), str(tree), commit)
-        crates = [document["metadata"]["component"], *document["components"]]
-        findings = osv.scan({osv.crate(c["name"], c["version"]): c["version"] for c in crates})
+        findings = osv.scan({osv.crate(c["name"], c["version"]): c["version"] for c in crates_of(document)})
         document = with_vulnerabilities(document, findings.values(), datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        document = with_files(document, files, commit)
         if "file://" in (text := json.dumps(document, ensure_ascii=False, indent=2)):
             raise SystemExit("the SBOM has a path of this computer")
         (out / CYCLONEDX).write_text(text + "\n", encoding="utf-8")

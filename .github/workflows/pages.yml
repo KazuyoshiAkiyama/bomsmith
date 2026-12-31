@@ -26,6 +26,8 @@ jobs:
       - uses: ./.github/actions/cargo-cyclonedx
       - run: cargo build --release --locked -p bomsmith
       - run: python3 scripts/self_sbom.py _sbom
+        env:
+          REUSE: pipx run reuse==6.3.0
       - run: python3 scripts/build_pages.py _pages _sbom
         env:
           SPDX3TOHTML: npx --yes spdx3tohtml@0.15.0

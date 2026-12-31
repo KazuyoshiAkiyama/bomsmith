@@ -279,6 +279,28 @@ class SelfSbom(unittest.TestCase):
             self.assertEqual([page.count("| --- | --- | --- |") for page in pages], [1, 0])
 
 
+    def test_a_file_has_its_hash_and_only_a_declared_license(self):
+        def entry(value, source="reuse-toml"):
+            return {"value": value, "source_type": source}
+
+        licenses = self_sbom.declared_licenses({"files": [
+            {"path": "schemas/a.json", "spdx_expressions": [entry("MIT OR Apache-2.0"), entry("CC0-1.0")], "copyrights": [entry("SPDX-FileCopyrightText: 2026 A"), entry("Copyright of a test", "file-header")]},
+            {"path": "b.txt", "spdx_expressions": [entry("MIT")], "copyrights": [entry("SPDX-FileCopyrightText: NOASSERTION")]},
+        ]})
+        with tempfile.TemporaryDirectory() as temporary:
+            tree = Path(temporary).resolve()
+            (tree / "schemas").mkdir()
+            for name in ("schemas/a.json", "b.txt", "c.spdx.json"):
+                (tree / name).write_text("x", encoding="utf-8")
+            (tree / "link").symlink_to("schemas/a.json")
+            a, b, c, link = self_sbom.file_components(tree, ["schemas/a.json", "b.txt", "c.spdx.json", "link"], licenses)
+        self.assertEqual((a["licenses"][0]["expression"], a["copyright"]), ("(MIT OR Apache-2.0) AND (CC0-1.0)", "2026 A"))
+        self.assertEqual((b["licenses"][0]["expression"], "copyright" in b), ("MIT", False))
+        self.assertEqual(set(c), {"type", "bom-ref", "name", "hashes"})
+        self.assertEqual(c["hashes"], [{"alg": "SHA-256", "content": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"}])
+        self.assertEqual((link["licenses"], link["hashes"], link["description"]), (a["licenses"], a["hashes"], "Symbolic link to schemas/a.json"))
+
+
 class Site(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -289,7 +311,9 @@ class Site(unittest.TestCase):
         viewer.write_text("import sys\nopen(sys.argv[-1], 'w').close()\n", encoding="utf-8")
         sbom = Path(temporary.name) / "sbom"
         sbom.mkdir()
-        (sbom / self_sbom.CYCLONEDX).write_text(json.dumps(self_sbom.with_vulnerabilities(self_sbom.with_portable_names(generated_sbom("/tmp/x"), "/tmp/x", COMMIT), [], "2026-02-03T04:05:06Z")), encoding="utf-8")
+        document = self_sbom.with_vulnerabilities(self_sbom.with_portable_names(generated_sbom("/tmp/x"), "/tmp/x", COMMIT), [], "2026-02-03T04:05:06Z")
+        files = [{"type": "file", "name": "a", "licenses": []}, *({"type": "file", "name": name} for name in "bcdef")]
+        (sbom / self_sbom.CYCLONEDX).write_text(json.dumps(self_sbom.with_files(document, files, COMMIT)), encoding="utf-8")
         (sbom / self_sbom.SPDX3).write_text("{}", encoding="utf-8")
         with mock.patch.dict(os.environ, SPDX3TOHTML=f"{sys.executable} {viewer}"):
             subprocess.run([sys.executable, build_pages.__file__, str(cls.site), str(sbom)], check=True, stdout=subprocess.DEVNULL)
@@ -309,7 +333,7 @@ class Site(unittest.TestCase):
             with self.subTest(page=page):
                 for value in ("bomsmith 1.2.3", f"/tree/{COMMIT}", "| 2026-01-02 03:04 UTC |", "| 2026-02-03 04:05 UTC |", "9.8.7"):
                     self.assertIn(value, text)
-                self.assertEqual(re.findall(r"(?m)^\| .+ \| (\d+) \|$", text), ["0", "2", "3", "1"])
+                self.assertEqual(re.findall(r"(?m)^\| .+ \| (\d+) \|$", text), ["0", "2", "3", "1", "6", "1", "5"])
 
     def test_the_images_of_every_page_exist(self):
         paths = re.findall(r"/(assets/[\w-]+\.png)", build_pages.CONFIG + build_pages.HEAD)

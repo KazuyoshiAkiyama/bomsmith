@@ -1,6 +1,6 @@
 # bomsmith の SBOM
 
-この SBOM は、bomsmith {version} のビルドに使うクレートと、その既知の脆弱性のリストである。このリストは[ビューアー](../sbom/viewer-ja.html)で見られる。次のファイルはダウンロードできる。
+この SBOM は、bomsmith {version} のビルドに使うクレート、その既知の脆弱性、bomsmith のリポジトリのファイルのリストである。このリストは[ビューアー](../sbom/viewer-ja.html)で見られる。次のファイルはダウンロードできる。
 
 - SPDX 3.0.1 の [`bomsmith.spdx3.json`](../sbom/bomsmith.spdx3.json)
 - CycloneDX 1.6 の [`bomsmith.cdx.json`](../sbom/bomsmith.cdx.json)
@@ -41,4 +41,14 @@
 
 このリストは Rust が対応するすべてのプラットフォームを対象とするため、1回のビルドで使うクレートはこれより少ない。テストだけで使うクレートと Rust の標準ライブラリは含まない。
 
-bomsmith に組み込まれている JSON Schema と SPDX モデルは、この SBOM に含まれない。これらは [`THIRD-PARTY.md`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/THIRD-PARTY.md) に記載している。また、cargo-cyclonedx がサプライヤーを出力しないため、SBOM にはサプライヤーの情報もない。
+cargo-cyclonedx がサプライヤーを出力しないため、この SBOM にはサプライヤーの情報がない。
+
+| ファイル | 数 |
+| --- | --- |
+| コミットで Git が追跡するファイル | {files} |
+| ライセンスの宣言があるファイル | {licensed} |
+| ライセンスの宣言がないファイル | {unlicensed} |
+
+各ファイルには、パスと SHA-256 のハッシュを記録している。これらのファイルはコンポーネント `bomsmith repository` に属し、ビューアーでは**ファイル**タブに表示される。シンボリックリンクのハッシュとライセンスは、リンク先のファイルのものである。Git が追跡しないビルドの生成物は含まない。
+
+ファイルのライセンスと著作権者は、[REUSE のツール](https://reuse.software)が読み取った [`REUSE.toml`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/REUSE.toml) の宣言である。このツールは、`*.spdx.json` のような SPDX 文書、ライセンスの本文、`REUSE.toml` 自身を対象にしない。そのため、これらのファイルのライセンスは空欄である。bomsmith に組み込まれている JSON Schema と SPDX モデルも、ファイルのリストに含まれる。その入手元は [`THIRD-PARTY.md`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/THIRD-PARTY.md) に記載している。

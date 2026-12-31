@@ -19,7 +19,7 @@ path = [
   "tests/**",
   "xtask/**",
 ]
-precedence = "closest"
+precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama"
 SPDX-License-Identifier = "Apache-2.0"
 

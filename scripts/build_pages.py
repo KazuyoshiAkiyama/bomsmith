@@ -61,7 +61,7 @@ Each page shows where each SPDX 2.3 element went in the output. The files are in
 
 SBOM = """# SBOM of bomsmith
 
-This SBOM lists the crates that bomsmith {version} is built from, and their known vulnerabilities. You can [open it in the viewer](sbom/viewer.html). These files are available for download.
+This SBOM lists the crates that bomsmith {version} is built from, their known vulnerabilities, and the files of the bomsmith repository. You can [open it in the viewer](sbom/viewer.html). These files are available for download.
 
 - [`bomsmith.spdx3.json`](sbom/bomsmith.spdx3.json) in SPDX 3.0.1
 - [`bomsmith.cdx.json`](sbom/bomsmith.cdx.json) in CycloneDX 1.6
@@ -102,7 +102,17 @@ Each change of the `main` branch builds this page and the SBOM again, and so doe
 
 The list covers every platform that Rust supports, so one build uses fewer crates. It leaves out the crates that only the tests use, and the Rust standard library.
 
-The SBOM does not list the JSON Schemas and the SPDX model that bomsmith contains. [`THIRD-PARTY.md`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/THIRD-PARTY.md) lists them. The SBOM also has no suppliers, because cargo-cyclonedx does not write them.
+The SBOM has no suppliers, because cargo-cyclonedx does not write them.
+
+| Files | Count |
+| --- | --- |
+| Files that Git tracks in the commit | {files} |
+| With a declared license | {licensed} |
+| Without a declared license | {unlicensed} |
+
+Each file has its path and its SHA-256 hash. The files belong to the component `bomsmith repository`, and the viewer shows them on the **Files** tab. For a symbolic link, the hash and the license are those of the file that it points to. Build outputs that Git does not track are not in the list.
+
+The license and the copyright holder of a file come from [`REUSE.toml`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/REUSE.toml), as the [REUSE tool](https://reuse.software) reads it. The tool leaves out SPDX documents such as `*.spdx.json`, the license texts, and `REUSE.toml` itself, so these files have no license in the SBOM. The JSON Schemas and the SPDX model that bomsmith contains are in the list of files, and [`THIRD-PARTY.md`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/THIRD-PARTY.md) describes where they come from.
 """
 
 CONFIG = """title: bomsmith
@@ -644,13 +654,15 @@ def sbom_page(text: str, target: str, document) -> str:
     metadata = document["metadata"]
     root = metadata["component"]
     commit = re.search(r"%40([0-9a-f]{40})#", root["purl"])[1]
-    crates = document["components"]
+    crates = self_sbom.crates_of(document)[1:]
+    files = self_sbom.files_of(document)
+    licensed = sum("licenses" in f for f in files)
     own = [c for c in crates if commit in c["purl"]]
     return document_head(heading, target) + text.format(
         version=root["version"], commit=commit, short_commit=commit[:7], created=metadata["timestamp"][:16].replace("T", " ") + " UTC",
         generator=metadata["tools"][0]["version"], own=len(own) + 1, external=len(crates) - len(own),
         count=self_sbom.count(document.get("vulnerabilities", [])), scanned=document["annotations"][0]["timestamp"][:16].replace("T", " ") + " UTC",
-        findings=findings,
+        findings=findings, files=len(files), licensed=licensed, unlicensed=len(files) - licensed,
         build=sum(c.get("scope") == "excluded" for c in crates))
 
 
