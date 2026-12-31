@@ -13,6 +13,7 @@ from unittest import mock
 import build_pages
 import conversion_examples
 import excerpts
+import self_sbom
 from excerpts import LEFT_OUT
 
 
@@ -149,8 +150,9 @@ class JapaneseDocuments(unittest.TestCase):
         for pair in self.PAIRS.items():
             with self.subTest(pair):
                 self.assert_same_structure(*((build_pages.ROOT / path).read_text(encoding="utf-8") for path in pair))
-        with self.subTest("start page"):
-            self.assert_same_structure(build_pages.INDEX, build_pages.JAPANESE_INDEX.read_text(encoding="utf-8"))
+        for name, english, japanese in (("start page", build_pages.INDEX, build_pages.JAPANESE_INDEX), ("SBOM", build_pages.SBOM, build_pages.JAPANESE_SBOM)):
+            with self.subTest(name):
+                self.assert_same_structure(english, japanese.read_text(encoding="utf-8"))
 
     def test_each_document_links_to_the_other_language_near_the_top(self):
         for english, japanese in self.PAIRS.items():
@@ -206,6 +208,57 @@ def anchors(text: str) -> set[str]:
     return found
 
 
+COMMIT = "0123456789" * 4
+
+
+def generated_sbom(tree: str):
+    return {
+        "metadata": {
+            "timestamp": "2026-01-02T03:04:05.000000000Z",
+            "tools": [{"name": "cargo-cyclonedx", "version": "9.8.7"}],
+            "component": {"bom-ref": f"path+file://{tree}/bomsmith#1.2.3", "version": "1.2.3", "purl": "pkg:cargo/bomsmith@1.2.3?download_url=file://.",
+                          "components": [{"purl": "pkg:cargo/bomsmith@1.2.3?download_url=file://.#src/main.rs"}]},
+        },
+        "components": [
+            {"bom-ref": f"path+file://{tree}/crates/a#1.2.3", "purl": "pkg:cargo/a@1.2.3?download_url=file://../crates/a"},
+            *({"bom-ref": f"registry+x#{name}@1.0.0", "purl": f"pkg:cargo/{name}@1.0.0+x", "scope": scope} for name, scope in (("b", "required"), ("c", "required"), ("d", "excluded"))),
+        ],
+        "dependencies": [{"ref": f"path+file://{tree}/bomsmith#1.2.3", "dependsOn": [f"path+file://{tree}/crates/a#1.2.3"]}],
+    }
+
+
+class SelfSbom(unittest.TestCase):
+    def test_a_crate_of_the_repository_has_the_address_of_the_commit(self):
+        document = self_sbom.with_portable_names(generated_sbom("/tmp/x"), "/tmp/x", COMMIT)
+        self.assertNotIn("file://", json.dumps(document))
+        source = f"git+https://github.com/KazuyoshiAkiyama/bomsmith@{COMMIT}"
+        purl = f"?vcs_url=git%2Bhttps://github.com/KazuyoshiAkiyama/bomsmith%40{COMMIT}#"
+        root = document["metadata"]["component"]
+        self.assertEqual([root["bom-ref"], root["purl"], root["components"][0]["purl"]],
+                         [f"{source}/bomsmith#1.2.3", f"pkg:cargo/bomsmith@1.2.3{purl}bomsmith", f"pkg:cargo/bomsmith@1.2.3{purl}bomsmith/src/main.rs"])
+        self.assertEqual(document["components"][0]["purl"], f"pkg:cargo/a@1.2.3{purl}crates/a")
+        self.assertEqual(document["components"][1]["purl"], "pkg:cargo/b@1.0.0%2Bx")
+        self.assertEqual(document["dependencies"], [{"ref": f"{source}/bomsmith#1.2.3", "dependsOn": [f"{source}/crates/a#1.2.3"]}])
+
+    def test_the_edges_of_cargo_tree_follow_the_depth(self):
+        lines = ["0a v1.0.0 (/x/a)", "1b v2.0.0", "2c v3.0.0+x (proc-macro)", "1c v3.0.0+x (proc-macro)"]
+        a, b, c = ("a", "1.0.0"), ("b", "2.0.0"), ("c", "3.0.0+x")
+        self.assertEqual(self_sbom.edges_of_cargo_tree(lines), {(a, b), (b, c), (a, c)})
+
+    def test_only_the_crates_and_dependencies_in_use_stay(self):
+        crates = {name: {"bom-ref": f"ref-{name}", "name": name, "version": "1"} for name in "abcd"}
+        document = {"metadata": {"component": crates["a"]}, "components": [crates[n] for n in "bcd"],
+                    "dependencies": [{"ref": "ref-a", "dependsOn": ["ref-b", "ref-c"]}, {"ref": "ref-b", "dependsOn": ["ref-c", "ref-d"]}, {"ref": "ref-c"}, {"ref": "ref-d"}]}
+        edges = {(("a", "1"), ("b", "1")), (("b", "1"), ("c", "1"))}
+        kept = self_sbom.with_used_crates(document, edges)
+        self.assertEqual([c["name"] for c in kept["components"]], ["b", "c"])
+        self.assertEqual(kept["dependencies"], [{"ref": "ref-a", "dependsOn": ["ref-b"]}, {"ref": "ref-b", "dependsOn": ["ref-c"]}, {"ref": "ref-c"}])
+        with self.assertRaisesRegex(SystemExit, "left out a dependency"):
+            self_sbom.with_used_crates(document, edges | {(("c", "1"), ("d", "1"))})
+        with self.assertRaisesRegex(SystemExit, "left out .*'e'"):
+            self_sbom.with_used_crates(document, edges | {(("c", "1"), ("e", "1"))})
+
+
 class Site(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -214,8 +267,12 @@ class Site(unittest.TestCase):
         cls.site = Path(temporary.name).resolve() / "site"
         viewer = Path(temporary.name) / "viewer.py"
         viewer.write_text("import sys\nopen(sys.argv[-1], 'w').close()\n", encoding="utf-8")
+        sbom = Path(temporary.name) / "sbom"
+        sbom.mkdir()
+        (sbom / self_sbom.CYCLONEDX).write_text(json.dumps(self_sbom.with_portable_names(generated_sbom("/tmp/x"), "/tmp/x", COMMIT)), encoding="utf-8")
+        (sbom / self_sbom.SPDX3).write_text("{}", encoding="utf-8")
         with mock.patch.dict(os.environ, SPDX3TOHTML=f"{sys.executable} {viewer}"):
-            subprocess.run([sys.executable, build_pages.__file__, str(cls.site)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run([sys.executable, build_pages.__file__, str(cls.site), str(sbom)], check=True, stdout=subprocess.DEVNULL)
 
     def file_of(self, page: Path, target: str) -> Path:
         for prefix in (f"{build_pages.REPOSITORY}/", build_pages.REPOSITORY.replace("/blob/", "/tree/") + "/"):
@@ -225,6 +282,14 @@ class Site(unittest.TestCase):
         if target.endswith("/"):
             file /= "index.html"
         return file if file.exists() else file.with_suffix(".md")
+
+    def test_the_sbom_pages_state_the_origin_and_the_counts(self):
+        for page in (self.site / "sbom.md", self.site / "ja" / "sbom.md"):
+            text = page.read_text(encoding="utf-8")
+            with self.subTest(page=page):
+                for value in ("bomsmith 1.2.3", f"/tree/{COMMIT}", "| 2026-01-02 03:04 UTC |", "9.8.7"):
+                    self.assertIn(value, text)
+                self.assertEqual(re.findall(r"(?m)^\| .+ \| (\d+) \|$", text), ["2", "3", "1"])
 
     def test_the_images_of_every_page_exist(self):
         paths = re.findall(r"/(assets/[\w-]+\.png)", build_pages.CONFIG + build_pages.HEAD)
@@ -240,6 +305,8 @@ class Site(unittest.TestCase):
                 continue
             for link in link_targets(page.read_text(encoding="utf-8")):
                 target, _, anchor = link.partition("#")
+                if target.endswith(f"/tree/{COMMIT}"):
+                    continue
                 if ":" in target and not target.startswith(build_pages.REPOSITORY.rsplit("/blob/", 1)[0] + "/"):
                     continue
                 checked += 1
@@ -251,7 +318,7 @@ class Site(unittest.TestCase):
         self.assertGreater(checked, 100)
 
     def test_each_document_and_start_page_links_to_the_other_language(self):
-        for name in ("index", *build_pages.DOCUMENTS):
+        for name in ("index", "sbom", *build_pages.DOCUMENTS):
             for page, tag, target, other in ((self.site / f"{name}.md", "en", f"ja/{name}.html", "ja"), (self.site / "ja" / f"{name}.md", "ja", f"../{name}.html", "en")):
                 text = page.read_text(encoding="utf-8")
                 with self.subTest(page=page):
@@ -260,7 +327,7 @@ class Site(unittest.TestCase):
 
     def test_each_japanese_page_links_to_the_japanese_documents(self):
         pages = [*(self.site / "ja").glob("*.md"), *(self.site / "conversion-examples" / "ja").glob("*.md")]
-        documents = {(self.site / "ja" / f"{name}.md").resolve() for name in ("index", *build_pages.DOCUMENTS)}
+        documents = {(self.site / "ja" / f"{name}.md").resolve() for name in ("index", "sbom", *build_pages.DOCUMENTS)}
         for page in pages:
             with self.subTest(page=page):
                 self.assertLessEqual(documents, {self.file_of(page, link.partition("#")[0]) for link in link_targets(page.read_text(encoding="utf-8"))})

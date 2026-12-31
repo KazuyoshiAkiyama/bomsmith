@@ -14,6 +14,8 @@ bomsmith は、SPDX 2.3、SPDX 3.0.1、CycloneDX の間で SBOM を変換する�
 - [規則パックの書き方](custom-packs.html)は、組織の規則を `bomsmith check` に追加する方法を示す。
 - [ロードマップ](roadmap.html)は、変換と検証を土台とする機能とその状態を示す。
 
+bomsmith 自身の SBOM も公開しており、[bomsmith の SBOM](sbom.html) からファイルとビューアーを利用できる。
+
 ## SPDX 2.3 から SPDX 3.0.1 への変換の例
 
 各ページ（英語）は、SPDX 2.3 の要素が出力のどこに入ったかを示す。ファイルは、リポジトリの [`examples/`](https://github.com/KazuyoshiAkiyama/bomsmith/tree/main/examples) にある。

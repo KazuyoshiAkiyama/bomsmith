@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Write the SBOM of bomsmith at the last commit, in CycloneDX and in SPDX 3.0.1.
+
+Usage: scripts/self_sbom.py <output-dir>
+Needs cargo-cyclonedx. The bomsmith command comes from $BOMSMITH, default target/release/bomsmith.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import quote
+
+ROOT = Path(__file__).resolve().parent.parent
+CONTEXT = ROOT / "spec-sources" / "spdx-context.jsonld"
+REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith"
+CYCLONEDX = "bomsmith.cdx.json"
+SPDX3 = "bomsmith.spdx3.json"
+
+
+def git(*arguments) -> str:
+    return subprocess.run(["git", "-C", str(ROOT), *arguments], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def source_url(commit: str) -> str:
+    return f"git+{REPOSITORY}@{commit}"
+
+
+def with_portable_names(document, tree: str, commit: str):
+    """cargo-cyclonedx names a crate of the workspace by its folder on this computer, and leaves a `+` in a package URL."""
+    if isinstance(document, dict):
+        return {key: with_portable_names(value, tree, commit) for key, value in document.items()}
+    if isinstance(document, list):
+        return [with_portable_names(value, tree, commit) for value in document]
+    if not isinstance(document, str):
+        return document
+    if document.startswith("pkg:cargo/"):
+        name, is_local, rest = document.partition("?download_url=file://")
+        name = name.replace("+", "%2B")
+        if not is_local:
+            return name
+        folder, _, file = rest.partition("#")
+        subpath = os.path.normpath(os.path.join("bomsmith", folder, file))
+        return f"{name}?vcs_url={quote(source_url(commit), safe=':/')}#{subpath}"
+    return document.replace(f"path+file://{tree}", source_url(commit))
+
+
+def edges_of_cargo_tree(lines) -> set:
+    edges, path = set(), []
+    for line in lines:
+        depth, name, version = re.match(r"(\d+)(\S+) v(\S+)", line).groups()
+        del path[int(depth):]
+        if path:
+            edges.add((path[-1], (name, version)))
+        path.append((name, version))
+    return edges
+
+
+def with_used_crates(document, edges):
+    """cargo-cyclonedx also lists optional crates that no enabled feature uses."""
+    root = document["metadata"]["component"]
+    crate_by_ref = {c["bom-ref"]: (c["name"], c["version"]) for c in [root, *document["components"]]}
+    used = {crate for edge in edges for crate in edge}
+    if missing := used - set(crate_by_ref.values()):
+        raise SystemExit(f"cargo-cyclonedx left out {sorted(missing)}")
+    dependencies = []
+    for entry in document["dependencies"]:
+        crate = crate_by_ref[entry["ref"]]
+        if crate in used:
+            targets = [ref for ref in entry.get("dependsOn", []) if (crate, crate_by_ref[ref]) in edges]
+            dependencies.append({"ref": entry["ref"], **({"dependsOn": targets} if targets else {})})
+    if sum(len(d.get("dependsOn", [])) for d in dependencies) != len(edges):
+        raise SystemExit("cargo-cyclonedx left out a dependency")
+    return {**document, "components": [c for c in document["components"] if crate_by_ref[c["bom-ref"]] in used], "dependencies": dependencies}
+
+
+def generate(tree: Path, commit: str):
+    with subprocess.Popen(["git", "-C", str(ROOT), "archive", commit], stdout=subprocess.PIPE) as archive:
+        subprocess.run(["tar", "-x", "-C", str(tree)], stdin=archive.stdout, check=True)
+    if archive.returncode:
+        raise SystemExit("git archive failed")
+    lock = (tree / "Cargo.lock").read_bytes()
+    subprocess.run(["cargo", "cyclonedx", "--manifest-path", str(tree / "bomsmith" / "Cargo.toml"), "--format", "json",
+                    "--spec-version", "1.6", "--target", "all", "--override-filename", "sbom"],
+                   check=True, env={**os.environ, "SOURCE_DATE_EPOCH": git("log", "-1", "--format=%ct", commit)})
+    if (tree / "Cargo.lock").read_bytes() != lock:
+        raise SystemExit("Cargo.lock does not fit the Cargo.toml files of the commit")
+    listed = subprocess.run(["cargo", "tree", "--manifest-path", str(tree / "bomsmith" / "Cargo.toml"), "--edges", "normal,build", "--target", "all",
+                             "--no-dedupe", "--prefix", "depth"], check=True, capture_output=True, text=True).stdout
+    return with_used_crates(json.loads((tree / "bomsmith" / "sbom.json").read_text(encoding="utf-8")), edges_of_cargo_tree(listed.splitlines()))
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(__doc__)
+        return 2
+    out = Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    commit = git("rev-parse", "HEAD")
+    with tempfile.TemporaryDirectory() as temporary:
+        tree = Path(temporary).resolve()
+        document = with_portable_names(generate(tree, commit), str(tree), commit)
+        if "file://" in (text := json.dumps(document, ensure_ascii=False, indent=2)):
+            raise SystemExit("the SBOM has a path of this computer")
+        (out / CYCLONEDX).write_text(text + "\n", encoding="utf-8")
+        bomsmith = os.environ.get("BOMSMITH", str(ROOT / "target" / "release" / "bomsmith"))
+        report = str(tree / "report.json")
+        for command in (["validate", "cdx", CONTEXT, out / CYCLONEDX, report],
+                        ["convert", "cdx", CONTEXT, out / CYCLONEDX, out / SPDX3, report, "--loss-list", tree / "losses.json", "--fail-on-loss"],
+                        ["validate", "spdx3", CONTEXT, out / SPDX3, report]):
+            subprocess.run([bomsmith, *map(str, command)], check=True)
+    print(f"wrote {out / CYCLONEDX} and {out / SPDX3} for commit {commit}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build the GitHub Pages site into a directory.
 
-Usage: scripts/build_pages.py <output-dir>
+Usage: scripts/build_pages.py <output-dir> <sbom-dir>
+scripts/self_sbom.py writes the files of <sbom-dir>.
 The spdx3tohtml command comes from $SPDX3TOHTML, default `spdx3tohtml`.
 """
 
@@ -16,6 +17,7 @@ import sys
 from pathlib import Path
 
 import excerpts
+import self_sbom
 
 ROOT = Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -30,6 +32,7 @@ REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith/blob/main"
 DOCUMENTS = {"usage": "Usage", "conversion-rules": "Conversion rules", "loss-list": "Loss list and restoration", "custom-packs": "Custom rule packs", "roadmap": "Roadmap"}
 PUBLISHED = {f"docs/{folder}{name}.md": f"{folder}{name}.html" for folder in ("", "ja/") for name in DOCUMENTS}
 JAPANESE_INDEX = ROOT / "docs" / "ja" / "start-page.md"
+JAPANESE_SBOM = ROOT / "docs" / "ja" / "sbom-page.md"
 
 INDEX = """# bomsmith
 
@@ -45,6 +48,8 @@ bomsmith converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX, validates t
 - [Custom rule packs](custom-packs.html) shows how to add the rules of your organization to `bomsmith check`.
 - [Roadmap](roadmap.html) describes the functions that build on conversion and validation, and their state.
 
+bomsmith also has an SBOM of its own. [SBOM of bomsmith](sbom.html) has the files and a viewer.
+
 ## Examples of SPDX 2.3 to SPDX 3.0.1
 
 Each page shows where each SPDX 2.3 element went in the output. The files are in [`examples/`](https://github.com/KazuyoshiAkiyama/bomsmith/tree/main/examples) of the repository.
@@ -52,6 +57,38 @@ Each page shows where each SPDX 2.3 element went in the output. The files are in
 {links}
 
 `lossy` is malformed on purpose. Its output is not valid SPDX 3.0.1.
+"""
+
+SBOM = """# SBOM of bomsmith
+
+This SBOM lists the crates that bomsmith {version} is built from. You can [open it in the viewer](sbom/viewer.html). These files are available for download.
+
+- [`bomsmith.spdx3.json`](sbom/bomsmith.spdx3.json) in SPDX 3.0.1
+- [`bomsmith.cdx.json`](sbom/bomsmith.cdx.json) in CycloneDX 1.6
+
+## Origin
+
+| Item | Value |
+| --- | --- |
+| Source code | Commit [`{short_commit}`](https://github.com/KazuyoshiAkiyama/bomsmith/tree/{commit}) |
+| Time of the commit | {created} |
+| Generator of the CycloneDX file | [cargo-cyclonedx](https://github.com/CycloneDX/cyclonedx-rust-cargo) {generator} (Apache-2.0) |
+| Conversion to SPDX 3.0.1 | bomsmith, built from the same commit (Apache-2.0) |
+| Viewer | [spdx3tohtml](https://github.com/KazuyoshiAkiyama/spdx3tohtml) (MIT) |
+
+Each change of the `main` branch builds this page and the SBOM again. The creation time in the SBOM is the time of the commit, so the same commit and the same tools give the same files. [`scripts/self_sbom.py`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/scripts/self_sbom.py) makes both files. It removes the optional crates that bomsmith does not use from the output of cargo-cyclonedx, and replaces the local folder names with the address of the commit.
+
+## Content
+
+| Crates | Count |
+| --- | --- |
+| Crates of the bomsmith repository | {own} |
+| Crates from crates.io | {external} |
+| Of these, build dependencies | {build} |
+
+The list covers every platform that Rust supports, so one build uses fewer crates. It leaves out the crates that only the tests use, and the Rust standard library.
+
+The SBOM does not list the JSON Schemas and the SPDX model that bomsmith contains. [`THIRD-PARTY.md`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/THIRD-PARTY.md) lists them. The SBOM also has no suppliers, because cargo-cyclonedx does not write them.
 """
 
 CONFIG = """title: bomsmith
@@ -72,6 +109,7 @@ header_pages:
   - loss-list.md
   - custom-packs.md
   - roadmap.md
+  - sbom.md
   - ja/index.md
 """
 
@@ -415,7 +453,7 @@ def step_title(tr, direction: str) -> str:
 def page_head(tr, title: str, links, to_documents=None) -> str:
     """A Japanese page links to the Japanese documents, because the header of the theme has the English ones."""
     if tr.tag == "ja":
-        names = {"index": "Documents", **DOCUMENTS}
+        names = {"index": "Documents", **DOCUMENTS, "sbom": "SBOM of bomsmith"}
         links = [*(f"[{tr(text)}]({to_documents}{name}.html)" for name, text in names.items()), *links]
     return f"---\ntitle: {json.dumps(title, ensure_ascii=False)}\nlang: {tr.tag}\n---\n\n{' · '.join(links)}\n"
 
@@ -577,8 +615,33 @@ def index_page(text: str, target: str, names) -> str:
     return document_head(heading, target) + text.format(links=links)
 
 
+def sbom_page(text: str, target: str, document) -> str:
+    heading, text = text.split("\n", 1)
+    metadata = document["metadata"]
+    root = metadata["component"]
+    commit = re.search(r"%40([0-9a-f]{40})#", root["purl"])[1]
+    crates = document["components"]
+    own = [c for c in crates if commit in c["purl"]]
+    return document_head(heading, target) + text.format(
+        version=root["version"], commit=commit, short_commit=commit[:7], created=metadata["timestamp"][:16].replace("T", " ") + " UTC",
+        generator=metadata["tools"][0]["version"], own=len(own) + 1, external=len(crates) - len(own),
+        build=sum(c.get("scope") == "excluded" for c in crates))
+
+
+def build_sbom(site: Path, sbom: Path, viewer) -> None:
+    document = json.loads((sbom / self_sbom.CYCLONEDX).read_text(encoding="utf-8"))
+    (site / "sbom.md").write_text(sbom_page(SBOM, "sbom.html", document), encoding="utf-8")
+    (site / "ja" / "sbom.md").write_text(sbom_page(JAPANESE_SBOM.read_text(encoding="utf-8"), "ja/sbom.html", document), encoding="utf-8")
+    (site / "sbom").mkdir()
+    for name in (self_sbom.CYCLONEDX, self_sbom.SPDX3):
+        shutil.copy(sbom / name, site / "sbom" / name)
+    for language, name in (("en", "viewer.html"), ("ja", "viewer-ja.html")):
+        subprocess.run([*viewer, str(sbom / self_sbom.SPDX3), "--edit", "off", "--lang", language, "--title", "SBOM of bomsmith",
+                        "--icon", str(ROOT / "docs" / "assets" / "favicon.png"), "-o", str(site / "sbom" / name)], check=True)
+
+
 def main() -> int:
-    if len(sys.argv) != 2:
+    if len(sys.argv) != 3:
         print(__doc__)
         return 2
     out = Path(sys.argv[1])
@@ -614,6 +677,7 @@ def main() -> int:
     for path, name in PUBLISHED.items():
         (out / name.replace(".html", ".md")).write_text(page_with_site_links(path), encoding="utf-8")
     examples = build_examples(out)
+    build_sbom(out, Path(sys.argv[2]), tool)
     (out / "judgments").mkdir()
     (out / "judgments" / "index.html").write_text(redirect("../conversion-examples/"), encoding="utf-8")
     (out / "index.md").write_text(index_page(INDEX, "index.html", names), encoding="utf-8")

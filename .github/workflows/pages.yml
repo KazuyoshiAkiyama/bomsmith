@@ -20,7 +20,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: python3 scripts/build_pages.py _pages
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-cyclonedx
+        run: |
+          curl -fsSLO https://github.com/CycloneDX/cyclonedx-rust-cargo/releases/download/cargo-cyclonedx-0.5.10/cargo-cyclonedx-x86_64-unknown-linux-gnu.tar.xz
+          echo "2e4ef64a53c0a38d4b7d805c593b5f47ecd29821e98d81e484d03abaa0edb95f  cargo-cyclonedx-x86_64-unknown-linux-gnu.tar.xz" | sha256sum -c
+          tar -xJf cargo-cyclonedx-x86_64-unknown-linux-gnu.tar.xz -C ~/.cargo/bin --strip-components 1 --wildcards '*/cargo-cyclonedx'
+      - run: cargo build --release --locked -p bomsmith
+      - run: python3 scripts/self_sbom.py _sbom
+      - run: python3 scripts/build_pages.py _pages _sbom
         env:
           SPDX3TOHTML: npx --yes spdx3tohtml@0.15.0
       - uses: actions/configure-pages@v5

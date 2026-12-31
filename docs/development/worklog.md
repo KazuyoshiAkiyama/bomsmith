@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2026-12-31 | SBOM of bomsmith on the site. `scripts/self_sbom.py` runs cargo-cyclonedx 0.5.10 on the last commit, keeps only the crates and dependencies of `cargo tree` (cargo-cyclonedx also lists optional crates that no enabled feature uses, 26 of 154), replaces the local folders with the address of the commit, and converts the result with bomsmith. The Pages workflow builds bomsmith and runs it. `scripts/build_pages.py` writes the pages and the viewer. |
 | 2026-12-30 | The logo is in `docs/assets/`, in both READMEs, and on the start pages, and the pages use it as their icon and preview image. Every crate has the README of the repository from the next release on, so its page on crates.io has the logo. The maintainer sets the social preview of the GitHub repository by hand, because the API of GitHub has no call for it. |
 | 2026-12-30 | Prepared version 0.2.0 for crates.io, as the maintainer ordered (B44). It has ten crates, and `bomsmith-vex` is new. `CHANGELOG.md` lists the changes for users. All ten crates are on crates.io, and the tag `v0.2.0` exists. |
 | 2026-12-30 | The maintainer decided S1 to S11 (B80). In `vex merge`, a withdrawal counts in every input, and `--to csaf` keeps the CVSS scores. The IRIs of a CSAF document have a hash of its tracking identifier. |
