@@ -48,7 +48,7 @@ class Repository(unittest.TestCase):
         self.git("config", "user.name", "t")
         self.git("config", "user.email", "t@example.com")
         self.write(self.main, {"Cargo.lock": lock(a="1.0.1", b="1.0.0", tool="1.0.0", quiet="1.0.0"), "Cargo.toml": manifest("0.2.0"), "THIRD-PARTY.md": "| a | 1.0.1 | MIT |\n| b | 1.0.0 | MIT |\n",
-                               "CHANGELOG.md": "# Changelog\n\n## Version 0.2.0\n\n- First.\n", "src.rs": "code\n", "losses.json": '{"toolVersion": "0.2.0", "other": "0.2.0"}\n'})
+                               "CHANGELOG.md": "# Changelog\n\n## Version 0.2.0\n\n- First.\n", "src.rs": "code\n", "losses.json": '{"toolVersion": "0.2.1", "other": "0.2.0"}\n'})
         self.commit("release")
         for tag in ("v0.2.0", "v0.1.9", "v0.10"):
             self.git("tag", tag)

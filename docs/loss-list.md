@@ -75,7 +75,7 @@ The example is the loss list of an SPDX 2.3 document whose package has the `prim
 {
   "version": 5,
   "tool": "bomsmith",
-  "toolVersion": "0.2.0",
+  "toolVersion": "0.2.1",
   "from": {
     "version": "2.3",
     "format": "SPDX",

@@ -8,6 +8,12 @@ This file lists the changes in each version of bomsmith that a user can notice.
 
 - `bomsmith --help` and `bomsmith --version` print to standard output and exit with 0. In 0.2.0, they printed the usage to standard error and exited with 2.
 
+## Version 0.2.1
+
+### Security
+
+- `serde_json` is updated from 1.0.154 to 1.0.157. The update fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659.
+
 ## Version 0.2.0
 
 ### Added
