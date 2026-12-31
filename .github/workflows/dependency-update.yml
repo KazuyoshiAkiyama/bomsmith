@@ -1,0 +1,166 @@
+name: dependency-update
+on:
+  schedule:
+    - cron: "41 18 * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Scan and test the updates, and push nothing
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: dependency-update
+jobs:
+  # No code of a new crate runs here, because cargo only resolves versions.
+  plan:
+    if: github.repository == 'KazuyoshiAkiyama/bomsmith' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      base: ${{ steps.plan.outputs.base }}
+      hash: ${{ steps.plan.outputs.hash }}
+      updates: ${{ steps.plan.outputs.updates }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - uses: ./.github/actions/cargo-cyclonedx
+      - id: plan
+        run: |
+          python3 scripts/dependency_update.py plan "$RUNNER_TEMP/plan"
+          {
+            echo "base=$(git rev-parse HEAD)"
+            echo "hash=$(sha256sum Cargo.lock THIRD-PARTY.md | sha256sum)"
+            jq -r '"updates=\(.updates | length > 0)"' "$RUNNER_TEMP/plan/plan.json"
+          } >> "$GITHUB_OUTPUT"
+          { echo '```json'; cat "$RUNNER_TEMP/plan/plan.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+          if-no-files-found: error
+
+  # The new crates run here for the first time, so these two jobs have no secret and no right to write.
+  check:
+    needs: plan
+    if: needs.plan.outputs.updates == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - run: cp "$RUNNER_TEMP/plan/Cargo.lock" "$RUNNER_TEMP/plan/THIRD-PARTY.md" .
+      - run: pip install rdflib==7.6.0
+      - run: scripts/check.sh
+  pyshacl:
+    needs: plan
+    if: needs.plan.outputs.updates == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - run: cp "$RUNNER_TEMP/plan/Cargo.lock" "$RUNNER_TEMP/plan/THIRD-PARTY.md" .
+      - run: pip install pyshacl==0.40.2
+      - run: cargo build --release --locked -p bomsmith
+      - run: python3 scripts/compare_pyshacl.py --documents 10
+
+  publish:
+    needs: [plan, check, pyshacl]
+    if: ${{ !inputs.dry-run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.publish.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - run: cp "$RUNNER_TEMP/plan/Cargo.lock" "$RUNNER_TEMP/plan/THIRD-PARTY.md" .
+      - name: Require the files of the plan, because a new crate ran after it
+        run: test "$(sha256sum Cargo.lock THIRD-PARTY.md | sha256sum)" = "$HASH"
+        env:
+          HASH: ${{ needs.plan.outputs.hash }}
+      - id: publish
+        run: python3 scripts/dependency_update.py publish "$BASE"
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+
+  # A job of its own, so that it also runs when the job before fails after its push.
+  watch:
+    needs: publish
+    if: ${{ always() && needs.publish.outputs.commit != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      passed: ${{ steps.watch.outputs.passed }}
+      reverted: ${{ steps.watch.outputs.reverted }}
+      absent: ${{ steps.watch.outputs.absent }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - id: watch
+        run: python3 scripts/dependency_update.py watch "$COMMIT"
+        env:
+          COMMIT: ${{ needs.publish.outputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+
+  notify:
+    needs: [plan, check, pyshacl, publish, watch]
+    if: ${{ always() && needs.plan.result != 'skipped' && !inputs.dry-run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: needs.plan.result == 'success'
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - run: python3 scripts/dependency_update.py notify "$RUNNER_TEMP/plan"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}
