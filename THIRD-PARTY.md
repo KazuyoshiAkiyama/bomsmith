@@ -36,10 +36,10 @@ repository.
 
 | Dependency | Version | License | Used by |
 | --- | --- | --- | --- |
-| oxttl | 0.2.5 | MIT OR Apache-2.0 | `xtask/` |
-| oxrdf | 0.3.5 | MIT OR Apache-2.0 | `xtask/` |
-| spargebra | 0.4.8 | MIT OR Apache-2.0 | `xtask/` |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 | `crates/bomsmith-validate/`, `xtask/` |
+| oxttl | 0.2.6 | MIT OR Apache-2.0 | `xtask/` |
+| oxrdf | 0.3.6 | MIT OR Apache-2.0 | `xtask/` |
+| spargebra | 0.4.9 | MIT OR Apache-2.0 | `xtask/` |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | `crates/bomsmith-validate/`, `xtask/` |
 | jsonschema | 0.68.0 | MIT | `crates/bomsmith-validate/` |
 | regex | 1.13.2 | MIT OR Apache-2.0 | `crates/bomsmith-check/`, `xtask/` |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | `xtask/` |
