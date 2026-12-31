@@ -27,9 +27,11 @@
 | コミットの時刻 | {created} |
 | CycloneDX のファイルの生成 | [cargo-cyclonedx](https://github.com/CycloneDX/cyclonedx-rust-cargo) {generator}（Apache-2.0） |
 | SPDX 3.0.1 への変換 | 同じコミットからビルドした bomsmith（Apache-2.0） |
-| ビューアー | [spdx3tohtml](https://github.com/KazuyoshiAkiyama/spdx3tohtml)（MIT） |
+| ビューアー | [spdx3tohtml](https://github.com/KazuyoshiAkiyama/spdx3tohtml) {viewer}（MIT） |
 
-このページと SBOM は、`main` ブランチを変更するたびに作り直される。変更がない日も、1日に1回スキャンして作り直す。OSV が応答しない場合、サイトには前回のページが残る。SBOM の作成時刻はコミットの時刻である。どちらのファイルも [`scripts/self_sbom.py`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/scripts/self_sbom.py) が生成する。このスクリプトは、bomsmith が使わないオプションのクレートを cargo-cyclonedx の出力から除き、ローカルのフォルダー名をコミットの URL に置き換える。
+このページと SBOM は、`main` ブランチを変更するたびに作り直される。変更がない日も、1日に1回スキャンして作り直す。そのたびに、ビューアーは最新版になる。OSV が応答しない場合、サイトには前回のページが残る。SBOM の作成時刻はコミットの時刻である。
+
+どちらのファイルも [`scripts/self_sbom.py`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/scripts/self_sbom.py) が生成する。このスクリプトは、bomsmith が使わないオプションのクレートを cargo-cyclonedx の出力から除き、ローカルのフォルダー名をコミットの URL に置き換える。
 
 ## 内容
 
@@ -53,6 +55,6 @@ SPDX のファイルには、`bomsmith` という名前のパッケージとし�
 
 CycloneDX のファイルでは、同じ名前のコンポーネントとしてソースを記録している。ただし、この関係は含まない。
 
-各ファイルには、パスと SHA-256 のハッシュを記録している。これらのファイルは、コミットハッシュをバージョンとするソースパッケージ `bomsmith` に属し、ビューアーでは**ファイル**タブに表示される。パッケージツリーでファイルのリストを見るには、`bomsmith` のカードを選び、**ビルド**の欄にあるソースの**ファイル: {files}** を押す。シンボリックリンクのハッシュとライセンスは、リンク先のファイルのものである。Git が追跡しないビルドの生成物は含まない。
+各ファイルには、パスと SHA-256 のハッシュを記録している。これらのファイルは、コミットハッシュをバージョンとするソースパッケージ `bomsmith` に属し、ビューアーでは**ファイル**タブに表示される。パッケージツリーでファイルのリストを見るには、`bomsmith` のカードを選び、ソースの下にある**ファイル: {files}** を押す。シンボリックリンクのハッシュとライセンスは、リンク先のファイルのものである。Git が追跡しないビルドの生成物は含まない。
 
 ファイルのライセンスと著作権者は、[REUSE のツール](https://reuse.software)が読み取った [`REUSE.toml`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/REUSE.toml) の宣言である。このツールは、`*.spdx.json` のような SPDX 文書、ライセンスの本文、`REUSE.toml` 自身を対象にしない。そのため、これらのファイルのライセンスは空欄である。bomsmith に組み込まれている JSON Schema と SPDX モデルも、ファイルのリストに含まれる。その入手元は [`THIRD-PARTY.md`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/THIRD-PARTY.md) に記載している。

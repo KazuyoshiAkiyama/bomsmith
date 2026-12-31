@@ -28,6 +28,10 @@ A script applies these rules, and the model cannot change them. The model can on
 
 After a revert, the scheduled runs push nothing to `main` until `Cargo.lock` changes on `main` or a person starts the workflow with `dry-run` off. A merge of the pull request with the update is such a change.
 
+## The viewer of the site
+
+This workflow does not update spdx3tohtml, the viewer of the site. `.github/workflows/pages.yml` runs `spdx3tohtml@latest`, so each push to `main` and each daily run use the newest version on npm (rec-384 in the ledger). The version has no waiting time and no test before it. If it cannot build the pages, the run fails and the site keeps the last pages. The SBOM page names the version.
+
 ## Pull requests
 
 Each update that the rules keep from `main` has a pull request and a branch of its own, such as `dependency-update/b-1` for version 1 of the crate `b`. If the model, a check, or a revert stops all updates of a run, they go together to the branch `dependency-update/all`, and the run opens no other pull request. The text gives the reason and the changes.

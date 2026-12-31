@@ -30,7 +30,7 @@ jobs:
           REUSE: pipx run reuse==6.3.0
       - run: python3 scripts/build_pages.py _pages _sbom
         env:
-          SPDX3TOHTML: npx --yes spdx3tohtml@0.17.0
+          SPDX3TOHTML: npx --yes spdx3tohtml@latest
       - uses: actions/configure-pages@v5
       - uses: actions/jekyll-build-pages@v1
         with:

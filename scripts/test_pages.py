@@ -274,7 +274,7 @@ class SelfSbom(unittest.TestCase):
         self.assertEqual((clean["annotations"][0]["timestamp"], clean["annotations"][0]["text"][-3:]), ("2026-01-02T03:04:05Z", ": 0"))
         site = self_sbom.with_portable_names(generated_sbom("/tmp/x"), "/tmp/x", COMMIT)
         for text in (build_pages.SBOM, build_pages.JAPANESE_SBOM.read_text(encoding="utf-8")):
-            pages = [build_pages.sbom_page(text, "sbom.html", self_sbom.with_vulnerabilities(site, found, "2026-01-02T03:04:05Z")) for found in ([{**finding, "version": "1.0.0"}], [])]
+            pages = [build_pages.sbom_page(text, "sbom.html", self_sbom.with_vulnerabilities(site, found, "2026-01-02T03:04:05Z"), "7.6.5") for found in ([{**finding, "version": "1.0.0"}], [])]
             self.assertEqual([page.count("| --- | --- | --- |\n| [RUSTSEC-1]") for page in pages], [1, 0])
             self.assertEqual([page.count("| --- | --- | --- |") for page in pages], [1, 0])
 
@@ -321,7 +321,7 @@ class Site(unittest.TestCase):
         cls.addClassCleanup(temporary.cleanup)
         cls.site = Path(temporary.name).resolve() / "site"
         viewer = Path(temporary.name) / "viewer.py"
-        viewer.write_text("import sys\nopen(sys.argv[-1], 'w').close()\n", encoding="utf-8")
+        viewer.write_text("import sys\nprint('7.6.5') if sys.argv[1:] == ['--version'] else open(sys.argv[-1], 'w').close()\n", encoding="utf-8")
         sbom = Path(temporary.name) / "sbom"
         sbom.mkdir()
         document = self_sbom.with_vulnerabilities(self_sbom.with_portable_names(generated_sbom("/tmp/x"), "/tmp/x", COMMIT), [], "2026-02-03T04:05:06Z")
@@ -344,9 +344,13 @@ class Site(unittest.TestCase):
         for page in (self.site / "sbom.md", self.site / "ja" / "sbom.md"):
             text = page.read_text(encoding="utf-8")
             with self.subTest(page=page):
-                for value in ("bomsmith 1.2.3", f"/tree/{COMMIT}", "| 2026-01-02 03:04 UTC |", "| 2026-02-03 04:05 UTC |", "9.8.7"):
+                for value in ("bomsmith 1.2.3", f"/tree/{COMMIT}", "| 2026-01-02 03:04 UTC |", "| 2026-02-03 04:05 UTC |", "9.8.7", "7.6.5"):
                     self.assertIn(value, text)
                 self.assertEqual(re.findall(r"(?m)^\| .+ \| (\d+) \|$", text), ["0", "2", "3", "1", "6", "1", "5"])
+
+    def test_the_site_uses_the_newest_viewer(self):
+        workflow = (build_pages.ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"spdx3tohtml@(\S+)", workflow), ["latest"])
 
     def test_the_images_of_every_page_exist(self):
         paths = re.findall(r"/(assets/[\w-]+\.png)", build_pages.CONFIG + build_pages.HEAD)

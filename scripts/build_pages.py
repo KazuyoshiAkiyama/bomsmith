@@ -88,9 +88,11 @@ The scan covers every crate in this SBOM. It compares names and versions only, s
 | Time of the commit | {created} |
 | Generator of the CycloneDX file | [cargo-cyclonedx](https://github.com/CycloneDX/cyclonedx-rust-cargo) {generator} (Apache-2.0) |
 | Conversion to SPDX 3.0.1 | bomsmith, built from the same commit (Apache-2.0) |
-| Viewer | [spdx3tohtml](https://github.com/KazuyoshiAkiyama/spdx3tohtml) (MIT) |
+| Viewer | [spdx3tohtml](https://github.com/KazuyoshiAkiyama/spdx3tohtml) {viewer} (MIT) |
 
-Each change of the `main` branch builds this page and the SBOM again, and so does a daily run, which repeats the scan. If OSV does not answer, the site keeps the last version of this page. The creation time in the SBOM is the time of the commit. [`scripts/self_sbom.py`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/scripts/self_sbom.py) makes both files. It removes the optional crates that bomsmith does not use from the output of cargo-cyclonedx, and replaces the local folder names with the address of the commit.
+Each change of the `main` branch builds this page and the SBOM again, and so does a daily run, which repeats the scan. Each time, the site gets the newest version of the viewer. If OSV does not answer, the site keeps the last version of this page. The creation time in the SBOM is the time of the commit.
+
+[`scripts/self_sbom.py`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/scripts/self_sbom.py) makes both files. It removes the optional crates that bomsmith does not use from the output of cargo-cyclonedx, and replaces the local folder names with the address of the commit.
 
 ## Content
 
@@ -114,7 +116,7 @@ The SPDX file has these packages with the name `bomsmith`: the product and its b
 
 The CycloneDX file has the source as a component of the same name, without this relationship.
 
-Each file has its path and its SHA-256 hash. The files belong to the source package `bomsmith`, whose version is the commit hash, and the viewer shows them on the **Files** tab. To list them in the package tree, select the card `bomsmith`, and press **Files: {files}** below the source in the **Build** section. For a symbolic link, the hash and the license are those of the file that it points to. Build outputs that Git does not track are not in the list.
+Each file has its path and its SHA-256 hash. The files belong to the source package `bomsmith`, whose version is the commit hash, and the viewer shows them on the **Files** tab. To list them in the package tree, select the card `bomsmith`, and press **Files: {files}** below the source. For a symbolic link, the hash and the license are those of the file that it points to. Build outputs that Git does not track are not in the list.
 
 The license and the copyright holder of a file come from [`REUSE.toml`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/REUSE.toml), as the [REUSE tool](https://reuse.software) reads it. The tool leaves out SPDX documents such as `*.spdx.json`, the license texts, and `REUSE.toml` itself, so these files have no license in the SBOM. The JSON Schemas and the SPDX model that bomsmith contains are in the list of files, and [`THIRD-PARTY.md`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/THIRD-PARTY.md) describes where they come from.
 """
@@ -650,7 +652,7 @@ def rows_of_findings(document) -> str:
     return "\n".join(rows)
 
 
-def sbom_page(text: str, target: str, document) -> str:
+def sbom_page(text: str, target: str, document, viewer: str) -> str:
     heading, text = text.split("\n", 1)
     findings = rows_of_findings(document)
     if not findings:
@@ -666,14 +668,15 @@ def sbom_page(text: str, target: str, document) -> str:
         version=root["version"], commit=commit, short_commit=commit[:7], created=metadata["timestamp"][:16].replace("T", " ") + " UTC",
         generator=metadata["tools"][0]["version"], own=len(own) + 1, external=len(crates) - len(own),
         count=self_sbom.count(document.get("vulnerabilities", [])), scanned=document["annotations"][0]["timestamp"][:16].replace("T", " ") + " UTC",
-        findings=findings, files=len(files), licensed=licensed, unlicensed=len(files) - licensed,
+        viewer=viewer, findings=findings, files=len(files), licensed=licensed, unlicensed=len(files) - licensed,
         build=sum(c.get("scope") == "excluded" for c in crates))
 
 
 def build_sbom(site: Path, sbom: Path, viewer) -> None:
     document = json.loads((sbom / self_sbom.CYCLONEDX).read_text(encoding="utf-8"))
-    (site / "sbom.md").write_text(sbom_page(SBOM, "sbom.html", document), encoding="utf-8")
-    (site / "ja" / "sbom.md").write_text(sbom_page(JAPANESE_SBOM.read_text(encoding="utf-8"), "ja/sbom.html", document), encoding="utf-8")
+    version = subprocess.run([*viewer, "--version"], check=True, capture_output=True, text=True).stdout.strip()
+    (site / "sbom.md").write_text(sbom_page(SBOM, "sbom.html", document, version), encoding="utf-8")
+    (site / "ja" / "sbom.md").write_text(sbom_page(JAPANESE_SBOM.read_text(encoding="utf-8"), "ja/sbom.html", document, version), encoding="utf-8")
     (site / "sbom").mkdir()
     for name in (self_sbom.CYCLONEDX, self_sbom.SPDX3):
         shutil.copy(sbom / name, site / "sbom" / name)
