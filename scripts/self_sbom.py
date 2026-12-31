@@ -121,10 +121,32 @@ def file_components(tree: Path, paths, licenses: dict) -> list:
     return components
 
 
+def source_purl(commit: str) -> str:
+    return f"pkg:github/kazuyoshiakiyama/bomsmith@{commit}"
+
+
 def with_files(document, files, commit: str):
-    repository = {"type": "application", "bom-ref": source_url(commit), "name": "bomsmith repository", "version": commit,
-                  "purl": f"pkg:github/kazuyoshiakiyama/bomsmith@{commit}", "components": files}
-    return {**document, "components": [*document["components"], repository]}
+    source = {"type": "application", "bom-ref": source_url(commit), "name": document["metadata"]["component"]["name"], "version": commit,
+              "description": "Source code of bomsmith: the files that Git tracks at the commit", "purl": source_purl(commit), "components": files}
+    return {**document, "components": [*document["components"], source]}
+
+
+def with_source_package(spdx3, document, commit: str):
+    root = document["metadata"]["component"]
+    ids = {e["software_packageUrl"]: e["spdxId"] for e in spdx3["@graph"] if "software_packageUrl" in e}
+    source = ids[source_purl(commit)]
+    namespace = source.partition("#")[0]
+    generates = {"type": "Relationship", "spdxId": f"{namespace}#source-generates-product", "creationInfo": "_:creationinfo", "from": source,
+                 "relationshipType": "generates", "to": [ids[c["purl"]] for c in [root, *root["components"]]]}
+
+    def changed(element):
+        if element.get("spdxId") == source:
+            return {**element, "software_primaryPurpose": "source"}
+        if element["type"] == "SpdxDocument":
+            return {**element, "element": [*element["element"], generates["spdxId"]]}
+        return element
+
+    return {**spdx3, "@graph": [*map(changed, spdx3["@graph"]), generates]}
 
 
 def crates_of(document) -> list:
@@ -197,10 +219,15 @@ def main() -> int:
         (out / CYCLONEDX).write_text(text + "\n", encoding="utf-8")
         bomsmith = os.environ.get("BOMSMITH", str(ROOT / "target" / "release" / "bomsmith"))
         report = str(tree / "report.json")
-        for command in (["validate", "cdx", CONTEXT, out / CYCLONEDX, report],
-                        ["convert", "cdx", CONTEXT, out / CYCLONEDX, out / SPDX3, report, "--loss-list", tree / "losses.json", "--fail-on-loss"],
-                        ["validate", "spdx3", CONTEXT, out / SPDX3, report]):
+
+        def run(*command):
             subprocess.run([bomsmith, *map(str, command)], check=True)
+
+        run("validate", "cdx", CONTEXT, out / CYCLONEDX, report)
+        run("convert", "cdx", CONTEXT, out / CYCLONEDX, out / SPDX3, report, "--loss-list", tree / "losses.json", "--fail-on-loss")
+        spdx3 = with_source_package(json.loads((out / SPDX3).read_text(encoding="utf-8")), document, commit)
+        (out / SPDX3).write_text(json.dumps(spdx3, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        run("validate", "spdx3", CONTEXT, out / SPDX3, report)
     print(f"wrote {out / CYCLONEDX} and {out / SPDX3} for commit {commit}")
     return 0
 

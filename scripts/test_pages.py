@@ -300,6 +300,19 @@ class SelfSbom(unittest.TestCase):
         self.assertEqual(c["hashes"], [{"alg": "SHA-256", "content": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"}])
         self.assertEqual((link["licenses"], link["hashes"], link["description"]), (a["licenses"], a["hashes"], "Symbolic link to schemas/a.json"))
 
+    def test_the_source_generates_the_product_and_has_the_commit_as_its_version(self):
+        root = {"name": "bomsmith", "purl": "pkg:cargo/bomsmith@1", "components": [{"purl": "pkg:cargo/bomsmith@1#src/main.rs"}]}
+        document = self_sbom.with_files({"metadata": {"component": root}, "components": []}, [{"type": "file", "name": "a"}], COMMIT)
+        [source] = document["components"]
+        self.assertEqual((source["name"], source["version"], source["purl"]), ("bomsmith", COMMIT, f"pkg:github/kazuyoshiakiyama/bomsmith@{COMMIT}"))
+        purls = [root["purl"], root["components"][0]["purl"], source["purl"], "pkg:cargo/other@1"]
+        packages = [{"type": "software_Package", "spdxId": f"urn:x#{at}", "software_packageUrl": purl, "software_primaryPurpose": "application"} for at, purl in enumerate(purls)]
+        converted = {"@graph": [{"type": "SpdxDocument", "spdxId": "urn:x#d", "element": ["urn:x#0"]}, *packages]}
+        listing, *others, generates = self_sbom.with_source_package(converted, document, COMMIT)["@graph"]
+        self.assertEqual((generates["from"], generates["relationshipType"], generates["to"]), ("urn:x#2", "generates", ["urn:x#0", "urn:x#1"]))
+        self.assertEqual(listing["element"], ["urn:x#0", generates["spdxId"]])
+        self.assertEqual([p["software_primaryPurpose"] for p in others], ["application", "application", "source", "application"])
+
 
 class Site(unittest.TestCase):
     @classmethod

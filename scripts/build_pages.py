@@ -110,7 +110,11 @@ The SBOM has no suppliers, because cargo-cyclonedx does not write them.
 | With a declared license | {licensed} |
 | Without a declared license | {unlicensed} |
 
-Each file has its path and its SHA-256 hash. The files belong to the component `bomsmith repository`, and the viewer shows them on the **Files** tab. For a symbolic link, the hash and the license are those of the file that it points to. Build outputs that Git does not track are not in the list.
+The SPDX file has these packages with the name `bomsmith`: the product and its binary, both with the version {version}, and the source, with the commit hash as the version. The relationship `generates` leads from the source to the product and to the binary, so the package tree of the viewer shows them on one card. The table on the **Packages** tab has a row for each package.
+
+The CycloneDX file has the source as a component of the same name, without this relationship.
+
+Each file has its path and its SHA-256 hash. The files belong to the source package `bomsmith`, whose version is the commit hash, and the viewer shows them on the **Files** tab. For a symbolic link, the hash and the license are those of the file that it points to. Build outputs that Git does not track are not in the list.
 
 The license and the copyright holder of a file come from [`REUSE.toml`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/REUSE.toml), as the [REUSE tool](https://reuse.software) reads it. The tool leaves out SPDX documents such as `*.spdx.json`, the license texts, and `REUSE.toml` itself, so these files have no license in the SBOM. The JSON Schemas and the SPDX model that bomsmith contains are in the list of files, and [`THIRD-PARTY.md`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/THIRD-PARTY.md) describes where they come from.
 """
