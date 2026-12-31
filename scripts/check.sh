@@ -6,6 +6,7 @@ python3 scripts/check_sources.py
 python3 scripts/test_pages.py
 python3 scripts/test_third_party.py
 python3 scripts/test_dependency_update.py
+python3 scripts/test_patch_release.py
 if command -v suikou >/dev/null; then
   python3 scripts/check_japanese.py
 fi

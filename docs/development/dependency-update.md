@@ -44,7 +44,7 @@ To test the key, start the workflow by hand with `rehearse` on. The run asks the
 
 ## Issues
 
-An issue with the label `dependency-update` lists the failed jobs except `check` and `pyshacl`, and the vulnerabilities without an update. The workflow replaces its text, and closes it when nothing is left. An issue with the label `dependency-follow-up` stays open until the owner closes it. It says that a fix of a crate that is part of bomsmith is on `main` and in no release, that a revert is on `main`, or that an update is on `main` without a passed CI. The workflow never sets a tag and never publishes a crate.
+An issue with the label `dependency-update` lists the failed jobs except `check` and `pyshacl`, and the vulnerabilities without an update. The workflow replaces its text, and closes it when nothing is left. An issue with the label `dependency-follow-up` stays open until the owner closes it. It says that a fix of a crate that is part of bomsmith is on `main` and in no release, that a revert is on `main`, or that an update is on `main` without a passed CI. This workflow never sets a tag and never publishes a crate. [patch-release.md](patch-release.md) describes the workflow that can.
 
 ## Credentials
 

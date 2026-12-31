@@ -125,6 +125,10 @@ class Scan(unittest.TestCase):
             [found] = osv.scan({osv.Crate("a", "1"): "1.0.1"}).values()
         self.assertEqual((found["fixed"], found["is_notice"]), ("1.0.2", False))
 
+    def test_no_crate_needs_no_answer(self):
+        with mock.patch.object(osv, "fetch", side_effect=AssertionError):
+            self.assertEqual(osv.scan({}), {})
+
     def test_an_incomplete_answer_is_no_clean_result(self):
         for answers in ([], [{"vulns": [{"id": "GHSA-1"}], "next_page_token": "x"}]):
             with self.assertRaises(SystemExit):

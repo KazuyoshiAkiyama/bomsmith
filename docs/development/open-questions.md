@@ -1681,3 +1681,14 @@ For an SPDX 3.0.1 document of 91 MB with 117,098 elements, `convert spdx3 --loss
 | A. Change nothing (chosen) | The format and the check stay. The largest real SBOM at hand works, and `gzip -1` makes 26 MB of its loss list. | An input of 1 GB needs more memory than most computers have. |
 | B. Write equal losses as one entry with many places | An estimate gives 19,434 entries and half the size. | The format of the loss list becomes version 6. |
 | C. Do not read the written loss list again | The highest memory falls. | Nothing shows that the written file itself gives the input back. |
+
+## B82. An automatic patch release for a vulnerable dependency
+
+On 2026-12-31, the maintainer ordered a workflow that releases a fix of a vulnerable dependency without a person. The release may change only the dependencies, the version, and the changelog. It needs passed tests and a clean scan, and it must be a patch version. In every other case it stops and asks. The publication by hand of B44 stays until trial runs show that the new gate works. [patch-release.md](patch-release.md) describes the workflow.
+
+| Point | Choice | Other option |
+| --- | --- | --- |
+| The start of a release | The tag of the last release. A function that is only on `main` never gets into a release without a decision. | The last commit of `main`. The tag is on `main`, but one other commit since the last release stops every automatic release. |
+| The versions of the crates | The versions of `main`, which passed the checks and the model there | The newest fixed version, chosen again. It is ready earlier, but nothing tested it on `main`. |
+| A fix that needs a minor update of a crate | It stops. | It goes on, as in `dependency-update`. A publication cannot be taken back, so the rule is stricter here. |
+| The right to publish | Trusted Publishing of crates.io | A stored token. It works for new crates too, but it can leak and stays valid. |

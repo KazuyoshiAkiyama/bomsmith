@@ -28,6 +28,8 @@ def advisory(name: str) -> dict:
 
 
 def scan(versions: dict) -> dict:
+    if not versions:
+        return {}
     crates = sorted(versions)
     queries = [{"package": {"name": c.name, "ecosystem": "crates.io"}, "version": versions[c].split("+")[0]} for c in crates]
     results = fetch("https://api.osv.dev/v1/querybatch", {"queries": queries})["results"]
