@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
+import http.server
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -132,38 +135,156 @@ class Rules(unittest.TestCase):
 
 
 def needs(**results):
-    state = {job: {"result": "success", "outputs": {}} for job in ("plan", "check", "pyshacl", "publish", "watch")}
+    state = {job: {"result": "success", "outputs": {}} for job in ("plan", "triage", "check", "pyshacl", "publish", "watch")}
+    state["triage"]["outputs"]["proceed"] = "true"
     for job, value in results.items():
         state[job].update(value)
     return state
+
+
+def draft(name, crate, explanation, version="1.0.1"):
+    return {"id": name, "name": crate, "version": version, "reach": "not_reached", "explanation": explanation, "justification": "vulnerableCodeNotPresent"}
+
+
+class Triage(unittest.TestCase):
+    fixing = {"vulnerabilities": [{"id": "CVE-1", "names": ["CVE-1"], "name": "a", "version": "1.0.1", "fixed": "1.0.2", "title": "t", "details": "x" * 9000,
+                                   "uses": ["src/a.rs:1:use a;"], "tree": ["0a v1.0.1"], "shipped": True, "is_left": False}],
+              "updates": [{"name": "a", "from": "1.0.1", "to": "1.0.2", "shipped": True, "fixes": ["CVE-1"]}]}
+    not_fixing = {**fixing, "updates": [{**fixing["updates"][0], "fixes": []}]}
+
+    def triage(self, *answers, plan=fixing, key="k", **environment):
+        waiting, self.requests = list(answers), []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(handler):
+                self.requests.append((dict(handler.headers), json.loads(handler.rfile.read(int(handler.headers["content-length"])))))
+                status, body = waiting.pop(0)
+                if status is None:
+                    handler.wfile.write(body.encode())
+                    return
+                handler.send_response(status)
+                handler.end_headers()
+                handler.wfile.write(body.encode())
+
+            def log_message(self, *_):
+                pass
+        with http.server.HTTPServer(("127.0.0.1", 0), Handler) as server, tempfile.TemporaryDirectory() as folder:
+            threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+            root = pathlib.Path(folder)
+            (root / "plan.json").write_text(json.dumps(plan))
+            result = subprocess.run(["python3", SCRIPT, "triage", folder], capture_output=True, text=True, env={
+                **os.environ, "ANTHROPIC_API_KEY": key, "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}", "POLL_SECONDS": "0",
+                "GITHUB_OUTPUT": str(root / "output"), **environment})
+            server.shutdown()
+            self.assertEqual(waiting, [])
+            self.assertNotIn("Traceback", result.stderr)
+            self.code = result.returncode
+            return (root / "output").read_text().strip().removeprefix("proceed="), json.loads((root / "verdict.json").read_text())
+
+    @staticmethod
+    def answer(proceed=True, stop="end_turn", text=None):
+        verdict = {"proceed": proceed, "reason": "r", "findings": [draft("CVE-1", "a", "e")]}
+        return 200, json.dumps({"stop_reason": stop, "content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": text or json.dumps(verdict)}]})
+
+    def test_the_verdict_of_the_model_decides(self):
+        self.assertEqual(self.triage(self.answer())[0], "true")
+        headers, request = self.requests[0]
+        self.assertEqual((headers["X-Api-Key"], request["model"]), ("k", "claude-haiku-5-5"))
+        sent = json.loads(request["messages"][0]["content"])
+        self.assertEqual((sent["updates"], len(sent["vulnerabilities"][0]["details"])), (self.fixing["updates"], 4000))
+        proceed, verdict = self.triage(self.answer(proceed=False))
+        self.assertEqual((proceed, verdict["reason"]), ("false", "r"))
+        self.assertEqual(self.triage(self.answer(proceed=False), plan=self.not_fixing)[0], "false")
+
+    def test_a_fix_waits_without_a_verdict_and_other_updates_go(self):
+        busy, garbage, cut = (529, "{}"), (None, "garbage\r\n\r\n"), (None, "HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n{")
+        for answers in ([self.answer(stop="max_tokens")], [self.answer(stop="refusal")], [self.answer(text="{")], [self.answer(text="[]")], [self.answer(text='{"proceed": "yes", "reason": "", "findings": []}')],
+                        [self.answer(text='{"proceed": true, "reason": "", "findings": [{}]}')],
+                        [(200, "no JSON")], [(200, "{}")], [(401, "{}")], [busy, busy, busy], [garbage, cut, cut]):
+            for plan, expected in ((self.fixing, "false"), (self.not_fixing, "true")):
+                with self.subTest(answers=answers):
+                    proceed, verdict = self.triage(*answers, plan=plan)
+                    self.assertEqual((proceed, list(verdict), self.code), (expected, ["unavailable"], 0))
+        self.assertEqual(self.triage(key="")[0], "false")
+        self.assertEqual(self.triage(self.answer(), key="k\n")[0], "true")
+        self.assertEqual(self.triage(busy, self.answer())[0], "true")
+
+    def test_a_rehearsal_fails_without_a_verdict(self):
+        self.triage((401, "{}"), REHEARSE="true")
+        self.assertEqual(self.code, 1)
+        self.triage(self.answer(), REHEARSE="true")
+        self.assertEqual(self.code, 0)
+
+    def test_the_issue_names_a_stopped_fix(self):
+        stopped = needs(triage={"outputs": {"proceed": "false"}})
+        text = du.state_text(self.fixing, stopped, {"proceed": False, "reason": "@someone", "findings": []})
+        self.assertIn("Claude Haiku stopped it.\n  - Draft of Claude Haiku: `@someone`", text)
+        self.assertIn("fixes `CVE-1`", text)
+        self.assertIn("gave no verdict: `no key`", du.state_text(self.fixing, stopped, {"unavailable": "no key"}))
+
+    def test_no_issue_blames_the_model_without_reason(self):
+        self.assertEqual(du.state_text({**self.fixing, "updates": []}, needs(triage={"outputs": {"proceed": "false"}}), {"proceed": False, "reason": "r"}), "")
+        self.assertNotIn("Haiku", du.state_text(self.fixing, needs(triage={"result": "failure", "outputs": {"proceed": "false"}}), {}))
+
+    def test_a_draft_names_its_vulnerability_and_belongs_to_one_version(self):
+        entries = [{**self.fixing["vulnerabilities"][0], "version": version, "is_left": True} for version in ("1.0.1", "2.0.0")]
+        text = du.state_text({**self.not_fixing, "vulnerabilities": entries}, needs(), {"findings": [draft("CVE-1", "a", "one"), draft("CVE-1", "a", "two", "2.0.0")]})
+        self.assertIn("`CVE-1` is `not_reached`. `one`", text.splitlines()[3])
+        self.assertIn("`two`", text.splitlines()[5])
+
+    def test_other_words_of_the_model_are_no_news(self):
+        plan = {**self.not_fixing, "vulnerabilities": [{**self.fixing["vulnerabilities"][0], "is_left": True}]}
+        first, second = (du.state_text(plan, needs(), {"findings": [draft("CVE-1", "a", words)]}) for words in ("one", "two"))
+        self.assertNotEqual(first, second)
+        self.assertEqual(du.without_drafts(first), du.without_drafts(second.replace("\n", "\r\n")))
+        self.assertNotEqual(du.without_drafts(first), du.without_drafts(second.replace("CVE-1", "CVE-2")))
+
+
+class Workflow(unittest.TestCase):
+    text = (SCRIPT.parent.parent / ".github/workflows/dependency-update.yml").read_text()
+    jobs = dict(re.findall(r"^  ([\w-]+):\n((?:    .*\n|\n|  #.*\n)+)", text.partition("\njobs:\n")[2], re.M))
+
+    def test_the_key_is_only_in_a_job_that_installs_nothing_and_cannot_write(self):
+        self.assertEqual(list(self.jobs), ["plan", "triage", "check", "pyshacl", "publish", "watch", "notify"])
+        self.assertEqual([name for name, job in self.jobs.items() if "secrets." in job or "environment:" in job], ["triage"])
+        self.assertNotRegex(self.jobs["triage"], r"permissions:|cargo|\bpip\b|rust")
+        self.assertRegex(self.text, r"(?m)^permissions:\n  contents: read\n\w")
+
+    def test_the_event_of_a_pull_request_starts_nothing(self):
+        self.assertEqual(re.findall(r"^  (\w+):", self.text.partition("\non:\n")[2].partition("\npermissions:")[0], re.M), ["schedule", "workflow_dispatch"])
 
 
 class Text(unittest.TestCase):
     fix = {"name": "a", "from": "1.0.1", "to": "1.0.2", "shipped": True, "fixes": ["CVE-1"]}
 
     def test_nothing_to_do_gives_no_text(self):
-        self.assertEqual(du.state_text({"vulnerabilities": [], "updates": [self.fix], "held": []}, needs()), "")
+        self.assertEqual(du.state_text({"vulnerabilities": [], "updates": [self.fix], "held": []}, needs(), {}), "")
 
     def test_the_text_of_an_advisory_is_a_code_span(self):
+        self.assertEqual(du.plain("a\0b\ud83d\u202ec"), "`a b c`")
+        self.assertEqual(len(du.plain("x" * 9000)), 1002)
         title = "`@someone` &commat;someone <b>\nhttps://evil.example"
         entry = {"id": "CVE-1", "name": "a", "version": "1.0.1", "fixed": "", "title": title, "shipped": True, "is_left": True}
-        text = du.state_text({"vulnerabilities": [entry], "updates": [], "held": []}, needs())
+        text = du.state_text({"vulnerabilities": [entry], "updates": [], "held": []}, needs(), {})
         self.assertIn("`CVE-1` in `a` `1.0.1`, part of bomsmith: `@someone &commat;someone <b> https://evil.example`.", text)
 
     def test_a_failed_job_is_named_without_a_plan(self):
-        self.assertIn("`plan` did not succeed", du.state_text(None, needs(plan={"result": "failure"})))
+        self.assertIn("`plan` did not succeed", du.state_text(None, needs(plan={"result": "failure"}), {}))
 
     def test_the_follow_up_says_what_is_on_main(self):
         plan = {"updates": [self.fix, {**self.fix, "name": "gone", "to": None}, {**self.fix, "name": "tool", "shipped": False}]}
+        verdict = {"findings": [draft("CVE-1", "a", "@someone"), draft("CVE-1", "other", "not this one")]}
 
         def text(result, **outputs):
-            return du.follow_up_text(plan, needs(publish={"outputs": {"commit": "c"}}, watch={"result": result, "outputs": outputs}))
-        self.assertEqual(du.follow_up_text(plan, needs()), "")
+            return du.follow_up_text(plan, needs(publish={"outputs": {"commit": "c"}}, watch={"result": result, "outputs": outputs}), verdict)
+        self.assertEqual(du.follow_up_text(plan, needs(), verdict), "")
         self.assertEqual(text("success", absent="true"), "")
         passed = text("success", passed="true")
         self.assertIn("`a` `1.0.1` to `1.0.2`", passed)
         self.assertIn("`gone` `1.0.1` to `removed`", passed)
         self.assertNotIn("tool", passed)
+        self.assertIn("`not_reached`. `@someone`", passed)
+        self.assertNotIn("not this one", passed)
         self.assertNotIn("Look at main", passed)
         for result in ("failure", "cancelled", "skipped"):
             self.assertIn("Look at main now", text(result))

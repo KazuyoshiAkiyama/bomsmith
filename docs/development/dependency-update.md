@@ -7,6 +7,7 @@ The workflow `.github/workflows/dependency-update.yml` finds vulnerable crates, 
 | Job | Work | Right to write |
 | --- | --- | --- |
 | `plan` | Builds the SBOM of the last commit, asks OSV for the vulnerabilities of each crate in `Cargo.lock`, and updates the crates. The SBOM tells which crates are part of bomsmith. | None |
+| `triage` | Runs only if OSV lists a vulnerability. Claude Haiku 5.5 reads the advisories, can stop the update, and drafts a judgment about the effect on bomsmith. | None |
 | `check`, `pyshacl` | Run the checks of CI on the updated `Cargo.lock`. | None |
 | `publish` | Commits `Cargo.lock` and `THIRD-PARTY.md`, and pushes to `main`. It pushes nothing if a check failed or if `main` moved. | Contents |
 | `watch` | Runs CI on the pushed commit. If CI passes, it publishes the site. If CI does not pass, it pushes a revert commit. If a person pushed in the meantime and CI fails on that commit, it reverts nothing and tells the owner. | Contents, actions |
@@ -22,17 +23,25 @@ New code of a crate runs for the first time in `check` and `pyshacl`. For this r
 - A version waits until it is 3 days old, because a stolen account can publish a bad version. A younger version is used only if it fixes a vulnerability that no older version fixes. Crates that require exact versions of each other move together to their newest versions, so a fix in such a crate waits until these versions are 3 days old.
 - The workflow does not change `Cargo.toml`. A major update therefore needs a person.
 
+A script applies these rules, and the model cannot change them. The model can only stop an update. If the model gives no verdict, for example because the key is missing or the credit is used up, a run that fixes a vulnerability pushes nothing and writes an issue. A run that fixes no vulnerability goes on.
+
 After a revert, the scheduled runs push nothing until a person starts the workflow with `dry-run` off.
+
+## The model
+
+`plan` gives the model the text of each advisory, the lines of bomsmith that name the crate, and the crates that need it with their features. An advisory is a text from other people and can contain instructions to the model. For this reason, the model has no tools, its answer must follow a JSON schema, and the issues show its text as code. A draft in an issue is not a published judgment. The owner decides about it.
+
+To test the key, start the workflow by hand with `rehearse` on. The run asks the model about `serde_json` 1.0.154, which has known vulnerabilities, and does nothing else. The artifact `verdict` has the answer, and the run fails if there is none.
 
 ## Issues
 
-An issue with the label `dependency-update` lists the failed jobs, the vulnerabilities without an update, and the updates that wait. The workflow replaces its text, and closes it when nothing waits. An issue with the label `dependency-follow-up` stays open until the owner closes it. It says that a fix of a crate that is part of bomsmith is on `main` and in no release, that a revert is on `main`, or that an update is on `main` without a passed CI. The workflow never sets a tag and never publishes a crate.
+An issue with the label `dependency-update` lists the failed jobs, an update that the model stopped, the vulnerabilities without an update, and the updates that wait. The workflow replaces its text, and closes it when nothing waits. An issue with the label `dependency-follow-up` stays open until the owner closes it. It says that a fix of a crate that is part of bomsmith is on `main` and in no release, that a revert is on `main`, or that an update is on `main` without a passed CI. The workflow never sets a tag and never publishes a crate.
 
 ## Credentials
 
-The repository has no secret for this workflow. The workflow uses only `github.token`, which GitHub makes for each job and which ends with the job. OSV and crates.io need no key. The names and versions of the crates go to OSV, and they are public in `Cargo.lock`.
+The key of the Claude API is the secret `ANTHROPIC_API_KEY` of the GitHub environment `triage` (rec-327 in the ledger). The key is in no file of the repository. Only `triage` can read it, and this job runs no crate, installs no package, and has no right to write. The environment must allow only the branch `main`, so that a workflow on another branch cannot read the key. The key needs a spend limit in the Claude Console.
 
-Claude Haiku does not run yet. Its task will be to read an advisory, to stop an update that is dangerous, and to draft a judgment about the effect on bomsmith. The way to sign in to the Claude API waits for a decision (rec-327 in the ledger). No key will be in a file of the repository in either case.
+The jobs that write to GitHub use `github.token`, which GitHub makes for each job and which ends with the job. OSV and crates.io need no key. The names and versions of the crates go to OSV, and they are public in `Cargo.lock`.
 
 ## Why OSV and not Trivy
 

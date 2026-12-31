@@ -8,6 +8,10 @@ on:
         description: Scan and test the updates, and push nothing
         type: boolean
         default: true
+      rehearse:
+        description: Ask the model about an old serde_json with known vulnerabilities, and do nothing else
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -22,31 +26,69 @@ jobs:
       base: ${{ steps.plan.outputs.base }}
       hash: ${{ steps.plan.outputs.hash }}
       updates: ${{ steps.plan.outputs.updates }}
+      vulnerable: ${{ steps.plan.outputs.vulnerable }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --no-self-update
       - uses: ./.github/actions/cargo-cyclonedx
+      - name: Lock an old serde_json with known vulnerabilities
+        if: inputs.rehearse
+        run: |
+          cargo update --quiet serde_json --precise 1.0.154
+          git -c user.name=rehearsal -c user.email=rehearsal@localhost commit --quiet --message rehearsal Cargo.lock
       - id: plan
         run: |
           python3 scripts/dependency_update.py plan "$RUNNER_TEMP/plan"
           {
             echo "base=$(git rev-parse HEAD)"
             echo "hash=$(sha256sum Cargo.lock THIRD-PARTY.md | sha256sum)"
-            jq -r '"updates=\(.updates | length > 0)"' "$RUNNER_TEMP/plan/plan.json"
+            jq -r '"updates=\(.updates | length > 0)", "vulnerable=\(.vulnerabilities | length > 0)"' "$RUNNER_TEMP/plan/plan.json"
           } >> "$GITHUB_OUTPUT"
+          if [ "$REHEARSE" = true ]; then jq -e '.vulnerabilities | length > 0' "$RUNNER_TEMP/plan/plan.json"; fi
           { echo '```json'; cat "$RUNNER_TEMP/plan/plan.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          REHEARSE: ${{ inputs.rehearse }}
       - uses: actions/upload-artifact@v4
         with:
           name: plan
           path: ${{ runner.temp }}/plan
           if-no-files-found: error
 
+  triage:
+    needs: plan
+    if: needs.plan.outputs.vulnerable == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: triage
+    outputs:
+      proceed: ${{ steps.triage.outputs.proceed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - id: triage
+        run: python3 scripts/dependency_update.py triage "$RUNNER_TEMP/plan"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          REHEARSE: ${{ inputs.rehearse }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verdict
+          path: ${{ runner.temp }}/plan/verdict.json
+
   # The new crates run here for the first time, so these two jobs have no secret and no right to write.
   check:
-    needs: plan
-    if: needs.plan.outputs.updates == 'true'
+    needs: [plan, triage]
+    if: >-
+      !cancelled() && !inputs.rehearse && needs.plan.outputs.updates == 'true'
+      && (needs.plan.outputs.vulnerable == 'false' || needs.triage.outputs.proceed == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -68,8 +110,10 @@ jobs:
       - run: pip install rdflib==7.6.0
       - run: scripts/check.sh
   pyshacl:
-    needs: plan
-    if: needs.plan.outputs.updates == 'true'
+    needs: [plan, triage]
+    if: >-
+      !cancelled() && !inputs.rehearse && needs.plan.outputs.updates == 'true'
+      && (needs.plan.outputs.vulnerable == 'false' || needs.triage.outputs.proceed == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -92,7 +136,7 @@ jobs:
 
   publish:
     needs: [plan, check, pyshacl]
-    if: ${{ !inputs.dry-run }}
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.pyshacl.result == 'success' && !inputs.dry-run }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -143,8 +187,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   notify:
-    needs: [plan, check, pyshacl, publish, watch]
-    if: ${{ always() && needs.plan.result != 'skipped' && !inputs.dry-run }}
+    needs: [plan, triage, check, pyshacl, publish, watch]
+    if: ${{ always() && needs.plan.result != 'skipped' && !inputs.dry-run && !inputs.rehearse }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -158,6 +202,11 @@ jobs:
         if: needs.plan.result == 'success'
         with:
           name: plan
+          path: ${{ runner.temp }}/plan
+      - uses: actions/download-artifact@v4
+        if: needs.triage.result == 'success'
+        with:
+          name: verdict
           path: ${{ runner.temp }}/plan
       - run: python3 scripts/dependency_update.py notify "$RUNNER_TEMP/plan"
         env:
