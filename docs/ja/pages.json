@@ -7,6 +7,7 @@
  "Project": "プロジェクト",
  "Contents": "目次",
  "Usage": "使い方",
+ "How diff and drift compare SBOMs": "diff と drift が SBOM を比較する方法",
  "How merge combines SBOMs": "merge が SBOM をまとめる方法",
  "How slice selects components": "slice がコンポーネントを選択する方法",
  "Conversion rules": "変換規則",

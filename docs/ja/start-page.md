@@ -9,6 +9,7 @@ bomsmith は、SPDX 2.3、SPDX 3.0.1、CycloneDX の間で SBOM を変換する�
 ## 利用方法
 
 - [使い方](usage.html)は、各コマンドとそのファイル、終了コードを説明する。
+  - [diff と drift が SBOM を比較する方法](comparing.html)は、`bomsmith diff` と `bomsmith drift` の比較の対象と、ポリシーによる判定の仕様である。
   - [merge が SBOM をまとめる方法](merging.html)は、`bomsmith merge` がまとめるコンポーネント、値、関係の仕様である。
   - [slice がコンポーネントを選択する方法](slicing.html)は、`bomsmith slice` が探索する関係と、停止する条件の仕様である。
   - [規則パックの書き方](custom-packs.html)は、組織の規則を `bomsmith check` に追加する方法を示す。

@@ -4,8 +4,11 @@ import os
 import pathlib
 import subprocess
 import tempfile
+import re
 import unittest
 
+import figures
+import test_diff
 from binary import BOMSMITH
 from test_diff import CONTEXT, cyclonedx, package, spdx2
 
@@ -49,6 +52,26 @@ class Drift(unittest.TestCase):
 
     def test_the_approved_state_passes(self):
         self.assertEqual(self.judged(spdx2(A1), spdx2(A1, namespace=NEW)), [])
+
+    def test_the_figures_and_the_policies_of_the_document(self):
+        figure = figures.FIGURES["compare-diff"]
+        document = lambda view: spdx2(
+            *(package(n, view.notes.get(n, c.note), f"pkg:npm/{n}@{view.notes.get(n, c.note)}") for n, c in figure.components.items() if n in figures.names(view.selected)),
+            namespace=f"https://e.org/{view.title}", relationships=[("DOCUMENT", "DESCRIBES", "app"), *((f, "DEPENDS_ON", t) for f, _, t, _ in figure.relationships if t in figures.names(view.selected))])
+        old, new = document(figure.choices["old"]), document(figure.choices["new"])
+        _, report = test_diff.run(old, new)
+        found = {c["name"]: kind for kind in ("added", "removed") for c in report["components"][kind]}
+        found |= {c["old"]["name"]: f"changed: {c['new']['version']}" for c in report["components"]["changed"]}
+        self.assertEqual(found, figure.choices["result"].notes)
+        self.assertEqual([len(report["relationships"][kind]) for kind in ("added", "removed")], [1, 1])
+        document = (figures.FOLDER.parent.parent / "comparing.md").read_text(encoding="utf-8")
+        first, more = re.findall(r"```toml\n(.+?)```", document, re.S)
+        for view, policy in (("none", None), ("patch", first), ("all", first + more)):
+            p, results, _ = run(old, new, policy)
+            notes = figures.FIGURES["compare-drift"].choices[view].notes
+            violations = {note.removeprefix("violation: ") for note in notes.values() if note.startswith("violation")}
+            with self.subTest(view):
+                self.assertEqual((set(rules(results)), p.returncode), (violations, int(bool(violations))))
 
     def test_each_change_fails_without_a_policy(self):
         old, new = spdx2(A1, package("gone")), spdx2(A2, package("fresh"), namespace=NEW)

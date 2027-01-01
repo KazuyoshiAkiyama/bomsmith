@@ -173,31 +173,7 @@ not compared: relationships=4
 
 `-` is a removed component, `+` an added one, `~` a changed one, and `?` a group in which bomsmith cannot tell which component became which. The last line counts what bomsmith cannot compare, such as the relationships of such components. `REPORT` has the same content as JSON, and also the identifiers, the Package URLs, and each relationship. `diff` exits with 0 also when the SBOMs differ.
 
-A component is a package, a file, or a snippet. bomsmith compares these fields:
-
-- name, version, Package URLs, supplier, and hashes
-- the file name of a package, which SPDX 2.3 has in `packageFileName`
-- declared and concluded license
-- class, such as `Package` or `AIPackage`
-
-For a custom license, bomsmith compares the text and not the identifier. When the input gives such a license a name and no identifier, the output shows this name in quotation marks. For a supplier, it compares the name and not the email address. A blank text and `NOASSERTION` count as no value. New identifiers, a new order, and a new creation time are no difference. bomsmith does not compare other fields, such as the download location, the originator, the CycloneDX `group`, and the line range of a snippet.
-
-bomsmith also compares each relationship by its two ends, its type, and its scope, such as `dependsOn (test)`. When components have the same values in every compared field, bomsmith does not say which of them a relationship belongs to.
-
-bomsmith uses the first of these that finds one counterpart:
-
-1. The same values in every compared field
-2. The same Package URL with its version
-3. The same SPDX 3 IRI, name, and version. A conversion makes the IRI from the identifiers of the input
-4. The same hash, except weak ones such as MD5 and the hash of an empty file
-5. The same name, version, and supplier
-6. The same SPDX 3 IRI and name
-7. The same Package URL without its version
-8. The same name
-
-Two components are never the same when their Package URLs name different packages, or when one is a package and the other a file. A CPE is no evidence, because one CPE can stand for several packages.
-
-When the formats differ, a value that only one file has may be a value that the other format or tool does not write. The report counts such values under `notCompared` and does not show them as changes. It does the same with a type of relationship that only one file has. Two tools can also describe the same software in different ways, so compare SBOMs of one tool when you can.
+New identifiers, a new order, and a new creation time are no difference. [How diff and drift compare SBOMs](comparing.md) specifies the fields that bomsmith compares and how it finds the same component in both SBOMs, with figures. Two tools can describe the same software in different ways, so compare SBOMs of one tool when you can.
 
 ### Fail on a change that is not approved
 

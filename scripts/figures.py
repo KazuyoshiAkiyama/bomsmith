@@ -17,6 +17,7 @@ class Choice(typing.NamedTuple):
     title: str
     selected: str
     roots: str
+    notes: dict[str, str] = {}
 
 
 class Figure(typing.NamedTuple):
@@ -63,6 +64,20 @@ FIGURES = {
         {"first": Choice("Input 1", "shop 1.0, httpretty 0.2.0, NoneElement", "shop 1.0"),
          "second": Choice("Input 2", "shop 1.0, httpretty 0.2.0, x/tools 0.53.0", "shop 1.0"),
          "output": Choice("Output", "shop 1.0, httpretty 0.2.0, x/tools 0.53.0", "shop 1.0")}),
+    "compare-diff": Figure(
+        (490, 206),
+        {"app": Component(30, 84, "1.0"), "left-pad": Component(330, 20, "1.3.0"), "openssl": Component(330, 84, "3.0.1"), "zlib": Component(330, 148, "1.3.1")},
+        [("app", "dependsOn", name, "") for name in ("left-pad", "openssl", "zlib")],
+        {"old": Choice("OLD", "app, left-pad, openssl", "app"),
+         "new": Choice("NEW", "app, openssl, zlib", "app", {"openssl": "3.0.2"}),
+         "result": Choice("diff", "app, openssl, zlib", "app", {"left-pad": "removed", "openssl": "changed: 3.0.2", "zlib": "added"})}),
+    "compare-drift": Figure(
+        (490, 206),
+        {"app": Component(30, 84, "1.0"), "left-pad": Component(330, 20, "removed"), "openssl": Component(330, 84, "changed"), "zlib": Component(330, 148, "added")},
+        [("app", "dependsOn", name, "") for name in ("left-pad", "openssl", "zlib")],
+        {"none": Choice("drift without a policy", "app, openssl, zlib", "app", {"left-pad": "violation: removed", "openssl": "violation: changed", "zlib": "violation: added"}),
+         "patch": Choice("drift with one entry", "app, openssl, zlib", "app", {"left-pad": "violation: removed", "openssl": "allowed: changed", "zlib": "violation: added"}),
+         "all": Choice("drift with three entries", "app, openssl, zlib", "app", {"left-pad": "allowed: removed", "openssl": "allowed: changed", "zlib": "allowed: added"})}),
 }
 
 
@@ -88,6 +103,8 @@ def arrow(figure: Figure, selected: set[str], relationship) -> str:
 
 def box(name: str, component: Component, is_selected: bool, is_root: bool) -> str:
     fill, stroke, text, dash = ("#dbeafe", "#1d4ed8", "#111827", "") if is_selected else ("#ffffff", "#6b7280", "#4b5563", ' stroke-dasharray="5 4"')
+    if component.note.startswith("violation"):
+        fill, stroke, text = "#fee2e2", "#b91c1c", "#7f1d1d"
     x, y = component.x, component.y
     weight = ' font-weight="bold"' if is_root else ""
     shape = f'<rect x="{x}" y="{y}" width="{WIDTH}" height="{HEIGHT}" rx="5" fill="{fill}" stroke="{stroke}" stroke-width="{3.5 if is_root else 1.5}"{dash}/>'
@@ -108,7 +125,7 @@ def draw(name: str, view: str) -> str:
     lines = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" font-family="sans-serif" font-size="12">',
              f"<title>{html.escape(choice.title)}</title>", f"<defs>{heads}</defs>", f'<rect width="{width}" height="{height}" fill="#ffffff"/>',
              *(arrow(figure, selected, r) for r in figure.relationships),
-             *(box(n, c, n in selected, n in roots) for n, c in figure.components.items()), "</svg>"]
+             *(box(n, c._replace(note=choice.notes.get(n, c.note)), n in selected, n in roots) for n, c in figure.components.items()), "</svg>"]
     text = "\n".join(lines) + "\n"
     for kind, full in ids.items():
         text = text.replace(f"url(#{kind})", f"url(#{full})")
