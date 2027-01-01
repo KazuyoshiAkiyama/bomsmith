@@ -56,7 +56,7 @@ class Update(unittest.TestCase):
                     for k, v in finding(c.name, version).items()}
         with mock.patch.object(du, "run", self.cargo_update), mock.patch.object(du, "scan", scan), \
                 mock.patch.object(du, "usable_versions", lambda name: frozenset(OLD_ENOUGH.get(name, []))):
-            updates, proposals, self.waiting, left = du.update({du.Crate("a", "1"): "1.0.1", du.Crate("b", "1"): "1.0.0"}, scan(du.locked(du.LOCK.read_text())))
+            updates, proposals, self.waiting, self.ripening, left = du.update({du.Crate("a", "1"): "1.0.1", du.Crate("b", "1"): "1.0.0"}, scan(du.locked(du.LOCK.read_text())))
         return {u["name"]: u for u in updates}, {tuple(c["name"] for c in p["changes"]): p for p in proposals.values()}, left
 
     def test_a_minor_update_goes_unless_the_crate_is_shipped(self):
@@ -90,8 +90,34 @@ class Update(unittest.TestCase):
         updates, proposals, left = self.update([("c", "0.3.1")])
         self.assertEqual((updates["c"]["fixes"], updates["d"]["to"], left), (["CVE-c"], "0.3.1", {}))
 
+    def test_a_fix_that_is_only_too_young_is_known_as_such(self):
+        with mock.patch.dict(OLD_ENOUGH, {"c": [], "d": []}):
+            left = self.update([("c", "0.3.1")])[2]
+        self.assertEqual((list(left), self.ripening), ([("CVE-c", "c", "0.3")], {("CVE-c", "c", "0.3")}))
+        self.update([("still", "9.0.0")])
+        self.assertEqual(self.ripening, set())
+
     def test_a_vulnerability_without_an_update_stays_in_the_list(self):
         self.assertEqual(list(self.update([("still", "9.0.0")])[2]), [("CVE-still", "still", "2")])
+
+
+class Plan(unittest.TestCase):
+    def test_only_a_vulnerability_without_any_way_to_a_fix_needs_the_owner(self):
+        names = ("fixed", "proposed", "young", "notice", "open")
+        findings = {k: {**v, "is_notice": n == "notice"} for n in names for k, v in finding(n, "1.0.0").items()}
+        key = {n: (f"CVE-{n}", *du.crate(n, "1.0.0")) for n in names}
+        proposals = {"lock": {"branch": "x", "reasons": [], "changes": [{"name": "proposed", "from": "1.0.0", "to": "1.1.0", "fixes": ["CVE-proposed"]}]}}
+        left = {k: v for k, v in findings.items() if k != key["fixed"]}
+        self.addCleanup(os.chdir, os.getcwd())
+        with tempfile.TemporaryDirectory() as folder, mock.patch.multiple(
+                du, shipped_crates=lambda _: {}, scan=lambda _: findings, context_of=lambda _: {}, update=lambda *_: ([], proposals, set(), {key["young"]}, left)):
+            os.chdir(folder)
+            du.LOCK.write_text(lock_text({"other": "1.0.0"}))
+            du.THIRD_PARTY.write_text("")
+            du.plan(pathlib.Path("plan"))
+            entries = json.loads(pathlib.Path("plan/plan.json").read_text())["vulnerabilities"]
+        self.assertEqual({v["name"]: (v["is_left"], v["needs_owner"]) for v in entries},
+                         {"fixed": (False, False), "proposed": (True, False), "young": (True, False), "notice": (True, False), "open": (True, True)})
 
 
 class Scan(unittest.TestCase):
@@ -176,8 +202,8 @@ class ShippedCrates(unittest.TestCase):
 
 class Triage(unittest.TestCase):
     fixing = {"vulnerabilities": [{"id": "CVE-1", "names": ["CVE-1"], "name": "a", "version": "1.0.1", "fixed": "1.0.2", "title": "t", "details": "x" * 9000,
-                                   "uses": ["src/a.rs:1:use a;"], "tree": ["0a v1.0.1"], "shipped": True, "is_left": False}],
-              "updates": [{"name": "a", "from": "1.0.1", "to": "1.0.2", "shipped": True, "fixes": ["CVE-1"]}]}
+                                   "uses": ["src/a.rs:1:use a;"], "tree": ["0a v1.0.1"], "shipped": True, "is_left": False, "needs_owner": False}],
+              "updates": [{"name": "a", "from": "1.0.1", "to": "1.0.2", "shipped": True, "fixes": ["CVE-1"]}], "proposals": []}
     not_fixing = {**fixing, "updates": [{**fixing["updates"][0], "fixes": []}]}
 
     def triage(self, *answers, plan=fixing, key="k", **environment):
@@ -203,12 +229,14 @@ class Triage(unittest.TestCase):
             (root / "plan/plan.json").write_text(json.dumps(plan))
             result = subprocess.run(["python3", SCRIPT, "triage", str(root / "plan")], capture_output=True, text=True, env={
                 **os.environ, "ANTHROPIC_API_KEY": key, "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}", "POLL_SECONDS": "0",
-                "GITHUB_OUTPUT": str(root / "output"), **environment})
+                "GITHUB_OUTPUT": str(root / "output"), "GITHUB_STEP_SUMMARY": str(root / "summary"), **environment})
             server.shutdown()
             self.assertEqual(waiting, [])
             self.assertNotIn("Traceback", result.stderr)
             self.code = result.returncode
-            return (root / "output").read_text().strip().removeprefix("proceed="), json.loads((root / "verdict/verdict.json").read_text())
+            self.outputs = dict(line.split("=", 1) for line in (root / "output").read_text().splitlines())
+            self.summary = (root / "summary").read_text() if (root / "summary").exists() else ""
+            return self.outputs["proceed"], json.loads((root / "verdict/verdict.json").read_text())
 
     @staticmethod
     def answer(proceed=True, stop="end_turn", text=None):
@@ -253,22 +281,24 @@ class Triage(unittest.TestCase):
         self.assertEqual(du.why_not_on_main(needs(triage={"result": "failure", "outputs": {"proceed": "false"}}), {}), ["`triage` did not succeed."])
         self.assertEqual(du.why_not_on_main(needs(check={"result": "failure"}), {}), ["`check` did not succeed."])
 
-    def test_no_issue_has_an_update_that_waits(self):
-        change = {**self.fixing["updates"][0]}
-        left = [{**self.fixing["vulnerabilities"][0], "is_left": True}]
-        self.assertEqual(du.state_text({**self.fixing, "proposals": [{"changes": [change]}]}, needs(triage={"outputs": {"proceed": "false"}}, check={"result": "failure"}), {}), "")
-        self.assertEqual(du.state_text({"vulnerabilities": left, "updates": [], "proposals": [{"changes": [{**change, "from": "1.0.5"}]}]}, needs(), {}), "")
-        self.assertIn("CVE-1", du.state_text({"vulnerabilities": left, "updates": [], "proposals": []}, needs(), {}))
+    def test_a_vulnerability_that_stays_on_main_is_in_the_summary_and_waits_if_it_needs_the_owner(self):
+        self.triage(self.answer())
+        self.assertEqual((self.summary, self.outputs), ("", {"proceed": "true"}))
+        for needs_owner in (True, False):
+            left = [{**self.fixing["vulnerabilities"][0], "is_left": True, "needs_owner": needs_owner}]
+            self.triage(self.answer(), plan={**self.not_fixing, "vulnerabilities": left})
+            self.assertEqual(self.outputs.get("waiting"), "No update fixes CVE-1 in a 1.0.1" if needs_owner else None)
+            self.assertIn("`CVE-1` in `a` `1.0.1`, part of bomsmith", self.summary)
+            self.assertIn("`CVE-1` is `not_reached`. `e`", self.summary)
 
-    def test_a_draft_names_its_vulnerability_and_belongs_to_one_version(self):
+    def test_a_draft_belongs_to_one_version(self):
         entries = [{**self.fixing["vulnerabilities"][0], "version": version, "is_left": True} for version in ("1.0.1", "2.0.0")]
-        text = du.state_text({**self.not_fixing, "vulnerabilities": entries}, needs(), {"findings": [draft("CVE-1", "a", "one"), draft("CVE-1", "a", "two", "2.0.0")]})
-        self.assertIn("`CVE-1` is `not_reached`. `one`", text.splitlines()[3])
-        self.assertIn("`two`", text.splitlines()[5])
+        text = du.left_on_main({**self.not_fixing, "vulnerabilities": entries}, {"findings": [draft("CVE-1", "a", "one"), draft("CVE-1", "a", "two", "2.0.0")]})
+        self.assertIn("`one`", text.splitlines()[1])
+        self.assertIn("`two`", text.splitlines()[3])
 
     def test_other_words_of_the_model_are_no_news(self):
-        plan = {**self.not_fixing, "vulnerabilities": [{**self.fixing["vulnerabilities"][0], "is_left": True}]}
-        first, second = (du.state_text(plan, needs(), {"findings": [draft("CVE-1", "a", words)]}) for words in ("one", "two"))
+        first, second = (du.pull_request_text(self.fixing["updates"], [], {"findings": [draft("CVE-1", "a", words)]}) for words in ("one", "two"))
         self.assertNotEqual(first, second)
         self.assertEqual(du.without_drafts(first), du.without_drafts(second.replace("\n", "\r\n")))
         self.assertNotEqual(du.without_drafts(first), du.without_drafts(second.replace("CVE-1", "CVE-2")))
@@ -279,7 +309,7 @@ class Workflow(unittest.TestCase):
     jobs = dict(re.findall(r"^  ([\w-]+):\n((?:    .*\n|\n|  #.*\n)+)", text.partition("\njobs:\n")[2], re.M))
 
     def test_the_key_is_only_in_a_job_that_installs_nothing_and_cannot_write(self):
-        self.assertEqual(list(self.jobs), ["plan", "triage", "check", "pyshacl", "publish", "watch", "propose", "notify"])
+        self.assertEqual(list(self.jobs), ["plan", "triage", "check", "pyshacl", "publish", "watch", "propose", "headline", "attention"])
         self.assertEqual([name for name, job in self.jobs.items() if "secrets." in job or "environment:" in job], ["triage"])
         self.assertNotRegex(self.jobs["triage"], r"permissions:|cargo|\bpip\b|rust")
         self.assertRegex(self.text, r"(?m)^permissions:\n  contents: read\n\w")
@@ -289,42 +319,13 @@ class Workflow(unittest.TestCase):
 
 
 class Text(unittest.TestCase):
-    fix = {"name": "a", "from": "1.0.1", "to": "1.0.2", "shipped": True, "fixes": ["CVE-1"]}
-
-    def test_nothing_to_do_gives_no_text(self):
-        self.assertEqual(du.state_text({"vulnerabilities": [], "updates": [self.fix], "proposals": []}, needs(), {}), "")
-
     def test_the_text_of_an_advisory_is_a_code_span(self):
         self.assertEqual(du.plain("a\0b\ud83d\u202ec"), "`a b c`")
         self.assertEqual(len(du.plain("x" * 9000)), 1002)
         title = "`@someone` &commat;someone <b>\nhttps://evil.example"
         entry = {"id": "CVE-1", "name": "a", "version": "1.0.1", "fixed": "", "title": title, "shipped": True, "is_left": True}
-        text = du.state_text({"vulnerabilities": [entry], "updates": [], "proposals": []}, needs(), {})
+        text = du.left_on_main({"vulnerabilities": [entry], "proposals": []}, {})
         self.assertIn("`CVE-1` in `a` `1.0.1`, part of bomsmith: `@someone &commat;someone <b> https://evil.example`.", text)
-
-    def test_a_failed_job_is_named_without_a_plan(self):
-        self.assertIn("`plan` did not succeed", du.state_text(None, needs(plan={"result": "failure"}), {}))
-
-    def test_the_follow_up_says_what_is_on_main(self):
-        plan = {"updates": [self.fix, {**self.fix, "name": "gone", "to": None}, {**self.fix, "name": "tool", "shipped": False}]}
-        verdict = {"findings": [draft("CVE-1", "a", "@someone"), draft("CVE-1", "other", "not this one")]}
-
-        def text(result, **outputs):
-            return du.follow_up_text(plan, needs(publish={"outputs": {"commit": "c"}}, watch={"result": result, "outputs": outputs}), verdict)
-        self.assertEqual(du.follow_up_text(plan, needs(), verdict), "")
-        self.assertEqual(text("success", absent="true"), "")
-        passed = text("success", passed="true")
-        self.assertIn("`a` `1.0.1` to `1.0.2`", passed)
-        self.assertIn("`gone` `1.0.1` to `removed`", passed)
-        self.assertNotIn("tool", passed)
-        self.assertIn("`not_reached`. `@someone`", passed)
-        self.assertNotIn("not this one", passed)
-        self.assertNotIn("Look at main", passed)
-        for result in ("failure", "cancelled", "skipped"):
-            self.assertIn("Look at main now", text(result))
-            self.assertIn("in no release", text(result))
-        self.assertIn("a revert is on main", text("failure", reverted="true"))
-        self.assertNotIn("in no release", text("failure", reverted="true"))
 
 
 class Push(unittest.TestCase):
@@ -389,6 +390,13 @@ class Push(unittest.TestCase):
         self.assertEqual(self.output()["passed"], "true")
         self.assertEqual([line for line in (self.root / "log").read_text().splitlines() if "workflow run" in line], ["workflow run ci.yml --ref main", "workflow run pages.yml --ref main"])
 
+    def test_a_site_that_could_not_be_published_is_named(self):
+        self.update()
+        gh = self.root / "gh"
+        gh.write_text(gh.read_text().replace("exit 0", '[ "$3" != pages.yml ]'))
+        self.assertNotEqual(self.step("watch", self.output()["commit"]).returncode, 0)
+        self.assertIn("the site could not be published", self.output()["waiting"])
+
     def person_pushes(self):
         self.git("checkout", "-q", "--detach", "origin/main")
         (self.work / "third").write_text(str(len(self.on_main())))
@@ -413,7 +421,6 @@ class Push(unittest.TestCase):
             (self.root / "git").unlink()
             self.assertEqual(self.step("watch", self.output()["commit"]).returncode, 0)
             self.assertEqual("passed" in self.output(), lands)
-            self.assertEqual("absent" in self.output(), not lands)
             (self.root / "output").unlink()
             self.git("checkout", "-q", "-B", "main", "origin/main")
 
@@ -424,6 +431,7 @@ class Push(unittest.TestCase):
         self.assertEqual(self.on_main()[0], f'Revert "{du.SUBJECT}"')
         self.assertEqual(self.git("show", "origin/main:Cargo.lock"), "old")
         self.assertEqual(self.output()["reverted"], "true")
+        self.assertIn("A revert is on main", self.output()["waiting"])
         self.assertNotIn("pages.yml", (self.root / "log").read_text())
         self.person_pushes()
         self.assertEqual(self.update().returncode, 0)
@@ -652,6 +660,17 @@ json.dump(prs, open(path, "w"))
         self.assertEqual((self.requests(), self.at("all")), ([("all", du.SUBJECT, "OPEN")], "bundle"))
         self.propose([self.proposal("b", "1.1.0")], updates, publish={"result": "failure"})
         self.assertEqual(len(self.requests()), 1)
+
+    def test_a_fix_whose_pull_request_the_owner_closed_still_waits(self):
+        fix = self.proposal("b", "1.1.0")
+        fix["changes"][0]["fixes"] = ["CVE-b"]
+        for proposals, updates in (([fix], []), ([], fix["changes"])):
+            (self.root / "log.prs").unlink(missing_ok=True)
+            for state in ("OPEN", "CLOSED"):
+                (self.root / "output").write_text("")
+                self.propose(proposals, updates, check={"result": "failure" if updates else "success"}, publish={"result": "skipped"})
+                self.set_state(0, state="CLOSED")
+                self.assertEqual(self.output().get("waiting"), None if state == "OPEN" else "No open pull request fixes CVE-b in b 1.0.0")
 
     def test_no_pull_request_starts_from_other_dependencies_on_main(self):
         (self.work / "crates").mkdir()

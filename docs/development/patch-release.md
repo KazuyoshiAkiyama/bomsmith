@@ -19,7 +19,7 @@ A release starts from the tag of the last release. It does not start from `main`
 
 After the gate, the checks of the last release run on the new files. The job `release` passes the gate a second time, because OSV can have a new entry by then.
 
-If `main` fixes none of the vulnerabilities, there is no release and no message. The issue of the workflow `dependency-update` already lists them. If `main` fixes only some of them, the release stops. A stopped release opens an issue with the label `patch-release`, and the maintainer decides.
+If `main` fixes none of the vulnerabilities, there is no release and no message. The workflow `dependency-update` already lists them. If `main` fixes only some of them, the release stops. After a stop, the run fails, and the maintainer decides. The name of the failed job has the reason.
 
 ## Rights
 
@@ -31,7 +31,7 @@ The repository has no stored token of crates.io. The job `release` uses [Trusted
 
 If the job `release` fails, the tag or some crates can be public. Choose "Re-run failed jobs" on GitHub. The run goes on with the same files, accepts the tag that exists, and publishes only the missing crates.
 
-After a release, the job `record` opens a pull request that brings the version and the changelog to `main`. Merge it. The next run stops and opens an issue as long as the changelog on `main` has no section for the last tag, or crates.io misses a crate of that tag.
+After a release, the job `record` opens a pull request that brings the version and the changelog to `main`. Merge it. The run of the release fails with the name of this pull request, although the release is public. Each scheduled run fails as long as the changelog on `main` has no section for the last tag, or crates.io misses a crate of that tag.
 
 ## Turn it off
 

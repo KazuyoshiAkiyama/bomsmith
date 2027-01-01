@@ -64,6 +64,7 @@ jobs:
     environment: triage
     outputs:
       proceed: ${{ steps.triage.outputs.proceed }}
+      waiting: ${{ steps.triage.outputs.waiting }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -175,7 +176,7 @@ jobs:
     outputs:
       passed: ${{ steps.watch.outputs.passed }}
       reverted: ${{ steps.watch.outputs.reverted }}
-      absent: ${{ steps.watch.outputs.absent }}
+      waiting: ${{ steps.watch.outputs.waiting }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -196,6 +197,8 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+    outputs:
+      waiting: ${{ steps.propose.outputs.waiting }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -214,42 +217,46 @@ jobs:
         with:
           name: verdict
           path: ${{ runner.temp }}/verdict
-      - run: python3 scripts/dependency_update.py propose "$RUNNER_TEMP/plan"
+      - id: propose
+        run: python3 scripts/dependency_update.py propose "$RUNNER_TEMP/plan"
         env:
           BASE: ${{ needs.plan.outputs.base }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           NEEDS: ${{ toJSON(needs) }}
 
-  notify:
+  # The name of a job can use only the outputs of earlier jobs, so a job of its own finds it.
+  headline:
     needs: [plan, triage, check, pyshacl, publish, watch, propose]
     if: ${{ always() && needs.plan.result != 'skipped' && !inputs.dry-run && !inputs.rehearse }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
-      issues: write
+      pull-requests: read
+    outputs:
+      title: ${{ steps.title.outputs.title }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        if: needs.plan.result == 'success'
-        with:
-          name: plan
-          path: ${{ runner.temp }}/plan
-      - name: Require the files of the plan, because a new crate ran after it
-        if: needs.plan.result == 'success'
-        run: test "$(cd "$RUNNER_TEMP/plan" && find . -type f | sort | xargs sha256sum | sha256sum)" = "$HASH"
-        env:
-          HASH: ${{ needs.plan.outputs.hash }}
-      - uses: actions/download-artifact@v4
-        if: needs.triage.result == 'success'
-        with:
-          name: verdict
-          path: ${{ runner.temp }}/verdict
-      - run: python3 scripts/dependency_update.py notify "$RUNNER_TEMP/plan"
+      - id: title
+        run: python3 scripts/attention.py dependency-update/ | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           NEEDS: ${{ toJSON(needs) }}
+  attention:
+    name: ${{ needs.headline.outputs.title || 'attention' }}
+    needs: headline
+    if: ${{ !cancelled() && needs.headline.outputs.title != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail, so that GitHub tells the owner
+        run: |
+          echo "::error::$TITLE"
+          exit 1
+        env:
+          TITLE: ${{ needs.headline.outputs.title }}

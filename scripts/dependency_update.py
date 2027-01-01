@@ -3,12 +3,11 @@
 
 Usage:
   scripts/dependency_update.py plan <dir>       Scan, update Cargo.lock and THIRD-PARTY.md, and write <dir>/plan.json.
-  scripts/dependency_update.py triage <dir>     Ask Claude Haiku about the vulnerabilities in <dir>/plan.json, and write verdict/verdict.json beside <dir>.
+  scripts/dependency_update.py triage <dir>     Ask Claude Haiku about the vulnerabilities in <dir>/plan.json, and write verdict/verdict.json beside <dir>. The summary of the run gets the vulnerabilities that stay on main.
   scripts/dependency_update.py publish <base>   Commit the two files, and push when main is still at <base>.
   scripts/dependency_update.py watch <commit>   Run CI on the pushed commit, and revert the commit when CI does not pass.
   scripts/dependency_update.py propose <dir>    Open a pull request for each update that did not go to main. $NEEDS holds the results of the jobs.
-  scripts/dependency_update.py notify <dir>     Write the GitHub issues.
-plan needs cargo, cargo-cyclonedx, and the network (osv.dev and crates.io). triage needs $ANTHROPIC_API_KEY. watch, propose, and notify need gh.
+plan needs cargo, cargo-cyclonedx, and the network (osv.dev and crates.io). triage needs $ANTHROPIC_API_KEY. watch and propose need gh.
 """
 
 import datetime
@@ -39,9 +38,6 @@ TOO_YOUNG = f"a version is younger than {MINIMUM_AGE.days} days"
 SUBJECT = "Update the locked dependencies"
 BRANCHES = "dependency-update/"
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
-STATE_LABEL = "dependency-update"
-FOLLOW_UP_LABEL = "dependency-follow-up"
-REPORTED_IN_PULL_REQUEST = ("check", "pyshacl")
 LONGEST_TEXT = 1000
 IDENTITY = re.compile("<!-- [0-9a-f]{64} -->")
 DRAFT = "  - Draft of Claude Haiku: "
@@ -150,7 +146,8 @@ def branch_of(targets) -> str:
 def update(shipped: dict, findings: dict):
     first = LOCK.read_text(encoding="utf-8")
     run("cargo", "update", "--quiet")
-    newer = [crate(c["name"], c["from"]) for c in changes_of(first, LOCK.read_text(encoding="utf-8")) if c["from"] and c["to"]]
+    newest = LOCK.read_text(encoding="utf-8")
+    newer = [crate(c["name"], c["from"]) for c in changes_of(first, newest) if c["from"] and c["to"]]
     LOCK.write_text(first, encoding="utf-8")
     vulnerable = {Crate(*key[1:]) for key in findings}
     updates, held, waiting, known = [], {}, set(), findings
@@ -234,7 +231,10 @@ def update(shipped: dict, findings: dict):
             elif reasons:
                 proposals[after] = {"branch": branch_of(targets), "changes": changes, "reasons": sorted(reasons)}
         LOCK.write_text(final, encoding="utf-8")
-    return updates, proposals, waiting, known
+    newest_versions = locked(newest)
+    fixed_by_newest = only_in(known, scan(newest_versions)) if known else []
+    ripening = {key for key in fixed_by_newest if (version := newest_versions.get(Crate(*key[1:]))) and version.split("+")[0] not in usable_versions(key[1])}
+    return updates, proposals, waiting, ripening, known
 
 
 def with_new_versions(table: str, updates: list) -> str:
@@ -261,7 +261,7 @@ def plan(folder: Path):
         raise SystemExit(f"the SBOM and Cargo.lock have different versions: {wrong}")
     findings = scan(versions)
     contexts = {key: context_of(finding) for key, finding in findings.items()}
-    updates, proposals, waiting, left = update(shipped, findings)
+    updates, proposals, waiting, ripening, left = update(shipped, findings)
     table = with_new_versions(THIRD_PARTY.read_text(encoding="utf-8"), updates)
     THIRD_PARTY.write_text(table, encoding="utf-8")
     for path in (LOCK, THIRD_PARTY):
@@ -272,7 +272,9 @@ def plan(folder: Path):
         (files / LOCK).write_text(lock, encoding="utf-8")
         (files / THIRD_PARTY).write_text(with_new_versions(table, proposal["changes"]), encoding="utf-8")
     gone = only_in(findings, left)
-    vulnerabilities = [{**finding, **contexts[key], "shipped": Crate(*key[1:]) in shipped, "is_left": key not in gone} for key, finding in findings.items()]
+    proposed = {(name, *crate(c["name"], c["from"])) for p in proposals.values() for c in p["changes"] if c["from"] for name in c["fixes"]}
+    vulnerabilities = [{**finding, **contexts[key], "shipped": Crate(*key[1:]) in shipped, "is_left": key not in gone,
+                        "needs_owner": key not in {*gone, *proposed, *ripening} and not finding["is_notice"]} for key, finding in findings.items()]
     (folder / "plan.json").write_text(json.dumps({"vulnerabilities": vulnerabilities, "updates": updates, "proposals": list(proposals.values()), "waiting": sorted(waiting)}, indent=1) + "\n", encoding="utf-8")
     print(f"{len(findings)} vulnerabilities, {len(updates)} updates, {len(proposals)} proposals")
 
@@ -280,7 +282,7 @@ def plan(folder: Path):
 def set_output(name: str, value: str):
     if path := os.environ.get("GITHUB_OUTPUT"):
         with open(path, "a", encoding="utf-8") as output:
-            output.write(f"{name}={value}\n")
+            output.write(f"{name}={' '.join(value.split())}\n")
 
 
 def request_of(plan: dict) -> dict:
@@ -332,6 +334,11 @@ def triage(folder: Path):
     verdict = ask(key, request_of(plan)) if key else {"unavailable": "the secret ANTHROPIC_API_KEY is not set"}
     folder.with_name("verdict").mkdir()
     (folder.with_name("verdict") / "verdict.json").write_text(json.dumps(verdict, indent=1) + "\n", encoding="utf-8")
+    if text := left_on_main(plan, verdict):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
+            file.write(f"## Vulnerabilities that stay on main\n\n{text}")
+    if names := [f"{v['id']} in {v['name']} {v['version']}" for v in plan["vulnerabilities"] if v["needs_owner"]]:
+        set_output("waiting", f"No update fixes {', '.join(names)}")
     proceed = may_proceed(plan, verdict)
     set_output("proceed", str(proceed).lower())
     print(f"proceed: {proceed}. {verdict.get('unavailable', 'The model gave a verdict.')}")
@@ -387,25 +394,33 @@ def result_of_ci(commit: str):
     return tip_of_main(), "no result"
 
 
+def fail(problem: str):
+    set_output("waiting", problem)
+    raise SystemExit(f"::error::{problem}")
+
+
 def watch(commit: str):
     if not contains(tip_of_main(), commit):
-        set_output("absent", "true")
+        print("The update is not on main.")
         return
     tested, conclusion = result_of_ci(commit)
     if conclusion == "success":
         set_output("passed", "true")
-        run("gh", "workflow", "run", "pages.yml", "--ref", "main")
+        try:
+            run("gh", "workflow", "run", "pages.yml", "--ref", "main")
+        except subprocess.CalledProcessError:
+            fail("The update is on main and CI passed, but the site could not be published")
         return
     if tested != commit:
-        raise SystemExit(f"::error::CI gave '{conclusion}' on {tested}, which has other changes than the update, so nothing was reverted.")
+        fail(f"CI gave '{conclusion}' on {tested}, which has other changes than the update, so nothing was reverted.")
     use_bot_identity()
     for _ in range(3):
         run("git", "checkout", "--quiet", "--detach", tip_of_main())
         run("git", "revert", "--no-edit", commit)
         if subprocess.run(["git", "push", "origin", "HEAD:refs/heads/main"]).returncode == 0:
             set_output("reverted", "true")
-            raise SystemExit(f"::error::CI gave '{conclusion}' on {commit}. A revert is on main.")
-    raise SystemExit(f"::error::CI gave '{conclusion}' on {commit}, and the revert could not be pushed.")
+            fail(f"CI gave '{conclusion}' on the update {commit}. A revert is on main.")
+    fail(f"CI gave '{conclusion}' on the update {commit}, and the revert could not be pushed.")
 
 
 def plain(text) -> str:
@@ -516,8 +531,15 @@ def close_pull_request(request: dict):
     run("gh", "pr", "close", request["number"], "--comment", "The workflow no longer proposes this update.")
 
 
+def report_without_pull_request(changes: list):
+    if names := [f"{name} in {c['name']} {c['from']}" for c in changes for name in c["fixes"]]:
+        set_output("waiting", f"No open pull request fixes {', '.join(names)}")
+
+
 def propose(folder: Path):
-    plan, verdict, needs = read_results(folder)
+    plan, needs = json.loads((folder / "plan.json").read_text(encoding="utf-8")), json.loads(os.environ["NEEDS"])
+    path = folder.with_name("verdict") / "verdict.json"
+    verdict = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     commit, base = needs["publish"].get("outputs", {}).get("commit"), os.environ["BASE"]
     reasons = why_not_on_main(needs, verdict)
     is_on_main = commit and needs["watch"].get("outputs", {}).get("passed")
@@ -533,70 +555,31 @@ def propose(folder: Path):
     requests = [r for r in json.loads(run("gh", "pr", "list", "--state", "all", "--limit", "1000", "--json", fields))
                 if r["headRefName"].startswith(BRANCHES) and not r["isCrossRepository"]]
     if plan["updates"] and not is_on_main:
-        open_pull_request(main, f"{BRANCHES}all", SUBJECT, pull_request_text(plan["updates"], reasons, verdict), folder, requests)
+        if not open_pull_request(main, f"{BRANCHES}all", SUBJECT, pull_request_text(plan["updates"], reasons, verdict), folder, requests):
+            report_without_pull_request(plan["updates"] + [c for p in plan["proposals"] for c in p["changes"]])
         return
-    needed = set(plan["waiting"])
+    needed, declined = set(plan["waiting"]), []
     for number, proposal in enumerate(plan["proposals"]):
         moved = [c for c in proposal["changes"] if c["from"] and c["to"]] or proposal["changes"]
         title = "Update " + ", ".join(f"{c['name']} to {c['to']}" for c in moved[:3]) + (f" and {len(moved) - 3} more" if moved[3:] else "")
         body = pull_request_text(proposal["changes"], [f"{plain(r)}." for r in proposal["reasons"]], verdict)
         if open_pull_request(main, proposal["branch"], title, body, folder / "proposals" / str(number), requests):
             needed.add(proposal["branch"])
+        else:
+            declined += proposal["changes"]
+    report_without_pull_request(declined)
     for request in requests:
         if request["state"] == "OPEN" and request["headRefName"] not in needed and is_of_bot(head_of(request["headRefName"])):
             close_pull_request(request)
 
 
-def state_text(plan, needs: dict, verdict: dict) -> str:
-    failed = [f"`{job}` did not succeed." for job, state in needs.items() if state["result"] in ("failure", "cancelled") and job not in REPORTED_IN_PULL_REQUEST]
-    proposed = {(*crate(change["name"], change["from"]), name) for proposal in (plan or {}).get("proposals", []) for change in proposal["changes"] for name in change["fixes"]}
-    sections = [
-        ("Failed jobs", failed),
-        ("Vulnerabilities without an update", [f"{plain(v['id'])} in {plain(v['name'])} {plain(v['version'])}, {place(v)}: {plain(v['title'])}. Fixed in: {plain(v['fixed'])}.{drafts(verdict, v['name'], v['version'], [v['id']])}"
-                                               for v in (plan or {}).get("vulnerabilities", []) if v["is_left"] and (*crate(v["name"], v["version"]), v["id"]) not in proposed]),
-    ]
-    return "\n".join(f"## {title}\n\n" + "".join(f"- {line}\n" for line in lines) for title, lines in sections if lines)
-
-
-def follow_up_text(plan, needs: dict, verdict: dict) -> str:
-    """Goes to an issue that only the owner closes, because the next run no longer knows this update."""
-    outcome = needs["watch"].get("outputs", {})
-    if not needs["publish"].get("outputs", {}).get("commit") or outcome.get("absent"):
-        return ""
-    if outcome.get("reverted"):
-        return "- CI did not pass on the last update, and a revert is on main. Until Cargo.lock changes on main, for example by a merge of the pull request with the update, or until you start the workflow by hand, no update goes to main by itself.\n"
-    lines = [] if outcome.get("passed") else ["The last update is on main without a passed CI. Look at main now."]
-    lines += [f"{describe(u)} fixes {', '.join(map(plain, u['fixes']))}. The fix is on main, and in no release.{drafts(verdict, u['name'], u['from'], u['fixes'])}" for u in plan["updates"] if u["shipped"] and u["fixes"]]
-    return "".join(f"- {line}\n" for line in lines)
-
-
-def read_results(folder: Path) -> tuple:
-    plan, verdict = (json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
-                     for path in (folder / "plan.json", folder.with_name("verdict") / "verdict.json"))
-    return plan, verdict or {}, json.loads(os.environ["NEEDS"])
-
-
-def notify(folder: Path):
-    plan, verdict, needs = read_results(folder)
-    owner = os.environ["GITHUB_REPOSITORY_OWNER"]
-    for label in (STATE_LABEL, FOLLOW_UP_LABEL):
-        run("gh", "label", "create", label, "--description", "Opened by the workflow dependency-update", "--force")
-    if text := follow_up_text(plan, needs, verdict):
-        run("gh", "issue", "create", "--title", "Follow up on a dependency update", "--label", FOLLOW_UP_LABEL, "--assignee", owner, "--body", text)
-    text = state_text(plan, needs, verdict)
-    issues = json.loads(run("gh", "issue", "list", "--label", STATE_LABEL, "--state", "open", "--limit", "1", "--json", "number,body"))
-    if not issues:
-        if text:
-            run("gh", "issue", "create", "--title", "The dependency update needs you", "--label", STATE_LABEL, "--assignee", owner, "--body", text)
-    elif not text:
-        run("gh", "issue", "close", issues[0]["number"], "--comment", "Nothing waits for you.")
-    elif without_drafts(issues[0]["body"]) != without_drafts(text):
-        run("gh", "issue", "edit", issues[0]["number"], "--body", text)
-        run("gh", "issue", "comment", issues[0]["number"], "--body", "The state changed.")
+def left_on_main(plan: dict, verdict: dict) -> str:
+    return "".join(f"- {plain(v['id'])} in {plain(v['name'])} {plain(v['version'])}, {place(v)}: {plain(v['title'])}. Fixed in: {plain(v['fixed'])}.{drafts(verdict, v['name'], v['version'], [v['id']])}\n"
+                   for v in plan["vulnerabilities"] if v["is_left"])
 
 
 def main() -> int:
-    steps = {"plan": lambda a: plan(Path(a)), "triage": lambda a: triage(Path(a)), "publish": publish, "watch": watch, "propose": lambda a: propose(Path(a)), "notify": lambda a: notify(Path(a))}
+    steps = {"plan": lambda a: plan(Path(a)), "triage": lambda a: triage(Path(a)), "publish": publish, "watch": watch, "propose": lambda a: propose(Path(a))}
     if len(sys.argv) != 3 or sys.argv[1] not in steps:
         print(__doc__)
         return 2

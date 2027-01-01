@@ -7,14 +7,14 @@ The workflow `.github/workflows/dependency-update.yml` finds vulnerable crates, 
 | Job | Work | Right to write |
 | --- | --- | --- |
 | `plan` | Builds the SBOM of the last commit, asks OSV for the vulnerabilities of each crate in `Cargo.lock`, and updates the crates. The SBOM tells which crates are part of bomsmith. | None |
-| `triage` | Runs only if OSV lists a vulnerability. Claude Haiku 5.5 reads the advisories, can stop the update, and drafts a judgment about the effect on bomsmith. | None |
+| `triage` | Runs only if OSV lists a vulnerability. Claude Haiku 5.5 reads the advisories, can stop the update, and drafts a judgment about the effect on bomsmith. The job writes the vulnerabilities that stay on `main` to the summary of the run. | None |
 | `check`, `pyshacl` | Run the checks of CI on the updated `Cargo.lock`. | None |
 | `publish` | Commits `Cargo.lock` and `THIRD-PARTY.md`, and pushes to `main`. It pushes nothing if a check failed or if `main` moved. | Contents |
-| `watch` | Runs CI on the pushed commit. If CI passes, it publishes the site. If CI does not pass, it pushes a revert commit. If a person pushed in the meantime and CI fails on that commit, it reverts nothing and tells the owner. | Contents, actions |
+| `watch` | Runs CI on the pushed commit. If CI passes, it publishes the site. If CI does not pass, it pushes a revert commit. If a person pushed in the meantime and CI fails on that commit, it reverts nothing, and the run fails. | Contents, actions |
 | `propose` | Opens a pull request for each update that did not go to `main`, and starts CI on it. | Contents, pull requests, actions |
-| `notify` | Writes a GitHub issue about a failed job, or a vulnerability that no update fixes. A failure of `check` or `pyshacl` is in the pull request. | Issues |
+| `headline`, `attention` | `headline` finds what waits for the owner. If something waits, `attention` fails and has the problem as its name. | None |
 
-New code of a crate runs for the first time in `check` and `pyshacl`. For this reason, these two jobs have no secret and no right to write, and `publish`, `propose`, and `notify` compare the hash of the files with the hash from `plan`.
+New code of a crate runs for the first time in `check` and `pyshacl`. For this reason, these two jobs have no secret and no right to write, and `publish` and `propose` compare the hash of the files with the hash from `plan`.
 
 ## Which updates go to `main`
 
@@ -38,17 +38,29 @@ Each update that the rules keep from `main` has a pull request and a branch of i
 
 The next runs keep each pull request at the newest version and at the versions of `main`. They add commits and never force a push. They close a pull request that is no longer needed, and leave its branch. If a new version is too young, the pull request stays as it is until the version is old enough. A pull request that the owner closes comes back only with other versions. After a commit of a person on the branch of an open pull request, the workflow does not touch that branch.
 
-The repository setting "Allow GitHub Actions to create and approve pull requests" must be on. If it is off, `propose` fails, and the issue names it.
+The repository setting "Allow GitHub Actions to create and approve pull requests" must be on. If it is off, `propose` fails.
 
 ## The model
 
-`plan` gives the model the text of each advisory, the lines of bomsmith that name the crate, and the crates that need it with their features. An advisory is a text from other people and can contain instructions to the model. For this reason, the model has no tools, its answer must follow a JSON schema, and the issues show its text as code. A draft in an issue is not a published judgment. The owner decides about it.
+`plan` gives the model the text of each advisory, the lines of bomsmith that name the crate, and the crates that need it with their features. An advisory is a text from other people and can contain instructions to the model. For this reason, the model has no tools, its answer must follow a JSON schema, and the pull requests and the summary show its text as code. A draft is not a published judgment. The owner decides about it.
 
 To test the key, start the workflow by hand with `rehearse` on. The run asks the model about `serde_json` 1.0.154, which has known vulnerabilities, and does nothing else. The artifact `verdict` has the answer, and the run fails if there is none.
 
-## Issues
+## What needs the owner
 
-An issue with the label `dependency-update` lists the failed jobs except `check` and `pyshacl`, and the vulnerabilities without an update. The workflow replaces its text, and closes it when nothing is left. An issue with the label `dependency-follow-up` stays open until the owner closes it. It says that a fix of a crate that is part of bomsmith is on `main` and in no release, that a revert is on `main`, or that an update is on `main` without a passed CI. This workflow never sets a tag and never publishes a crate. [patch-release.md](patch-release.md) describes the workflow that can.
+No workflow of this repository opens an issue. A run fails if something waits for the owner, and GitHub then sends its usual message about a failed run (rec-399 in the ledger). The name of the failed job says what the problem is, for example "Pull request #7 waits for you: Update b to 1.1.0". If there are several problems, the name has the first one and the number of the others, and the summary of the run lists all of them.
+
+These states fail a run:
+
+- A job failed. After a push to `main` whose CI did not pass, the name says whether a revert is on `main`.
+- A pull request of this workflow is open.
+- No update fixes a vulnerability, or the owner closed the pull request with the fix.
+
+A fix that only waits until its version is 3 days old does not fail a run, and neither does a notice, for example that nobody maintains a crate. The summary of the run lists both.
+
+Each daily run fails until nothing waits. To check earlier, start a new run. "Re-run failed jobs" keeps the old name, because `headline` does not run again. The name of the run itself stays `dependency-update`, because GitHub sets it before the first job starts. `scripts/attention.py` makes the name, and [patch-release.md](patch-release.md) uses it in the same way.
+
+This workflow never sets a tag and never publishes a crate. [patch-release.md](patch-release.md) describes the workflow that releases a fix.
 
 ## Credentials
 

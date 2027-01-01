@@ -8,24 +8,21 @@ Usage:
   scripts/patch_release.py tag <tree> <dir>          Pass the gate again, and push the tag.
   scripts/patch_release.py publish <tree> [OPTION]...  Publish each crate that crates.io does not have in this version.
   scripts/patch_release.py record <dir>              Open a pull request that brings the version and its changelog to main.
-  scripts/patch_release.py notify <dir>              Write the GitHub issue. $NEEDS holds the results of the jobs.
-Run it at the root of a checkout of main with every tag. It needs cargo and the network. record and notify need gh.
+Run it at the root of a checkout of main with every tag. It needs cargo and the network. record needs gh.
 """
 
 import json
-import os
 import re
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
 
-from dependency_update import LOCK, THIRD_PARTY, changes_of, locked, numbers, only_in, plain, run, set_output, use_bot_identity, with_new_versions
+from dependency_update import LOCK, THIRD_PARTY, changes_of, locked, numbers, only_in, run, set_output, use_bot_identity, with_new_versions
 from osv import crate, fetch, scan
 
 MANIFEST = Path("Cargo.toml")
 CHANGELOG = Path("CHANGELOG.md")
-LABEL = "patch-release"
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 
 
@@ -54,7 +51,8 @@ def write(path: Path, text: str):
 
 def write_release(folder: Path, **release):
     folder.mkdir(parents=True, exist_ok=True)
-    set_output("stopped", str(bool(release["reasons"])).lower())
+    if release["reasons"]:
+        set_output("waiting", f"The patch release stopped: {'; '.join(release['reasons'])}")
     (folder / "release.json").write_text(json.dumps(release, indent=1) + "\n", encoding="utf-8")
 
 
@@ -289,31 +287,8 @@ def record(folder: Path):
     run("gh", "workflow", "run", "ci.yml", "--ref", branch)
 
 
-def notify(folder: Path):
-    needs = json.loads(os.environ["NEEDS"])
-    release = read_release(folder) if (folder / "release.json").exists() else {"reasons": []}
-    lines = [f"{plain(r)}." for r in release["reasons"]] + [f"`{job}` did not succeed." for job, state in needs.items() if state["result"] in ("failure", "cancelled")]
-    if needs["prepare"]["outputs"].get("stopped") == "true" and not release["reasons"]:
-        lines.append("The gate stopped the release. The summary of the run has the reasons.")
-    if needs["release"]["result"] == "failure":
-        lines.append("The tag or a part of the crates can be public. Look at crates.io, and then run the failed jobs of this run again. A second run publishes only the missing crates.")
-    issues = json.loads(run("gh", "issue", "list", "--label", LABEL, "--state", "open", "--limit", "1", "--json", "number,body"))
-    if not lines:
-        if issues:
-            run("gh", "issue", "close", issues[0]["number"], "--comment", "Nothing waits for you.")
-        return
-    url = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    text = "The automatic patch release stopped. You decide what happens next.\n\n" + "".join(f"- {line}\n" for line in lines)
-    if not issues:
-        run("gh", "label", "create", LABEL, "--description", "Opened by the workflow patch-release", "--force")
-        run("gh", "issue", "create", "--title", "A patch release needs you", "--label", LABEL, "--assignee", os.environ["GITHUB_REPOSITORY_OWNER"], "--body", f"{text}\nRun: {url}\n")
-    elif not issues[0]["body"].startswith(text):
-        run("gh", "issue", "edit", issues[0]["number"], "--body", f"{text}\nRun: {url}\n")
-        run("gh", "issue", "comment", issues[0]["number"], "--body", "The state changed.")
-
-
 def main() -> int:
-    steps = {"prepare": prepare, "gate": gate, "apply": apply, "tag": tag, "publish": publish, "record": record, "notify": notify}
+    steps = {"prepare": prepare, "gate": gate, "apply": apply, "tag": tag, "publish": publish, "record": record}
     if len(sys.argv) < 3 or sys.argv[1] not in steps:
         print(__doc__)
         return 2

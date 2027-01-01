@@ -12,9 +12,8 @@ from osv import crate
 
 FAKE = """#!/bin/sh
 echo "$(basename "$0") $*" >> "$LOG"
-[ "$1 $2" = "issue list" ] && cat "$ISSUES"
 [ "$1 $2" = "pr list" ] && echo "[]"
-[ "$1 $2" = "pr create" ] && [ -e "$ISSUES.fail" ] && exit 1
+[ "$1 $2" = "pr create" ] && [ -e "$LOG.fail" ] && exit 1
 exit 0
 """
 
@@ -169,10 +168,7 @@ class Commands(Repository):
         for name in ("cargo", "gh"):
             (self.root / "bin" / name).write_text(FAKE)
             (self.root / "bin" / name).chmod(0o755)
-        self.issues = self.root / "issues"
-        self.issues.write_text("[]")
-        environment = {"PATH": f"{self.root / 'bin'}:{os.environ['PATH']}", "LOG": str(self.root / "log"), "ISSUES": str(self.issues), "GITHUB_OUTPUT": str(self.root / "output"),
-                       "GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": "o/r", "GITHUB_REPOSITORY_OWNER": "o", "GITHUB_RUN_ID": "7"}
+        environment = {"PATH": f"{self.root / 'bin'}:{os.environ['PATH']}", "LOG": str(self.root / "log"), "GITHUB_OUTPUT": str(self.root / "output")}
         patch = mock.patch.dict(os.environ, environment)
         patch.start()
         self.addCleanup(patch.stop)
@@ -189,9 +185,9 @@ class Commands(Repository):
             pr.prepare(self.tree, self.root / "release")
         self.git("worktree", "remove", "--force", self.tree)
         path = self.root / "release" / "release.json"
-        outputs = dict(line.split("=") for line in (self.root / "output").read_text().split())
-        self.assertEqual(outputs.get("stopped") == "true", path.exists())
-        return outputs["candidate"], "; ".join(json.loads(path.read_text())["reasons"]) if path.exists() else ""
+        outputs = dict(line.split("=", 1) for line in (self.root / "output").read_text().splitlines())
+        self.assertEqual("waiting" in outputs, path.exists())
+        return outputs["candidate"], outputs.get("waiting", "").removeprefix("The patch release stopped: ")
 
     def test_a_candidate_needs_a_fix_on_main(self):
         self.assertEqual(self.prepared(a="1.0.1"), ("false", ""))
@@ -233,39 +229,16 @@ class Commands(Repository):
         before = self.git("ls-remote", "origin", "main")
         (self.root / "release").mkdir()
         (self.root / "release" / "release.json").write_text(json.dumps({"from": "0.2.0", "to": "0.2.1", "section": "## Version 0.2.1\n\n- Fix.\n\n", "reasons": []}))
-        (self.root / "issues.fail").touch()
+        (self.root / "log.fail").touch()
         with self.assertRaises(subprocess.CalledProcessError):
             pr.record(self.root / "release")
-        (self.root / "issues.fail").unlink()
+        (self.root / "log.fail").unlink()
         self.git("checkout", "-q", "--detach", "origin/main")
         pr.record(self.root / "release")
         self.assertEqual(self.git("show", "origin/patch-release/0.2.1:CHANGELOG.md"), "# Changelog\n\n## Unreleased\n\n- New.\n\n## Version 0.2.1\n\n- Fix.\n\n## Version 0.2.0\n\n- First.")
         self.assertEqual(self.git("show", "origin/patch-release/0.2.1:src.rs"), "a new feature")
         self.assertEqual(self.git("ls-remote", "origin", "main"), before)
         self.assertTrue(any(line.startswith("gh pr create --base main --head patch-release/0.2.1") for line in self.log()))
-
-    def notify(self, reasons=(), release="skipped", stopped="false"):
-        folder = self.root / "release"
-        folder.mkdir(exist_ok=True)
-        (folder / "release.json").write_text(json.dumps({"reasons": list(reasons)}))
-        (self.root / "log").unlink(missing_ok=True)
-        with mock.patch.dict(os.environ, {"NEEDS": json.dumps({"prepare": {"result": "success", "outputs": {"stopped": stopped}}, "release": {"result": release}})}):
-            pr.notify(folder)
-        return "\n".join(self.log())
-
-    def test_a_stopped_release_opens_one_issue_and_a_good_run_closes_it(self):
-        opened = self.notify(["src.rs has another change than the version"])
-        self.assertIn("gh issue create", opened)
-        self.assertIn("`src.rs has another change than the version`.", opened)
-        self.assertIn("The gate stopped the release", self.notify(stopped="true"))
-        self.assertIn("run the failed jobs", self.notify(release="failure"))
-        body = opened.partition("--body ")[2]
-        self.issues.write_text(json.dumps([{"number": 4, "body": body}]))
-        self.assertNotIn("issue edit", self.notify(["src.rs has another change than the version"]))
-        self.assertIn("gh issue edit 4", self.notify(["another reason"]))
-        self.assertIn("gh issue close 4", self.notify(release="success"))
-        self.issues.write_text("[]")
-        self.assertNotIn("gh issue create", self.notify())
 
 
 if __name__ == "__main__":

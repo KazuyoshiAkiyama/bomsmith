@@ -30,8 +30,8 @@ jobs:
     outputs:
       candidate: ${{ steps.prepare.outputs.candidate }}
       ready: ${{ steps.gate.outputs.ready }}
-      stopped: ${{ steps.gate.outputs.stopped || steps.prepare.outputs.stopped }}
       hash: ${{ steps.gate.outputs.hash }}
+      waiting: ${{ steps.gate.outputs.waiting || steps.prepare.outputs.waiting }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -174,25 +174,40 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  notify:
+  # The name of a job can use only the outputs of earlier jobs, so a job of its own finds it.
+  headline:
     needs: [prepare, check, pyshacl, release, record]
-    if: always() && vars.PATCH_RELEASE == 'on' && (github.event_name == 'schedule' || (!inputs.dry-run && inputs.break == 'nothing'))
+    if: >-
+      always() && needs.prepare.result != 'skipped'
+      && (github.event_name == 'schedule' || (!inputs.dry-run && inputs.break == 'nothing'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
-      issues: write
+      pull-requests: read
+    outputs:
+      title: ${{ steps.title.outputs.title }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: release
-          path: ${{ runner.temp }}/release
-      - run: python3 scripts/patch_release.py notify "$RUNNER_TEMP/release"
+      - id: title
+        run: python3 scripts/attention.py patch-release/ | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           NEEDS: ${{ toJSON(needs) }}
+  attention:
+    name: ${{ needs.headline.outputs.title || 'attention' }}
+    needs: headline
+    if: ${{ !cancelled() && needs.headline.outputs.title != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail, so that GitHub tells the owner
+        run: |
+          echo "::error::$TITLE"
+          exit 1
+        env:
+          TITLE: ${{ needs.headline.outputs.title }}

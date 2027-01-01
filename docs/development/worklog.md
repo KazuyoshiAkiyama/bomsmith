@@ -16,6 +16,8 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2027-01-01 | No workflow opens an issue, as the maintainer decided. If something failed or waits for the owner, the run fails, and the name of the failed job says what the problem is ([dependency-update.md](dependency-update.md)). |
+| 2027-01-01 | The job `plan` of `dependency-update` works again. It failed since the SBOM of the site lists every tracked file, because `scripts/dependency_update.py` did not check out the commit before it made the SBOM. |
 | 2027-01-01 | The SPDX file of the site has a `build_Build` element instead of the `generates` relationship: `hasInput` leads to the source, and `hasOutput` to the product and its binary. The package tree of spdx3tohtml 0.17.0 puts an input of a build into the source code, so the source and its files are there. The Build has the name of the product, because the viewer otherwise names the card after the Build. The completeness of the input is `incomplete`, because the crates are recorded only as dependencies. |
 | 2027-01-01 | The site always uses the newest spdx3tohtml (`spdx3tohtml@latest` in `pages.yml`), as the maintainer decided. The daily run of `pages.yml` picks up a new version, and the SBOM page names it. Before, the version was fixed, and no workflow updated it. |
 | 2027-01-01 | The site uses spdx3tohtml 0.17.0, up from 0.15.0. The package tree now opens the list of the 1,142 files of the source package. The SBOM had the files and their `contains` relationship before, but 0.15.0 has no list of files on a card. The viewer puts the source into the section Build, because it treats every package that `generates` another one as a recipe. |
