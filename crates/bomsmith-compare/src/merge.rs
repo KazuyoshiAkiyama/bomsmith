@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, key};
+use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, key, xsd};
 use bomsmith_model::json::{Json, Number};
 use bomsmith_model::vocabulary::{iri, member, short};
 use toml::{Table, Value as Toml};
 
 use crate::component::{Component, Field, Sbom};
+use crate::cyclonedx_licenses::more_detailed_list;
 use crate::diff::label;
 use crate::document::{
     Content, NewDocument, Rest, document_ids, is_a, objects, remove_unused_nodes,
@@ -13,7 +14,7 @@ use crate::document::{
 };
 use crate::drift::{fits_with_wildcard, one_of, text};
 use crate::identity::same;
-use crate::purl::{name_and_version, qualifiers_only_add_details};
+use crate::purl::{name_and_version, qualifiers_only_add_details, with_normal_epoch_and_distro};
 use crate::text::{canonical_purl, digest};
 use crate::vex::{About, Claim, Claims, Identities, claims, take_out_products};
 
@@ -963,13 +964,22 @@ impl Merger<'_> {
             }
             let has_one_name = pair.is_some_and(|pair| has_one_name(pair.first, pair.last));
             let is_equal = self.is_equal(property, &first, &copy, last, has_one_name);
-            if *property == iri("software_packageUrl")
-                && !is_equal
-                && !self.resolutions.has_decided_statuses
-                && self.entry_for("purl", &labels).is_none()
-                && let Some(use_of) = side_with_more_exact_purl(&first, last)
-            {
-                if use_of == Use::Last {
+            let field = field_name(property);
+            let has_entry = self.entry_for(&field, &labels).is_some();
+            let more_exact = match &*field {
+                "supplier"
+                    if !is_equal && (!has_entry || self.resolutions.has_decided_statuses) =>
+                {
+                    self.side_with_more_exact_agent(&first, &copy, last)
+                }
+                _ if has_entry => None,
+                "purl" if !is_equal && !self.resolutions.has_decided_statuses => {
+                    side_with_more_exact_purl(&first, last)
+                }
+                _ => None,
+            };
+            if let Some(more_exact) = more_exact {
+                if more_exact == Use::Last {
                     if let Some(properties) = self.out.nodes.get_mut(target) {
                         properties.remove(property);
                     }
@@ -996,7 +1006,7 @@ impl Merger<'_> {
                     (a, b) = (in_full(&self.out, &first), in_full(copy.graph, last));
                 }
                 let (first, last) = (a, b);
-                self.decide(&labels, &field_name(property), first, last, input)
+                self.decide(&labels, &field, first, last, input)
             };
             if decides == Use::Last {
                 if let Some(properties) = self.out.nodes.get_mut(target) {
@@ -1016,7 +1026,13 @@ impl Merger<'_> {
         has_one_name: bool,
     ) -> bool {
         match &*field_name(property) {
-            "supplier" => self.is_one_agent(first, copy, last),
+            "supplier" => {
+                let agents = agent_in(copy, &self.out, first).zip(agent_in(copy, copy.graph, last));
+                agents.map_or_else(
+                    || copy.contents(last) == contents_in(&self.out, first),
+                    |(a, b)| a == b,
+                )
+            }
             "purl" => {
                 let purl =
                     |objects: &Objects| objects.iter().map(|p| canonical_purl(&key(p))).next();
@@ -1028,29 +1044,27 @@ impl Merger<'_> {
     }
 
     /// SPDX 2 says whether a supplier is a person, and CycloneDX often does not.
-    fn is_one_agent(&self, first: &Objects, copy: &Copy, last: &Objects) -> bool {
-        let of = |graph: &Graph, objects: &Objects| {
-            let node = objects.iter().next()?;
-            let agent = graph.nodes.get(node)?;
-            let class = AGENTS.iter().find(|class| is_a(agent, class))?;
-            let contents = Contents {
-                graph,
-                new_name: copy.new_name,
-                reads_licenses: false,
-            };
-            let ids = self::objects(agent, "externalIdentifier");
-            let ids = ids.map(|id| contents.object("", id, &mut Vec::new()));
-            let name = self::objects(agent, "name")
-                .next()
-                .map(|name| key(name).into_owned());
-            Some((*class, name, ids.collect::<HashSet<String>>()))
+    fn side_with_more_exact_agent(
+        &self,
+        first: &Objects,
+        copy: &Copy,
+        last: &Objects,
+    ) -> Option<Use> {
+        let agents = agent_in(copy, &self.out, first).zip(agent_in(copy, copy.graph, last));
+        let Some((a, b)) = agents else {
+            let is_equal = copy.contents(last) == contents_in(&self.out, first);
+            return is_equal.then_some(Use::First);
         };
-        let (Some(a), Some(b)) = (of(&self.out, first), of(copy.graph, last)) else {
-            return copy.contents(last) == contents_in(&self.out, first);
+        let covers = |more: &AgentDetails, less: &AgentDetails| {
+            more.name == less.name
+                && (less.class == "Agent" || less.class == more.class)
+                && less.identifiers.is_subset(&more.identifiers)
         };
-        let is_one_class = a.0 == b.0 || a.0 == "Agent" || b.0 == "Agent";
-        let has_one_id = a.2.is_empty() || b.2.is_empty() || !a.2.is_disjoint(&b.2);
-        is_one_class && a.1 == b.1 && has_one_id
+        if covers(&a, &b) {
+            Some(Use::First)
+        } else {
+            covers(&b, &a).then_some(Use::Last)
+        }
     }
 
     fn decide_kept_values(
@@ -1075,8 +1089,24 @@ impl Merger<'_> {
                 false => "cyclonedx",
             };
             let decides = match field {
-                "bom-ref" | "product_id" => Use::First,
+                "bom-ref" | "product_id" | "cdx-supplier-text" => Use::First,
                 "relationship" | "relationship_id" => continue,
+                "licenses"
+                    if !self.resolutions.has_decided_statuses
+                        && self.entry_for("cyclonedx.licenses", labels).is_none()
+                        && let Some(value) = more_detailed_list(&first.value, &last.value) =>
+                {
+                    let property = iri("extension_cdxPropValue");
+                    if let Some(entry) = self.out.nodes.get_mut(&first.entry) {
+                        entry.remove(&property);
+                    }
+                    let value = Term::Literal {
+                        text: value.as_str().into(),
+                        datatype: xsd("string"),
+                    };
+                    self.out.insert(&first.entry, &property, value);
+                    Use::First
+                }
                 _ => {
                     let (a, b) = (first.value.clone(), last.value);
                     self.decide(labels, &format!("{format}.{field}"), a, b, input)
@@ -1178,8 +1208,37 @@ const CAN_DIFFER: [&str; 6] = [
     "summary",
 ];
 
+#[derive(PartialEq)]
+struct AgentDetails {
+    class: &'static str,
+    name: Option<String>,
+    identifiers: HashSet<String>,
+}
+
+fn agent_in(copy: &Copy, graph: &Graph, objects: &Objects) -> Option<AgentDetails> {
+    let agent = graph.nodes.get(objects.iter().next()?)?;
+    let class = AGENTS.iter().find(|class| is_a(agent, class))?;
+    let contents = Contents {
+        graph,
+        new_name: copy.new_name,
+        reads_licenses: false,
+    };
+    let identifiers = self::objects(agent, "externalIdentifier");
+    let identifiers = identifiers.map(|id| contents.object("", id, &mut Vec::new()));
+    let name = self::objects(agent, "name").next();
+    Some(AgentDetails {
+        class,
+        name: name.map(|name| key(name).into_owned()),
+        identifiers: identifiers.collect(),
+    })
+}
+
 fn side_with_more_exact_purl(first: &Objects, last: &Objects) -> Option<Use> {
-    let of = |objects: &Objects| Some(canonical_purl(&key(objects.iter().next()?)));
+    let of = |objects: &Objects| {
+        Some(with_normal_epoch_and_distro(&canonical_purl(&key(objects
+            .iter()
+            .next()?))))
+    };
     let (first, last) = (of(first)?, of(last)?);
     let path = |purl: &str| purl.split(['?', '#']).next().map(str::to_owned);
     if path(&first) != path(&last) {

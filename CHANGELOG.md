@@ -8,6 +8,7 @@ This file lists the changes in each version of bomsmith that a user can notice.
 
 - `merge` joins each component of one input with one of another input when both have the same Package URL and version, also when an input has the package several times. Before, such components stayed apart. Different values on them are a disagreement.
 - When `merge` joins two components and one Package URL only has more qualifiers, such as `distro`, the output has this one. Before, this was a disagreement.
+- `merge` no longer reports two notations of one value as a disagreement: an epoch in the version or in `epoch`, `distro` with or without the name of the distribution, and CycloneDX `licenses` in another order. When only one input has more details of a license or a supplier, the output has these details.
 - `merge` prints an `info:` line when several components of the output have one name and version. `repeated` in the report lists them.
 - `diff` and `drift` read `packageFileName` of SPDX 2.3 and its checksums as values of the package, with the name `fileName`. An update of such a package is one change. Before, the file was a second component.
 - `diff`, `drift`, and `merge` show a license without an identifier by its name in the input, such as `"BSD-like"`. Before, they showed an identifier that bomsmith had made, such as `LicenseRef-bomsmith-7dcd871a75fd34d2`.

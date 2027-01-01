@@ -1,6 +1,7 @@
 //! The interface of this crate can change in any version.
 
 mod component;
+mod cyclonedx_licenses;
 mod diff;
 pub mod document;
 mod drift;

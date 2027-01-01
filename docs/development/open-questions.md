@@ -1715,3 +1715,21 @@ The conversion makes a `software_File` of `packageFileName`, and the checksums g
 - Do nothing. Each update of an npm package counts twice.
 
 `merge`, `slice`, and `notice` still see the file, because they write or read the SPDX 3 graph itself.
+
+## B85. One value in two notations in `merge`
+
+In the trial of B83, 2,120 of the 5,759 disagreements that `merge` reported were one value in two notations. They hid the real ones. The maintainer chose option A on 2027-01-01 (rec-444 in the ledger). When one input only adds details, the output has the value with more details. When both inputs have a value of their own, `merge` stops as before.
+
+| Kind | Example | Count |
+| --- | --- | --- |
+| CycloneDX `licenses`: details | `{"id": "MIT"}`, and cdxgen with `url` and `properties` | 1,643 |
+| CycloneDX `licenses`: order | `GPL-2.0-only` and `GPL-2.0-or-later` in Syft and in Trivy | 23 |
+| Package URL | `a@1:2.5` and `a@2.5?epoch=1`, or `distro=alpine-3.23.8` and `distro=3.23.8` | 94 |
+| Supplier | `Ann <ann@example.org>` in CycloneDX, and a name with a separate email in SPDX 2.3 | 360 |
+
+- **A. Fix all kinds, and take the email of a supplier apart in the conversion of CycloneDX (adopted).** The SPDX 3 output then has the email as an identifier, as for SPDX 2.3. `publisher` and `supplier.name` both change, because the suppliers of Syft and Trivy, which agree today, would differ otherwise. An extension property of the supplier keeps the original text, so `spdx3-to-cdx` writes the same text.
+- B. Fix the licenses and the Package URLs only. The conversion stays.
+- C. Fix the supplier only in the comparison of `merge`. The conversion stays, and the output keeps the email inside the name.
+- D. Do nothing. A policy can choose a side, but it also hides the real disagreements.
+
+With option A, 3,706 disagreements and 33 of 36 stopped merges stay. Of the suppliers, 67 still disagree: Syft writes a person, and Trivy writes an organization with the same name and email. `diff` compared the names without the email before this change too. `author` still keeps an email inside the name, because the decision does not name it.

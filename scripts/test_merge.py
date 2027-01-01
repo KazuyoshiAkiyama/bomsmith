@@ -103,6 +103,44 @@ class Merge(unittest.TestCase):
                     out, _ = self.merged(one, two, policy=resolve(field, "first"))
                     self.assertEqual([p["software_packageUrl"] for p in nodes(out, "software_Package")], [first])
 
+    def test_two_notations_of_one_package_url_are_no_disagreement(self):
+        digest = [{"algorithm": "SHA256", "checksumValue": "1" * 64}]
+        for one, two, kept in (("a@1%3A2.5?arch=x&upstream=s", "a@2.5?arch=x&epoch=1", "a@1%3A2.5?arch=x&upstream=s"),
+                               ("a@2.5?epoch=1", "a@1%3A2.5?arch=x", "a@1%3A2.5?arch=x"),
+                               ("a@1?distro=debian-12.12", "a@1?distro=12.12", "a@1?distro=debian-12.12"),
+                               ("a@2.5?epoch=2", "a@1%3A2.5", None), ("a@1?distro=debian-12.12", "a@1?distro=ubuntu-12.12", None)):
+            with self.subTest(one=one, two=two):
+                documents = [spdx2(package("a", "1:2.5", "pkg:deb/debian/" + purl, checksums=digest), namespace=namespace)
+                             for purl, namespace in ((one, "https://e.org/1"), (two, SECOND))]
+                _, out, report = merge(*documents)
+                self.assertEqual([c["field"] for c in report["conflicts"]], [] if kept else ["purl"])
+                if kept:
+                    self.assertEqual([p["software_packageUrl"] for p in nodes(out, "software_Package")], ["pkg:deb/debian/" + kept])
+
+    def licenses_after(self, one, two, **options):
+        p, out, report = merge(*(cyclonedx({"name": "a", "version": "1", "purl": "pkg:npm/a@1", "licenses": licenses}) for licenses in (one, two)), **options)
+        kept = [e["extension_cdxPropValue"] for n in nodes(out, "software_Package") for x in n.get("extension", []) for e in x["extension_cdxProperty"]
+                if e["extension_cdxPropName"] == "bomsmith:cdx:licenses"] if out else None
+        return [c["field"] for c in report["conflicts"]], [json.loads(value) for value in kept] if out else None
+
+    def test_the_license_entry_with_more_details_stays(self):
+        mit, isc = ({"license": {"id": name}} for name in ("MIT", "ISC"))
+        details = {"url": "https://opensource.org/licenses/MIT", "properties": [{"name": "cdx:license:category", "value": "Permissive"}]}
+        more = {"license": {"id": "MIT", **details}}
+        for one, two, kept in (([more], [mit], [more]), ([mit], [more], [more]), ([mit, isc], [isc, mit], [mit, isc]), ([mit, isc], [isc, more], [more, isc])):
+            with self.subTest(one=one, two=two):
+                self.assertEqual(self.licenses_after(one, two), ([], [kept]))
+        policy = resolve("cyclonedx.licenses", "first")
+        self.assertEqual(self.licenses_after([mit], [more], policy=policy), (["cyclonedx.licenses"], [[mit]]))
+
+    def test_license_entries_that_say_different_things_are_a_disagreement(self):
+        def mit(**more):
+            return [{"license": {"id": "MIT", **more}}]
+        for one, two in ((mit(url="https://e.org/1"), mit(url="https://e.org/2")), (mit(url="https://e.org/1"), mit(properties=[{"name": "n", "value": "v"}])),
+                         (mit(), [{"license": {"id": "ISC"}}])):
+            with self.subTest(one=one, two=two):
+                self.assertIn("cyclonedx.licenses", self.licenses_after(one, two)[0])
+
     def test_package_urls_that_name_different_things_stay_apart(self):
         for a, b in (("pkg:deb/debian/a@1?arch=amd64", "pkg:deb/debian/a@1?arch=arm64"), ("pkg:maven/g/a@1", "pkg:maven/g/a@1?classifier=sources"),
                      ("pkg:maven/g/a@1", "pkg:maven/g/a@1?type=pom"), ("pkg:npm/a@1", "pkg:npm/a@1?repository_url=https://e.org"),

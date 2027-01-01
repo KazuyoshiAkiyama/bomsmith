@@ -636,6 +636,22 @@ class ToCsaf(unittest.TestCase):
         document["document"]["tracking"].update(id=id, current_release_date=f"2026-01-0{day}T00:00:00Z")
         return document
 
+    def test_a_supplier_whose_kind_only_one_input_gives_is_no_difference(self):
+        def document(number, kind):
+            base, info = f"https://e.org/{number}#", {"creationInfo": "_:c"}
+            return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+                {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": [base + "s"]},
+                {"type": kind, "spdxId": base + "s", "name": "Ann", **info},
+                {"type": "software_Package", "spdxId": base + "p", "name": "a", "software_packageVersion": "1", "software_packageUrl": "pkg:npm/a@1", "suppliedBy": base + "s", **info},
+                {"type": "security_Vulnerability", "spdxId": base + "v", "name": f"CVE-2026-000{number}", **info},
+                {"type": "security_VexFixedVulnAssessmentRelationship", "spdxId": base + "r", "from": base + "v", "to": [base + "p"], "relationshipType": "fixedIn", **info},
+                {"type": "software_Sbom", "spdxId": base + "b", "rootElement": [base + "p"], "element": [base + "p", base + "v", base + "r"], **info},
+                {"type": "SpdxDocument", "spdxId": base + "d", "rootElement": [base + "b"], **info}]}
+        for one, two, fields in (("Agent", "Person", []), ("Person", "Agent", []), ("Person", "Organization", ["supplier"])):
+            with self.subTest(one=one, two=two):
+                self.merged(document(1, one), document(2, two), to="spdx3")
+                self.assertEqual([d["field"] for d in self.report["differences"]], fields)
+
     def test_a_merge_keeps_the_scores_of_the_products_in_it(self):
         of = lambda written: [(s["products"], s["cvss_v3"]["baseScore"]) for v in written["vulnerabilities"] for s in v.get("scores", [])]
         ids = lambda written: written["vulnerabilities"][0]["product_status"]["fixed"]
