@@ -1,7 +1,11 @@
 {
  "Japanese": "日本語",
  "Conversion examples": "変換の実例",
- "Documents": "日本語の文書",
+ "Use": "利用方法",
+ "Examples": "実例",
+ "Rules": "規則",
+ "Project": "プロジェクト",
+ "Contents": "目次",
  "Usage": "使い方",
  "How slice selects components": "slice がコンポーネントを選択する方法",
  "Conversion rules": "変換規則",

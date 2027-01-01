@@ -48,13 +48,21 @@ bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.js
 
 ## 文書
 
+### bomsmith の利用
+
 - [使い方](docs/ja/usage.md)は、各コマンドとそのファイル、終了コードを説明する。
+  - [slice がコンポーネントを選択する方法](docs/ja/slicing.md)は、`bomsmith slice` が探索する関係と、停止する条件の仕様である。
+  - [規則パックの書き方](docs/ja/custom-packs.md)は、組織の規則を `bomsmith check` に追加する方法を示す。
 - [変換の実例](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/)と[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/)は、bomsmith の動作を実際のファイルで示す。英語版の[変換の実例](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/)と[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/)もある。
-- [slice がコンポーネントを選択する方法](docs/ja/slicing.md)は、`bomsmith slice` が探索する関係と、停止する条件の仕様である。
+
+### 規則の参照
+
 - [変換規則](docs/ja/conversion-rules.md)は、SPDX 2.3 と SPDX 3.0.1 の間の変換のリファレンスである。
 - [損失リストと復元](docs/ja/loss-list.md)は、損失リストを読み書きするプログラムのための仕様である。
 - [規則パック](spec-sources/packs/README.ja.md)は、`bomsmith check` で適用できる規則を示す。
-- [規則パックの書き方](docs/ja/custom-packs.md)は、組織の規則を `bomsmith check` に追加する方法を示す。
+
+### プロジェクトの情報
+
 - [変更履歴](CHANGELOG.md)（英語）は、各バージョンの変更点を示す。
 - [ロードマップ](docs/ja/roadmap.md)は、変換と検証を土台とする機能とその状態を示す。
 

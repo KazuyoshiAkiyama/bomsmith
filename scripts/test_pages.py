@@ -399,12 +399,23 @@ class Site(unittest.TestCase):
                     self.assertIn(f"\nlang: {tag}\n---\n", text)
                     self.assertIn(f'<a href="{target}" lang="{other}" hreflang="{other}">', text)
 
-    def test_each_japanese_page_links_to_the_japanese_documents(self):
-        pages = [*(self.site / "ja").glob("*.md"), *(self.site / "conversion-examples" / "ja").glob("*.md")]
-        documents = {(self.site / "ja" / f"{name}.md").resolve() for name in ("index", "sbom", *build_pages.DOCUMENTS)}
-        for page in pages:
-            with self.subTest(page=page):
-                self.assertLessEqual(documents, {self.file_of(page, link.partition("#")[0]) for link in link_targets(page.read_text(encoding="utf-8"))})
+    def test_the_menu_of_each_language_has_every_document_and_the_examples(self):
+        header = (self.site / "_includes" / "header.html").read_text(encoding="utf-8")
+        japanese, english = header.split("{% if page.lang == \"ja\" %}\n")[1].split("{% else %}")
+        names = [*build_pages.DOCUMENTS, "sbom"]
+        for menus, documents, examples in ((english, "", ""), (japanese, "ja/", "ja/")):
+            links = re.findall(r'href="\{\{ "/(\S+)" \| relative_url \}\}"', menus)
+            self.assertEqual(sorted(links), sorted([*(f"{documents}{name}.html" for name in names), *(f"{folder}/{examples}index.html" for folder in ("conversion-examples", "command-examples"))]))
+            for link in links:
+                with self.subTest(link=link):
+                    self.assertTrue((self.site / link).with_suffix(".md").is_file())
+
+    def test_the_figures_of_a_document_have_a_button_for_each_choice(self):
+        for path in ("slicing.md", "ja/slicing.md"):
+            text = (self.site / path).read_text(encoding="utf-8")
+            switches = re.findall(r'<div class="switch">.+</div>', text)
+            self.assertEqual([(s.count("<label"), s.count("<svg"), s.count(" checked>")) for s in switches], [(3, 3, 1)] * 2)
+            self.assertNotIn(".svg)", text)
 
 
 class Excerpts(unittest.TestCase):

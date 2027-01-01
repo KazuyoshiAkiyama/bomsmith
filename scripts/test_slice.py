@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
+import slice_figures
 import test_diff
 from binary import BOMSMITH
 from random_spdx2 import random_document
@@ -205,6 +206,23 @@ class Slice(unittest.TestCase):
                                       ("image", [*runtime, "--scope", "build"], ["image", "lib", "patch", "rootfs", "source", "tool", "make-image", "make-rootfs", "make-tool"])):
             with self.subTest(root=root, options=options):
                 self.assertEqual(both(self.sliced(self.image(), "--root", root, *options)[0]), wanted)
+
+    def test_the_figures_show_what_slice_selects(self):
+        for file, text in slice_figures.files().items():
+            self.assertEqual((slice_figures.FOLDER / file).read_text(encoding="utf-8"), text, "run scripts/slice_figures.py")
+        iri = "https://e.org/{}".format
+        build, marks = slice_figures.FIGURES["slice-build"], slice_figures.FIGURES["slice-marks"]
+        elements = [{"type": "build_Build", "name": n, "build_buildType": "https://e.org/t"} if c.note == "Build" else
+                    {"type": "software_Package", "name": n, "software_primaryPurpose": c.note} for n, c in build.components.items()]
+        relationships = [{"type": "LifecycleScopedRelationship", "from": iri(f), "relationshipType": k, "to": [iri(t)], "scope": s} for f, k, t, s in build.relationships]
+        mark = lambda note: {"properties": [{"name": "cdx:npm:package:development", "value": "true"}]} if note == "development" else {"scope": note} if note else {}
+        components = cyclonedx(*({"bom-ref": n, "name": n, "version": "1", **mark(c.note)} for n, c in marks.components.items()))
+        components["dependencies"] = [{"ref": n, "dependsOn": [t for f, _, t, _ in marks.relationships if f == n]} for n in marks.components]
+        for figure, document in ((build, self.spdx3(*elements, *relationships)), (marks, components)):
+            for choice in figure.choices.values():
+                with self.subTest(choice.options):
+                    out = self.sliced(document, *choice.options.split())[0]
+                    self.assertEqual(sorted(names(out) + [b["name"] for b in nodes(out, "build_Build")]), sorted(choice.selected.split()))
 
     def test_the_runtime_scope_stops_at_an_input_without_a_purpose_and_says_so(self):
         p, out, report, _ = slice_of(self.image(rootfs=None), "--root", "image", "--scope", "runtime")

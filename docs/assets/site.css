@@ -1,0 +1,25 @@
+.menus { float: right; display: flex; flex-wrap: wrap; gap: 0 20px; line-height: 54px; }
+.menus details { position: relative; }
+.menus summary { cursor: pointer; }
+.menus details > div { position: absolute; right: 0; z-index: 1; min-width: 15em; padding: 6px 0; background: #fff; border: 1px solid #c8c8c8; border-radius: 4px; line-height: 1.5; }
+.menus details a { display: block; padding: 6px 14px; color: #111; }
+.contents { margin: 0 0 24px; padding: 8px 14px; border: 1px solid #ddd; border-radius: 4px; }
+.contents summary { cursor: pointer; font-weight: bold; }
+.contents ul { margin-bottom: 0; }
+.switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 24px; }
+.switch input { position: absolute; opacity: 0; }
+.switch label { padding: 4px 10px; border: 1px solid #6b7280; border-radius: 4px; cursor: pointer; font-size: 14px; }
+.switch label code { padding: 0; border: 0; background: none; color: inherit; }
+.switch input:checked + label { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.switch input:focus-visible + label { outline: 3px solid #93c5fd; }
+.switch figure { display: none; order: 1; width: 100%; margin: 0; padding: 10px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
+.switch figure svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.switch input:nth-of-type(1):checked ~ figure:nth-of-type(1),
+.switch input:nth-of-type(2):checked ~ figure:nth-of-type(2),
+.switch input:nth-of-type(3):checked ~ figure:nth-of-type(3) { display: block; }
+@media (max-width: 600px) {
+  .page-content table { display: block; overflow-x: auto; }
+  .menus { float: none; clear: both; gap: 0 16px; line-height: 40px; }
+  .menus details { position: static; }
+  .menus details > div { left: 15px; right: 15px; }
+}

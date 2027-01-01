@@ -4,7 +4,11 @@
 
 `bomsmith slice` selects components by following the relationships of an SPDX 3.0.1 SBOM from the components that you name with `--root`. This page specifies which relationships it follows, in which direction, and where it stops. The command line and the output are in [Take a part of an SBOM](usage.md#take-a-part-of-an-sbom).
 
-## Order of the steps
+## How slice follows relationships
+
+These rules apply with every option. `--up` reverses the direction, and the other options limit which relationships are followed.
+
+### Order of the steps
 
 1. `slice` finds the components that match `--root`. They are always in the output.
 2. From each of them, it follows every relationship that the options allow, and it selects the components at the other end.
@@ -13,7 +17,7 @@
 
 A component that several paths reach is in the output once. `slice` visits each component once, so it also ends when the relationships form a cycle.
 
-## Direction of a relationship
+### Direction of a relationship
 
 A relationship of SPDX 3 goes from the element in `from` to the elements in `to`. Which end is the part depends on the type. `slice` goes from the whole to the part, and `--up` goes from the part to the whole.
 
@@ -26,7 +30,11 @@ For example, `hasOutput` goes from a build to its product. `slice` therefore goe
 
 `slice` does not follow a type that is not in the table, such as `amendedBy`, `hasVariant`, or `packagedBy`. With `--type`, it follows only the named types.
 
-## Scopes
+## What the scope option changes
+
+`--scope` limits the output to one phase, such as what a product needs to run.
+
+### Scopes
 
 The scope of a relationship says in which phase the relationship applies, such as the build or the tests of a product. It is `build`, `design`, `development`, `other`, `runtime`, or `test`. The scope belongs to the relationship and not to the component, so one component can be a `test` dependency of one product and a `runtime` dependency of another.
 
@@ -42,7 +50,7 @@ Without `--scope`, `slice` follows relationships of every scope. With `--scope`,
 
 `slice` follows a relationship without a scope because the input does not say that it applies to another phase. Most SBOMs in SPDX 2.3 and CycloneDX have such dependencies only.
 
-## Builds
+### Builds
 
 In an SBOM of a build system such as Yocto, an image and its packages are often connected only through builds. Both `hasInput` and `hasOutput` of a build have the scope `build`, because they say what happened during the build. The packages that the build installs into the image are nevertheless there at runtime.
 
@@ -56,23 +64,23 @@ With `--scope runtime`, `slice` therefore looks at the `software_primaryPurpose`
 
 When a build has no input with the purpose `install` or `archive`, `slice` does not select the build. With `--scope runtime --scope build`, it follows every input, as it does without `--scope`.
 
-In this example, the image is built from an archive, and the archive from a package that is built from source.
+In this example, the image is built from an archive, and the archive from a package that is built from source. A blue box is selected, a dashed box is not, and the box with the thick line is the one in `--root`. The second line of a box is its purpose. The scope of each relationship is in parentheses.
 
-| `from` | Type | `to` | Scope |
-| --- | --- | --- | --- |
-| `make-image` | `hasOutput` | `image` | `build` |
-| `make-image` | `hasInput` | `rootfs` (`archive`) | `build` |
-| `make-rootfs` | `hasOutput` | `rootfs` | `build` |
-| `make-rootfs` | `hasInput` | `tool` (`install`) | `build` |
-| `make-tool` | `hasOutput` | `tool` | `build` |
-| `make-tool` | `hasInput` | `tool-src` (`source`), `fix` (`patch`) | `build` |
-| `tool` | `dependsOn` | `lib` | `runtime` |
+**`--root image`**
 
-`slice --root image --scope runtime` selects `image`, `make-image`, `rootfs`, `make-rootfs`, `tool`, and `lib`. It does not select `make-tool`, `tool-src`, or `fix`. Without `--scope`, it selects all of them.
+![Without `--scope`, `slice` follows every relationship and selects all eight elements.](assets/figures/slice-build-all.svg)
+
+**`--root image --scope runtime`**
+
+![With `--scope runtime`, `slice` goes through `make-image` and `make-rootfs`. It leaves out `make-tool`, because its only input is a source.](assets/figures/slice-build-runtime.svg)
+
+**`--root lib --up --scope runtime`**
+
+![With `--up`, `slice` goes against the direction of the parts, from `lib` to `image`, through the same builds.](assets/figures/slice-build-up.svg)
 
 SPDX 3 does not define that an input with the purpose `install` or `archive` is inside the product. This is a rule of bomsmith. When a tool writes the purpose `archive` for source archives, the output also has them.
 
-## Marks on a component
+### Marks on a component
 
 CycloneDX has no scope on a dependency. It has marks on the component instead, and `bomsmith convert cdx` keeps them. With `--scope`, `slice` reads these marks.
 
@@ -82,11 +90,29 @@ CycloneDX has no scope on a dependency. It has marks on the component instead, a
 | `scope` is `excluded`, without the property above | Not selected. Any scope other than `runtime` selects it. |
 | `scope` is `required` or `optional`, or there is no mark | Selected |
 
+In this example, `app` depends on four components, and `linter` depends on `lint-rules`. The second line of a box is the mark.
+
+**`--root app`**
+
+![Without `--scope`, `slice` does not read the marks and selects every component.](assets/figures/slice-marks-all.svg)
+
+**`--root app --scope runtime`**
+
+![With `--scope runtime`, `slice` leaves out `linter` and `test-kit`. It does not reach `lint-rules`, which has no mark.](assets/figures/slice-marks-runtime.svg)
+
+**`--root app --scope runtime --scope test`**
+
+![With `--scope test` in addition, `slice` selects `test-kit`, but not `linter`, which has the mark of a development dependency.](assets/figures/slice-marks-test.svg)
+
 `slice` does not go on from a component that it does not select, so the dependencies of a development tool are left out with it, unless another path reaches them. A component that you name with `--root` is selected whatever its marks are.
 
 A mark and a dependency can contradict each other. A generator can mark a component as a development dependency although a component of the product depends on it. `slice` follows the mark, and names the component in an `info:` line.
 
-## Where slice stops
+## How to read the result
+
+The output can be smaller than you expect, because an SBOM does not always state every relationship.
+
+### Where slice stops
 
 `slice` prints an `info:` line on standard output when it may have stopped earlier than you expect. These lines do not change the exit code. The report has the same information for a program.
 
@@ -102,7 +128,7 @@ For the first reason, make the SBOM with a generator or a format that states the
 
 `slice` also stops at a component that is not in the input. When `slice` followed the relationship to it, the output keeps its identifier, and `--drop-references` removes it.
 
-## Examples with real SBOMs
+### Examples with real SBOMs
 
 The table has the number of packages in the output of `slice` for the root element of each SBOM. For the images of Yocto, the root is the `ext4` file system.
 
