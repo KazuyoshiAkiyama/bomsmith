@@ -141,6 +141,51 @@ class Merge(unittest.TestCase):
             with self.subTest(one=one, two=two):
                 self.assertIn("cyclonedx.licenses", self.licenses_after(one, two)[0])
 
+    def test_the_supplier_with_more_details_stays(self):
+        fields = {"name": "a", "version": "1", "purl": "pkg:npm/a@1"}
+        name, both = "Ann", "Ann <ann@example.org>"
+        def suppliers(one, two, **options):
+            _, out, report = merge(one, two, **options)
+            agents = {n["spdxId"]: n for n in (out or {"@graph": []})["@graph"] if "spdxId" in n}
+            found = [agents[p["suppliedBy"]] for p in nodes(out, "software_Package")] if out else []
+            return [(a["type"], a["name"], [i["identifier"] for i in a.get("externalIdentifier", [])]) for a in found], [c["field"] for c in report["conflicts"]]
+        publisher = lambda text: cyclonedx({**fields, "publisher": text})
+        supplier = lambda text: cyclonedx({**fields, "supplier": {"name": text}})
+        person = lambda text, namespace=SECOND: spdx2(package("a", "1", "pkg:npm/a@1", supplier=f"Person: {text}"), namespace=namespace)
+        full = ("Person", "Ann", ["ann@example.org"])
+        for one, two, expected in (
+                (publisher(both), person("Ann (ann@example.org)"), full), (person("Ann (ann@example.org)"), publisher(both), full),
+                (publisher(both), supplier(both), ("Organization", "Ann", ["ann@example.org"])),
+                (person(name, "https://e.org/1"), person("Ann (ann@example.org)"), full), (publisher(name), publisher(both), ("Agent", "Ann", ["ann@example.org"]))):
+            with self.subTest(one=one, two=two):
+                self.assertEqual(suppliers(one, two), ([expected], []))
+        self.assertEqual(suppliers(publisher(both), publisher("Ann (ann@example.org)")), ([("Agent", "Ann", ["ann@example.org"])], []))
+        with_url = cyclonedx({**fields, "supplier": {"name": both, "url": ["https://example.org"]}})
+        self.assertEqual(suppliers(supplier(both), with_url)[1], [])
+        for one, two in ((person(name, "https://e.org/1"), publisher(both)), (supplier(name), publisher(both))):
+            with self.subTest("a detail on each side", one=one, two=two):
+                self.assertEqual(suppliers(one, two)[1], ["supplier"])
+        for one, two in ((supplier(both), person("Ann (ann@example.org)")), (publisher(both), publisher("Ann <bob@example.org>"))):
+            with self.subTest(one=one, two=two):
+                self.assertIn("supplier", suppliers(one, two)[1])
+
+    def test_a_policy_for_the_supplier_decides_what_cyclonedx_gets_back(self):
+        fields = {"name": "a", "version": "1", "purl": "pkg:npm/a@1"}
+        texts = ("Ann", "Bob <b@example.org>", "Cy (c@example.org)")
+        for field in ("publisher", "supplier"):
+            for one in texts:
+                for two in texts:
+                    for use, chosen in (("first", one), ("last", two)):
+                        with self.subTest(field=field, one=one, two=two, use=use), tempfile.TemporaryDirectory() as folder:
+                            value = (lambda text: text) if field == "publisher" else (lambda text: {"name": text})
+                            code, out, _ = merge(*(cyclonedx({**fields, field: value(text)}) for text in (one, two)), policy=resolve("supplier", use))
+                            paths = [pathlib.Path(folder) / n for n in ("in", "out", "report")]
+                            paths[0].write_text(json.dumps(out), encoding="utf-8")
+                            subprocess.run([str(BOMSMITH), "convert", "spdx3-to-cdx", str(CONTEXT), *map(str, paths)], check=True, capture_output=True)
+                            back = json.loads(paths[1].read_text(encoding="utf-8"))
+                            components = [back["metadata"].get("component"), *back.get("components", [])]
+                            self.assertIn(value(chosen), [c[field] for c in components if c and field in c])
+
     def test_package_urls_that_name_different_things_stay_apart(self):
         for a, b in (("pkg:deb/debian/a@1?arch=amd64", "pkg:deb/debian/a@1?arch=arm64"), ("pkg:maven/g/a@1", "pkg:maven/g/a@1?classifier=sources"),
                      ("pkg:maven/g/a@1", "pkg:maven/g/a@1?type=pom"), ("pkg:npm/a@1", "pkg:npm/a@1?repository_url=https://e.org"),

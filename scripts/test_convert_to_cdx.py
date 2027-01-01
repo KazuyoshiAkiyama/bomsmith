@@ -179,6 +179,27 @@ class ConvertToCdx(Conversion):
         self.assertNotIn("publisher", b)
         self.assertEqual({(s, p, d) for s, p, d in losses if s in ("n3", "n4")}, {("n4", "suppliedBy", BASE + "n2")})
 
+    def test_a_supplier_that_is_also_the_author_comes_back_without_a_loss(self):
+        text = "Ann <ann@example.org>"
+        for fields in ({"publisher": text, "author": text}, {"supplier": {"name": text}, "manufacturer": {"name": text}}):
+            with self.subTest(fields):
+                back, losses = there_and_back(bom(components=[{"type": "library", "name": "n", **fields}]))
+                [component] = back["components"]
+                self.assertEqual(({k: component[k] for k in fields}, losses), (fields, []))
+
+    def test_a_person_with_an_email_as_its_name_that_also_supplies_is_an_author(self):
+        d, losses = self.out({"type": "Person", "name": "a@b.org"}, package(suppliedBy=BASE + "n0", originatedBy=[BASE + "n0"]))
+        self.assertEqual(d["components"][0]["authors"], [{"name": "a@b.org"}])
+        self.assertEqual({p for s, p, _ in losses if s == "n0"} & {"name", "type"}, set())
+
+    def test_a_supplier_with_an_email_in_its_name_loses_only_the_name(self):
+        for kind, field in (("Agent", "publisher"), ("Organization", "supplier")):
+            with self.subTest(kind):
+                d, losses = self.out({"type": kind, "name": "Ann <ann@example.org>"}, package(suppliedBy=BASE + "n0"), package(suppliedBy=BASE + "n0"))
+                text = "Ann <ann@example.org>"
+                self.assertEqual([c[field] for c in d["components"]], [text if kind == "Agent" else {"name": text}] * 2)
+                self.assertEqual({(s, p, d) for s, p, d in losses if p in ("name", "suppliedBy")}, {("n0", "name", text)})
+
     def test_a_person_with_only_an_email_is_an_author(self):
         email = {"type": "ExternalIdentifier", "externalIdentifierType": "email", "identifier": "p@e.org"}
         d, losses = self.out({"type": "Person", "externalIdentifier": [email]}, package(originatedBy=[BASE + "n0"]))

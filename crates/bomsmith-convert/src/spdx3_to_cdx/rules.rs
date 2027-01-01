@@ -7,10 +7,11 @@ use crate::cdx_to_spdx3::input::{bom_link, is_uuid_urn, items, percent_encode};
 use crate::cdx_to_spdx3::licenses::is_one_id;
 use crate::cdx_to_spdx3::relationships::{states_relationship, vex_status};
 use crate::cdx_to_spdx3::{
-    CONTAINED_BY, KEPT_TYPE, SYFT_CPE, cpe_type, is_media_type, is_security_txt, is_written_email,
-    purl_uses_group,
+    CONTAINED_BY, KEPT_TYPE, SUPPLIER_TEXT, SYFT_CPE, cpe_type, is_media_type, is_security_txt,
+    is_written_email, purl_uses_group,
 };
 use crate::mapping::is_blank;
+use crate::spdx2_to_spdx3::identifiers::Actor;
 use crate::spdx3_to_spdx2::context::{SharedExpression, read_license};
 use crate::spdx3_to_spdx2::nodes::{Node, key, sorted};
 use bomsmith_fmt_cdx::tables::{self, VexStatus};
@@ -373,6 +374,14 @@ impl<'g> Plan<'g> {
                 email.filter(|email| is_written_email(email)),
             ),
         };
+        let written = self.source.entries(node).iter().find_map(|(entry, text)| {
+            let text = text.as_ref().filter(|_| entry == SUPPLIER_TEXT)?;
+            let actor = Actor::from_contributor(text);
+            let is_of_agent =
+                name.as_deref() == Some(&*actor.name) && email == actor.email.as_deref();
+            is_of_agent.then(|| text.clone())
+        });
+        let name = written.or(name);
         (name.is_some() || email.is_some()).then_some(Agent { name, email })
     }
 

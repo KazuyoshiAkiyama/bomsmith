@@ -7,6 +7,7 @@ use super::read::{
 use super::rules::Agent;
 use crate::cdx_to_spdx3::input::{Input, ROOT_COMPONENT, digest, is_uuid_urn, text};
 use crate::cdx_to_spdx3::{self, agent_iri, creation_info};
+use crate::spdx2_to_spdx3::identifiers::Actor;
 use crate::spdx3_to_spdx2::context::{LICENSES, SharedExpression};
 use crate::spdx3_to_spdx2::nodes::{Node, is_blank, key, sorted};
 use bomsmith_model::graph::{Graph, Iri, Objects, Properties, Term, xsd};
@@ -238,6 +239,7 @@ fn element_names(
     plan: &Plan,
     back: &Input,
     index: &Index,
+    graph: &Graph,
     vulnerabilities: &[(&Term, Object)],
 ) -> Names {
     let source = &plan.source;
@@ -263,6 +265,11 @@ fn element_names(
             &mut names,
         );
     }
+    let suppliers = source
+        .nodes
+        .iter()
+        .flat_map(|node| node.values("suppliedBy"));
+    let suppliers: HashSet<&Term> = suppliers.collect();
     for node in source.nodes.iter().filter(|node| !is_blank(&node.subject)) {
         let mut classes = node.classes();
         let (class, more) = (classes.next(), classes.next());
@@ -272,9 +279,16 @@ fn element_names(
         if let Some(class) = class
             && let Some(Agent { name, email }) = plan.agent(node)
         {
-            let email = email.filter(|_| class == "Person");
-            let agent = agent_iri(back, class, name.as_deref(), email);
-            names.insert(node.subject.clone(), Term::Iri(agent.into()));
+            let of_text = name
+                .as_deref()
+                .filter(|_| class != "Person" && suppliers.contains(&node.subject));
+            let of_text = of_text.map(Actor::from_contributor);
+            let of_text = of_text.as_ref().and_then(|actor| actor.email.as_deref());
+            let agent = |email| Term::Iri(agent_iri(back, class, name.as_deref(), email).into());
+            let with_email = Some(agent(email.or(of_text)))
+                .filter(|agent| class == "Person" || graph.nodes.contains_key(agent));
+            let agent = with_email.unwrap_or_else(|| agent(None));
+            names.insert(node.subject.clone(), agent);
         }
     }
     let mut license_in_back: HashMap<SharedExpression, Option<&Term>> = HashMap::new();
@@ -378,7 +392,7 @@ pub(super) fn names_in_back(
     vulnerabilities: &[(&Term, Object)],
 ) -> Names {
     let index = Index::new(graph);
-    let mut names = element_names(plan, back, &index, vulnerabilities);
+    let mut names = element_names(plan, back, &index, graph, vulnerabilities);
     let of_statements = statement_names(plan, back, &index, &names);
     names.extend(
         of_statements

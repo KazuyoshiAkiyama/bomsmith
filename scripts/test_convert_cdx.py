@@ -125,7 +125,9 @@ def component(o, node):
             c[key] = node[p]
     if "suppliedBy" in node:
         agent = o.nodes[node["suppliedBy"]]
-        c.update({"publisher": agent["name"]} if agent["type"] == "Agent" else {"supplier": {"name": agent["name"]}})
+        entries = (e for x in agent.get("extension", []) for e in x["extension_cdxProperty"])
+        name = next((e["extension_cdxPropValue"] for e in entries if e["extension_cdxPropName"] == "bomsmith:cdx-supplier-text"), agent["name"])
+        c.update({"publisher": name} if agent["type"] == "Agent" else {"supplier": {"name": name}})
     agents = [o.nodes[a] for a in node.get("originatedBy", [])]
     c["authors"] = contacts(a for a in agents if a["type"] == "Person")
     for a in agents:
@@ -472,6 +474,20 @@ class ConvertCdx(unittest.TestCase):
                 self.assertEqual(((agent["type"], agent["name"]), "publisher" in o.kept(n)), (expected, is_kept))
         o, n = self.one(publisher=" ", author="")
         self.assertFalse({"suppliedBy", "originatedBy"} & n.keys())
+
+    def test_the_text_of_a_supplier_gives_a_name_and_an_email(self):
+        for text, name, emails in (("Ann <ann@example.org>", "Ann", ["ann@example.org"]), ("Ann (ann@example.org)", "Ann", ["ann@example.org"]),
+                                   ("ann@example.org", "ann@example.org", ["ann@example.org"]), ("Ann", "Ann", []),
+                                   ("A <a@example.org>, B <b@example.org>", "A <a@example.org>, B <b@example.org>", []), ("lodash@4.17.21", "lodash@4.17.21", [])):
+            for field, value, kind in (("publisher", text, "Agent"), ("supplier", {"name": text}, "Organization")):
+                with self.subTest(field=field, text=text):
+                    o, n = self.one(**{field: value})
+                    agent = o.nodes[n["suppliedBy"]]
+                    self.assertEqual((agent["type"], agent["name"], [i["identifier"] for i in agent.get("externalIdentifier", [])]), (kind, name, emails))
+                    self.assertNotIn(field, o.kept(n))
+                    for more in ({}, {"author": text}, {"manufacturer": {"name": text}}):
+                        document = bom(components=[{"type": "library", "name": "n", field: value, **more}])
+                        self.assertIsNone(difference(document))
 
     def test_an_author_and_a_swid_tag_have_an_spdx_value(self):
         o, n = self.one(author="A and B", swid={"tagId": "t", "name": "n"})
