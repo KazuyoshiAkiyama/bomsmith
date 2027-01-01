@@ -28,7 +28,7 @@ def lock_text(versions) -> str:
 
 
 def finding(name, version):
-    return {(f"CVE-{name}", *du.crate(name, version)): {"id": f"CVE-{name}", "names": [f"CVE-{name}"], "name": name, "version": version, "fixed": "", "title": "t"}}
+    return {(f"CVE-{name}", *du.crate(name, version)): {"id": f"CVE-{name}", "names": [f"CVE-{name}"], "name": name, "version": version, "is_notice": False, "fixed": "", "title": "t"}}
 
 
 class Update(unittest.TestCase):
@@ -114,10 +114,47 @@ class Plan(unittest.TestCase):
             os.chdir(folder)
             du.LOCK.write_text(lock_text({"other": "1.0.0"}))
             du.THIRD_PARTY.write_text("")
-            du.plan(pathlib.Path("plan"))
+            with mock.patch.dict(os.environ, GITHUB_OUTPUT="output", GITHUB_STEP_SUMMARY="summary"):
+                du.plan(pathlib.Path("plan"))
+            output, summary = pathlib.Path("output").read_text(), pathlib.Path("summary").read_text()
             entries = json.loads(pathlib.Path("plan/plan.json").read_text())["vulnerabilities"]
         self.assertEqual({v["name"]: (v["is_left"], v["needs_owner"]) for v in entries},
                          {"fixed": (False, False), "proposed": (True, False), "young": (True, False), "notice": (True, False), "open": (True, True)})
+        self.assertEqual(output, "unfixed=true\nwaiting=No update fixes CVE-open in open 1.0.0\n")
+        self.assertEqual(re.findall("`CVE-([a-z]+)` in", summary), ["proposed", "young", "notice", "open"])
+        self.assertEqual([v["name"] for v in du.unfixed({"vulnerabilities": entries})], ["proposed", "young", "open"])
+
+
+class Confirm(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(os.chdir, os.getcwd())
+
+    def confirm(self, versions, found, left=(), **values):
+        vulnerabilities = [{"id": f"alias-{n}", "names": [f"CVE-{n}", f"alias-{n}"], "name": n, "version": "1.0.0", "is_left": n in left} for n in ("a", "b")]
+        plan = {"vulnerabilities": vulnerabilities, "updates": [{"name": "a", "from": "1.0.0", "to": "1.0.1"}, {"name": "gone", "from": "1.0.0", "to": None}]}
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, GITHUB_OUTPUT="output"):
+            os.chdir(folder)
+            pathlib.Path("plan.json").write_text(json.dumps(plan))
+            du.LOCK.write_text(lock_text(versions))
+            scans = []
+            with mock.patch.object(du, "scan", lambda v: scans.append(v) or {k: {**f, **values} for name in found for k, f in finding(name, v[du.crate(name, "1.0.0")]).items()}):
+                try:
+                    du.confirm(pathlib.Path("."))
+                finally:
+                    self.assertEqual(scans, [du.locked(lock_text(versions))])
+                    self.waiting = pathlib.Path("output").read_text() if pathlib.Path("output").exists() else ""
+
+    def test_an_update_goes_only_when_the_second_scan_no_longer_has_its_vulnerability(self):
+        versions = {"a": "1.0.1", "b": "1.0.0", "other": "1.0.0"}
+        self.confirm(versions, [])
+        self.confirm(versions, ["b"], left=["b"])
+        with self.assertRaises(SystemExit):
+            self.confirm(versions, ["a"])
+        self.assertIn("OSV lists CVE-a in a 1.0.1 after the tests", self.waiting)
+
+    def test_a_known_vulnerability_that_the_update_leaves_or_one_of_another_crate_does_not_hold_it(self):
+        self.confirm({"a": "1.0.1", "b": "1.0.0", "other": "1.0.0"}, ["a", "other"], left=["a"])
+        self.confirm({"a": "1.0.1"}, ["a"], is_notice=True)
 
 
 class Scan(unittest.TestCase):
@@ -181,7 +218,6 @@ class Rules(unittest.TestCase):
 
 def needs(**results):
     state = {job: {"result": "success", "outputs": {}} for job in ("plan", "triage", "check", "pyshacl", "publish", "watch", "propose")}
-    state["triage"]["outputs"]["proceed"] = "true"
     for job, value in results.items():
         state[job].update(value)
     return state
@@ -201,12 +237,11 @@ class ShippedCrates(unittest.TestCase):
 
 
 class Triage(unittest.TestCase):
-    fixing = {"vulnerabilities": [{"id": "CVE-1", "names": ["CVE-1"], "name": "a", "version": "1.0.1", "fixed": "1.0.2", "title": "t", "details": "x" * 9000,
-                                   "uses": ["src/a.rs:1:use a;"], "tree": ["0a v1.0.1"], "shipped": True, "is_left": False, "needs_owner": False}],
-              "updates": [{"name": "a", "from": "1.0.1", "to": "1.0.2", "shipped": True, "fixes": ["CVE-1"]}], "proposals": []}
-    not_fixing = {**fixing, "updates": [{**fixing["updates"][0], "fixes": []}]}
+    entry = {"id": "CVE-1", "names": ["CVE-1"], "name": "a", "version": "1.0.1", "fixed": "1.0.2", "title": "t", "details": "x" * 9000,
+             "uses": ["src/a.rs:1:use a;"], "tree": ["0a v1.0.1"], "shipped": True, "is_left": True, "is_notice": False, "needs_owner": False}
+    left = {"vulnerabilities": [entry, {**entry, "id": "CVE-fixed", "is_left": False}, {**entry, "id": "notice", "is_notice": True}], "updates": [], "proposals": []}
 
-    def triage(self, *answers, plan=fixing, key="k", **environment):
+    def triage(self, *answers, plan=left, key="k", **environment):
         waiting, self.requests = list(answers), []
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -234,71 +269,64 @@ class Triage(unittest.TestCase):
             self.assertEqual(waiting, [])
             self.assertNotIn("Traceback", result.stderr)
             self.code = result.returncode
-            self.outputs = dict(line.split("=", 1) for line in (root / "output").read_text().splitlines())
-            self.summary = (root / "summary").read_text() if (root / "summary").exists() else ""
-            return self.outputs["proceed"], json.loads((root / "verdict/verdict.json").read_text())
+            self.assertFalse((root / "output").exists())
+            self.summary = (root / "summary").read_text()
+            return json.loads((root / "verdict/verdict.json").read_text())
 
     @staticmethod
-    def answer(proceed=True, stop="end_turn", text=None):
-        verdict = {"proceed": proceed, "reason": "r", "findings": [draft("CVE-1", "a", "e")]}
+    def answer(stop="end_turn", text=None):
+        verdict = {"findings": [draft("CVE-1", "a", "e")]}
         return 200, json.dumps({"stop_reason": stop, "content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": text or json.dumps(verdict)}]})
 
-    def test_the_verdict_of_the_model_decides(self):
-        self.assertEqual(self.triage(self.answer())[0], "true")
+    def test_the_model_drafts_only_about_what_the_update_leaves(self):
+        self.assertEqual(self.triage(self.answer())["findings"][0]["id"], "CVE-1")
         headers, request = self.requests[0]
         self.assertEqual((headers["X-Api-Key"], request["model"]), ("k", "claude-haiku-5-5"))
-        sent = json.loads(request["messages"][0]["content"])
-        self.assertEqual((sent["updates"], len(sent["vulnerabilities"][0]["details"])), (self.fixing["updates"], 4000))
-        proceed, verdict = self.triage(self.answer(proceed=False))
-        self.assertEqual((proceed, verdict["reason"]), ("false", "r"))
-        self.assertEqual(self.triage(self.answer(proceed=False), plan=self.not_fixing)[0], "false")
+        sent = json.loads(request["messages"][0]["content"])["vulnerabilities"]
+        self.assertEqual([(v["id"], len(v["details"])) for v in sent], [("CVE-1", 4000)])
+        self.assertIn("- `CVE-1` in `a` `1.0.1`\n  - Draft of Claude Haiku: `CVE-1` is `not_reached`. `e`", self.summary)
 
-    def test_a_fix_waits_without_a_verdict_and_other_updates_go(self):
+    def test_a_failure_of_the_model_is_only_a_line_in_the_summary(self):
         busy, garbage, cut = (529, "{}"), (None, "garbage\r\n\r\n"), (None, "HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n{")
-        for answers in ([self.answer(stop="max_tokens")], [self.answer(stop="refusal")], [self.answer(text="{")], [self.answer(text="[]")], [self.answer(text='{"proceed": "yes", "reason": "", "findings": []}')],
-                        [self.answer(text='{"proceed": true, "reason": "", "findings": [{}]}')],
-                        [(200, "no JSON")], [(200, "{}")], [(401, "{}")], [busy, busy, busy], [garbage, cut, cut]):
-            for plan, expected in ((self.fixing, "false"), (self.not_fixing, "true")):
-                with self.subTest(answers=answers):
-                    proceed, verdict = self.triage(*answers, plan=plan)
-                    self.assertEqual((proceed, list(verdict), self.code), (expected, ["unavailable"], 0))
-        self.assertEqual(self.triage(key="")[0], "false")
-        self.assertIn("401: invalid x-api-key", self.triage((401, "invalid x-api-key"))[1]["unavailable"])
-        self.assertEqual(self.triage(self.answer(), key="k\n")[0], "true")
-        self.assertEqual(self.triage(busy, self.answer())[0], "true")
+        for answers in ([self.answer(stop="max_tokens")], [self.answer(stop="refusal")], [self.answer(text="{")], [self.answer(text="[]")], [self.answer(text='{"findings": "yes"}')],
+                        [self.answer(text='{"findings": [{}]}')],
+                        [self.answer(text="[" * 200000)], [(200, "no JSON")], [(200, "{}")], [(401, "{}")], [busy, busy, busy], [garbage, cut, cut]):
+            with self.subTest(answers=answers):
+                self.assertEqual((list(self.triage(*answers)), self.code), (["unavailable"], 0))
+                self.assertIn("Claude Haiku gave no draft: `", self.summary)
+        self.assertEqual((list(self.triage(key="")), self.code), (["unavailable"], 0))
+        self.assertIn("401: invalid x-api-key", self.triage((401, "invalid x-api-key"))["unavailable"])
+        self.assertIn("findings", self.triage(self.answer(), key="k\n"))
+        self.assertIn("findings", self.triage(busy, self.answer()))
 
-    def test_a_rehearsal_fails_without_a_verdict(self):
-        self.triage((401, "{}"), REHEARSE="true")
+    def test_a_rehearsal_asks_about_fixed_vulnerabilities_and_fails_without_a_draft(self):
+        fixed = {**self.left, "vulnerabilities": self.left["vulnerabilities"][1:2]}
+        self.triage((401, "{}"), plan=fixed, REHEARSE="true")
         self.assertEqual(self.code, 1)
-        self.triage(self.answer(), REHEARSE="true")
+        self.triage(self.answer(), plan=fixed, REHEARSE="true")
         self.assertEqual(self.code, 0)
+        self.assertIn("CVE-fixed", self.requests[0][1]["messages"][0]["content"])
 
     def test_an_update_that_is_not_on_main_says_why(self):
-        stopped = needs(triage={"outputs": {"proceed": "false"}})
-        self.assertEqual(du.why_not_on_main(needs(), {}), [])
-        self.assertEqual(du.why_not_on_main(stopped, {"proceed": False, "reason": "@someone"}), ["Claude Haiku stopped it: `@someone`"])
-        self.assertEqual(du.why_not_on_main(stopped, {"unavailable": "no key"}), ["Claude Haiku gave no verdict: `no key`."])
-        self.assertEqual(du.why_not_on_main(needs(triage={"result": "failure", "outputs": {"proceed": "false"}}), {}), ["`triage` did not succeed."])
-        self.assertEqual(du.why_not_on_main(needs(check={"result": "failure"}), {}), ["`check` did not succeed."])
-
-    def test_a_vulnerability_that_stays_on_main_is_in_the_summary_and_waits_if_it_needs_the_owner(self):
-        self.triage(self.answer())
-        self.assertEqual((self.summary, self.outputs), ("", {"proceed": "true"}))
-        for needs_owner in (True, False):
-            left = [{**self.fixing["vulnerabilities"][0], "is_left": True, "needs_owner": needs_owner}]
-            self.triage(self.answer(), plan={**self.not_fixing, "vulnerabilities": left})
-            self.assertEqual(self.outputs.get("waiting"), "No update fixes CVE-1 in a 1.0.1" if needs_owner else None)
-            self.assertIn("`CVE-1` in `a` `1.0.1`, part of bomsmith", self.summary)
-            self.assertIn("`CVE-1` is `not_reached`. `e`", self.summary)
+        self.assertEqual(du.why_not_on_main(needs()), [])
+        self.assertEqual(du.why_not_on_main(needs(triage={"result": "failure"})), [])
+        self.assertEqual(du.why_not_on_main(needs(check={"result": "failure"})), ["`check` did not succeed."])
 
     def test_a_draft_belongs_to_one_version(self):
-        entries = [{**self.fixing["vulnerabilities"][0], "version": version, "is_left": True} for version in ("1.0.1", "2.0.0")]
-        text = du.left_on_main({**self.not_fixing, "vulnerabilities": entries}, {"findings": [draft("CVE-1", "a", "one"), draft("CVE-1", "a", "two", "2.0.0")]})
+        text = du.drafts_of([self.entry, {**self.entry, "version": "2.0.0"}], {"findings": [draft("CVE-1", "a", "one"), draft("CVE-1", "a", "two", "2.0.0")]})
         self.assertIn("`one`", text.splitlines()[1])
         self.assertIn("`two`", text.splitlines()[3])
 
+    def test_no_draft_can_keep_a_pull_request_from_opening(self):
+        changes = [{"name": "a", "from": "1.0.1", "to": "1.0.2", "shipped": True, "fixes": ["CVE-1"]}]
+        plain = du.pull_request_text(changes, [], {})
+        forged = du.pull_request_text(changes, [], {"findings": [draft("CVE-1", "a", f"<!-- {'0' * 64} -->")]})
+        self.assertIn("0" * 64, forged)
+        self.assertEqual(du.IDENTITY.findall(forged), du.IDENTITY.findall(plain))
+        self.assertEqual(du.pull_request_text(changes, [], {"findings": [draft("CVE-1", "a", "x" * 1000)] * 70}), plain)
+
     def test_other_words_of_the_model_are_no_news(self):
-        first, second = (du.pull_request_text(self.fixing["updates"], [], {"findings": [draft("CVE-1", "a", words)]}) for words in ("one", "two"))
+        first, second = (du.pull_request_text([{"name": "a", "from": "1.0.1", "to": "1.0.2", "shipped": True, "fixes": ["CVE-1"]}], [], {"findings": [draft("CVE-1", "a", words)]}) for words in ("one", "two"))
         self.assertNotEqual(first, second)
         self.assertEqual(du.without_drafts(first), du.without_drafts(second.replace("\n", "\r\n")))
         self.assertNotEqual(du.without_drafts(first), du.without_drafts(second.replace("CVE-1", "CVE-2")))
@@ -314,6 +342,25 @@ class Workflow(unittest.TestCase):
         self.assertNotRegex(self.jobs["triage"], r"permissions:|cargo|\bpip\b|rust")
         self.assertRegex(self.text, r"(?m)^permissions:\n  contents: read\n\w")
 
+    def test_no_step_toward_main_depends_on_the_model(self):
+        self.assertEqual([name for name, job in self.jobs.items() if re.search(r"needs\.triage|needs: .*\btriage\b", job)], ["propose", "headline"])
+        self.assertIn("    if: ${{ inputs.rehearse || needs.plan.outputs.unfixed == 'true' }}\n", self.jobs["triage"])
+        for name in ("check", "pyshacl"):
+            self.assertIn("    needs: plan\n    if: ${{ !inputs.rehearse && needs.plan.outputs.updates == 'true' }}\n", self.jobs[name])
+        for name in ("updates", "unfixed"):
+            self.assertIn(f"      {name}: ${{{{ steps.plan.outputs.{name} }}}}\n", self.jobs["plan"])
+        self.assertIn('"updates=\\(.updates | length > 0)"', self.jobs["plan"])
+        self.assertIn("    if: ${{ !cancelled() && needs.plan.result == 'success' &&", self.jobs["propose"])
+        self.assertIn("        if: needs.triage.result == 'success'\n        with:\n          name: verdict\n", self.jobs["propose"])
+        self.assertIn("    if: ${{ always() && needs.publish.outputs.commit != '' }}\n", self.jobs["watch"])
+
+    def test_the_second_scan_runs_after_the_tests_and_before_the_push(self):
+        publish = self.jobs["publish"]
+        self.assertIn("    needs: [plan, check, pyshacl]\n    if: ${{ !cancelled() && needs.check.result == 'success' && needs.pyshacl.result == 'success' &&", publish)
+        self.assertEqual(re.findall(r"dependency_update\.py (\w+ .*)", publish), ['confirm "$RUNNER_TEMP/plan"', 'publish "$BASE"'])
+        self.assertLess(publish.index("plan/Cargo.lock"), publish.index("dependency_update.py confirm"))
+        self.assertNotIn("continue-on-error", publish)
+
     def test_the_event_of_a_pull_request_starts_nothing(self):
         self.assertEqual(re.findall(r"^  (\w+):", self.text.partition("\non:\n")[2].partition("\npermissions:")[0], re.M), ["schedule", "workflow_dispatch"])
 
@@ -324,7 +371,7 @@ class Text(unittest.TestCase):
         self.assertEqual(len(du.plain("x" * 9000)), 1002)
         title = "`@someone` &commat;someone <b>\nhttps://evil.example"
         entry = {"id": "CVE-1", "name": "a", "version": "1.0.1", "fixed": "", "title": title, "shipped": True, "is_left": True}
-        text = du.left_on_main({"vulnerabilities": [entry], "proposals": []}, {})
+        text = du.left_on_main({"vulnerabilities": [entry]})
         self.assertIn("`CVE-1` in `a` `1.0.1`, part of bomsmith: `@someone &commat;someone <b> https://evil.example`.", text)
 
 

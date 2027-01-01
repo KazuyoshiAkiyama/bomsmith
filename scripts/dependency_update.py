@@ -3,11 +3,12 @@
 
 Usage:
   scripts/dependency_update.py plan <dir>       Scan, update Cargo.lock and THIRD-PARTY.md, and write <dir>/plan.json.
-  scripts/dependency_update.py triage <dir>     Ask Claude Haiku about the vulnerabilities in <dir>/plan.json, and write verdict/verdict.json beside <dir>. The summary of the run gets the vulnerabilities that stay on main.
+  scripts/dependency_update.py triage <dir>     Ask Claude Haiku for drafts about the vulnerabilities that the update leaves, and write verdict/verdict.json beside <dir>.
+  scripts/dependency_update.py confirm <dir>    Scan Cargo.lock again, and fail when a vulnerability that the update fixes is still there.
   scripts/dependency_update.py publish <base>   Commit the two files, and push when main is still at <base>.
   scripts/dependency_update.py watch <commit>   Run CI on the pushed commit, and revert the commit when CI does not pass.
   scripts/dependency_update.py propose <dir>    Open a pull request for each update that did not go to main. $NEEDS holds the results of the jobs.
-plan needs cargo, cargo-cyclonedx, and the network (osv.dev and crates.io). triage needs $ANTHROPIC_API_KEY. watch and propose need gh.
+plan needs cargo, cargo-cyclonedx, and the network (osv.dev and crates.io). triage needs $ANTHROPIC_API_KEY, and confirm needs osv.dev. watch and propose need gh.
 """
 
 import datetime
@@ -39,7 +40,8 @@ SUBJECT = "Update the locked dependencies"
 BRANCHES = "dependency-update/"
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 LONGEST_TEXT = 1000
-IDENTITY = re.compile("<!-- [0-9a-f]{64} -->")
+IDENTITY = re.compile("^<!-- [0-9a-f]{64} -->", re.M)
+LONGEST_BODY = 60000
 DRAFT = "  - Draft of Claude Haiku: "
 JUSTIFICATIONS = ["componentNotPresent", "vulnerableCodeNotPresent", "vulnerableCodeNotInExecutePath", "vulnerableCodeCannotBeControlledByAdversary", "inlineMitigationsAlreadyExist"]
 
@@ -49,12 +51,12 @@ def closed_object(**properties) -> dict:
 
 
 TEXT = {"type": "string"}
-VERDICT = closed_object(proceed={"type": "boolean"}, reason=TEXT, findings={"type": "array", "items": closed_object(
+VERDICT = closed_object(findings={"type": "array", "items": closed_object(
     id=TEXT, name=TEXT, version=TEXT, reach={"type": "string", "enum": ["reached", "not_reached", "unknown"]}, explanation=TEXT,
     justification={"anyOf": [{"type": "string", "enum": JUSTIFICATIONS}, {"type": "null"}]})})
 SYSTEM = """You review the vulnerabilities that OSV lists for the Rust crates that bomsmith locks. bomsmith is a command that reads, converts, compares, and checks SBOM files, which can come from untrusted people. A shipped crate is part of the command. Every other crate only builds or tests it.
 
-A script has already chosen the updates by fixed rules. You cannot add an update. Set "proceed" to false only when an advisory or a use in the code gives a concrete reason that a chosen update is dangerous or does not fix what it claims, and say so in "reason". Otherwise set it to true.
+A script updates the crates by fixed rules. You get the vulnerabilities that it could not fix, and the owner decides about them.
 
 For each vulnerability, "uses" has the lines of bomsmith that name the crate, and "tree" has the crates that need it with the features that they enable. Say in "reach" whether bomsmith reaches the vulnerable part, and use "unknown" when the input does not decide it. Give a "justification" only for "not_reached", and null otherwise. It is a draft that the owner checks. Write each explanation in at most three sentences.
 
@@ -275,7 +277,13 @@ def plan(folder: Path):
     proposed = {(name, *crate(c["name"], c["from"])) for p in proposals.values() for c in p["changes"] if c["from"] for name in c["fixes"]}
     vulnerabilities = [{**finding, **contexts[key], "shipped": Crate(*key[1:]) in shipped, "is_left": key not in gone,
                         "needs_owner": key not in {*gone, *proposed, *ripening} and not finding["is_notice"]} for key, finding in findings.items()]
-    (folder / "plan.json").write_text(json.dumps({"vulnerabilities": vulnerabilities, "updates": updates, "proposals": list(proposals.values()), "waiting": sorted(waiting)}, indent=1) + "\n", encoding="utf-8")
+    result = {"vulnerabilities": vulnerabilities, "updates": updates, "proposals": list(proposals.values()), "waiting": sorted(waiting)}
+    (folder / "plan.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    set_output("unfixed", str(bool(unfixed(result))).lower())
+    if text := left_on_main(result):
+        add_to_summary(f"## Vulnerabilities that stay on main\n\n{text}\n")
+    if names := [f"{v['id']} in {v['name']} {v['version']}" for v in vulnerabilities if v["needs_owner"]]:
+        set_output("waiting", f"No update fixes {', '.join(names)}")
     print(f"{len(findings)} vulnerabilities, {len(updates)} updates, {len(proposals)} proposals")
 
 
@@ -285,19 +293,29 @@ def set_output(name: str, value: str):
             output.write(f"{name}={' '.join(value.split())}\n")
 
 
-def request_of(plan: dict) -> dict:
+def add_to_summary(text: str):
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as file:
+            file.write(text)
+
+
+def unfixed(plan: dict) -> list:
+    return [v for v in plan["vulnerabilities"] if v["is_left"] and not v["is_notice"]]
+
+
+def request_of(vulnerabilities: list) -> dict:
     findings = [{**{key: v[key] for key in ("id", "names", "name", "version", "fixed", "shipped", "uses", "tree", "title")}, "details": v["details"][:4000]}
-                for v in plan["vulnerabilities"]]
+                for v in vulnerabilities]
     return {"model": "claude-haiku-5-5", "max_tokens": 16000, "system": SYSTEM,
             "output_config": {"effort": "medium", "format": {"type": "json_schema", "schema": VERDICT}},
-            "messages": [{"role": "user", "content": json.dumps({"updates": plan["updates"], "vulnerabilities": findings})}]}
+            "messages": [{"role": "user", "content": json.dumps({"vulnerabilities": findings})}]}
 
 
 def verdict_of(message: dict) -> dict:
     if message["stop_reason"] != "end_turn":
         return {"unavailable": f"the model stopped with {message['stop_reason']}"}
     verdict = json.loads("".join(block["text"] for block in message["content"] if block["type"] == "text"))
-    if not (isinstance(verdict["proceed"], bool) and isinstance(verdict["reason"], str) and all(VERDICT["properties"]["findings"]["items"]["properties"].keys() <= f.keys() for f in verdict["findings"])):
+    if not all(VERDICT["properties"]["findings"]["items"]["properties"].keys() <= f.keys() for f in verdict["findings"]):
         raise ValueError
     return verdict
 
@@ -315,35 +333,34 @@ def ask(key: str, request: dict) -> dict:
             is_last = is_last or (error.code != 429 and error.code < 500)
         except (OSError, http.client.HTTPException) as error:
             reason = f"the API did not answer ({type(error).__name__})"
-        except (ValueError, KeyError, TypeError, AttributeError):
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
             return {"unavailable": "the answer does not have the expected form"}
         if is_last:
             return {"unavailable": reason}
         time.sleep(pause)
 
 
-def may_proceed(plan: dict, verdict: dict) -> bool:
-    if "unavailable" in verdict:
-        return not any(change["fixes"] for change in plan["updates"])
-    return verdict["proceed"]
-
-
 def triage(folder: Path):
     plan = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+    is_rehearsal = os.environ.get("REHEARSE") == "true"
+    asked = plan["vulnerabilities"] if is_rehearsal else unfixed(plan)
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    verdict = ask(key, request_of(plan)) if key else {"unavailable": "the secret ANTHROPIC_API_KEY is not set"}
+    verdict = ask(key, request_of(asked)) if key else {"unavailable": "the secret ANTHROPIC_API_KEY is not set"}
     folder.with_name("verdict").mkdir()
     (folder.with_name("verdict") / "verdict.json").write_text(json.dumps(verdict, indent=1) + "\n", encoding="utf-8")
-    if text := left_on_main(plan, verdict):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
-            file.write(f"## Vulnerabilities that stay on main\n\n{text}")
-    if names := [f"{v['id']} in {v['name']} {v['version']}" for v in plan["vulnerabilities"] if v["needs_owner"]]:
-        set_output("waiting", f"No update fixes {', '.join(names)}")
-    proceed = may_proceed(plan, verdict)
-    set_output("proceed", str(proceed).lower())
-    print(f"proceed: {proceed}. {verdict.get('unavailable', 'The model gave a verdict.')}")
-    if "unavailable" in verdict and os.environ.get("REHEARSE") == "true":
-        raise SystemExit("::error::The model gave no verdict.")
+    text = f"Claude Haiku gave no draft: {plain(verdict['unavailable'])}.\n" if "unavailable" in verdict else drafts_of(asked, verdict)
+    add_to_summary(f"## Drafts about the vulnerabilities\n\n{text}")
+    if "unavailable" in verdict and is_rehearsal:
+        raise SystemExit("::error::The model gave no draft.")
+
+
+def confirm(folder: Path):
+    plan = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+    expected = {(v["id"], *crate(v["name"], v["version"])): v for v in plan["vulnerabilities"] if v["is_left"]}
+    changed = {crate(c["name"], c[key]) for c in plan["updates"] for key in ("from", "to") if c[key]}
+    found = scan(locked(LOCK.read_text(encoding="utf-8")))
+    if names := [f"{key[0]} in {found[key]['name']} {found[key]['version']}" for key in only_in(found, expected) if Crate(*key[1:]) in changed and not found[key]["is_notice"]]:
+        fail(f"The update is not on main, because OSV lists {', '.join(names)} after the tests")
 
 
 def use_bot_identity():
@@ -447,11 +464,9 @@ def without_drafts(text: str) -> list:
     return [line.rstrip() for line in text.strip().splitlines() if not line.startswith(DRAFT)]
 
 
-def why_not_on_main(needs: dict, verdict: dict) -> list:
+def why_not_on_main(needs: dict) -> list:
     outputs = {job: state.get("outputs", {}) for job, state in needs.items()}
-    reasons = [f"`{job}` did not succeed." for job in ("triage", "check", "pyshacl") if needs[job]["result"] in ("failure", "cancelled")]
-    if needs["triage"]["result"] == "success" and outputs["triage"]["proceed"] == "false":
-        reasons.append(f"Claude Haiku gave no verdict: {plain(verdict['unavailable'])}." if "unavailable" in verdict else f"Claude Haiku stopped it: {plain(verdict['reason'])}")
+    reasons = [f"`{job}` did not succeed." for job in ("check", "pyshacl") if needs[job]["result"] in ("failure", "cancelled")]
     if outputs["publish"].get("after_revert"):
         reasons.append("CI failed on main after the last update, and `Cargo.lock` did not change since the revert.")
     if outputs["watch"].get("reverted"):
@@ -463,9 +478,10 @@ def pull_request_text(changes: list, reasons: list, verdict: dict) -> str:
     lines = [describe(c) + (f" fixes {', '.join(map(plain, c['fixes']))}." + (" After the merge, the fix is in no release." if c["shipped"] else "")
                             + drafts(verdict, c["name"], c["from"], c["fixes"]) if c["fixes"] else "") for c in changes]
     identity = hashlib.sha256(json.dumps(sorted([c["name"], c["to"] or ""] for c in changes)).encode()).hexdigest()
-    return ("## Why this update is not on main\n\n" + "".join(f"- {r}\n" for r in reasons) + "\n## Changes\n\n" + "".join(f"- {line}\n" for line in lines)
+    text = ("## Why this update is not on main\n\n" + "".join(f"- {r}\n" for r in reasons) + "\n## Changes\n\n" + "".join(f"- {line}\n" for line in lines)
             + "\nIf you close this pull request, it comes back only with other versions. If you push a commit to its branch, the workflow no longer changes it.\n"
             + f"\n<!-- {identity} -->\n")
+    return text if len(text) <= LONGEST_BODY or not verdict else pull_request_text(changes, reasons, {})
 
 
 def text_at(commit: str, path: Path) -> str:
@@ -559,7 +575,7 @@ def propose(folder: Path):
     path = folder.with_name("verdict") / "verdict.json"
     verdict = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     commit, base = needs["publish"].get("outputs", {}).get("commit"), os.environ["BASE"]
-    reasons = why_not_on_main(needs, verdict)
+    reasons = why_not_on_main(needs)
     is_on_main = commit and needs["watch"].get("outputs", {}).get("passed")
     if plan["updates"] and not is_on_main and not reasons:
         print("The state of main is not known. The next run tries again.")
@@ -591,13 +607,17 @@ def propose(folder: Path):
             close_pull_request(request)
 
 
-def left_on_main(plan: dict, verdict: dict) -> str:
-    return "".join(f"- {plain(v['id'])} in {plain(v['name'])} {plain(v['version'])}, {place(v)}: {plain(v['title'])}. Fixed in: {plain(v['fixed'])}.{drafts(verdict, v['name'], v['version'], [v['id']])}\n"
+def drafts_of(vulnerabilities: list, verdict: dict) -> str:
+    return "".join(f"- {plain(v['id'])} in {plain(v['name'])} {plain(v['version'])}{drafts(verdict, v['name'], v['version'], [v['id']])}\n" for v in vulnerabilities)
+
+
+def left_on_main(plan: dict) -> str:
+    return "".join(f"- {plain(v['id'])} in {plain(v['name'])} {plain(v['version'])}, {place(v)}: {plain(v['title'])}. Fixed in: {plain(v['fixed'])}.\n"
                    for v in plan["vulnerabilities"] if v["is_left"])
 
 
 def main() -> int:
-    steps = {"plan": lambda a: plan(Path(a)), "triage": lambda a: triage(Path(a)), "publish": publish, "watch": watch, "propose": lambda a: propose(Path(a))}
+    steps = {"plan": lambda a: plan(Path(a)), "triage": lambda a: triage(Path(a)), "confirm": lambda a: confirm(Path(a)), "publish": publish, "watch": watch, "propose": lambda a: propose(Path(a))}
     if len(sys.argv) != 3 or sys.argv[1] not in steps:
         print(__doc__)
         return 2

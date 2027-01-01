@@ -15,10 +15,10 @@ from dependency_update import plain, run, set_output
 LONGEST_TITLE = 120
 FAILURES = {
     "plan": "The scan for vulnerabilities or the update of Cargo.lock failed",
-    "triage": "The model could not review the vulnerabilities",
+    "triage": "The model could not draft a text about the vulnerabilities",
     "check": "scripts/check.sh fails with the updated crates",
     "pyshacl": "The comparison with pyshacl fails with the updated crates",
-    "publish": "The push of the update to main failed",
+    "publish": "The last scan of the update or its push to main failed",
     "watch": "An update is on main without a passed CI",
     "propose": "The pull requests of the updates could not be written",
     "prepare": "The patch release could not be made",

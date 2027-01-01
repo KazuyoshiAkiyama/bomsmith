@@ -6,10 +6,10 @@ The workflow `.github/workflows/dependency-update.yml` finds vulnerable crates, 
 
 | Job | Work | Right to write |
 | --- | --- | --- |
-| `plan` | Builds the SBOM of the last commit, asks OSV for the vulnerabilities of each crate in `Cargo.lock`, and updates the crates. The SBOM tells which crates are part of bomsmith. | None |
-| `triage` | Runs only if OSV lists a vulnerability. Claude Haiku 5.5 reads the advisories, can stop the update, and drafts a judgment about the effect on bomsmith. The job writes the vulnerabilities that stay on `main` to the summary of the run. | None |
+| `plan` | Builds the SBOM of the last commit, asks OSV for the vulnerabilities of each crate in `Cargo.lock`, and updates the crates. The SBOM tells which crates are part of bomsmith. The job writes the vulnerabilities that stay on `main` to the summary of the run. | None |
+| `triage` | Runs only if the update leaves a vulnerability. Claude Haiku 5.5 reads the advisories and drafts a judgment about the effect on bomsmith. No other job needs the draft. | None |
 | `check`, `pyshacl` | Run the checks of CI on the updated `Cargo.lock`. | None |
-| `publish` | Commits `Cargo.lock` and `THIRD-PARTY.md`, and pushes to `main`. It pushes nothing if a check failed or if `main` moved. | Contents |
+| `publish` | Asks OSV again, commits `Cargo.lock` and `THIRD-PARTY.md`, and pushes to `main`. It pushes nothing if a check failed, if OSV still lists a vulnerability that the update fixes, or if `main` moved. | Contents |
 | `watch` | Runs CI on the pushed commit. If CI passes, it publishes the site. If CI does not pass, it pushes a revert commit. If a person pushed in the meantime and CI fails on that commit, it reverts nothing, and the run fails. | Contents, actions |
 | `propose` | Opens a pull request for each update that did not go to `main`, and starts CI on it. | Contents, pull requests, actions |
 | `headline`, `attention` | `headline` finds what waits for the owner. If something waits, `attention` fails and has the problem as its name. Otherwise it succeeds. | None |
@@ -24,7 +24,7 @@ New code of a crate runs for the first time in `check` and `pyshacl`. For this r
 - A version waits until it is 3 days old, because a stolen account can publish a bad version. A younger version is used only if it fixes a vulnerability that no older version fixes. Crates that require exact versions of each other move together to their newest versions, so a fix in such a crate waits until these versions are 3 days old.
 - The workflow does not change `Cargo.toml`. It therefore neither makes nor reports a major update.
 
-A script applies these rules, and the model cannot change them. The model can only stop an update. If the model gives no verdict, for example because the key is missing or the credit is used up, a run that fixes a vulnerability pushes nothing to `main`. A run that fixes no vulnerability goes on.
+A script applies these rules. The model has no part in them, so a missing key, used-up credit, or an outage of its API stops no update. An update goes to `main` if the checks pass and a second scan after the checks confirms the fixes. If OSV lists a vulnerability in an updated crate that the plan did not expect, the run fails, and the next run makes a new plan. If some vulnerabilities have no fix, the fixes of the others still go to `main`. [patch-release.md](patch-release.md) releases fixes without the model, but it stops while a crate of bomsmith still has a vulnerability.
 
 After a revert, the scheduled runs push nothing to `main` until `Cargo.lock` changes on `main` or a person starts the workflow with `dry-run` off. A merge of the pull request with the update is such a change.
 
@@ -34,7 +34,7 @@ This workflow does not update spdx3tohtml, the viewer of the site. `.github/work
 
 ## Pull requests
 
-Each update that the rules keep from `main` has a pull request and a branch of its own, such as `dependency-update/b-1` for version 1 of the crate `b`. If the model, a check, or a revert stops all updates of a run, they go together to the branch `dependency-update/all`, and the run opens no other pull request. The text gives the reason and the changes.
+Each update that the rules keep from `main` has a pull request and a branch of its own, such as `dependency-update/b-1` for version 1 of the crate `b`. If a check or a revert stops all updates of a run, they go together to the branch `dependency-update/all`, and the run opens no other pull request. The text gives the reason and the changes.
 
 The next runs keep each pull request at the newest version and at the versions of `main`. They add commits and never force a push. They close a pull request that is no longer needed, and leave its branch. If a new version is too young, the pull request stays as it is until the version is old enough. A pull request that the owner closes comes back only with other versions. After a commit of a person on the branch of an open pull request, the workflow does not touch that branch.
 
@@ -44,9 +44,11 @@ The repository setting "Allow GitHub Actions to create and approve pull requests
 
 ## The model
 
-`plan` gives the model the text of each advisory, the lines of bomsmith that name the crate, and the crates that need it with their features. An advisory is a text from other people and can contain instructions to the model. For this reason, the model has no tools, its answer must follow a JSON schema, and the pull requests and the summary show its text as code. A draft is not a published judgment. The owner decides about it.
+`triage` asks the model only about the vulnerabilities that the update leaves, and not about notices. If the model gives no draft, the summary of the run says why, and the run goes on.
 
-To test the key, start the workflow by hand with `rehearse` on. The run asks the model about `serde_json` 1.0.154, which has known vulnerabilities, and does nothing else. The artifact `verdict` has the answer, and the run fails if there is none.
+The model gets the text of each advisory, the lines of bomsmith that name the crate, and the crates that need it with their features. An advisory is a text from other people and can contain instructions to the model. For this reason, the model has no tools, its answer must follow a JSON schema, and the pull requests and the summary show its text as code. A draft is not a published judgment. The owner decides about it.
+
+To test the key, start the workflow by hand with `rehearse` on. The run asks the model for drafts about `serde_json` 1.0.154, which has known vulnerabilities, and does nothing else. The artifact `verdict` has the answer, and the run fails if there is none.
 
 ## What needs the owner
 
@@ -54,7 +56,7 @@ No workflow of this repository opens an issue. A run fails if something waits fo
 
 These states fail a run:
 
-- A job failed. After a push to `main` whose CI did not pass, the name says whether a revert is on `main`.
+- A job failed, or the second scan did not confirm a fix. After a push to `main` whose CI did not pass, the name says whether a revert is on `main`.
 - A pull request of this workflow is open.
 - No update fixes a vulnerability, or the owner closed the pull request with the fix.
 

@@ -66,7 +66,7 @@ class Workflows(unittest.TestCase):
     CONDITIONS = {
         "dependency-update": "${{ always() && needs.plan.result != 'skipped' && !inputs.dry-run && !inputs.rehearse }}",
         "patch-release": ">- always() && needs.prepare.result != 'skipped' && (github.event_name == 'schedule' || (!inputs.dry-run && inputs.break == 'nothing'))"}
-    WAITING = {"triage": "steps.triage.outputs.waiting", "watch": "steps.watch.outputs.waiting", "propose": "steps.propose.outputs.waiting",
+    WAITING = {"plan": "steps.plan.outputs.waiting", "publish": "steps.confirm.outputs.waiting", "watch": "steps.watch.outputs.waiting", "propose": "steps.propose.outputs.waiting",
                "prepare": "steps.gate.outputs.waiting || steps.prepare.outputs.waiting"}
 
     def test_every_job_reaches_the_name_of_the_job_that_fails(self):
