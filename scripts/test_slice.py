@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import copy
+import itertools
 import json
 import pathlib
 import re
@@ -66,7 +67,8 @@ class Slice(unittest.TestCase):
     def test_a_slice_does_not_name_what_uses_it(self):
         out, report = self.sliced(PRODUCT, "--root", "lib")
         self.assertNotIn("SPDXRef-app", json.dumps(out))
-        self.assertEqual((report["componentsRead"], report["componentsWritten"], report["referencesKept"]), (5, 2, 0))
+        self.assertEqual([report[of]["packages"] for of in ("componentsRead", "componentsWritten")] + [report["referencesKept"]], [5, 2, 0])
+        self.assertEqual(report["relationshipsLeftOut"], {"contains": 1, "dependsOn": 2})
 
     def test_a_cut_part_is_an_external_reference_or_is_left_out(self):
         out, report = self.sliced(PRODUCT, "--root", "app", "--type", "contains")
@@ -196,6 +198,118 @@ class Slice(unittest.TestCase):
                     self.assertEqual(names(self.sliced(document, "--root", "a", "--scope", scope)[0]), wanted)
         source = self.spdx3(*({"type": "software_Package", "name": n} for n in "ab"), {"type": "Relationship", "from": "https://e.org/b", "relationshipType": "generates", "to": ["https://e.org/a"]})
         self.assertEqual([names(self.sliced(source, "--root", "a", "--scope", scope)[0]) for scope in ("build", "runtime")], [["a", "b"], ["a"]])
+
+    def test_a_type_that_is_not_followed_names_nothing_and_is_counted(self):
+        for kind in ("amendedBy", "configures", "describes", "hasDeletedFile", "hasVariant", "modifiedBy", "other", "packagedBy"):
+            there = [{"type": "Relationship", "from": "https://e.org/lib", "relationshipType": kind, "to": ["https://e.org/HID"]}]
+            lib, hidden = ({"type": "software_Package", "name": n} for n in ("lib", "HID"))
+            for document in (self.spdx3(lib, hidden, *there), self.spdx3(lib, *there, imports=["https://e.org/HID"])):
+                for options in ([], ["--drop-references"]):
+                    with self.subTest(kind=kind, options=options):
+                        out, report = self.sliced(document, "--root", "lib", *options)
+                        self.assertEqual(("HID" in json.dumps(out), report["relationshipsLeftOut"]), (False, {kind: 1}))
+
+    def test_a_relationship_about_a_relationship_names_nothing(self):
+        cve, app, hidden = (f"https://e.org/{n}" for n in ("CVE", "app", "HID"))
+        fixed = {"type": "security_VexFixedVulnAssessmentRelationship", "from": cve, "relationshipType": "fixedIn"}
+        packages = [{"type": "software_Package", "name": n} for n in ("app", "HID")]
+        document = self.spdx3(*packages, {"type": "security_Vulnerability", "name": "CVE"}, {**fixed, "to": [app]}, {**fixed, "to": [hidden]},
+                              {"type": "Relationship", "from": "https://e.org/3", "relationshipType": "amendedBy", "to": ["https://e.org/4"]})
+        out, _ = self.sliced(document, "--root", "app")
+        self.assertEqual(("HID" in json.dumps(out), [r["spdxId"] for r in nodes(out, fixed["type"])], nodes(out, "Relationship")), (False, ["https://e.org/3"], []))
+        document = self.spdx3(*packages, {"type": "Relationship", "from": hidden, "relationshipType": "contains", "to": [app]},
+                              {"type": "Relationship", "from": app, "relationshipType": "other", "to": ["https://e.org/2"]})
+        out, report = self.sliced(document, "--root", "app")
+        self.assertEqual(("HID" in json.dumps(out), report["relationshipsLeftOut"]), (False, {"contains": 1, "other": 1}))
+
+    def test_a_statement_about_the_component_in_another_product_is_counted(self):
+        document = self.spdx3({"type": "software_Package", "name": "app"}, {"type": "software_Package", "name": "HID"}, {"type": "security_Vulnerability", "name": "CVE"},
+                              {"type": "security_VexAffectedVulnAssessmentRelationship", "from": "https://e.org/CVE", "relationshipType": "affects", "to": ["https://e.org/HID"],
+                               "security_assessedElement": "https://e.org/app", "security_actionStatement": "update"})
+        out, report = self.sliced(document, "--root", "app")
+        self.assertEqual(("HID" in json.dumps(out), report["relationshipsLeftOut"]), (False, {"affects": 1}))
+
+    def test_a_snippet_is_a_part_of_its_file(self):
+        document = self.spdx3({"type": "software_Package", "name": "app"}, {"type": "software_File", "name": "f.c"}, {"type": "software_Snippet", "name": "s", "software_snippetFromFile": "https://e.org/f.c"},
+                              {"type": "simplelicensing_LicenseExpression", "simplelicensing_licenseExpression": "GPL-2.0-only"},
+                              {"type": "Relationship", "from": "https://e.org/app", "relationshipType": "contains", "to": ["https://e.org/f.c"]},
+                              {"type": "Relationship", "from": "https://e.org/s", "relationshipType": "hasConcludedLicense", "to": ["https://e.org/3"]})
+        for root, options, wanted in (("app", [], {"app", "f.c", "s"}), ("https://e.org/s", ["--up"], {"app", "f.c", "s"}), ("https://e.org/s", [], {"f.c", "s"}), ("app", ["--depth", "0"], {"app"})):
+            with self.subTest(root=root, options=options):
+                out, report = self.sliced(document, "--root", root, *options)
+                found = nodes(out, "software_Package") + nodes(out, "software_File") + nodes(out, "software_Snippet")
+                self.assertEqual(({n["name"] for n in found}, "GPL-2.0-only" in json.dumps(out)), (wanted, "s" in wanted))
+                self.assertEqual(report["componentsWritten"], {"builds": 0, "files": int("f.c" in wanted), "packages": int("app" in wanted), "snippets": int("s" in wanted)})
+
+    def test_an_annotation_of_the_document_is_not_about_the_new_one(self):
+        annotation = {"type": "Annotation", "annotationType": "other", "subject": "https://e.org/doc", "statement": "reviewed app and HID"}
+        document = self.spdx3({"type": "software_Package", "name": "app"}, {"type": "software_Package", "name": "HID"}, annotation,
+                              {"type": "Relationship", "from": "https://e.org/app", "relationshipType": "hasEvidence", "to": ["https://e.org/doc"]})
+        out, report = self.sliced(document, "--root", "app")
+        self.assertEqual((nodes(out, "Annotation"), nodes(out, "Relationship"), report["leftOut"], report["relationshipsLeftOut"]), ([], [], ["annotation of the document"], {"hasEvidence": 1}))
+
+    def test_a_slice_of_everything_is_no_part(self):
+        for root, is_part in (("app", False), ("lib", True)):
+            document = self.spdx3({"type": "software_Package", "name": "app"}, {"type": "software_Package", "name": "lib"}, {"type": "Relationship", "from": "https://e.org/app", "relationshipType": "dependsOn", "to": ["https://e.org/lib"]})
+            self.assertEqual("comment" in nodes(self.sliced(document, "--root", root)[0], "SpdxDocument")[0], is_part)
+
+    def test_an_external_map_of_the_input_stays_as_it_is(self):
+        document = self.spdx3({"type": "software_Package", "name": "app"}, {"type": "software_File", "name": "other.json"}, {"type": "Relationship", "from": "https://e.org/app", "relationshipType": "dependsOn", "to": ["https://e.org/ext"]})
+        whole = {"type": "ExternalMap", "externalSpdxId": "https://e.org/ext", "locationHint": "https://x.org/o", "definingArtifact": "https://e.org/other.json"}
+        document["@graph"][-1]["import"] = [whole]
+        self.assertEqual(nodes(self.sliced(document, "--root", "app")[0], "SpdxDocument")[0]["import"], [whole])
+        self.assertEqual(nodes(self.sliced(document, "--root", "app", "--depth", "0")[0], "SpdxDocument")[0]["import"], [whole])
+
+    def test_what_names_a_dropped_relationship_goes_with_it(self):
+        packages = [{"type": "software_Package", "name": n} for n in ("app", "lib")]
+        document = self.spdx3(*packages, {"type": "Relationship", "from": "https://e.org/app", "relationshipType": "dependsOn", "to": ["https://e.org/lib"]},
+                              {"type": "Relationship", "from": "https://e.org/2", "relationshipType": "other", "to": ["https://e.org/app"]})
+        out, report = self.sliced(document, "--root", "app", "--depth", "0", "--drop-references")
+        self.assertEqual((nodes(out, "Relationship"), report["relationshipsLeftOut"], report["referencesDropped"]), ([], {"dependsOn": 1, "other": 1}, 1))
+
+    def test_an_external_vulnerability_is_no_component(self):
+        affects = {"type": "security_VexAffectedVulnAssessmentRelationship", "from": "https://e.org/V", "relationshipType": "affects", "to": ["https://e.org/app"], "security_actionStatement": "update"}
+        found = {"type": "Relationship", "from": "https://e.org/V", "relationshipType": "foundBy", "to": ["https://e.org/ann"]}
+        note = {"type": "Annotation", "annotationType": "other", "subject": "https://e.org/V", "statement": "urgent"}
+        out, report = self.sliced(self.spdx3({"type": "software_Package", "name": "app"}, affects, found, note, imports=["https://e.org/V"]), "--root", "app")
+        self.assertEqual(([len(nodes(out, n["type"])) for n in (affects, found, note)], report["relationshipsLeftOut"]), ([1, 1, 1], {}))
+
+    def test_an_external_file_of_a_snippet_does_not_hide_that_something_is_missing(self):
+        snippet = {"type": "software_Snippet", "name": "s", "software_snippetFromFile": "https://e.org/f"}
+        out, _ = self.sliced(self.spdx3(snippet, {"type": "software_Package", "name": "HID"}, imports=["https://e.org/f"]), "--root", "https://e.org/s")
+        self.assertIn("comment", nodes(out, "SpdxDocument")[0])
+
+    def test_the_depth_of_a_snippet_is_the_depth_of_its_file(self):
+        relations = [("X", "contains", "s"), ("app", "contains", "f"), ("app", "contains", "X"), ("s", "dependsOn", "deep")]
+        for order in itertools.permutations(relations):
+            document = self.spdx3(*({"type": "software_Package", "name": n} for n in ("app", "X", "deep")), {"type": "software_File", "name": "f"},
+                                  {"type": "software_Snippet", "name": "s", "software_snippetFromFile": "https://e.org/f"},
+                                  *({"type": "Relationship", "from": f"https://e.org/{a}", "relationshipType": k, "to": [f"https://e.org/{b}"]} for a, k, b in order))
+            self.assertIn("deep", names(self.sliced(document, "--root", "app", "--depth", "2")[0]))
+
+    def test_an_external_element_that_describes_the_component_is_counted(self):
+        document = self.spdx3({"type": "software_Package", "name": "app"}, {"type": "Relationship", "from": "https://e.org/XD", "relationshipType": "describes", "to": ["https://e.org/app"]}, imports=["https://e.org/XD"])
+        self.assertEqual(self.sliced(document, "--root", "app")[1]["relationshipsLeftOut"], {"describes": 1})
+
+    def test_the_root_of_a_bom_stays_the_root(self):
+        document = self.spdx3({"type": "software_Package", "name": "app"}, {"type": "software_Package", "name": "lib"}, {"type": "Relationship", "from": "https://e.org/app", "relationshipType": "dependsOn", "to": ["https://e.org/lib"]},
+                              {"type": "Bom", "name": "B", "rootElement": ["https://e.org/app"], "element": ["https://e.org/app", "https://e.org/lib"]})
+        document["@graph"][-1]["rootElement"] = ["https://e.org/B"]
+        self.assertEqual(nodes(self.sliced(document, "--root", "lib", "--up")[0], "software_Sbom")[0]["rootElement"], ["https://e.org/app"])
+
+    def test_the_references_of_cyclonedx_stay_defined(self):
+        for serial in ({}, {"serialNumber": "urn:uuid:11111111-2222-4333-8444-555555555555"}):
+            document = {**cyclonedx({"bom-ref": "app", "name": "app"}, {"bom-ref": "lib", "name": "lib"}), **serial, "dependencies": [{"ref": "app", "dependsOn": ["lib"]}],
+                        "compositions": [{"aggregate": "complete", "assemblies": ["app"]}], "vulnerabilities": [{"id": "CVE-2026-0001", "affects": [{"ref": "lib"}]}]}
+            out, report = self.sliced(document, "--root", "app")
+            self.assertIn("cyclonedx.compositions", report["leftOut"])
+            with tempfile.TemporaryDirectory() as d:
+                d = pathlib.Path(d)
+                (d / "in").write_text(json.dumps(out), encoding="utf-8")
+                subprocess.run([BOMSMITH, "convert", "spdx3-to-cdx", CONTEXT, d / "in", d / "out", d / "report"], check=True, capture_output=True, timeout=60)
+                back = json.loads((d / "out").read_text(encoding="utf-8"))
+            [affected] = back["vulnerabilities"][0]["affects"]
+            self.assertEqual([c["name"] for c in back["components"] if c["bom-ref"] == affected["ref"]], ["lib"])
 
     def test_a_component_of_another_file(self):
         user, part = "https://hid.org/user", "https://e.org/part"

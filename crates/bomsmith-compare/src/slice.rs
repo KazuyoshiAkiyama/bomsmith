@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 use bomsmith_model::graph::{Graph, Iri, Objects, Properties, Term, key, rdf_type};
 use bomsmith_model::json::{Json, Number};
@@ -8,7 +8,6 @@ use crate::component::{Component, Field, NO_ASSERTIONS, Sbom};
 use crate::diff::label;
 use crate::document::{
     Content, NewDocument, Rest, document_ids, is_a, literal, objects, remove_unused_nodes,
-    remove_with_dependents,
 };
 use crate::drift::fits_with_wildcard;
 use crate::identity::package_of;
@@ -79,7 +78,38 @@ const ASSESSMENTS: [&str; 5] = [
     "hasAssessmentFor",
     "underInvestigationFor",
 ];
-const NOT_FOLLOWED: [&str; 2] = ["amendedBy", "hasVariant"];
+/// `to` can be a component here, but no part.
+const NOT_FOLLOWED: [&str; 8] = [
+    "amendedBy",
+    "configures",
+    "describes",
+    "hasDeletedFile",
+    "hasVariant",
+    "modifiedBy",
+    "other",
+    "serializedInArtifact",
+];
+/// `from` is a vulnerability.
+const OF_VULNERABILITIES: [&str; 7] = [
+    "coordinatedBy",
+    "exploitCreatedBy",
+    "fixedBy",
+    "foundBy",
+    "publishedBy",
+    "reportedBy",
+    "republishedBy",
+];
+const KINDS: [(&str, &[&str]); 4] = [
+    (
+        "packages",
+        &["software_Package", "ai_AIPackage", "dataset_DatasetPackage"],
+    ),
+    ("files", &["software_File"]),
+    ("snippets", &["software_Snippet"]),
+    ("builds", &["build_Build"]),
+];
+/// The JSON of these names other components by a `bom-ref` of the input.
+const WITH_BOM_REFS: [&str; 1] = ["compositions"];
 const SCOPES: [&str; 6] = ["build", "design", "development", "other", "runtime", "test"];
 const NOT_RUNTIME: [&str; 5] = ["build", "design", "development", "other", "test"];
 const DEVELOPMENT: &[&str] = &["development"];
@@ -116,7 +146,9 @@ pub struct Slice {
     pub graph: Graph,
     roots: Vec<String>,
     read: usize,
-    components: usize,
+    read_by_kind: [usize; KINDS.len()],
+    written_by_kind: [usize; KINDS.len()],
+    relationships_left_out: BTreeMap<String, usize>,
     references: usize,
     dropped_references: usize,
     shortened: usize,
@@ -313,6 +345,9 @@ fn scopes_of_cyclonedx_marks(graph: &Graph, node: &Term) -> Option<&'static [&'s
 struct Parts<'g> {
     parts: HashSet<&'g Term>,
     collections: HashSet<&'g Term>,
+    /// Relationships and annotations. They stay only with what they are about.
+    statements: HashSet<&'g Term>,
+    snippets: HashMap<&'g Term, Vec<&'g Term>>,
 }
 
 struct Slicer<'g> {
@@ -370,8 +405,11 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
     let types = TYPES.map(|(kind, ..)| kind);
     let mut parts = Parts {
         parts: Sbom::component_nodes(graph).collect(),
-        collections: HashSet::new(),
+        collections: HashSet::from([&new.document, &new.sbom]),
+        statements: HashSet::new(),
+        snippets: HashMap::new(),
     };
+    let mut left_out_of_input = rest.left_out.clone();
     for (node, properties) in &graph.nodes {
         if is_a(properties, "build_Build") {
             parts.parts.insert(node);
@@ -379,11 +417,24 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
         if COLLECTIONS.iter().any(|class| is_a(properties, class)) {
             parts.collections.insert(node);
         }
+        if let Some(file) = objects(properties, "software_snippetFromFile").next() {
+            parts.snippets.entry(file).or_default().push(node);
+        }
+        if let Some(subject) = objects(properties, "subject").next() {
+            parts.statements.insert(node);
+            if [&new.document, &new.sbom].contains(&subject) {
+                left_out_of_input.insert("annotation of the document".to_owned());
+            }
+        }
         if let Some(edge) = edge(properties) {
-            let is_external =
-                |node: &&Term| !graph.nodes.contains_key(*node) && !is_no_element(node);
+            parts.statements.insert(node);
+            let is_external = |node: &&Term| {
+                let is_in_input =
+                    graph.nodes.contains_key(*node) || [&new.document, &new.sbom].contains(node);
+                !is_in_input && !is_no_element(node)
+            };
             let is_assessment = ASSESSMENTS.contains(&edge.kind);
-            if !is_assessment {
+            if !is_assessment && !OF_VULNERABILITIES.contains(&edge.kind) {
                 parts.parts.extend(Some(edge.from).filter(is_external));
             }
             let is_of_components = types.contains(&edge.kind) || NOT_FOLLOWED.contains(&edge.kind);
@@ -440,25 +491,25 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
     let all_of_input = Vec::from_iter(of_input.iter().copied().chain(of_collections));
     slicer.follow(&roots, &all_of_input);
     let inputs_without_purpose = slicer.inputs_without_purpose();
-    let is_cut = slicer.chosen.len() < slicer.parts.parts.len();
-    slicer.attach();
-    let is_chosen = |component: &&Component| slicer.chosen.contains(&component.node);
-    let mut out = Out {
-        graph: Graph::default(),
-        references: BTreeSet::new(),
-        statements_without_part: Vec::new(),
-        dropped_references: 0,
-        shortened: 0,
-        drops_references: choice.drops_references,
-        left_out: rest.left_out.clone(),
-        is_cut,
+    let mut out = loop {
+        let mut parts = slicer.parts.parts.iter();
+        let is_cut = parts.any(|part| !slicer.chosen.contains(part));
+        slicer.attach();
+        let mut out = Out {
+            graph: Graph::default(),
+            references: BTreeSet::new(),
+            dropped_references: 0,
+            shortened: 0,
+            drops_references: choice.drops_references,
+            left_out: left_out_of_input.clone(),
+            is_cut,
+        };
+        slicer.write(&mut out);
+        if !slicer.add_defining_artifacts(&rest, &out.graph) {
+            break out;
+        }
     };
-    slicer.write(&mut out);
-    slicer.remove_annotations_without_subject(&mut out.graph);
-    remove_with_dependents(
-        &mut out.graph,
-        std::mem::take(&mut out.statements_without_part),
-    );
+    let relationships_left_out = slicer.relationships_left_out(&out.graph);
     let labels = components
         .iter()
         .map(|component| (&component.node, label(component)));
@@ -481,10 +532,11 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
     let tops: Vec<&Term> = match choice.direction {
         Direction::Down => roots,
         Direction::Up => {
-            let tops: Vec<&Term> = of_input
-                .into_iter()
-                .filter(|node| slicer.chosen.contains(node))
-                .collect();
+            let is_chosen = |node: &&Term| slicer.chosen.contains(node);
+            let mut tops = Vec::from_iter(of_input.into_iter().filter(is_chosen));
+            if tops.is_empty() {
+                tops.extend(all_of_input.into_iter().filter(is_chosen));
+            }
             if tops.is_empty() { roots } else { tops }
         }
     };
@@ -499,22 +551,26 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
     }
     slicer.write_document(&mut out, &new, &rest);
     let comment = "A part of a larger SBOM. Components and relationships are left out.";
-    out.graph
-        .insert(&new.document, &iri("comment"), literal(comment, "string"));
+    if out.is_cut {
+        out.graph
+            .insert(&new.document, &iri("comment"), literal(comment, "string"));
+    }
     let name = settings
         .name
         .map_or_else(|| shown.join(", "), str::to_owned);
     new.write(&name, settings.time, Content::Sbom, &mut out.graph);
     remove_unused_nodes(&mut out.graph);
     let mut left_out = out.left_out;
-    if !slicer.parts.collections.is_empty() {
+    if slicer.parts.collections.len() > 2 {
         left_out.insert("collections".to_owned());
     }
     Ok(Slice {
         graph: out.graph,
         roots: shown,
         read: components.len(),
-        components: components.iter().filter(is_chosen).count(),
+        read_by_kind: count_by_kind(graph, graph.nodes.keys()),
+        written_by_kind: count_by_kind(graph, slicer.chosen.iter().copied()),
+        relationships_left_out,
         references: out.references.len(),
         dropped_references: out.dropped_references,
         shortened: out.shortened,
@@ -571,6 +627,20 @@ fn count_not_reached(graph: &Graph, components: &[Component], roots: &[&Term]) -
     not_reached.count()
 }
 
+fn count_by_kind<'g>(graph: &Graph, nodes: impl Iterator<Item = &'g Term>) -> [usize; KINDS.len()] {
+    let mut counts = [0; KINDS.len()];
+    for properties in nodes.filter_map(|node| graph.nodes.get(node)) {
+        let is_one = |(_, classes): &(&str, &[&str])| {
+            let mut classes = classes.iter();
+            classes.any(|class| is_a(properties, class))
+        };
+        if let Some(place) = KINDS.iter().position(is_one) {
+            counts[place] += 1;
+        }
+    }
+    counts
+}
+
 fn objects_in<'p>(pairs: &'p [(Iri, Term)], property: &str) -> impl Iterator<Item = &'p Term> {
     let property = iri(property);
     let pairs = pairs.iter().filter(move |(of, _)| *of == property);
@@ -580,7 +650,6 @@ fn objects_in<'p>(pairs: &'p [(Iri, Term)], property: &str) -> impl Iterator<Ite
 struct Out {
     graph: Graph,
     references: BTreeSet<Term>,
-    statements_without_part: Vec<Term>,
     dropped_references: usize,
     shortened: usize,
     drops_references: bool,
@@ -605,11 +674,17 @@ impl<'g> Slicer<'g> {
         let next = choice.next(self.graph);
         let mut open: VecDeque<(&'g Term, usize)> = roots.iter().map(|root| (*root, 0)).collect();
         self.chosen.extend(roots);
-        self.passed.extend(roots);
         for node in open.clone() {
             self.add_file_of_snippet(node.0);
         }
         while let Some((node, depth)) = open.pop_front() {
+            if !self.passed.insert(node) {
+                continue;
+            }
+            for member in self.same_file(node) {
+                self.chosen.insert(member);
+                open.push_front((member, depth));
+            }
             if choice.depth.is_none_or(|most| depth + 2 <= most) {
                 self.near_enough_for_inputs.insert(node);
             }
@@ -637,7 +712,7 @@ impl<'g> Slicer<'g> {
                     self.add_file_of_snippet(end);
                 }
                 let goes_on = !stops || choice.direction == Direction::Up;
-                if goes_on && self.passed.insert(end) {
+                if goes_on && !self.passed.contains(end) {
                     open.push_back((end, depth + 1));
                 }
             }
@@ -674,6 +749,61 @@ impl<'g> Slicer<'g> {
         inputs.collect::<HashSet<_>>().len()
     }
 
+    /// A snippet is a part of its file, and no relationship says so.
+    fn same_file(&self, node: &Term) -> Vec<&'g Term> {
+        match self.choice.direction {
+            Direction::Down => self.parts.snippets.get(node).cloned().unwrap_or_default(),
+            Direction::Up => {
+                let properties = self.graph.nodes.get(node);
+                let file = properties.and_then(|of| objects(of, "software_snippetFromFile").next());
+                Vec::from_iter(file)
+            }
+        }
+    }
+
+    /// An `ExternalMap` can name the file of this input that has the other element.
+    fn add_defining_artifacts(&mut self, rest: &Rest, out: &Graph) -> bool {
+        let named: HashSet<&Term> = out.objects().map(|(_, object)| object).collect();
+        let count = self.chosen.len();
+        for import in objects_in(&rest.of_document, "import") {
+            let Some(import) = self.graph.nodes.get(import) else {
+                continue;
+            };
+            let id = objects(import, "externalSpdxId").next();
+            let is_named = id.is_some_and(|id| {
+                let id = Term::Iri(key(id).as_ref().into());
+                self.chosen.contains(&id) || named.contains(&id)
+            });
+            let artifacts = objects(import, "definingArtifact").filter(|_| is_named);
+            let artifacts =
+                artifacts.filter_map(|artifact| self.graph.nodes.get_key_value(artifact));
+            self.chosen.extend(artifacts.map(|(artifact, _)| artifact));
+        }
+        self.chosen.len() > count
+    }
+
+    /// The relationships that name a chosen component and are not in the output.
+    fn relationships_left_out(&self, out: &Graph) -> BTreeMap<String, usize> {
+        let mut counts = BTreeMap::new();
+        for (node, properties) in &self.graph.nodes {
+            let Some(edge) = edge(properties).filter(|_| !out.nodes.contains_key(node)) else {
+                continue;
+            };
+            // The root elements of the new document say the same.
+            let is_of_document = self.parts.collections.contains(edge.from)
+                && !self.graph.nodes.contains_key(edge.from);
+            if is_of_document && edge.kind == "describes" {
+                continue;
+            }
+            let assessed = objects(properties, "security_assessedElement");
+            let mut ends = edge.to.into_iter().chain([edge.from]).chain(assessed);
+            if ends.any(|end| self.chosen.contains(end)) {
+                *counts.entry(edge.kind.to_owned()).or_default() += 1;
+            }
+        }
+        counts
+    }
+
     /// SPDX 3 requires the file of a snippet.
     fn add_file_of_snippet(&mut self, node: &Term) {
         let properties = self.graph.nodes.get(node);
@@ -681,28 +811,10 @@ impl<'g> Slicer<'g> {
         self.chosen.extend(file);
     }
 
-    fn remove_annotations_without_subject(&self, out: &mut Graph) {
-        loop {
-            let has_no_subject = |properties: &Properties| {
-                objects(properties, "subject").any(|subject| {
-                    self.graph.nodes.contains_key(subject) && !out.nodes.contains_key(subject)
-                })
-            };
-            let nodes = out.nodes.iter();
-            let lost = nodes.filter(|(_, properties)| has_no_subject(properties));
-            let lost: Vec<Term> = lost.map(|(node, _)| node.clone()).collect();
-            if lost.is_empty() {
-                return;
-            }
-            for node in lost {
-                out.nodes.remove(&node);
-            }
-        }
-    }
-
     fn is_outside(&self, node: &Term) -> bool {
         self.parts.collections.contains(node)
             || (self.parts.parts.contains(node) && !self.chosen.contains(node))
+            || (self.parts.statements.contains(node) && !self.attached.contains(node))
     }
 
     fn is_kept(&self, node: &Term) -> bool {
@@ -717,15 +829,19 @@ impl<'g> Slicer<'g> {
                     continue;
                 };
                 for object in properties.iter().flat_map(|(_, objects)| objects.iter()) {
+                    let external = Some(object).filter(|of| matches!(of, Term::Iri(_)));
                     let object = match object {
                         Term::Literal { text, .. } => &Term::Iri(text.as_ref().into()),
                         object => object,
                     };
-                    let Some((object, _)) = self.graph.nodes.get_key_value(object) else {
-                        continue;
+                    let object = match (self.graph.nodes.get_key_value(object), external) {
+                        (Some((object, _)), _) => object,
+                        (None, Some(external)) if !is_no_element(external) => external,
+                        _ => continue,
                     };
                     if !self.parts.parts.contains(object)
                         && !self.parts.collections.contains(object)
+                        && !self.parts.statements.contains(object)
                         && self.attached.insert(object)
                     {
                         open.push(object);
@@ -754,17 +870,28 @@ impl<'g> Slicer<'g> {
         if self.loses_assessed_element(properties) {
             return false;
         }
-        let names_part = edge.to.iter().any(|to| self.chosen.contains(*to));
-        let is_from_kept = self.is_kept(edge.from);
-        let has_rest = edge.to.iter().any(|to| !self.is_outside(to));
-        let ends = self.choice.ends(self.graph, &edge);
+        let keeps_cut_parts = !self.choice.drops_references && self.cut_parts(&edge) > 0;
         if self.is_outside(edge.from) {
-            return ends.from.is_some()
-                && self.parts.parts.contains(edge.from)
-                && edge.to.iter().any(|to| self.passed.contains(*to));
+            return keeps_cut_parts;
         }
-        let is_cut = self.passed.contains(edge.from) && ends.to.is_some();
-        names_part || (is_from_kept && (has_rest || is_cut))
+        let names_part = edge.to.iter().any(|to| self.chosen.contains(*to));
+        let has_rest = edge.to.iter().any(|to| !self.is_outside(to));
+        names_part || (self.is_kept(edge.from) && (has_rest || keeps_cut_parts))
+    }
+
+    /// How many elements of `edge` an option cut off from a chosen component.
+    fn cut_parts(&self, edge: &Edge) -> usize {
+        let is_cut = |node: &&Term| self.parts.parts.contains(*node) && self.is_outside(node);
+        let ends = self.choice.ends(self.graph, edge);
+        if self.is_outside(edge.from) {
+            let mut to = edge.to.iter();
+            let has_part = ends.from.is_some() && to.any(|to| self.passed.contains(*to));
+            return usize::from(has_part && is_cut(&edge.from));
+        }
+        if ends.to.is_none() || !self.passed.contains(edge.from) {
+            return 0;
+        }
+        edge.to.iter().copied().filter(is_cut).count()
     }
 
     fn assessed_element_outside<'p>(&self, properties: &'p Properties) -> Option<&'p Term> {
@@ -785,13 +912,16 @@ impl<'g> Slicer<'g> {
             if self.loses_assessed_element(properties) {
                 let names_part = objects(properties, "to").any(|to| self.chosen.contains(to));
                 out.dropped_references += usize::from(names_part);
-                out.statements_without_part.push(node.clone());
                 continue;
             }
+            let edge = edge(properties);
             if matches!(node, Term::Blank(_)) || !self.is_kept(node) {
+                if self.choice.drops_references {
+                    out.dropped_references += edge.map_or(0, |edge| self.cut_parts(&edge));
+                }
                 continue;
             }
-            match edge(properties) {
+            match edge {
                 Some(edge) => self.write_relationship(node, properties, &edge, out),
                 None => self.write_properties(node, properties, out),
             }
@@ -799,8 +929,8 @@ impl<'g> Slicer<'g> {
     }
 
     fn write_relationship(&self, node: &Term, properties: &Properties, edge: &Edge, out: &mut Out) {
-        if self.is_outside(edge.from) && !out.refer(edge.from) {
-            return;
+        if self.is_outside(edge.from) {
+            out.refer(edge.from);
         }
         let ends = self.choice.ends(self.graph, edge);
         let names_parts = self.passed.contains(edge.from) && ends.to.is_some();
@@ -810,9 +940,6 @@ impl<'g> Slicer<'g> {
             if !self.is_outside(to) || (is_part && names_parts && out.refer(to)) {
                 kept.push((*to).clone());
             }
-        }
-        if kept.is_empty() {
-            return;
         }
         let is_shorter = kept.len() < edge.to.len();
         let outside = self.assessed_element_outside(properties);
@@ -859,12 +986,9 @@ impl<'g> Slicer<'g> {
                     Term::Blank(_) => self.graph.nodes.get(object),
                     _ => None,
                 };
-                if let Some(mut fields) = nested
-                    .filter(|_| out.is_cut)
-                    .and_then(cyclonedx_vulnerability)
-                {
+                if let Some(mut fields) = nested.and_then(cyclonedx_vulnerability) {
                     fields.remove("affects");
-                    if fields.remove("tools").is_some() {
+                    if out.is_cut && fields.remove("tools").is_some() {
                         out.left_out
                             .insert("cyclonedx.vulnerability.tools".to_owned());
                     }
@@ -879,7 +1003,7 @@ impl<'g> Slicer<'g> {
                     out.graph.insert(node, property, object.clone());
                     continue;
                 }
-                let left_out_entry = nested.filter(|_| out.is_cut).and_then(left_out_entry);
+                let left_out_entry = nested.and_then(|of| left_out_entry(of, out.is_cut));
                 if let Some(name) = left_out_entry {
                     out.left_out.insert(name);
                     continue;
@@ -936,31 +1060,45 @@ impl<'g> Slicer<'g> {
                 kept.push((property, value));
             }
         }
-        for (property, value) in kept {
+        for (property, value) in &kept {
+            let value = *value;
             let value = Objects::One(value.clone());
-            self.write_properties(&new.document, [(property, &value)], out);
+            self.write_properties(&new.document, [(*property, &value)], out);
         }
         for profile in &rest.profiles {
             out.graph
                 .insert(&new.document, &iri("profileConformance"), profile.clone());
         }
+        let known = kept.iter().filter_map(|(property, value)| {
+            let import = self.graph.nodes.get(*value)?;
+            let id = objects(import, "externalSpdxId").next()?;
+            (**property == iri("import")).then(|| key(id).into_owned())
+        });
+        let known: HashSet<String> = known.collect();
         for (place, node) in std::mem::take(&mut out.references).iter().enumerate() {
+            out.references.insert(node.clone());
+            if known.contains(&*key(node)) {
+                continue;
+            }
             let import = Term::Blank(format!("cut{place}").into());
             let id = literal(&key(node), "anyURI");
             out.graph
                 .insert(&import, &rdf_type(), Term::Iri(iri("ExternalMap")));
             out.graph.insert(&import, &iri("externalSpdxId"), id);
             out.graph.insert(&new.document, &iri("import"), import);
-            out.references.insert(node.clone());
         }
     }
 }
 
-fn left_out_entry(properties: &Properties) -> Option<String> {
+fn left_out_entry(properties: &Properties, is_cut: bool) -> Option<String> {
     let text = |property| Some(key(objects(properties, property).next()?));
     let name = text("extension_cdxPropName").filter(|name| name.starts_with("bomsmith:"))?;
+    let of_cyclonedx = name.strip_prefix("bomsmith:cdx:");
+    if !is_cut && of_cyclonedx.is_none_or(|name| !WITH_BOM_REFS.contains(&name)) {
+        return None;
+    }
     let value = text("extension_cdxPropValue").unwrap_or_default();
-    match name.strip_prefix("bomsmith:cdx:") {
+    match of_cyclonedx {
         Some("nestedService") => Some("cyclonedx.nestedService".to_owned()),
         Some(_) if !value.starts_with(['{', '[']) => None,
         Some(of_cyclonedx) => Some(format!("cyclonedx.{of_cyclonedx}")),
@@ -1000,15 +1138,27 @@ impl Slice {
                 self.inputs_without_purpose
             );
         }
+        let counts = self.read_by_kind.iter().zip(self.written_by_kind);
+        for ((kind, _), (read, written)) in KINDS.iter().zip(counts).filter(|(_, of)| *of.0 > 0) {
+            info += &format!("{kind}: read={read} written={written}\n");
+        }
+        let left_out: usize = self.relationships_left_out.values().sum();
         format!(
-            "{info}components: read={} written={}\nreferences to other components: kept={} dropped={}\nrelationships with fewer elements: {}\n",
-            self.read, self.components, self.references, self.dropped_references, self.shortened
+            "{info}relationships of these elements that are left out: {left_out}\nreferences to other components: kept={} dropped={}\nrelationships with fewer elements: {}\n",
+            self.references, self.dropped_references, self.shortened
         )
     }
 
     pub fn report(&self) -> String {
         let count = |count: usize| Json::Number(Number::from_count(count));
         let texts = |texts: Vec<&str>| Json::Array(texts.into_iter().map(Json::from).collect());
+        let by_kind = |counts: [usize; KINDS.len()]| {
+            let pairs = KINDS.iter().zip(counts);
+            let pairs = pairs.map(|((kind, _), of)| ((*kind).to_owned(), count(of)));
+            Json::Object(pairs.collect())
+        };
+        let left_out = self.relationships_left_out.iter();
+        let left_out = left_out.map(|(kind, of)| (kind.clone(), count(*of)));
         let without_parts = self.roots_without_parts.iter().map(String::as_str);
         let report = Json::object([
             ("rootsWithoutParts", texts(without_parts.collect())),
@@ -1025,8 +1175,9 @@ impl Slice {
                 "roots",
                 texts(self.roots.iter().map(String::as_str).collect()),
             ),
-            ("componentsRead", count(self.read)),
-            ("componentsWritten", count(self.components)),
+            ("componentsRead", by_kind(self.read_by_kind)),
+            ("componentsWritten", by_kind(self.written_by_kind)),
+            ("relationshipsLeftOut", Json::Object(left_out.collect())),
             ("referencesKept", count(self.references)),
             ("referencesDropped", count(self.dropped_references)),
             ("relationshipsShortened", count(self.shortened)),
@@ -1046,6 +1197,7 @@ impl Slice {
             "referencesKept",
             "referencesDropped",
             "relationshipsShortened",
+            "relationshipsLeftOut",
             "leftOut",
         ])
     }

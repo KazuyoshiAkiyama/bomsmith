@@ -151,11 +151,27 @@ The output can be smaller than you expect, because an SBOM does not always state
 | An input of a build has no purpose | `--scope runtime left out inputs of builds that have no primary purpose: …` | `buildInputsWithoutPurpose` |
 | A component has the development mark, and a selected component that is not a root of the input depends on it | `--scope left out components that have the mark of a development dependency, but that a component in the output depends on: …` | `developmentInUse` |
 
+In SPDX 3, a relationship can have a `startTime` and an `endTime`. `slice` does not read them, so it also follows a relationship that has ended.
+
 `componentsNotReached` is the number of components that no root element of the input reaches, whatever the options are. `slice` does not add such a component to the output, because the input does not say which product it belongs to.
 
 For the first reason, make the SBOM with a generator or a format that states the dependencies. For the second and the third, run `slice` without `--scope` and compare the two outputs, for example with [`bomsmith diff`](usage.md#compare-two-sboms).
 
 `slice` also stops at a component that is not in the input. When `slice` followed the relationship to it, the output keeps its identifier, and `--drop-references` removes it.
+
+### What the output leaves out
+
+The output never names a component that uses the selected ones, because the customer of one product must not learn about another. `slice` therefore leaves out a relationship when the component at its other end is not in the output, except for a part that an option cut off. Some of these relationships can still tell you something, such as a VEX statement about the selected library inside another product. The report counts them by type in `relationshipsLeftOut`.
+
+This example is the report for `app`, selected with `--root`. It has a configuration file, and two products contain it.
+
+```json
+"relationshipsLeftOut": { "configures": 1, "contains": 2 }
+```
+
+The snippets of a file are parts of it, although no relationship says so. They stay with the file, except where `slice` stops at the file, such as at a file of documentation. A statement about the whole input, such as an annotation of its document, does not apply to a part. `leftOut` then has `annotation of the document`. Kinds of CycloneDX data that name components with a `bom-ref`, such as `cyclonedx.compositions`, are also there.
+
+`componentsRead` and `componentsWritten` count packages, files, snippets, and builds separately. When the output has every component that the input names, also those of other files, the new document has no comment that it is a part of a larger SBOM.
 
 ### A slice of a merged SBOM
 

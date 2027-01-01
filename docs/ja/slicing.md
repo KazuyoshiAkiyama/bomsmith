@@ -151,11 +151,27 @@ SBOM にすべての関係が書かれているとは限らないので、出力
 | ビルドの入力に用途がない | `--scope runtime left out inputs of builds that have no primary purpose: …` | `buildInputsWithoutPurpose` |
 | 開発用の印を持つコンポーネントに、選択したコンポーネント（入力のルートを除く）が依存している | `--scope left out components that have the mark of a development dependency, but that a component in the output depends on: …` | `developmentInUse` |
 
+SPDX 3 の関係は、`startTime` と `endTime` を持つことがある。`slice` はこれらを読まないので、終了した関係も探索する。
+
 `componentsNotReached` は、オプションに関係なく、入力のどのルート要素からも到達できないコンポーネントの数である。このようなコンポーネントは、どの製品に属するかが入力に書かれていないので、出力に加えない。
 
 1つ目の理由で停止した場合は、依存関係を書く生成ツールか形式で SBOM を作成する。2つ目と3つ目の場合は、`--scope` なしでも `slice` を実行し、2つの出力を [`bomsmith diff`](usage.md#2つの-sbom-の比較) などで比較する。
 
 `slice` は、入力にないコンポーネントでも停止する。そのコンポーネントを指す関係を探索した場合、その識別子は出力に残るが、`--drop-references` を指定すると除かれる。
+
+### 出力に含まれないもの
+
+出力には、選択したコンポーネントを使うコンポーネントの名前を含めない。ある製品の顧客に、別の製品のことを知らせないためである。そのため `slice` は、反対側のコンポーネントが出力にない関係を除く。ただし、オプションによって除かれた構成要素への関係は残す。除いた関係にも、別の製品の中にあるライブラリについての VEX の記述のように、有用な情報が含まれることがある。報告の `relationshipsLeftOut` は、除いた関係の件数を種類ごとに示す。
+
+次の例は、設定ファイルを1つ持ち、2つの製品に含まれる `app` を `--root` に指定した場合の報告である。
+
+```json
+"relationshipsLeftOut": { "configures": 1, "contains": 2 }
+```
+
+スニペットは、関係で示されていなくてもファイルの一部なので、ファイルとともに残る。ただし、文書のファイルのように、`slice` がそのファイルより先へ進まない場合は残らない。文書への注釈のような、入力全体についての記述は、出力の内容には該当しない。この場合は、`leftOut` に `annotation of the document` が入る。`cyclonedx.compositions` のように、`bom-ref` でコンポーネントを指す CycloneDX のデータも `leftOut` に入る。
+
+`componentsRead` と `componentsWritten` は、パッケージ、ファイル、スニペット、ビルドを分けて数える。入力が名前を示すすべてのコンポーネントが、ほかのファイルにあるものも含めて出力にある場合、新しい文書には、大きな SBOM の一部であるというコメントが付かない。
 
 ### マージした SBOM からの取り出し
 

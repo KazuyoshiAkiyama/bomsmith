@@ -24,12 +24,17 @@ This file lists the changes in each version of bomsmith that a user can notice.
   - It goes from a distributed file, such as an RPM, to the package in it.
   - It keeps a statement with `NoneElement` or `NoAssertionElement` with every option, and does not go through these elements. Before, `--drop-references` removed it.
   - With `--scope`, a type such as `hasTest` or `usesTool` no longer counts as `runtime` when the input has no scope.
+- The report of `slice` has `relationshipsLeftOut`, the number of relationships of the selected components that are not in the output, by type. `componentsRead` and `componentsWritten` now count packages, files, snippets, and builds separately.
+- `slice` takes the snippets of a file together with the file.
 - `slice --scope runtime` goes through a build to the inputs with the purpose `install` or `archive`, such as the packages of a Yocto image. Before, it stopped at the image.
 - `slice --scope` reads the marks of CycloneDX components. With `--scope runtime`, it leaves out components with `scope: excluded` and development dependencies of npm.
 - `slice` prints an `info:` line when the input does not state the parts of a named component, when an input of a build has no purpose, or when a component in the output depends on one with a development mark. The report has `rootsWithoutParts`, `componentsNotReached`, `buildInputsWithoutPurpose`, and `developmentInUse`.
 
 ### Fixed
 
+- The output of `slice` could name a component that uses the selected ones, when a relationship such as `other` led to another file, or when a relationship was about another relationship. In one case, the output was not valid SPDX 3.
+- `slice` no longer attaches an annotation of the input document to the new document, repeats an `ExternalMap`, or calls an output with every component a part. With `--up`, the root of an SBOM of the class `Bom` stays the root.
+- After `slice` and `convert spdx3-to-cdx`, each `affects` of a vulnerability names a component that the file has.
 - `bomsmith --help` and `bomsmith --version` print to standard output and exit with 0. In 0.2.0, they printed the usage to standard error and exited with 2.
 
 ## Version 0.2.1

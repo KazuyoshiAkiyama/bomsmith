@@ -1797,3 +1797,19 @@ These details were not in the question to the maintainer:
 - With `--scope runtime`, `slice` does not go from a parent build to child builds when the relationship has the scope `build`.
 
 The maintainer also decided that a slice of a merged SBOM may have parts that only another input states (rec-461 in the ledger). `docs/slicing.md` describes it, and no `info:` line reports it.
+
+## B91. What `slice` reports as left out
+
+B73 promises that `slice` does not name a hidden component and that the report says what is missing. The design review (rec-446 in the ledger) found places where neither was true. The maintainer chose option A on 2027-01-02 (rec-462 in the ledger).
+
+- **A. Correct all of them (adopted).** The report counts by type the relationships that name a selected component and are not in the output.
+- B. Correct only the leaks and the output that is not valid. The report keeps its form.
+- C. Only describe it in the documents.
+- D. Do nothing.
+
+These details were not in the question to the maintainer:
+
+- The count includes the relationships of components that use the selected ones. The report is for the person who runs `slice`, and not for the customer.
+- A relationship or an annotation stays only with what it is about. A reference from another element does not bring it into the output.
+- `compositions` of CycloneDX names components by the `bom-ref` of the input, which changes with the new document. `slice` leaves it out also when every component stays.
+- `slice` follows a relationship whose `endTime` is over, as before, and the document says so.
