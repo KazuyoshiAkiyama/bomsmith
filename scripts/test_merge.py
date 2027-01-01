@@ -674,6 +674,64 @@ class Merge(unittest.TestCase):
             {"type": "Relationship", "spdxId": iri(f"r{number}"), "from": iri("a"), "relationshipType": "dependsOn", "to": [iri(t) for t in targets], **info}, *more,
             {"type": "SpdxDocument", "spdxId": iri(f"doc{number}"), "rootElement": [iri("a")], "profileConformance": ["core", "software"], **info}]}
 
+    def merge_builds(self, *of_inputs):
+        documents = []
+        for place, (build, sources, products) in enumerate(of_inputs):
+            iri = lambda n: n if n == "NoAssertionElement" else f"https://e.org/{place}/{n}"
+            info = {"creationInfo": "_:c"}
+            documents.append({"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+                {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": [iri("ann")]},
+                {"type": "Person", "spdxId": iri("ann"), "name": "Ann", **info},
+                *({"type": "software_Package", "spdxId": iri(n), "name": n, "software_packageVersion": "1", "software_packageUrl": f"pkg:npm/{n}@1", **info}
+                  for n in sorted({"app", *sources, *products} - {"NoAssertionElement"})),
+                {"type": "build_Build", "spdxId": iri("build"), "build_buildType": "https://example.org/make", **info, **build},
+                *({"type": "Relationship", "spdxId": iri(f"{kind}-{to}"), "from": build.get("spdxId", iri("build")), "relationshipType": kind, "to": [iri(to)], **info}
+                  for kind, ends in (("hasInput", sources), ("hasOutput", products)) for to in ends),
+                {"type": "SpdxDocument", "spdxId": iri("doc"), "rootElement": [iri("app")], "profileConformance": ["core", "software", "build"], **info}]})
+        out, _ = self.merged(*documents)
+        self.assert_conforms(out)
+        name = {n.get("spdxId"): n.get("name") for n in out["@graph"]}
+        ends = {n["spdxId"]: set() for n in nodes(out, "build_Build")}
+        for r in nodes(out, "Relationship"):
+            ends[r["from"]] |= {(r["relationshipType"].removeprefix("has"), name.get(to, to)) for to in r["to"]}
+        return sorted(sorted(e) for e in ends.values())
+
+    def test_builds_with_equal_inputs_and_outputs_are_one(self):
+        one = ({}, ["s", "t"], ["p"])
+        self.assertEqual(self.merge_builds(one, one, one), [[("Input", "s"), ("Input", "t"), ("Output", "p")]])
+
+    def test_builds_with_other_inputs_or_outputs_stay_apart(self):
+        for a, b in ((({}, ["s"], ["p"]), ({}, ["t"], ["q"])), (({}, ["s"], ["p"]), ({}, ["s"], ["q"])), (({}, ["s"], ["p"]), ({}, ["s", "t"], ["p"])),
+                     (({}, ["s"], ["p"]), ({}, [], ["p"])), (({"comment": "x"}, ["s"], ["p"]), ({"comment": "y"}, ["s"], ["p"]))):
+            with self.subTest(a=a, b=b):
+                ends = lambda of: [("Input", n) for n in of[1]] + [("Output", n) for n in of[2]]
+                self.assertEqual(self.merge_builds(a, b), sorted([ends(a), ends(b)]))
+
+    def test_builds_without_a_known_input_or_output_stay_apart(self):
+        for ends in (([], []), (["NoAssertionElement"], [])):
+            with self.subTest(ends):
+                self.assertEqual(len(self.merge_builds(({}, *ends), ({}, *ends))), 2)
+
+    def test_a_build_stays_joined_when_a_later_input_repeats_its_iri(self):
+        second = {"spdxId": "https://e.org/second"}
+        inputs = ({}, ["s"], ["p"]), (second, ["s"], ["p"]), (second, ["t"], [])
+        self.assertEqual(self.merge_builds(*inputs), [[("Input", "s"), ("Input", "t"), ("Output", "p")]])
+        self.assertEqual(len(self.merge_builds(*inputs[:2], (second, [], []))), 1)
+
+    def test_a_build_is_compared_with_everything_that_is_known_about_the_other_one(self):
+        iri = "https://e.org/{}".format
+        link = lambda n, start, kind, *to: {"type": "Relationship", "spdxId": iri(n), "from": iri(start), "relationshipType": kind, "to": [iri(t) for t in to], "creationInfo": "_:c"}
+        build = lambda n: {"type": "build_Build", "spdxId": iri(n), "build_buildType": "https://example.org/make", "creationInfo": "_:c"}
+        old = self.sbom_with(iri, "1", ["s", "t"], build("b"), link("i1", "b", "hasInput", "s"), link("o1", "b", "hasOutput", "a"))
+        new = self.sbom_with(iri, "2", ["s", "t"], build("b"), link("i2", "b", "hasInput", "s", "t"), link("o2", "b", "hasOutput", "a"),
+                             build("c"), link("i3", "c", "hasInput", "s"), link("o3", "c", "hasOutput", "a"))
+        for inputs in ((old, new), (new, old)):
+            self.assertEqual(len(nodes(self.merged(*inputs)[0], "build_Build")), 2)
+
+    def test_builds_with_one_iri_are_one(self):
+        same = {"spdxId": "https://e.org/build"}
+        self.assertEqual(self.merge_builds((same, ["s"], ["p"]), (same, ["t"], ["p"])), [[("Input", "s"), ("Input", "t"), ("Output", "p")]])
+
     def test_a_dependency_of_two_inputs_is_stated_once(self):
         self.assertEqual(self.merge_dependencies([("a", "bc")], [("a", "bd"), ("a", "c")]), ([("a", "bc", None, None), ("a", "d", None, None)], [], []))
         noted = ("a", "b", {"comment": "x"})

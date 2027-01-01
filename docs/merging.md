@@ -120,6 +120,24 @@ The output has the dependency, and not the statement that there is none.
 
 `merge` cannot know which input is right. It keeps the dependency, because a dependency that is missing can hide a vulnerability. An `info:` line counts the components and names up to three, and `dependencies` in the report lists all of them. The rule also corrects a single input that contradicts itself. The value of `statement` is `none` or `complete`, for the statement that the output does not have.
 
+### Builds
+
+A `build_Build` element of SPDX 3 connects the inputs of a build with its outputs. Some tools write only the type of the build, so the builds of two products can look equal. `merge` therefore joins two builds only in these cases:
+
+- Both have the same IRI.
+- All their properties except the creation information are equal, and so are all the targets of their `hasInput` and `hasOutput` relationships. At least one target must be known.
+
+All builds in this table have the same `build_buildType` and different IRIs.
+
+| Build in input 1 | Build in input 2 | Output |
+| --- | --- | --- |
+| `source-a` to `product-a` | `source-a` to `product-a` | One build |
+| `source-a` to `product-a` | `source-b` to `product-b` | Two builds |
+| `source-a` to `product-a` | `source-a` and `source-b` to `product-a` | Two builds |
+| No inputs and no outputs | No inputs and no outputs | Two builds |
+
+Two targets are equal when `merge` has joined them, or when they have one IRI. An SBOM can refer to a target in another file. Name the file with the target before the file with the build, so that `merge` can compare the target.
+
 ## How to read the result
 
 `merge` prints what needs attention before the counts.

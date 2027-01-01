@@ -13,6 +13,7 @@ This file lists the changes in each version of bomsmith that a user can notice.
 - `merge` prints an `info:` line when several components of the output have one name and version. `repeated` in the report lists them.
 - `merge` no longer writes that a component has no dependencies when another input has some. A complete list that lacks a dependency of another input is no longer marked as complete. An `info:` line counts these components, and `dependencies` in the report lists them. Before, the output had both statements.
 - `merge` writes each `dependsOn` target of a component once for each scope. Before, two relationships could have the same target.
+- `merge` joins two builds with different IRIs only when their inputs and outputs are equal too. Before, builds of different products became one when they had the same type and parameters, and the output stated that each product came from the sources of both.
 - `diff` and `drift` read `packageFileName` of SPDX 2.3 and its checksums as values of the package, with the name `fileName`. An update of such a package is one change. Before, the file was a second component.
 - `diff`, `drift`, and `merge` show a license without an identifier by its name in the input, such as `"BSD-like"`. Before, they showed an identifier that bomsmith had made, such as `LicenseRef-bomsmith-7dcd871a75fd34d2`.
 - `slice --scope runtime` goes through a build to the inputs with the purpose `install` or `archive`, such as the packages of a Yocto image. Before, it stopped at the image.

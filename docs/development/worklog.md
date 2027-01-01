@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2027-01-02 | `merge` joins builds only with one IRI or with equal properties, inputs, and outputs (B88, option B of rec-471). |
 | 2027-01-02 | `merge` keeps every dependency, corrects a statement that contradicts it, and states each one once (B87, rec-459). `docs/merging.md` specifies what `merge` joins, with figures (rec-469). Detail documents for the other commands come next. |
 | 2027-01-02 | `docs/comparing.md` specifies the comparison of `diff` and the decision of `drift`, with figures (rec-469). Its tests take the two policies from the document. |
 | 2027-01-02 | The documents and the site have levels (rec-468): the site has four menus in place of one row with every page, `docs/usage.md` groups its commands by task, and every document page has a table of contents. `docs/slicing.md` has figures with a button for each choice of options. `scripts/figures.py` draws them, and `test_slice.py` compares them with the program. |

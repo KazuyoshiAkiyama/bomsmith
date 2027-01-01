@@ -1755,3 +1755,18 @@ Two tools can state different dependencies for one component, and `merge` wrote 
 - D. Do nothing.
 
 After the change, the 130 pairs in both orders have no contradiction, 216 dependencies in several relationships instead of 35,160, and the same number of merges that pass without a policy, 136 of 260. The 184 remaining repetitions that were read have one relationship with a scope and one without, which say different things. The rule reads all `dependsOn` relationships of the output, so it also corrects an input that contradicts itself. The comment of a removed statement is removed with it, and so are annotations and relationships about it. A repeated dependency stays in a relationship that a collection or another element refers to. Relationships with a start or end time stay as they are. When two inputs state one dependency, the output no longer shows that both did.
+
+## B88. Which builds `merge` takes as one
+
+`merge` joined two `build_Build` elements when all their properties were equal. The 12 builds of Zephyr 4.5.1 have only `build_buildType` and `build_parameter`, so builds of two products can become one, which then says that each product came from the sources of both (found in the design review, rec-446 in the ledger). The maintainer chose option B on 2027-01-02 (rec-471 in the ledger).
+
+- A. Join builds only with one IRI. The rule is simple, but an SBOM that was written again with another namespace doubles its builds.
+- **B. Join builds with one IRI, or with equal properties, inputs, and outputs (adopted).**
+- C. Keep the rule and report it. The output keeps the wrong statement.
+- D. Do nothing.
+
+`build_buildId` alone is no evidence, because all 875 builds of two Xen SBOMs have the value `o:3`. Two builds without a known input or output stay apart, because nothing shows that they are one. This case was not part of the question to the maintainer.
+
+Two Yocto images share 114 builds by IRI and still give 257 builds from 371. The five SPDX 3 files of Zephyr 4.5.1, merged with a copy in another namespace, give 13 builds from 24 when the file with the sources comes first. The thirteenth has an empty file as an input, which `merge` does not join. With the build file first, all 24 stay, because the sources of the copy are not known yet. The build file alone, merged with its copy, also gives 24, because its inputs are in other files.
+
+When two inputs give one IRI to relationships of builds that stay apart, `merge` exits with 2, as for every IRI with two contents. Before, it joined the builds and passed.

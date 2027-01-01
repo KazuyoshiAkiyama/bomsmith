@@ -32,7 +32,7 @@ pub struct Corrected {
     pub contradicted_complete: BTreeSet<Term>,
 }
 
-fn is_none(target: &Term) -> bool {
+pub(crate) fn is_none(target: &Term) -> bool {
     NONE.contains(&&*short(&key(target)))
 }
 

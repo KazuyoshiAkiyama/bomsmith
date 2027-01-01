@@ -5,9 +5,9 @@ use bomsmith_model::json::{Json, Number};
 use bomsmith_model::vocabulary::{iri, member, short};
 use toml::{Table, Value as Toml};
 
-use crate::component::{Component, Field, Sbom};
+use crate::component::{Component, Field, NO_ASSERTIONS, Sbom};
 use crate::cyclonedx_licenses::more_detailed_list;
-use crate::dependencies::{Corrected, reconcile_dependencies};
+use crate::dependencies::{Corrected, is_none, reconcile_dependencies};
 use crate::diff::label;
 use crate::document::{
     Content, NewDocument, Rest, document_ids, is_a, objects, remove_unused_nodes,
@@ -290,6 +290,51 @@ impl Contents<'_> {
     }
 }
 
+type InputsAndOutputs = HashMap<Term, BTreeSet<(&'static str, Term)>>;
+
+fn inputs_and_outputs(graph: &Graph) -> InputsAndOutputs {
+    let mut found = InputsAndOutputs::new();
+    for properties in graph.nodes.values() {
+        for kind in objects(properties, "relationshipType") {
+            let kind = match member("RelationshipType", &key(kind)) {
+                Some("hasInput") => "hasInput",
+                Some("hasOutput") => "hasOutput",
+                _ => continue,
+            };
+            for from in objects(properties, "from") {
+                let to = objects(properties, "to").map(|to| (kind, to.clone()));
+                found.entry(from.clone()).or_default().extend(to);
+            }
+        }
+    }
+    found
+}
+
+/// Elements with an equal identity are one. A build without a known input or output has none,
+/// because builds of different products can have equal properties.
+fn identity(
+    contents: &Contents,
+    of_builds: &InputsAndOutputs,
+    node: &Term,
+    properties: &Properties,
+) -> Option<String> {
+    let mut text = contents.of(properties);
+    if !is_a(properties, "build_Build") {
+        return Some(text);
+    }
+    let ends = of_builds.get(node)?;
+    let is_known = |to: &Term| !is_none(to) && !NO_ASSERTIONS.contains(&&*short(&key(to)));
+    if !ends.iter().any(|(_, to)| is_known(to)) {
+        return None;
+    }
+    let ends = ends.iter().map(|(kind, to)| {
+        let to = contents.new_name.get(to).unwrap_or(to);
+        format!("\n{kind} {}", key(to))
+    });
+    text.extend(ends.collect::<BTreeSet<String>>());
+    Some(text)
+}
+
 struct Merger<'s> {
     settings: &'s Settings<'s>,
     resolutions: &'s Resolutions,
@@ -456,8 +501,11 @@ impl Merger<'_> {
                 Some(Pair { first, last })
             })
             .collect();
-        let is_external = |(node, _): &(&Term, &Term)| !graph.nodes.contains_key(node);
-        let replaced = self.replaced_by.iter().filter(is_external);
+        let keeps_its_name = |(node, _): &(&Term, &Term)| {
+            let own = graph.nodes.get(node);
+            own.is_none_or(|properties| is_a(properties, "build_Build"))
+        };
+        let replaced = self.replaced_by.iter().filter(keeps_its_name);
         let mut new_name: HashMap<Term, Term> = replaced
             .map(|(node, new)| (node.clone(), new.clone()))
             .collect();
@@ -818,11 +866,26 @@ impl Merger<'_> {
         let is_element = |(node, properties): &(&Term, &Properties)| {
             matches!(node, Term::Iri(_)) && properties.get(&iri("creationInfo")).is_some()
         };
+        let (mut builds_of_first, builds_of_last) =
+            (inputs_and_outputs(&self.out), inputs_and_outputs(graph));
+        let name_in_first = |node: &Term| new_name.get(node).unwrap_or(node).clone();
+        for (build, ends) in &builds_of_last {
+            let build = name_in_first(build);
+            if self.out.nodes.contains_key(&build) {
+                let ends = ends.iter().map(|(kind, to)| (*kind, name_in_first(to)));
+                builds_of_first.entry(build).or_default().extend(ends);
+            }
+        }
         let known: HashSet<&Term> = Sbom::component_nodes(&self.out).collect();
         let first: HashMap<String, &Term> = (self.out.nodes.iter())
             .filter(is_element)
             .filter(|(node, _)| !known.contains(node))
-            .map(|(node, properties)| (of_first.of(properties), node))
+            .filter_map(|(node, properties)| {
+                Some((
+                    identity(&of_first, &builds_of_first, node, properties)?,
+                    node,
+                ))
+            })
             .collect();
         let components: HashSet<&Term> = components.iter().map(|c| &c.node).collect();
         let mut open: Vec<(&Term, &Properties)> = graph
@@ -841,7 +904,8 @@ impl Merger<'_> {
                 .iter()
                 .filter(|(node, _)| !new_name.contains_key(node))
                 .filter_map(|(node, properties)| {
-                    let first = first.get(&contents.of(properties))?;
+                    let first =
+                        first.get(&identity(&contents, &builds_of_last, node, properties)?)?;
                     Some(((*node).clone(), (*first).clone()))
                 })
                 .collect();
