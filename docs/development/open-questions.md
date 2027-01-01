@@ -1779,3 +1779,21 @@ When the first input had `NoAssertion` and a later one had a license, `merge` pu
 - B. Keep both relationships. The output then has an unknown and a known license for one component.
 - C. Report it with an `info:` line. The output keeps the wrong author.
 - D. Do nothing.
+
+## B90. What `slice` does with each relationship type
+
+The table of B73 followed 32 of the 59 types of SPDX 3.0.1 in one way. In the design review (rec-446 in the ledger), `NoneElement` joined components that have nothing in common, `testedOn` brought the parts of another product into the output, and the 583 child builds of Xen were followed in the wrong direction. The maintainer chose option A on 2027-01-02 (rec-460 in the ledger).
+
+- **A. Give every type its own treatment (adopted).** `TYPES` in `slice.rs` has the table, and `docs/slicing.md` has it for users. A test compares both for each type.
+- B. Correct only the two errors with `NoneElement` and with builds. The default output stays almost the same.
+- C. Only describe the behavior in the documents.
+- D. Do nothing.
+
+These details were not in the question to the maintainer:
+
+- `packagedBy` leads from the packaged form to its content, but not back. An output for one package must not name a bundle that has other products too.
+- `hasInput`, `hasOutput`, and `generates` without a scope count as `build`, because their definitions describe how an element was made. `usesTool` counts as every scope except `runtime`, because a tool can belong to any other phase.
+- Tests are software with dependencies of their own, so `slice` continues from `hasTest`.
+- With `--scope runtime`, `slice` does not go from a parent build to child builds when the relationship has the scope `build`.
+
+The maintainer also decided that a slice of a merged SBOM may have parts that only another input states (rec-461 in the ledger). `docs/slicing.md` describes it, and no `info:` line reports it.

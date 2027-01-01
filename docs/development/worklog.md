@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2027-01-02 | `slice` has a treatment for each of the 59 relationship types, in one table in the code and in `docs/slicing.md` (B90, option A of rec-460). |
 | 2027-01-02 | `merge` takes the license relationship of the later input when the earlier one has `NoAssertion`, so the license keeps its author (B89, option A of rec-473). |
 | 2027-01-02 | `merge` joins builds only with one IRI or with equal properties, inputs, and outputs (B88, option B of rec-471). |
 | 2027-01-02 | `merge` keeps every dependency, corrects a statement that contradicts it, and states each one once (B87, rec-459). `docs/merging.md` specifies what `merge` joins, with figures (rec-469). Detail documents for the other commands come next. |

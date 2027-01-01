@@ -17,18 +17,29 @@
 
 複数の経路で到達したコンポーネントも、出力には1回だけ含まれる。同じコンポーネントを2回探索することはないので、関係が循環していても `slice` は終了する。
 
-### 関係の向き
+### 関係の種類ごとの動作
 
-SPDX 3 の関係は、`from` の要素から `to` の要素への向きを持つ。どちらの端が構成要素であるかは、関係の種類によって異なる。`slice` は全体から構成要素の向きに探索する。`--up` を指定した場合は、構成要素から全体の向きに探索する。
+SPDX 3 の関係は、`from` の要素から `to` の要素への向きを持つ。どちらの端が構成要素であるかは、関係の種類によって異なる。`slice` は全体から構成要素の向きに探索する。`--up` を指定した場合は、構成要素から全体の向きに探索する。次の表は、SPDX 3.0.1 のすべての関係の種類を示す。
 
-| 構成要素の側 | 関係の種類 |
+| `slice` の動作 | 関係の種類 |
 | --- | --- |
-| `to` | `contains`、`dependsOn`、`descendantOf`、`expandsTo`、`hasAddedFile`、`hasDataFile`、`hasDependencyManifest`、`hasDistributionArtifact`、`hasDocumentation`、`hasDynamicLink`、`hasEvidence`、`hasExample`、`hasHost`、`hasInput`、`hasMetadata`、`hasOptionalComponent`、`hasOptionalDependency`、`hasPrerequisite`、`hasProvidedDependency`、`hasRequirement`、`hasSpecification`、`hasStaticLink`、`hasTest`、`hasTestCase`、`patchedBy`、`testedOn`、`trainedOn`、`usesTool` |
-| `from` | `ancestorOf`、`copiedTo`、`generates`、`hasOutput` |
+| `to` を選択して、その先へ進む | `contains`、`dependsOn`、`expandsTo`、`hasAddedFile`、`hasDataFile`、`hasDynamicLink`、`hasInput`、`hasOptionalComponent`、`hasOptionalDependency`、`hasPrerequisite`、`hasProvidedDependency`、`hasStaticLink`、`hasTest`、`hasTestCase`、`patchedBy`、`trainedOn`、`usesTool` |
+| `from` を選択して、その先へ進む | `copiedTo`、`generates`、`hasOutput`、`packagedBy` |
+| `to` を選択して、そこで停止する | `hasDependencyManifest`、`hasDocumentation`、`hasEvidence`、`hasExample`、`hasMetadata`、`hasRequirement`、`hasSpecification` |
+| `from` からは `to` を選択して停止する。`to` からは `from` を選択して、その先へ進む。 | `hasDistributionArtifact` |
+| `--type` で指定した場合だけ探索する | `hasHost`、`testedOn` |
+| 要素によって異なる（表の下で説明する） | `ancestorOf`、`descendantOf` |
+| 探索しない | `affects`、`amendedBy`、`availableFrom`、`configures`、`coordinatedBy`、`delegatedTo`、`describes`、`doesNotAffect`、`exploitCreatedBy`、`fixedBy`、`fixedIn`、`foundBy`、`hasAssessmentFor`、`hasAssociatedVulnerability`、`hasConcludedLicense`、`hasDeclaredLicense`、`hasDeletedFile`、`hasVariant`、`invokedBy`、`modifiedBy`、`other`、`publishedBy`、`reportedBy`、`republishedBy`、`serializedInArtifact`、`underInvestigationFor` |
 
-例えば、`hasOutput` は、`from` がビルド、`to` がその成果物の関係である。そのため、`slice` は成果物からビルドを選択し、そのビルドから `hasInput` の先にある入力を選択する。
+- `hasOutput` は、`from` がビルド、`to` がその成果物の関係である。そのため、`slice` は成果物からビルドを選択し、そのビルドから `hasInput` の先にある入力を選択する。
+- 文書、使用例、証拠は、コンポーネントについての情報である。その中身はコンポーネントの構成要素ではないので、`slice` はそこで停止する。
+- `hasDistributionArtifact` は、RPM のような、パッケージを配布するファイルを示す。`--root` でこのファイルを指定すると、パッケージとその構成要素も出力に含まれる。パッケージを指定すると、このファイルは出力に含まれるが、ファイルの中のほかのパッケージは含まれない。
+- `testedOn` と `hasHost` の先は、テストやビルドを実行したシステムのような、別の製品である。
+- ビルドの間の `ancestorOf` は、ビルドからその子ビルドへの関係である。`slice` は、ビルドの子ビルドを選択するが、子ビルドの親は選択しない。ビルド以外の要素の間では、どちらの種類も製品の別のバージョンを示すので、`--type` で指定した場合だけ探索する。このときは、子孫から祖先の向きに進む。
 
-`amendedBy`、`hasVariant`、`packagedBy` のように、この表にない種類の関係は探索しない。`--type` を指定した場合は、指定した種類の関係だけを探索する。
+`--type` を指定した場合は、指定した種類の関係だけを探索する。探索しない種類を指定すると、エラーになる。
+
+`NoneElement` と `NoAssertionElement` はコンポーネントではなく、対象がないこと、または作成者が知らないことを表す。`slice` は、これらの先へ進まない。また、どのオプションでも、この記述を出力に残す。
 
 ## スコープの指定による違い
 
@@ -46,9 +57,15 @@ SPDX 3 の関係は、`from` の要素から `to` の要素への向きを持つ
 | `test` | 探索しない | 探索する |
 | `build` | [ビルドを通る場合](#ビルド)だけ探索する | [ビルドを通る場合](#ビルド)だけ探索する |
 | `design`、`development`、`other` | 探索しない | 探索しない |
-| スコープなし | 探索する | 探索する |
+| スコープなし | 次の表の種類を除いて探索する | 次の表の種類を除いて探索する |
 
-スコープのない関係を探索するのは、ほかのフェーズの関係であるとは入力に書かれていないためである。SPDX 2.3 と CycloneDX の SBOM の多くは、このような依存関係だけを持つ。
+スコープのない関係を探索するのは、ほかのフェーズの関係であるとは入力に書かれていないためである。SPDX 2.3 と CycloneDX の SBOM の多くは、このような依存関係だけを持つ。ただし、名前がフェーズを示す種類もある。このような関係にスコープがない場合、`slice` は次のスコープとみなす。これは SPDX 3 の定義ではないので、入力にスコープがあれば、それを優先する。
+
+| スコープのない関係の種類 | みなすスコープ |
+| --- | --- |
+| `hasTest`、`hasTestCase`、`testedOn` | `test` |
+| `generates`、`hasHost`、`hasInput`、`hasOutput` | `build` |
+| `usesTool` | `runtime` 以外のすべて |
 
 ### ビルド
 
@@ -130,7 +147,7 @@ SBOM にすべての関係が書かれているとは限らないので、出力
 
 | 理由 | 行の文 | 報告のメンバー |
 | --- | --- | --- |
-| 指定したコンポーネントに、構成要素や依存先への関係がない。または、その先が `NoAssertionElement` だけである。`hasDistributionArtifact` はパッケージのファイルを示す関係なので、数えない。 | `the input does not state the parts or dependencies of …` | `rootsWithoutParts`、`componentsNotReached` |
+| 指定したコンポーネントに、構成要素や依存先への関係がない。または、その先が `NoAssertionElement` だけである。`hasDocumentation` のように、`slice` が先へ進まない種類の関係は数えない。 | `the input does not state the parts or dependencies of …` | `rootsWithoutParts`、`componentsNotReached` |
 | ビルドの入力に用途がない | `--scope runtime left out inputs of builds that have no primary purpose: …` | `buildInputsWithoutPurpose` |
 | 開発用の印を持つコンポーネントに、選択したコンポーネント（入力のルートを除く）が依存している | `--scope left out components that have the mark of a development dependency, but that a component in the output depends on: …` | `developmentInUse` |
 
@@ -139,6 +156,12 @@ SBOM にすべての関係が書かれているとは限らないので、出力
 1つ目の理由で停止した場合は、依存関係を書く生成ツールか形式で SBOM を作成する。2つ目と3つ目の場合は、`--scope` なしでも `slice` を実行し、2つの出力を [`bomsmith diff`](usage.md#2つの-sbom-の比較) などで比較する。
 
 `slice` は、入力にないコンポーネントでも停止する。そのコンポーネントを指す関係を探索した場合、その識別子は出力に残るが、`--drop-references` を指定すると除かれる。
+
+### マージした SBOM からの取り出し
+
+[`merge`](merging.md) は、複数の入力にあるコンポーネントを1つにまとめ、まとめたコンポーネントはすべての入力の関係を持つ。そのため、マージした SBOM に `slice` を使うと、共有するコンポーネントについてほかの入力だけが記述した構成要素、作成者、VEX の記述も出力に含まれる。例えば、入力1に `shop` が `openssl` に依存すると書かれ、入力2に `openssl` が `zlib` に依存すると書かれているとする。マージした SBOM から `shop` を取り出すと `zlib` が含まれるが、入力1から取り出すと含まれない。
+
+1つの入力の記述だけが必要な場合は、マージする前に、その入力に `slice` を使う。
 
 ### 実際の SBOM での例
 

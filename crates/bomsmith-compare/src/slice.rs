@@ -16,38 +16,61 @@ use crate::merge::Settings;
 use crate::text::{canonical_purl, digest};
 use crate::vex::cyclonedx_vulnerability;
 
-const PARTS: [&str; 28] = [
-    "contains",
-    "dependsOn",
-    "descendantOf",
-    "expandsTo",
-    "hasAddedFile",
-    "hasDataFile",
-    "hasDependencyManifest",
-    "hasDistributionArtifact",
-    "hasDocumentation",
-    "hasDynamicLink",
-    "hasEvidence",
-    "hasExample",
-    "hasHost",
-    "hasInput",
-    "hasMetadata",
-    "hasOptionalComponent",
-    "hasOptionalDependency",
-    "hasPrerequisite",
-    "hasProvidedDependency",
-    "hasRequirement",
-    "hasSpecification",
-    "hasStaticLink",
-    "hasTest",
-    "hasTestCase",
-    "patchedBy",
-    "testedOn",
-    "trainedOn",
-    "usesTool",
+/// How `slice` treats a relationship type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Role {
+    /// `to` is a part of `from`, or `from` needs it.
+    Part,
+    /// `to` comes from `from`.
+    Origin,
+    /// `to` tells something about `from`, so its own parts are no parts of `from`.
+    About,
+    /// `to` is a file that has `from` in it, and can have other packages too.
+    Package,
+    /// `to` is a product of its own, so only `--type` follows it.
+    Requested,
+    /// Between builds, `to` is a part of `from`. Otherwise `to` is another product that comes from `from`.
+    Ancestor,
+    /// The reverse of `Ancestor`.
+    Descendant,
+}
+
+/// The scopes apply to a relationship that has none of its own. Without them, `slice` always follows it.
+const TYPES: [(&str, Role, &[&str]); 33] = [
+    ("ancestorOf", Role::Ancestor, &[]),
+    ("contains", Role::Part, &[]),
+    ("copiedTo", Role::Origin, &[]),
+    ("dependsOn", Role::Part, &[]),
+    ("descendantOf", Role::Descendant, &[]),
+    ("expandsTo", Role::Part, &[]),
+    ("generates", Role::Origin, &["build"]),
+    ("hasAddedFile", Role::Part, &[]),
+    ("hasDataFile", Role::Part, &[]),
+    ("hasDependencyManifest", Role::About, &[]),
+    ("hasDistributionArtifact", Role::Package, &[]),
+    ("hasDocumentation", Role::About, &[]),
+    ("hasDynamicLink", Role::Part, &[]),
+    ("hasEvidence", Role::About, &[]),
+    ("hasExample", Role::About, &[]),
+    ("hasHost", Role::Requested, &["build"]),
+    ("hasInput", Role::Part, &["build"]),
+    ("hasMetadata", Role::About, &[]),
+    ("hasOptionalComponent", Role::Part, &[]),
+    ("hasOptionalDependency", Role::Part, &[]),
+    ("hasOutput", Role::Origin, &["build"]),
+    ("hasPrerequisite", Role::Part, &[]),
+    ("hasProvidedDependency", Role::Part, &[]),
+    ("hasRequirement", Role::About, &[]),
+    ("hasSpecification", Role::About, &[]),
+    ("hasStaticLink", Role::Part, &[]),
+    ("hasTest", Role::Part, &["test"]),
+    ("hasTestCase", Role::Part, &["test"]),
+    ("packagedBy", Role::Origin, &[]),
+    ("patchedBy", Role::Part, &[]),
+    ("testedOn", Role::Requested, &["test"]),
+    ("trainedOn", Role::Part, &[]),
+    ("usesTool", Role::Part, &NOT_RUNTIME),
 ];
-/// `to` comes from `from`.
-const PRODUCTS: [&str; 4] = ["ancestorOf", "copiedTo", "generates", "hasOutput"];
 /// `from` is a vulnerability, and `to` has the statement about it.
 const ASSESSMENTS: [&str; 5] = [
     "affects",
@@ -56,9 +79,9 @@ const ASSESSMENTS: [&str; 5] = [
     "hasAssessmentFor",
     "underInvestigationFor",
 ];
-const NOT_FOLLOWED: [&str; 3] = ["amendedBy", "hasVariant", "packagedBy"];
+const NOT_FOLLOWED: [&str; 2] = ["amendedBy", "hasVariant"];
 const SCOPES: [&str; 6] = ["build", "design", "development", "other", "runtime", "test"];
-const SCOPES_OF_CYCLONEDX_EXCLUDED: [&str; 5] = ["build", "design", "development", "other", "test"];
+const NOT_RUNTIME: [&str; 5] = ["build", "design", "development", "other", "test"];
 const DEVELOPMENT: &[&str] = &["development"];
 const COLLECTIONS: [&str; 5] = [
     "SpdxDocument",
@@ -82,9 +105,9 @@ pub struct Choice<'s> {
     pub roots: Vec<&'s str>,
     pub direction: Direction,
     pub depth: Option<usize>,
-    /// The relationship types to follow. When empty, every type that names a part is followed.
+    /// The relationship types to follow. When empty, every type in `TYPES` is followed, except `Role::Requested`.
     pub types: Vec<&'s str>,
-    /// The scopes to follow. A relationship without a scope is always followed.
+    /// The scopes to follow. `TYPES` has the scopes of a relationship without one.
     pub scopes: Vec<&'s str>,
     pub drops_references: bool,
 }
@@ -126,39 +149,106 @@ fn edge(properties: &Properties) -> Option<Edge<'_>> {
     })
 }
 
+/// Which ends of a relationship are parts of the other end.
+#[derive(Default)]
+struct Ends {
+    to: Option<Pass>,
+    from: Option<Pass>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pass {
+    Through,
+    /// The part is taken, and its own parts are not.
+    Stop,
+}
+
+impl Edge<'_> {
+    fn scopes(&self) -> &[&str] {
+        match &self.scope {
+            Some(scope) => std::slice::from_ref(scope),
+            None => TYPES
+                .iter()
+                .find(|(kind, ..)| *kind == self.kind)
+                .map_or(&[], |(.., scopes)| scopes),
+        }
+    }
+}
+
 impl Choice<'_> {
     fn takes_type(&self, kind: &str) -> bool {
         self.types.is_empty() || self.types.contains(&kind)
     }
 
-    fn takes(&self, scope: Option<&str>) -> bool {
-        self.scopes.is_empty() || scope.is_none_or(|scope| self.scopes.contains(&scope))
+    fn takes(&self, scopes: &[&str]) -> bool {
+        self.scopes.is_empty()
+            || scopes.is_empty()
+            || scopes.iter().any(|scope| self.scopes.contains(scope))
     }
 
     /// The scope `build` of an input or output tells when the build ran.
     fn crosses_builds(&self, edge: &Edge) -> bool {
-        edge.scope == Some("build")
+        edge.scopes() == ["build"]
             && ["hasInput", "hasOutput"].contains(&edge.kind)
             && self.scopes.contains(&"runtime")
             && !self.scopes.contains(&"build")
     }
 
-    fn next<'g>(&self, graph: &'g Graph) -> HashMap<&'g Term, Vec<&'g Term>> {
+    fn ends(&self, graph: &Graph, edge: &Edge) -> Ends {
+        let to = |pass| Ends {
+            to: Some(pass),
+            from: None,
+        };
+        let from = Ends {
+            to: None,
+            from: Some(Pass::Through),
+        };
+        let Some((_, role, _)) = TYPES.iter().find(|(kind, ..)| *kind == edge.kind) else {
+            return Ends::default();
+        };
+        let is_requested = self.types.contains(&edge.kind);
+        match role {
+            Role::Part => to(Pass::Through),
+            Role::Origin => from,
+            Role::About => to(Pass::Stop),
+            Role::Package => Ends {
+                to: Some(Pass::Stop),
+                ..from
+            },
+            Role::Requested if is_requested => to(Pass::Through),
+            Role::Requested => Ends::default(),
+            Role::Ancestor | Role::Descendant => {
+                let is_build = |node: &&Term| {
+                    let properties = graph.nodes.get(*node);
+                    properties.is_some_and(|of| is_a(of, "build_Build"))
+                };
+                let is_of_builds = is_build(&edge.from) || edge.to.iter().any(is_build);
+                if !is_of_builds && !is_requested {
+                    Ends::default()
+                } else if (*role == Role::Ancestor) == is_of_builds {
+                    to(Pass::Through)
+                } else {
+                    from
+                }
+            }
+        }
+    }
+
+    fn next<'g>(&self, graph: &'g Graph) -> HashMap<&'g Term, Vec<(&'g Term, Pass)>> {
         let edges: Vec<Edge> = graph.nodes.values().filter_map(edge).collect();
         let is_content = |node: &Term| has_purpose(graph, node, &["archive", "install"]);
         let inputs = edges.iter().filter(|edge| edge.kind == "hasInput");
         let with_content = inputs.filter(|edge| edge.to.iter().any(|to| is_content(to)));
         let with_content: HashSet<&Term> = with_content.map(|edge| edge.from).collect();
-        let mut next: HashMap<&Term, Vec<&Term>> = HashMap::new();
+        let mut next: HashMap<&Term, Vec<(&Term, Pass)>> = HashMap::new();
         for edge in edges {
-            let is_down = PARTS.contains(&edge.kind);
-            if !self.takes_type(edge.kind) || !(is_down || PRODUCTS.contains(&edge.kind)) {
+            if !self.takes_type(edge.kind) || is_no_element(edge.from) {
                 continue;
             }
-            let goes_from = is_down == (self.direction == Direction::Down);
-            let takes_scope = self.takes(edge.scope);
+            let ends = self.ends(graph, &edge);
+            let takes_scope = self.takes(edge.scopes());
             let crosses = !takes_scope && self.crosses_builds(&edge);
-            for to in edge.to {
+            for to in edge.to.iter().filter(|to| !is_no_element(to)) {
                 let has_content = match edge.kind {
                     "hasInput" => is_content(to),
                     _ => with_content.contains(edge.from),
@@ -166,16 +256,26 @@ impl Choice<'_> {
                 if !takes_scope && !(crosses && has_content) {
                     continue;
                 }
-                let (start, end) = if goes_from {
-                    (edge.from, to)
-                } else {
-                    (to, edge.from)
-                };
-                next.entry(start).or_default().push(end);
+                for (pass, whole, part) in [(ends.to, edge.from, *to), (ends.from, *to, edge.from)]
+                {
+                    let Some(pass) = pass else {
+                        continue;
+                    };
+                    let (start, end) = match self.direction {
+                        Direction::Down => (whole, part),
+                        Direction::Up => (part, whole),
+                    };
+                    next.entry(start).or_default().push((end, pass));
+                }
             }
         }
         next
     }
+}
+
+/// `NoneElement` and `NoAssertionElement` are values that state something, and no components.
+fn is_no_element(node: &Term) -> bool {
+    ["NoneElement", "NoAssertionElement"].contains(&&*short(&key(node)))
 }
 
 fn has_purpose(graph: &Graph, node: &Term, purposes: &[&str]) -> bool {
@@ -207,7 +307,7 @@ fn scopes_of_cyclonedx_marks(graph: &Graph, node: &Term) -> Option<&'static [&'s
         }
         is_excluded |= has(&entry, "bomsmith:cdx:scope", "\"excluded\"");
     }
-    is_excluded.then_some(&SCOPES_OF_CYCLONEDX_EXCLUDED)
+    is_excluded.then_some(&NOT_RUNTIME)
 }
 
 struct Parts<'g> {
@@ -217,9 +317,11 @@ struct Parts<'g> {
 
 struct Slicer<'g> {
     graph: &'g Graph,
-    drops_references: bool,
+    choice: &'g Choice<'g>,
     parts: Parts<'g>,
     chosen: HashSet<&'g Term>,
+    /// The chosen elements whose parts belong to the slice too.
+    passed: HashSet<&'g Term>,
     attached: HashSet<&'g Term>,
     rejected_development_in_use: HashSet<&'g Term>,
     near_enough_for_inputs: HashSet<&'g Term>,
@@ -265,6 +367,7 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
     let rest = new.take_out("s-", graph);
     let graph = &rest.graph;
     let components = Sbom::new(graph, settings.classes).components;
+    let types = TYPES.map(|(kind, ..)| kind);
     let mut parts = Parts {
         parts: Sbom::component_nodes(graph).collect(),
         collections: HashSet::new(),
@@ -277,18 +380,18 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
             parts.collections.insert(node);
         }
         if let Some(edge) = edge(properties) {
-            let is_external = |node: &&Term| !graph.nodes.contains_key(*node);
+            let is_external =
+                |node: &&Term| !graph.nodes.contains_key(*node) && !is_no_element(node);
             let is_assessment = ASSESSMENTS.contains(&edge.kind);
             if !is_assessment {
                 parts.parts.extend(Some(edge.from).filter(is_external));
             }
-            let kinds = [&PARTS[..], &PRODUCTS[..], &NOT_FOLLOWED[..]];
-            if is_assessment || kinds.iter().any(|kinds| kinds.contains(&edge.kind)) {
+            let is_of_components = types.contains(&edge.kind) || NOT_FOLLOWED.contains(&edge.kind);
+            if is_assessment || is_of_components {
                 parts.parts.extend(edge.to.into_iter().filter(is_external));
             }
         }
     }
-    let types = [&PARTS[..], &PRODUCTS[..]].concat();
     for (option, names, known) in [
         ("--type", &choice.types, &types[..]),
         ("--scope", &choice.scopes, &SCOPES[..]),
@@ -321,9 +424,10 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
     });
     let mut slicer = Slicer {
         graph,
-        drops_references: choice.drops_references,
+        choice,
         parts,
         chosen: HashSet::new(),
+        passed: HashSet::new(),
         attached: of_document.collect(),
         rejected_development_in_use: HashSet::new(),
         near_enough_for_inputs: HashSet::new(),
@@ -334,8 +438,8 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
         .values()
         .flat_map(|of| objects(of, "rootElement"));
     let all_of_input = Vec::from_iter(of_input.iter().copied().chain(of_collections));
-    slicer.follow(&roots, &all_of_input, choice);
-    let inputs_without_purpose = slicer.inputs_without_purpose(choice);
+    slicer.follow(&roots, &all_of_input);
+    let inputs_without_purpose = slicer.inputs_without_purpose();
     let is_cut = slicer.chosen.len() < slicer.parts.parts.len();
     slicer.attach();
     let is_chosen = |component: &&Component| slicer.chosen.contains(&component.node);
@@ -364,7 +468,7 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
         label.unwrap_or_else(|| key(node).into_owned())
     };
     let shown: Vec<String> = roots.iter().map(&shown_of).collect();
-    let stated = elements_with_stated_parts(graph);
+    let stated = elements_with_stated_parts(graph, choice);
     let not_reached = count_not_reached(graph, &components, &all_of_input);
     let without_parts = roots.iter().zip(&shown);
     let without_parts = without_parts
@@ -422,16 +526,18 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
     })
 }
 
-fn elements_with_stated_parts(graph: &Graph) -> HashSet<&Term> {
+fn elements_with_stated_parts<'g>(graph: &'g Graph, choice: &Choice) -> HashSet<&'g Term> {
     let mut stated = HashSet::new();
     for edge in graph.nodes.values().filter_map(edge) {
-        let is_unknown = |to: &&Term| NO_ASSERTIONS.contains(&&*short(&key(to)));
-        if edge.kind == "hasDistributionArtifact" || edge.to.iter().all(is_unknown) {
+        let is_unknown = |node: &&Term| NO_ASSERTIONS.contains(&&*short(&key(node)));
+        if is_unknown(&edge.from) || edge.to.iter().all(is_unknown) {
             continue;
         }
-        if PARTS.contains(&edge.kind) {
+        let ends = choice.ends(graph, &edge);
+        if ends.to == Some(Pass::Through) {
             stated.insert(edge.from);
-        } else if PRODUCTS.contains(&edge.kind) {
+        }
+        if ends.from.is_some() {
             stated.extend(edge.to);
         }
     }
@@ -449,10 +555,12 @@ fn count_not_reached(graph: &Graph, components: &[Component], roots: &[&Term]) -
     };
     let next = everything.next(graph);
     let mut reached: HashSet<&Term> = roots.iter().copied().collect();
+    let mut passed = reached.clone();
     let mut open = roots.to_vec();
     while let Some(node) = open.pop() {
-        for end in next.get(node).into_iter().flatten() {
-            if reached.insert(end) {
+        for (end, pass) in next.get(node).into_iter().flatten() {
+            reached.insert(end);
+            if *pass == Pass::Through && passed.insert(end) {
                 open.push(end);
             }
         }
@@ -492,10 +600,12 @@ impl Out {
 }
 
 impl<'g> Slicer<'g> {
-    fn follow(&mut self, roots: &[&'g Term], roots_of_input: &[&Term], choice: &Choice) {
+    fn follow(&mut self, roots: &[&'g Term], roots_of_input: &[&Term]) {
+        let choice = self.choice;
         let next = choice.next(self.graph);
         let mut open: VecDeque<(&'g Term, usize)> = roots.iter().map(|root| (*root, 0)).collect();
         self.chosen.extend(roots);
+        self.passed.extend(roots);
         for node in open.clone() {
             self.add_file_of_snippet(node.0);
         }
@@ -506,29 +616,36 @@ impl<'g> Slicer<'g> {
             if choice.depth.is_some_and(|most| depth >= most) {
                 continue;
             }
-            for end in next.get(node).into_iter().flatten() {
+            for (end, pass) in next.get(node).into_iter().flatten() {
+                let stops = *pass == Pass::Stop;
+                if stops && choice.direction == Direction::Up && depth > 0 {
+                    continue;
+                }
                 let is_dropped = choice.drops_references && !self.graph.nodes.contains_key(*end);
                 let mark = scopes_of_cyclonedx_marks(self.graph, end)
-                    .filter(|scopes| !scopes.iter().any(|of| choice.takes(Some(of))));
+                    .filter(|scopes| !choice.takes(scopes));
                 if mark == Some(DEVELOPMENT)
                     && choice.direction == Direction::Down
                     && !roots_of_input.contains(&node)
                 {
                     self.rejected_development_in_use.insert(end);
                 }
-                if !is_dropped
-                    && mark.is_none()
-                    && self.parts.parts.contains(end)
-                    && self.chosen.insert(end)
-                {
+                if is_dropped || mark.is_some() || !self.parts.parts.contains(end) {
+                    continue;
+                }
+                if self.chosen.insert(end) {
                     self.add_file_of_snippet(end);
+                }
+                let goes_on = !stops || choice.direction == Direction::Up;
+                if goes_on && self.passed.insert(end) {
                     open.push_back((end, depth + 1));
                 }
             }
         }
     }
 
-    fn inputs_without_purpose(&self, choice: &Choice) -> usize {
+    fn inputs_without_purpose(&self) -> usize {
+        let choice = self.choice;
         let follows_builds = ["hasInput", "hasOutput"]
             .iter()
             .all(|kind| choice.takes_type(kind));
@@ -537,7 +654,7 @@ impl<'g> Slicer<'g> {
         }
         let edges = || {
             let edges = self.graph.nodes.values().filter_map(edge);
-            edges.filter(|edge| !choice.takes(edge.scope) && choice.crosses_builds(edge))
+            edges.filter(|edge| !choice.takes(edge.scopes()) && choice.crosses_builds(edge))
         };
         let outputs = edges().filter(|edge| edge.kind == "hasOutput");
         let outputs = outputs.filter(|edge| {
@@ -640,12 +757,13 @@ impl<'g> Slicer<'g> {
         let names_part = edge.to.iter().any(|to| self.chosen.contains(*to));
         let is_from_kept = self.is_kept(edge.from);
         let has_rest = edge.to.iter().any(|to| !self.is_outside(to));
+        let ends = self.choice.ends(self.graph, &edge);
         if self.is_outside(edge.from) {
-            return names_part
-                && PRODUCTS.contains(&edge.kind)
-                && self.parts.parts.contains(edge.from);
+            return ends.from.is_some()
+                && self.parts.parts.contains(edge.from)
+                && edge.to.iter().any(|to| self.passed.contains(*to));
         }
-        let is_cut = self.chosen.contains(edge.from) && PARTS.contains(&edge.kind);
+        let is_cut = self.passed.contains(edge.from) && ends.to.is_some();
         names_part || (is_from_kept && (has_rest || is_cut))
     }
 
@@ -656,7 +774,7 @@ impl<'g> Slicer<'g> {
 
     /// Without the part that it assesses, a statement would be about the whole product.
     fn loses_assessed_element(&self, properties: &Properties) -> bool {
-        self.drops_references && self.assessed_element_outside(properties).is_some()
+        self.choice.drops_references && self.assessed_element_outside(properties).is_some()
     }
 
     fn write(&self, out: &mut Out) {
@@ -684,7 +802,8 @@ impl<'g> Slicer<'g> {
         if self.is_outside(edge.from) && !out.refer(edge.from) {
             return;
         }
-        let names_parts = self.chosen.contains(edge.from) && PARTS.contains(&edge.kind);
+        let ends = self.choice.ends(self.graph, edge);
+        let names_parts = self.passed.contains(edge.from) && ends.to.is_some();
         let mut kept = Vec::new();
         for to in &edge.to {
             let is_part = self.parts.parts.contains(to);

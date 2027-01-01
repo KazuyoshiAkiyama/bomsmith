@@ -17,6 +17,13 @@ This file lists the changes in each version of bomsmith that a user can notice.
 - When only a later input has a license for a component, `merge` keeps the author and the date of this license. Before, the output stated it in the name of the author of the earlier input, which had `NOASSERTION`.
 - `diff` and `drift` read `packageFileName` of SPDX 2.3 and its checksums as values of the package, with the name `fileName`. An update of such a package is one change. Before, the file was a second component.
 - `diff`, `drift`, and `merge` show a license without an identifier by its name in the input, such as `"BSD-like"`. Before, they showed an identifier that bomsmith had made, such as `LicenseRef-bomsmith-7dcd871a75fd34d2`.
+- `slice` treats every relationship type of SPDX 3.0.1 as [a table](docs/slicing.md#what-slice-does-with-each-type) specifies:
+  - It selects documents, examples, and evidence, but not what they contain.
+  - It follows `testedOn`, `hasHost`, and, between elements that are not builds, `ancestorOf` and `descendantOf` only when `--type` names them.
+  - It goes from a build to its child builds. Before, it went from the child to the parent.
+  - It goes from a distributed file, such as an RPM, to the package in it.
+  - It keeps a statement with `NoneElement` or `NoAssertionElement` with every option, and does not go through these elements. Before, `--drop-references` removed it.
+  - With `--scope`, a type such as `hasTest` or `usesTool` no longer counts as `runtime` when the input has no scope.
 - `slice --scope runtime` goes through a build to the inputs with the purpose `install` or `archive`, such as the packages of a Yocto image. Before, it stopped at the image.
 - `slice --scope` reads the marks of CycloneDX components. With `--scope runtime`, it leaves out components with `scope: excluded` and development dependencies of npm.
 - `slice` prints an `info:` line when the input does not state the parts of a named component, when an input of a build has no purpose, or when a component in the output depends on one with a development mark. The report has `rootsWithoutParts`, `componentsNotReached`, `buildInputsWithoutPurpose`, and `developmentInUse`.

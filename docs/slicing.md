@@ -17,18 +17,29 @@ These rules apply with every option. `--up` reverses the direction. `--type`, `-
 
 A component that several paths reach is in the output once. `slice` visits each component once, so it also ends when the relationships form a cycle.
 
-### Direction of a relationship
+### What slice does with each type
 
-A relationship of SPDX 3 goes from the element in `from` to the elements in `to`. Which end is the part depends on the type. `slice` goes from the whole to the part, and `--up` goes from the part to the whole.
+A relationship of SPDX 3 goes from the element in `from` to the elements in `to`. Which end is the part depends on the type. `slice` goes from the whole to the part, and `--up` goes from the part to the whole. This table has every relationship type of SPDX 3.0.1.
 
-| The part is in | Types |
+| What `slice` does | Types |
 | --- | --- |
-| `to` | `contains`, `dependsOn`, `descendantOf`, `expandsTo`, `hasAddedFile`, `hasDataFile`, `hasDependencyManifest`, `hasDistributionArtifact`, `hasDocumentation`, `hasDynamicLink`, `hasEvidence`, `hasExample`, `hasHost`, `hasInput`, `hasMetadata`, `hasOptionalComponent`, `hasOptionalDependency`, `hasPrerequisite`, `hasProvidedDependency`, `hasRequirement`, `hasSpecification`, `hasStaticLink`, `hasTest`, `hasTestCase`, `patchedBy`, `testedOn`, `trainedOn`, `usesTool` |
-| `from` | `ancestorOf`, `copiedTo`, `generates`, `hasOutput` |
+| Selects `to` and continues from it | `contains`, `dependsOn`, `expandsTo`, `hasAddedFile`, `hasDataFile`, `hasDynamicLink`, `hasInput`, `hasOptionalComponent`, `hasOptionalDependency`, `hasPrerequisite`, `hasProvidedDependency`, `hasStaticLink`, `hasTest`, `hasTestCase`, `patchedBy`, `trainedOn`, `usesTool` |
+| Selects `from` and continues from it | `copiedTo`, `generates`, `hasOutput`, `packagedBy` |
+| Selects `to` and stops there | `hasDependencyManifest`, `hasDocumentation`, `hasEvidence`, `hasExample`, `hasMetadata`, `hasRequirement`, `hasSpecification` |
+| From `from`, selects `to` and stops there. From `to`, selects `from` and continues. | `hasDistributionArtifact` |
+| Follows it only when `--type` names it | `hasHost`, `testedOn` |
+| Depends on the elements, see below | `ancestorOf`, `descendantOf` |
+| Does not follow it | `affects`, `amendedBy`, `availableFrom`, `configures`, `coordinatedBy`, `delegatedTo`, `describes`, `doesNotAffect`, `exploitCreatedBy`, `fixedBy`, `fixedIn`, `foundBy`, `hasAssessmentFor`, `hasAssociatedVulnerability`, `hasConcludedLicense`, `hasDeclaredLicense`, `hasDeletedFile`, `hasVariant`, `invokedBy`, `modifiedBy`, `other`, `publishedBy`, `reportedBy`, `republishedBy`, `serializedInArtifact`, `underInvestigationFor` |
 
-For example, `hasOutput` goes from a build to its product. `slice` therefore goes from the product to the build, and from there along `hasInput` to the inputs of the build.
+- `hasOutput` goes from a build to its product. `slice` therefore goes from the product to the build, and from there along `hasInput` to the inputs of the build.
+- A document, an example, or evidence tells something about a component. What it contains is not a part of the component, so `slice` stops there.
+- `hasDistributionArtifact` names the file that a package comes in, such as an RPM. When you name the file with `--root`, you get the package and its parts. When you name the package, you get the file, but not the other packages in it.
+- `testedOn` and `hasHost` lead to another product, such as the system on which a test or a build ran.
+- Between builds, `ancestorOf` goes from a build to its child builds. `slice` selects the child builds of a build, and not the parent of a child. Between other elements, both types lead to another version of a product, so `slice` follows them only when `--type` names them. It then goes from the descendant to the ancestor.
 
-`slice` does not follow a type that is not in the table, such as `amendedBy`, `hasVariant`, or `packagedBy`. With `--type`, it follows only the named types.
+With `--type`, `slice` follows only the named types. A type that it does not follow is an error.
+
+`NoneElement` and `NoAssertionElement` are not components. They state that there is nothing, or that the author does not know. `slice` does not go through them, and it keeps the statement with every option.
 
 ## What the scope option changes
 
@@ -46,9 +57,15 @@ Without `--scope`, `slice` follows relationships of every scope. With `--scope`,
 | `test` | Not followed | Followed |
 | `build` | Followed only [through a build](#builds) | Followed only [through a build](#builds) |
 | `design`, `development`, `other` | Not followed | Not followed |
-| No scope | Followed | Followed |
+| No scope | Followed, except for the types in the next table | Followed, except for the types in the next table |
 
-`slice` follows a relationship without a scope because the input does not say that it applies to another phase. Most SBOMs in SPDX 2.3 and CycloneDX have such dependencies only.
+`slice` follows a relationship without a scope because the input does not say that it applies to another phase. Most SBOMs in SPDX 2.3 and CycloneDX have such dependencies only. The name of some types already tells the phase. Without a scope, `slice` reads them as follows. SPDX 3 does not define this, so a scope in the input always comes first.
+
+| Type without a scope | Read as |
+| --- | --- |
+| `hasTest`, `hasTestCase`, `testedOn` | `test` |
+| `generates`, `hasHost`, `hasInput`, `hasOutput` | `build` |
+| `usesTool` | Every scope except `runtime` |
 
 ### Builds
 
@@ -130,7 +147,7 @@ The output can be smaller than you expect, because an SBOM does not always state
 
 | Reason | Text of the line | Member of the report |
 | --- | --- | --- |
-| A named component has no relationship to a part or a dependency, or only to `NoAssertionElement`. `hasDistributionArtifact` does not count, because it names the file of the package. | `the input does not state the parts or dependencies of …` | `rootsWithoutParts`, `componentsNotReached` |
+| A named component has no relationship to a part or a dependency, or only to `NoAssertionElement`. Types at which `slice` stops, such as `hasDocumentation`, do not count. | `the input does not state the parts or dependencies of …` | `rootsWithoutParts`, `componentsNotReached` |
 | An input of a build has no purpose | `--scope runtime left out inputs of builds that have no primary purpose: …` | `buildInputsWithoutPurpose` |
 | A component has the development mark, and a selected component that is not a root of the input depends on it | `--scope left out components that have the mark of a development dependency, but that a component in the output depends on: …` | `developmentInUse` |
 
@@ -139,6 +156,12 @@ The output can be smaller than you expect, because an SBOM does not always state
 For the first reason, make the SBOM with a generator or a format that states the dependencies. For the second and the third, run `slice` without `--scope` and compare the two outputs, for example with [`bomsmith diff`](usage.md#compare-two-sboms).
 
 `slice` also stops at a component that is not in the input. When `slice` followed the relationship to it, the output keeps its identifier, and `--drop-references` removes it.
+
+### A slice of a merged SBOM
+
+[`merge`](merging.md) joins a component that several inputs have, and the joined component has the relationships of every input. A slice of the output therefore also has the parts, the creators, and the VEX statements that only another input states for a shared component. For example, input 1 states that `shop` depends on `openssl`, and input 2 states that `openssl` depends on `zlib`. A slice of `shop` from the merged SBOM has `zlib`, and a slice of input 1 does not.
+
+To get only what one input states, use `slice` on this input before you merge.
 
 ### Examples with real SBOMs
 

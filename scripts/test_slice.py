@@ -2,6 +2,7 @@
 import copy
 import json
 import pathlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -12,6 +13,8 @@ from binary import BOMSMITH
 from random_spdx2 import random_document
 from test_diff import CONTEXT, cyclonedx, package, spdx2
 from test_merge import as_spdx3, nodes
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
 def slice_of(document, *options):
@@ -116,6 +119,83 @@ class Slice(unittest.TestCase):
             {"type": "Person", "spdxId": "https://e.org/ann", "name": "Ann", **ids}, *elements,
             {"type": "SpdxDocument", "spdxId": "https://e.org/doc", "rootElement": [elements[0]["spdxId"]], "import": external, "namespaceMap": namespaces,
              "profileConformance": ["core", "software"], **ids}]}
+
+    def test_every_type_does_what_the_document_says(self):
+        text = (ROOT / "docs/slicing.md").read_text(encoding="utf-8")
+        table = text.split("### What slice does with each type")[1].split("\n\n")[2]
+        types = {kind: row.split(" | ")[0][2:] for row in table.splitlines()[2:] for kind in re.findall("`([^`]*)`", row.split(" | ")[1])}
+        model = (ROOT / "spec-sources/spdx-model.ttl").read_text(encoding="utf-8")
+        self.assertEqual(set(types), set(re.findall(r"terms/Core/RelationshipType/(\w+)>", model)))
+        beyond = {"Selects `to` and continues from it": ("ab+", "b"), "Selects `from` and continues from it": ("a", "ab+"), "Selects `to` and stops there": ("ab", "b"),
+                  "From `from`, selects `to` and stops there. From `to`, selects `from` and continues.": ("ab", "ab+"),
+                  "Follows it only when `--type` names it": ("a", "b"), "Depends on the elements, see below": ("a", "b"), "Does not follow it": ("a", "b")}
+        vex = {"affects", "doesNotAffect", "fixedIn", "hasAssessmentFor", "underInvestigationFor"}
+        for kind in sorted(set(types) - vex):
+            a, b, c, d = (f"https://e.org/{n}" for n in "abcd")
+            document = self.spdx3(*({"type": "software_Package", "name": n} for n in "abcd"), {"type": "Relationship", "from": a, "relationshipType": kind, "to": [b]},
+                                  *({"type": "Relationship", "from": x, "relationshipType": "contains", "to": [y]} for x, y in ((a, c), (b, d))))
+            for root, own, beyond_root, wanted in (("a", "c", "d", beyond[types[kind]][0]), ("b", "d", "c", beyond[types[kind]][1])):
+                with self.subTest(kind=kind, root=root):
+                    with tempfile.TemporaryDirectory() as t:
+                        t = pathlib.Path(t)
+                        (t / "in").write_text(json.dumps(document), encoding="utf-8")
+                        p = subprocess.run([BOMSMITH, "slice", CONTEXT, t / "in", t / "out", t / "report", "--root", root], capture_output=True, text=True, timeout=60)
+                        self.assertEqual(p.returncode, 0, p.stderr)
+                        found = set(names(json.loads((t / "out").read_text(encoding="utf-8"))))
+                    self.assertEqual(found, {own} | set(wanted.strip("+")) | ({beyond_root} if "+" in wanted else set()))
+            p = slice_of(document, "--root", "a", "--type", kind)[0]
+            self.assertEqual(p.returncode, 2 if types[kind] == "Does not follow it" else 0, kind)
+
+    def test_a_type_that_only_an_option_follows(self):
+        for kind, root, wanted in (("testedOn", "a", ["a", "b"]), ("hasHost", "a", ["a", "b"]), ("ancestorOf", "b", ["a", "b"]), ("ancestorOf", "a", ["a"]), ("descendantOf", "a", ["a", "b"])):
+            document = self.spdx3(*({"type": "software_Package", "name": n} for n in "ab"), {"type": "Relationship", "from": "https://e.org/a", "relationshipType": kind, "to": ["https://e.org/b"]})
+            with self.subTest(kind=kind, root=root):
+                self.assertEqual(names(self.sliced(document, "--root", root, "--type", kind)[0]), wanted)
+                text = json.dumps(self.sliced(document, "--root", "a")[0])
+                self.assertNotIn("https://e.org/b", text)
+
+    def test_a_build_has_its_child_builds(self):
+        build = {"type": "build_Build", "build_buildType": "https://e.org/type"}
+        for kind, ends in (("ancestorOf", ("parent", "child")), ("descendantOf", ("child", "parent"))):
+            start, end = (f"https://e.org/{n}" for n in ends)
+            document = self.spdx3({**build, "name": "parent"}, {**build, "name": "child"}, {"type": "software_Package", "name": "product"}, {"type": "software_Package", "name": "secret"},
+                                  {"type": "LifecycleScopedRelationship", "scope": "build", "from": start, "relationshipType": kind, "to": [end]},
+                                  {"type": "LifecycleScopedRelationship", "scope": "build", "from": "https://e.org/child", "relationshipType": "hasOutput", "to": ["https://e.org/product"]},
+                                  {"type": "LifecycleScopedRelationship", "scope": "build", "from": "https://e.org/parent", "relationshipType": "hasInput", "to": ["https://e.org/secret"]})
+            for root, options, wanted in (("https://e.org/parent", [], {"parent", "child", "secret"}), ("product", [], {"product", "child"}), ("product", ["--up"], {"product"}),
+                                          ("https://e.org/child", ["--up"], {"child", "parent", "product"})):
+                with self.subTest(kind=kind, root=root, options=options):
+                    out, _ = self.sliced(document, "--root", root, *options)
+                    self.assertEqual({n["name"] for n in nodes(out, "build_Build") + nodes(out, "software_Package")}, wanted)
+                    if root == "product":
+                        self.assertNotIn("https://e.org/parent", json.dumps(out))
+
+    def test_a_file_with_two_packages_does_not_name_the_other_one(self):
+        document = self.spdx3({"type": "software_Package", "name": "a"}, {"type": "software_Package", "name": "HID"}, {"type": "software_File", "name": "a.rpm"},
+                              *({"type": "Relationship", "from": f"https://e.org/{n}", "relationshipType": "hasDistributionArtifact", "to": ["https://e.org/a.rpm"]} for n in ("a", "HID")))
+        text = json.dumps(self.sliced(document, "--root", "a")[0])
+        self.assertEqual(("a.rpm" in text, "HID" in text), (True, False))
+        self.assertEqual(names(self.sliced(document, "--root", "https://e.org/a.rpm")[0]), ["HID", "a"])
+
+    def test_a_statement_of_nothing_stays_and_joins_nothing(self):
+        for value in ("NoneElement", "NoAssertionElement"):
+            document = self.spdx3({"type": "software_Package", "name": "lib"}, {"type": "software_Package", "name": "HID"}, {"type": "Relationship", "from": "https://e.org/lib", "relationshipType": "dependsOn", "to": [value]},
+                                  {"type": "Relationship", "from": "https://e.org/HID", "relationshipType": "generates", "to": [value]})
+            for options in ([], ["--depth", "0"], ["--drop-references"], ["--scope", "test"], ["--up"]):
+                with self.subTest(value=value, options=options):
+                    out, report = self.sliced(document, "--root", "lib", *options)
+                    self.assertEqual([r["to"] for r in nodes(out, "Relationship")], [[value]])
+                    self.assertEqual(("HID" in json.dumps(out), nodes(out, "SpdxDocument")[0].get("import"), report["referencesKept"], report["referencesDropped"]), (False, None, 0, 0))
+
+    def test_a_type_that_names_a_phase(self):
+        for kind, scopes in (("hasTest", ["test"]), ("hasTestCase", ["test"]), ("usesTool", ["build", "design", "development", "other", "test"]), ("dependsOn", ["build", "runtime", "test"])):
+            document = self.spdx3(*({"type": "software_Package", "name": n} for n in "ab"), {"type": "Relationship", "from": "https://e.org/a", "relationshipType": kind, "to": ["https://e.org/b"]})
+            for scope in ("build", "design", "development", "other", "runtime", "test"):
+                with self.subTest(kind=kind, scope=scope):
+                    wanted = ["a", "b"] if scope in scopes or kind == "dependsOn" else ["a"]
+                    self.assertEqual(names(self.sliced(document, "--root", "a", "--scope", scope)[0]), wanted)
+        source = self.spdx3(*({"type": "software_Package", "name": n} for n in "ab"), {"type": "Relationship", "from": "https://e.org/b", "relationshipType": "generates", "to": ["https://e.org/a"]})
+        self.assertEqual([names(self.sliced(source, "--root", "a", "--scope", scope)[0]) for scope in ("build", "runtime")], [["a", "b"], ["a"]])
 
     def test_a_component_of_another_file(self):
         user, part = "https://hid.org/user", "https://e.org/part"
@@ -271,6 +351,11 @@ class Slice(unittest.TestCase):
         self.assertEqual(self.sliced(unknown, "--root", "a")[1]["rootsWithoutParts"], ["a"])
         two = self.spdx3(*({"type": "software_Package", "name": n} for n in ("a", "b", "c")), *({"type": "software_Sbom", "name": f"of {n}", "rootElement": [f"https://e.org/{n}"]} for n in ("a", "b")))
         self.assertEqual(self.sliced(two, "--root", "a")[1]["componentsNotReached"], 1)
+        names = ("app", "manual", "lib", "page", "lonely")
+        relations = (("app", "hasDocumentation", "manual"), ("app", "contains", "lib"), ("lib", "contains", "manual"), ("manual", "contains", "page"))
+        document = self.spdx3(*({"type": "software_Package", "name": n} for n in names),
+                              *({"type": "Relationship", "from": f"https://e.org/{a}", "relationshipType": k, "to": [f"https://e.org/{b}"]} for a, k, b in relations))
+        self.assertEqual(self.sliced(document, "--root", "lonely")[1]["componentsNotReached"], 1)
         self.assertEqual(self.sliced(spdx2(package("a", packageFileName="a.tgz")), "--root", "a")[1]["rootsWithoutParts"], ["a"])
 
     def test_only_spdx_3_is_read(self):
