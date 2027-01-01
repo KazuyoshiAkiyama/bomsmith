@@ -168,7 +168,7 @@ A component is a package, a file, or a snippet. bomsmith compares these fields:
 - declared and concluded license
 - class, such as `Package` or `AIPackage`
 
-For a custom license, bomsmith compares the text and not the identifier. For a supplier, it compares the name and not the email address. A blank text and `NOASSERTION` count as no value. New identifiers, a new order, and a new creation time are no difference. bomsmith does not compare other fields, such as the download location, the originator, the CycloneDX `group`, and the line range of a snippet.
+For a custom license, bomsmith compares the text and not the identifier. When the input gives such a license a name and no identifier, the output shows this name in quotation marks. For a supplier, it compares the name and not the email address. A blank text and `NOASSERTION` count as no value. New identifiers, a new order, and a new creation time are no difference. bomsmith does not compare other fields, such as the download location, the originator, the CycloneDX `group`, and the line range of a snippet.
 
 bomsmith also compares each relationship by its two ends, its type, and its scope, such as `dependsOn (test)`. When components have the same values in every compared field, bomsmith does not say which of them a relationship belongs to.
 

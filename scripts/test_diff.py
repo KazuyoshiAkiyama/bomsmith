@@ -356,6 +356,23 @@ class Diff(unittest.TestCase):
         for _ in range(8):
             self.assert_same(document, document)
 
+    def test_a_license_that_an_input_only_names_has_this_name(self):
+        def document(*names):
+            return cyclonedx({"name": "a", "version": "1", "licenses": [{"license": {"name": name}} for name in names]})
+        [(_, fields)] = changes(self.diff(document("My license"), document("x y" * 30)))
+        old, new = fields["declaredLicense"]
+        self.assertIn('"My license"', old[0])
+        self.assertIn('"' + "x y" * 20 + '..."', new[0])
+        self.assertNotIn("LicenseRef-bomsmith", old[0] + new[0])
+
+    def test_two_names_of_licenses_that_differ_look_different(self):
+        def document(*names):
+            return cyclonedx({"name": "a", "version": "1", "licenses": [{"license": {"name": name}} for name in names]})
+        for old, new in [(["x" * 80 + " A"], ["x" * 80 + " B"]), (['a b" AND "c d'], ["a b", "c d"]), (["My license"], ["My license "])]:
+            with self.subTest(old=old):
+                [(_, fields)] = changes(self.diff(document(*old), document(*new)))
+                self.assertNotEqual(*fields["declaredLicense"])
+
 
 if __name__ == "__main__":
     unittest.main()

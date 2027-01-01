@@ -409,6 +409,9 @@ fn other_end(graph: &Graph, end: &Term) -> Option<End> {
     Some(name.map_or(End::Nameless, End::Other))
 }
 
+/// Some tools write a whole license text as the name.
+const LONGEST_NAME: usize = 60;
+
 /// The value of each license element. The identifier of a custom license is only for one document, so its content counts.
 pub(crate) struct Licenses<'g> {
     graph: &'g Graph,
@@ -437,6 +440,7 @@ impl<'g> Licenses<'g> {
             let content = content.unwrap_or_else(|| self.structure(license, &mut Vec::new()));
             let content = digest(&content);
             let name = expression.cloned().unwrap_or_else(|| short(&key(license)));
+            let name = self.name_in_input(&name, license).unwrap_or(name);
             return Value {
                 shown: format!("{name} (text {})", content.get(..8).unwrap_or(&content)),
                 compared: format!("text:{content}"),
@@ -453,10 +457,35 @@ impl<'g> Licenses<'g> {
                     .or_else(name)
             }),
             shown: with_names(expression, &|id| {
-                let content = content(id)?;
-                Some(format!("{id} (text {})", content.get(..8)?))
+                let name = element_of(id).and_then(|license| self.name_in_input(id, &license));
+                match content(id) {
+                    Some(content) => {
+                        let name = name.as_deref().unwrap_or(id);
+                        Some(format!("{name} (text {})", content.get(..8)?))
+                    }
+                    None => name,
+                }
             }),
         }
+    }
+
+    /// bomsmith makes an identifier for a license that the input only names, and the user has never seen it.
+    fn name_in_input(&self, id: &str, license: &Term) -> Option<String> {
+        id.strip_prefix("LicenseRef-bomsmith-")?;
+        let mut names = objects(self.graph.nodes.get(license)?, "name");
+        let Some(Term::Literal { text: name, .. }) = names.next() else {
+            return None;
+        };
+        let start: String = name.chars().take(LONGEST_NAME).collect();
+        if start.len() == name.len() {
+            return Some(format!("{name:?}"));
+        }
+        let whole = digest(name);
+        Some(format!(
+            "{:?} (name {})",
+            format!("{start}..."),
+            whole.get(..8)?
+        ))
     }
 
     fn elements_of(&self, license: &Properties) -> impl Fn(&str) -> Option<Term> {

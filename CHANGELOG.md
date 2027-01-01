@@ -10,6 +10,7 @@ This file lists the changes in each version of bomsmith that a user can notice.
 - When `merge` joins two components and one Package URL only has more qualifiers, such as `distro`, the output has this one. Before, this was a disagreement.
 - `merge` prints an `info:` line when several components of the output have one name and version. `repeated` in the report lists them.
 - `diff` and `drift` read `packageFileName` of SPDX 2.3 and its checksums as values of the package, with the name `fileName`. An update of such a package is one change. Before, the file was a second component.
+- `diff`, `drift`, and `merge` show a license without an identifier by its name in the input, such as `"BSD-like"`. Before, they showed an identifier that bomsmith had made, such as `LicenseRef-bomsmith-7dcd871a75fd34d2`.
 
 ### Fixed
 
