@@ -255,26 +255,9 @@ bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace 
 
 `merge` makes one SPDX 3.0.1 SBOM from two or more SBOMs, such as the SBOMs of the parts of a product. The inputs can have different formats. The output has each component and relationship of the inputs. When `merge` finds a component in several inputs, it writes the component once, with the relationships of all inputs.
 
-`merge` takes components of two inputs as the same when a rule of this list pairs them. Their other values can differ.
+`merge` takes components of two inputs as the same when they have the same Package URL and version, or when one of three weaker rules pairs them. When the output has several components with one name and version, a line that starts with `info:` counts them, and `repeated` in the report lists them.
 
-1. The same Package URL and version
-2. The same SPDX 3 IRI, name, and version
-3. The same hash and name, except weak hashes such as MD5 and SHA-1
-4. The same name, version, and supplier
-
-An input can have one package several times. Each of these components then joins one component of the other input. `merge` does not join the components of one input with each other.
-
-When the Package URLs of two joined components differ only because one has more qualifiers, such as `arch` or `distro`, the output has the one with more qualifiers.
-
-Some tools write one value in different ways, or only one of them adds details. `merge` does not count this as a disagreement, and the output has the value with more details. This covers the following differences:
-
-- An `epoch` in a Package URL is the same as an epoch in the version: `a@2.5?epoch=1` and `a@1:2.5`. The `distro` can have the name of the distribution in front: `distro=debian-12` and `distro=12`.
-- Two lists of CycloneDX `licenses` can have another order, or the entries of one list can have more fields, such as `url`.
-- One input can give only the name of a supplier, and the other one also the email address or whether it is a person or an organization.
-
-Two different values, or two license lists that each have a field that the other one lacks, are still a disagreement. A `resolve` entry for `purl`, `cyclonedx.licenses`, or `supplier` can choose another value.
-
-A name without a version is not enough, so `merge` can write one component twice when an input says little about it. Two versions of a component stay two components. The order of the inputs can change which components pair, so put the SBOM that says the most about its components first. When several components of the output have one name and version, a line that starts with `info:` counts them, and `repeated` in the report lists them. This does not change the exit code.
+When one input says that a component has no dependencies and another input has some, the output has the dependencies, and an `info:` line reports it. [How merge combines SBOMs](merging.md) specifies the rules for components, values, and relationships, with figures.
 
 When two inputs give one component different values for a field that can have only one, `merge` lists the disagreement, writes no output, and exits with 1. A field without a value, or with `NOASSERTION`, does not disagree. A policy is a TOML file that says which input decides:
 
@@ -347,7 +330,7 @@ The output has a new document with bomsmith as its creator, and its comment says
 
 ## Release an SBOM
 
-These commands write the files that go with a release.
+These commands write the files that go with a release, and check the signature of an SBOM.
 
 ### Write the third-party notices
 

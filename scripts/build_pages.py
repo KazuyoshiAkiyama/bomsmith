@@ -29,9 +29,9 @@ COMMAND_CASES = ROOT / "tests" / "commands" / "cases.json"
 RECORD = "docs/development/open-questions.md"
 TRANSLATIONS = ROOT / "docs" / "ja" / "pages.json"
 REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith/blob/main"
-DOCUMENTS = {"usage": "Usage", "slicing": "How slice selects components", "conversion-rules": "Conversion rules", "loss-list": "Loss list and restoration", "custom-packs": "Custom rule packs", "roadmap": "Roadmap"}
+DOCUMENTS = {"usage": "Usage", "merging": "How merge combines SBOMs", "slicing": "How slice selects components", "conversion-rules": "Conversion rules", "loss-list": "Loss list and restoration", "custom-packs": "Custom rule packs", "roadmap": "Roadmap"}
 MENU = {
-    "Use": {"usage.html": "Usage", "slicing.html": "How slice selects components", "custom-packs.html": "Custom rule packs"},
+    "Use": {"usage.html": "Usage", "merging.html": "How merge combines SBOMs", "slicing.html": "How slice selects components", "custom-packs.html": "Custom rule packs"},
     "Examples": {"conversion-examples/index.html": "Conversion examples", "command-examples/index.html": "Command examples"},
     "Rules": {"conversion-rules.html": "Conversion rules", "loss-list.html": "Loss list and restoration"},
     "Project": {"roadmap.html": "Roadmap", "sbom.html": "SBOM of bomsmith"},
@@ -49,6 +49,7 @@ bomsmith converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX, validates t
 ## Use
 
 - [Usage](usage.html) describes each command, its files, and its exit codes.
+  - [How merge combines SBOMs](merging.html) specifies which components, values, and relationships of the inputs `bomsmith merge` joins.
   - [How slice selects components](slicing.html) specifies which relationships `bomsmith slice` follows, and where it stops.
   - [Custom rule packs](custom-packs.html) shows how to add the rules of your organization to `bomsmith check`.
 
@@ -502,8 +503,7 @@ def page_head(tr, title: str, links) -> str:
     return f"---\ntitle: {json.dumps(title, ensure_ascii=False)}\nlang: {tr.tag}\n---\n\n{' · '.join(links)}\n"
 
 
-def address(tr, target: str) -> str:
-    """The path of the page `target` in the language of `tr`."""
+def path_in_language(tr, target: str) -> str:
     if tr.tag == "en":
         return target
     folder, name = os.path.split(target)
@@ -511,11 +511,11 @@ def address(tr, target: str) -> str:
 
 
 def site_header(english, japanese) -> str:
-    """The theme lists every page in one row. This header has one menu for each part of the site."""
+    """The theme lists every page in one row."""
     def menus(tr):
         return "\n".join(
             f'      <details name="menu"><summary>{tr(part)}</summary><div>'
-            + "".join(f'<a href="{{{{ "/{address(tr, target)}" | relative_url }}}}">{tr(title)}</a>' for target, title in pages.items())
+            + "".join(f'<a href="{{{{ "/{path_in_language(tr, target)}" | relative_url }}}}">{tr(title)}</a>' for target, title in pages.items())
             + "</div></details>" for part, pages in MENU.items())
     return f"""<header class="site-header" role="banner">
   <div class="wrapper">
@@ -670,22 +670,21 @@ def contents(tr) -> str:
     return f'<details class="contents" markdown="1"><summary>{tr("Contents")}</summary>\n\n* {tr("Contents")}\n{{:toc}}\n\n</details>\n'
 
 
-CHOICE = r"\*\*(.+)\*\*\n\n!\[(.+)\]\((\S+\.svg)\)\n\n"
+CHOICE = r"\*\*(.+)\*\*\n\n!\[.+\]\((\S+\.svg)\)\n\n(.+)\n\n"
 
 
 def switchable_figures(text: str, folder: Path) -> str:
-    """Each run of figures with a bold line above becomes one figure with a button for each bold line. The buttons need no script."""
     def code(line):
         return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(line, quote=False))
 
     def one_figure(run):
         choices = re.findall(CHOICE, run[0])
-        name = Path(choices[0][2]).stem.rsplit("-", 1)[0]
+        name = Path(choices[0][1]).stem.rsplit("-", 1)[0]
         buttons, panels = [], []
-        for i, (label, caption, path) in enumerate(choices):
+        for i, (label, path, caption) in enumerate(choices):
             buttons.append(f'<input type="radio" name="{name}" id="{name}-{i}"{" checked" * (not i)}><label for="{name}-{i}">{code(label)}</label>')
             svg = (folder / path).read_text(encoding="utf-8").replace("\n", "")
-            panels.append(f"<figure>{svg}<figcaption>{code(caption)}</figcaption></figure>")
+            panels.append(f'<figure><div tabindex="0">{svg}</div><figcaption>{code(caption)}</figcaption></figure>')
         return f'<div class="switch">{"".join(buttons)}{"".join(panels)}</div>\n\n'
     return re.sub(f"(?:{CHOICE})" + "{2,}", one_figure, text)
 

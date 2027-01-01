@@ -6,7 +6,7 @@
 
 ## 関係の探索
 
-次の規則は、どのオプションでも同じである。`--up` は探索の向きを逆にし、ほかのオプションは探索する関係を限定する。
+次の規則は、どのオプションでも同じである。`--up` は探索の向きを逆にする。`--type`、`--scope`、`--depth` は、探索する関係を限定する。
 
 ### 処理の順序
 
@@ -32,7 +32,7 @@ SPDX 3 の関係は、`from` の要素から `to` の要素への向きを持つ
 
 ## スコープの指定による違い
 
-`--scope` は、製品の実行に必要なものなど、1つのフェーズに出力を限定する。
+`--scope` は、製品の実行に必要なものなど、指定したフェーズに出力を限定する。
 
 ### スコープ
 
@@ -64,19 +64,25 @@ Yocto のようなビルドシステムの SBOM では、イメージとその�
 
 用途が `install` か `archive` の入力が1つもないビルドは、選択しない。`--scope runtime --scope build` を指定すると、`--scope` がない場合と同じように、すべての入力を探索する。
 
-次の例では、イメージをアーカイブから作成し、そのアーカイブを、ソースからビルドしたパッケージで作成している。青い四角は選択した要素、破線の四角は選択しなかった要素、太い線の四角は `--root` の要素である。四角の2行目は用途、括弧の中は関係のスコープである。
+次の例では、イメージをアーカイブから作成し、そのアーカイブを、ソースからビルドしたパッケージで作成している。青い四角は選択した要素、破線の四角は選択しなかった要素、太い線の四角は `--root` の要素である。四角の2行目は用途であり、ビルドでは `Build` と書いてある。括弧の中は関係のスコープである。
 
 **`--root image`**
 
-![`--scope` がない場合、`slice` はすべての関係を探索して、8つの要素をすべて選択する。](../assets/figures/slice-build-all.svg)
+![--root image](../assets/figures/slice-build-all.svg)
+
+`--scope` がない場合、`slice` はすべての関係を探索して、8つの要素をすべて選択する。
 
 **`--root image --scope runtime`**
 
-![`--scope runtime` では、`make-image` と `make-rootfs` を通る。`make-tool` は、入力がソースだけなので選択しない。](../assets/figures/slice-build-runtime.svg)
+![--root image --scope runtime](../assets/figures/slice-build-runtime.svg)
+
+`--scope runtime` では、`make-image` と `make-rootfs` を通る。`make-tool` は、入力がソースだけなので選択しない。
 
 **`--root lib --up --scope runtime`**
 
-![`--up` では、`lib` から `image` まで、同じビルドを通って構成要素から全体の向きに探索する。](../assets/figures/slice-build-up.svg)
+![--root lib --up --scope runtime](../assets/figures/slice-build-up.svg)
+
+`--up` では、`lib` から `image` まで、同じビルドを通って構成要素から全体の向きに探索する。
 
 用途が `install` や `archive` の入力が成果物の中に入ることは、SPDX 3 の定義ではなく bomsmith の規則である。ソースのアーカイブに `archive` の用途を書くツールの SBOM では、そのソースも出力に含まれる。
 
@@ -94,15 +100,21 @@ CycloneDX の依存関係にはスコープがなく、代わりにコンポー�
 
 **`--root app`**
 
-![`--scope` がない場合は、印を読まずにすべてのコンポーネントを選択する。](../assets/figures/slice-marks-all.svg)
+![--root app](../assets/figures/slice-marks-all.svg)
+
+`--scope` がない場合は、印を読まずにすべてのコンポーネントを選択する。
 
 **`--root app --scope runtime`**
 
-![`--scope runtime` では、`linter` と `test-kit` を選択しない。印のない `lint-rules` にも到達しない。](../assets/figures/slice-marks-runtime.svg)
+![--root app --scope runtime](../assets/figures/slice-marks-runtime.svg)
+
+`--scope runtime` では、`linter` と `test-kit` を選択しない。印のない `lint-rules` にも到達しない。
 
 **`--root app --scope runtime --scope test`**
 
-![`--scope test` も指定すると `test-kit` を選択する。開発用の印を持つ `linter` は選択しない。](../assets/figures/slice-marks-test.svg)
+![--root app --scope runtime --scope test](../assets/figures/slice-marks-test.svg)
+
+`--scope test` も指定すると `test-kit` を選択する。開発用の印を持つ `linter` は選択しない。
 
 選択しなかったコンポーネントから先は探索しない。そのため、開発用ツールの依存先も、ほかの経路で到達しない限り出力に含まれない。`--root` で指定したコンポーネントは、印に関係なく選択する。
 

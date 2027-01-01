@@ -13,6 +13,7 @@ from unittest import mock
 import build_pages
 import conversion_examples
 import excerpts
+import figures
 import self_sbom
 from excerpts import LEFT_OUT
 
@@ -410,8 +411,12 @@ class Site(unittest.TestCase):
                 with self.subTest(link=link):
                     self.assertTrue((self.site / link).with_suffix(".md").is_file())
 
+    def test_the_figures_are_up_to_date(self):
+        drawn = figures.files()
+        self.assertEqual({path.name: path.read_text(encoding="utf-8") for path in figures.FOLDER.iterdir()}, drawn, "run scripts/figures.py")
+
     def test_the_figures_of_a_document_have_a_button_for_each_choice(self):
-        for path in ("slicing.md", "ja/slicing.md"):
+        for path in ("slicing.md", "ja/slicing.md", "merging.md", "ja/merging.md"):
             text = (self.site / path).read_text(encoding="utf-8")
             switches = re.findall(r'<div class="switch">.+</div>', text)
             self.assertEqual([(s.count("<label"), s.count("<svg"), s.count(" checked>")) for s in switches], [(3, 3, 1)] * 2)

@@ -6,7 +6,7 @@
 
 ## How slice follows relationships
 
-These rules apply with every option. `--up` reverses the direction, and the other options limit which relationships are followed.
+These rules apply with every option. `--up` reverses the direction. `--type`, `--scope`, and `--depth` limit which relationships are followed.
 
 ### Order of the steps
 
@@ -32,7 +32,7 @@ For example, `hasOutput` goes from a build to its product. `slice` therefore goe
 
 ## What the scope option changes
 
-`--scope` limits the output to one phase, such as what a product needs to run.
+`--scope` limits the output to the phases that you name, such as what a product needs to run.
 
 ### Scopes
 
@@ -64,19 +64,25 @@ With `--scope runtime`, `slice` therefore looks at the `software_primaryPurpose`
 
 When a build has no input with the purpose `install` or `archive`, `slice` does not select the build. With `--scope runtime --scope build`, it follows every input, as it does without `--scope`.
 
-In this example, the image is built from an archive, and the archive from a package that is built from source. A blue box is selected, a dashed box is not, and the box with the thick line is the one in `--root`. The second line of a box is its purpose. The scope of each relationship is in parentheses.
+In this example, the image is built from an archive, and the archive from a package that is built from source. A blue box is selected, a dashed box is not, and the box with the thick line is the one in `--root`. The second line of a box is its purpose, or `Build` for a build. The scope of each relationship is in parentheses.
 
 **`--root image`**
 
-![Without `--scope`, `slice` follows every relationship and selects all eight elements.](assets/figures/slice-build-all.svg)
+![--root image](assets/figures/slice-build-all.svg)
+
+Without `--scope`, `slice` follows every relationship and selects all eight elements.
 
 **`--root image --scope runtime`**
 
-![With `--scope runtime`, `slice` goes through `make-image` and `make-rootfs`. It leaves out `make-tool`, because its only input is a source.](assets/figures/slice-build-runtime.svg)
+![--root image --scope runtime](assets/figures/slice-build-runtime.svg)
+
+With `--scope runtime`, `slice` goes through `make-image` and `make-rootfs`. It leaves out `make-tool`, because its only input is a source.
 
 **`--root lib --up --scope runtime`**
 
-![With `--up`, `slice` goes against the direction of the parts, from `lib` to `image`, through the same builds.](assets/figures/slice-build-up.svg)
+![--root lib --up --scope runtime](assets/figures/slice-build-up.svg)
+
+With `--up`, `slice` goes against the direction of the parts, from `lib` to `image`, through the same builds.
 
 SPDX 3 does not define that an input with the purpose `install` or `archive` is inside the product. This is a rule of bomsmith. When a tool writes the purpose `archive` for source archives, the output also has them.
 
@@ -94,15 +100,21 @@ In this example, `app` depends on four components, and `linter` depends on `lint
 
 **`--root app`**
 
-![Without `--scope`, `slice` does not read the marks and selects every component.](assets/figures/slice-marks-all.svg)
+![--root app](assets/figures/slice-marks-all.svg)
+
+Without `--scope`, `slice` does not read the marks and selects every component.
 
 **`--root app --scope runtime`**
 
-![With `--scope runtime`, `slice` leaves out `linter` and `test-kit`. It does not reach `lint-rules`, which has no mark.](assets/figures/slice-marks-runtime.svg)
+![--root app --scope runtime](assets/figures/slice-marks-runtime.svg)
+
+With `--scope runtime`, `slice` leaves out `linter` and `test-kit`. It does not reach `lint-rules`, which has no mark.
 
 **`--root app --scope runtime --scope test`**
 
-![With `--scope test` in addition, `slice` selects `test-kit`, but not `linter`, which has the mark of a development dependency.](assets/figures/slice-marks-test.svg)
+![--root app --scope runtime --scope test](assets/figures/slice-marks-test.svg)
+
+With `--scope test` in addition, `slice` selects `test-kit`, but not `linter`, which has the mark of a development dependency.
 
 `slice` does not go on from a component that it does not select, so the dependencies of a development tool are left out with it, unless another path reaches them. A component that you name with `--root` is selected whatever its marks are.
 

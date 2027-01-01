@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Draw the figures of docs/slicing.md: one SVG for each choice of options.
-
-usage: slice_figures.py
-
-test_slice.py runs `bomsmith slice` on the same SBOMs and compares the components.
-"""
 import html
 import pathlib
 import typing
@@ -20,8 +14,9 @@ class Component(typing.NamedTuple):
 
 
 class Choice(typing.NamedTuple):
-    options: str
+    title: str
     selected: str
+    roots: str
 
 
 class Figure(typing.NamedTuple):
@@ -40,19 +35,39 @@ FIGURES = {
         [("make-image", "hasOutput", "image", "build"), ("make-image", "hasInput", "rootfs", "build"), ("make-rootfs", "hasOutput", "rootfs", "build"),
          ("make-rootfs", "hasInput", "tool", "build"), ("make-tool", "hasOutput", "tool", "build"), ("make-tool", "hasInput", "tool-src", "build"),
          ("tool", "dependsOn", "lib", "runtime")],
-        {"all": Choice("--root image", "image make-image rootfs make-rootfs tool lib make-tool tool-src"),
-         "runtime": Choice("--root image --scope runtime", "image make-image rootfs make-rootfs tool lib"),
-         "up": Choice("--root lib --up --scope runtime", "lib tool make-rootfs rootfs make-image image")}),
+        {"all": Choice("--root image", "image, make-image, rootfs, make-rootfs, tool, lib, make-tool, tool-src", "image"),
+         "runtime": Choice("--root image --scope runtime", "image, make-image, rootfs, make-rootfs, tool, lib", "image"),
+         "up": Choice("--root lib --up --scope runtime", "lib, tool, make-rootfs, rootfs, make-image, image", "lib")}),
     "slice-marks": Figure(
         (700, 274),
         {"app": Component(30, 84, ""), "server": Component(300, 20, "required"), "linter": Component(300, 84, "development"),
          "lint-rules": Component(540, 84, ""), "test-kit": Component(300, 148, "excluded"), "driver": Component(300, 212, "optional")},
         [("app", "dependsOn", "server", ""), ("app", "dependsOn", "linter", ""), ("app", "dependsOn", "test-kit", ""), ("app", "dependsOn", "driver", ""),
          ("linter", "dependsOn", "lint-rules", "")],
-        {"all": Choice("--root app", "app server linter lint-rules test-kit driver"),
-         "runtime": Choice("--root app --scope runtime", "app server driver"),
-         "test": Choice("--root app --scope runtime --scope test", "app server test-kit driver")}),
+        {"all": Choice("--root app", "app, server, linter, lint-rules, test-kit, driver", "app"),
+         "runtime": Choice("--root app --scope runtime", "app, server, driver", "app"),
+         "test": Choice("--root app --scope runtime --scope test", "app, server, test-kit, driver", "app")}),
+    "merge-components": Figure(
+        (490, 270),
+        {"shop 1.0": Component(30, 52, ""), "admin 2.0": Component(30, 180, ""), "log 1.0": Component(330, 20, ""),
+         "openssl 3.0.11": Component(330, 116, ""), "log 2.0": Component(330, 212, "")},
+        [("shop 1.0", "dependsOn", "log 1.0", ""), ("shop 1.0", "dependsOn", "openssl 3.0.11", ""),
+         ("admin 2.0", "dependsOn", "openssl 3.0.11", ""), ("admin 2.0", "dependsOn", "log 2.0", "")],
+        {"first": Choice("Input 1", "shop 1.0, log 1.0, openssl 3.0.11", "shop 1.0"),
+         "second": Choice("Input 2", "admin 2.0, openssl 3.0.11, log 2.0", "admin 2.0"),
+         "output": Choice("Output", "shop 1.0, admin 2.0, log 1.0, openssl 3.0.11, log 2.0", "shop 1.0, admin 2.0")}),
+    "merge-dependencies": Figure(
+        (660, 206),
+        {"shop 1.0": Component(30, 84, ""), "httpretty 0.2.0": Component(270, 84, ""), "NoneElement": Component(510, 20, ""), "x/tools 0.53.0": Component(510, 148, "")},
+        [("shop 1.0", "dependsOn", "httpretty 0.2.0", ""), ("httpretty 0.2.0", "dependsOn", "NoneElement", ""), ("httpretty 0.2.0", "dependsOn", "x/tools 0.53.0", "")],
+        {"first": Choice("Input 1", "shop 1.0, httpretty 0.2.0, NoneElement", "shop 1.0"),
+         "second": Choice("Input 2", "shop 1.0, httpretty 0.2.0, x/tools 0.53.0", "shop 1.0"),
+         "output": Choice("Output", "shop 1.0, httpretty 0.2.0, x/tools 0.53.0", "shop 1.0")}),
 }
+
+
+def names(text: str) -> set[str]:
+    return set(text.split(", ") if "," in text else [text])
 
 
 def arrow(figure: Figure, selected: set[str], relationship) -> str:
@@ -85,16 +100,15 @@ def box(name: str, component: Component, is_selected: bool, is_root: bool) -> st
 def draw(name: str, view: str) -> str:
     figure = FIGURES[name]
     choice = figure.choices[view]
-    selected = set(choice.selected.split())
-    root = choice.options.split()[1]
+    selected, roots = names(choice.selected), names(choice.roots)
     width, height = figure.size
     ids = {kind: f"{name}-{view}-{kind}" for kind in ("followed", "left")}
     heads = "".join(f'<marker id="{ids[kind]}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="{color}"/></marker>'
                     for kind, color in (("followed", "#1d4ed8"), ("left", "#6b7280")))
     lines = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" font-family="sans-serif" font-size="12">',
-             f"<title>{html.escape(choice.options)}</title>", f"<defs>{heads}</defs>", f'<rect width="{width}" height="{height}" fill="#ffffff"/>',
+             f"<title>{html.escape(choice.title)}</title>", f"<defs>{heads}</defs>", f'<rect width="{width}" height="{height}" fill="#ffffff"/>',
              *(arrow(figure, selected, r) for r in figure.relationships),
-             *(box(n, c, n in selected, n == root) for n, c in figure.components.items()), "</svg>"]
+             *(box(n, c, n in selected, n in roots) for n, c in figure.components.items()), "</svg>"]
     text = "\n".join(lines) + "\n"
     for kind, full in ids.items():
         text = text.replace(f"url(#{kind})", f"url(#{full})")

@@ -26,5 +26,6 @@
     }
   ],
   "onlyInVex": [],
-  "repeated": []
+  "repeated": [],
+  "dependencies": []
 }

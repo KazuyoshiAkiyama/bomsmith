@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 206" width="660" height="206" role="img" font-family="sans-serif" font-size="12">
+<title>Output</title>
+<defs><marker id="merge-dependencies-output-followed" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="#1d4ed8"/></marker><marker id="merge-dependencies-output-left" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="#6b7280"/></marker></defs>
+<rect width="660" height="206" fill="#ffffff"/>
+<path d="M160 103L267 103" stroke="#1d4ed8" stroke-width="2" marker-end="url(#merge-dependencies-output-followed)"/><text x="215" y="95" fill="#1d4ed8" text-anchor="middle">dependsOn</text>
+<path d="M400 103L507 39" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#merge-dependencies-output-left)"/><text x="441" y="65" fill="#6b7280" text-anchor="end">dependsOn</text>
+<path d="M400 103L507 167" stroke="#1d4ed8" stroke-width="2" marker-end="url(#merge-dependencies-output-followed)"/>
+<rect x="30" y="84" width="130" height="38" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="3.5"/><text x="95" y="108" fill="#111827" text-anchor="middle" font-size="13" font-weight="bold">shop 1.0</text>
+<rect x="270" y="84" width="130" height="38" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/><text x="335" y="108" fill="#111827" text-anchor="middle" font-size="13">httpretty 0.2.0</text>
+<rect x="510" y="20" width="130" height="38" rx="5" fill="#ffffff" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4"/><text x="575" y="44" fill="#4b5563" text-anchor="middle" font-size="13">NoneElement</text>
+<rect x="510" y="148" width="130" height="38" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/><text x="575" y="172" fill="#111827" text-anchor="middle" font-size="13">x/tools 0.53.0</text>
+</svg>

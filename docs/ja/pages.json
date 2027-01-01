@@ -7,6 +7,7 @@
  "Project": "プロジェクト",
  "Contents": "目次",
  "Usage": "使い方",
+ "How merge combines SBOMs": "merge が SBOM をまとめる方法",
  "How slice selects components": "slice がコンポーネントを選択する方法",
  "Conversion rules": "変換規則",
  "Loss list and restoration": "損失リストと復元",

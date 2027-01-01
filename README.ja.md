@@ -51,6 +51,7 @@ bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.js
 ### bomsmith の利用
 
 - [使い方](docs/ja/usage.md)は、各コマンドとそのファイル、終了コードを説明する。
+  - [merge が SBOM をまとめる方法](docs/ja/merging.md)は、`bomsmith merge` がまとめるコンポーネント、値、関係の仕様である。
   - [slice がコンポーネントを選択する方法](docs/ja/slicing.md)は、`bomsmith slice` が探索する関係と、停止する条件の仕様である。
   - [規則パックの書き方](docs/ja/custom-packs.md)は、組織の規則を `bomsmith check` に追加する方法を示す。
 - [変換の実例](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/)と[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/)は、bomsmith の動作を実際のファイルで示す。英語版の[変換の実例](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/)と[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/)もある。

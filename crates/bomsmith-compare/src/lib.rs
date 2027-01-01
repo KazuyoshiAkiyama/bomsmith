@@ -2,6 +2,7 @@
 
 mod component;
 mod cyclonedx_licenses;
+mod dependencies;
 mod diff;
 pub mod document;
 mod drift;

@@ -1744,3 +1744,14 @@ With option A, 3,706 disagreements and 33 of 36 stopped merges stay. Of the supp
 - D. Do nothing.
 
 `core-image-minimal` of Yocto 5.3.4 now gives 39 installed packages and one archive, and the CycloneDX SBOM of npm for axios 1.23.0 gives 26 packages, as its lock file does. cdxgen marks packages as development dependencies that runtime packages need, such as `mime-types` 2.1.35 for `form-data`. `slice` follows the mark and names them, because the mark is the statement of the input about the component itself.
+
+## B87. Contradicting and repeated dependencies in `merge`
+
+Two tools can state different dependencies for one component, and `merge` wrote both statements without a word (found in the design review, rec-446 in the ledger). In 30 of 130 pairs of real SBOMs, 460 components had "no dependencies" from one input and dependencies from the other. No single input had such a contradiction. The same dependency was in several relationships 17,580 times. The maintainer chose option A on 2027-01-02 (rec-459 in the ledger).
+
+- **A. Keep every dependency and correct the statement that contradicts it (adopted).** `merge` removes `NoneElement`, and changes `completeness` from `complete` to `noAssertion` when another relationship has a dependency that the list lacks. It reports both. It states each dependency once for each scope. An extra dependency is safer than a missing one, which can hide a vulnerability.
+- B. Stop, as for a disagreement of B72. A person decides each case, but 16 of the 30 pairs that pass today would stop.
+- C. Only report the contradiction. The output keeps the statements of both inputs and contradicts itself.
+- D. Do nothing.
+
+After the change, the 130 pairs in both orders have no contradiction, 216 dependencies in several relationships instead of 35,160, and the same number of merges that pass without a policy, 136 of 260. The 184 remaining repetitions that were read have one relationship with a scope and one without, which say different things. The rule reads all `dependsOn` relationships of the output, so it also corrects an input that contradicts itself. The comment of a removed statement is removed with it, and so are annotations and relationships about it. A repeated dependency stays in a relationship that a collection or another element refers to. Relationships with a start or end time stay as they are. When two inputs state one dependency, the output no longer shows that both did.

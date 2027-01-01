@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 import json
 import pathlib
+import re
 import subprocess
 import tempfile
 import unittest
 
+import figures
 import test_diff
 from binary import BOMSMITH
 from random_spdx2 import random_document
@@ -592,6 +594,95 @@ class Merge(unittest.TestCase):
         options = ["--namespace", "https://e.org/m#"]
         out, _ = self.valid(spdx2(package("a")), spdx2(package("b"), namespace="https://e.org/2"), options=options)
         self.valid(out, spdx2(package("c"), namespace="https://e.org/3"), options=options)
+
+    def merge_dependencies(self, *of_inputs):
+        documents = []
+        for place, relationships in enumerate(of_inputs):
+            iri = lambda n: n if n == "NoneElement" else f"https://e.org/{place}/{n}"
+            names = sorted({n for r in relationships for n in (r[0], *r[1]) if n != "NoneElement"})
+            graph = [{"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": f"2026-01-0{place + 1}T00:00:00Z", "createdBy": [iri("ann")]},
+                     {"type": "Person", "spdxId": iri("ann"), "name": "Ann", "creationInfo": "_:c"},
+                     *({"type": "software_Package", "spdxId": iri(n), "name": n, "software_packageVersion": "1", "software_packageUrl": f"pkg:npm/{n}@1", "creationInfo": "_:c"} for n in names)]
+            for number, (start, to, *more) in enumerate(relationships):
+                more = more[0] if more else {}
+                graph.append({"type": "LifecycleScopedRelationship" if "scope" in more else "Relationship", "spdxId": iri(f"r{number}"), "creationInfo": "_:c",
+                              "from": iri(start), "relationshipType": "dependsOn", "to": [iri(t) for t in to], **more})
+            graph.append({"type": "SpdxDocument", "spdxId": iri("doc"), "creationInfo": "_:c", "rootElement": [iri(names[0])], "profileConformance": ["core", "software"]})
+            documents.append({"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": graph})
+        p, out, report = merge(*documents)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assert_conforms(out)
+        name_of = {n["spdxId"]: n["name"] for n in nodes(out, "software_Package")}
+        found = [(name_of[r["from"]], "".join(sorted(name_of.get(t, "-") for t in r["to"])), r.get("completeness"), r.get("scope"))
+                 for kind in ("Relationship", "LifecycleScopedRelationship") for r in nodes(out, kind) if r["relationshipType"] == "dependsOn"]
+        return sorted(found, key=str), [(d["component"], d["statement"]) for d in report["dependencies"]], [line for line in p.stdout.splitlines() if "dependencies" in line]
+
+    def test_the_figures_show_what_merge_writes(self):
+        for name in ("merge-components", "merge-dependencies"):
+            figure = figures.FIGURES[name]
+            documents = []
+            for view in ("first", "second"):
+                shown = figures.names(figure.choices[view].selected)
+                packages = [package(*n.split(), f"pkg:npm/{n.replace(' ', '@')}", id=re.sub(r"[ /]", "-", n)) for n in shown - {"NoneElement"}]
+                ends = [(f, t) for f, _, t, _ in figure.relationships if {f, t} <= shown]
+                documents.append(spdx2(*packages, namespace=f"https://e.org/{view}", relationships=[
+                    ("DOCUMENT", "DESCRIBES", re.sub(r"[ /]", "-", figure.choices[view].roots)), *((re.sub(r"[ /]", "-", f), "DEPENDS_ON", re.sub(r"[ /]", "-", t)) for f, t in ends)]))
+                for r in documents[-1]["relationships"]:
+                    r["relatedSpdxElement"] = r["relatedSpdxElement"].replace("SPDXRef-NoneElement", "NONE")
+            out, _ = self.merged(*documents)
+            name_of = {n["spdxId"]: f"{n['name']} {n['software_packageVersion']}" for n in nodes(out, "software_Package")}
+            edges = {(name_of[r["from"]], name_of.get(t, "NoneElement")) for r in nodes(out, "Relationship") if r["relationshipType"] == "dependsOn" for t in r["to"]}
+            output = figure.choices["output"]
+            shown = figures.names(output.selected)
+            with self.subTest(name):
+                self.assertEqual(set(name_of.values()), shown - {"NoneElement"})
+                self.assertEqual(edges, {(f, t) for f, _, t, _ in figure.relationships if {f, t} <= shown})
+                self.assertEqual({name_of[r] for r in nodes(out, "software_Sbom")[0]["rootElement"]}, figures.names(output.roots))
+
+    def test_an_input_that_denies_the_dependencies_of_another(self):
+        none = ("a", ["NoneElement"], {"completeness": "complete"})
+        for inputs in (([none], [("a", "b")]), ([("a", "b")], [none])):
+            found, corrected, lines = self.merge_dependencies(*inputs)
+            self.assertEqual((found, corrected), ([("a", "b", None, None)], [("a 1", "none")]))
+            self.assertEqual(lines, ["info: 1 components have a statement of no dependencies and also dependencies: a 1"])
+        self.assertEqual(self.merge_dependencies([none], [none]), ([("a", "-", "complete", None)], [], []))
+
+    def test_a_complete_list_that_lacks_a_dependency_of_another_input(self):
+        complete = {"completeness": "complete"}
+        found, corrected, lines = self.merge_dependencies([("a", "bc", complete)], [("a", "bd")])
+        self.assertEqual((found, corrected), ([("a", "bc", "noAssertion", None), ("a", "d", None, None)], [("a 1", "complete")]))
+        self.assertEqual(lines, ["info: 1 components have a complete list of dependencies that lacks another stated one: a 1"])
+        self.assertEqual(self.merge_dependencies([("a", "bc", complete)], [("a", "b")]), ([("a", "bc", "complete", None)], [], []))
+
+    def test_a_list_with_a_statement_of_no_dependencies_and_a_gap(self):
+        found, corrected, _ = self.merge_dependencies([("a", ["NoneElement", "b"], {"completeness": "complete"})], [("a", "c")])
+        self.assertEqual((found, corrected), ([("a", "b", "noAssertion", None), ("a", "c", None, None)], [("a 1", "complete"), ("a 1", "none")]))
+
+    def test_a_collection_keeps_its_repeated_dependency(self):
+        iri = "https://e.org/{}".format
+        part = self.sbom_with(iri, "1", ["b"], {"type": "software_Sbom", "spdxId": iri("inner"), "creationInfo": "_:c", "element": [iri("a"), iri("b"), iri("r1")]})
+        out, _ = self.merged(self.sbom_with(iri, "2", ["b", "c"]), part)
+        inner = next(n for n in nodes(out, "software_Sbom") if n["spdxId"] == iri("inner"))
+        self.assertIn(iri("r1"), inner["element"])
+
+    def sbom_with(self, iri, number, targets, *more):
+        info = {"creationInfo": "_:c"}
+        return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+            {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": [iri("ann")]},
+            {"type": "Person", "spdxId": iri("ann"), "name": "Ann", **info},
+            *({"type": "software_Package", "spdxId": iri(n), "name": n, **info} for n in ["a", *targets]),
+            {"type": "Relationship", "spdxId": iri(f"r{number}"), "from": iri("a"), "relationshipType": "dependsOn", "to": [iri(t) for t in targets], **info}, *more,
+            {"type": "SpdxDocument", "spdxId": iri(f"doc{number}"), "rootElement": [iri("a")], "profileConformance": ["core", "software"], **info}]}
+
+    def test_a_dependency_of_two_inputs_is_stated_once(self):
+        self.assertEqual(self.merge_dependencies([("a", "bc")], [("a", "bd"), ("a", "c")]), ([("a", "bc", None, None), ("a", "d", None, None)], [], []))
+        noted = ("a", "b", {"comment": "x"})
+        self.assertEqual(self.merge_dependencies([("a", "b")], [noted])[0], [("a", "b", None, None)])
+
+    def test_dependencies_of_two_scopes_do_not_disagree(self):
+        found, corrected, _ = self.merge_dependencies([("a", ["NoneElement"], {"scope": "runtime"})], [("a", "b", {"scope": "test"}), ("a", "b", {"scope": "build"})])
+        self.assertEqual((found, corrected), ([("a", "-", None, "runtime"), ("a", "b", None, "build"), ("a", "b", None, "test")], []))
+        self.assertEqual(self.merge_dependencies([("a", ["NoneElement"], {"scope": "runtime"})], [("a", "b")])[:2], ([("a", "b", None, None)], [("a 1", "none")]))
 
     def test_a_package_url_without_a_version(self):
         old, new = spdx2(package("a", "1", "pkg:npm/a")), spdx2(package("a", "2", "pkg:npm/a"), namespace="https://e.org/2")

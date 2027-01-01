@@ -7,6 +7,7 @@ use toml::{Table, Value as Toml};
 
 use crate::component::{Component, Field, Sbom};
 use crate::cyclonedx_licenses::more_detailed_list;
+use crate::dependencies::{Corrected, reconcile_dependencies};
 use crate::diff::label;
 use crate::document::{
     Content, NewDocument, Rest, document_ids, is_a, objects, remove_unused_nodes,
@@ -136,6 +137,7 @@ pub struct Merged {
     unused: Vec<usize>,
     only_in_vex: Vec<String>,
     repeated: BTreeMap<String, usize>,
+    corrected_statement_of_component: Vec<(String, &'static str)>,
 }
 
 fn count_by_repeated_label(components: &[Component]) -> BTreeMap<String, usize> {
@@ -362,6 +364,27 @@ pub fn merge(
         true => count_by_repeated_label(&components),
         false => BTreeMap::new(),
     };
+    let corrected = match is_complete {
+        true => reconcile_dependencies(&mut merger.out),
+        false => Corrected::default(),
+    };
+    let label_of: HashMap<&Term, String> = components.iter().map(|c| (&c.node, label(c))).collect();
+    let named = |node: &Term| {
+        label_of
+            .get(node)
+            .cloned()
+            .unwrap_or_else(|| key(node).into())
+    };
+    let none = corrected
+        .contradicted_none
+        .iter()
+        .map(|node| (named(node), "none"));
+    let complete = corrected
+        .contradicted_complete
+        .iter()
+        .map(|node| (named(node), "complete"));
+    let mut corrected: Vec<_> = none.chain(complete).collect();
+    corrected.sort_unstable();
     let components = components.len();
     let unused = (0..resolutions.resolve.len()).filter(|place| !merger.used.contains(place));
     let unused = unused.map(|place| place + 1).collect();
@@ -398,6 +421,7 @@ pub fn merge(
         inputs,
         components,
         repeated,
+        corrected_statement_of_component: corrected,
         unused,
         only_in_vex: if is_only_vex {
             Vec::new()
@@ -1463,6 +1487,30 @@ impl Merged {
                 Vec::from_iter(first).join(", ")
             ));
         }
+        for (kind, text) in [
+            (
+                "none",
+                "have a statement of no dependencies and also dependencies",
+            ),
+            (
+                "complete",
+                "have a complete list of dependencies that lacks another stated one",
+            ),
+        ] {
+            let found = self
+                .corrected_statement_of_component
+                .iter()
+                .filter(|(_, of)| *of == kind);
+            let found = Vec::from_iter(found.map(|(label, _)| label.as_str()));
+            if !found.is_empty() {
+                let rest = if found.len() > 3 { ", ..." } else { "" };
+                let first = found[..found.len().min(3)].join(", ");
+                line(format!(
+                    "info: {} components {text}: {first}{rest}",
+                    found.len()
+                ));
+            }
+        }
         for place in &self.unused {
             line(format!("resolve entry {place} fits no conflict"));
         }
@@ -1516,23 +1564,35 @@ impl Merged {
                 ("count", count(*times)),
             ])
         });
+        let corrected = self
+            .corrected_statement_of_component
+            .iter()
+            .map(|(label, statement)| {
+                Json::object([
+                    ("component", label.as_str().into()),
+                    ("statement", (*statement).into()),
+                ])
+            });
         let report = Json::object([
             ("inputs", Json::Array(inputs.collect())),
             ("conflicts", self.conflicts_json()),
             ("onlyInVex", Json::Array(only_in_vex.collect())),
             ("repeated", Json::Array(repeated.collect())),
+            ("dependencies", Json::Array(corrected.collect())),
         ]);
         report.pretty(&[
             "inputs",
             "conflicts",
             "onlyInVex",
             "repeated",
+            "dependencies",
             "input",
             "components",
             "merged",
             "leftOut",
             "component",
             "count",
+            "statement",
             "field",
             "first",
             "last",

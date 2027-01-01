@@ -1,0 +1,140 @@
+# How merge combines SBOMs
+
+[Japanese](ja/merging.md)
+
+`bomsmith merge` makes one SPDX 3.0.1 SBOM from several. This document specifies which components it takes as the same, which value the output has when the inputs differ, and how it combines relationships. [Merge SBOMs](usage.md#merge-sboms) describes the command line, the policy file, and the report.
+
+## Which components are the same
+
+`merge` reads the inputs in the order of the command line, and adds each one to the result of the inputs before it. A component of the new input joins at most one component of that result.
+
+### Order of the rules
+
+The rules apply in this order. A component that a rule pairs is not available to the next rules.
+
+| Rule | Equal in both inputs | Not equal |
+| --- | --- | --- |
+| 1 | Package URL and version | `pkg:npm/log@1.0` and `pkg:npm/log@2.0` |
+| 2 | SPDX 3 IRI, name, and version | One IRI with two versions. `merge` then exits with 2. |
+| 3 | Hash and name | Only a weak hash is equal, such as MD5, MD4, or SHA-1 |
+| 4 | Name, version, and supplier | One input has no supplier |
+
+Rule 1 compares the whole Package URL, with qualifiers such as `arch`. Two components with different qualifiers can still pair by a later rule.
+
+In this example, both inputs have `openssl 3.0.11` with the same Package URL. The boxes with a thick line are the root elements. A dashed box is not in the document.
+
+**Input 1**
+
+![Input 1](assets/figures/merge-components-first.svg)
+
+The first input has `shop 1.0`, which depends on `log 1.0` and `openssl 3.0.11`.
+
+**Input 2**
+
+![Input 2](assets/figures/merge-components-second.svg)
+
+The second input has `admin 2.0`, which depends on `openssl 3.0.11` and `log 2.0`.
+
+**Output**
+
+![Output](assets/figures/merge-components-output.svg)
+
+The output has `openssl 3.0.11` once, with the relationships of both inputs. `log 1.0` and `log 2.0` stay two components.
+
+A name without a version is not enough. `merge` can therefore write one component twice when an input says little about it.
+
+### Several packages in one input
+
+An input can have one package several times, for example once for each place where it is installed. Each of these components joins one component of the other input. `merge` does not join the components of one input with each other.
+
+### Order of the inputs
+
+The order of the inputs can change which components pair, and the first input decides between equal values. Put the SBOM that says the most about its components first.
+
+## How values combine
+
+A joined component has the values of both inputs. For a field that can have several values, such as a hash, the output has all of them. For a field that can have only one, `merge` compares the two values.
+
+### Cases of a field with one value
+
+| Input 1 | Input 2 | Output |
+| --- | --- | --- |
+| A value | No value, or `NOASSERTION` | The value |
+| A value | The same value | The value |
+| A value | The same value with more details | The value with more details |
+| A value | Another value | A disagreement. Without a policy, the command writes no output and exits with 1. |
+
+### One value in two notations
+
+Some tools write one value in different ways, or only one of them adds details. `merge` does not count these differences as a disagreement when a rule has paired the components:
+
+| Field | Input 1 | Input 2 | Output |
+| --- | --- | --- | --- |
+| `purl`, qualifiers | `pkg:deb/debian/a@1` | `pkg:deb/debian/a@1?arch=amd64` | Input 2 |
+| `purl`, epoch | `pkg:deb/debian/a@1:2.5` | `pkg:deb/debian/a@2.5?epoch=1` | Input 1 |
+| `purl`, distribution | `distro=debian-12` | `distro=12` | Input 1 |
+| `cyclonedx.licenses`, details | `{"id": "MIT"}` | `{"id": "MIT", "url": "https://opensource.org/licenses/MIT"}` | Input 2 |
+| `cyclonedx.licenses`, order | `GPL-2.0-only`, `MIT` | `MIT`, `GPL-2.0-only` | Input 1 |
+| `supplier` | `Example` | `Organization: Example (info@example.org)` | Input 2 |
+
+Two license lists that each have a field that the other one lacks are a disagreement. A `resolve` entry for the field can choose another value.
+
+## How relationships combine
+
+The output has the relationships of all inputs. The ends of a relationship move to the joined components. When two inputs have a relationship with the same content, the output has it once.
+
+### Dependencies
+
+Two tools can state different dependencies for one component. `merge` keeps every dependency and removes the statements that contradict it. This applies to relationships of the type `dependsOn` without a start or end time.
+
+| Input 1 | Input 2 | Output |
+| --- | --- | --- |
+| No dependencies (`NoneElement`) | `b` | `b` |
+| `b` and `c`, `completeness` is `complete` | `b` and `d` | `b` and `c`, `completeness` is `noAssertion`, and `d` |
+| `b` and `c`, `completeness` is `complete` | `b` | `b` and `c`, `completeness` is `complete` |
+| `b` and `c` | `b` and `d` | `b` and `c` in one relationship, and `d` in another one |
+| `b`, `scope` is `test` | `b`, `scope` is `build` | Both relationships |
+| No dependencies, `scope` is `runtime` | `b`, `scope` is `test` | Both relationships |
+
+A statement without a scope can contradict a statement with any scope. A repeated dependency stays in a relationship that has more content, such as a comment, or that another element refers to. When `merge` removes a statement of no dependencies, its comment and the annotations and relationships about it go with it.
+
+In this example, the first input says that `httpretty 0.2.0` has no dependencies. `NoneElement` is the element that SPDX 3 uses for this statement.
+
+**Input 1**
+
+![Input 1](assets/figures/merge-dependencies-first.svg)
+
+The first input says that `httpretty 0.2.0` has no dependencies.
+
+**Input 2**
+
+![Input 2](assets/figures/merge-dependencies-second.svg)
+
+The second input says that `httpretty 0.2.0` depends on `x/tools 0.53.0`.
+
+**Output**
+
+![Output](assets/figures/merge-dependencies-output.svg)
+
+The output has the dependency, and not the statement that there is none.
+
+`merge` cannot know which input is right. It keeps the dependency, because a dependency that is missing can hide a vulnerability. An `info:` line counts the components and names up to three, and `dependencies` in the report lists all of them. The rule also corrects a single input that contradicts itself. The value of `statement` is `none` or `complete`, for the statement that the output does not have.
+
+## How to read the result
+
+`merge` prints what needs attention before the counts.
+
+### Lines of the output
+
+| Line | Meaning | Exit code |
+| --- | --- | --- |
+| `! openssl 3.0.11: supplier: ...` | A disagreement that no policy entry decides | 1 |
+| `warning: only a VEX document has ...` | A VEX document has a statement about a component that no SBOM has | 0 |
+| `info: 2 names and versions are on several components: ...` | The output can have one component twice. `repeated` in the report lists them. | 0 |
+| `info: 2 components have a statement of no dependencies and also dependencies: ...` | The output has the dependencies | 0 |
+| `info: 2 components have a complete list of dependencies that lacks another stated one: ...` | The list is no longer marked as complete | 0 |
+| `...: https://e.org/1#a is another element in an input before it` | One IRI names two elements. Change the namespace of one input. | 2 |
+
+### Example with real SBOMs
+
+This example merges two SBOMs of GitHub CLI 2.96.0, one of cdxgen and one of Syft, with a policy in which the first input decides. cdxgen says for 43 Go modules that they have no dependencies, and Syft has dependencies for them. The output has the dependencies of Syft for all 43 modules.
