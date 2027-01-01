@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 pub fn name_and_version(purl: &str) -> Option<(String, Option<String>)> {
     let path = purl.strip_prefix("pkg:")?.split(['?', '#']).next()?;
     let (path, version) = match path.rsplit_once('@') {
@@ -27,6 +29,34 @@ fn decode(text: &str) -> String {
         };
     }
     String::from_utf8(bytes).unwrap_or_else(|_| text.to_owned())
+}
+
+pub(crate) fn qualifiers(purl: &str) -> BTreeMap<&str, &str> {
+    let (_, rest) = purl.split_once('?').unwrap_or_default();
+    let rest = rest.split('#').next().unwrap_or_default();
+    rest.split('&').filter_map(|q| q.split_once('=')).collect()
+}
+
+const QUALIFIERS_THAT_ONLY_ADD_DETAIL: [&str; 7] = [
+    "arch",
+    "distro",
+    "download_url",
+    "goarch",
+    "goos",
+    "upstream",
+    "vcs_url",
+];
+
+pub(crate) fn qualifiers_only_add_details(less: &str, more: &str) -> bool {
+    let subpath = |purl: &str| purl.split_once('#').map(|(_, subpath)| subpath.to_owned());
+    let (of_less, of_more) = (qualifiers(less), qualifiers(more));
+    let is_kept = |(name, value): (&&str, &&str)| of_more.get(name) == Some(value);
+    let can_be_missing = |name: &&str| {
+        QUALIFIERS_THAT_ONLY_ADD_DETAIL.contains(name)
+            || (*name == "type" && less.starts_with("pkg:golang/"))
+    };
+    let mut added = of_more.keys().filter(|name| !of_less.contains_key(*name));
+    subpath(less) == subpath(more) && of_less.iter().all(is_kept) && added.all(can_be_missing)
 }
 
 #[cfg(test)]

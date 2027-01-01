@@ -79,6 +79,78 @@ class Merge(unittest.TestCase):
         self.assertEqual([i["merged"] for i in report["inputs"]], [0, 1])
         self.assert_conforms(out)
 
+    def versions_with_purls(self, *purls_of_inputs, **options):
+        documents = [spdx2(*(package("a", "1", purl, id=f"{place}-{i}") for i, purl in enumerate(purls)), namespace=f"https://e.org/{place}")
+                     for place, purls in enumerate(purls_of_inputs)]
+        out, report = self.merged(*documents, **options)
+        self.assert_conforms(out)
+        return sorted(p["software_packageUrl"] for p in nodes(out, "software_Package")), report["repeated"]
+
+    def test_a_package_that_each_input_has_several_times(self):
+        action = "pkg:github/actions/checkout@v7"
+        self.assertEqual(self.versions_with_purls([action] * 3, [action] * 2), ([action] * 3, [{"component": "a 1", "count": 3}]))
+
+    def test_the_package_url_with_more_qualifiers_stays(self):
+        less, more = "pkg:deb/debian/a@1", "pkg:deb/debian/a@1?arch=amd64"
+        def document(purl, namespace):
+            return spdx2(package("a", "1", purl, checksums=[{"algorithm": "SHA256", "checksumValue": "1" * 64}]), namespace=namespace)
+        for first, last in ((less, more), (more, less)):
+            one, two = document(first, "https://e.org/1"), document(last, SECOND)
+            with self.subTest(first=first):
+                out, report = self.merged(one, two)
+                self.assertEqual(([p["software_packageUrl"] for p in nodes(out, "software_Package")], report["conflicts"]), ([more], []))
+                for field in ("purl", "*"):
+                    out, _ = self.merged(one, two, policy=resolve(field, "first"))
+                    self.assertEqual([p["software_packageUrl"] for p in nodes(out, "software_Package")], [first])
+
+    def test_package_urls_that_name_different_things_stay_apart(self):
+        for a, b in (("pkg:deb/debian/a@1?arch=amd64", "pkg:deb/debian/a@1?arch=arm64"), ("pkg:maven/g/a@1", "pkg:maven/g/a@1?classifier=sources"),
+                     ("pkg:maven/g/a@1", "pkg:maven/g/a@1?type=pom"), ("pkg:npm/a@1", "pkg:npm/a@1?repository_url=https://e.org"),
+                     ("pkg:rpm/fedora/a@1", "pkg:rpm/fedora/a@1?epoch=1"), ("pkg:golang/e.org/a@1", "pkg:golang/e.org/a@1#b"),
+                     ("pkg:apk/alpine/a@1?distro=alpine-3.22", "pkg:apk/alpine/a@1?distro=alpine-3.23")):
+            with self.subTest(a=a, b=b):
+                self.assertEqual(self.versions_with_purls([a], [b]), (sorted([a, b]), [{"component": "a 1", "count": 2}]))
+
+    def test_repeated_packages_with_one_package_url_and_other_values(self):
+        def document(namespace, *values):
+            return spdx2(*(package("a", "1", "pkg:npm/a@1", id=str(i), checksums=[{"algorithm": "SHA256", "checksumValue": value * 64}]) for i, value in enumerate(values)),
+                         namespace=namespace)
+        one, two = document("https://e.org/1", "1", "2", "3"), document(SECOND, "3", "4")
+        p, out, report = merge(one, two)
+        self.assertEqual((p.returncode, out, [c["field"] for c in report["conflicts"]]), (1, None, ["hashes"]))
+        out, report = self.merged(one, two, policy=resolve("hashes", "first"))
+        self.assertEqual(sorted(p["verifiedUsing"][0]["hashValue"][0] for p in nodes(out, "software_Package")), ["1", "2", "3"])
+
+    def test_repeated_packages_pair_by_hash_when_their_licenses_differ(self):
+        def document(namespace, digits, **more):
+            return spdx2(*(package("a", "1", "pkg:npm/a@1", id=str(i), checksums=[{"algorithm": "SHA256", "checksumValue": digit * 64}], **more) for i, digit in enumerate(digits)),
+                         namespace=namespace)
+        out, report = self.merged(document("https://e.org/1", "1122"), document(SECOND, "2211", licenseDeclared="MIT"))
+        self.assertEqual((len(nodes(out, "software_Package")), report["conflicts"]), (4, []))
+
+    def test_package_urls_with_two_local_paths_are_a_disagreement(self):
+        def document(path, namespace):
+            return spdx2(package("a", "1", f"pkg:cargo/a@1?download_url=file:///{path}", checksums=[{"algorithm": "SHA256", "checksumValue": "1" * 64}]), namespace=namespace)
+        p, _, report = merge(document("x", "https://e.org/1"), document("y", SECOND))
+        self.assertEqual((p.returncode, [c["field"] for c in report["conflicts"]]), (1, ["purl"]))
+
+    def test_a_repeated_package_with_a_second_package_url(self):
+        action, other = "pkg:github/actions/checkout@v7", "pkg:npm/checkout@7"
+        def document(namespace):
+            packages = [package("a", "1", action, id=str(i), comment=str(i)) for i in range(2)]
+            packages[0]["externalRefs"].append({"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": other})
+            return spdx2(*packages, namespace=namespace)
+        out, _ = self.merged(document("https://e.org/1"), document(SECOND))
+        self.assertEqual(len(nodes(out, "software_Package")), 2)
+
+    def test_the_order_of_repeated_packages_causes_no_disagreement(self):
+        def document(namespace, *values):
+            return spdx2(*(package("a", "1", "pkg:npm/a@1", id=str(i), **value) for i, value in enumerate(values)), namespace=namespace)
+        one = [{}, {"supplier": "Organization: X", "licenseDeclared": "MIT"}]
+        for values in (one, one[::-1]):
+            out, report = self.merged(document("https://e.org/1", *values), document(SECOND, {"licenseDeclared": "MIT"}, {"licenseDeclared": "ISC"}))
+            self.assertEqual((len(nodes(out, "software_Package")), report["conflicts"]), (2, []))
+
     def test_one_document_and_one_sbom_with_every_root(self):
         out, _ = self.merged(spdx2(package("a"), relationships=[ROOT]), spdx2(package("b", id="a"), namespace=SECOND, relationships=[ROOT]))
         [document], [sbom] = nodes(out, "SpdxDocument"), nodes(out, "software_Sbom")

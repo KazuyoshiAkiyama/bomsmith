@@ -1694,3 +1694,13 @@ Four trial runs on GitHub showed that the gate works, and on the same day the ma
 | The versions of the crates | The versions of `main`, which passed the checks and the model there | The newest fixed version, chosen again. It is ready earlier, but nothing tested it on `main`. |
 | A fix that needs a minor update of a crate | It stops. | It goes on, as in `dependency-update`. A publication cannot be taken back, so the rule is stricter here. |
 | The right to publish | Trusted Publishing of crates.io | A stored token. It works for new crates too, but it can leak and stays valid. |
+
+## B83. Components that `merge` leaves twice
+
+A trial on 2027-01-01 with SBOMs of seven tools found packages that `merge` wrote several times without a message. Syft lists a GitHub Action once for each workflow, and B70 pairs no component when both sides have several candidates. cyclonedx-gomod adds `type=module` to a Package URL, and cargo-cyclonedx adds a local path. The maintainer answered that `merge` may reduce them, and that a line at the level of information is enough (rec-429 in the ledger). `diff` stays a plain comparison (rec-427).
+
+| Point | Choice | Other option |
+| --- | --- | --- |
+| Several candidates with one Package URL | They pair one to one, first with a component that has the same hashes and licenses. Different values are a disagreement, because the usage guide promises that one Package URL and version is one component (rec-430). | Join all of them, also inside one input. The output is smaller, but it loses what the input says about each place. |
+| Components whose Package URLs differ in qualifiers, and that no other rule pairs | They stay apart, and the `info:` line counts them. | Pair them when one only has more qualifiers, or when a local path differs. In the trial this wrote 372 fewer components of 51,030, but the review found merges that it stopped, packages with other checksums that it joined, and a run time that grew with the square of the count. |
+| The Package URL of components that another rule pairs | The one with more qualifiers. This is no disagreement. An entry for `purl` in the policy decides first. | Report a disagreement, as before. |

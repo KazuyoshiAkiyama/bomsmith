@@ -211,6 +211,16 @@ name = "ca-certificates"
 reason = "Ticket 1234"
 ```
 
+A scanner can write the version of the operating system into each Package URL, such as `distro=debian-12.11`. After an update of the operating system, `drift` then reports packages that did not change. This entry allows a change of the Package URL, and a change of the version stays a violation:
+
+```toml
+[[allow]]
+change = "changed"
+purl = "pkg:deb/debian/*"
+fields = ["purl"]
+reason = "The Package URL has the version of Debian"
+```
+
 | Key | Meaning |
 | --- | --- |
 | `change` | `added`, `removed`, `changed`, `ambiguous`, `relationship-added`, or `relationship-removed`. Required. |
@@ -239,7 +249,11 @@ bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace 
 3. The same hash and name, except weak hashes such as MD5 and SHA-1
 4. The same name, version, and supplier
 
-A name without a version is not enough, so `merge` can write one component twice when an input says little about it. Two versions of a component stay two components. The order of the inputs can change which components pair, so put the SBOM that says the most about its components first.
+An input can have one package several times. Each of these components then joins one component of the other input. `merge` does not join the components of one input with each other.
+
+When the Package URLs of two joined components differ only because one has more qualifiers, such as `arch` or `distro`, the output has the one with more qualifiers. A `resolve` entry for `purl` can choose another one.
+
+A name without a version is not enough, so `merge` can write one component twice when an input says little about it. Two versions of a component stay two components. The order of the inputs can change which components pair, so put the SBOM that says the most about its components first. When several components of the output have one name and version, a line that starts with `info:` counts them, and `repeated` in the report lists them. This does not change the exit code.
 
 When two inputs give one component different values for a field that can have only one, `merge` lists the disagreement, writes no output, and exits with 1. A field without a value, or with `NOASSERTION`, does not disagree. A policy is a TOML file that says which input decides:
 

@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use crate::component::{Component, End, Field, Sbom};
 use crate::diff::label;
 use crate::identity::package_of;
+use crate::purl::qualifiers;
 
 const DEPENDENCIES: [&str; 8] = [
     "contains",
@@ -53,12 +54,6 @@ fn version_with_epoch(component: &Component) -> Option<Cow<'_, str>> {
         })
     });
     of_purl.or_else(|| component.compared(Field::Version).map(Cow::Borrowed))
-}
-
-fn qualifiers(purl: &str) -> BTreeMap<&str, &str> {
-    let (_, rest) = purl.split_once('?').unwrap_or_default();
-    let rest = rest.split('#').next().unwrap_or_default();
-    rest.split('&').filter_map(|q| q.split_once('=')).collect()
 }
 
 fn can_be_one_package(a: &Component, b: &Component) -> bool {

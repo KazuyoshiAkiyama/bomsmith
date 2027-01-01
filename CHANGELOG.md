@@ -4,6 +4,12 @@ This file lists the changes in each version of bomsmith that a user can notice.
 
 ## Unreleased
 
+### Changed
+
+- `merge` joins each component of one input with one of another input when both have the same Package URL and version, also when an input has the package several times. Before, such components stayed apart. Different values on them are a disagreement.
+- When `merge` joins two components and one Package URL only has more qualifiers, such as `distro`, the output has this one. Before, this was a disagreement.
+- `merge` prints an `info:` line when several components of the output have one name and version. `repeated` in the report lists them.
+
 ### Fixed
 
 - `bomsmith --help` and `bomsmith --version` print to standard output and exit with 0. In 0.2.0, they printed the usage to standard error and exited with 2.

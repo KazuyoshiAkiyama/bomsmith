@@ -236,6 +236,16 @@ pub(crate) fn same(first: &[Component], last: &[Component]) -> Vec<Option<usize>
     let mut matcher = Matcher::new(first, last);
     matcher.makes_one = true;
     matcher.pass_one_version(|c| c.compared(Field::Name));
+    matcher.pair_one_to_one(|purl, c| {
+        let fields = [
+            Field::Hashes,
+            Field::DeclaredLicense,
+            Field::ConcludedLicense,
+        ];
+        (purl, fields.map(|field| c.values.get(&field)))
+    });
+    matcher.pair_one_to_one(|purl, c| (purl, c.values.get(&Field::Hashes)));
+    matcher.pair_one_to_one(|purl, _| purl);
     matcher.new_of_old
 }
 
@@ -261,6 +271,12 @@ impl<'c> Matcher<'c> {
     }
 
     fn pass<K: Ord>(&mut self, reports_ambiguous: bool, keys: impl Fn(&'c Component) -> Vec<K>) {
+        for group in self.groups(keys).into_values() {
+            self.settle(group, reports_ambiguous);
+        }
+    }
+
+    fn groups<K: Ord>(&self, keys: impl Fn(&'c Component) -> Vec<K>) -> BTreeMap<K, Group> {
         let mut groups: BTreeMap<K, Group> = BTreeMap::new();
         let sides = [(self.old, &self.is_old_open), (self.new, &self.is_new_open)];
         for (side, (components, is_open)) in sides.into_iter().enumerate() {
@@ -279,8 +295,22 @@ impl<'c> Matcher<'c> {
                 }
             }
         }
-        for group in groups.into_values() {
-            self.settle(group, reports_ambiguous);
+        groups
+    }
+
+    fn pair_one_to_one<K: Ord>(&mut self, key: impl Fn((&'c Value, &'c str), &'c Component) -> K) {
+        let keys = |c: &'c Component| {
+            let purls = purl_keys(c).into_iter();
+            purls.map(|purl| key(purl, c)).collect::<Vec<K>>()
+        };
+        for mut group in self.groups(keys).into_values() {
+            self.retain_open(&mut group);
+            for a in group.old {
+                let fits = |b: &usize| self.can_pair(a, *b);
+                if let Some(place) = group.new.iter().position(fits) {
+                    self.pair(a, group.new.remove(place));
+                }
+            }
         }
     }
 

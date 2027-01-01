@@ -13,7 +13,7 @@ use crate::document::{
 };
 use crate::drift::{fits_with_wildcard, one_of, text};
 use crate::identity::same;
-use crate::purl::name_and_version;
+use crate::purl::{name_and_version, qualifiers_only_add_details};
 use crate::text::{canonical_purl, digest};
 use crate::vex::{About, Claim, Claims, Identities, claims, take_out_products};
 
@@ -134,6 +134,20 @@ pub struct Merged {
     components: usize,
     unused: Vec<usize>,
     only_in_vex: Vec<String>,
+    repeated: BTreeMap<String, usize>,
+}
+
+fn count_by_repeated_label(components: &[Component]) -> BTreeMap<String, usize> {
+    let mut found: BTreeMap<(&str, String), usize> = BTreeMap::new();
+    let has_version = |c: &&Component| c.compared(Field::Version).is_some();
+    for component in components.iter().filter(has_version) {
+        *found.entry((component.kind, label(component))).or_default() += 1;
+    }
+    let mut repeated = BTreeMap::new();
+    for ((_, label), count) in found.into_iter().filter(|(_, count)| *count > 1) {
+        *repeated.entry(label).or_default() += count;
+    }
+    repeated
 }
 
 fn says_nothing(term: &Term) -> bool {
@@ -341,7 +355,13 @@ pub fn merge(
     for (place, part) in parts.into_iter().enumerate() {
         inputs.push(merger.add(place, part)?);
     }
-    let components = Sbom::new(&merger.out, settings.classes).components.len();
+    let components = Sbom::new(&merger.out, settings.classes).components;
+    let is_complete = merger.conflicts.iter().all(|conflict| conflict.is_resolved);
+    let repeated = match is_complete {
+        true => count_by_repeated_label(&components),
+        false => BTreeMap::new(),
+    };
+    let components = components.len();
     let unused = (0..resolutions.resolve.len()).filter(|place| !merger.used.contains(place));
     let unused = unused.map(|place| place + 1).collect();
     let is_only_vex = inputs.iter().all(|input| input.has_only_vex);
@@ -363,7 +383,6 @@ pub fn merge(
         let property = iri("profileConformance");
         merger.out.insert(&merger.new.document, &property, profile);
     }
-    let is_complete = merger.conflicts.iter().all(|conflict| conflict.is_resolved);
     let names = || merger.names.join(", ");
     let name = settings.name.map_or_else(names, str::to_owned);
     if is_complete {
@@ -377,6 +396,7 @@ pub fn merge(
         conflicts: merger.conflicts,
         inputs,
         components,
+        repeated,
         unused,
         only_in_vex: if is_only_vex {
             Vec::new()
@@ -854,16 +874,9 @@ impl Merger<'_> {
         }
     }
 
-    fn decide(
-        &mut self,
-        labels: &[String],
-        field: &str,
-        first: String,
-        last: String,
-        input: &str,
-    ) -> Use {
+    fn entry_for(&self, field: &str, labels: &[String]) -> Option<(usize, Use)> {
         let mut entries = self.resolutions.resolve.iter().enumerate();
-        let entry = entries.find(|(_, entry)| {
+        let found = entries.find(|(_, entry)| {
             let is_field = entry.field == field || entry.field == "*";
             let fits_label = |name: &String| {
                 labels
@@ -872,6 +885,18 @@ impl Merger<'_> {
             };
             is_field && entry.name.as_ref().is_none_or(fits_label)
         });
+        found.map(|(place, entry)| (place, entry.decides))
+    }
+
+    fn decide(
+        &mut self,
+        labels: &[String],
+        field: &str,
+        first: String,
+        last: String,
+        input: &str,
+    ) -> Use {
+        let entry = self.entry_for(field, labels);
         if let Some((place, _)) = entry {
             self.used.insert(place);
         }
@@ -883,7 +908,7 @@ impl Merger<'_> {
             input: input.to_owned(),
             is_resolved: entry.is_some(),
         });
-        entry.map_or(Use::First, |(_, entry)| entry.decides)
+        entry.map_or(Use::First, |(_, decides)| decides)
     }
 
     fn combine(
@@ -936,22 +961,22 @@ impl Merger<'_> {
                 self.add_new(&copy, property, last, target, &skipped);
                 continue;
             }
-            let is_equal = match &*field_name(property) {
-                "supplier" => self.is_one_agent(&first, &copy, last),
-                "purl" => {
-                    let purl =
-                        |objects: &Objects| objects.iter().map(|p| canonical_purl(&key(p))).next();
-                    purl(&first) == purl(last)
+            let has_one_name = pair.is_some_and(|pair| has_one_name(pair.first, pair.last));
+            let is_equal = self.is_equal(property, &first, &copy, last, has_one_name);
+            if *property == iri("software_packageUrl")
+                && !is_equal
+                && !self.resolutions.has_decided_statuses
+                && self.entry_for("purl", &labels).is_none()
+                && let Some(use_of) = side_with_more_exact_purl(&first, last)
+            {
+                if use_of == Use::Last {
+                    if let Some(properties) = self.out.nodes.get_mut(target) {
+                        properties.remove(property);
+                    }
+                    copy.objects(property, last, target, &mut self.out);
                 }
-                "name"
-                    if pair.is_some_and(|pair| {
-                        pair.first.compared(Field::Name) == pair.last.compared(Field::Name)
-                    }) =>
-                {
-                    true
-                }
-                _ => copy.contents(last) == contents_in(&self.out, &first),
-            };
+                continue;
+            }
             let is_last_guessed = has_only_vex && equals_value_in_purl(properties, property);
             if is_equal || (pair.is_some() && is_last_guessed) || last.iter().all(says_nothing) {
                 continue;
@@ -979,6 +1004,26 @@ impl Merger<'_> {
                 }
                 copy.objects(property, last, target, &mut self.out);
             }
+        }
+    }
+
+    fn is_equal(
+        &self,
+        property: &Iri,
+        first: &Objects,
+        copy: &Copy,
+        last: &Objects,
+        has_one_name: bool,
+    ) -> bool {
+        match &*field_name(property) {
+            "supplier" => self.is_one_agent(first, copy, last),
+            "purl" => {
+                let purl =
+                    |objects: &Objects| objects.iter().map(|p| canonical_purl(&key(p))).next();
+                purl(first) == purl(last)
+            }
+            "name" if has_one_name => true,
+            _ => copy.contents(last) == contents_in(&self.out, first),
         }
     }
 
@@ -1133,6 +1178,19 @@ const CAN_DIFFER: [&str; 6] = [
     "summary",
 ];
 
+fn side_with_more_exact_purl(first: &Objects, last: &Objects) -> Option<Use> {
+    let of = |objects: &Objects| Some(canonical_purl(&key(objects.iter().next()?)));
+    let (first, last) = (of(first)?, of(last)?);
+    let path = |purl: &str| purl.split(['?', '#']).next().map(str::to_owned);
+    if path(&first) != path(&last) {
+        None
+    } else if qualifiers_only_add_details(&last, &first) {
+        Some(Use::First)
+    } else {
+        qualifiers_only_add_details(&first, &last).then_some(Use::Last)
+    }
+}
+
 #[derive(Default)]
 struct Dropped {
     of_first: Vec<Term>,
@@ -1175,6 +1233,10 @@ fn without(properties: &Properties, property: &str) -> Properties {
     let mut properties = properties.clone();
     properties.remove(&iri(property));
     properties
+}
+
+fn has_one_name(a: &Component, b: &Component) -> bool {
+    a.compared(Field::Name) == b.compared(Field::Name)
 }
 
 fn labels(pair: &Pair) -> Vec<String> {
@@ -1332,6 +1394,16 @@ impl Merged {
         for name in &self.only_in_vex {
             line(format!("warning: only a VEX document has {name}"));
         }
+        if !self.repeated.is_empty() {
+            let count = self.repeated.len();
+            let first = self.repeated.iter().take(3);
+            let first = first.map(|(label, count)| format!("{label} ({count})"));
+            let rest = if count > 3 { ", ..." } else { "" };
+            line(format!(
+                "info: {count} names and versions are on several components: {}{rest}",
+                Vec::from_iter(first).join(", ")
+            ));
+        }
         for place in &self.unused {
             line(format!("resolve entry {place} fits no conflict"));
         }
@@ -1379,20 +1451,29 @@ impl Merged {
             ])
         });
         let only_in_vex = self.only_in_vex.iter().map(|name| name.as_str().into());
+        let repeated = self.repeated.iter().map(|(label, times)| {
+            Json::object([
+                ("component", label.as_str().into()),
+                ("count", count(*times)),
+            ])
+        });
         let report = Json::object([
             ("inputs", Json::Array(inputs.collect())),
             ("conflicts", self.conflicts_json()),
             ("onlyInVex", Json::Array(only_in_vex.collect())),
+            ("repeated", Json::Array(repeated.collect())),
         ]);
         report.pretty(&[
             "inputs",
             "conflicts",
             "onlyInVex",
+            "repeated",
             "input",
             "components",
             "merged",
             "leftOut",
             "component",
+            "count",
             "field",
             "first",
             "last",
