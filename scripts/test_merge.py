@@ -460,6 +460,34 @@ class Merge(unittest.TestCase):
             self.assertEqual([a["statement"] for a in nodes(out, "Annotation")], [wanted])
             self.assertIn("annotation of a relationship", report["inputs"][1]["leftOut"])
 
+    def test_a_license_keeps_its_author(self):
+        def document(i, license, comment):
+            licensed = self.licensed(i, license, comment)
+            [info, author] = licensed["@graph"][:2]
+            author.update(spdxId=f"https://e.org/{i}#author", name=f"Author {i}")
+            info["createdBy"] = [author["spdxId"]]
+            if not license:
+                del licensed["@graph"][3]
+                licensed["@graph"][3]["to"] = ["expandedlicensing_NoAssertionLicense"]
+            return licensed
+        for first, last, author in ((None, "MIT", 2), ("MIT", None, 1), (None, None, 1)):
+            with self.subTest(first=first, last=last):
+                out, report = self.valid(document(1, first, "one"), document(2, last, "two"))
+                by = {n.get("spdxId") or n["@id"]: n for n in out["@graph"]}
+                [license] = [r for r in nodes(out, "Relationship") if r["relationshipType"] == "hasDeclaredLicense"]
+                info = license["creationInfo"]
+                [creator] = (by[info] if isinstance(info, str) else info)["createdBy"]
+                self.assertEqual(by[creator]["name"], f"Author {author}")
+                self.assertEqual(license["spdxId"], f"https://e.org/{author}#2")
+                [to] = license["to"]
+                self.assertEqual(by.get(to, {}).get("simplelicensing_licenseExpression"), first or last)
+                self.assertEqual({a["statement"] for a in nodes(out, "Annotation")}, {"two"} if author == 2 else {"one", "two"})
+                self.assertEqual("annotation of a relationship" in report["inputs"][1]["leftOut"], author == 2)
+        one = document(1, None, "one")
+        one["@graph"].append({"type": "Relationship", "spdxId": "https://e.org/1#9", "creationInfo": "_:c", "from": "https://e.org/1#0", "relationshipType": "hasEvidence", "to": ["https://e.org/1#2"]})
+        _, report = self.valid(one, document(2, "MIT", "two"))
+        self.assertIn("relationship of a relationship", report["inputs"][1]["leftOut"])
+
     def stated(self, i, *statements, products="a", aliases=(), **more):
         n = f"https://e.org/{i}#"
         kinds = {"doesNotAffect": "NotAffected", "affects": "Affected", "fixedIn": "Fixed", "underInvestigationFor": "UnderInvestigation"}

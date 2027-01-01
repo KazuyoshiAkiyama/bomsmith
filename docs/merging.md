@@ -64,6 +64,8 @@ A joined component has the values of both inputs. For a field that can have seve
 | A value | The same value with more details | The value with more details |
 | A value | Another value | A disagreement. Without a policy, the command writes no output and exits with 1. |
 
+SPDX 3 states a license in a relationship that has its own author and date. When input 1 has the license `NOASSERTION` and input 2 has a license, the output has the relationship of input 2, so the license keeps its author. `merge` removes the relationship of input 1, and the annotations and relationships about it. In the report, `leftOut` then has `annotation of a relationship` or `relationship of a relationship`.
+
 ### One value in two notations
 
 Some tools write one value in different ways, or only one of them adds details. `merge` does not count these differences as a disagreement when a rule has paired the components:

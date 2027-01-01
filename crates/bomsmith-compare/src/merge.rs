@@ -517,12 +517,17 @@ impl Merger<'_> {
         if !self.resolutions.has_decided_statuses {
             self.decide_statuses(&mut graph, &pairs, &part.name, &new_name, &mut dropped);
         }
-        for removed in [
-            remove_with_dependents(&mut self.out, dropped.of_first),
-            remove_with_dependents(&mut graph, dropped.of_last),
+        for (from, lost) in [
+            (&mut self.out, dropped.of_first),
+            (&mut graph, dropped.of_last),
         ] {
-            if removed.values().any(|of| is_a(of, "Annotation")) {
-                left_out.insert("annotation of a relationship".to_owned());
+            let removed = remove_with_dependents(from, lost.clone());
+            for (_, of) in removed.iter().filter(|(node, _)| !lost.contains(node)) {
+                let kind = match is_a(of, "Annotation") {
+                    true => "annotation",
+                    false => "relationship",
+                };
+                left_out.insert(format!("{kind} of a relationship"));
             }
             of_sbom.retain(|(_, value)| !removed.contains_key(value));
         }
@@ -764,7 +769,11 @@ impl Merger<'_> {
                 let values = |c: &Component| c.values.get(&field).cloned().unwrap_or_default();
                 let (value_of_first, value_of_last) = (values(pair.first), values(pair.last));
                 let is_equal = value_of_first == value_of_last || value_of_last.is_empty();
-                if !is_equal && !value_of_first.is_empty() {
+                if !is_equal && value_of_first.is_empty() {
+                    dropped.of_first.extend(first);
+                    continue;
+                }
+                if !is_equal {
                     let shown = |c: &Component| shown(c, field);
                     let (a, b) = (shown(pair.first), shown(pair.last));
                     match self.decide(&labels(pair), field.name(), a, b, input) {
@@ -778,15 +787,8 @@ impl Merger<'_> {
                     let Some(target) = target.cloned() else {
                         continue;
                     };
-                    if is_equal {
-                        joins_first.insert(last.clone());
-                    }
+                    joins_first.insert(last.clone());
                     new_name.insert(last, target);
-                }
-                if !is_equal {
-                    for node in &first {
-                        retain_objects(&mut self.out, node, "to", |_| false);
-                    }
                 }
             }
         }

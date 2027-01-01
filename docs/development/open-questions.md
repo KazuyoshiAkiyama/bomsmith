@@ -1770,3 +1770,12 @@ After the change, the 130 pairs in both orders have no contradiction, 216 depend
 Two Yocto images share 114 builds by IRI and still give 257 builds from 371. The five SPDX 3 files of Zephyr 4.5.1, merged with a copy in another namespace, give 13 builds from 24 when the file with the sources comes first. The thirteenth has an empty file as an input, which `merge` does not join. With the build file first, all 24 stay, because the sources of the copy are not known yet. The build file alone, merged with its copy, also gives 24, because its inputs are in other files.
 
 When two inputs give one IRI to relationships of builds that stay apart, `merge` exits with 2, as for every IRI with two contents. Before, it joined the builds and passed.
+
+## B89. Who states a license that only the later input has
+
+When the first input had `NoAssertion` and a later one had a license, `merge` put the license into the relationship of the first input. Its `creationInfo` stayed, so the license became a statement of the first author. This happened for 2,341 licenses in 30 of 260 merges of real SBOMs (found in the design review, rec-446 in the ledger). The maintainer chose option A on 2027-01-02 (rec-473 in the ledger).
+
+- **A. Take the relationship of the later input as it is, and remove the earlier one (adopted).** The output no longer has the fact that the first input did not know the license. Annotations and relationships about the earlier one go with it, and `leftOut` names them. An annotation in a later file about it keeps its `import`, so its subject is outside the output.
+- B. Keep both relationships. The output then has an unknown and a known license for one component.
+- C. Report it with an `info:` line. The output keeps the wrong author.
+- D. Do nothing.
