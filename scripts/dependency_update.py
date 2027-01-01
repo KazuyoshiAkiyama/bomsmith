@@ -103,6 +103,7 @@ def shipped_crates(folder: Path) -> dict:
     commit = self_sbom.git("rev-parse", "HEAD")
     with tempfile.TemporaryDirectory() as temporary:
         tree = Path(temporary).resolve()
+        self_sbom.check_out(tree, commit)
         document = self_sbom.with_portable_names(self_sbom.generate(tree, commit), str(tree), commit)
     (folder / self_sbom.CYCLONEDX).write_text(json.dumps(document), encoding="utf-8")
     return {crate(c["name"], c["version"]): c["version"] for c in document["components"]}

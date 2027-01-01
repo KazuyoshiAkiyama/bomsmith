@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import tomllib
 import unittest
 from unittest import mock
 
@@ -162,6 +163,15 @@ def needs(**results):
 
 def draft(name, crate, explanation, version="1.0.1"):
     return {"id": name, "name": crate, "version": version, "reach": "not_reached", "explanation": explanation, "justification": "vulnerableCodeNotPresent"}
+
+
+class ShippedCrates(unittest.TestCase):
+    def test_the_sbom_comes_from_the_files_of_the_commit(self):
+        def generate(tree, commit):
+            self.assertTrue((tree / "bomsmith/Cargo.toml").exists())
+            return {"components": [{"name": p["name"], "version": p["version"]} for p in tomllib.loads((tree / "Cargo.lock").read_text())["package"]]}
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(du.self_sbom, "generate", generate):
+            self.assertIn(du.Crate("serde_json", "1"), du.shipped_crates(pathlib.Path(folder)))
 
 
 class Triage(unittest.TestCase):
