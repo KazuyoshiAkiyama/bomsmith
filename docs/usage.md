@@ -164,6 +164,7 @@ not compared: relationships=4
 A component is a package, a file, or a snippet. bomsmith compares these fields:
 
 - name, version, Package URLs, supplier, and hashes
+- the file name of a package, which SPDX 2.3 has in `packageFileName`
 - declared and concluded license
 - class, such as `Package` or `AIPackage`
 

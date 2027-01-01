@@ -70,24 +70,22 @@ pub(super) fn read_graph(
     Ok((format, graph))
 }
 
-fn read(path: &str, model: &Model) -> Result<(&'static str, Sbom), String> {
-    let (format, graph) = read_graph(path, file_name(path), None, model)?;
-    Ok((format, Sbom::new(&graph, &model.classes)))
-}
-
 type Read = (&'static str, Sbom);
 
 fn read_both(context: &str, old: &str, new: &str) -> Result<(Read, Read), String> {
     let model = read_model(context)?;
+    let read = |path| read_graph(path, file_name(path), None, &model);
     let (old, new) = std::thread::scope(|scope| {
         let thread = std::thread::Builder::new().stack_size(STACK);
         let new = thread
-            .spawn_scoped(scope, || read(new, &model))
+            .spawn_scoped(scope, || read(new))
             .map_err(|e| e.to_string())?;
-        let old = read(old, &model);
+        let old = read(old);
         Ok::<_, String>((old, new.join()))
     })?;
-    Ok((old?, new.map_err(|_| "a reader stopped")??))
+    let ((old_format, old), (new_format, new)) = (old?, new.map_err(|_| "a reader stopped")??);
+    let [old, new] = Sbom::both_with_file_names([&old, &new], &model.classes);
+    Ok(((old_format, old), (new_format, new)))
 }
 
 fn is_one_format(old: &str, new: &str) -> bool {

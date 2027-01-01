@@ -164,6 +164,7 @@ not compared: relationships=4
 コンポーネントは、パッケージ、ファイル、スニペットのいずれかである。bomsmith は、次のフィールドを比較する。
 
 - 名前、バージョン、Package URL、供給者、ハッシュ
+- SPDX 2.3 の `packageFileName` にあるパッケージのファイル名
 - 宣言されたライセンスと結論のライセンス
 - `Package` や `AIPackage` などのクラス
 

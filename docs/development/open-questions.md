@@ -1704,3 +1704,14 @@ A trial on 2027-01-01 with SBOMs of seven tools found packages that `merge` wrot
 | Several candidates with one Package URL | They pair one to one, first with a component that has the same hashes and licenses. Different values are a disagreement, because the usage guide promises that one Package URL and version is one component (rec-430). | Join all of them, also inside one input. The output is smaller, but it loses what the input says about each place. |
 | Components whose Package URLs differ in qualifiers, and that no other rule pairs | They stay apart, and the `info:` line counts them. | Pair them when one only has more qualifiers, or when a local path differs. In the trial this wrote 372 fewer components of 51,030, but the review found merges that it stopped, packages with other checksums that it joined, and a run time that grew with the square of the count. |
 | The Package URL of components that another rule pairs | The one with more qualifiers. This is no disagreement. An entry for `purl` in the policy decides first. | Report a disagreement, as before. |
+
+## B84. The file of an SPDX 2.3 package in `diff`
+
+The conversion makes a `software_File` of `packageFileName`, and the checksums go to this file. In the trial of B83, `diff` of two npm SBOMs therefore reported 371 changes for 186 updates. The maintainer ordered a fix (rec-431 in the ledger), and `diff` stays a plain comparison (rec-427).
+
+- **`diff` and `drift` read the file name and its checksums as values of the package (adopted).** This is what the input says, so nothing is hidden. The report has the new field `fileName`. When one such file in either input says more than the conversion wrote, or when something else names it, both inputs keep all of these files as components. Otherwise a difference could disappear, or a difference that is not in the inputs could appear.
+- Leave out the change of the file when its package changes too. The report would then not say that a hash changed.
+- Change the conversion, so that the checksums stay on the package. The approved mapping says otherwise.
+- Do nothing. Each update of an npm package counts twice.
+
+`merge`, `slice`, and `notice` still see the file, because they write or read the SPDX 3 graph itself.
