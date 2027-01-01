@@ -185,6 +185,78 @@ class Slice(unittest.TestCase):
                     _, report = test_diff.run(document, out)
                     self.assertEqual(report["components"], test_diff.NOTHING["components"])
 
+    def image(self, **purposes):
+        purposes = {"image": "filesystemImage", "rootfs": "archive", "tool": "install", "source": "source", "patch": "patch", **purposes}
+        builds = {"make-image": ("image", ["rootfs"]), "make-rootfs": ("rootfs", ["tool"]), "make-tool": ("tool", ["source", "patch"])}
+        iri = "https://e.org/{}".format
+        elements = [{"type": "software_Package", "name": n, **({"software_primaryPurpose": p} if p else {})} for n, p in purposes.items()]
+        elements += [{"type": "software_Package", "name": "lib"}] + [{"type": "build_Build", "name": n, "build_buildType": "https://e.org/t"} for n in builds]
+        relations = [(b, "hasOutput", [out], "build") for b, (out, _) in builds.items()] + [(b, "hasInput", of, "build") for b, (_, of) in builds.items()]
+        relations += [("tool", "dependsOn", ["lib"], "runtime")]
+        return self.spdx3(*elements, *({"type": "LifecycleScopedRelationship", "from": iri(f), "relationshipType": k, "to": [iri(t) for t in to], "scope": s} for f, k, to, s in relations))
+
+    def test_the_runtime_scope_goes_through_a_build_to_what_it_puts_into_the_output(self):
+        both = lambda out: names(out) + sorted(b["name"] for b in nodes(out, "build_Build"))
+        runtime = ["--scope", "runtime"]
+        for root, options, wanted in (("image", runtime, ["image", "lib", "rootfs", "tool", "make-image", "make-rootfs"]), ("tool", runtime, ["lib", "tool"]),
+                                      ("lib", ["--up", *runtime], ["image", "lib", "rootfs", "tool", "make-image", "make-rootfs"]), ("source", ["--up", *runtime], ["source"]),
+                                      ("image", ["--scope", "test"], ["image"]), ("image", ["--type", "hasOutput", *runtime], ["image", "make-image"]),
+                                      ("image", [], ["image", "lib", "patch", "rootfs", "source", "tool", "make-image", "make-rootfs", "make-tool"]),
+                                      ("image", [*runtime, "--scope", "build"], ["image", "lib", "patch", "rootfs", "source", "tool", "make-image", "make-rootfs", "make-tool"])):
+            with self.subTest(root=root, options=options):
+                self.assertEqual(both(self.sliced(self.image(), "--root", root, *options)[0]), wanted)
+
+    def test_the_runtime_scope_stops_at_an_input_without_a_purpose_and_says_so(self):
+        p, out, report, _ = slice_of(self.image(rootfs=None), "--root", "image", "--scope", "runtime")
+        self.assertEqual((names(out), report["buildInputsWithoutPurpose"]), (["image"], 1))
+        self.assertIn("info: --scope runtime left out inputs of builds that have no primary purpose: 1\n", p.stdout)
+        p, _, report, _ = slice_of(self.image(), "--root", "image", "--scope", "runtime")
+        self.assertEqual((report["buildInputsWithoutPurpose"], "info:" in p.stdout), (0, False))
+        for options, wanted in ((["--depth", "1"], 0), (["--depth", "2"], 1), (["--type", "hasOutput"], 0), (["--up"], 0)):
+            with self.subTest(options=options):
+                report = self.sliced(self.image(rootfs=None), "--root", "image", "--scope", "runtime", *options)[1]
+                self.assertEqual(report["buildInputsWithoutPurpose"], wanted)
+
+    def test_a_scope_reads_the_marks_of_a_cyclonedx_component(self):
+        dev = {"scope": "optional", "properties": [{"name": "cdx:npm:package:development", "value": "true"}]}
+        marks = {"app": {}, "run": {"scope": "required"}, "optional": {"scope": "optional"}, "dev": dev, "dev-part": {}, "test": {"scope": "excluded"}}
+        document = cyclonedx(*({"bom-ref": n, "name": n, "version": "1", **m} for n, m in marks.items()))
+        document["dependencies"] = [{"ref": "app", "dependsOn": ["run", "optional", "dev", "test"]}, {"ref": "dev", "dependsOn": ["dev-part"]}]
+        for root, scopes, wanted in (("app", ["runtime"], ["app", "optional", "run"]), ("app", [], sorted(marks)), ("app", ["runtime", "development"], sorted(marks)),
+                                     ("app", ["runtime", "test"], ["app", "optional", "run", "test"]), ("dev", ["runtime"], ["dev", "dev-part"])):
+            with self.subTest(root=root, scopes=scopes):
+                self.assertEqual(names(self.sliced(document, "--root", root, *(o for s in scopes for o in ("--scope", s)))[0]), wanted)
+
+    def test_a_development_mark_on_a_component_that_the_output_needs(self):
+        dev = {"properties": [{"name": "cdx:npm:package:development", "value": "true"}]}
+        document = cyclonedx(*({"bom-ref": n, "name": n, "version": "1", **m} for n, m in {"run": {}, "both": dev, "dev": dev}.items()))
+        document["metadata"] = {"component": {"type": "application", "bom-ref": "app", "name": "app"}}
+        document["dependencies"] = [{"ref": "app", "dependsOn": ["run", "dev"]}, {"ref": "run", "dependsOn": ["both"]}]
+        p, out, report, _ = slice_of(document, "--root", "app", "--scope", "runtime")
+        self.assertEqual((names(out), report["developmentInUse"]), (["app", "run"], ["both 1"]))
+        self.assertIn("but that a component in the output depends on: both 1\n", p.stdout)
+        self.assertEqual(self.sliced(document, "--root", "app")[1]["developmentInUse"], [])
+        document["components"] += [{"type": "library", "bom-ref": "same", "name": "both", "version": "1", "group": "x", **dev}]
+        document["dependencies"][1]["dependsOn"] += ["same"]
+        self.assertEqual(len(self.sliced(document, "--root", "app", "--scope", "runtime")[1]["developmentInUse"]), 2)
+
+    def test_a_root_without_a_statement_about_its_parts(self):
+        document = cyclonedx(*({"bom-ref": r, "name": r, "version": "1"} for r in ("app", "x", "y", "leaf")))
+        document["metadata"] = {"component": {"type": "application", "bom-ref": "main", "name": "main"}}
+        document["dependencies"] = [{"ref": "x", "dependsOn": ["y"]}, {"ref": "leaf", "dependsOn": []}]
+        p, _, report, _ = slice_of(document, "--root", "main")
+        self.assertEqual((report["rootsWithoutParts"], report["componentsNotReached"]), (["main"], 4))
+        self.assertIn("info: the input does not state the parts or dependencies of main. No root of the input reaches 4 of its 5 components\n", p.stdout)
+        for options in (["--root", "x"], ["--root", "leaf"], ["--root", "main", "--up"]):
+            p, _, report, _ = slice_of(document, *options)
+            self.assertEqual((report["rootsWithoutParts"], "info:" in p.stdout), ([], False))
+        self.assertEqual(self.sliced(PRODUCT, "--root", "app")[1]["componentsNotReached"], 0)
+        unknown = {**spdx2(package("a")), "relationships": [{"spdxElementId": "SPDXRef-a", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "NOASSERTION"}]}
+        self.assertEqual(self.sliced(unknown, "--root", "a")[1]["rootsWithoutParts"], ["a"])
+        two = self.spdx3(*({"type": "software_Package", "name": n} for n in ("a", "b", "c")), *({"type": "software_Sbom", "name": f"of {n}", "rootElement": [f"https://e.org/{n}"]} for n in ("a", "b")))
+        self.assertEqual(self.sliced(two, "--root", "a")[1]["componentsNotReached"], 1)
+        self.assertEqual(self.sliced(spdx2(package("a", packageFileName="a.tgz")), "--root", "a")[1]["rootsWithoutParts"], ["a"])
+
     def test_only_spdx_3_is_read(self):
         tag_value = "SPDXVersion: SPDX-2.3\nDataLicense: CC0-1.0\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: d\n"
         for format, text in (("json", json.dumps(PRODUCT)), ("tv", tag_value), ("cdx", json.dumps(cyclonedx({"bom-ref": "app", "name": "app", "version": "1"})))):

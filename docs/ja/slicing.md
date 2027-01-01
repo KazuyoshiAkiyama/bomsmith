@@ -1,0 +1,120 @@
+# slice がコンポーネントを選択する方法
+
+[English](../slicing.md)
+
+`bomsmith slice` は、`--root` で指定したコンポーネントから SPDX 3.0.1 の SBOM の関係を探索して、コンポーネントを選択する。この文書は、どの関係をどの向きに探索するか、どこで停止するかを規定する。コマンドラインと出力は、[SBOM の一部の取り出し](usage.md#sbom-の一部の取り出し)にある。
+
+## 処理の順序
+
+1. `--root` に一致するコンポーネントを探す。これらは、必ず出力に含まれる。
+2. それぞれのコンポーネントから、オプションが許すすべての関係を探索して、その先にあるコンポーネントを選択する。
+3. 選択したコンポーネントから手順2を繰り返して、新しいコンポーネントが見つからなくなると終わる。`--depth N` を指定した場合は、`N` 個の関係を探索したところで停止する。
+4. 選択したコンポーネントのライセンス、作成者、注釈、VEX の記述などのデータと、選択したスニペットのファイルを加える。ここで加えたものからは、関係を探索しない。
+
+複数の経路で到達したコンポーネントも、出力には1回だけ含まれる。同じコンポーネントを2回探索することはないので、関係が循環していても `slice` は終了する。
+
+## 関係の向き
+
+SPDX 3 の関係は、`from` の要素から `to` の要素への向きを持つ。どちらの端が構成要素であるかは、関係の種類によって異なる。`slice` は全体から構成要素の向きに探索する。`--up` を指定した場合は、構成要素から全体の向きに探索する。
+
+| 構成要素の側 | 関係の種類 |
+| --- | --- |
+| `to` | `contains`、`dependsOn`、`descendantOf`、`expandsTo`、`hasAddedFile`、`hasDataFile`、`hasDependencyManifest`、`hasDistributionArtifact`、`hasDocumentation`、`hasDynamicLink`、`hasEvidence`、`hasExample`、`hasHost`、`hasInput`、`hasMetadata`、`hasOptionalComponent`、`hasOptionalDependency`、`hasPrerequisite`、`hasProvidedDependency`、`hasRequirement`、`hasSpecification`、`hasStaticLink`、`hasTest`、`hasTestCase`、`patchedBy`、`testedOn`、`trainedOn`、`usesTool` |
+| `from` | `ancestorOf`、`copiedTo`、`generates`、`hasOutput` |
+
+例えば、`hasOutput` は、`from` がビルド、`to` がその成果物の関係である。そのため、`slice` は成果物からビルドを選択し、そのビルドから `hasInput` の先にある入力を選択する。
+
+`amendedBy`、`hasVariant`、`packagedBy` のように、この表にない種類の関係は探索しない。`--type` を指定した場合は、指定した種類の関係だけを探索する。
+
+## スコープ
+
+関係のスコープは、製品のどのフェーズでその関係が成り立つかを示す。値は `build`、`design`、`development`、`other`、`runtime`、`test` のいずれかである。スコープはコンポーネントではなく関係に付く。そのため、同じコンポーネントが、ある製品では `test` の依存先、別の製品では `runtime` の依存先になることがある。
+
+`--scope` がない場合、`slice` はすべてのスコープの関係を探索する。`--scope` がある場合は、スコープを次のように扱う。
+
+| 関係のスコープ | `--scope runtime` | `--scope runtime --scope test` |
+| --- | --- | --- |
+| `runtime` | 探索する | 探索する |
+| `test` | 探索しない | 探索する |
+| `build` | [ビルドを通る場合](#ビルド)だけ探索する | [ビルドを通る場合](#ビルド)だけ探索する |
+| `design`、`development`、`other` | 探索しない | 探索しない |
+| スコープなし | 探索する | 探索する |
+
+スコープのない関係を探索するのは、ほかのフェーズの関係であるとは入力に書かれていないためである。SPDX 2.3 と CycloneDX の SBOM の多くは、このような依存関係だけを持つ。
+
+## ビルド
+
+Yocto のようなビルドシステムの SBOM では、イメージとその中のパッケージが、ビルドを通してだけつながっていることが多い。ビルドの `hasInput` と `hasOutput` は、ビルド中に起きたことを示すため、どちらもスコープが `build` である。しかし、ビルドがイメージにインストールしたパッケージは、実行時にもイメージの中にある。
+
+そのため、`--scope runtime` を指定すると、`slice` は、スコープが `build` の関係で示されたビルドの各入力の `software_primaryPurpose`（用途）を確認する。
+
+| 入力の用途 | `slice` の動作 |
+| --- | --- |
+| `install` または `archive` | その入力とビルドを選択する |
+| `source` や `patch` などのほかの用途 | その入力を選択しない |
+| 用途なし | その入力を選択せず、件数を `info:` の行に示す |
+
+用途が `install` か `archive` の入力が1つもないビルドは、選択しない。`--scope runtime --scope build` を指定すると、`--scope` がない場合と同じように、すべての入力を探索する。
+
+次の例では、イメージをアーカイブから作成し、そのアーカイブを、ソースからビルドしたパッケージで作成している。
+
+| `from` | 種類 | `to` | スコープ |
+| --- | --- | --- | --- |
+| `make-image` | `hasOutput` | `image` | `build` |
+| `make-image` | `hasInput` | `rootfs`（`archive`） | `build` |
+| `make-rootfs` | `hasOutput` | `rootfs` | `build` |
+| `make-rootfs` | `hasInput` | `tool`（`install`） | `build` |
+| `make-tool` | `hasOutput` | `tool` | `build` |
+| `make-tool` | `hasInput` | `tool-src`（`source`）、`fix`（`patch`） | `build` |
+| `tool` | `dependsOn` | `lib` | `runtime` |
+
+`slice --root image --scope runtime` は、`image`、`make-image`、`rootfs`、`make-rootfs`、`tool`、`lib` を選択する。一方、`make-tool`、`tool-src`、`fix` は選択しない。`--scope` がない場合は、これらもすべて選択する。
+
+用途が `install` や `archive` の入力が成果物の中に入ることは、SPDX 3 の定義ではなく bomsmith の規則である。ソースのアーカイブに `archive` の用途を書くツールの SBOM では、そのソースも出力に含まれる。
+
+## コンポーネントの印
+
+CycloneDX の依存関係にはスコープがなく、代わりにコンポーネントに印が付く。`bomsmith convert cdx` は、この印を残す。`--scope` を指定すると、`slice` はこれらの印を読む。
+
+| CycloneDX の印 | `--scope runtime` での動作 |
+| --- | --- |
+| 値が `true` のプロパティ `cdx:npm:package:development` | 選択しない。`--scope development` では選択する。 |
+| `scope` が `excluded` で、上のプロパティなし | 選択しない。`runtime` 以外のスコープでは選択する。 |
+| `scope` が `required` か `optional`、または印なし | 選択する |
+
+選択しなかったコンポーネントから先は探索しない。そのため、開発用ツールの依存先も、ほかの経路で到達しない限り出力に含まれない。`--root` で指定したコンポーネントは、印に関係なく選択する。
+
+印と依存関係は矛盾することがある。例えば、製品のコンポーネントが依存しているコンポーネントに、SBOM の生成ツールが開発用の印を付けている場合である。このとき、`slice` は印に従って、そのコンポーネントの名前を `info:` の行に示す。
+
+## slice が停止する条件
+
+予想より手前で停止した可能性がある場合、`slice` は標準出力に `info:` の行を書く。この行は終了コードに影響しない。報告にも同じ情報があり、プログラムから読み取れる。
+
+| 理由 | 行の文 | 報告のメンバー |
+| --- | --- | --- |
+| 指定したコンポーネントに、構成要素や依存先への関係がない。または、その先が `NoAssertionElement` だけである。`hasDistributionArtifact` はパッケージのファイルを示す関係なので、数えない。 | `the input does not state the parts or dependencies of …` | `rootsWithoutParts`、`componentsNotReached` |
+| ビルドの入力に用途がない | `--scope runtime left out inputs of builds that have no primary purpose: …` | `buildInputsWithoutPurpose` |
+| 開発用の印を持つコンポーネントに、選択したコンポーネント（入力のルートを除く）が依存している | `--scope left out components that have the mark of a development dependency, but that a component in the output depends on: …` | `developmentInUse` |
+
+`componentsNotReached` は、オプションに関係なく、入力のどのルート要素からも到達できないコンポーネントの数である。このようなコンポーネントは、どの製品に属するかが入力に書かれていないので、出力に加えない。
+
+1つ目の理由で停止した場合は、依存関係を書く生成ツールか形式で SBOM を作成する。2つ目と3つ目の場合は、`--scope` なしでも `slice` を実行し、2つの出力を [`bomsmith diff`](usage.md#2つの-sbom-の比較) などで比較する。
+
+`slice` は、入力にないコンポーネントでも停止する。そのコンポーネントを指す関係を探索した場合、その識別子は出力に残るが、`--drop-references` を指定すると除かれる。
+
+## 実際の SBOM での例
+
+次の表は、各 SBOM のルート要素を指定した `slice` の出力にあるパッケージの数である。Yocto のイメージでは、`ext4` のファイルシステムを指定した。
+
+| SBOM | 入力のパッケージ | `--scope` なし | `--scope runtime` |
+| --- | --- | --- | --- |
+| Yocto 5.3.4 の `core-image-minimal` | 144 | 144 | 40 |
+| Yocto 5.3.4 の `core-image-full-cmdline` | 696 | 696 | 454 |
+| axios 1.23.0、npm 11.21.3 の CycloneDX | 682 | 682 | 26 |
+| axios 1.23.0、cdxgen 12.9.5 の CycloneDX | 1,020 | 1,005 | 148 |
+| コンテナーイメージ `alpine` 3.23、Syft 1.58.0 の CycloneDX | 18 | 1 | 1 |
+
+- Yocto のイメージの40個と454個は、インストールされた39個と453個のパッケージと、ルートファイルシステムのアーカイブ1個である。残りの大部分は、ソースのアーカイブである。
+- npm は、axios のパッケージのうち656個に開発用の印を付けている。26個は、axios 本体と、実行時の依存先25個である。
+- cdxgen は、axios の開発用の依存先の一部に印を付けていない。`info:` の行は、選択したパッケージが依存しているのに印があるパッケージが68個あることを示す。この行が名前を示すのは3個までで、報告にはすべての名前がある。
+- Syft は、イメージがパッケージを含むという関係を書かない。`slice` は、このことを `info:` の行に示す。Syft の SPDX 2.3 の出力には、この関係がある。

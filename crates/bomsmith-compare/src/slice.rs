@@ -4,7 +4,7 @@ use bomsmith_model::graph::{Graph, Iri, Objects, Properties, Term, key, rdf_type
 use bomsmith_model::json::{Json, Number};
 use bomsmith_model::vocabulary::{iri, member, short};
 
-use crate::component::{Component, Field, Sbom};
+use crate::component::{Component, Field, NO_ASSERTIONS, Sbom};
 use crate::diff::label;
 use crate::document::{
     Content, NewDocument, Rest, document_ids, is_a, literal, objects, remove_unused_nodes,
@@ -58,6 +58,8 @@ const ASSESSMENTS: [&str; 5] = [
 ];
 const NOT_FOLLOWED: [&str; 3] = ["amendedBy", "hasVariant", "packagedBy"];
 const SCOPES: [&str; 6] = ["build", "design", "development", "other", "runtime", "test"];
+const SCOPES_OF_CYCLONEDX_EXCLUDED: [&str; 5] = ["build", "design", "development", "other", "test"];
+const DEVELOPMENT: &[&str] = &["development"];
 const COLLECTIONS: [&str; 5] = [
     "SpdxDocument",
     "software_Sbom",
@@ -96,6 +98,10 @@ pub struct Slice {
     dropped_references: usize,
     shortened: usize,
     left_out: BTreeSet<String>,
+    roots_without_parts: Vec<String>,
+    not_reached: usize,
+    inputs_without_purpose: usize,
+    development_in_use: Vec<String>,
 }
 
 struct Edge<'g> {
@@ -120,6 +126,90 @@ fn edge(properties: &Properties) -> Option<Edge<'_>> {
     })
 }
 
+impl Choice<'_> {
+    fn takes_type(&self, kind: &str) -> bool {
+        self.types.is_empty() || self.types.contains(&kind)
+    }
+
+    fn takes(&self, scope: Option<&str>) -> bool {
+        self.scopes.is_empty() || scope.is_none_or(|scope| self.scopes.contains(&scope))
+    }
+
+    /// The scope `build` of an input or output tells when the build ran.
+    fn crosses_builds(&self, edge: &Edge) -> bool {
+        edge.scope == Some("build")
+            && ["hasInput", "hasOutput"].contains(&edge.kind)
+            && self.scopes.contains(&"runtime")
+            && !self.scopes.contains(&"build")
+    }
+
+    fn next<'g>(&self, graph: &'g Graph) -> HashMap<&'g Term, Vec<&'g Term>> {
+        let edges: Vec<Edge> = graph.nodes.values().filter_map(edge).collect();
+        let is_content = |node: &Term| has_purpose(graph, node, &["archive", "install"]);
+        let inputs = edges.iter().filter(|edge| edge.kind == "hasInput");
+        let with_content = inputs.filter(|edge| edge.to.iter().any(|to| is_content(to)));
+        let with_content: HashSet<&Term> = with_content.map(|edge| edge.from).collect();
+        let mut next: HashMap<&Term, Vec<&Term>> = HashMap::new();
+        for edge in edges {
+            let is_down = PARTS.contains(&edge.kind);
+            if !self.takes_type(edge.kind) || !(is_down || PRODUCTS.contains(&edge.kind)) {
+                continue;
+            }
+            let goes_from = is_down == (self.direction == Direction::Down);
+            let takes_scope = self.takes(edge.scope);
+            let crosses = !takes_scope && self.crosses_builds(&edge);
+            for to in edge.to {
+                let has_content = match edge.kind {
+                    "hasInput" => is_content(to),
+                    _ => with_content.contains(edge.from),
+                };
+                if !takes_scope && !(crosses && has_content) {
+                    continue;
+                }
+                let (start, end) = if goes_from {
+                    (edge.from, to)
+                } else {
+                    (to, edge.from)
+                };
+                next.entry(start).or_default().push(end);
+            }
+        }
+        next
+    }
+}
+
+fn has_purpose(graph: &Graph, node: &Term, purposes: &[&str]) -> bool {
+    let properties = graph.nodes.get(node);
+    let values = properties.map(|of| objects(of, "software_primaryPurpose"));
+    values.into_iter().flatten().any(|value| match value {
+        Term::Iri(value) => member("software_SoftwarePurpose", value)
+            .is_some_and(|purpose| purposes.contains(&purpose)),
+        _ => false,
+    })
+}
+
+fn scopes_of_cyclonedx_marks(graph: &Graph, node: &Term) -> Option<&'static [&'static str]> {
+    let below = |node: &Term, property: &str| -> Vec<Term> {
+        let properties = graph.nodes.get(node);
+        let found = properties.map(|of| objects(of, property).cloned().collect());
+        found.unwrap_or_default()
+    };
+    let entries = below(node, "extension").into_iter();
+    let entries = entries.flat_map(|of| below(&of, "extension_cdxProperty"));
+    let has = |entry: &Term, name: &str, value: &str| {
+        let is = |property, text| below(entry, property).iter().any(|of| key(of) == text);
+        is("extension_cdxPropName", name) && is("extension_cdxPropValue", value)
+    };
+    let mut is_excluded = false;
+    for entry in entries {
+        if has(&entry, "cdx:npm:package:development", "true") {
+            return Some(DEVELOPMENT);
+        }
+        is_excluded |= has(&entry, "bomsmith:cdx:scope", "\"excluded\"");
+    }
+    is_excluded.then_some(&SCOPES_OF_CYCLONEDX_EXCLUDED)
+}
+
 struct Parts<'g> {
     parts: HashSet<&'g Term>,
     collections: HashSet<&'g Term>,
@@ -131,6 +221,8 @@ struct Slicer<'g> {
     parts: Parts<'g>,
     chosen: HashSet<&'g Term>,
     attached: HashSet<&'g Term>,
+    rejected_development_in_use: HashSet<&'g Term>,
+    near_enough_for_inputs: HashSet<&'g Term>,
 }
 
 /// The components that `pattern` names. The IRI names an element of any class.
@@ -233,8 +325,17 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
         parts,
         chosen: HashSet::new(),
         attached: of_document.collect(),
+        rejected_development_in_use: HashSet::new(),
+        near_enough_for_inputs: HashSet::new(),
     };
-    slicer.follow(&roots, choice);
+    let of_input = Vec::from_iter(objects_in(&rest.of_sbom, "rootElement"));
+    let of_collections = graph
+        .nodes
+        .values()
+        .flat_map(|of| objects(of, "rootElement"));
+    let all_of_input = Vec::from_iter(of_input.iter().copied().chain(of_collections));
+    slicer.follow(&roots, &all_of_input, choice);
+    let inputs_without_purpose = slicer.inputs_without_purpose(choice);
     let is_cut = slicer.chosen.len() < slicer.parts.parts.len();
     slicer.attach();
     let is_chosen = |component: &&Component| slicer.chosen.contains(&component.node);
@@ -258,16 +359,26 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
         .iter()
         .map(|component| (&component.node, label(component)));
     let labels: HashMap<&Term, String> = labels.collect();
-    let shown = |node: &&Term| {
+    let shown_of = |node: &&Term| {
         let label = labels.get(*node).cloned();
         label.unwrap_or_else(|| key(node).into_owned())
     };
-    let shown: Vec<String> = roots.iter().map(shown).collect();
-    let of_input = objects_in(&rest.of_sbom, "rootElement");
+    let shown: Vec<String> = roots.iter().map(&shown_of).collect();
+    let stated = elements_with_stated_parts(graph);
+    let not_reached = count_not_reached(graph, &components, &all_of_input);
+    let without_parts = roots.iter().zip(&shown);
+    let without_parts = without_parts
+        .filter(|(root, _)| choice.direction == Direction::Down && !stated.contains(**root));
+    let roots_without_parts = without_parts.map(|(_, shown)| shown.clone()).collect();
+    let in_use = slicer.rejected_development_in_use.iter();
+    let in_use = in_use.filter(|node| !slicer.chosen.contains(**node));
+    let mut development_in_use: Vec<String> = in_use.map(&shown_of).collect();
+    development_in_use.sort();
     let tops: Vec<&Term> = match choice.direction {
         Direction::Down => roots,
         Direction::Up => {
             let tops: Vec<&Term> = of_input
+                .into_iter()
                 .filter(|node| slicer.chosen.contains(node))
                 .collect();
             if tops.is_empty() { roots } else { tops }
@@ -304,7 +415,52 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
         dropped_references: out.dropped_references,
         shortened: out.shortened,
         left_out,
+        roots_without_parts,
+        not_reached,
+        inputs_without_purpose,
+        development_in_use,
     })
+}
+
+fn elements_with_stated_parts(graph: &Graph) -> HashSet<&Term> {
+    let mut stated = HashSet::new();
+    for edge in graph.nodes.values().filter_map(edge) {
+        let is_unknown = |to: &&Term| NO_ASSERTIONS.contains(&&*short(&key(to)));
+        if edge.kind == "hasDistributionArtifact" || edge.to.iter().all(is_unknown) {
+            continue;
+        }
+        if PARTS.contains(&edge.kind) {
+            stated.insert(edge.from);
+        } else if PRODUCTS.contains(&edge.kind) {
+            stated.extend(edge.to);
+        }
+    }
+    stated
+}
+
+fn count_not_reached(graph: &Graph, components: &[Component], roots: &[&Term]) -> usize {
+    let everything = Choice {
+        roots: Vec::new(),
+        direction: Direction::Down,
+        depth: None,
+        types: Vec::new(),
+        scopes: Vec::new(),
+        drops_references: false,
+    };
+    let next = everything.next(graph);
+    let mut reached: HashSet<&Term> = roots.iter().copied().collect();
+    let mut open = roots.to_vec();
+    while let Some(node) = open.pop() {
+        for end in next.get(node).into_iter().flatten() {
+            if reached.insert(end) {
+                open.push(end);
+            }
+        }
+    }
+    let not_reached = components
+        .iter()
+        .filter(|component| !reached.contains(&component.node));
+    not_reached.count()
 }
 
 fn objects_in<'p>(pairs: &'p [(Iri, Term)], property: &str) -> impl Iterator<Item = &'p Term> {
@@ -336,48 +492,69 @@ impl Out {
 }
 
 impl<'g> Slicer<'g> {
-    fn follow(&mut self, roots: &[&'g Term], choice: &Choice) {
-        let mut next: HashMap<&Term, Vec<&'g Term>> = HashMap::new();
-        for properties in self.graph.nodes.values() {
-            let Some(edge) = edge(properties) else {
-                continue;
-            };
-            let is_type = choice.types.is_empty() || choice.types.contains(&edge.kind);
-            let is_scope = choice.scopes.is_empty()
-                || edge
-                    .scope
-                    .is_none_or(|scope| choice.scopes.contains(&scope));
-            let is_down = PARTS.contains(&edge.kind);
-            if !is_type || !is_scope || !(is_down || PRODUCTS.contains(&edge.kind)) {
-                continue;
-            }
-            let goes_from = is_down == (choice.direction == Direction::Down);
-            for to in edge.to {
-                let (start, end) = if goes_from {
-                    (edge.from, to)
-                } else {
-                    (to, edge.from)
-                };
-                next.entry(start).or_default().push(end);
-            }
-        }
-        let mut open: VecDeque<(&Term, usize)> = roots.iter().map(|root| (*root, 0)).collect();
+    fn follow(&mut self, roots: &[&'g Term], roots_of_input: &[&Term], choice: &Choice) {
+        let next = choice.next(self.graph);
+        let mut open: VecDeque<(&'g Term, usize)> = roots.iter().map(|root| (*root, 0)).collect();
         self.chosen.extend(roots);
         for node in open.clone() {
             self.add_file_of_snippet(node.0);
         }
         while let Some((node, depth)) = open.pop_front() {
+            if choice.depth.is_none_or(|most| depth + 2 <= most) {
+                self.near_enough_for_inputs.insert(node);
+            }
             if choice.depth.is_some_and(|most| depth >= most) {
                 continue;
             }
             for end in next.get(node).into_iter().flatten() {
                 let is_dropped = choice.drops_references && !self.graph.nodes.contains_key(*end);
-                if !is_dropped && self.parts.parts.contains(end) && self.chosen.insert(end) {
+                let mark = scopes_of_cyclonedx_marks(self.graph, end)
+                    .filter(|scopes| !scopes.iter().any(|of| choice.takes(Some(of))));
+                if mark == Some(DEVELOPMENT)
+                    && choice.direction == Direction::Down
+                    && !roots_of_input.contains(&node)
+                {
+                    self.rejected_development_in_use.insert(end);
+                }
+                if !is_dropped
+                    && mark.is_none()
+                    && self.parts.parts.contains(end)
+                    && self.chosen.insert(end)
+                {
                     self.add_file_of_snippet(end);
                     open.push_back((end, depth + 1));
                 }
             }
         }
+    }
+
+    fn inputs_without_purpose(&self, choice: &Choice) -> usize {
+        let follows_builds = ["hasInput", "hasOutput"]
+            .iter()
+            .all(|kind| choice.takes_type(kind));
+        if choice.direction == Direction::Up || !follows_builds {
+            return 0;
+        }
+        let edges = || {
+            let edges = self.graph.nodes.values().filter_map(edge);
+            edges.filter(|edge| !choice.takes(edge.scope) && choice.crosses_builds(edge))
+        };
+        let outputs = edges().filter(|edge| edge.kind == "hasOutput");
+        let outputs = outputs.filter(|edge| {
+            let mut to = edge.to.iter();
+            to.any(|to| self.near_enough_for_inputs.contains(*to))
+        });
+        let builds: HashSet<&Term> = outputs.map(|edge| edge.from).collect();
+        let inputs = edges().filter(|edge| edge.kind == "hasInput" && builds.contains(edge.from));
+        let has_no_purpose = |node: &&Term| {
+            let properties = self.graph.nodes.get(*node);
+            let mut purposes = properties
+                .into_iter()
+                .flat_map(|of| objects(of, "software_primaryPurpose"));
+            !self.chosen.contains(*node) && purposes.next().is_none()
+        };
+        let inputs = inputs.flat_map(|edge| edge.to).filter(has_no_purpose);
+        inputs.collect::<HashSet<_>>().len()
     }
 
     /// SPDX 3 requires the file of a snippet.
@@ -672,10 +849,40 @@ fn left_out_entry(properties: &Properties) -> Option<String> {
     }
 }
 
+fn some_of<'s>(names: impl IntoIterator<Item = &'s String>) -> String {
+    let names = Vec::from_iter(names);
+    let first: Vec<&str> = names.iter().take(3).map(|name| name.as_str()).collect();
+    match names.len() - first.len() {
+        0 => first.join(", "),
+        count => format!("{}, and {count} more", first.join(", ")),
+    }
+}
+
 impl Slice {
     pub fn summary(&self) -> String {
+        let mut info = String::new();
+        if !self.roots_without_parts.is_empty() {
+            info = format!(
+                "info: the input does not state the parts or dependencies of {}. No root of the input reaches {} of its {} components\n",
+                some_of(&self.roots_without_parts),
+                self.not_reached,
+                self.read
+            );
+        }
+        if !self.development_in_use.is_empty() {
+            info += &format!(
+                "info: --scope left out components that have the mark of a development dependency, but that a component in the output depends on: {}\n",
+                some_of(&self.development_in_use)
+            );
+        }
+        if self.inputs_without_purpose > 0 {
+            info += &format!(
+                "info: --scope runtime left out inputs of builds that have no primary purpose: {}\n",
+                self.inputs_without_purpose
+            );
+        }
         format!(
-            "components: read={} written={}\nreferences to other components: kept={} dropped={}\nrelationships with fewer elements: {}\n",
+            "{info}components: read={} written={}\nreferences to other components: kept={} dropped={}\nrelationships with fewer elements: {}\n",
             self.read, self.components, self.references, self.dropped_references, self.shortened
         )
     }
@@ -683,7 +890,18 @@ impl Slice {
     pub fn report(&self) -> String {
         let count = |count: usize| Json::Number(Number::from_count(count));
         let texts = |texts: Vec<&str>| Json::Array(texts.into_iter().map(Json::from).collect());
+        let without_parts = self.roots_without_parts.iter().map(String::as_str);
         let report = Json::object([
+            ("rootsWithoutParts", texts(without_parts.collect())),
+            ("componentsNotReached", count(self.not_reached)),
+            (
+                "developmentInUse",
+                texts(self.development_in_use.iter().map(String::as_str).collect()),
+            ),
+            (
+                "buildInputsWithoutPurpose",
+                count(self.inputs_without_purpose),
+            ),
             (
                 "roots",
                 texts(self.roots.iter().map(String::as_str).collect()),
@@ -700,8 +918,12 @@ impl Slice {
         ]);
         report.pretty(&[
             "roots",
+            "rootsWithoutParts",
             "componentsRead",
             "componentsWritten",
+            "componentsNotReached",
+            "buildInputsWithoutPurpose",
+            "developmentInUse",
             "referencesKept",
             "referencesDropped",
             "relationshipsShortened",

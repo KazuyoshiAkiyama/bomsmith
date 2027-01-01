@@ -316,10 +316,12 @@ A `COMPONENT` is a name such as `openssl`, a name with a version such as `openss
 | `--up` | Take the components that use the named ones, in place of their parts. |
 | `--depth N` | Follow at most `N` relationships from a named component. |
 | `--type TYPE` | Follow only relationships of this SPDX 3 type, such as `dependsOn`. |
-| `--scope SCOPE` | Follow only relationships of this scope, such as `runtime`, and those without a scope. |
+| `--scope SCOPE` | Follow only relationships of this scope, such as `runtime`, and those without a scope. `--scope runtime` takes the components that the product needs to run. |
 | `--drop-references` | Leave out the identifiers of the parts that are not in the output. |
 
 `--root`, `--type`, and `--scope` can occur several times.
+
+When `slice` may have stopped earlier than you expect, an `info:` line gives the reason. For example, an SBOM can list components without saying what they are a part of. [How slice selects components](slicing.md) specifies which relationships `slice` follows, how it reads scopes, builds, and the marks of CycloneDX, and where it stops.
 
 The output has the creators, licenses, annotations, vulnerabilities, and VEX statements of the components that stay. It has no relationship that names a component that uses them. A VEX statement or another relationship can also name components that are not in the output. It then keeps only the components in the output, and its completeness is `incomplete`. A statement about a part of a product keeps the identifier of the part.
 

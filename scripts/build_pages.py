@@ -29,7 +29,7 @@ COMMAND_CASES = ROOT / "tests" / "commands" / "cases.json"
 RECORD = "docs/development/open-questions.md"
 TRANSLATIONS = ROOT / "docs" / "ja" / "pages.json"
 REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith/blob/main"
-DOCUMENTS = {"usage": "Usage", "conversion-rules": "Conversion rules", "loss-list": "Loss list and restoration", "custom-packs": "Custom rule packs", "roadmap": "Roadmap"}
+DOCUMENTS = {"usage": "Usage", "slicing": "How slice selects components", "conversion-rules": "Conversion rules", "loss-list": "Loss list and restoration", "custom-packs": "Custom rule packs", "roadmap": "Roadmap"}
 PUBLISHED = {f"docs/{folder}{name}.md": f"{folder}{name}.html" for folder in ("", "ja/") for name in DOCUMENTS}
 JAPANESE_INDEX = ROOT / "docs" / "ja" / "start-page.md"
 JAPANESE_SBOM = ROOT / "docs" / "ja" / "sbom-page.md"
@@ -43,6 +43,7 @@ bomsmith converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX, validates t
 - [Usage](usage.html) describes each command, its files, and its exit codes.
 - [Conversion examples](conversion-examples/index.html) show with real files how bomsmith converts each kind of value.
 - [Command examples](command-examples/index.html) show with real files how to compare, merge, slice, and sign SBOMs.
+- [How slice selects components](slicing.html) specifies which relationships `bomsmith slice` follows, and where it stops.
 - [Conversion rules](conversion-rules.html) are the reference for SPDX 2.3 and SPDX 3.0.1.
 - [Loss list and restoration](loss-list.html) specifies the loss list for programs that read or write one.
 - [Custom rule packs](custom-packs.html) shows how to add the rules of your organization to `bomsmith check`.
@@ -145,6 +146,7 @@ header_pages:
   - conversion-examples/index.md
   - command-examples/index.md
   - usage.md
+  - slicing.md
   - conversion-rules.md
   - loss-list.md
   - custom-packs.md

@@ -13,6 +13,9 @@ This file lists the changes in each version of bomsmith that a user can notice.
 - `merge` prints an `info:` line when several components of the output have one name and version. `repeated` in the report lists them.
 - `diff` and `drift` read `packageFileName` of SPDX 2.3 and its checksums as values of the package, with the name `fileName`. An update of such a package is one change. Before, the file was a second component.
 - `diff`, `drift`, and `merge` show a license without an identifier by its name in the input, such as `"BSD-like"`. Before, they showed an identifier that bomsmith had made, such as `LicenseRef-bomsmith-7dcd871a75fd34d2`.
+- `slice --scope runtime` goes through a build to the inputs with the purpose `install` or `archive`, such as the packages of a Yocto image. Before, it stopped at the image.
+- `slice --scope` reads the marks of CycloneDX components. With `--scope runtime`, it leaves out components with `scope: excluded` and development dependencies of npm.
+- `slice` prints an `info:` line when the input does not state the parts of a named component, when an input of a build has no purpose, or when a component in the output depends on one with a development mark. The report has `rootsWithoutParts`, `componentsNotReached`, `buildInputsWithoutPurpose`, and `developmentInUse`.
 
 ### Fixed
 

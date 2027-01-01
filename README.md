@@ -50,6 +50,7 @@ bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.js
 
 - [Usage](/docs/usage.md) describes each command, its files, and its exit codes.
 - [Conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/) and [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/) show with real files what bomsmith does. The [conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/) and the [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/) are also in Japanese.
+- [How slice selects components](/docs/slicing.md) specifies which relationships `bomsmith slice` follows, and where it stops.
 - [Conversion rules](/docs/conversion-rules.md) are the reference for SPDX 2.3 and SPDX 3.0.1.
 - [Loss list and restoration](/docs/loss-list.md) specifies the loss list for programs that read or write one.
 - [Rule packs](/spec-sources/packs/README.md) lists the rules that `bomsmith check` can apply.

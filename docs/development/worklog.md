@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2027-01-02 | `slice --scope runtime` takes what a product needs to run (B86, option A of rec-466): it goes through builds to installed inputs, reads the marks of CycloneDX, and says where it stopped. `docs/slicing.md` specifies the selection for users. |
 | 2027-01-01 | `merge` no longer stops for one value in two notations (B85, option A of rec-444). The comparison covers CycloneDX licenses, Package URLs, and suppliers. The conversion of CycloneDX takes the email of `publisher` and `supplier.name` apart. In the trial of B83, 3,706 of 5,759 disagreements and 33 of 36 stopped merges stay. |
 | 2027-01-01 | A trial with SBOMs of seven tools led to three changes (B83 and B84). `merge` joins repeated packages one to one and counts the ones that stay, `diff` and `drift` read `packageFileName` as a value of its package, and a license without an identifier is shown by its name. |
 | 2027-01-01 | The dependency update no longer needs Claude Haiku, as the maintainer decided (rec-404). The fixed rules, the checks, and a second scan after the checks decide about a push to `main`. Before, a fix waited if the model gave no verdict or stopped it. Haiku now only drafts texts about the vulnerabilities that the update leaves ([dependency-update.md](dependency-update.md)). |

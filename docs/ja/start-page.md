@@ -9,6 +9,7 @@ bomsmith は、SPDX 2.3、SPDX 3.0.1、CycloneDX の間で SBOM を変換する�
 - [使い方](usage.html)は、各コマンドとそのファイル、終了コードを説明する。
 - [変換の実例](../conversion-examples/ja/index.html)は、bomsmith が値をどのように変換するかを、実際のファイルで種類ごとに示す。
 - [コマンドの実例](../command-examples/ja/index.html)は、SBOM の比較、マージ、一部の取り出し、署名の方法を、実際のファイルで示す。
+- [slice がコンポーネントを選択する方法](slicing.html)は、`bomsmith slice` が探索する関係と、停止する条件の仕様である。
 - [変換規則](conversion-rules.html)は、SPDX 2.3 と SPDX 3.0.1 の間の変換のリファレンスである。
 - [損失リストと復元](loss-list.html)は、損失リストを読み書きするプログラムのための仕様である。
 - [規則パックの書き方](custom-packs.html)は、組織の規則を `bomsmith check` に追加する方法を示す。

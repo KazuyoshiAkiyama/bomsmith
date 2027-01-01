@@ -1733,3 +1733,14 @@ In the trial of B83, 2,120 of the 5,759 disagreements that `merge` reported were
 - D. Do nothing. A policy can choose a side, but it also hides the real disagreements.
 
 With option A, 3,706 disagreements and 33 of 36 stopped merges stay. Of the suppliers, 67 still disagree: Syft writes a person, and Trivy writes an organization with the same name and email. `diff` compared the names without the email before this change too. `author` still keeps an email inside the name, because the decision does not name it.
+
+## B86. What `slice --scope runtime` takes
+
+`slice` read only the scope of a relationship (B73). For an image of Yocto, `--scope runtime` gave the image alone, because its packages are connected through builds with the scope `build`. For CycloneDX, development dependencies stayed, because CycloneDX has no scope on a dependency. In both cases nothing said so. The maintainer chose option A on 2027-01-02 (rec-466 in the ledger).
+
+- **A. Read builds and marks, and report the rest (adopted).** With `--scope runtime`, `slice` goes through a build to inputs with the purpose `install` or `archive`. With any `--scope`, it reads `scope: excluded` and `cdx:npm:package:development`. It reports a named component without a statement about its parts. The conversion and the output without `--scope` stay as they are.
+- B. Only report these cases. The output stays, and the reader has to find the components in another way.
+- C. Option A, and the conversion adds `contains` from the root to every component that no root reaches. Then every SBOM has contents, but the output states relationships that the input does not have.
+- D. Do nothing.
+
+`core-image-minimal` of Yocto 5.3.4 now gives 39 installed packages and one archive, and the CycloneDX SBOM of npm for axios 1.23.0 gives 26 packages, as its lock file does. cdxgen marks packages as development dependencies that runtime packages need, such as `mime-types` 2.1.35 for `form-data`. `slice` follows the mark and names them, because the mark is the statement of the input about the component itself.
