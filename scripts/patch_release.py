@@ -18,7 +18,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from dependency_update import LOCK, THIRD_PARTY, changes_of, locked, numbers, only_in, run, set_output, use_bot_identity, with_new_versions
+from dependency_update import LOCK, THIRD_PARTY, changes_of, delete_unapproved_ci, head_of, locked, numbers, only_in, run, set_output, use_bot_identity, with_new_versions
 from osv import crate, fetch, scan
 
 MANIFEST = Path("Cargo.toml")
@@ -282,9 +282,11 @@ def record(folder: Path):
         use_bot_identity()
         run("git", "commit", "--quiet", "--all", "-m", title)
         run("git", "push", "origin", f"HEAD:refs/heads/{branch}")
-    if not json.loads(run("gh", "pr", "list", "--head", branch, "--state", "all", "--json", "number")):
+    is_new = not json.loads(run("gh", "pr", "list", "--head", branch, "--state", "all", "--json", "number"))
+    if is_new:
         run("gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", f"Version {new} is on crates.io. This change brings its number and its changelog to main.")
     run("gh", "workflow", "run", "ci.yml", "--ref", branch)
+    delete_unapproved_ci(head_of(branch), is_new)
 
 
 def main() -> int:

@@ -459,7 +459,19 @@ open(os.environ["GH_LOG"], "a").write(" ".join(a[:3]) + "\\n")
 path = os.environ["GH_LOG"] + ".prs"
 head = lambda branch: subprocess.run(["git", "ls-remote", "origin", "refs/heads/" + branch], capture_output=True, text=True).stdout[:40]
 runs = os.environ["GH_LOG"] + ".runs"
-if a[:2] == ["run", "list"]:
+waiting = os.environ["GH_LOG"] + ".waiting"
+unapproved = json.load(open(waiting)) if os.path.exists(waiting) else {}
+if a[:2] == ["run", "list"] and "pull_request" in a:
+    assert a[a.index("--status") + 1] == "action_required" and a[a.index("--user") + 1] == "github-actions[bot]"
+    commit = a[a.index("--commit") + 1]
+    print(json.dumps([{"databaseId": commit}] if unapproved.get(commit) == "there" else []))
+    if commit in unapproved and unapproved[commit] != "deleted":
+        unapproved[commit] = "there"
+elif a[:2] == ["run", "delete"]:
+    if os.environ.get("DELETE_FAILS"):
+        sys.exit(1)
+    unapproved[a[2]] = "deleted"
+elif a[:2] == ["run", "list"]:
     print(json.dumps([1] if "workflow_dispatch" not in a or os.path.exists(runs) and a[a.index("--commit") + 1] in open(runs).read() else []))
 if a[:2] == ["workflow", "run"]:
     if os.environ.get("CI_FAILS"):
@@ -475,6 +487,10 @@ elif a[:2] == ["pr", "edit"]:
     prs[int(a[2]) - 1].update({key: option("--" + key) for key in ("title", "body") if "--" + key in a})
 elif a[:2] == ["pr", "close"]:
     prs[int(a[2]) - 1]["state"] = "CLOSED"
+for p in prs:
+    if p["state"] == "OPEN":
+        unapproved.setdefault(head(p["headRefName"]), "late")
+json.dump(unapproved, open(waiting, "w"))
 json.dump(prs, open(path, "w"))
 """
 
@@ -533,6 +549,23 @@ json.dump(prs, open(path, "w"))
         self.assertEqual((self.at("b-1"), self.at("e-1", "THIRD-PARTY.md")), ("1.1.0", "1.2.0"))
         self.assertEqual((self.root / "log").read_text().count("workflow run ci.yml"), 2)
         self.assertEqual(self.on_main(), ["base"])
+
+    def unapproved(self):
+        return list(json.loads((self.root / "log.waiting").read_text()).values())
+
+    def test_the_ci_run_that_waits_for_an_approval_is_deleted(self):
+        self.propose([self.proposal("b", "1.1.0")])
+        self.assertEqual(self.unapproved(), ["deleted"])
+        self.propose([self.proposal("b", "1.2.0")])
+        self.assertEqual(self.unapproved(), ["deleted", "deleted"])
+
+    def test_a_ci_run_that_stays_does_not_stop_the_proposals_and_goes_in_the_next_run(self):
+        with mock.patch.dict(os.environ, DELETE_FAILS="1"):
+            self.propose([self.proposal("b", "1.1.0"), self.proposal("e", "1.2.0")])
+        self.assertEqual((len(self.requests()), self.unapproved()), (2, ["there", "there"]))
+        self.assertEqual((self.root / "log").read_text().count("run delete"), 2)
+        self.propose([self.proposal("b", "1.1.0"), self.proposal("e", "1.2.0")])
+        self.assertEqual(self.unapproved(), ["deleted", "deleted"])
 
     def test_a_newer_version_moves_the_branch_and_keeps_the_new_main(self):
         self.propose([self.proposal("b", "1.1.0")])

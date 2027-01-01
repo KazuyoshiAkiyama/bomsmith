@@ -82,9 +82,9 @@ class Workflows(unittest.TestCase):
             self.assertEqual(" ".join(jobs[headline].partition("    if: ")[2].partition("    runs-on")[0].split()), condition)
             self.assertIn("      title: ${{ steps.title.outputs.title }}\n", jobs[headline])
             self.assertIn(f'attention.py {name}/ | tee -a "$GITHUB_STEP_SUMMARY"', jobs[headline])
-            self.assertIn("    name: ${{ needs.headline.outputs.title || 'attention' }}\n    needs: headline\n"
-                          "    if: ${{ !cancelled() && needs.headline.outputs.title != '' }}\n", jobs[last])
-            self.assertRegex(jobs[last], r"\n          exit 1\n")
+            self.assertIn("    name: ${{ needs.headline.outputs.title || needs.headline.result == 'success' && 'Nothing waits for you' || 'Not checked what waits for you' }}\n    needs: headline\n"
+                          "    if: ${{ !cancelled() }}\n", jobs[last])
+            self.assertRegex(jobs[last], r"\n        if: needs.headline.outputs.title != ''\n        run: \|\n.*\n          exit 1\n")
 
     def test_no_workflow_can_open_an_issue(self):
         for path in WORKFLOWS.iterdir():

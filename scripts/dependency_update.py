@@ -501,6 +501,22 @@ def commit_on(main: str, old, title: str, files: Path) -> str:
     return run("git", "commit-tree", run("git", "write-tree").strip(), *parents, "-m", title).strip()
 
 
+def delete_unapproved_ci(head: str, is_new: bool):
+    """GitHub adds a CI run that waits for an approval to each pull request of a workflow, and shows it as failed after the merge."""
+    pause = float(os.environ.get("POLL_SECONDS", "5"))
+    for _ in range(6 if is_new else 1):
+        try:
+            runs = json.loads(run("gh", "run", "list", "--workflow", "ci.yml", "--commit", head, "--event", "pull_request", "--user", "github-actions[bot]", "--status", "action_required", "--json", "databaseId"))
+            for entry in runs:
+                run("gh", "run", "delete", entry["databaseId"])
+        except subprocess.CalledProcessError:
+            break
+        if runs or not is_new:
+            return
+        time.sleep(pause)
+    print(f"::warning::No CI run of {head} that waits for an approval was deleted")
+
+
 def open_pull_request(main: str, branch: str, title: str, body: str, files: Path, requests: list) -> bool:
     """False when the owner closed a pull request with the same versions."""
     if any(r["state"] == "CLOSED" and IDENTITY.search(body)[0] in r["body"] for r in requests):
@@ -512,7 +528,8 @@ def open_pull_request(main: str, branch: str, title: str, body: str, files: Path
     if existing and not is_of_bot(head):
         print(f"{branch} has changes of a person")
         return True
-    if head is None or is_merged or not fits(head, main, files):
+    is_new = head is None or is_merged or not fits(head, main, files)
+    if is_new:
         head = commit_on(main, head, title, files)
         run("git", "push", "origin", f"{head}:refs/heads/{branch}")
     if not json.loads(run("gh", "run", "list", "--workflow", "ci.yml", "--commit", head, "--event", "workflow_dispatch", "--limit", "1", "--json", "databaseId")):
@@ -522,6 +539,7 @@ def open_pull_request(main: str, branch: str, title: str, body: str, files: Path
             run("gh", "pr", "edit", existing["number"], "--title", title, "--body", body)
     else:
         run("gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body)
+    delete_unapproved_ci(head, is_new or not existing)
     return True
 
 

@@ -12,7 +12,7 @@ The workflow `.github/workflows/dependency-update.yml` finds vulnerable crates, 
 | `publish` | Commits `Cargo.lock` and `THIRD-PARTY.md`, and pushes to `main`. It pushes nothing if a check failed or if `main` moved. | Contents |
 | `watch` | Runs CI on the pushed commit. If CI passes, it publishes the site. If CI does not pass, it pushes a revert commit. If a person pushed in the meantime and CI fails on that commit, it reverts nothing, and the run fails. | Contents, actions |
 | `propose` | Opens a pull request for each update that did not go to `main`, and starts CI on it. | Contents, pull requests, actions |
-| `headline`, `attention` | `headline` finds what waits for the owner. If something waits, `attention` fails and has the problem as its name. | None |
+| `headline`, `attention` | `headline` finds what waits for the owner. If something waits, `attention` fails and has the problem as its name. Otherwise it succeeds. | None |
 
 New code of a crate runs for the first time in `check` and `pyshacl`. For this reason, these two jobs have no secret and no right to write, and `publish` and `propose` compare the hash of the files with the hash from `plan`.
 
@@ -39,6 +39,8 @@ Each update that the rules keep from `main` has a pull request and a branch of i
 The next runs keep each pull request at the newest version and at the versions of `main`. They add commits and never force a push. They close a pull request that is no longer needed, and leave its branch. If a new version is too young, the pull request stays as it is until the version is old enough. A pull request that the owner closes comes back only with other versions. After a commit of a person on the branch of an open pull request, the workflow does not touch that branch.
 
 The repository setting "Allow GitHub Actions to create and approve pull requests" must be on. If it is off, `propose` fails.
+
+`propose` starts CI on the branch itself. GitHub adds a second CI run, which waits for an approval, to each pull request that a workflow opens or changes. After the merge, GitHub shows this run as failed, although none of its jobs ran. `propose` therefore deletes it. It never deletes a run that someone approved.
 
 ## The model
 

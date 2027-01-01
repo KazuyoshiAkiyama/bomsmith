@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2027-01-01 | The last job of `dependency-update` and `patch-release` has a readable name also when nothing waits, because it now always runs. GitHub shows the expression in the name of a skipped job. Both workflows delete the CI run that waits for an approval on their pull requests, because GitHub shows it as failed after the merge. |
 | 2027-01-01 | No workflow opens an issue, as the maintainer decided. If something failed or waits for the owner, the run fails, and the name of the failed job says what the problem is ([dependency-update.md](dependency-update.md)). |
 | 2027-01-01 | The job `plan` of `dependency-update` works again. It failed since the SBOM of the site lists every tracked file, because `scripts/dependency_update.py` did not check out the commit before it made the SBOM. |
 | 2027-01-01 | The SPDX file of the site has a `build_Build` element instead of the `generates` relationship: `hasInput` leads to the source, and `hasOutput` to the product and its binary. The package tree of spdx3tohtml 0.17.0 puts an input of a build into the source code, so the source and its files are there. The Build has the name of the product, because the viewer otherwise names the card after the Build. The completeness of the input is `incomplete`, because the crates are recorded only as dependencies. |

@@ -13,6 +13,7 @@ from osv import crate
 FAKE = """#!/bin/sh
 echo "$(basename "$0") $*" >> "$LOG"
 [ "$1 $2" = "pr list" ] && echo "[]"
+[ "$1 $2" = "run list" ] && echo '[{"databaseId": 5}]'
 [ "$1 $2" = "pr create" ] && [ -e "$LOG.fail" ] && exit 1
 exit 0
 """
@@ -239,6 +240,9 @@ class Commands(Repository):
         self.assertEqual(self.git("show", "origin/patch-release/0.2.1:src.rs"), "a new feature")
         self.assertEqual(self.git("ls-remote", "origin", "main"), before)
         self.assertTrue(any(line.startswith("gh pr create --base main --head patch-release/0.2.1") for line in self.log()))
+        head = self.git("rev-parse", "origin/patch-release/0.2.1")
+        self.assertTrue(any(line.startswith(f"gh run list --workflow ci.yml --commit {head} --event pull_request --user github-actions[bot] --status action_required") for line in self.log()))
+        self.assertEqual(self.log()[-1], "gh run delete 5")
 
 
 if __name__ == "__main__":

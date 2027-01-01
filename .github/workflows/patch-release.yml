@@ -199,13 +199,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           NEEDS: ${{ toJSON(needs) }}
   attention:
-    name: ${{ needs.headline.outputs.title || 'attention' }}
+    name: ${{ needs.headline.outputs.title || needs.headline.result == 'success' && 'Nothing waits for you' || 'Not checked what waits for you' }}
     needs: headline
-    if: ${{ !cancelled() && needs.headline.outputs.title != '' }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Fail, so that GitHub tells the owner
+        if: needs.headline.outputs.title != ''
         run: |
           echo "::error::$TITLE"
           exit 1

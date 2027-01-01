@@ -31,11 +31,11 @@ The repository has no stored token of crates.io. The job `release` uses [Trusted
 
 If the job `release` fails, the tag or some crates can be public. Choose "Re-run failed jobs" on GitHub. The run goes on with the same files, accepts the tag that exists, and publishes only the missing crates.
 
-After a release, the job `record` opens a pull request that brings the version and the changelog to `main`. Merge it. The run of the release fails with the name of this pull request, although the release is public. Each scheduled run fails as long as the changelog on `main` has no section for the last tag, or crates.io misses a crate of that tag.
+After a release, the job `record` opens a pull request that brings the version and the changelog to `main`, starts CI on it, and deletes the second CI run of GitHub ([dependency-update.md](dependency-update.md#pull-requests)). Merge it. The run of the release fails with the name of this pull request, although the release is public. Each scheduled run fails as long as the changelog on `main` has no section for the last tag, or crates.io misses a crate of that tag.
 
 ## Turn it off
 
-Delete the repository variable `PATCH_RELEASE`. The schedule then does nothing, and a run by hand only makes and tests a release. To make a person approve each release, add a required reviewer to the environment `crates-io`. A run that waits for an approval holds the next scheduled runs back.
+Delete the repository variable `PATCH_RELEASE`. The schedule then makes no release, and a run by hand only makes and tests a release. To make a person approve each release, add a required reviewer to the environment `crates-io`. A run that waits for an approval holds the next scheduled runs back.
 
 ## Try it without a release
 
