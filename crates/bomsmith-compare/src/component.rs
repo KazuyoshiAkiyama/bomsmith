@@ -400,6 +400,11 @@ pub(crate) const NO_ASSERTIONS: [&str; 4] = [
     "IndividualElement/NoAssertionElement",
 ];
 
+pub(crate) fn is_no_assertion(iri: &str) -> bool {
+    let name = short(iri);
+    name != iri && (NO_ASSERTIONS.contains(&&*name) || name.ends_with("_noAssertion"))
+}
+
 fn other_end(graph: &Graph, end: &Term) -> Option<End> {
     let Some(properties) = graph.nodes.get(end) else {
         let name = short(&key(end));

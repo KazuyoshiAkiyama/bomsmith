@@ -1915,3 +1915,25 @@ The documentation of Black Duck names `externalIdentifier` as the place of a Pac
 - C. Do nothing.
 
 The option adds to the converted graph, so it is one step for SPDX 2.3 and CycloneDX. The conversions back to SPDX 2.3 and CycloneDX read two equal values as one. They count an `externalIdentifier` that only repeats `software_packageUrl` as `other-form`, which is no loss. The order of an array can differ, because it is not kept (`docs/loss-list.md`). A package with several Package URLs already has them in `externalIdentifier` and does not change. Nobody tested Black Duck with either form.
+
+## B99. Unknown values of SPDX 3, and a version in only one input
+
+`merge` promised that an absent value does not disagree, and stopped on the SPDX 3 forms of an unknown value and on one IRI with a version in only one input. The maintainer chose option A on 2027-01-02 (rec-503 in the ledger).
+
+- **A. Correct both (adopted).**
+- B. Correct only the unknown values. One IRI with a version in only one input still exits with 2.
+- C. Do nothing.
+
+`is_unknown` in `merge.rs` decides for a field with one value, for a field with several values, and for the comparison of two elements with one IRI. An unknown value stays when no input has a known one. An unknown `to` still disagrees with a known one in two relationships with one IRI, because `completeness` can say that the unknown list is complete.
+
+Two components with different IRIs, one name, and one version were also one when both suppliers were unknown. `merge` now leaves them apart, and `diff` and `drift` do not change.
+
+A supplier agent with the name `NOASSERTION` is still a known value when another input names the supplier. No SBOM at hand has one.
+
+The version of a Package URL counts as a version, with the epoch in either notation. A component can state its version in two notations, such as `v1.0` and `pkg:github/o/app@1.0`. One equal notation is enough.
+
+`pkg:npm/app` and `pkg:npm/app@1` still disagree. A rule that took the one with the version let a contradicting version of a third input pass, so it was removed.
+
+A license relationship with one IRI still stops when the later input has `NoAssertionLicense` and the earlier one a license. The other order gives the license.
+
+One IRI with the version 1 in one input and `pkg:npm/app@2` in the other still exits with 2, unless a later rule pairs the two components, such as an equal hash. That rule did not compare the two versions before either. An SBOM that uses one IRI for two versions and leaves one of them out gives one component, which is the risk of option A.

@@ -4,8 +4,9 @@ use std::hash::Hash;
 
 use bomsmith_model::graph::{Term, key};
 
-use crate::component::{Component, Field, Sbom, Value};
+use crate::component::{Component, Field, Sbom, Value, is_no_assertion};
 use crate::diff::label;
+use crate::purl::{name_and_version, with_normal_epoch_and_distro};
 
 const WEAK_HASHES: [&str; 7] = [
     "adler32:",
@@ -188,6 +189,23 @@ fn purl_keys(c: &Component) -> Vec<(&Value, &str)> {
     purls.collect()
 }
 
+/// The version field and the version of a Package URL can be two notations of one version.
+fn known_versions(c: &Component) -> BTreeSet<String> {
+    let purls = c.all(Field::PackageUrl);
+    let purls = purls.map(|purl| with_normal_epoch_and_distro(&purl.compared));
+    let of_purls = purls.filter_map(|purl| name_and_version(&purl)?.1);
+    let version = c.compared(Field::Version).map(str::to_owned);
+    version.into_iter().chain(of_purls).collect()
+}
+
+fn versions_agree(a: &Component, b: &Component) -> bool {
+    if let Some((a, b)) = a.compared(Field::Version).zip(b.compared(Field::Version)) {
+        return a == b;
+    }
+    let (a, b) = (known_versions(a), known_versions(b));
+    a.is_empty() || b.is_empty() || !a.is_disjoint(&b)
+}
+
 /// Syft gives one CPE to several packages, so a CPE counts only beside the name and without a Package URL.
 fn keys_without_version(c: &Component) -> Vec<(&str, Option<&str>)> {
     let mut purls = c.all(Field::PackageUrl).peekable();
@@ -232,6 +250,11 @@ fn supplier_keys(c: &Component) -> Vec<(&'static str, [&str; 3])> {
     key.into_iter().collect()
 }
 
+fn has_known_supplier(c: &Component) -> bool {
+    let supplier = c.compared(Field::Supplier);
+    supplier.is_some_and(|supplier| !supplier.is_empty() && !is_no_assertion(supplier))
+}
+
 pub(crate) fn same(first: &[Component], last: &[Component]) -> Vec<Option<usize>> {
     let mut matcher = Matcher::new(first, last);
     matcher.makes_one = true;
@@ -266,8 +289,28 @@ impl<'c> Matcher<'c> {
         let makes_one = self.makes_one;
         self.pass(false, purl_keys);
         self.pass(false, id_keys);
+        if makes_one {
+            self.pair_one_iri_with_one_version();
+        }
         self.pass(false, |c| hash_keys(c, makes_one, beside_hash(c)));
-        self.pass(false, supplier_keys);
+        self.pass(false, |c| {
+            if makes_one && !has_known_supplier(c) {
+                return Vec::new();
+            }
+            supplier_keys(c)
+        });
+    }
+
+    fn pair_one_iri_with_one_version(&mut self) {
+        let name = |c: &'c Component| vec![(key(&c.node), c.compared(Field::Name))];
+        for group in self.groups(name).into_values() {
+            if let ([a], [b]) = (&group.old[..], &group.new[..])
+                && versions_agree(&self.old[*a], &self.new[*b])
+                && self.can_pair(*a, *b)
+            {
+                self.pair(*a, *b);
+            }
+        }
     }
 
     fn pass<K: Ord>(&mut self, reports_ambiguous: bool, keys: impl Fn(&'c Component) -> Vec<K>) {

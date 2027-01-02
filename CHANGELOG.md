@@ -17,6 +17,8 @@ This file lists the changes in each version of bomsmith that a user can notice.
 - When `merge` joins two components and one Package URL only has more qualifiers, such as `distro`, the output has this one. Before, this was a disagreement.
 - `merge` no longer reports two notations of one value as a disagreement: an epoch in the version or in `epoch`, `distro` with or without the name of the distribution, and CycloneDX `licenses` in another order. When only one input has more details of a license or a supplier, the output has these details.
 - The conversion of CycloneDX to SPDX 3 reads the email in `publisher` and `supplier.name`, such as `Ann <ann@example.org>`, as an external identifier of the supplier. Before, it stayed in the name.
+- `merge` treats `NoAssertionElement` and the value `noAssertion` as unknown, like `NOASSERTION`. A known value of another input replaces them. Before, this was a disagreement. Two unknown suppliers no longer make two components one.
+- `merge` joins two components with one SPDX 3 IRI and one name when only one input has the version. Before, it exited with 2.
 - `merge` prints an `info:` line when several components of the output have one name and version. `repeated` in the report lists them.
 - `merge` no longer writes that a component has no dependencies when another input has some. A complete list that lacks a dependency of another input is no longer marked as complete. An `info:` line counts these components, and `dependencies` in the report lists them. Before, the output had both statements.
 - `merge` writes each `dependsOn` target of a component once for each scope. Before, two relationships could have the same target.

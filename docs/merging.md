@@ -15,9 +15,9 @@ The rules apply in this order. A component that a rule pairs is not available to
 | Rule | Equal in both inputs | Not equal |
 | --- | --- | --- |
 | 1 | Package URL and version | `pkg:npm/log@1.0` and `pkg:npm/log@2.0` |
-| 2 | SPDX 3 IRI, name, and version | One IRI with two versions. `merge` then exits with 2. |
+| 2 | SPDX 3 IRI, name, and version. A version in only one input counts as equal. | One IRI with two versions. `merge` then exits with 2. |
 | 3 | Hash and name | Only a weak hash is equal, such as MD5, MD4, or SHA-1 |
-| 4 | Name, version, and supplier | One input has no supplier |
+| 4 | Name, version, and supplier | One input has no supplier, or an unknown one |
 
 Rule 1 compares the whole Package URL, with qualifiers such as `arch`. Two components with different qualifiers can still pair by a later rule.
 
@@ -59,13 +59,17 @@ Name the inputs from the oldest to the newest: `OLD NEW...`. `merge` expects eac
 
 ## How values combine
 
-A joined component has the values of both inputs. For a field that can have several values, such as a hash, the output has all of them. For a field that can have only one, `merge` compares the two values.
+A joined component has the values of both inputs. For a field that can have several values, such as a hash, the output has all of them except an unknown value beside a known one. For a field that can have only one, `merge` compares the two values.
+
+### Unknown values
+
+An unknown value says that the author of the SBOM does not state the value. `merge` treats `NOASSERTION`, the element `NoAssertionElement`, and the value `noAssertion` of a field such as `ai_autonomyType` as unknown. `NONE` and `NoneElement` are known values, because they say that there is none.
 
 ### Cases of a field with one value
 
 | Input 1 | Input 2 | Output |
 | --- | --- | --- |
-| A value | No value, or `NOASSERTION` | The value |
+| A value | No value, or an unknown value | The value |
 | A value | The same value | The value |
 | A value | The same value with more details | The value with more details |
 | A value | Another value | A disagreement. Without a policy, the command writes no output and exits with 1. |

@@ -231,6 +231,104 @@ class Merge(unittest.TestCase):
                     self.assertEqual([(r["component"], r["field"], r["newer"], r["older"]) for r in report["replaced"]], [("a 1", field, *pair) for pair in replaced])
                     self.assert_conforms(out)
 
+    def app(self, place, iri="https://acme.example/app", kind="software_Package", **values):
+        base = f"https://e.org/{place}#"
+        elements = [{"type": "Organization", "spdxId": base + "acme", "name": "Acme"}, {"type": kind, "spdxId": iri, "name": "app", **values},
+                    {"type": "SpdxDocument", "spdxId": base + "d", "rootElement": [iri], "profileConformance": ["core", "software"]}]
+        info = {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": f"2026-01-0{place}T00:00:00Z", "createdBy": [base + "acme"]}
+        return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [info, *({**e, "creationInfo": "_:c"} for e in elements)]}
+
+    def test_an_unknown_value_gives_way_to_a_value(self):
+        unknown, acme = "https://spdx.org/rdf/3.0.1/terms/Core/NoAssertionElement", "https://e.org/2#acme"
+        cases = [("suppliedBy", unknown, acme, "https://e.org/1#acme"), ("originatedBy", [unknown], [acme], ["https://e.org/1#acme"]),
+                 ("ai_autonomyType", "noAssertion", "yes", "yes"), ("ai_useSensitivePersonalInformation", "noAssertion", "no", "no"),
+                 ("software_copyrightText", "NOASSERTION", "(c) A", "(c) A")]
+        for name, nothing, value, expected in cases:
+            kind = "ai_AIPackage" if name.startswith("ai_") else "software_Package"
+            first, last = (self.app(1, kind=kind, **{name: nothing}), self.app(2, kind=kind, **{name: value}))
+            for order in ((first, last), (last, first)):
+                with self.subTest(name, known_first=order[0] is last):
+                    out, _ = self.merged(*order)
+                    found = nodes(out, kind)[0][name]
+                    agents = {n["spdxId"]: n["name"] for n in nodes(out, "Organization")}
+                    named = lambda v: [agents.get(x, x) for x in (v if isinstance(v, list) else [v])]
+                    self.assertEqual(named(found), ["Acme"] if value in (acme, [acme]) else [expected])
+            with self.subTest(name, both="unknown"):
+                out, _ = self.merged(first, self.app(2, kind=kind, **{name: nothing}))
+                self.assertEqual(str(nodes(out, kind)[0][name]), str(nothing).replace("https://spdx.org/rdf/3.0.1/terms/Core/", ""))
+
+    def test_a_package_url_without_the_version_disagrees(self):
+        hashed = {"verifiedUsing": [{"type": "Hash", "algorithm": "sha256", "hashValue": "1" * 64}]}
+        short, full = {"software_packageUrl": "pkg:npm/app"}, {"software_packageUrl": "pkg:npm/app@1"}
+        for more in ({}, {"software_packageVersion": "1"}, {"software_packageVersion": "2"}, hashed):
+            for order in ((short, full), (full, short)):
+                with self.subTest((more, order)):
+                    p, _, report = merge(*(self.app(i, **c, **more) for i, c in enumerate(order, 1)))
+                    self.assertEqual((p.returncode, [c["field"] for c in report["conflicts"]]), (1, ["purl"]))
+
+    def test_an_unknown_target_beside_a_known_one_stays(self):
+        inputs = [self.app(i, software_packageVersion="1") for i in (1, 2)]
+        for document in inputs:
+            document["@graph"] += [{"type": "software_Package", "spdxId": "https://acme.example/b", "creationInfo": "_:c", "name": "b", "software_packageVersion": "1"},
+                                   {"type": "Relationship", "spdxId": "https://acme.example/r", "creationInfo": "_:c", "from": "https://acme.example/app", "relationshipType": "dependsOn",
+                                    "to": ["NoAssertionElement", "https://acme.example/b"], "completeness": "incomplete"}]
+        out, _ = self.merged(*inputs)
+        targets = [n["to"] for n in out["@graph"] if n.get("relationshipType") == "dependsOn"]
+        self.assertEqual([len(to) for to in targets], [2])
+
+    def test_an_unknown_value_of_one_input_does_not_stay_beside_a_known_one(self):
+        both, known = (self.app(i, software_packageVersion="1", software_attributionText=v) for i, v in ((1, ["NOASSERTION", "q"]), (2, ["q"])))
+        for order in ((both, known), (known, both)):
+            out, _ = self.merged(*order)
+            self.assertEqual(nodes(out, "software_Package")[0]["software_attributionText"], ["q"])
+
+    def test_an_unknown_data_license_gives_way(self):
+        known = "https://spdx.org/licenses/CC0-1.0"
+        inputs = [self.app(i, software_packageVersion="1") for i in (1, 2)]
+        for document, license in zip(inputs, ("expandedlicensing_NoAssertionLicense", known)):
+            document["@graph"][3]["dataLicense"] = license
+        for order in (inputs, inputs[::-1]):
+            out, _ = self.merged(*order)
+            self.assertEqual(nodes(out, "SpdxDocument")[0]["dataLicense"], known)
+
+    def test_a_complete_list_with_an_unknown_target_does_not_complete_another(self):
+        inputs = [self.app(i, software_packageVersion="1") for i in (1, 2)]
+        for document, to, completeness in zip(inputs, ("NoAssertionElement", "https://acme.example/b"), ("complete", "noAssertion")):
+            document["@graph"] += [{"type": "software_Package", "spdxId": "https://acme.example/b", "creationInfo": "_:c", "name": "b", "software_packageVersion": "1"},
+                                   {"type": "Relationship", "spdxId": "https://acme.example/r", "creationInfo": "_:c", "from": "https://acme.example/app", "relationshipType": "contains", "to": [to], "completeness": completeness}]
+        self.assertEqual(merge(*inputs)[0].returncode, 2)
+
+    def test_a_value_that_says_none_is_known(self):
+        none = "https://spdx.org/rdf/3.0.1/terms/Core/NoneElement"
+        for name, value, other in (("suppliedBy", none, "https://e.org/2#acme"), ("software_copyrightText", "NONE", "(c) A")):
+            with self.subTest(name):
+                p, _, report = merge(self.app(1, **{name: value}), self.app(2, **{name: other}))
+                self.assertEqual((p.returncode, len(report["conflicts"])), (1, 1))
+
+    def test_an_unknown_supplier_is_no_evidence_for_one_component(self):
+        unknown = "https://spdx.org/rdf/3.0.1/terms/Core/NoAssertionElement"
+        for supplier, count in ((lambda i: unknown, 2), (lambda i: f"https://e.org/{i}#nobody", 2), (lambda i: f"https://e.org/{i}#acme", 1)):
+            inputs = [self.app(i, iri=f"https://e.org/{i}#app", software_packageVersion="1", suppliedBy=supplier(i)) for i in (1, 2)]
+            for i, document in enumerate(inputs, 1):
+                document["@graph"].append({"type": "Organization", "spdxId": f"https://e.org/{i}#nobody", "creationInfo": "_:c", "name": "NOASSERTION"})
+            with self.subTest(supplier(1)):
+                out, _ = self.merged(*inputs)
+                self.assertEqual(len(nodes(out, "software_Package")), count)
+
+    def test_one_iri_with_a_version_in_one_input_is_one_component(self):
+        one, two, purl_of_two = {"software_packageVersion": "1"}, {"software_packageVersion": "2"}, {"software_packageUrl": "pkg:npm/app@2"}
+        with_epoch = {"software_packageVersion": "1:2", "software_packageUrl": "pkg:rpm/rhel/app@2?epoch=1"}
+        for cases, versions in (([{}, one], ["1"]), ([one, {}], ["1"]), ([{}, one, {}], ["1"]), ([two, purl_of_two], ["2"]),
+                                ([{}, with_epoch], ["1:2"]), ([{"software_packageVersion": "1:2"}, {"software_packageUrl": "pkg:rpm/rhel/app@2?epoch=1"}], ["1:2"])):
+            with self.subTest(cases):
+                out, _ = self.merged(*(self.app(i, **c) for i, c in enumerate(cases, 1)))
+                self.assertEqual([n.get("software_packageVersion") for n in nodes(out, "software_Package")], versions)
+        for cases in ([one, two], [one, {}, two], [{}, one, two], [one, purl_of_two], [purl_of_two, one]):
+            with self.subTest(cases):
+                p, out, _ = merge(*(self.app(i, **c) for i, c in enumerate(cases, 1)))
+                self.assertEqual((p.returncode, out), (2, None))
+                self.assertIn("https://acme.example/app is another element in an input before it", p.stderr)
+
     def test_the_order_decides_between_values_when_the_dates_do_not(self):
         day, later = "2026-01-01T00:00:00Z", "2026-03-01T00:00:00Z"
         for dates in ((day, day), (later, "unknown"), ("unknown", "unknown")):

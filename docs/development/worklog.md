@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2027-01-02 | `merge` treats the unknown values of SPDX 3 as no value, and joins one IRI with a version in only one input (B99, rec-503). |
 | 2027-01-02 | `convert --repeat-purl` writes a Package URL also in `externalIdentifier` (B98, rec-501). |
 | 2027-01-02 | `check` has rule packs for Black Duck, Mend, GitLab, Checkmarx, and Snyk, and the function `purl.type` (B97, rec-498). |
 | 2027-01-02 | `merge` quotes what only some inputs say about themselves in an annotation by bomsmith (B96, rec-494). |

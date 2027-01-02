@@ -6,7 +6,7 @@ use bomsmith_model::json::{Json, Number};
 use bomsmith_model::vocabulary::{iri, member, short};
 use toml::{Table, Value as Toml};
 
-use crate::component::{Component, Field, NO_ASSERTIONS, Sbom, texts};
+use crate::component::{Component, Field, NO_ASSERTIONS, Sbom, is_no_assertion, texts};
 use crate::cyclonedx_licenses::more_detailed_list;
 use crate::dependencies::{Corrected, is_none, reconcile_dependencies};
 use crate::diff::label;
@@ -173,8 +173,13 @@ fn count_by_repeated_label(components: &[Component]) -> BTreeMap<String, usize> 
 fn says_nothing(term: &Term) -> bool {
     match term {
         Term::Literal { text, .. } => matches!(text.trim(), "" | "NOASSERTION"),
-        _ => false,
+        Term::Iri(iri) => is_no_assertion(iri),
+        Term::Blank(_) => false,
     }
+}
+
+fn is_unknown(objects: &Objects) -> bool {
+    objects.iter().all(says_nothing)
 }
 
 fn equals_value_in_purl(properties: &Properties, property: &str) -> bool {
@@ -769,17 +774,12 @@ impl Merger<'_> {
         }
         // One data license can be a listed license in one input and an expression in another.
         let (of_first, of_last) = (shown_in(&self.out, &first), shown_in(copy.graph, value));
-        if of_first == of_last {
+        if of_first == of_last || is_unknown(value) {
             return;
         }
         let field = field_name(property);
-        if self.decide(
-            &["the document".to_owned()],
-            &field,
-            of_first,
-            of_last,
-            input,
-        ) == Use::Last
+        let labels = ["the document".to_owned()];
+        if is_unknown(&first) || self.decide(&labels, &field, of_first, of_last, input) == Use::Last
         {
             if let Some(properties) = self.out.nodes.get_mut(target) {
                 properties.remove(property);
@@ -828,11 +828,12 @@ impl Merger<'_> {
             });
             is_named
                 || of_both.all(|(property, first, last)| {
+                    let has_unknown = is_unknown(first) || is_unknown(last);
                     let first = sorted_contents(&of_first, first);
                     let last = sorted_contents(&of_last, last);
                     first == last
                         || (*property != iri("to")
-                            && last.iter().any(|value| first.contains(value)))
+                            && (has_unknown || last.iter().any(|value| first.contains(value))))
                 })
         };
         for (node, properties) in &graph.nodes {
@@ -1383,13 +1384,13 @@ impl Merger<'_> {
                 continue;
             }
             let is_last_guessed = has_only_vex && equals_value_in_purl(properties, property);
-            if is_equal || (pair.is_some() && is_last_guessed) || last.iter().all(says_nothing) {
+            if is_equal || (pair.is_some() && is_last_guessed) || is_unknown(last) {
                 continue;
             }
             let is_first_guessed = self.not_in_an_sbom_yet.contains_key(target)
                 && equals_value_in_purl(&self.out.nodes[target], property);
             let is_replaced = pair.is_some() && is_first_guessed;
-            let decides = if is_replaced || first.iter().all(says_nothing) {
+            let decides = if is_replaced || is_unknown(&first) {
                 Use::Last
             } else {
                 let (mut a, mut b) = (shown_in(&self.out, &first), shown_in(copy.graph, last));
@@ -1547,6 +1548,14 @@ impl Merger<'_> {
             if !is_skipped && !known.contains(&of_last.object(property, object, &mut Vec::new())) {
                 copy.one(property, object, target, &mut self.out);
             }
+        }
+        let all = self.out.nodes[target].get(property);
+        // An unknown target beside a known one says that the list has more targets.
+        if *property != iri("to")
+            && all.is_some_and(|all| all.iter().any(says_nothing) && !is_unknown(all))
+        {
+            let is_known = |object: &Term| !says_nothing(object);
+            retain_objects(&mut self.out, target, &short(property), is_known);
         }
     }
 
