@@ -29,6 +29,16 @@ use relationships::{Creation, Relationships};
 
 const NO_ASSERTION: &str = "NOASSERTION";
 
+/// The SPDX 2.3 type of a `dependsOn` relationship with a lifecycle scope.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum ScopedDependency {
+    /// `DEPENDS_ON` without the scope, or `DEPENDENCY_OF` when the user is `NOASSERTION`.
+    #[default]
+    DependsOn,
+    /// The type of the scope, such as `RUNTIME_DEPENDENCY_OF`.
+    OfScope,
+}
+
 pub struct Conversion {
     pub document: Document,
     pub losses: Vec<Loss>,
@@ -76,9 +86,14 @@ pub fn license_expressions(graph: &Graph, classes: &HashSet<Iri>) -> Expressions
 }
 
 /// `classes` has the IRI of each class of the SPDX 3 model.
-pub fn convert(graph: &Graph, classes: &HashSet<Iri>) -> Conversion {
+pub fn convert(
+    graph: &Graph,
+    classes: &HashSet<Iri>,
+    scoped_dependency: ScopedDependency,
+) -> Conversion {
     let nodes = nodes::relabeled(graph);
-    let context = Context::new(&nodes, classes);
+    let mut context = Context::new(&nodes, classes);
+    context.scoped_dependency = scoped_dependency;
     let reference = context.reference_document();
     let mut converter = Converter {
         context: &context,
@@ -791,7 +806,7 @@ mod tests {
         );
         let model = spdx3::Model::with_context(&json::parse(context)?)?;
         let graph = spdx3::read(&model.context, document.as_bytes())?;
-        Ok(convert(&graph, &model.classes))
+        Ok(convert(&graph, &model.classes, ScopedDependency::default()))
     }
 
     #[test]

@@ -257,8 +257,13 @@ fn fitting(
 ) -> Vec<bool> {
     type Group<'g> = (&'g Place, String);
     fn group<'g>(place: &'g Place, written: &Written) -> Group<'g> {
-        let class = written.json.get("type").map(Json::to_string);
-        (place, class.unwrap_or_default())
+        let class = match written.json.get("type") {
+            Some(class) if class.as_text() == Some("LifecycleScopedRelationship") => {
+                Json::from("Relationship").to_string()
+            }
+            class => class.map(Json::to_string).unwrap_or_default(),
+        };
+        (place, class)
     }
     let has = fact_set(back);
     let members = entries.iter().filter(|entry| entry.place.is_member);

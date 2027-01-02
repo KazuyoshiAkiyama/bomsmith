@@ -35,6 +35,7 @@ bomsmith convert FORMAT CONTEXT INPUT OUTPUT REPORT
 | `--tv FILE` | With `spdx3`, also writes the document as tag-value. When tag-value cannot hold the document, the command removes an existing `FILE` and exits with 1. |
 | `--repeat-purl` | With `json`, `tv`, and `cdx`, also writes each `software_packageUrl` as an `externalIdentifier` of the type `packageUrl`. Use it for a tool that reads a Package URL only there, such as Black Duck according to its documentation. |
 | `--assume-library` | With `spdx3-to-cdx`, writes the type `library` for a package that has a `software_packageUrl` and no purpose. Without the option, the type is `application`. In `metadata.component`, a package without a purpose is always an `application`. Use the option for a tool that skips each `application`, such as Mend and GitLab according to their documentation. |
+| `--keep-dependency-scope` | With `spdx3`, writes a `dependsOn` relationship that has a `scope` with the SPDX 2.3 type of that scope, such as `log RUNTIME_DEPENDENCY_OF app`. Without the option, the output has `app DEPENDS_ON log`, and the scope is a loss. A reader of that output cannot tell a development dependency from a runtime dependency. The documentation of Checkmarx and Mend names `DEPENDS_ON` and no type with a scope. |
 | `--nt FILE` | With `json`, `tv`, and `cdx`, also writes the output as N-Triples. |
 | `--verify` | With every format except `spdx3-to-cdx`, reads the output again and compares it with the converted document. |
 

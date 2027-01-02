@@ -5,6 +5,7 @@ mod validation;
 mod vex;
 
 use bomsmith_convert::spdx3_to_cdx::{self, TypeWithoutPurpose};
+use bomsmith_convert::spdx3_to_spdx2::ScopedDependency;
 use bomsmith_convert::{cdx_to_spdx3, mapping, package_url, spdx3_to_spdx2};
 use std::ffi::OsStr;
 use std::fs::File;
@@ -33,7 +34,7 @@ const USAGE: &str = "usage:
   bomsmith --help
   bomsmith --version
   bomsmith convert (json|tv|cdx) CONTEXT INPUT OUTPUT REPORT [--repeat-purl] [--nt FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
-  bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
+  bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--keep-dependency-scope] [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
   bomsmith convert spdx3-to-cdx CONTEXT INPUT OUTPUT REPORT [--assume-library] [--loss-list FILE] [--fail-on-loss]
   bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
   bomsmith validate (json|tv|cdx|spdx3) CONTEXT INPUT REPORT [--sarif FILE]
@@ -211,6 +212,7 @@ struct Options<'a> {
     verifies: bool,
     repeats_purl: bool,
     without_purpose: TypeWithoutPurpose,
+    scoped_dependency: ScopedDependency,
     loss_list: Option<&'a str>,
     fails_on_loss: bool,
 }
@@ -251,6 +253,9 @@ impl<'a> Options<'a> {
                 }
                 "--assume-library" if from == "spdx3-to-cdx" => {
                     options.without_purpose = TypeWithoutPurpose::Library;
+                }
+                "--keep-dependency-scope" if from == "spdx3" => {
+                    options.scoped_dependency = ScopedDependency::OfScope;
                 }
                 "--verify" if from != "spdx3-to-cdx" => options.verifies = true,
                 _ => return None,
@@ -363,7 +368,8 @@ impl Convert<'_> {
 
     fn spdx3_to_spdx2(&self, bytes: &[u8]) -> Result<ExitCode, String> {
         let graph = self.at_input(spdx3::read(&self.model.context, bytes))?;
-        let mut conversion = spdx3_to_spdx2::convert(&graph, &self.model.classes);
+        let mut conversion =
+            spdx3_to_spdx2::convert(&graph, &self.model.classes, self.options.scoped_dependency);
         let context = &self.model.context;
         let unread = spdx3_to_spdx2::unread::lose_unread(&mut conversion, context, &graph, bytes)?;
         let output = conversion.document.to_json().pretty(&[]);

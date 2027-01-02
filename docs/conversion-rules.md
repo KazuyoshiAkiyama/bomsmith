@@ -973,6 +973,7 @@ A field of its owner takes three kinds of relationship node. A `hasConcludedLice
 Each other `Relationship` and `LifecycleScopedRelationship` is written as SPDX 2.3 relationships, one for each `to` and each `comment`.
 
 - The table "Relationship types" gives the SPDX 2.3 type for each SPDX 3 type and lifecycle scope. `spdxElementId` is `from` and `relatedSpdxElement` is `to`. When the Swap column is `true`, the two ends change places.
+- A `dependsOn` relationship with a scope uses the row without a scope. For example, `app dependsOn log` with the scope `runtime` gives `app DEPENDS_ON log`, and the scope is a loss. With `--keep-dependency-scope`, it uses the row with its scope and gives `log RUNTIME_DEPENDENCY_OF app`.
 - When two rows give one SPDX 3 type and scope, the table holds the row that keeps `from` as `spdxElementId`. The row that swaps the ends is used when the other row would put `NONE` or `NOASSERTION` in `spdxElementId`. For example, `A dependsOn B` gives `A DEPENDS_ON B`, and `NoAssertionElement dependsOn B` gives `B DEPENDENCY_OF NOASSERTION`. These rules never write `PATCH_APPLIED`. A retreated entry (subsection "Retreated entries" below) can.
 - A type and scope with no row is `relationship-type`, with the detail `<type>` or `<type> <scope>`, and nothing is written. The same holds when every row of the type would put `NONE` or `NOASSERTION` in `spdxElementId`.
 - When the type has a row without a scope and no row with the scope of the relationship, the row without a scope is written. The scope is `unsupported-property`, with the detail `scope <IRI>`.
@@ -991,6 +992,8 @@ A relationship can hold the entries of the SPDX 2.3 document that it was made fr
 - At least one `cdxPropValue` with the name `bomsmith:spdx2:relationship` is the text that section 6 writes for a relationship. Each such value is an entry. A value in any other form, such as one with a member added, is no entry and is `unsupported-property`.
 - The rules of section 6, applied to the entries with the `DocumentRef-` names of the output, give one node with the `from`, `to`, `relationshipType`, `scope`, `completeness`, and `comment` of the node, with no value more and no value less.
 - Each end of an entry is the reference that the rules above write for that end. Only the `DocumentRef-` name can differ.
+
+Without `--keep-dependency-scope`, the conversion writes an entry such as `RUNTIME_DEPENDENCY_OF` of a `dependsOn` relationship with a scope as `DEPENDS_ON`, or as `DEPENDENCY_OF` when its `relatedSpdxElement` is `NOASSERTION`. The ends keep the names that the entry has.
 
 Otherwise somebody edited the node or the names of the documents. The rules above then write the relationship, and each retreated entry is `unsupported-property` at the relationship, with the detail `extension/extension_cdxProperty bomsmith:spdx2:relationship <entry>`. A `CdxPropertyEntry` with another name is `unsupported-property` in both cases, in the same form. A relationship node that gives no relationship has only the losses of the subsection on relationships, and those cover its retreated entries.
 
@@ -1439,7 +1442,7 @@ When the report of the conversion to SPDX 2.3 holds `unsupported-element` at an 
 7. A value comes back in one spelling. `fileTypes`, `primaryPackagePurpose`, and `referenceCategory` are in upper case, and `primaryPackagePurpose` and `referenceCategory` use `-` and not `_`. `licenseListVersion` has no final `.0`. A `Person` or an `Organization` has no final empty `()` when the text before it does not end in `)`. `documentNamespace` and `spdxDocument` have no final `#`. A `checksumValue` is in lowercase.
 8. A range pointer with no `reference` comes back with the `reference` that names the file of `snippetFromFile`.
 
-A relationship that keeps its retreated entries (section 6) comes back as those entries, so rewrite 3 does not change it. An entry of `revieweds` that its annotation keeps comes back as itself, so rewrite 4 does not change it.
+A relationship that keeps its retreated entries (section 6) comes back as those entries, so rewrite 3 does not change it. The scope of a dependency is a loss without `--keep-dependency-scope`. An entry of `revieweds` that its annotation keeps comes back as itself, so rewrite 4 does not change it.
 
 Rewrites 1 to 3 can give one relationship for two fields of the input, such as a member of `documentDescribes` beside the `DESCRIBES` relationship from the document. A loss of the conversion to SPDX 3 covers that relationship only when the report holds a loss at each of the two fields.
 

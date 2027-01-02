@@ -29,6 +29,7 @@ spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-lic-05
 spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-with-custom	expandedlicensing_WithAdditionOperator
 spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#AdditionRef-mk051	expandedlicensing_CustomLicenseAddition
 spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-rel-01	to https://example.org/spdx/rich#SPDXRef-dir
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-rel-03	scope https://spdx.org/rdf/3.0.1/terms/Core/LifecycleScopeType/runtime
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-rel-04	scope https://spdx.org/rdf/3.0.1/terms/Core/LifecycleScopeType/design
 spdx3-to-spdx2/relationship-type	https://example.org/spdx/rich#SPDXRef-rel-05	trainedOn
 spdx3-to-spdx2/unsupported-element	https://example.org/spdx/rich#SPDXRef-rel-06	security_VexAffectedVulnAssessmentRelationship
@@ -74,4 +75,5 @@ spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-data	t
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-model	type ai_AIPackage
 spdx3-to-spdx2/unread-input	https://example.org/spdx/rich#SPDXRef-DOCUMENT	/https:~1~1example.org~1unread "The reader skips a key beside the graph. �"
 spdx3-to-spdx2/lone-surrogate	https://example.org/spdx/rich#SPDXRef-DOCUMENT	/https:~1~1example.org~1unread "The reader skips a key beside the graph. \\ud800"
+spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-rel-03	type LifecycleScopedRelationship
 spdx3-to-spdx2/unsupported-property	https://example.org/spdx/rich#SPDXRef-rel-04	type LifecycleScopedRelationship

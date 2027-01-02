@@ -165,6 +165,8 @@ When `relatedSpdxElement` is `NONE`, `to` is `NoneElement` and `completeness` is
 
 `PATCH_APPLIED` becomes the same `patchedBy` (a swap) as `PATCH_FOR`, and SPDX 3 cannot tell them apart (3 to 2.3 returns `PATCH_FOR`, except for a retreated entry, G49 of `docs/development/ambiguities.md`). Therefore 2.3 to 3 treats `PATCH_APPLIED` as a loss (`spdx2-to-spdx3/relationship-type`. annotate keeps the original type in an annotation). Decided 2026-12-03, with the maintainer's approval.
 
+The conversion to SPDX 2.3 writes `dependsOn` with a scope as `DEPENDS_ON`, unless `--keep-dependency-scope` is given (B106).
+
 A row that the appendix marks "various lifecycle scope" gets no scope (judgment). DYNAMIC_LINK's "build, runtime" also gets no scope (judgment).
 
 The Swap column of DYNAMIC_LINK and FILE_MODIFIED follows the corrected appendix (commit `80eba34d` of https://github.com/spdx/using, 2026-11-17). The appendix at commit `10e4b14` had both of them the other way round. B92 of `docs/development/open-questions.md` has the decision.

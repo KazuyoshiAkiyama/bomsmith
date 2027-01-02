@@ -355,6 +355,8 @@ The restoration takes these steps:
 
 When the SHA-256 differs, the command prints a warning. A change of the person takes precedence over the loss list. For this purpose, the entries of one place that are for members of an array and have the same `type` are a group. When the document no longer has the `converted` value of one of them, no entry of the group is applied. The person changed one member, and the file does not say which `original` belongs to it. Members with no `type` are members of the same `type`.
 
+A `LifecycleScopedRelationship` counts as the same `type` as a `Relationship`. For example, when you remove one relationship from an SPDX 2.3 output, no scope of a dependency comes back. To keep the scopes in an output that you edit, convert with `--keep-dependency-scope`.
+
 Each other entry is applied only when one of these cases holds:
 
 - The entry has a converted value, and the document still has that value at the place.
@@ -401,6 +403,7 @@ The list can have more than your edit in these cases:
 - The conversion derived a value from the value that you changed. An example is an `externalIdentifier` with the old Package URL.
 - The conversion treats the first member of an array differently from the others. Examples are `fileTypes` and several CPE names of one package. The restoration does not keep the order of an array.
 - Several components of a CycloneDX input have the same name and no `bom-ref`.
+- The changed SPDX 2.3 output has both `DEPENDS_ON` and a type with a scope, such as `RUNTIME_DEPENDENCY_OF`. One conversion writes only one of these forms for the dependencies with a scope.
 
 When the restored document cannot be converted again, `lostEdits` is `null`, and a warning gives the reason.
 

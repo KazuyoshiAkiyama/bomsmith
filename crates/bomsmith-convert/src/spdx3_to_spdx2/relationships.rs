@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use super::ScopedDependency;
 use super::context::{local_name, member_of};
 use super::identifiers::{DOCUMENT_REF, RELATIONSHIPS, Written};
 use super::loss_kind::LossKind;
@@ -130,6 +131,21 @@ fn sort_relationships(relationships: &mut Vec<Relationship>) {
         .join("\u{1f}")
     });
     relationships.dedup();
+}
+
+fn without_scope(entry: Relationship) -> Relationship {
+    let is_scoped = relationship_row(&entry.kind)
+        .is_some_and(|row| row.spdx3 == "dependsOn" && row.scope.is_some());
+    let (rows, _) = mapping::relationship_rows("dependsOn", None);
+    match mapping::relationship_from_spdx3(&rows, &entry.related, &entry.element) {
+        Some((row, element, related)) if is_scoped => Relationship {
+            element: element.to_owned(),
+            related: related.to_owned(),
+            kind: row.spdx2.to_owned(),
+            ..entry
+        },
+        _ => entry,
+    }
 }
 
 fn external_id(reference: &str) -> Option<&str> {
@@ -271,10 +287,12 @@ impl<'g> Converter<'_, 'g> {
         };
         let scope = node.first("scope");
         let scope_name = scope.map(|scope| member_of("LifecycleScopeType", scope).unwrap_or(""));
-        let (rows, is_scope_lost) = mapping::relationship_rows(
-            member_of("RelationshipType", kind).unwrap_or(""),
-            scope_name,
-        );
+        let kind_name = member_of("RelationshipType", kind).unwrap_or("");
+        let leaves_scope_out =
+            kind_name == "dependsOn" && context.scoped_dependency == ScopedDependency::DependsOn;
+        let written_scope = scope_name.filter(|_| !leaves_scope_out);
+        let (rows, has_no_row) = mapping::relationship_rows(kind_name, written_scope);
+        let is_scope_lost = has_no_row || written_scope != scope_name;
         let end = scope
             .map(|scope| format!(" {}", local_name(&key(scope))))
             .unwrap_or_default();
@@ -459,7 +477,13 @@ impl<'g> Converter<'_, 'g> {
                 self.lose_retreated(retreated);
             }
         }
-        is_same.then_some(entries)
+        let entries = entries
+            .into_iter()
+            .map(|entry| match self.context.scoped_dependency {
+                ScopedDependency::DependsOn => without_scope(entry),
+                ScopedDependency::OfScope => entry,
+            });
+        is_same.then(|| entries.collect())
     }
 
     fn gives_relationship(&self, node: &Node, entries: &[Relationship]) -> bool {

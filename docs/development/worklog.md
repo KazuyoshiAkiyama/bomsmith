@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2027-01-02 | `convert spdx3` writes a scoped dependency as `DEPENDS_ON`, and `--keep-dependency-scope` keeps the type of the scope (B106, rec-530). |
 | 2027-01-02 | `restore` lists the values of an edited output that do not come back, in `lostEdits` (B105, rec-507). |
 | 2027-01-02 | The whole-document examples and the changelog have Japanese versions, and the patch release writes both changelogs (rec-526). |
 | 2027-01-02 | The type of an SPDX 2.3 external reference that SPDX 3 does not name comes back, and CycloneDX gets the properties of Black Duck (B104, rec-510). |

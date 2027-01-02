@@ -513,7 +513,7 @@ class LostParts(Case):
         lost = ("unsupported-property", NS + "SPDXRef-DOCUMENT", "type LifecycleScopedRelationship")
         no_scope = self.relationship()
         del no_scope["scope"]
-        for name, node, count in (("said", self.relationship(), 0), ("no-scope", no_scope, 1),
+        for name, node, count in (("said", self.relationship(relationshipType="usesTool"), 0), ("left-out", self.relationship(), 1), ("no-scope", no_scope, 1),
                                   ("scope-not-written", self.relationship(relationshipType="contains"), 1)):
             with self.subTest(name):
                 self.assertEqual(self.losses_of("scoped-" + name, self.input(node)).count(lost), count)

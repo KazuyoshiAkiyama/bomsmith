@@ -91,6 +91,57 @@ class DirectionOfARelationship(unittest.TestCase):
                 self.assertIn(entry, json.loads(back.read_text())["relationships"])
 
 
+class ScopeOfADependency(unittest.TestCase):
+    def back(self, name, *options, kind="RUNTIME_DEPENDENCY_OF", related="SPDXRef-app", **fields):
+        WORK.mkdir(parents=True, exist_ok=True)
+        source, graph, back, report, again = (WORK / f"scope-{name}.{x}" for x in ("json", "spdx3.json", "back.json", "report.json", "restored.json"))
+        losses = WORK / f"scope-{name}.losses"
+        entry = rel("SPDXRef-log", kind, related, comment="c")
+        source.write_text(json.dumps(doc(packages=[pkg("SPDXRef-app"), pkg("SPDXRef-log")], relationships=[rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-app"), entry], **fields)))
+        subprocess.run([BOMSMITH, "convert", "json", CONTEXT, source, graph, report], check=True, capture_output=True)
+        subprocess.run([BOMSMITH, "convert", "spdx3", CONTEXT, graph, back, report, "--loss-list", losses, *options], check=True, capture_output=True)
+        subprocess.run([BOMSMITH, "restore", CONTEXT, back, losses, again, WORK / "scope-restore.json"], check=True, capture_output=True)
+        self.assertTrue(json.loads((WORK / "scope-restore.json").read_text())["givesInputBack"])
+        scopes = [l["detail"].split("/")[-1] for l in json.loads(report.read_text())["losses"] if l["detail"].startswith("scope ")]
+        (found,) = [r for r in json.loads(back.read_text())["relationships"] if r["relationshipType"] != "DESCRIBES"]
+        return found == entry, (found["spdxElementId"], found["relationshipType"], found["relatedSpdxElement"]), scopes
+
+    def test_the_scope_is_a_loss_unless_the_option_keeps_it(self):
+        refs = [{"externalDocumentId": f"DocumentRef-{name}", "spdxDocument": "https://example.org/x", "checksum": {"algorithm": "SHA1", "checksumValue": "a" * 40}} for name in "ab"]
+        for scope, kind in (("build", "BUILD"), ("development", "DEV"), ("runtime", "RUNTIME"), ("test", "TEST")):
+            for name, related, fields, wanted in (
+                    ("plain", "SPDXRef-app", {}, ("SPDXRef-app", "DEPENDS_ON", "SPDXRef-log")),
+                    ("no-assertion", "NOASSERTION", {}, ("SPDXRef-log", "DEPENDENCY_OF", "NOASSERTION")),
+                    ("two-names", "DocumentRef-b:SPDXRef-q", {"externalDocumentRefs": refs}, ("DocumentRef-b:SPDXRef-q", "DEPENDS_ON", "SPDXRef-log"))):
+                with self.subTest(name, scope=scope):
+                    fields = {"kind": kind + "_DEPENDENCY_OF", "related": related, **fields}
+                    self.assertEqual(self.back(name, **fields), (False, wanted, [scope]))
+                    is_same, _, scopes = self.back(name, "--keep-dependency-scope", **fields)
+                    self.assertEqual((is_same, scopes), (True, []))
+
+    def test_a_removed_dependency_stays_removed(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        source, graph, back, report, losses, restored = (WORK / f"removed-scope.{x}" for x in ("json", "spdx3.json", "back.json", "report.json", "losses", "restored.json"))
+        names = ("SPDXRef-log", "SPDXRef-tls")
+        source.write_text(json.dumps(doc(packages=[pkg("SPDXRef-app"), *map(pkg, names)], relationships=[
+            rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-app"), *(rel(name, "RUNTIME_DEPENDENCY_OF", "SPDXRef-app") for name in names)])))
+        subprocess.run([BOMSMITH, "convert", "json", CONTEXT, source, graph, report], check=True, capture_output=True)
+        for options, scope in (((), None), (("--keep-dependency-scope",), "runtime")):
+            with self.subTest(options):
+                subprocess.run([BOMSMITH, "convert", "spdx3", CONTEXT, graph, back, report, "--loss-list", losses, *options], check=True, capture_output=True)
+                edited = json.loads(back.read_text())
+                edited["packages"] = [p for p in edited["packages"] if p["SPDXID"] != "SPDXRef-log"]
+                edited["relationships"] = [r for r in edited["relationships"] if "SPDXRef-log" not in r.values()]
+                back.write_text(json.dumps(edited))
+                subprocess.run([BOMSMITH, "restore", CONTEXT, back, losses, restored, report], check=True, capture_output=True)
+                found = [(n["to"][0].split("#")[-1], n.get("scope")) for n in json.loads(restored.read_text())["@graph"] if n.get("relationshipType") == "dependsOn"]
+                self.assertEqual(found, [("SPDXRef-tls", scope)])
+
+    def test_other_formats_refuse_the_option(self):
+        for format in ("json", "tv", "cdx", "spdx3-to-cdx"):
+            self.assertEqual(subprocess.run([BOMSMITH, "convert", format, CONTEXT, "in", "out", "report", "--keep-dependency-scope"], capture_output=True).returncode, 2)
+
+
 class KnownInputs(unittest.TestCase):
     def inputs(self):
         refs = [{"externalDocumentId": f"DocumentRef-{name}", "spdxDocument": f"https://example.org/{ns}",

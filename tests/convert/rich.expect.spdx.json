@@ -159,9 +159,9 @@
 			"comment": "mk053-contains-comment"
 		},
 		{
-			"spdxElementId": "DocumentRef-other:SPDXRef-ext-pkg",
-			"relationshipType": "RUNTIME_DEPENDENCY_OF",
-			"relatedSpdxElement": "SPDXRef-pkg"
+			"spdxElementId": "SPDXRef-pkg",
+			"relationshipType": "DEPENDS_ON",
+			"relatedSpdxElement": "DocumentRef-other:SPDXRef-ext-pkg"
 		},
 		{"spdxElementId": "SPDXRef-model", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "SPDXRef-data"},
 		{"spdxElementId": "SPDXRef-file-a", "relationshipType": "GENERATES", "relatedSpdxElement": "NONE"},

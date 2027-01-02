@@ -973,6 +973,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 ほかの `Relationship` と `LifecycleScopedRelationship` は、`to` と `comment` の組ごとに1つの SPDX 2.3 の関係として書く。
 
 - 表「関係の種類」は、SPDX 3 の種類とライフサイクルスコープの組ごとに、SPDX 2.3 の種類を示す。`spdxElementId` は `from` であり、`relatedSpdxElement` は `to` である。「入れ替え」の列が `true` の場合は、両端を入れ替える。
+- スコープのある `dependsOn` の関係には、スコープなしの行を使う。例えば、スコープが `runtime` の `app dependsOn log` は `app DEPENDS_ON log` になり、スコープは損失になる。`--keep-dependency-scope` を指定すると、スコープのある行を使い、`log RUNTIME_DEPENDENCY_OF app` と書く。
 - 2つの行が同じ SPDX 3 の種類とスコープになる場合、表には `from` を `spdxElementId` のままにする行を載せる。この行では `NONE` または `NOASSERTION` が `spdxElementId` に入る場合は、両端を入れ替える行を使う。例えば、`A dependsOn B` は `A DEPENDS_ON B` になり、`NoAssertionElement dependsOn B` は `B DEPENDENCY_OF NOASSERTION` になる。これらの規則が `PATCH_APPLIED` を書くことはない。退避した項目（後述の小節「退避した項目」）からは、書かれることがある。
 - 種類とスコープの組に行がない場合は、detail が `<type>` または `<type> <scope>` の `relationship-type` になり、何も書かない。その種類のどの行でも `NONE` または `NOASSERTION` が `spdxElementId` に入る場合も同じである。
 - 種類にスコープなしの行があり、関係のスコープを持つ行がない場合は、スコープなしの行で書く。スコープは、detail が `scope <IRI>` の `unsupported-property` になる。
@@ -991,6 +992,8 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 - 名前が `bomsmith:spdx2:relationship` の `cdxPropValue` のうち少なくとも1つが、第6節が関係について書くテキストである。そのような値は、それぞれ1つの項目である。メンバーを追加したものなど、ほかの形の値は項目ではなく、`unsupported-property` になる。
 - 出力の `DocumentRef-` の名前を使って第6節の規則を項目に適用すると、ノードの `from`、`to`、`relationshipType`、`scope`、`completeness`、`comment` を過不足なく持つ1つのノードになる。
 - 項目の各端は、上記の規則がその端について書く参照と同じである。違ってもよいのは、`DocumentRef-` の名前だけである。
+
+スコープのある `dependsOn` の関係が持つ、`RUNTIME_DEPENDENCY_OF` のような項目は、`--keep-dependency-scope` を指定しない場合、`DEPENDS_ON` で書く。`relatedSpdxElement` が `NOASSERTION` の場合は `DEPENDENCY_OF` で書く。両端の名前は、その項目にある名前を使う。
 
 条件が成立しないのは、誰かがノードか文書の名前を編集した場合である。この場合は、上記の規則で関係を書く。退避した項目はそれぞれ、detail が `extension/extension_cdxProperty bomsmith:spdx2:relationship <entry>` の、その関係の `unsupported-property` になる。名前の異なる `CdxPropertyEntry` は、どちらの場合も、同じ形の `unsupported-property` になる。関係が1つも得られない関係ノードには、関係の小節に示した損失だけがあり、退避した項目もこれらの損失に含まれる。
 
@@ -1439,7 +1442,7 @@ SPDX 2.3 への変換の報告に要素の `unsupported-element` があり、結
 7. 値は、1つの表記に統一されて戻る。`fileTypes`、`primaryPackagePurpose`、`referenceCategory` は大文字になり、`primaryPackagePurpose` と `referenceCategory` は `_` ではなく `-` を使う。`licenseListVersion` の末尾には `.0` が付かない。`Person` と `Organization` の末尾には、その前のテキストが `)` で終わる場合を除いて、空の `()` が付かない。`documentNamespace` と `spdxDocument` の末尾には `#` が付かない。`checksumValue` は小文字になる。
 8. `reference` のない範囲のポインターは、`snippetFromFile` のファイルを指す `reference` を持って戻る。
 
-退避した項目（第6節）を保持する関係は、その項目として戻るので、書き換え3では変わらない。注釈が保持する `revieweds` の項目は、そのままの形で戻るので、書き換え4では変わらない。
+退避した項目（第6節）を保持する関係は、その項目として戻るので、書き換え3では変わらない。ただし、`--keep-dependency-scope` を指定しない場合、依存関係のスコープは損失になる。注釈が保持する `revieweds` の項目は、そのままの形で戻るので、書き換え4では変わらない。
 
 書き換え1から3では、入力の2つのフィールドが1つの関係になることがある。例えば、`documentDescribes` のメンバーと、文書からの `DESCRIBES` 関係がある場合である。SPDX 3 への変換の損失がこの関係に当てはまるのは、報告が2つのフィールドのそれぞれに損失を持つ場合だけである。
 

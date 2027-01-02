@@ -15,6 +15,7 @@ use std::thread;
 use crate::cdx_to_spdx3::input::Input;
 use crate::cdx_to_spdx3::reconvert;
 use crate::spdx3_to_cdx::{self, returned::base_of_output};
+use crate::spdx3_to_spdx2::ScopedDependency;
 use crate::{spdx2_to_spdx3, spdx3_to_spdx2};
 use bomsmith_fmt_cdx::json_of;
 use bomsmith_fmt_spdx2::document::{Document, Value};
@@ -94,7 +95,8 @@ impl Direction {
         Ok(match self {
             Direction::Spdx2ToSpdx3 => {
                 let graph = spdx3::read(&model.context, output)?;
-                let conversion = spdx3_to_spdx2::convert(&graph, &model.classes);
+                let conversion =
+                    spdx3_to_spdx2::convert(&graph, &model.classes, ScopedDependency::OfScope);
                 Content::Json(conversion.document.to_json())
             }
             Direction::CycloneDxToSpdx3 => {

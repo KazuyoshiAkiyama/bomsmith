@@ -955,7 +955,8 @@ class LostEdits(unittest.TestCase):
                     continue
                 with self.subTest(direction=direction, name=name):
                     self.assertEqual(self.lost(f"none-{direction}-{name}", direction, source, keep), {})
-        for direction, source, option in (("json", LOSSY2, "--repeat-purl"), ("cdx", CDX, "--repeat-purl"), ("spdx3-to-cdx", LOSSY3, "--assume-library")):
+        for direction, source, option in (("json", LOSSY2, "--repeat-purl"), ("cdx", CDX, "--repeat-purl"), ("spdx3-to-cdx", LOSSY3, "--assume-library"),
+                                          ("spdx3", ROOT / "tests/convert/rich.spdx3.json", "--keep-dependency-scope")):
             with self.subTest(option=option, direction=direction):
                 self.assertEqual(self.lost(f"none-{direction}{option}", direction, source, keep, option), {})
 

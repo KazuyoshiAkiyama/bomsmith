@@ -2034,3 +2034,22 @@ A person can edit the output of a conversion before `restore`. An edit that the 
 - Of 1,169 restorations of real and test files whose bytes changed and whose content did not, 6 report values, all for test files with several `fileTypes` or CPE names. Of 239 CycloneDX documents of the tests, random ones do too, because several of their components have the same name and no `bom-ref`. None of 76 real CycloneDX files has a component with no `bom-ref`.
 - Of 1,078 random edits, 5 left the restored document unchanged and were not reported. All 5 changed `element` of a document, which the list leaves out.
 - The second conversion costs time only for an edited output: 20,000 packages took 9.9 s instead of 2.7 s in the worst case of one run.
+
+## B106. The SPDX 2.3 type of a dependency with a scope
+
+SPDX 2.3 has a type for a dependency with a scope only from the dependency to its user, such as `RUNTIME_DEPENDENCY_OF`. The documentation of Checkmarx names `DESCRIBES` and `DEPENDS_ON`, and the one of Mend says that only top-down types are supported. The code of GitHub's SPDX submission action reads `DEPENDS_ON` and ignores `DEPENDENCY_OF`. FOSSA lists both directions. The maintainer decided on 2027-01-02 (rec-530 in the ledger).
+
+- **Write `DEPENDS_ON`, and keep the type of the scope with an option (adopted).** The option is `--keep-dependency-scope`.
+- Write `DEPENDS_ON` with an option.
+- Write both relationships with an option. A reader can count the dependency twice.
+- Do nothing.
+
+[SPDX 2.3.1](https://spdx.github.io/spdx-spec/v2.3/relationships-between-SPDX-elements/) defines `DEPENDS_ON` for a package that needs the other one to build and run, so the output stays true for the scopes `build` and `runtime`. For `development` and `test`, a reader cannot tell the dependency from one that ships. The report therefore has the scope as a loss.
+
+- The rule covers only `dependsOn`. `usesTool` with a scope has no type without one.
+- A retreated entry with a scope follows the rule too. A retreated `DEPENDENCY_OF` stays as it is, because it loses nothing.
+- `restore` treats a `LifecycleScopedRelationship` and a `Relationship` as one type when somebody changed the output. Otherwise a removed dependency comes back. After such a change, the scopes of the other dependencies stay lost.
+- The round trips in `examples/` use the option, because they show a conversion that loses nothing.
+- The conversion from SPDX 2.3 does not change. Its loss list compares with the form that keeps the scope, so the scope is no loss there.
+- Of 6,231 real SPDX 2.3 files, 1,556 have `RUNTIME_DEPENDENCY_OF`, 637 `BUILD_DEPENDENCY_OF`, and 2 `DEV_DEPENDENCY_OF`. In a sample of 63 files with `RUNTIME_DEPENDENCY_OF`, the conversion to SPDX 3 and back lost nothing in 62 before this decision. It now loses the scope in all 63, so `--fail-on-loss` exits with 3. `restore` gives the SPDX 3 file back in all 63.
+- Nobody tested the products.

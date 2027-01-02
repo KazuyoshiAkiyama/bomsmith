@@ -16,6 +16,7 @@
 
 ### 変更
 
+- `convert spdx3` は、スコープのある `dependsOn` の関係を、パッケージから依存先への `DEPENDS_ON` で書く。以前は、`RUNTIME_DEPENDENCY_OF` のような、スコープを示す逆向きの種類で書いていた。スコープは損失になるため、`--fail-on-loss` の終了コードは 3 になり、`restore` がスコープを元に戻す。オプション `--keep-dependency-scope` を指定すると、スコープを示す種類で書く。指定しない場合、依存先が `NONE` か `NOASSERTION` の、スコープのある依存関係も書く。以前は書いていなかった。
 - SPDX 2.3 への変換は、文書が記述する対象を `DESCRIBES` の関係だけで示す。以前の JSON の出力は、SPDX 2.3.1 で非推奨になった `documentDescribes` を使っていた。`DESCRIBES` の関係だけを持つ SPDX 2.3 の文書は、フィールドが増えずに元に戻る。`documentDescribes` を持つ文書では、各メンバーが損失（`relationship-source`）になり、`restore` がこのフィールドを元に戻す。
 - `BlackDuck-Component` のように SPDX 3 が定義していない SPDX 2.3 の外部参照の種類を、変換で残す。種類は `externalRef` のコメントにあり、SPDX 2.3 への変換がそこから読み取る。以前は、種類が `other` になっていた。また、種類が `other` の `externalRef` に1単語のコメントがある場合も、そのコメントが SPDX 2.3 での種類になる。
 - `convert spdx3-to-cdx` は、Black Duck の識別子を、Black Duck の文書にあるプロパティとしても書く。
@@ -64,6 +65,7 @@
 - `slice` は、入力の文書への注釈を新しい文書に付けること、`ExternalMap` を繰り返すこと、すべてのコンポーネントを含む出力を一部と呼ぶことがなくなった。`--up` では、クラス `Bom` の SBOM のルートがルートのまま残る。
 - `slice` と `convert spdx3-to-cdx` を続けて実行した後も、脆弱性の各 `affects` は、ファイルにあるコンポーネントを指す。
 - `bomsmith --help` と `bomsmith --version` は、標準出力に表示して終了コード0で終了する。0.2.0 では、使い方を標準エラー出力に表示して、終了コード2で終了していた。
+- SPDX 2.3 の出力でスコープのある関係を削除または変更した場合に、`restore` が元の関係を戻すことと、ほかの関係を二重に書くことがなくなった。
 
 ## バージョン 0.2.1
 

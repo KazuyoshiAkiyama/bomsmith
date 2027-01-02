@@ -332,7 +332,7 @@ def restored(losses, back, output_is_changed=False):
 
 
 def applicable(rows, found, elements, keys):
-    type_of = lambda v: canonical(v["type"]) if isinstance(v, dict) and "type" in v else ""
+    type_of = lambda v: canonical("Relationship" if v["type"] == "LifecycleScopedRelationship" else v["type"]) if isinstance(v, dict) and "type" in v else ""
     group = lambda entry, v: (entry["location"]["element"], entry["location"]["field"], type_of(v))
     changed = {group(e, v) for e, _, (converted, v) in rows if converted and converted.place.is_member and converted not in found}
     in_changed_group = lambda e, fact, v: fact is not None and fact.place.is_member and group(e, v) in changed

@@ -16,6 +16,7 @@ This file lists the changes in each version of bomsmith that a user can notice.
 
 ### Changed
 
+- `convert spdx3` writes a `dependsOn` relationship with a scope as `DEPENDS_ON`, from the package to its dependency. Before, it wrote the reversed type of the scope, such as `RUNTIME_DEPENDENCY_OF`. The scope is now a loss, so `--fail-on-loss` exits with 3, and `restore` gives it back. The option `--keep-dependency-scope` writes the type of the scope. Without the option, a dependency with a scope on `NONE` or `NOASSERTION` is no longer left out.
 - The conversion to SPDX 2.3 names what the document describes only with `DESCRIBES` relationships. Before, the JSON output used `documentDescribes`, which SPDX 2.3.1 deprecates. An SPDX 2.3 document with only `DESCRIBES` relationships now comes back without an added field. For a document that has `documentDescribes`, each member is a loss (`relationship-source`), and `restore` gives the field back.
 - A conversion keeps the type of an SPDX 2.3 external reference that SPDX 3 does not name, such as `BlackDuck-Component`. The type is in the comment of the `externalRef`, and the conversion to SPDX 2.3 reads it there. Before, the type became `other`. A comment of one word on an `externalRef` of the type `other` now also becomes the type in SPDX 2.3.
 - `convert spdx3-to-cdx` also writes the identifiers of Black Duck as the properties that Black Duck reads according to its documentation.
@@ -64,6 +65,7 @@ This file lists the changes in each version of bomsmith that a user can notice.
 - `slice` no longer attaches an annotation of the input document to the new document, repeats an `ExternalMap`, or calls an output with every component a part. With `--up`, the root of an SBOM of the class `Bom` stays the root.
 - After `slice` and `convert spdx3-to-cdx`, each `affects` of a vulnerability names a component that the file has.
 - `bomsmith --help` and `bomsmith --version` print to standard output and exit with 0. In 0.2.0, they printed the usage to standard error and exited with 2.
+- When you remove or change a relationship with a scope in an SPDX 2.3 output, `restore` no longer brings the old one back or writes the others twice.
 
 ## Version 0.2.1
 

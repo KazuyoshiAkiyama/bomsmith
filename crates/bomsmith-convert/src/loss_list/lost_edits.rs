@@ -11,6 +11,7 @@ use crate::cdx_to_spdx3::{
     input::{Input, is_hex, namespace_base},
 };
 use crate::spdx3_to_cdx::{self, TypeWithoutPurpose};
+use crate::spdx3_to_spdx2::ScopedDependency;
 use crate::{package_url, spdx2_to_spdx3, spdx3_to_spdx2};
 use bomsmith_fmt_cdx::json_of;
 use bomsmith_fmt_spdx2::document::{Document, Value as _};
@@ -77,8 +78,14 @@ fn converted_again(
             vec![Content::Graph(cdx_to_spdx3::reconvert(&input, time))]
         }
         Direction::Spdx3ToSpdx2 => {
-            let conversion = spdx3_to_spdx2::convert(&read()?, &model.classes);
-            vec![Content::Json(conversion.document.to_json())]
+            let graph = read()?;
+            let convert = |scoped_dependency| {
+                let conversion = spdx3_to_spdx2::convert(&graph, &model.classes, scoped_dependency);
+                Content::Json(conversion.document.to_json())
+            };
+            [ScopedDependency::DependsOn, ScopedDependency::OfScope]
+                .map(convert)
+                .into()
         }
         Direction::Spdx3ToCycloneDx => {
             let graph = read()?;

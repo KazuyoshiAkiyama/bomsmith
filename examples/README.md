@@ -7,7 +7,7 @@ Each directory in the table below holds one conversion by bomsmith, and the conv
 - `input.spdx.json` is the SPDX 2.3 input.
 - `output.spdx3.json` is the SPDX 3.0.1 JSON-LD output.
 - `report.json` is the report. It lists every field that is not in the output, and every node that the conversion made.
-- `roundtrip.spdx.json` is the SPDX 2.3 JSON document that the conversion of `output.spdx3.json` to SPDX 2.3 gives.
+- `roundtrip.spdx.json` is the SPDX 2.3 JSON document that the conversion of `output.spdx3.json` to SPDX 2.3 with `--keep-dependency-scope` gives.
 - `roundtrip.report.json` is the report of that conversion to SPDX 2.3. It lists every part of `output.spdx3.json` that SPDX 2.3 cannot hold, and every value of `roundtrip.spdx.json` that is not in `output.spdx3.json`.
 
 [The conversion rules](../docs/conversion-rules.md) explain each line of an output and each entry of a report.

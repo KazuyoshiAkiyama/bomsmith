@@ -23,7 +23,7 @@ while IFS='	' read -r name input; do
 	"$bomsmith" convert json "$context" "$input" \
 		"$out/$name/output.spdx3.json" "$out/$name/report.json" --verify >/dev/null
 	"$bomsmith" convert spdx3 "$context" "$out/$name/output.spdx3.json" \
-		"$out/$name/roundtrip.spdx.json" "$out/$name/roundtrip.report.json" --verify >/dev/null
+		"$out/$name/roundtrip.spdx.json" "$out/$name/roundtrip.report.json" --keep-dependency-scope --verify >/dev/null
 done <"$out/.index"
 
 python3 scripts/examples_readme.py "$out/.index"

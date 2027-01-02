@@ -35,6 +35,7 @@ bomsmith convert FORMAT CONTEXT INPUT OUTPUT REPORT
 | `--tv FILE` | `spdx3` で使うと、文書を tag-value でも書く。文書を tag-value で表せない場合は、すでにある `FILE` を削除して、終了コード1で終わる。 |
 | `--repeat-purl` | `json`、`tv`、`cdx` で使うと、それぞれの `software_packageUrl` を、種類が `packageUrl` の `externalIdentifier` としても書く。Package URL を `externalIdentifier` からだけ読むツールに使う。ドキュメントによると、Black Duck がこれにあたる。 |
 | `--assume-library` | `spdx3-to-cdx` で使うと、`software_packageUrl` があり用途がないパッケージの種類を `library` と書く。指定しない場合、種類は `application` になる。用途がないパッケージを `metadata.component` に書く場合は、常に `application` になる。`application` を無視するツールに使う。ドキュメントによると、Mend と GitLab がこれにあたる。 |
+| `--keep-dependency-scope` | `spdx3` で使うと、`scope` のある `dependsOn` の関係を、`log RUNTIME_DEPENDENCY_OF app` のように、スコープを示す SPDX 2.3 の種類で書く。指定しない場合は `app DEPENDS_ON log` と書き、スコープは損失になる。その出力からは、開発用の依存関係と実行時の依存関係を区別できない。Checkmarx と Mend の文書には `DEPENDS_ON` があり、スコープを示す種類はない。 |
 | `--nt FILE` | `json`、`tv`、`cdx` で使うと、出力を N-Triples でも書く。 |
 | `--verify` | `spdx3-to-cdx` 以外の形式で使うと、出力を読み直して、変換した文書と比較する。 |
 
