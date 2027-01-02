@@ -226,10 +226,10 @@ reason = "The Package URL has the version of Debian"
 ### SBOM のマージ
 
 ```sh
-bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
+bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] OLD NEW...
 ```
 
-`merge` は、製品の各部分の SBOM のような2つ以上の SBOM から、1つの SPDX 3.0.1 の SBOM を作成する。入力の形式は異なっていてもよい。入力のコンポーネントと関係は、すべて出力に含まれる。`merge` が複数の入力に同じコンポーネントを見つけた場合は、1つにまとめて、すべての入力の関係を付ける。
+`merge` は、製品の各部分の SBOM のような2つ以上の SBOM から、1つの SPDX 3.0.1 の SBOM を作成する。`merge` は後の入力ほど新しいことを前提とするため、古いものから新しいものの順に指定する（[入力の順序](merging.md#入力の順序)）。入力の形式は異なっていてもよい。入力のコンポーネントと関係は、すべて出力に含まれる。`merge` が複数の入力に同じコンポーネントを見つけた場合は、1つにまとめて、すべての入力の関係を付ける。
 
 Package URL とバージョンが同じコンポーネントと、それより弱い3つの規則のいずれかで対応するコンポーネントを、同じものと判定する。出力に名前とバージョンが同じコンポーネントが複数ある場合は、`info:` で始まる行にその数を示し、報告の `repeated` にそのリストを示す。
 
@@ -253,7 +253,7 @@ reason = "Only a note of the tool"
 | キー | 意味 |
 | --- | --- |
 | `field` | 対象のフィールド。報告にある名前で指定する。`*` はすべてのフィールドを表す。必須。 |
-| `use` | `first` ではコマンドラインで先に書いた入力の値、`last` では後に書いた入力の値を使う。必須。 |
+| `use` | `first` ではコマンドラインで先に書いた入力（古いほう）の値、`last` では後に書いた入力の値を使う。必須。 |
 | `reason` | その入力の値を使う理由。必須。 |
 | `name` | コンポーネントの名前とバージョン。例えば `openssl 3.0.11` と書く。末尾の `*` は、任意の続きを表す。どちらの入力での名前を書いてもよい。`name` を省略した場合は、すべてのコンポーネントが対象になる。 |
 

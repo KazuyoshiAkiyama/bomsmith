@@ -226,10 +226,10 @@ An unknown key or a wrong value is an error, so a typing mistake does not allow 
 ### Merge SBOMs
 
 ```sh
-bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
+bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] OLD NEW...
 ```
 
-`merge` makes one SPDX 3.0.1 SBOM from two or more SBOMs, such as the SBOMs of the parts of a product. The inputs can have different formats. The output has each component and relationship of the inputs. When `merge` finds a component in several inputs, it writes the component once, with the relationships of all inputs.
+`merge` makes one SPDX 3.0.1 SBOM from two or more SBOMs, such as the SBOMs of the parts of a product. Name them from the oldest to the newest, because `merge` expects each input to be newer than the ones before it ([order of the inputs](merging.md#order-of-the-inputs)). The inputs can have different formats. The output has each component and relationship of the inputs. When `merge` finds a component in several inputs, it writes the component once, with the relationships of all inputs.
 
 `merge` takes components of two inputs as the same when they have the same Package URL and version, or when one of three weaker rules pairs them. When the output has several components with one name and version, a line that starts with `info:` counts them, and `repeated` in the report lists them.
 
@@ -253,7 +253,7 @@ reason = "Only a note of the tool"
 | Key | Meaning |
 | --- | --- |
 | `field` | The field, with the name that the report uses. `*` stands for every field. Required. |
-| `use` | `first` for the value of the earlier input on the command line, or `last` for the later one. Required. |
+| `use` | `first` for the value of the earlier input on the command line, which is the older one, or `last` for the later one. Required. |
 | `reason` | Why this input decides. Required. |
 | `name` | The name and the version of the component, such as `openssl 3.0.11`. A `*` at the end stands for any rest. The name in either input matches. Without `name`, the entry is for every component. |
 

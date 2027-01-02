@@ -40,7 +40,7 @@ const USAGE: &str = "usage:
   bomsmith check spdx3 CONTEXT INPUT REPORT [--pack ID]... [--sarif FILE]
   bomsmith diff CONTEXT OLD NEW REPORT
   bomsmith drift CONTEXT APPROVED CURRENT REPORT [--policy FILE] [--sarif FILE]
-  bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
+  bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] OLD NEW...
   bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N] [--type TYPE...] [--scope SCOPE...] [--drop-references] [--name NAME] [--namespace IRI]
   bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (txt|csv|html|md)]... [--license-texts DIR] [--files] [--fail-on-missing]
   bomsmith sign INPUT SIGNATURE --key FILE
@@ -51,6 +51,7 @@ const USAGE: &str = "usage:
   bomsmith vex diff CONTEXT OLD NEW REPORT
   bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]... [--policy FILE] [--sarif FILE]
   bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|csaf|spdx3) [--policy FILE] [CSAF OPTIONS] INPUT INPUT...
+  OLD NEW... of merge: two or more SBOMs, from the oldest to the newest
   CSAF OPTIONS: [--previous FILE] [--publisher-name TEXT] [--publisher-namespace IRI] [--publisher-category CATEGORY] [--title TEXT] [--tracking-id ID] [--tracking-status (draft|final|interim)] [--revision-summary TEXT] [--note CVE=TEXT]... [--default-note TEXT]
   bomsmith loss-list-schema
   bomsmith tables

@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2027-01-02 | The usage of `merge` names its inputs `OLD NEW...`, and the documents say that the newest comes last (rec-490). The behavior did not change. |
 | 2027-01-02 | The newer SBOM also decides in `merge` for `supportLevel`, `ai_metric`, and `ai_hyperparameter` (B94, option A of rec-488). |
 | 2027-01-02 | When checksums of one distribution file differ, `merge` takes the file of the newer SBOM and prints a warning (B93, rec-486). |
 | 2027-01-02 | The conversion between SPDX 2.3 and SPDX 3 gives `DYNAMIC_LINK` and `FILE_MODIFIED` the direction of the corrected SPDX migration table (B92, option A of rec-464). |

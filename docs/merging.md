@@ -49,7 +49,13 @@ An input can have one package several times, for example once for each place whe
 
 ### Order of the inputs
 
-The order of the inputs can change which components pair, and the first input decides between equal values. Put the SBOM that says the most about its components first.
+Name the inputs from the oldest to the newest: `OLD NEW...`. `merge` expects each input to be newer than the ones before it. The order has these effects:
+
+- It can change which components pair.
+- When two inputs have the same value, the output has it in the form of the older input.
+- `use = "first"` in a policy means the older input, and `use = "last"` the newer one.
+
+`merge` does not check the order. Where a rule on this page names the newer SBOM, the dates in the SBOMs decide, also when the order says something else. For SBOMs of the same age, such as those of two tools, put the one that says the most about its components first.
 
 ## How values combine
 
