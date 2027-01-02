@@ -81,6 +81,25 @@ Some tools write one value in different ways, or only one of them adds details. 
 
 Two license lists that each have a field that the other one lacks are a disagreement. A `resolve` entry for the field can choose another value.
 
+### Checksums of a distribution file
+
+A package can have a distribution file, such as `a-1.tgz`, in a relationship `hasDistributionArtifact`. The conversion of SPDX 2.3 makes one from `packageFileName` and the checksums of the package. When two inputs have a file with the same name for one package, but other checksums, `merge` takes the file of the newer SBOM and prints a `warning:` line.
+
+The date is `created` in the creation information of the file. For SPDX 2.3, this is `created` of the document. It says when the SBOM was made, and not when the file was built, so check each warning.
+
+| Input 1 | Input 2 | Output |
+| --- | --- | --- |
+| `a-1.tgz`, SHA-256 `1111...`, created 2026-01-01 | `a-1.tgz`, SHA-256 `2222...`, created 2026-03-01 | The file of input 2, and a warning |
+| `a-1.tgz`, SHA-256 `1111...`, created 2026-03-01 | `a-1.tgz`, SHA-256 `2222...`, created 2026-01-01 | The file of input 1, and a warning |
+| `a-1.tgz`, SHA-256 `1111...`, created 2026-01-01 | `a-1.tgz`, SHA-256 `2222...`, created 2026-01-01 | A disagreement on `hashes` |
+| `a-1.tgz`, SHA-256 `1111...` | `a-1.whl`, SHA-256 `2222...` | Both files |
+
+With more than two inputs, the newest SBOM that has a file decides, in any order of the inputs. `merge` compares only checksums of the same algorithm. When two files have no algorithm in common, both stay. One input can also have several files with one name for a package. These are not compared with each other.
+
+The older file leaves the output together with its other checksums, licenses, snippets, and annotations, because they describe other content. It stays when another relationship refers to it, such as one from a second package. `replacedFiles` in the report lists the checksums and dates of both files. A `resolve` entry for `hashes` decides before the date does.
+
+This rule does not apply to checksums of the package itself. When these differ, `merge` reports a disagreement on `hashes`.
+
 ## How relationships combine
 
 The output has the relationships of all inputs. The ends of a relationship move to the joined components. When two inputs have a relationship with the same content, the output has it once.
@@ -149,6 +168,7 @@ Two targets are equal when `merge` has joined them, or when they have one IRI. A
 | Line | Meaning | Exit code |
 | --- | --- | --- |
 | `! openssl 3.0.11: supplier: ...` | A disagreement that no policy entry decides | 1 |
+| `warning: a 1: a-1.tgz: sha256:2222... of 2026-03-01T00:00:00Z replaces ...` | Two inputs have other checksums for one distribution file, and the output has the file of the newer SBOM. `replacedFiles` in the report lists them. | 0 |
 | `warning: only a VEX document has ...` | A VEX document has a statement about a component that no SBOM has | 0 |
 | `info: 2 names and versions are on several components: ...` | The output can have one component twice. `repeated` in the report lists them. | 0 |
 | `info: 2 components have a statement of no dependencies and also dependencies: ...` | The output has the dependencies | 0 |

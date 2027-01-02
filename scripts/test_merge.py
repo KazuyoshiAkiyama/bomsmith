@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import itertools
 import json
 import pathlib
 import re
@@ -68,6 +69,130 @@ class Merge(unittest.TestCase):
     def assert_same(self, old, new):
         p, report = test_diff.run(old, new)
         self.assertEqual((p.returncode, report), (0, test_diff.NOTHING))
+
+    def with_archive(self, number, digit, created, file="a-1.tgz", namespace=None, more=()):
+        checksums = [{"algorithm": "SHA256", "checksumValue": digit * 64}, *more]
+        document = spdx2(package("a", "1", "pkg:npm/a@1", packageFileName=file, checksums=checksums), relationships=[ROOT],
+                         namespace=namespace or f"https://e.org/{number}")
+        document["creationInfo"] = {"created": created, "creators": [f"Tool: t{number}"]}
+        return document
+
+    def archives(self, out):
+        """The name, the checksums, and the date of each distribution file of the output."""
+        graph = {n.get("spdxId", n.get("@id")): n for n in out["@graph"]}
+        files = [graph[to] for r in nodes(out, "Relationship") if r["relationshipType"] == "hasDistributionArtifact" for to in r["to"]]
+        self.assertEqual(len(files), len(nodes(out, "software_File")))
+        created = lambda f: (f["creationInfo"] if isinstance(f["creationInfo"], dict) else graph[f["creationInfo"]])["created"]
+        return sorted((f["name"], "".join(sorted(h["hashValue"][0] for h in f["verifiedUsing"])), created(f)) for f in files)
+
+    def test_the_newer_sbom_has_the_checksum_of_a_distribution_file(self):
+        sha1 = [{"algorithm": "SHA1", "checksumValue": "9" * 40}]
+        inputs = [self.with_archive(1, "1", "2026-01-01T00:00:00Z", more=sha1), self.with_archive(2, "2", "2026-03-01T00:00:00Z"), self.with_archive(3, "3", "2026-02-01T00:00:00Z")]
+        for order in itertools.permutations(inputs):
+            with self.subTest([d["documentNamespace"] for d in order]):
+                out, report = self.merged(*order)
+                self.assertEqual(self.archives(out), [("a-1.tgz", "2", "2026-03-01T00:00:00Z")])
+                self.assertEqual(report["conflicts"], [])
+                self.assertTrue(report["replacedFiles"])
+                self.assert_conforms(out)
+
+    def test_a_replaced_checksum_gives_a_warning(self):
+        older, newer = self.with_archive(1, "1", "2026-01-01T00:00:00Z"), self.with_archive(2, "2", "2026-03-01T00:00:00Z")
+        for order in ((older, newer), (newer, older)):
+            p, _, report = merge(*order)
+            of_newer = report["inputs"][order.index(newer)]["input"]
+            one, two = "sha256:" + "1" * 64, "sha256:" + "2" * 64
+            self.assertIn(f"warning: a 1: a-1.tgz: {two} of 2026-03-01T00:00:00Z replaces {one} of 2026-01-01T00:00:00Z ({of_newer})\n", p.stdout)
+            self.assertEqual(report["replacedFiles"], [{"component": "a 1", "file": "a-1.tgz", "newer": two, "newerCreated": "2026-03-01T00:00:00Z", "newerInput": of_newer,
+                                                        "older": one, "olderCreated": "2026-01-01T00:00:00Z"}])
+
+    def test_a_checksum_without_a_newer_sbom_is_a_disagreement(self):
+        same_day = [self.with_archive(i, str(i), "2026-01-01T00:00:00Z") for i in (1, 2)]
+        p, out, report = merge(*same_day)
+        self.assertEqual((p.returncode, out, [c["field"] for c in report["conflicts"]], report["replacedFiles"]), (1, None, ["hashes"], []))
+        for use, digit in (("first", "1"), ("last", "2")):
+            out, report = self.merged(*same_day, policy=resolve("hashes", use, name="a 1"))
+            self.assertEqual([(name, hashes) for name, hashes, _ in self.archives(out)], [("a-1.tgz", digit)])
+
+    def test_a_policy_decides_before_the_date(self):
+        older, newer = self.with_archive(1, "1", "2026-01-01T00:00:00Z"), self.with_archive(2, "2", "2026-03-01T00:00:00Z")
+        out, report = self.merged(older, newer, policy=resolve("hashes", "first"))
+        self.assertEqual((self.archives(out)[0][1], report["replacedFiles"]), ("1", []))
+
+    def test_distribution_files_that_are_not_in_doubt(self):
+        older = self.with_archive(1, "1", "2026-01-01T00:00:00Z")
+        for name, newer, files in (("equal", self.with_archive(2, "1", "2026-03-01T00:00:00Z"), ["a-1.tgz"]),
+                                   ("another name", self.with_archive(2, "2", "2026-03-01T00:00:00Z", file="a-1.whl"), ["a-1.tgz", "a-1.whl"])):
+            with self.subTest(name):
+                out, report = self.merged(older, newer)
+                self.assertEqual(([f[0] for f in self.archives(out)], report["replacedFiles"]), (files, []))
+
+    def files_of(self, out):
+        """Each package of the output with the first digits of its distribution files."""
+        graph = {n.get("spdxId", n.get("@id")): n for n in out["@graph"]}
+        return sorted({(graph[r["from"]]["name"], h["hashValue"][0]) for r in nodes(out, "Relationship") if r["relationshipType"] == "hasDistributionArtifact"
+                       for to in r["to"] for h in graph[to]["verifiedUsing"]})
+
+    def test_the_newest_date_wins_in_every_order(self):
+        weak = self.with_archive(2, "2", "2026-02-01T00:00:00Z")
+        weak["packages"][0]["checksums"] = [{"algorithm": "SHA1", "checksumValue": "2" * 40}]
+        first = self.with_archive(1, "1", "2026-01-01T00:00:00Z")
+        for name, inputs, files in (("the newest agrees with the oldest", (first, self.with_archive(2, "2", "2026-02-01T00:00:00Z"), self.with_archive(3, "1", "2026-03-01T00:00:00Z")), ["1"]),
+                                    ("one has no common algorithm", (first, weak, self.with_archive(3, "3", "2026-03-01T00:00:00Z")), ["2", "3"])):
+            for order in itertools.permutations(inputs):
+                with self.subTest(name, order=[d["documentNamespace"] for d in order]):
+                    self.assertEqual(self.files_of(self.merged(*order)[0]), [("a", digit) for digit in files])
+
+    def of_two_packages(self, number, date, **digits):
+        packages = [package(name, "1", f"pkg:npm/{name}@1", packageFileName="src.tgz", checksums=[{"algorithm": "SHA256", "checksumValue": digit * 64}]) for name, digit in digits.items()]
+        document = spdx2(*packages, relationships=[("DOCUMENT", "DESCRIBES", "a")], namespace=f"https://e.org/{number}")
+        document["creationInfo"]["created"] = date
+        return document
+
+    def test_the_file_of_another_package_stays(self):
+        for old, new, expected in (({"a": "1", "b": "1"}, {"a": "2", "b": "1"}, [("a", "2"), ("b", "1")]), ({"a": "1", "b": "2"}, {"a": "2"}, [("a", "2"), ("b", "2")])):
+            older, newer = self.of_two_packages(1, "2026-01-01T00:00:00Z", **old), self.of_two_packages(2, "2026-03-01T00:00:00Z", **new)
+            for order in ((older, newer), (newer, older)):
+                with self.subTest(old=old, new=new, newer_first=order[0] is newer):
+                    self.assertEqual(self.files_of(self.merged(*order)[0]), expected)
+
+    def test_one_file_element_of_two_packages(self):
+        shared = as_spdx3(self.of_two_packages(1, "2026-01-01T00:00:00Z", a="1", b="1"))
+        of_a, of_b = (r for r in shared["@graph"] if r.get("relationshipType") == "hasDistributionArtifact")
+        shared["@graph"] = [n for n in shared["@graph"] if n.get("spdxId") != of_b["to"][0]]
+        for n in shared["@graph"]:
+            if "element" in n:
+                n["element"] = [e for e in n["element"] if e != of_b["to"][0]]
+        of_b["to"] = list(of_a["to"])
+        for digits, expected in (({"a": "2"}, [("a", "2"), ("b", "1")]), ({"a": "2", "b": "3"}, [("a", "2"), ("b", "3")])):
+            newer = self.of_two_packages(2, "2026-03-01T00:00:00Z", **digits)
+            for order in ((shared, newer), (newer, shared)):
+                with self.subTest(digits=digits, newer_first=order[0] is newer):
+                    out, _ = self.merged(*order)
+                    self.assertEqual(self.files_of(out), expected)
+                    self.assert_conforms(out)
+
+    def test_statements_about_the_replaced_file_go_with_it(self):
+        older, newer = (as_spdx3(self.with_archive(i, str(i), f"2026-0{i}-01T00:00:00Z")) for i in (1, 2))
+        file = nodes(older, "software_File")[0]
+        about = {"creationInfo": file["creationInfo"]}
+        older["@graph"] += [{"type": "Annotation", "spdxId": "urn:note", "annotationType": "review", "subject": file["spdxId"], "statement": "old bytes", **about},
+                            {"type": "software_Snippet", "spdxId": "urn:snippet", "software_snippetFromFile": file["spdxId"], "software_byteRange": {"type": "PositiveIntegerRange", "beginIntegerRange": 1, "endIntegerRange": 2}, **about}]
+        for order in ((older, newer), (newer, older)):
+            out, _ = self.merged(*order)
+            self.assertEqual((self.files_of(out), nodes(out, "Annotation"), nodes(out, "software_Snippet")), ([("a", "2")], [], []))
+            self.assert_conforms(out)
+
+    def test_several_files_of_one_name_in_one_input(self):
+        older, newer = (as_spdx3(self.with_archive(i, str(i), f"2026-0{i}-01T00:00:00Z")) for i in (1, 2))
+        file = nodes(older, "software_File")[0]
+        link = next(r for r in older["@graph"] if r.get("relationshipType") == "hasDistributionArtifact")
+        older["@graph"].append({**file, "spdxId": "urn:five", "verifiedUsing": [{"type": "Hash", "algorithm": "sha256", "hashValue": "5" * 64}]})
+        link["to"].append("urn:five")
+        self.assertEqual(self.files_of(self.merged(older, spdx2(package("z", "1"), namespace=SECOND))[0]), [("a", "1"), ("a", "5")])
+        for order in ((older, newer), (newer, older)):
+            out, report = self.merged(*order)
+            self.assertEqual((self.files_of(out), len(report["replacedFiles"])), ([("a", "2")], 2))
 
     def test_a_shared_component_is_written_once_with_all_its_relationships(self):
         one = spdx2(package("a", "1"), package("zlib", "1", "pkg:deb/debian/zlib@1"), relationships=[ROOT, ("a", "DEPENDS_ON", "zlib")])

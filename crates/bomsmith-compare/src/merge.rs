@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use bomsmith_convert::cdx_to_spdx3::to_utc;
 use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, key, xsd};
 use bomsmith_model::json::{Json, Number};
 use bomsmith_model::vocabulary::{iri, member, short};
 use toml::{Table, Value as Toml};
 
-use crate::component::{Component, Field, NO_ASSERTIONS, Sbom};
+use crate::component::{Component, Field, NO_ASSERTIONS, Sbom, texts};
 use crate::cyclonedx_licenses::more_detailed_list;
 use crate::dependencies::{Corrected, is_none, reconcile_dependencies};
 use crate::diff::label;
@@ -120,6 +121,17 @@ struct Conflict {
     is_resolved: bool,
 }
 
+/// A distribution file that the output does not have, because a newer input has other checksums for it.
+struct Replaced {
+    label: String,
+    file: String,
+    older: String,
+    older_created: String,
+    newer: String,
+    newer_created: String,
+    newer_input: String,
+}
+
 struct Input {
     name: String,
     components: usize,
@@ -132,6 +144,7 @@ pub struct Merged {
     /// `None` when a conflict has no resolution.
     pub graph: Option<Graph>,
     conflicts: Vec<Conflict>,
+    replaced: Vec<Replaced>,
     inputs: Vec<Input>,
     components: usize,
     unused: Vec<usize>,
@@ -335,6 +348,13 @@ fn identity(
     Some(text)
 }
 
+/// The inputs that state a distribution file of a package, and the newest date of these statements.
+#[derive(Default)]
+struct Stated {
+    places: BTreeSet<usize>,
+    newest: Option<(String, usize)>,
+}
+
 struct Merger<'s> {
     settings: &'s Settings<'s>,
     resolutions: &'s Resolutions,
@@ -345,6 +365,7 @@ struct Merger<'s> {
     profiles: Vec<BTreeSet<Term>>,
     replaced_by: HashMap<Term, Term>,
     conflicts: Vec<Conflict>,
+    distribution_files: BTreeMap<(Term, Term), Stated>,
     not_in_an_sbom_yet: BTreeMap<Term, String>,
 }
 
@@ -397,12 +418,15 @@ pub fn merge(
         profiles: Vec::new(),
         replaced_by: HashMap::new(),
         conflicts: Vec::new(),
+        distribution_files: BTreeMap::new(),
         not_in_an_sbom_yet: BTreeMap::new(),
     };
     let mut inputs = Vec::new();
     for (place, part) in parts.into_iter().enumerate() {
         inputs.push(merger.add(place, part)?);
     }
+    let input_names: Vec<&str> = inputs.iter().map(|input| &*input.name).collect();
+    let replaced = merger.drop_replaced_files(&input_names);
     let components = Sbom::new(&merger.out, settings.classes).components;
     let is_complete = merger.conflicts.iter().all(|conflict| conflict.is_resolved);
     let repeated = match is_complete {
@@ -463,6 +487,7 @@ pub fn merge(
     Ok(Merged {
         graph: is_complete.then_some(merger.out),
         conflicts: merger.conflicts,
+        replaced,
         inputs,
         components,
         repeated,
@@ -535,6 +560,15 @@ impl Merger<'_> {
         self.check_identifiers(&graph, &of_last, &pairs, &new_name, &part.name)?;
         self.rename_external(&new_name);
         self.replaced_by.extend(new_name.clone());
+        for (package, file) in distribution_files(&graph) {
+            let name = |node: &Term| new_name.get(node).unwrap_or(node).clone();
+            let stated = (self.distribution_files)
+                .entry((name(package), name(file)))
+                .or_default();
+            stated.places.insert(place);
+            let date = created(&graph, file).map(|date| (date, place));
+            stated.newest = stated.newest.take().max(date);
+        }
         let of_pair: HashMap<&Term, &Pair> =
             pairs.iter().map(|pair| (&pair.last.node, pair)).collect();
         for (node, properties) in &graph.nodes {
@@ -744,6 +778,92 @@ impl Merger<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Of the distribution files that one package has under one name, a file stays unless a newer input has other checksums for it.
+    fn drop_replaced_files(&mut self, input_names: &[&str]) -> Vec<Replaced> {
+        let stated = std::mem::take(&mut self.distribution_files);
+        if stated.is_empty() {
+            return Vec::new();
+        }
+        let components = Sbom::new(&self.out, self.settings.classes).components;
+        let components: HashMap<&Term, &Component> =
+            components.iter().map(|c| (&c.node, c)).collect();
+        let mut by_name: BTreeMap<(&Term, &str), Vec<(&Component, &Stated)>> = BTreeMap::new();
+        for ((package, file), stated) in &stated {
+            if let Some(file) = components.get(file)
+                && let Some(name) = file.shown(Field::Name)
+            {
+                let files = by_name.entry((package, name)).or_default();
+                files.push((file, stated));
+            }
+        }
+        let mut replaced = Vec::new();
+        let mut lost: HashSet<(Term, Term)> = HashSet::new();
+        for ((package, name), mut files) in by_name {
+            files.sort_by_key(|(_, stated)| stated.places.first().copied());
+            let label_of_package = components.get(package).map(|package| label(package));
+            let labels = vec![label_of_package.unwrap_or_else(|| key(package).into_owned())];
+            let entry = self.entry_for("hashes", &labels);
+            let hashes = |file| shown(file, Field::Hashes);
+            let mut newer_of: BTreeMap<usize, usize> = BTreeMap::new();
+            for (a, (first, of_first)) in files.iter().enumerate() {
+                for (b, (last, of_last)) in files.iter().enumerate().skip(a + 1) {
+                    if !of_first.places.is_disjoint(&of_last.places)
+                        || different_algorithms(first, last).is_empty()
+                    {
+                        continue;
+                    }
+                    let date = |of: &Stated| of.newest.as_ref().map(|(date, _)| date.clone());
+                    let (older, newer) = match (date(of_first), date(of_last)) {
+                        (Some(x), Some(y)) if entry.is_none() && x != y => {
+                            if x < y {
+                                (a, b)
+                            } else {
+                                (b, a)
+                            }
+                        }
+                        _ => {
+                            let shown = [first, last].map(|of| format!("{name} {}", hashes(of)));
+                            let [shown_first, shown_last] = shown;
+                            let place = of_last.places.last().copied().unwrap_or_default();
+                            let input = input_names[place];
+                            let decides =
+                                self.decide(&labels, "hashes", shown_first, shown_last, input);
+                            let is_first_later = of_first.places.last() > of_last.places.last();
+                            let is_first_lost = decides == Use::Last && !is_first_later;
+                            let dropped = if is_first_lost { first } else { last };
+                            lost.insert((package.clone(), dropped.node.clone()));
+                            continue;
+                        }
+                    };
+                    let newest = newer_of.entry(older).or_insert(newer);
+                    if files[*newest].1.newest < files[newer].1.newest {
+                        *newest = newer;
+                    }
+                }
+            }
+            for (older, newer) in newer_of {
+                let ((old, of_old), (new, of_new)) = (&files[older], &files[newer]);
+                let (Some((older_created, _)), Some((newer_created, place))) =
+                    (&of_old.newest, &of_new.newest)
+                else {
+                    continue;
+                };
+                lost.insert((package.clone(), old.node.clone()));
+                replaced.push(Replaced {
+                    label: labels[0].clone(),
+                    file: name.to_owned(),
+                    older: hashes(old),
+                    older_created: older_created.clone(),
+                    newer: hashes(new),
+                    newer_created: newer_created.clone(),
+                    newer_input: input_names[*place].to_owned(),
+                });
+            }
+        }
+        remove_distribution_files(&mut self.out, &lost);
+        replaced
     }
 
     fn decide_licenses(
@@ -1252,22 +1372,7 @@ impl Merger<'_> {
         labels: &[String],
         input: &str,
     ) -> Option<(Use, HashSet<String>)> {
-        let by_algorithm = |component: &Component| {
-            let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-            for hash in component.all(Field::Hashes) {
-                if let Some((algorithm, value)) = hash.compared.split_once(':') {
-                    let values = found.entry(algorithm.to_owned()).or_default();
-                    values.insert(value.to_owned());
-                }
-            }
-            found
-        };
-        let (first, last) = (by_algorithm(pair.first), by_algorithm(pair.last));
-        let other = first.keys().filter(|algorithm| {
-            let last = last.get(*algorithm);
-            last.is_some_and(|last| first[*algorithm].is_disjoint(last))
-        });
-        let other: HashSet<String> = other.cloned().collect();
+        let other = different_algorithms(pair.first, pair.last);
         if other.is_empty() {
             return None;
         }
@@ -1426,6 +1531,86 @@ fn shown_in_full(graph: &Graph, term: &Term) -> String {
     format!("({})", Vec::from_iter(said).join(", "))
 }
 
+/// The algorithms for which both components have a hash and no value is equal.
+fn different_algorithms(first: &Component, last: &Component) -> HashSet<String> {
+    let by_algorithm = |component: &Component| {
+        let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for hash in component.all(Field::Hashes) {
+            if let Some((algorithm, value)) = hash.compared.split_once(':') {
+                let values = found.entry(algorithm.to_owned()).or_default();
+                values.insert(value.to_owned());
+            }
+        }
+        found
+    };
+    let (first, last) = (by_algorithm(first), by_algorithm(last));
+    let other = first.into_iter().filter(|(algorithm, values)| {
+        let last = last.get(algorithm);
+        last.is_some_and(|last| values.is_disjoint(last))
+    });
+    other.map(|(algorithm, _)| algorithm).collect()
+}
+
+fn is_distribution(properties: &Properties) -> bool {
+    let kind = Term::Iri(iri("RelationshipType/hasDistributionArtifact"));
+    objects(properties, "relationshipType").any(|of| *of == kind)
+}
+
+/// Each package with each of its distribution files.
+fn distribution_files(graph: &Graph) -> impl Iterator<Item = (&Term, &Term)> {
+    let relationships = graph.nodes.values().filter(|of| is_distribution(of));
+    relationships.flat_map(|of| {
+        objects(of, "from").flat_map(|from| objects(of, "to").map(move |to| (from, to)))
+    })
+}
+
+/// A file goes too when nothing but its own statements refers to it any more.
+fn remove_distribution_files(graph: &mut Graph, lost: &HashSet<(Term, Term)>) {
+    let mut without_target = Vec::new();
+    let relationships = graph.nodes.iter().filter(|(_, of)| is_distribution(of));
+    let relationships: Vec<(Term, Vec<Term>)> = relationships
+        .map(|(node, of)| {
+            let is_lost = |to: &&Term| {
+                objects(of, "from").any(|from| lost.contains(&(from.clone(), (*to).clone())))
+            };
+            let files = objects(of, "to").filter(is_lost).cloned().collect();
+            (node.clone(), files)
+        })
+        .collect();
+    for (node, files) in relationships
+        .into_iter()
+        .filter(|(_, files)| !files.is_empty())
+    {
+        retain_objects(graph, &node, "to", |to| !files.contains(to));
+        if objects(&graph.nodes[&node], "to").next().is_none() {
+            without_target.push(node);
+        }
+    }
+    remove_with_dependents(graph, without_target);
+    let mut unused: HashSet<&Term> = lost.iter().map(|(_, file)| file).collect();
+    for properties in graph.nodes.values() {
+        for property in ["to", "rootElement"] {
+            for used in objects(properties, property) {
+                unused.remove(used);
+            }
+        }
+    }
+    let snippets = graph.nodes.iter().filter(|(_, of)| {
+        objects(of, "software_snippetFromFile").any(|file| unused.contains(file))
+    });
+    let mut elements: Vec<Term> = snippets.map(|(node, _)| node.clone()).collect();
+    elements.extend(unused.into_iter().cloned());
+    remove_with_dependents(graph, elements);
+}
+
+/// The date of the creation information of an element, in a form that sorts by time.
+fn created(graph: &Graph, node: &Term) -> Option<String> {
+    let infos = objects(graph.nodes.get(node)?, "creationInfo");
+    let infos = infos.filter_map(|info| graph.nodes.get(info));
+    let dates = infos.flat_map(|info| texts(info, "created"));
+    dates.filter_map(|date| to_utc(&date)).max()
+}
+
 fn algorithm(graph: &Graph, hash: &Term) -> Option<String> {
     if is_a(graph.nodes.get(hash)?, "PackageVerificationCode") {
         return Some("packageVerificationCode".to_owned());
@@ -1540,6 +1725,20 @@ impl Merged {
                 ));
             }
         }
+        for replaced in &self.replaced {
+            let Replaced {
+                label,
+                file,
+                older,
+                older_created,
+                newer,
+                newer_created,
+                newer_input,
+            } = replaced;
+            line(format!(
+                "warning: {label}: {file}: {newer} of {newer_created} replaces {older} of {older_created} ({newer_input})"
+            ));
+        }
         for name in &self.only_in_vex {
             line(format!("warning: only a VEX document has {name}"));
         }
@@ -1623,6 +1822,18 @@ impl Merged {
                 ("leftOut", Json::Array(left_out.collect())),
             ])
         });
+        let replaced = self.replaced.iter().map(|replaced| {
+            Json::object([
+                ("component", replaced.label.as_str().into()),
+                ("file", replaced.file.as_str().into()),
+                ("newer", replaced.newer.as_str().into()),
+                ("newerCreated", replaced.newer_created.as_str().into()),
+                ("older", replaced.older.as_str().into()),
+                ("olderCreated", replaced.older_created.as_str().into()),
+                ("newerInput", replaced.newer_input.as_str().into()),
+            ])
+        });
+        let replaced = Json::Array(replaced.collect());
         let only_in_vex = self.only_in_vex.iter().map(|name| name.as_str().into());
         let repeated = self.repeated.iter().map(|(label, times)| {
             Json::object([
@@ -1642,6 +1853,7 @@ impl Merged {
         let report = Json::object([
             ("inputs", Json::Array(inputs.collect())),
             ("conflicts", self.conflicts_json()),
+            ("replacedFiles", replaced),
             ("onlyInVex", Json::Array(only_in_vex.collect())),
             ("repeated", Json::Array(repeated.collect())),
             ("dependencies", Json::Array(corrected.collect())),
@@ -1649,6 +1861,7 @@ impl Merged {
         report.pretty(&[
             "inputs",
             "conflicts",
+            "replacedFiles",
             "onlyInVex",
             "repeated",
             "dependencies",
@@ -1657,6 +1870,12 @@ impl Merged {
             "merged",
             "leftOut",
             "component",
+            "file",
+            "newer",
+            "newerCreated",
+            "newerInput",
+            "older",
+            "olderCreated",
             "count",
             "statement",
             "field",

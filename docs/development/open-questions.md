@@ -1823,3 +1823,19 @@ The SPDX migration table at commit `10e4b14` of https://github.com/spdx/using sw
 - C. Do nothing.
 
 An SPDX 3 file that an earlier version converted keeps the wrong direction. bomsmith cannot tell it from a correct file, so the changelog asks users to convert the SPDX 2.3 file again. Spdx-Java-Library still swapped `DYNAMIC_LINK` on 2027-01-02, so its output differs from that of bomsmith.
+
+## B93. Other checksums for one distribution file in `merge`
+
+`merge` stopped when the checksums of a package differed, but not when SPDX 2.3 also had `packageFileName`. The conversion then gives the checksums to a file of the package, and the output had two files with one name. The options were a disagreement, an `info:` line, or nothing. The maintainer decided on 2027-01-02 that the newer information replaces the older one with a warning, if there is a way to tell which is newer (rec-486 in the ledger).
+
+There is a way: `created` in the creation information of the file. SPDX 2.3 requires it for a document, and each of 6,251 real SPDX 2.3 files had it. It is the date of the SBOM and not of the file.
+
+These details were not in the question to the maintainer:
+
+- With equal or unreadable dates, `merge` reports a disagreement. To take the later input would be a guess.
+- `merge` compares the files of each package after it has read all inputs, so the order of the inputs has no effect. A first version compared each input with the output so far. There, an older file could win among three inputs, and a file that two packages share changed for both.
+- The link from the package to the older file goes, and the file element too when nothing else refers to it. To change only the checksum would leave licenses and weak hashes of other content on the newer file.
+- A `resolve` entry for `hashes` decides before the date does.
+- Checksums of the package itself still give a disagreement. The decision was about the distribution file.
+- Two inputs with one namespace can give one IRI to both files. `merge` then joins them as one element, and the checksums are a disagreement as before.
+- When one input has the checksum on the package and the other one on the file, `merge` does not compare them.
