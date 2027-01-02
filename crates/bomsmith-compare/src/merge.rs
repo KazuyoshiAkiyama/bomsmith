@@ -126,10 +126,12 @@ struct Replaced {
     label: String,
     field: String,
     older: String,
-    older_created: String,
+    older_created: Option<String>,
     newer: String,
-    newer_created: String,
+    newer_created: Option<String>,
     newer_input: String,
+    /// The dates are equal, or one is absent, so the order of the inputs decided.
+    by_order: bool,
 }
 
 struct Input {
@@ -353,11 +355,13 @@ fn identity(
 struct Stated {
     places: BTreeSet<usize>,
     newest: Option<(String, usize)>,
+    has_undated: bool,
 }
 
 impl Stated {
     fn add(&mut self, place: usize, date: Option<String>) {
         self.places.insert(place);
+        self.has_undated |= date.is_none();
         self.newest = self.newest.take().max(date.map(|date| (date, place)));
     }
 }
@@ -926,37 +930,27 @@ impl Merger<'_> {
         };
         let labels = self.labels_of(&field.node);
         let has_entry = self.entry_for(&name, &labels).is_some();
-        let newest = claims.values().filter_map(|of| of.date.as_ref()).max();
-        let can_decide: Vec<(usize, &Claimed)> = (claims.iter())
-            .filter(|(_, of)| has_entry || of.date.is_none() || of.date.as_ref() == newest)
-            .map(|(place, of)| (*place, of))
-            .collect();
-        let most = can_decide
-            .iter()
-            .rev()
-            .max_by_key(|(_, of)| of.values.len());
-        let Some(&(winner, mut decides)) = most else {
-            return BTreeSet::new();
-        };
-        let is_open = can_decide
-            .iter()
-            .any(|(_, of)| !of.values.is_subset(&decides.values));
-        if is_open || (has_entry && can_decide.iter().any(|(_, of)| of.values != decides.values)) {
-            let first = can_decide[0].1;
-            decides = first;
-            for &(place, last) in &can_decide[1..] {
-                if last.values == first.values {
-                    continue;
-                }
+        if has_entry {
+            let Some((_, first)) = claims.first_key_value() else {
+                return BTreeSet::new();
+            };
+            let mut decides = first;
+            for (place, last) in claims.iter().filter(|(_, of)| of.values != first.values) {
                 let (a, b) = (shown(&first.values), shown(&last.values));
-                if self.decide(&labels, &name, a, b, input_names[place]) == Use::Last {
-                    decides = can_decide[can_decide.len() - 1].1;
+                if self.decide(&labels, &name, a, b, input_names[*place]) == Use::Last {
+                    decides = claims.values().next_back().unwrap_or(first);
                 }
             }
             return decides.values.clone();
         }
+        let is_dated = claims.values().all(|of| of.date.is_some());
+        let newest = (claims.iter())
+            .max_by_key(|(place, of)| (of.date.as_ref().filter(|_| is_dated), **place));
+        let Some((place, newest)) = newest else {
+            return BTreeSet::new();
+        };
         let lost = claims.values().flat_map(|of| &of.values);
-        let lost: BTreeSet<&String> = lost.filter(|v| !decides.values.contains(*v)).collect();
+        let lost: BTreeSet<&String> = lost.filter(|v| !newest.values.contains(*v)).collect();
         for value in lost {
             let of_value = claims.values().filter(|of| of.values.contains(value));
             let older_created = of_value.filter_map(|of| of.date.clone()).max();
@@ -964,18 +958,14 @@ impl Merger<'_> {
                 label: labels[0].clone(),
                 field: name.clone(),
                 older: shown(&BTreeSet::from([value.clone()])),
-                older_created: older_created.unwrap_or_default(),
-                newer: shown(&decides.values),
-                newer_created: decides
-                    .date
-                    .as_ref()
-                    .or(newest)
-                    .cloned()
-                    .unwrap_or_default(),
-                newer_input: input_names[winner].to_owned(),
+                by_order: !is_dated || older_created == newest.date,
+                older_created,
+                newer: shown(&newest.values),
+                newer_created: newest.date.clone(),
+                newer_input: input_names[*place].to_owned(),
             });
         }
-        decides.values.clone()
+        newest.values.clone()
     }
 
     /// The places of the files that leave the output: a file stays unless a newer input without it has other checksums.
@@ -989,55 +979,50 @@ impl Merger<'_> {
         let has_entry = self.entry_for("hashes", labels).is_some();
         let mut by_input: Vec<usize> = (0..files.len()).collect();
         by_input.sort_by_key(|place| files[*place].1.places.first().copied());
-        let date = |place: usize| files[place].1.newest.as_ref().map(|(date, _)| date);
+        let is_dated = files.iter().all(|(_, of)| !of.has_undated);
+        let age = |file: usize| match &files[file].1.newest {
+            Some((date, place)) if is_dated => (Some(date), Some(place)),
+            _ => (None, files[file].1.places.last()),
+        };
         let mut newer_of: BTreeMap<usize, usize> = BTreeMap::new();
-        let mut undecided = Vec::new();
+        let mut lost = BTreeSet::new();
         for (at, &a) in by_input.iter().enumerate() {
             for &b in &by_input[at + 1..] {
-                if !files[a].1.places.is_disjoint(&files[b].1.places) || !differ(a, b) {
+                let (of_a, of_b) = (&files[a].1.places, &files[b].1.places);
+                if !of_a.is_disjoint(of_b) || !differ(a, b) {
                     continue;
                 }
-                let (older, newer) = match (date(a), date(b)) {
-                    (Some(x), Some(y)) if !has_entry && x < y => (a, b),
-                    (Some(x), Some(y)) if !has_entry && x > y => (b, a),
-                    _ => {
-                        undecided.push((a, b));
-                        continue;
-                    }
-                };
+                if has_entry {
+                    let input = input_names[of_b.last().copied().unwrap_or_default()];
+                    let (first, last) = (files[a].0.clone(), files[b].0.clone());
+                    let decides = self.decide(labels, "hashes", first, last, input);
+                    let is_first_lost = decides == Use::Last && of_a.last() < of_b.last();
+                    lost.insert(if is_first_lost { a } else { b });
+                    continue;
+                }
+                let (older, newer) = if age(a) < age(b) { (a, b) } else { (b, a) };
                 let newest = newer_of.entry(older).or_insert(newer);
-                if files[*newest].1.newest < files[newer].1.newest {
+                if age(*newest) < age(newer) {
                     *newest = newer;
                 }
             }
         }
-        let mut lost: BTreeSet<usize> = newer_of.keys().copied().collect();
-        undecided.retain(|(a, b)| !lost.contains(a) && !lost.contains(b));
-        for (a, b) in undecided {
-            let (of_a, of_b) = (&files[a].1.places, &files[b].1.places);
-            let input = input_names[of_b.last().copied().unwrap_or_default()];
-            let (first, last) = (files[a].0.clone(), files[b].0.clone());
-            let decides = self.decide(labels, "hashes", first, last, input);
-            let is_first_lost = decides == Use::Last && of_a.last() < of_b.last();
-            lost.insert(if is_first_lost { a } else { b });
-        }
-        let mut replaced = Vec::new();
-        for (older, newer) in newer_of {
-            let ((old, of_old), (new, of_new)) = (&files[older], &files[newer]);
-            if let Some((older_created, _)) = &of_old.newest
-                && let Some((newer_created, place)) = &of_new.newest
-            {
-                replaced.push(Replaced {
-                    label: labels[0].clone(),
-                    field: "hashes".to_owned(),
-                    older: old.clone(),
-                    older_created: older_created.clone(),
-                    newer: new.clone(),
-                    newer_created: newer_created.clone(),
-                    newer_input: input_names[*place].to_owned(),
-                });
+        lost.extend(newer_of.keys());
+        let replaced = newer_of.into_iter().map(|(older, newer)| {
+            let date = |file: usize| files[file].1.newest.as_ref().map(|(date, _)| date.clone());
+            let place = age(newer).1.copied().unwrap_or_default();
+            Replaced {
+                label: labels[0].clone(),
+                field: "hashes".to_owned(),
+                older: files[older].0.clone(),
+                by_order: !is_dated || date(older) == date(newer),
+                older_created: date(older),
+                newer: files[newer].0.clone(),
+                newer_created: date(newer),
+                newer_input: input_names[place].to_owned(),
             }
-        }
+        });
+        let replaced = replaced.collect();
         (lost, replaced)
     }
 
@@ -1944,10 +1929,16 @@ impl Merged {
                 newer,
                 newer_created,
                 newer_input,
+                by_order,
             } = replaced;
-            line(format!(
-                "warning: {label}: {field}: {newer} of {newer_created} replaces {older} of {older_created} ({newer_input})"
-            ));
+            line(match (older_created, newer_created) {
+                (Some(before), Some(after)) if !by_order => format!(
+                    "warning: {label}: {field}: {newer} of {after} replaces {older} of {before} ({newer_input})"
+                ),
+                _ => format!(
+                    "warning: {label}: {field}: {newer} replaces {older}, because the dates do not decide and its input is the later one ({newer_input})"
+                ),
+            });
         }
         for name in &self.only_in_vex {
             line(format!("warning: only a VEX document has {name}"));
@@ -2033,14 +2024,21 @@ impl Merged {
             ])
         });
         let replaced = self.replaced.iter().map(|replaced| {
+            let decided_by = if replaced.by_order {
+                "order"
+            } else {
+                "created"
+            };
+            let date = |date: &Option<String>| date.as_deref().map_or(Json::Null, Json::from);
             Json::object([
                 ("component", replaced.label.as_str().into()),
                 ("field", replaced.field.as_str().into()),
                 ("newer", replaced.newer.as_str().into()),
-                ("newerCreated", replaced.newer_created.as_str().into()),
+                ("newerCreated", date(&replaced.newer_created)),
                 ("older", replaced.older.as_str().into()),
-                ("olderCreated", replaced.older_created.as_str().into()),
+                ("olderCreated", date(&replaced.older_created)),
                 ("newerInput", replaced.newer_input.as_str().into()),
+                ("decidedBy", decided_by.into()),
             ])
         });
         let replaced = Json::Array(replaced.collect());
@@ -2086,6 +2084,7 @@ impl Merged {
             "newerInput",
             "older",
             "olderCreated",
+            "decidedBy",
             "count",
             "statement",
             "first",

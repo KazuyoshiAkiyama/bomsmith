@@ -55,7 +55,7 @@ Name the inputs from the oldest to the newest: `OLD NEW...`. `merge` expects eac
 - When two inputs have the same value, the output has it in the form of the older input.
 - `use = "first"` in a policy means the older input, and `use = "last"` the newer one.
 
-`merge` does not check the order. Where a rule on this page names the newer SBOM, the dates in the SBOMs decide, also when the order says something else. For SBOMs of the same age, such as those of two tools, put the one that says the most about its components first.
+`merge` does not check the order. Where a rule on this page names the newer SBOM, the dates in the SBOMs decide, also when the order says something else. The order decides when the dates do not. For SBOMs of the same age, such as those of two tools, put the one that says the most about its components first.
 
 ## How values combine
 
@@ -97,12 +97,14 @@ The date is `created` in the creation information of the file. For SPDX 2.3, thi
 | --- | --- | --- |
 | `a-1.tgz`, SHA-256 `1111...`, created 2026-01-01 | `a-1.tgz`, SHA-256 `2222...`, created 2026-03-01 | The file of input 2, and a warning |
 | `a-1.tgz`, SHA-256 `1111...`, created 2026-03-01 | `a-1.tgz`, SHA-256 `2222...`, created 2026-01-01 | The file of input 1, and a warning |
-| `a-1.tgz`, SHA-256 `1111...`, created 2026-01-01 | `a-1.tgz`, SHA-256 `2222...`, created 2026-01-01 | A disagreement on `hashes` |
+| `a-1.tgz`, SHA-256 `1111...`, created 2026-01-01 | `a-1.tgz`, SHA-256 `2222...`, created 2026-01-01 | The file of input 2, and a warning that the order decided |
 | `a-1.tgz`, SHA-256 `1111...` | `a-1.whl`, SHA-256 `2222...` | Both files |
 
-With more than two inputs, the newest SBOM that has a file decides, in any order of the inputs. `merge` compares only checksums of the same algorithm. When two files have no algorithm in common, both stay. One input can also have several files with one name for a package. These are not compared with each other.
+With more than two inputs, the newest SBOM that has a file decides. When two dates are equal, the later input on the command line counts as the newer one. When one of the dates is absent or not valid, only the order decides.
 
-The older file leaves the output together with its other checksums, licenses, snippets, and annotations, because they describe other content. It stays when another relationship refers to it, such as one from a second package. `replaced` in the report lists the checksums and dates of both files. A `resolve` entry for `hashes` decides before the date does.
+`merge` compares only checksums of the same algorithm. When two files have no algorithm in common, both stay. One input can also have several files with one name for a package. These are not compared with each other.
+
+The older file leaves the output together with its other checksums, licenses, snippets, and annotations, because they describe other content. It stays when another relationship refers to it, such as one from a second package. `replaced` in the report lists the checksums and dates of both files, and `decidedBy` is `created` or `order`. A `resolve` entry for `hashes` decides before the date does.
 
 This rule does not apply to checksums of the package itself. When these differ, `merge` reports a disagreement on `hashes`.
 
@@ -116,7 +118,7 @@ The support level of a component changes over time. The newer SBOM therefore als
 | `ai_metric` | The values of one key, such as `accuracy` | `metric` |
 | `ai_hyperparameter` | The values of one key, such as `learningRate` | `hyperparameter` |
 
-The date is `created` in the creation information of the component. With equal dates, the input that has all values of the other one decides. When neither has, the values are a disagreement. An input can have several values itself, such as `support` and `deployed`. The output then has exactly the values of the newest input that has the field. `noAssertion` in `supportLevel` counts as no value when another input has a support level.
+The date is `created` in the creation information of the component. When the dates are equal, or one is absent, the later input on the command line decides. An input can have several values itself, such as `support` and `deployed`. The output then has exactly the values of the newest input that has the field. `noAssertion` in `supportLevel` counts as no value when another input has a support level.
 
 ## How relationships combine
 
@@ -187,6 +189,7 @@ Two targets are equal when `merge` has joined them, or when they have one IRI. A
 | --- | --- | --- |
 | `! openssl 3.0.11: supplier: ...` | A disagreement that no policy entry decides | 1 |
 | `warning: a 1: hashes: a-1.tgz sha256:2222... of 2026-03-01T00:00:00Z replaces ...` | Two inputs have other checksums for one distribution file, or other values of a field that changes over time. The output has those of the newer SBOM. `replaced` in the report lists both. | 0 |
+| `warning: a 1: supportLevel: endOfSupport replaces support, because the dates do not decide and its input is the later one (new.json)` | The same, but the dates are equal, or one is absent. The output has the value of the later input. Check that the inputs are in the order `OLD NEW...`. | 0 |
 | `warning: only a VEX document has ...` | A VEX document has a statement about a component that no SBOM has | 0 |
 | `info: 2 names and versions are on several components: ...` | The output can have one component twice. `repeated` in the report lists them. | 0 |
 | `info: 2 components have a statement of no dependencies and also dependencies: ...` | The output has the dependencies | 0 |

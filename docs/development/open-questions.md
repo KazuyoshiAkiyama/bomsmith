@@ -1855,3 +1855,13 @@ These details were not in the question to the maintainer:
 - For the AI fields, only values of one key are compared.
 - `software_contentIdentifier` still keeps both values. It identifies content, as a hash does, and was not in the question.
 - None of ten real SPDX 3 files had one of these fields, so only made examples tested the rule.
+
+## B95. The newer input when the dates do not decide
+
+B93 and B94 gave a disagreement when two inputs had equal dates. The usage of `merge` then became `OLD NEW...`, so the order also says which input is newer. The maintainer chose option A on 2027-01-02 (rec-491 in the ledger).
+
+- **A. With equal or absent dates, the later input counts as the newer one, with a warning that the order decided (adopted).** Different dates decide as before.
+- B. Ignore the dates and always take the later input.
+- C. Do nothing. Equal dates stay a disagreement.
+
+When one of more than two inputs has no date, the order alone decides about that value. A mix of dates and order could otherwise have no newest input: the first is newer than the second by date, the second newer than the third by order, and the third newer than the first by order.

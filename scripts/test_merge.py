@@ -104,12 +104,13 @@ class Merge(unittest.TestCase):
             one, two = "sha256:" + "1" * 64, "sha256:" + "2" * 64
             self.assertIn(f"warning: a 1: hashes: a-1.tgz {two} of 2026-03-01T00:00:00Z replaces a-1.tgz {one} of 2026-01-01T00:00:00Z ({of_newer})\n", p.stdout)
             self.assertEqual(report["replaced"], [{"component": "a 1", "field": "hashes", "newer": f"a-1.tgz {two}", "newerCreated": "2026-03-01T00:00:00Z", "newerInput": of_newer,
-                                                        "older": f"a-1.tgz {one}", "olderCreated": "2026-01-01T00:00:00Z"}])
+                                                        "older": f"a-1.tgz {one}", "olderCreated": "2026-01-01T00:00:00Z", "decidedBy": "created"}])
 
-    def test_a_checksum_without_a_newer_sbom_is_a_disagreement(self):
+    def test_the_order_decides_between_files_of_one_date(self):
         same_day = [self.with_archive(i, str(i), "2026-01-01T00:00:00Z") for i in (1, 2)]
-        p, out, report = merge(*same_day)
-        self.assertEqual((p.returncode, out, [c["field"] for c in report["conflicts"]], report["replaced"]), (1, None, ["hashes"], []))
+        for order, digit in ((same_day, "2"), (same_day[::-1], "1")):
+            out, report = self.merged(*order)
+            self.assertEqual(([hashes for _, hashes, _ in self.archives(out)], [r["decidedBy"] for r in report["replaced"]]), ([digit], ["order"]))
         for use, digit in (("first", "1"), ("last", "2")):
             out, report = self.merged(*same_day, policy=resolve("hashes", use, name="a 1"))
             self.assertEqual([(name, hashes) for name, hashes, _ in self.archives(out)], [("a-1.tgz", digit)])
@@ -230,14 +231,20 @@ class Merge(unittest.TestCase):
                     self.assertEqual([(r["component"], r["field"], r["newer"], r["older"]) for r in report["replaced"]], [("a 1", field, *pair) for pair in replaced])
                     self.assert_conforms(out)
 
-    def test_values_without_a_newer_sbom_are_a_disagreement(self):
-        same_day = [self.with_values(i, "2026-01-01T00:00:00Z", supportLevel=[level]) for i, level in enumerate(("support", "endOfSupport"))]
-        p, out, report = merge(*same_day)
-        self.assertEqual((p.returncode, out, [(c["component"], c["field"], c["first"], c["last"]) for c in report["conflicts"]]),
-                         (1, None, [("a 1", "supportLevel", "support", "endOfSupport")]))
-        for use, level in (("first", "support"), ("last", "endOfSupport")):
-            out, _ = self.merged(*same_day, policy=resolve("supportLevel", use))
-            self.assertEqual(self.values_of(out, "supportLevel"), [level])
+    def test_the_order_decides_between_values_when_the_dates_do_not(self):
+        day, later = "2026-01-01T00:00:00Z", "2026-03-01T00:00:00Z"
+        for dates in ((day, day), (later, "unknown"), ("unknown", "unknown")):
+            old, new = (self.with_values(i, date, supportLevel=[level]) for i, (date, level) in enumerate(zip(dates, ("support", "endOfSupport"))))
+            with self.subTest(dates):
+                p, out, report = merge(old, new)
+                self.assertEqual((p.returncode, self.values_of(out, "supportLevel")), (0, ["endOfSupport"]), p.stdout)
+                self.assertIn("warning: a 1: supportLevel: endOfSupport replaces support, because the dates do not decide and its input is the later one (", p.stdout)
+                self.assertEqual([(r["newer"], r["older"], r["decidedBy"]) for r in report["replaced"]], [("endOfSupport", "support", "order")])
+                out, _ = self.merged(new, old)
+                self.assertEqual(self.values_of(out, "supportLevel"), ["support"])
+                for use, level in (("first", "support"), ("last", "endOfSupport")):
+                    out, report = self.merged(old, new, policy=resolve("supportLevel", use))
+                    self.assertEqual((self.values_of(out, "supportLevel"), report["replaced"]), ([level], []))
 
     def test_a_newer_sbom_decides_between_two_older_ones_of_one_date(self):
         days = ("2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "2026-03-01T00:00:00Z")
