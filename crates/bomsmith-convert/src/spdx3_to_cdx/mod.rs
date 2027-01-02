@@ -20,6 +20,14 @@ use bomsmith_model::json::{self, Json, Object};
 use read::{Plan, Source};
 use returned::{Losses, Names, base_of_output, names_in_back};
 
+/// The component type of a package that has a Package URL and no purpose.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum TypeWithoutPurpose {
+    #[default]
+    Application,
+    Library,
+}
+
 pub struct Conversion {
     /// The text of the CycloneDX document.
     pub output: String,
@@ -31,9 +39,11 @@ fn convert_with(
     graph: &Graph,
     nodes: &[Node],
     classes: &HashSet<Iri>,
+    without_purpose: TypeWithoutPurpose,
     uses_kept: bool,
 ) -> Result<Conversion, String> {
-    let plan = Plan::new(Source::new(graph, nodes, classes, uses_kept));
+    let mut plan = Plan::new(Source::new(graph, nodes, classes, uses_kept));
+    plan.without_purpose = without_purpose;
     let vulnerabilities = plan.vulnerability_entries();
     let fields = plan.document(&vulnerabilities);
     let losses = returned::losses(&plan, &fields, &vulnerabilities);
@@ -48,10 +58,14 @@ fn convert_with(
 }
 
 /// `classes` holds the IRI of each class of SPDX 3.
-pub fn convert(graph: &Graph, classes: &HashSet<Iri>) -> Result<Conversion, String> {
+pub fn convert(
+    graph: &Graph,
+    classes: &HashSet<Iri>,
+    without_purpose: TypeWithoutPurpose,
+) -> Result<Conversion, String> {
     let nodes = in_order(graph);
-    convert_with(graph, &nodes, classes, true)
-        .or_else(|_| convert_with(graph, &nodes, classes, false))
+    convert_with(graph, &nodes, classes, without_purpose, true)
+        .or_else(|_| convert_with(graph, &nodes, classes, without_purpose, false))
 }
 
 pub(crate) fn document_of(graph: &Graph, classes: &HashSet<Iri>) -> Json {
@@ -118,7 +132,7 @@ mod tests {
         );
         let model = spdx3::Model::with_context(&json::parse(context)?)?;
         let graph = spdx3::read(&model.context, document.as_bytes())?;
-        convert(&graph, &model.classes)
+        convert(&graph, &model.classes, TypeWithoutPurpose::default())
     }
 
     #[test]

@@ -2,6 +2,7 @@ use std::collections::{BTreeSet, HashSet};
 
 use sha2::{Digest, Sha256};
 
+use super::TypeWithoutPurpose;
 use super::read::{NESTED_COMPONENTS, Placed, Plan, Relationship, WithObject, custom_license_id};
 use crate::cdx_to_spdx3::input::{bom_link, is_uuid_urn, items, percent_encode};
 use crate::cdx_to_spdx3::licenses::is_one_id;
@@ -214,18 +215,6 @@ impl<'g> Reference<'g> {
 
 fn property(name: &str, value: Option<&str>) -> Json {
     object([("name", some_text(name)), ("value", value.map(Json::from))])
-}
-
-fn component_type(node: &Node) -> &'static str {
-    if node.is_a(&["software_File"]) {
-        return "file";
-    }
-    let purpose = only_member(node, "software_primaryPurpose", "software_SoftwarePurpose");
-    let mut types = tables::COMPONENT_TYPES.iter();
-    let of_purpose = types.find(|(name, of_type)| {
-        *name != "cryptographic-asset" && of_type.is_some() && *of_type == purpose.as_deref()
-    });
-    of_purpose.map_or("application", |(name, _)| name)
 }
 
 pub(super) struct WrittenLicense<'g> {
@@ -591,7 +580,7 @@ impl<'g> Plan<'g> {
         let text = |property| node.text(property).map(Json::from);
         let hashes = self.source.nodes_at(node, "verifiedUsing").filter_map(hash);
         let fields = fields_of([
-            ("type", some_text(component_type(node))),
+            ("type", some_text(self.component_type(node))),
             ("bom-ref", placed.bom_ref.as_deref().map(Json::from)),
             ("name", some_text(name)),
             (
@@ -633,6 +622,30 @@ impl<'g> Plan<'g> {
         });
         let kept = kept.map(|(name, value)| (name.as_str(), value));
         Json::Object(with_kept::<Component>(fields, &["type", "name"], kept))
+    }
+
+    fn component_type(&self, node: &Node) -> &'static str {
+        if node.is_a(&["software_File"]) {
+            return "file";
+        }
+        let purpose = only_member(node, "software_primaryPurpose", "software_SoftwarePurpose");
+        let mut types = tables::COMPONENT_TYPES.iter();
+        let of_purpose = types.find(|(name, of_type)| {
+            *name != "cryptographic-asset" && of_type.is_some() && *of_type == purpose.as_deref()
+        });
+        let is_root = self
+            .root
+            .is_some_and(|root| self.placed[root].node.subject == node.subject);
+        let is_library = self.without_purpose == TypeWithoutPurpose::Library
+            && !is_root
+            && node.is_a(&["software_Package"])
+            && node.first("software_primaryPurpose").is_none()
+            && node.first("software_additionalPurpose").is_none()
+            && node
+                .text("software_packageUrl")
+                .is_some_and(|url| !is_blank(url));
+        let other = if is_library { "library" } else { "application" };
+        of_purpose.map_or(other, |(name, _)| name)
     }
 
     fn dependencies_of(&self, from: &'g Term) -> Option<Dependencies<'g>> {

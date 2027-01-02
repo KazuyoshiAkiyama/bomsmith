@@ -8,6 +8,7 @@ This file lists the changes in each version of bomsmith that a user can notice.
 
 - `check` has the packs `blackduck`, `mend`, `gitlab`, `checkmarx`, and `snyk`. They find the components that the product skips according to its public documentation.
 - `convert` has the option `--repeat-purl` for SPDX 3.0.1 output. It writes each `software_packageUrl` also as an `externalIdentifier`.
+- `convert spdx3-to-cdx` has the option `--assume-library`. It writes the type `library` instead of `application` for a package that has a Package URL and no purpose.
 - `convert spdx3-to-cdx` reports no loss for an `externalIdentifier` that only repeats the `software_packageUrl` of its package.
 - A rule pack can call `purl.type`, which gives the type of a Package URL in lowercase.
 

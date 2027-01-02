@@ -34,6 +34,7 @@ bomsmith convert FORMAT CONTEXT INPUT OUTPUT REPORT
 | `--fail-on-loss` | 出力だけでは入力の値が元に戻らない場合に、終了コード3で終わる。これは[損失リスト](loss-list.md)の `summary.total` が0でない場合であり、`REPORT` の損失の件数とは異なることがある。この場合も出力は書かれる。 |
 | `--tv FILE` | `spdx3` で使うと、文書を tag-value でも書く。文書を tag-value で表せない場合は、すでにある `FILE` を削除して、終了コード1で終わる。 |
 | `--repeat-purl` | `json`、`tv`、`cdx` で使うと、それぞれの `software_packageUrl` を、種類が `packageUrl` の `externalIdentifier` としても書く。Package URL を `externalIdentifier` からだけ読むツールに使う。ドキュメントによると、Black Duck がこれにあたる。 |
+| `--assume-library` | `spdx3-to-cdx` で使うと、`software_packageUrl` があり用途がないパッケージの種類を `library` と書く。指定しない場合、種類は `application` になる。用途がないパッケージを `metadata.component` に書く場合は、常に `application` になる。`application` を無視するツールに使う。ドキュメントによると、Mend と GitLab がこれにあたる。 |
 | `--nt FILE` | `json`、`tv`、`cdx` で使うと、出力を N-Triples でも書く。 |
 | `--verify` | `spdx3-to-cdx` 以外の形式で使うと、出力を読み直して、変換した文書と比較する。 |
 

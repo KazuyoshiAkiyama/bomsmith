@@ -4,7 +4,8 @@ mod signing;
 mod validation;
 mod vex;
 
-use bomsmith_convert::{cdx_to_spdx3, mapping, package_url, spdx3_to_cdx, spdx3_to_spdx2};
+use bomsmith_convert::spdx3_to_cdx::{self, TypeWithoutPurpose};
+use bomsmith_convert::{cdx_to_spdx3, mapping, package_url, spdx3_to_spdx2};
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -33,7 +34,7 @@ const USAGE: &str = "usage:
   bomsmith --version
   bomsmith convert (json|tv|cdx) CONTEXT INPUT OUTPUT REPORT [--repeat-purl] [--nt FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
   bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
-  bomsmith convert spdx3-to-cdx CONTEXT INPUT OUTPUT REPORT [--loss-list FILE] [--fail-on-loss]
+  bomsmith convert spdx3-to-cdx CONTEXT INPUT OUTPUT REPORT [--assume-library] [--loss-list FILE] [--fail-on-loss]
   bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
   bomsmith validate (json|tv|cdx|spdx3) CONTEXT INPUT REPORT [--sarif FILE]
   bomsmith check (json|tv|cdx) CONTEXT INPUT REPORT --pack ID... [--sarif FILE]
@@ -209,6 +210,7 @@ struct Options<'a> {
     n_triples: Option<&'a str>,
     verifies: bool,
     repeats_purl: bool,
+    without_purpose: TypeWithoutPurpose,
     loss_list: Option<&'a str>,
     fails_on_loss: bool,
 }
@@ -246,6 +248,9 @@ impl<'a> Options<'a> {
                 }
                 "--repeat-purl" if matches!(from, "json" | "tv" | "cdx") => {
                     options.repeats_purl = true;
+                }
+                "--assume-library" if from == "spdx3-to-cdx" => {
+                    options.without_purpose = TypeWithoutPurpose::Library;
                 }
                 "--verify" if from != "spdx3-to-cdx" => options.verifies = true,
                 _ => return None,
@@ -342,7 +347,11 @@ impl Convert<'_> {
 
     fn spdx3_to_cyclonedx(&self, bytes: &[u8]) -> Result<ExitCode, String> {
         let graph = self.at_input(spdx3::read(&self.model.context, bytes))?;
-        let conversion = self.at_input(spdx3_to_cdx::convert(&graph, &self.model.classes))?;
+        let conversion = self.at_input(spdx3_to_cdx::convert(
+            &graph,
+            &self.model.classes,
+            self.options.without_purpose,
+        ))?;
         let reported = conversion.reported_losses(&self.model.context, &graph, bytes)?;
         let has_losses = !reported.is_empty();
         let losses =

@@ -1975,3 +1975,13 @@ The document and its `software_Sbom` are not containers, because each input has 
 An input can have one package several times. The rules for packages then pair the copies by their order. When the order differs, equal files of the copies stay apart. To pair the copies by their files is a change of the rules for packages and not part of this decision.
 
 Two files that contain each other join no files of another input, because each of them waits for the other. The pairing also repeats for each level of files in files: a chain of 5,000 files takes 34 s. No real SBOM has either of them.
+
+## B102. The CycloneDX type of a package without a purpose
+
+The conversion writes `application` for a package without a purpose, as the description of `type` in the [schema of CycloneDX 1.6.1](https://raw.githubusercontent.com/CycloneDX/specification/1.6.1/schema/bom-1.6.schema.json) says. Mend reads only `library` and `framework`, and GitLab skips `application` too, according to their documentation. The maintainer chose option A on 2027-01-02 (rec-506 in the ledger).
+
+- **A. Write `library` with an option of `convert`, and keep the default (adopted).** The option is `--assume-library`.
+- B. Always write `library`.
+- C. Do nothing.
+
+The option applies to a `software_Package` that has a `software_packageUrl` no `software_primaryPurpose`, and no `software_additionalPurpose`. It does not apply to the package in `metadata.component`. Syft wrote six real projects both as SPDX 2.3, which has no purpose for these packages, and as CycloneDX. Of the 1,260 packages that meet the conditions, its CycloneDX files have `library` for 1,259. The other one is the interpreter `python` of a container image, an `application`. Without the condition of the Package URL, the option would also write `library` for six launchers that Syft calls `application`. Nobody tested Mend or GitLab.
