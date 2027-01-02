@@ -134,11 +134,11 @@ A rule pack is a set of SHACL rules. For `spdx3`, bomsmith applies `spdx-3.0.1` 
 | `cisa` | The data fields of the CISA 2026 Minimum Elements |
 | `cisa-vex` | The CISA Minimum Requirements for VEX (2023) |
 | `bsi-tr-03183-2` | The required data fields of BSI TR-03183-2 2.1.0 |
-| `blackduck` | What the documentation of Black Duck SCA says about the import of an SBOM |
-| `mend` | What the documentation of Mend says about the import of an SBOM |
-| `gitlab` | What the documentation of GitLab, dependency list says about the import of an SBOM |
-| `checkmarx` | What the documentation of Checkmarx One SCA says about the import of an SBOM |
-| `snyk` | What the documentation of Snyk, `snyk sbom test` says about the import of an SBOM |
+| `blackduck` | The conditions of Black Duck SCA for an SBOM |
+| `mend` | The conditions of Mend for an SBOM |
+| `gitlab` | The conditions of the GitLab dependency list for an SBOM |
+| `checkmarx` | The conditions of Checkmarx One SCA for an SBOM |
+| `snyk` | The conditions of `snyk sbom test` for an SBOM |
 
 The rules are for SPDX 3.0.1, so bomsmith first converts another format in memory. Each `focus` in the report is therefore the IRI of an element in the converted document. `location`, `line`, and `column` name the element in the input. They are absent when bomsmith cannot find the element, for example a component without a `bom-ref`, and for `tv`. `check` does not add the time of the run to a CycloneDX document without a timestamp, so the rules for the timestamp still find that it is absent.
 
@@ -148,21 +148,25 @@ The packs for a standard are drafts, and a person who knows the standard has not
 
 #### Find the components that a product skips
 
-A commercial product can skip a component of a valid SBOM without a message. The packs `blackduck`, `mend`, `gitlab`, `checkmarx`, and `snyk` find such components before the import. The report of this command lists the packages that Mend does not read:
+A commercial product can skip a component of a valid SBOM and show no message. To find such components before the import, apply the pack of the product:
 
 ```sh
 bomsmith check json spec-sources/spdx-context.jsonld sbom.spdx.json report.json --pack mend
 ```
 
-The severity of a result tells what happens to the component.
+Each result in the report has one of these severities:
 
-- A violation means that the product skips the component or does not identify it. For example, Checkmarx skips each component without a Package URL.
+- A violation means that the product skips the component or does not identify it. For example, Checkmarx skips a component without a Package URL.
 - A warning means that the result depends on a setting, the format, or the version of the product, or that the documentation does not state the result.
-- The rules about components do not apply to the only root of the SBOM, because the root is the product itself. They apply to each root of an SBOM with several roots.
-- The rules do not apply to a CycloneDX component of the type `file` or to a service. They also do not find that GitLab skips a component inside another component.
-- Black Duck reads VEX only from SPDX 3.0. For another format, the results about VEX apply to the file that `convert` writes.
 
-The rules state what the public documentation said on 2027-01-02. bomsmith was not tested with the products. `check` does not examine what the conversion to SPDX 3.0.1 does not keep, such as the format, the version of the format, and the size of the file.
+The packs state the conditions in the public documentation of each product on 2027-01-02. We did not test bomsmith with the products. The packs do not check these parts of an SBOM:
+
+- The product itself, which is the only root of the SBOM. If the SBOM has several roots, the packs check each root.
+- A CycloneDX component of the type `file`, and a CycloneDX service.
+- The place of a CycloneDX component. GitLab skips a component inside another component, and the pack `gitlab` does not report it.
+- The format, its version, and the size of the file.
+
+Black Duck reads VEX only from SPDX 3.0. If your SBOM has another format, the VEX results of the pack `blackduck` apply to the output of `convert`.
 
 To check the rules of your own organization, [write a rule pack](custom-packs.md).
 

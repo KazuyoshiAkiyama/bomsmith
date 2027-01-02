@@ -21,6 +21,6 @@ The pack `spdx-3.0.1` comes from the official model, `spec-sources/spdx-model.tt
 
 The packs for a standard are drafts. A person who knows the standard has not reviewed them yet. The version of such a pack starts with the year or the version of its standard.
 
-The packs for a product state what its public documentation says. bomsmith was not tested with the products. The version of such a pack is the date on which the documentation was read, and `sets/` lists the types of Package URLs that the product reads.
+The packs for a product state the conditions in its public documentation. We did not test bomsmith with the products. The version of such a pack is the date on which we read the documentation. `sets/` lists the types of Package URLs that the product reads.
 
 Each rule has a stable IRI, which the report of `bomsmith check` gives. In the Turtle files, each rule of a standard or a product also links to its source.

@@ -5,11 +5,11 @@
 
 gitlab:ComponentType a sh:NodeShape ;
   rdfs:label "Type of the component" ;
-  rdfs:comment "GitLab ignores a component of another type than library and framework." ;
+  rdfs:comment "GitLab skips a component of another type than library and framework." ;
   rdfs:seeAlso <https://docs.gitlab.com/user/application_security/dependency_scanning/dependency_scanning_sbom/sbom_support/> ;
   sh:targetClass software:Package ;
   sh:sparql [
-    sh:message "GitLab ignores the component, because its type (primaryPurpose) is not library"@en ;
+    sh:message "GitLab skips the component, because its type (primaryPurpose) is not library"@en ;
     sh:select """
       SELECT $this WHERE {
         FILTER NOT EXISTS {
@@ -26,7 +26,7 @@ gitlab:ComponentType a sh:NodeShape ;
 
 gitlab:Framework a sh:NodeShape ;
   rdfs:label "Framework" ;
-  rdfs:comment "GitLab reads a framework only when its support for SBOMs of other tools is enabled. The support is disabled by default." ;
+  rdfs:comment "GitLab reads a framework only when its support for SBOMs of other tools is enabled. GitLab disables this support by default." ;
   rdfs:seeAlso <https://docs.gitlab.com/user/application_security/dependency_scanning/dependency_scanning_sbom/sbom_support/> ;
   sh:targetClass software:Package ;
   sh:severity sh:Warning ;

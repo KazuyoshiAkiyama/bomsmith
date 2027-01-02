@@ -1895,12 +1895,11 @@ Two shapes of A were compared.
 - **Each pack has its own rules and its own set of Package URL types (adopted).** The conditions of the products differ in what they read without a Package URL, and one product can change alone.
 - One shared shape with the set as a parameter. `set.contains` takes only a literal name, and the messages would not name the product.
 
-The new host function `purl.type` gives the type in lowercase, or an empty text for an invalid Package URL. Without it, each rule needs a pattern with every type, which repeats the grammar of `purl.valid`.
+Without the new host function `purl.type`, each rule needs a pattern with every type, which repeats the grammar of `purl.valid`.
 
 - A violation means that the documentation says that the product skips or does not identify the component. A warning means that the result depends on a setting or a format, or is not documented.
-- The packs read a Package URL in `software_packageUrl` and in `externalIdentifier`. The documentation of Black Duck names only `externalIdentifier` for SPDX 3. Which one bomsmith writes is a question of its own.
+- The documentation of Black Duck names only `externalIdentifier` as the place of a Package URL in SPDX 3. Which place bomsmith writes is a question of its own (rec-501).
 - The only root of an SBOM is the product itself, so the rules about components do not apply to it. With several roots, they apply to each one. A CycloneDX document without `metadata.component` and with one component therefore gives no result, because the conversion makes this component the root.
 - After the conversion, the type name of a Black Duck identifier is lost, and its UUID stays. A component with only such a UUID gives a warning.
 - The conversion does not keep that a component was inside another one. A component of the type `file` becomes a `software_File`, which the packs do not read.
-- The version of a pack is the date on which the documentation was read.
 - No product was available for a test.

@@ -5,11 +5,11 @@
 
 mend:ComponentType a sh:NodeShape ;
   rdfs:label "Type of the component" ;
-  rdfs:comment "Mend ignores a component of another type than library and framework." ;
+  rdfs:comment "Mend skips a component of another type than library and framework." ;
   rdfs:seeAlso <https://docs.mend.io/platform/latest/sbom-schema-import-spdx> ;
   sh:targetClass software:Package ;
   sh:sparql [
-    sh:message "Mend ignores the component, because its type (primaryPurpose) is not library"@en ;
+    sh:message "Mend skips the component, because its type (primaryPurpose) is not library"@en ;
     sh:select """
       SELECT $this WHERE {
         FILTER NOT EXISTS {
@@ -31,7 +31,7 @@ mend:Framework a sh:NodeShape ;
   sh:targetClass software:Package ;
   sh:severity sh:Warning ;
   sh:sparql [
-    sh:message "Mend reads a framework from CycloneDX and ignores it in SPDX"@en ;
+    sh:message "Mend reads a framework from CycloneDX and skips it in SPDX"@en ;
     sh:select """
       SELECT $this WHERE {
         FILTER NOT EXISTS {
@@ -115,7 +115,7 @@ mend:Version a sh:NodeShape ;
   rdfs:seeAlso <https://docs.mend.io/platform/latest/sbom-schema-import-cyclonedx> ;
   sh:targetClass software:Package ;
   sh:sparql [
-    sh:message "Mend skips the component, because neither the component nor its Package URL has a version"@en ;
+    sh:message "Mend skips the component, because the component, its Package URL, and its CPE have no version"@en ;
     sh:select """
       SELECT $this WHERE {
         FILTER NOT EXISTS {

@@ -88,12 +88,12 @@ blackduck:PackageUrlType a sh:NodeShape ;
 
 blackduck:UnlistedPackageUrlType a sh:NodeShape ;
   rdfs:label "Package URL of a type without stated support" ;
-  rdfs:comment "The list of Black Duck does not state that it supports the type. The set blackduck-purl-types has the types that it supports." ;
+  rdfs:comment "Black Duck lists the types that it supports in the set blackduck-purl-types." ;
   rdfs:seeAlso <https://community.blackduck.com/s/article/Purl-types-supported-by-Black-Duck> ;
   sh:targetClass software:Package ;
   sh:severity sh:Warning ;
   sh:sparql [
-    sh:message "the list of Black Duck does not state that it matches a Package URL of this type"@en ;
+    sh:message "Black Duck does not state that it matches a Package URL of this type"@en ;
     sh:select """
       SELECT $this ?value WHERE {
         FILTER NOT EXISTS {
@@ -126,7 +126,7 @@ blackduck:PackageUrlQualifiers a sh:NodeShape ;
   sh:targetClass software:Package ;
   sh:severity sh:Warning ;
   sh:sparql [
-    sh:message "the qualifiers of the Package URL can prevent a match in Black Duck"@en ;
+    sh:message "Black Duck may find no match, because the Package URL has qualifiers"@en ;
     sh:select """
       SELECT $this ?value WHERE {
         FILTER NOT EXISTS {

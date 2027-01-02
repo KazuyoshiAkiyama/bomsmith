@@ -421,19 +421,21 @@ class Packs(unittest.TestCase):
 
 
 class ProductPacks(unittest.TestCase):
+    PACKS = ("blackduck", "checkmarx", "gitlab", "mend", "snyk")
+
     def failed(self, pack, *nodes, **fields):
         package = {"software_packageUrl": "pkg:npm/a@1", "software_packageVersion": "1", "software_primaryPurpose": "library", **fields}
         _, [found] = bomsmith(document(*nodes, **package), "--pack", pack)
         return {(r["rule"].rsplit(":", 1)[-1], r["severity"]) for r in found["results"] if r["focus"].startswith(NS)}
 
     def test_a_library_with_a_package_url_passes_every_pack(self):
-        for pack in ("blackduck", "checkmarx", "gitlab", "mend", "snyk"):
+        for pack in self.PACKS:
             with self.subTest(pack):
                 self.assertEqual(self.failed(pack), set())
 
     def test_a_package_url_in_an_external_identifier_counts(self):
         identifier = [{"type": "ExternalIdentifier", "externalIdentifierType": "packageUrl", "identifier": "pkg:npm/a@1"}]
-        for pack in ("blackduck", "checkmarx", "gitlab", "mend", "snyk"):
+        for pack in self.PACKS:
             with self.subTest(pack):
                 self.assertEqual(self.failed(pack, software_packageUrl=None, externalIdentifier=identifier), set())
 
@@ -452,7 +454,7 @@ class ProductPacks(unittest.TestCase):
                               ("pkg:generic/a@1", {"checkmarx": skipped, "gitlab": skipped, "blackduck": skipped}),
                               ("pkg:rpm/a@1", {"checkmarx": skipped, "blackduck": skipped}), ("pkg:rpm/fedora/a@1", {"checkmarx": skipped}),
                               ("npm/a@1", {"checkmarx": skipped, "gitlab": skipped, "snyk": skipped, "blackduck": skipped, "mend": {("Identifier", "violation")}})):
-            for pack in ("blackduck", "checkmarx", "gitlab", "mend", "snyk"):
+            for pack in self.PACKS:
                 with self.subTest(url, pack=pack):
                     self.assertEqual(self.failed(pack, software_packageUrl=url), expected.get(pack, set()))
 
@@ -475,7 +477,7 @@ class ProductPacks(unittest.TestCase):
             return {"type": "software_Sbom", "spdxId": NS + "s", "rootElement": [NS + r for r in roots]}
         bundle = {"type": "Bundle", "spdxId": NS + "b", "rootElement": [NS + "a"]}
         nothing = {"software_packageUrl": None, "software_packageVersion": None}
-        for pack in ("blackduck", "checkmarx", "gitlab", "mend", "snyk"):
+        for pack in self.PACKS:
             with self.subTest(pack):
                 self.assertEqual(self.failed(pack, sbom("p"), software_primaryPurpose="application", **nothing), set())
                 self.assertTrue(self.failed(pack, sbom("p", "a"), software_primaryPurpose="application", **nothing))
@@ -513,22 +515,17 @@ class ProductPacks(unittest.TestCase):
                    "components": [{"type": "library", "name": "p", "bom-ref": "p", "properties": properties}]}
             self.assertEqual(len(bomsmith(bom, *packs, format="cdx")[1][0]["results"]), count)
 
-    def test_black_duck_drops_a_vex_statement_without_a_reason(self):
-        def statement(status, **fields):
-            return {"type": f"security_Vex{status}VulnAssessmentRelationship", "spdxId": NS + "v", "from": NS + "x", "relationshipType": "doesNotAffect" if status == "NotAffected" else "affects",
-                    "to": [NS + "p"], **fields}
-        for status, rule, fields in (("NotAffected", "VexJustification", {"security_justificationType": "componentNotPresent"}), ("Affected", "VexAction", {"security_actionStatement": "Update"})):
-            with self.subTest(status):
-                self.assertEqual(self.failed("blackduck", statement(status)), {(rule, "violation")})
-                self.assertEqual(self.failed("blackduck", statement(status, **fields)), set())
-
-    def test_black_duck_drops_conflicting_vex_statements(self):
-        def statement(name, status, kind, vulnerability="x", **fields):
+    def test_black_duck_drops_vex_statements(self):
+        def statement(status, kind, name="v", vulnerability="x", **fields):
             return {"type": f"security_Vex{status}VulnAssessmentRelationship", "spdxId": NS + name, "from": NS + vulnerability, "relationshipType": kind, "to": [NS + "p"], **fields}
-        affected = statement("v", "Affected", "affects", security_actionStatement="Update")
-        self.assertEqual(self.failed("blackduck", affected, statement("w", "Fixed", "fixedIn")), {("VexConflict", "violation")})
-        self.assertEqual(self.failed("blackduck", affected, statement("w", "Fixed", "fixedIn", "y")), set())
-        self.assertEqual(self.failed("blackduck", affected, {**affected, "spdxId": NS + "w"}), set())
+        affected = statement("Affected", "affects", security_actionStatement="Update")
+        for statements, expected in (([affected], set()), ([statement("Affected", "affects")], {("VexAction", "violation")}),
+                                     ([statement("NotAffected", "doesNotAffect")], {("VexJustification", "violation")}),
+                                     ([statement("NotAffected", "doesNotAffect", security_justificationType="componentNotPresent")], set()),
+                                     ([affected, statement("Fixed", "fixedIn", "w")], {("VexConflict", "violation")}),
+                                     ([affected, statement("Fixed", "fixedIn", "w", "y")], set()), ([affected, {**affected, "spdxId": NS + "w"}], set())):
+            with self.subTest([s["type"] for s in statements]):
+                self.assertEqual(self.failed("blackduck", *statements), expected)
 
     def test_a_cyclonedx_service_is_no_component(self):
         bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "metadata": {"component": {"type": "application", "name": "r", "bom-ref": "r"}},

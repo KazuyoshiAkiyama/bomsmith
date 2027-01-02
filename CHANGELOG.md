@@ -6,7 +6,7 @@ This file lists the changes in each version of bomsmith that a user can notice.
 
 ### Added
 
-- `check` has the packs `blackduck`, `mend`, `gitlab`, `checkmarx`, and `snyk`. They find the components that the product skips, according to its public documentation.
+- `check` has the packs `blackduck`, `mend`, `gitlab`, `checkmarx`, and `snyk`. They find the components that the product skips according to its public documentation.
 - A rule pack can call `purl.type`, which gives the type of a Package URL in lowercase.
 
 ### Changed

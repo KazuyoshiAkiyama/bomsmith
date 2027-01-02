@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
@@ -154,6 +155,20 @@ class JapaneseDocuments(unittest.TestCase):
         for name, english, japanese in (("start page", build_pages.INDEX, build_pages.JAPANESE_INDEX), ("SBOM", build_pages.SBOM, build_pages.JAPANESE_SBOM)):
             with self.subTest(name):
                 self.assert_same_structure(english, japanese.read_text(encoding="utf-8"))
+
+    def test_the_tables_name_every_rule_pack(self):
+        packs = build_pages.ROOT / "spec-sources/packs"
+        ids = {tomllib.loads(f.read_text(encoding="utf-8"))["pack"]["id"] for f in packs.glob("*/pack.toml")}
+        for path, header, others in ((packs / "README.md", "| ID | Directory | Rules |", set()), (build_pages.ROOT / "docs/usage.md", "| Pack | Rules |", {"spdx-3.0.1"})):
+            with self.subTest(path.name):
+                _, table = path.read_text(encoding="utf-8").split(header, 1)
+                self.assertEqual(set(re.findall(r"(?m)^\| `([^`]+)` \|", table.split("\n\n", 1)[0])), ids | others)
+
+    def test_the_version_of_a_product_pack_is_the_day_of_its_sources(self):
+        for purl_types in (build_pages.ROOT / "spec-sources/packs").glob("*/sets/*-purl-types.txt"):
+            with self.subTest(purl_types.stem):
+                version = tomllib.loads((purl_types.parent.parent / "pack.toml").read_text(encoding="utf-8"))["pack"]["version"]
+                self.assertIn(f"# Read on {version}.", purl_types.read_text(encoding="utf-8").splitlines())
 
     def test_each_document_links_to_the_other_language_near_the_top(self):
         for english, japanese in self.PAIRS.items():

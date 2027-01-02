@@ -134,11 +134,11 @@ bomsmith check cdx spec-sources/spdx-context.jsonld bom.cdx.json report.json --p
 | `cisa` | CISA 2026 Minimum Elements のデータフィールド |
 | `cisa-vex` | CISA Minimum Requirements for VEX（2023） |
 | `bsi-tr-03183-2` | BSI TR-03183-2 2.1.0 の必須データフィールド |
-| `blackduck` | Black Duck SCA の文書にある SBOM の取り込み条件 |
-| `mend` | Mend の文書にある SBOM の取り込み条件 |
-| `gitlab` | GitLab（依存関係の一覧） の文書にある SBOM の取り込み条件 |
-| `checkmarx` | Checkmarx One SCA の文書にある SBOM の取り込み条件 |
-| `snyk` | Snyk（`snyk sbom test`） の文書にある SBOM の取り込み条件 |
+| `blackduck` | Black Duck SCA が SBOM を読む条件 |
+| `mend` | Mend が SBOM を読む条件 |
+| `gitlab` | GitLab の依存関係の一覧が SBOM を読む条件 |
+| `checkmarx` | Checkmarx One SCA が SBOM を読む条件 |
+| `snyk` | `snyk sbom test` が SBOM を読む条件 |
 
 規則は SPDX 3.0.1 を対象とするので、bomsmith はほかの形式を先にメモリ上で変換する。そのため、報告の `focus` は変換後の文書にある要素の IRI である。入力での要素の位置は、`location`、`line`、`column` が示す。`bom-ref` のないコンポーネントのように要素の位置が見つからない場合と、`tv` の場合は、これらのメンバーがない。`check` は、タイムスタンプのない CycloneDX の文書に実行時の時刻を追加しない。したがって、タイムスタンプの規則は、タイムスタンプがないことを検出できる。
 
@@ -148,21 +148,25 @@ bomsmith check cdx spec-sources/spdx-context.jsonld bom.cdx.json report.json --p
 
 #### 製品が読まないコンポーネントの検出
 
-商用の製品は、有効な SBOM のコンポーネントでも、メッセージを表示せずに無視することがある。パック `blackduck`、`mend`、`gitlab`、`checkmarx`、`snyk` を使うと、このようなコンポーネントを取り込みの前に検出できる。次のコマンドの報告には、Mend が読まないパッケージが記録される。
+商用の製品は、有効な SBOM のコンポーネントでも、メッセージを表示せずに無視することがある。このようなコンポーネントを取り込みの前に検出するには、製品のパックを適用する。
 
 ```sh
 bomsmith check json spec-sources/spdx-context.jsonld sbom.spdx.json report.json --pack mend
 ```
 
-結果の重大度は、コンポーネントがどう扱われるかを示す。
+報告の結果には、次のどちらかの重大度がある。
 
 - 違反は、製品がそのコンポーネントを無視するか、識別しないことを示す。例えば、Checkmarx は Package URL のないコンポーネントを無視する。
-- 警告は、結果が製品の設定、形式、バージョンによって変わること、または文書に結果の記載がないことを示す。
-- SBOM のただ1つのルートは製品自体を表すので、コンポーネントの規則を適用しない。ルートが複数ある SBOM では、それぞれのルートにも適用する。
-- CycloneDX の `file` 型のコンポーネントとサービスには規則を適用しない。また、GitLab がほかのコンポーネントの中にあるコンポーネントを無視することは検出しない。
-- Black Duck が VEX を読むのは SPDX 3.0 だけである。ほかの形式では、VEX についての結果は `convert` が書き出すファイルに当てはまる。
+- 警告は、結果が製品の設定、形式、バージョンによって変わること、またはドキュメントに結果の記載がないことを示す。
 
-規則は、2027-01-02 の時点で公開文書にあった条件を示す。bomsmith を実際の製品と組み合わせた確認はしていない。ファイルの形式、形式のバージョン、ファイルの大きさのように、SPDX 3.0.1 への変換で残らないものは `check` の対象にならない。
+パックの規則は、2027-01-02 の時点で各製品の公開ドキュメントにあった条件である。bomsmith を実際の製品でテストしたことはない。パックは、SBOM の次の部分をチェックしない。
+
+- SBOM のただ1つのルートである製品自体。ルートが複数ある SBOM では、それぞれのルートをチェックする。
+- CycloneDX の `file` 型のコンポーネントと、CycloneDX のサービス。
+- CycloneDX のコンポーネントの位置。GitLab はほかのコンポーネントの中にあるコンポーネントを無視するが、パック `gitlab` はこれを報告しない。
+- ファイルの形式、形式のバージョン、ファイルの大きさ。
+
+Black Duck が VEX を読むのは SPDX 3.0 だけである。SBOM がほかの形式の場合、パック `blackduck` の VEX についての結果は、`convert` の出力に当てはまる。
 
 自分の組織の規則でチェックする場合は、[規則パックを書く](custom-packs.md)。
 
