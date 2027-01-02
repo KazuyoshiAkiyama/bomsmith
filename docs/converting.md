@@ -120,17 +120,19 @@ In the example, `REPORT` also lists the `NOASSERTION` in `downloadLocation` and 
 
 ### An edited output
 
-When `OUTPUT` is not the file that the loss list names, `restore` prints a warning. An edit takes precedence over the loss list, and `notApplied` lists each value of the loss list that no longer fits. `restore` does not report an edit that the input format cannot hold, and such an edit is not in `RESTORED`. `givesInputBack` states whether `RESTORED` has the content of the input, and not whether it has your edit.
+When `OUTPUT` is not the file that the loss list names, `restore` prints a warning. An edit takes precedence over the loss list, and `notApplied` lists each value of the loss list that no longer fits. An edit that the input format cannot hold is not in `RESTORED`. `restore` then prints a second warning, and `lostEdits` lists the values that did not come back. It also lists a value that you removed and `restore` brought back. `givesInputBack` states whether `RESTORED` has the content of the input, and not whether it has your edit.
 
-| Edit in the output | In `RESTORED` | `notApplied` | `givesInputBack` |
-| --- | --- | --- | --- |
-| `software_packageVersion` of `log` is `2.1` | `versionInfo` is `2.1`, and `vendorNote` is back | None | `false` |
-| `software_primaryPurpose` of `log` is `application` | `primaryPackagePurpose` is `APPLICATION`, and `vendorNote` is back | `/primaryPackagePurpose` | `false` |
-| `name` of `log-2.0.tgz` is `x.tgz` | `log` has no `packageFileName`, and `vendorNote` is back | None | `false` |
-| `supportLevel` of `log` is `support` | No change, because SPDX 2.3 has no place for it | None | `true` |
-| The package `log` is not there | `log` is not there | `/primaryPackagePurpose`, `/vendorNote` | `false` |
+| Edit in the output | In `RESTORED` | `notApplied` | Values in `lostEdits` | `givesInputBack` |
+| --- | --- | --- | --- | --- |
+| `software_packageVersion` of `log` is `2.1` | `versionInfo` is `2.1`, and `vendorNote` is back | None | 0 | `false` |
+| `software_primaryPurpose` of `log` is `application` | `primaryPackagePurpose` is `APPLICATION`, and `vendorNote` is back | `/primaryPackagePurpose` | 0 | `false` |
+| `name` of `log-2.0.tgz` is `x.tgz` | `log` has no `packageFileName`, and `vendorNote` is back | None | 2 | `false` |
+| `supportLevel` of `log` is `support` | No change, because SPDX 2.3 has no place for it | None | 1 | `true` |
+| The package `log` is not there | `log` is not there | `/primaryPackagePurpose`, `/vendorNote` | 5 | `false` |
 
-The third row follows from the [conversion rules](conversion-rules.md). The reverse conversion recognizes the file of `packageFileName` by an identifier that it derived from the name. To change the file name, edit `RESTORED`.
+The third row follows from the [conversion rules](conversion-rules.md). The reverse conversion recognizes the file of `packageFileName` by an identifier that it derived from the name. To change the file name, edit `RESTORED`. `lostEdits` has the new file and the relationship from `log` to this file.
+
+In the last row, `lostEdits` has the file of `log`, its license, and its relationships. These elements are still in the output, but SPDX 2.3 cannot hold them without the package.
 
 ### A conversion in two steps
 

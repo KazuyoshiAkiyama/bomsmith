@@ -48,7 +48,7 @@ bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
 
 `OUTPUT` と `LOSSES` は、変換の出力と損失リストである。`RESTORED` には元に戻した入力が書かれ、`REPORT` はそれが入力と同じ内容を持つかどうかを示す。入力が tag-value の場合、`RESTORED` は同じ文書の SPDX 2.3 JSON になる。
 
-復元の前に `OUTPUT` を編集してもよい。その場合は編集した内容が損失リストより優先され、失われた値のうち編集後の `OUTPUT` に当てはまらなくなったものは、それぞれ `REPORT` に記録される。正確な保証は、[損失リストと復元](loss-list.md)に示す。
+復元の前に `OUTPUT` を編集してもよい。その場合は編集した内容が損失リストより優先され、失われた値のうち編集後の `OUTPUT` に当てはまらなくなったものは、それぞれ `REPORT` に記録される。編集した内容のうち `RESTORED` にないものも、`REPORT` に記録される。正確な保証は、[損失リストと復元](loss-list.md)に示す。
 
 2つのステップで変換した場合は、最後のステップから先に復元する。それぞれの値を書く場所は、[convert と restore が値を保つ方法](converting.md)に例で示す。
 

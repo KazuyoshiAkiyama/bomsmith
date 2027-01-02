@@ -6,6 +6,7 @@ mod entries;
 mod facts;
 mod file;
 mod kinds;
+mod lost_edits;
 mod written_form;
 
 use std::panic::resume_unwind;
@@ -109,7 +110,7 @@ impl Direction {
                     return Err("not an object".to_owned());
                 };
                 let base = base_of_output("", &fields);
-                Content::Graph(reconvert(&Input::new(&fields, base)))
+                Content::Graph(reconvert(&Input::new(&fields, base), None))
             }
         })
     }
@@ -258,6 +259,8 @@ pub struct Restoration {
     pub gives_input_back: bool,
     pub applied: usize,
     pub not_applied: usize,
+    /// In how many values a conversion of the document differs from the changed output, or why there was no comparison.
+    pub lost_edits: Result<usize, String>,
 }
 
 pub enum Failure {
@@ -265,7 +268,13 @@ pub enum Failure {
     LossList(String),
 }
 
-const REPORT_KEY_ORDER: [&str; 4] = ["outputMatches", "givesInputBack", "applied", "notApplied"];
+const REPORT_KEY_ORDER: [&str; 5] = [
+    "outputMatches",
+    "givesInputBack",
+    "applied",
+    "notApplied",
+    "lostEdits",
+];
 
 fn with_graph_even_when_empty(document: Json) -> Json {
     match document {
@@ -293,12 +302,7 @@ pub fn restore(model: &Model, output: &[u8], loss_list: &[u8]) -> Result<Restora
     let gives_input_back = is_input(&file, &document);
     let applied = file.losses.entries.len() - not_applied.len();
     let entries = not_applied.iter().map(|entry| Entry::to_json(entry));
-    let report = Json::object([
-        ("outputMatches", Json::Bool(is_output_unchanged)),
-        ("givesInputBack", Json::Bool(gives_input_back)),
-        ("applied", Json::Number(json::Number::from_count(applied))),
-        ("notApplied", Json::Array(entries.collect())),
-    ]);
+    let entries = Json::Array(entries.collect());
     let not_applied = not_applied.len();
     let document = match file.direction {
         Direction::Spdx3ToSpdx2 | Direction::Spdx3ToCycloneDx => {
@@ -309,17 +313,32 @@ pub fn restore(model: &Model, output: &[u8], loss_list: &[u8]) -> Result<Restora
         }
         _ => document,
     };
+    let document = document.pretty(&spdx3::KEY_ORDER);
+    let lost_edits = if is_output_unchanged {
+        Ok(Vec::new())
+    } else {
+        lost_edits::lost_edits(&file, model, output, &document)
+    };
+    let count_of_lost_edits = lost_edits.as_ref().map(Vec::len).map_err(Clone::clone);
+    let report = Json::object([
+        ("outputMatches", Json::Bool(is_output_unchanged)),
+        ("givesInputBack", Json::Bool(gives_input_back)),
+        ("applied", Json::Number(json::Number::from_count(applied))),
+        ("notApplied", entries),
+        ("lostEdits", lost_edits.map_or(Json::Null, Json::Array)),
+    ]);
     let first: Vec<&str> = REPORT_KEY_ORDER
         .into_iter()
         .chain(file::KEY_ORDER)
         .collect();
     Ok(Restoration {
-        document: document.pretty(&spdx3::KEY_ORDER),
+        document,
         report: report.pretty(&first),
         is_output_unchanged,
         gives_input_back,
         applied,
         not_applied,
+        lost_edits: count_of_lost_edits,
     })
 }
 

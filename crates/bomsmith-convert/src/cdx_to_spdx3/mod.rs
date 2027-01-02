@@ -187,8 +187,8 @@ pub fn convert(fields: &Object, input_name: &str, time_of_run: Option<&str>) -> 
     convert_input(&Input::new(fields, base), time_of_run)
 }
 
-pub(crate) fn reconvert(input: &Input) -> Graph {
-    convert_input(input, None)
+pub(crate) fn reconvert(input: &Input, time_of_run: Option<&str>) -> Graph {
+    convert_input(input, time_of_run)
 }
 
 fn convert_input(input: &Input, time_of_run: Option<&str>) -> Graph {

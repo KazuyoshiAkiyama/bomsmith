@@ -16,6 +16,8 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2027-01-02 | `restore` lists the values of an edited output that do not come back, in `lostEdits` (B105, rec-507). |
+| 2027-01-02 | The whole-document examples and the changelog have Japanese versions, and the patch release writes both changelogs (rec-526). |
 | 2027-01-02 | The type of an SPDX 2.3 external reference that SPDX 3 does not name comes back, and CycloneDX gets the properties of Black Duck (B104, rec-510). |
 | 2027-01-02 | The conversion to SPDX 2.3 writes `DESCRIBES` relationships and no `documentDescribes` (B103, rec-508). |
 | 2027-01-02 | `merge` treats the unknown values of SPDX 3 as no value, and joins one IRI with a version in only one input (B99, rec-503). |

@@ -911,7 +911,7 @@ class DetailDocument(unittest.TestCase):
         output = self.read("out")
         rows = re.search(r"\| Edit in the output .+?\n\n", self.text, re.S)[0].strip().splitlines()[2:]
         for row in rows:
-            edit, result, not_applied, gives_back = row.strip("| ").split(" | ")
+            edit, result, not_applied, lost, gives_back = row.strip("| ").split(" | ")
             edited = json.loads(json.dumps(output))
             words = re.findall(r"`(.+?)`", edit)
             is_removed = len(words) == 1
@@ -925,6 +925,8 @@ class DetailDocument(unittest.TestCase):
             with self.subTest(edit=edit):
                 self.assertIn(f"givesInputBack={gives_back.strip(chr(96))}", p.stdout + p.stderr)
                 self.assertEqual([e["location"]["field"] for e in self.read("restore-report")["notApplied"]], re.findall(r"`(.+?)`", not_applied))
+                self.assertEqual(len(self.read("restore-report")["lostEdits"]), int(lost))
+                self.assertEqual(f"differs from the changed file in {lost} values" in p.stderr, lost != "0")
                 restored = [x for x in self.read("restored")["packages"] if x["name"] == "log"]
                 wanted = {"vendorNote": "approved", **dict(re.findall(r"`(\w+)` is `(.+?)`", result)), **dict.fromkeys(re.findall(r"no `(\w+)`", result))}
                 self.assertEqual([{k: x.get(k) for k in wanted} for x in restored], [] if is_removed else [wanted])
@@ -935,6 +937,68 @@ class DetailDocument(unittest.TestCase):
             p = self.run_command(*command.split()[1:])
             self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("givesInputBack=true", p.stdout + p.stderr)
+
+
+class LostEdits(unittest.TestCase):
+    def lost(self, name, direction, source, change, *options):
+        r = Run("lost-" + name, direction, source, *options, change_output=change).restore()
+        self.assertEqual(r.restore_code, 0, r.restore_stderr)
+        lost = {(e["location"]["element"].split("#")[-1], e["location"]["field"]): (e.get("value"), e.get("restored")) for e in r.report["lostEdits"]}
+        self.assertEqual("differs from the changed file" in r.restore_stderr, bool(lost))
+        return lost
+
+    def test_an_output_with_the_same_content_has_none(self):
+        keep = lambda output: None
+        for direction, cases in CASES:
+            for name, source in cases().items():
+                if name.startswith("random-") or Run("code", direction, source).code == 2:
+                    continue
+                with self.subTest(direction=direction, name=name):
+                    self.assertEqual(self.lost(f"none-{direction}-{name}", direction, source, keep), {})
+        for direction, source, option in (("json", LOSSY2, "--repeat-purl"), ("cdx", CDX, "--repeat-purl"), ("spdx3-to-cdx", LOSSY3, "--assume-library")):
+            with self.subTest(option=option, direction=direction):
+                self.assertEqual(self.lost(f"none-{direction}{option}", direction, source, keep, option), {})
+
+    def test_an_edit_that_the_input_format_cannot_hold(self):
+        cdx = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "name": "a", "bom-ref": "a"}]}
+        mine, sums = "https://example.org/mine", [{"algorithm": "SHA1", "checksumValue": "aa" * 20}]
+        package = lambda output: node(output, "SPDXRef-p1")
+        for name, direction, source, change, wanted in (
+                ("json", "json", doc(packages=[pkg()]), lambda o: package(o).update(supportLevel=["support"]), {("SPDXRef-p1", "/supportLevel/-"): ("support", None)}),
+                ("boolean-in-a-member", "json", doc(packages=[pkg(checksums=sums)]), lambda o: package(o)["verifiedUsing"][0].update(reviewed=True), None),
+                ("element", "json", doc(packages=[pkg()]), lambda o: package(o).update(element=["x"]), {("SPDXRef-p1", "/element/-"): ("x", None)}),
+                ("beside-the-graph", "json", doc(packages=[pkg()]), lambda o: o.update(comment="c"), {("", "/comment"): ("c", None)}),
+                ("surrogate", "json", doc(packages=[pkg()]), lambda o: package(o).update(name="p\ud800"), None),
+                ("surrogate-of-json", "spdx3", one_package_document(), lambda o: o["packages"][0].update(name="p\ud800"), None),
+                ("cdx", "cdx", cdx, lambda o: edited(o, "a", supportLevel=["support"]), {("a", "/supportLevel/-"): ("support", None)}),
+                ("identifier", "cdx", cdx, lambda o: node(o, "a").update(spdxId=mine), None),
+                ("spdx3", "spdx3", one_package_document(), lambda o: o["packages"][0].update(mine="x"), {("SPDXRef-pkg", "/mine"): ("x", None)})):
+            with self.subTest(name):
+                lost = self.lost(name, direction, source, change)
+                if wanted is None:
+                    self.assertTrue(lost)
+                else:
+                    self.assertEqual(lost, wanted)
+
+    def test_a_deletion_that_the_loss_list_undoes(self):
+        source = doc(packages=[pkg(checksums=[{"algorithm": "X-1", "checksumValue": "00"}])])
+        lost = self.lost("deletion", "json", source, lambda o: node(o, "SPDXRef-p1").pop("verifiedUsing"))
+        self.assertEqual({field: value for (_, field), (value, _) in lost.items()}, {"/verifiedUsing/-": None})
+
+    def test_components_with_no_reference_that_change_their_order(self):
+        component = lambda name, **more: {"type": "library", "name": name, **more}
+        source = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [
+            component("c", licenses=[{"license": {"id": "MIT"}}]), component("b", version="2"), component("a", purl="pkg:npm/a@1")]}
+        self.assertEqual(self.lost("order", "cdx", source, lambda output: None), {})
+        add = lambda output: next(n for n in output["@graph"] if n.get("name") == "b").update(supportLevel=["support"])
+        self.assertEqual(list(self.lost("order-edit", "cdx", source, add).values()), [("support", None)])
+
+    def test_an_identifier_that_the_conversion_derives_from_the_content(self):
+        source = ROOT / "tests" / "regression" / "files" / "bomsmith-fmt-spdx3" / "small.spdx3.json"
+        self.assertEqual(self.lost("namespace", "spdx3", source, lambda o: o["packages"][0].update(versionInfo="9")), {})
+
+    def test_an_edit_that_comes_back(self):
+        self.assertEqual(self.lost("back", "json", doc(packages=[pkg()]), lambda o: edited(o, "SPDXRef-p1", name="mine")), {})
 
 
 class Refused(unittest.TestCase):

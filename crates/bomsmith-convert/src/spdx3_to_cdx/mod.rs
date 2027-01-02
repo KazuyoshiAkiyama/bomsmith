@@ -102,7 +102,7 @@ impl Conversion {
         let nodes = in_order(graph);
         let plan = Plan::new(Source::new(graph, &nodes, classes, true));
         let back = Input::new(output, base);
-        let back_graph = reconvert(&back);
+        let back_graph = reconvert(&back, None);
         names_in_back(&plan, &back, &back_graph, &plan.vulnerability_entries())
     }
 

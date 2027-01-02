@@ -2,5 +2,6 @@
   "outputMatches": true,
   "givesInputBack": true,
   "applied": 13,
-  "notApplied": []
+  "notApplied": [],
+  "lostEdits": []
 }

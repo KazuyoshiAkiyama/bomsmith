@@ -499,6 +499,15 @@ fn restore(
             "{output}: warning: not the bytes that {losses} names, so the result can differ from the input"
         );
     }
+    match &restoration.lost_edits {
+        Ok(0) => {}
+        Ok(count) => eprintln!(
+            "{output}: warning: a conversion of {restored} differs from the changed file in {count} values. {report} lists them in lostEdits."
+        ),
+        Err(reason) => eprintln!(
+            "{output}: warning: no check whether {restored} gives back every value of the changed file: {reason}"
+        ),
+    }
     write_file(restored, &restoration.document)?;
     write_file(report, &restoration.report)?;
     print(&format!(

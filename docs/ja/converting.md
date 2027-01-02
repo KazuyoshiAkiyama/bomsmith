@@ -120,17 +120,19 @@ SPDX 3.0.1 は、パッケージのフィールドの一部を独立した要素
 
 ### 編集した出力
 
-`OUTPUT` が損失リストの示すファイルと異なる場合、`restore` は警告を出す。編集した内容は損失リストより優先され、損失リストの値のうち場所が合わなくなったものは、報告の `notApplied` に示す。ただし、入力の形式に場所がない編集は `RESTORED` に残らず、`restore` はそのことを報告しない。`givesInputBack` は、`RESTORED` の内容が入力と同じかどうかを示す値であり、編集が残ったかどうかは示さない。
+`OUTPUT` が損失リストの示すファイルと異なる場合、`restore` は警告を表示する。編集した内容は損失リストより優先され、損失リストの値のうち場所が合わなくなったものは、報告の `notApplied` に示す。入力の形式に場所がない編集は `RESTORED` に残らない。この場合、`restore` は2つ目の警告を表示し、元に戻らなかった値を `lostEdits` に示す。削除した値を `restore` が元に戻した場合も、その値を示す。`givesInputBack` は、`RESTORED` の内容が入力と同じかどうかを示す値であり、編集が残ったかどうかは示さない。
 
-| 出力の編集 | `RESTORED` の内容 | `notApplied` | `givesInputBack` |
-| --- | --- | --- | --- |
-| `log` の `software_packageVersion` を `2.1` にした | `versionInfo` は `2.1` になり、`vendorNote` も戻る | なし | `false` |
-| `log` の `software_primaryPurpose` を `application` にした | `primaryPackagePurpose` は `APPLICATION` になり、`vendorNote` も戻る | `/primaryPackagePurpose` | `false` |
-| `log-2.0.tgz` の `name` を `x.tgz` にした | `log` の `packageFileName` がなくなり、`vendorNote` は戻る | なし | `false` |
-| `log` の `supportLevel` を `support` にした | SPDX 2.3 に場所がないため、変わらない | なし | `true` |
-| パッケージ `log` を削除した | `log` はない | `/primaryPackagePurpose`、`/vendorNote` | `false` |
+| 出力の編集 | `RESTORED` の内容 | `notApplied` | `lostEdits` の値の数 | `givesInputBack` |
+| --- | --- | --- | --- | --- |
+| `log` の `software_packageVersion` を `2.1` にした | `versionInfo` は `2.1` になり、`vendorNote` も戻る | なし | 0 | `false` |
+| `log` の `software_primaryPurpose` を `application` にした | `primaryPackagePurpose` は `APPLICATION` になり、`vendorNote` も戻る | `/primaryPackagePurpose` | 0 | `false` |
+| `log-2.0.tgz` の `name` を `x.tgz` にした | `log` の `packageFileName` がなくなり、`vendorNote` は戻る | なし | 2 | `false` |
+| `log` の `supportLevel` を `support` にした | SPDX 2.3 に場所がないため、変わらない | なし | 1 | `true` |
+| パッケージ `log` を削除した | `log` はない | `/primaryPackagePurpose`、`/vendorNote` | 5 | `false` |
 
-3行目の結果は、[変換規則](conversion-rules.md)による。逆変換は、名前から作った識別子によって `packageFileName` のファイルを見分ける。そのため、ファイル名を変更するときは `RESTORED` を編集する。
+3行目の結果は、[変換規則](conversion-rules.md)による。逆変換は、名前から作った識別子によって `packageFileName` のファイルを見分ける。そのため、ファイル名を変更するときは `RESTORED` を編集する。`lostEdits` には、新しいファイルと、`log` からそのファイルへの関係がある。
+
+最後の行の `lostEdits` には、`log` のファイルとライセンス、`log` の関係がある。これらは出力に残っているが、パッケージがなければ SPDX 2.3 に書けない。
 
 ### 2つのステップの変換
 

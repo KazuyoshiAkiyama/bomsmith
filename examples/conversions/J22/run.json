@@ -11,7 +11,7 @@
    "message": "",
    "restore": {
     "exit": 0,
-    "message": "givesInputBack=false\tapplied=0\tnotApplied=0\nrestored2.spdx3.json: warning: not the bytes that losses1.json names, so the result can differ from the input"
+    "message": "givesInputBack=false\tapplied=0\tnotApplied=0\nrestored2.spdx3.json: warning: not the bytes that losses1.json names, so the result can differ from the input\nrestored2.spdx3.json: warning: a conversion of restored1.cdx.json differs from the changed file in 2 values. restore-report1.json lists them in lostEdits."
    },
    "restored": "restored1.cdx.json",
    "restoreReport": "restore-report1.json"

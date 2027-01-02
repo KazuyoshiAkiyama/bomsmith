@@ -2016,3 +2016,21 @@ CycloneDX has no type `npm`, so such a reference becomes `other` there. When its
 The entry in `externalReferences` stays beside the property, so that a file that goes through CycloneDX gives the types back in SPDX 2.3. The properties of a CycloneDX input stay in the extension of SPDX 3, and the conversion to SPDX 2.3 does not read them.
 
 The field mapping names `ExternalRef` for SPDX 3 and links to `ExternalIdentifier`. No exported SPDX 3 file is public, and nobody tested the product (rec-514). The public SPDX Java library writes an unknown type as `other` too and drops the name.
+
+## B105. An edit of the output that `restore` cannot give back
+
+A person can edit the output of a conversion before `restore`. An edit that the input format has no place for, such as `supportLevel` toward SPDX 2.3, disappeared, and the report had `givesInputBack: true`. The maintainer chose option A on 2027-01-02 (rec-507 in the ledger).
+
+- **A. Print a `warning:` line and list the values in the report (adopted).**
+- B. Only document it.
+- C. Do nothing.
+
+`restore` converts the restored document again and compares the result with the edited output, as the loss list does for a conversion. This needs no second list of what each format can hold.
+
+- The loss list does not record the options of the conversion, so `restore` tries each one that changes an output. Two options exist for an SPDX 3 output and two for a CycloneDX output.
+- A derived identifier ends with 8 or 16 hexadecimal digits. It changes with the values that it comes from, so its change is not reported. An element that a person named in this form, and renamed, is not reported either.
+- The name of a component with no `bom-ref` comes from its position, and the restoration changes the order. Pairing by identifier then compared two different components, so `restore` also pairs these elements by content and takes the result with the fewest differences.
+- The list has both sides of each difference. A list of only the values of the edited output did not show a value that the person removed and the loss list brought back.
+- Of 1,169 restorations of real and test files whose bytes changed and whose content did not, 6 report values, all for test files with several `fileTypes` or CPE names. Of 239 CycloneDX documents of the tests, random ones do too, because several of their components have the same name and no `bom-ref`. None of 76 real CycloneDX files has a component with no `bom-ref`.
+- Of 1,078 random edits, 5 left the restored document unchanged and were not reported. All 5 changed `element` of a document, which the list leaves out.
+- The second conversion costs time only for an edited output: 20,000 packages took 9.9 s instead of 2.7 s in the worst case of one run.
