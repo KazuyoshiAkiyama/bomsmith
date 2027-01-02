@@ -19,7 +19,7 @@ The rules apply in this order. A component that a rule pairs is not available to
 | 3 | Hash and name | Only a weak hash is equal, such as MD5, MD4, or SHA-1 |
 | 4 | Name, version, and supplier | One input has no supplier, or an unknown one |
 
-Rule 1 compares the whole Package URL, with qualifiers such as `arch`. Two components with different qualifiers can still pair by a later rule.
+Rule 1 compares the whole Package URL, with qualifiers such as `arch`. Two components with different qualifiers can still pair by a later rule. Rule 3 has one more condition for [files and snippets](#files-and-snippets).
 
 In this example, both inputs have `openssl 3.0.11` with the same Package URL. The boxes with a thick line are the root elements. A dashed box is not in the document.
 
@@ -46,6 +46,26 @@ A name without a version is not enough. `merge` can therefore write one componen
 ### Several packages in one input
 
 An input can have one package several times, for example once for each place where it is installed. Each of these components joins one component of the other input. `merge` does not join the components of one input with each other.
+
+### Files and snippets
+
+Two packages can contain the same file, such as `./LICENSE`, and state different copyright texts for it. `merge` therefore joins two files by hash and name only when a component that contains them is the same in both inputs. The relationships `contains` and `hasDistributionArtifact` state what contains a file. An input can leave out these relationships. `merge` then joins two equal files when each input has only one that is not paired yet.
+
+All files in this table have the name `./LICENSE` and the same SHA-256.
+
+| File in input 1 | File in input 2 | Output |
+| --- | --- | --- |
+| In `a 1` | In `a 1` | One file |
+| In `a 1` | In `b 1` | Two files |
+| In `a 1` | In no component | One file |
+| In `a 1`, and another one in `b 1` | In no component | Three files |
+| In no component | In no component | One file |
+
+When an input has one package several times, `merge` can pair two copies that contain different files. Equal files in the other copies then stay apart, and the report lists only the packages.
+
+A snippet needs the same file in `software_snippetFromFile`. Two files with one SPDX 3 IRI pair by rule 2, without this condition.
+
+A file can still be in the output twice, for example when the inputs have only its SHA-1. `repeatedFiles` in the report lists the files with one name and one hash in one component. When one of these files is in no component, one entry with the component `null` counts all of them.
 
 ### Order of the inputs
 
@@ -237,6 +257,8 @@ A VEX document among the inputs does not count as an input SBOM here. When all i
 | `warning: only a VEX document has ...` | A VEX document has a statement about a component that no SBOM has | 0 |
 | `info: shop.json: an annotation has its statements about itself that not every input makes: sbomType` | [What an input says about itself](#what-an-input-says-about-itself) describes the annotation. `inAnnotation` in the report lists the statements. | 0 |
 | `info: 2 names and versions are on several components: ...` | The output can have one component twice. `repeated` in the report lists them. | 0 |
+| `info: 2 files are in the output more than once: ./LICENSE in a 1 (2), ...` | [Files and snippets](#files-and-snippets) gives the reasons. `repeatedFiles` in the report lists them. | 0 |
+| `info: 2 vulnerabilities are in the output more than once: CVE-2026-0001 (2), ...` | The inputs describe one vulnerability differently, for example with another text. `repeatedVulnerabilities` in the report lists them. | 0 |
 | `info: 2 components have a statement of no dependencies and also dependencies: ...` | The output has the dependencies | 0 |
 | `info: 2 components have a complete list of dependencies that lacks another stated one: ...` | The list is no longer marked as complete | 0 |
 | `...: https://e.org/1#a is another element in an input before it` | One IRI names two elements. Change the namespace of one input. | 2 |

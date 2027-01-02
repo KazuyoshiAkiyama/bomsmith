@@ -1953,3 +1953,25 @@ Three limits stay. A component with one relationship in each input joins them, s
 When a relationship leaves the output, nothing in a later input can refer to it either. `Merger` therefore keeps the identifiers in `removed`. This also covers a license relationship that loses against another one.
 
 `remove_joined_targets` compares the two ends before it renames them. A relationship of an input to itself therefore stays without a record of such relationships. The alternative, a pass over the output, would need this record. The real SBOMs of axios and ripgrep have such relationships.
+
+## B101. Files that `merge` joins, and files that it reports
+
+`merge` joined files by name and SHA-256 alone. `./LICENSE` of two packages became one file, with the copyright text of one of them, or the merge stopped when both had a text. A file or a vulnerability that stayed twice had no message. Decided by the maintainer on 2027-01-02.
+
+- **A. Correct both (adopted).**
+- B. Add only the message.
+- C. Do nothing.
+
+`pair_in_same_container` runs after every rule for packages. Its key has the container, the name, and the hash, and it runs again until it finds no new pair, because a file contains snippets and can contain files. The alternative, a check of the container after the pairing, fails when one input has the file in two packages. The order then decides which file pairs, and the check can only reject that pair.
+
+Syft states the container of a file in SPDX 2.3 and not in CycloneDX. An absent container contradicts nothing, so such a file joins when each input has one candidate. Without this rule, 22 files of `cli` in two SBOMs of one scan stayed twice. With several candidates, the report has all of them.
+
+The root of a Syft scan has no Package URL and no version, so the roots of two scans do not join. Their files stay apart too: 18 files of `cli` in two versions.
+
+SHA-1 still joins no files, because two contents can have one SHA-1. Two Android images from `ci.android.com` have 3,865 names with one SHA-1 in both. Of these, 1,949 are in no component, and the report has them. The others are in `PRODUCT` packages with different versions, and the report does not have them.
+
+The document and its `software_Sbom` are not containers, because each input has its own, and `merge` replaces both with one. An IRI that a later input defines for another package means that package.
+
+An input can have one package several times. The rules for packages then pair the copies by their order. When the order differs, equal files of the copies stay apart. To pair the copies by their files is a change of the rules for packages and not part of this decision.
+
+Two files that contain each other join no files of another input, because each of them waits for the other. The pairing also repeats for each level of files in files: a chain of 5,000 files takes 34 s. No real SBOM has either of them.

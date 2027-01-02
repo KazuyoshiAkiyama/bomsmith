@@ -581,6 +581,138 @@ class Merge(unittest.TestCase):
         self.assertEqual([i["merged"] for i in report["inputs"]], [0, 1])
         self.assert_conforms(out)
 
+    def with_license_file_in(self, number, *packages, algorithm="sha256", version="1", **values):
+        document = self.app(number, iri=f"https://e.org/{number}#root", software_packageUrl=f"pkg:npm/root{number}@1", name=f"root{number}", software_packageVersion="1")
+        add = lambda kind, place, **more: document["@graph"].append({"type": kind, "spdxId": f"https://e.org/{number}#{place}", "creationInfo": "_:c", **more})
+        for place, package in enumerate(packages):
+            add("software_File", f"f{place}", name="./LICENSE", verifiedUsing=[{"type": "Hash", "algorithm": algorithm, "hashValue": "a" * (64 if algorithm == "sha256" else 40)}], **values)
+            if package:
+                add("software_Package", f"p{place}", name=package, software_packageVersion=version, software_packageUrl=f"pkg:npm/{package}@{version}")
+                add("Relationship", f"r{place}", **{"from": f"https://e.org/{number}#p{place}", "to": [f"https://e.org/{number}#f{place}"], "relationshipType": "contains"})
+        return document
+
+    def in_one_package(self, document):
+        same = json.loads(re.sub(r"#p\d+", "#p0", json.dumps(document)))
+        first = next(n for n in same["@graph"] if n.get("spdxId", "").endswith("#p0"))
+        same["@graph"] = [n for n in same["@graph"] if n != first or n is first]
+        return same
+
+    def files_with_packages(self, out):
+        names = {n.get("spdxId"): n.get("name") for n in out["@graph"]}
+        contains = [r for r in nodes(out, "Relationship") if r["relationshipType"] == "contains"]
+        return sorted((sorted({names[r["from"]] for r in contains if f["spdxId"] in r["to"]}), f.get("software_copyrightText")) for f in nodes(out, "software_File"))
+
+    def test_an_equal_file_of_another_package_stays_its_own(self):
+        out, report = self.merged(self.with_license_file_in(1, "a", software_copyrightText="(c) a"), self.with_license_file_in(2, "b", software_copyrightText="(c) b"))
+        self.assertEqual(self.files_with_packages(out), [(["a"], "(c) a"), (["b"], "(c) b")])
+        self.assertEqual(report["repeatedFiles"], [])
+        self.assert_conforms(out)
+
+    def test_an_equal_file_of_the_same_package_is_one_in_every_order(self):
+        for places in itertools.permutations(("a", "b", None)):
+            out, report = self.merged(self.with_license_file_in(1, "a", "b", None), self.with_license_file_in(2, *places, software_copyrightText="(c)"))
+            self.assertEqual(self.files_with_packages(out), [([], "(c)"), (["a"], "(c)"), (["b"], "(c)")])
+            self.assertEqual(report["repeatedFiles"], [{"file": "./LICENSE", "component": None, "count": 3}])
+
+    def test_the_table_of_files_in_the_document(self):
+        text = (pathlib.Path(__file__).resolve().parent.parent / "docs/merging.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\| (In .+) \| (In .+) \| (\w+) files? \|$", text, re.MULTILINE)
+        self.assertEqual(len(rows), 5)
+        for *inputs, count in rows:
+            with self.subTest(inputs=inputs):
+                packages = [re.findall(r"`(\w) 1`", cell) or [None] for cell in inputs]
+                out, _ = self.merged(*(self.with_license_file_in(i, *of) for i, of in enumerate(packages, 1)))
+                self.assertEqual(len(nodes(out, "software_File")), {"One": 1, "Two": 2, "Three": 3}[count])
+
+    def test_a_file_without_a_package_joins_the_only_equal_one(self):
+        for first, last, files in ((["a"], [None], [(["a"], None)]), (["a", "b"], [None], [([], None), (["a"], None), (["b"], None)])):
+            for order in ((first, last), (last, first)):
+                out, _ = self.merged(*(self.with_license_file_in(i, *places) for i, places in enumerate(order, 1)))
+                self.assertEqual(self.files_with_packages(out), files)
+
+    def test_the_document_is_not_the_package_of_a_file(self):
+        def document(number, package):
+            document = self.with_license_file_in(number, package, software_copyrightText=f"(c) {package}")
+            whole = next(n for n in document["@graph"] if n["type"] == "SpdxDocument")
+            document["@graph"].append({"type": "Relationship", "spdxId": f"https://e.org/{number}#whole", "creationInfo": "_:c", "relationshipType": "contains", "from": whole["spdxId"], "to": [f"https://e.org/{number}#f0"]})
+            return document
+        out, _ = self.merged(document(1, "a"), document(2, "b"))
+        self.assertEqual(sorted(f["software_copyrightText"] for f in nodes(out, "software_File")), ["(c) a", "(c) b"])
+        for order in ((("a", 1), (None, 2)), ((None, 1), ("a", 2))):
+            out, _ = self.merged(*(document(number, package) if package is None else self.with_license_file_in(number, package) for package, number in order))
+            self.assertEqual(len(nodes(out, "software_File")), 1)
+
+    def test_an_iri_that_a_later_input_uses_for_another_package(self):
+        second, third = self.with_license_file_in(2, "a"), self.with_license_file_in(3, "b", software_copyrightText="(c) b")
+        second["@graph"] = [n for n in second["@graph"] if n.get("spdxId") not in ("https://e.org/2#f0", "https://e.org/2#r0")]
+        third = json.loads(json.dumps(third).replace("https://e.org/3#p0", "https://e.org/2#p0"))
+        out, _ = self.merged(self.with_license_file_in(1, "a", software_copyrightText="(c) a"), second, third)
+        self.assertEqual(self.files_with_packages(out), [(["a"], "(c) a"), (["b"], "(c) b")])
+
+    def test_files_with_one_name_and_two_contents_are_two_entries(self):
+        def document(number):
+            document = self.with_license_file_in(number, "a", "a", algorithm="sha1")
+            files = nodes(document, "software_File")
+            files[1]["verifiedUsing"][0]["hashValue"] = "b" * 40
+            return document
+        _, _, report = merge(self.in_one_package(document(1)), self.in_one_package(document(2)))
+        self.assertEqual([entry["count"] for entry in report["repeatedFiles"]], [2, 2])
+
+    def test_files_that_share_hashes_through_a_third_one_are_one_entry(self):
+        def document(number, *hashes_of_files):
+            document = self.with_license_file_in(number, *["a"] * len(hashes_of_files))
+            for file, hashes in zip(nodes(document, "software_File"), hashes_of_files):
+                file["verifiedUsing"] = [{"type": "Hash", "algorithm": kind, "hashValue": digit * {"sha1": 40, "md5": 32}[kind]} for kind, digit in hashes.items()]
+            return document
+        _, _, report = merge(*map(self.in_one_package, (document(1, {"sha1": "1"}, {"md5": "2"}), document(2, {"sha1": "1", "md5": "3"}, {"sha1": "4", "md5": "2"}), document(3, {"sha1": "4", "md5": "3"}))))
+        self.assertEqual(report["repeatedFiles"], [{"file": "./LICENSE", "component": "a 1", "count": 5}])
+
+    def test_the_document_of_another_input_is_not_the_package_of_a_file(self):
+        first, second = self.with_license_file_in(1, "a"), self.with_license_file_in(2, None)
+        document = next(n for n in first["@graph"] if n["type"] == "SpdxDocument")["spdxId"]
+        second["@graph"].append({"type": "Relationship", "spdxId": "https://e.org/2#whole", "creationInfo": "_:c", "relationshipType": "contains", "from": document, "to": ["https://e.org/2#f0"]})
+        next(n for n in second["@graph"] if n["type"] == "SpdxDocument")["import"] = [{"type": "ExternalMap", "externalSpdxId": document}]
+        for order in ((first, second), (second, first)):
+            out, _ = self.merged(*order)
+            self.assertEqual(len(nodes(out, "software_File")), 1)
+
+    def test_a_file_that_stays_twice_is_reported(self):
+        for second, component in (("a", "a 1"), (None, None)):
+            p, _, report = merge(self.with_license_file_in(1, "a", algorithm="sha1"), self.with_license_file_in(2, second, algorithm="sha1"))
+            self.assertEqual(report["repeatedFiles"], [{"file": "./LICENSE", "component": component, "count": 2}])
+            self.assertIn(f"info: 1 files are in the output more than once: ./LICENSE{' in a 1' if component else ''} (2)", p.stdout + p.stderr)
+
+    def test_a_snippet_is_the_same_only_in_the_same_file(self):
+        def document(number, package):
+            document = self.with_license_file_in(number, package)
+            document["@graph"].append({"type": "software_Snippet", "spdxId": f"https://e.org/{number}#s", "creationInfo": "_:c", "software_snippetFromFile": f"https://e.org/{number}#f0",
+                                       "verifiedUsing": [{"type": "Hash", "algorithm": "sha256", "hashValue": "c" * 64}]})
+            return document
+        for package, count in (("a", 1), ("b", 2)):
+            out, _ = self.merged(document(1, "a"), document(2, package))
+            self.assertEqual(len(nodes(out, "software_Snippet")), count)
+
+    def test_a_vulnerability_that_stays_twice_is_reported(self):
+        documents = [self.with_license_file_in(i, "a") for i in (1, 2)]
+        for i, document in enumerate(documents, 1):
+            document["@graph"].append({"type": "security_Vulnerability", "spdxId": f"https://e.org/{i}#v", "creationInfo": "_:c", "name": "CVE-2026-0001", "description": f"text {i}"})
+        p, _, report = merge(*documents)
+        self.assertEqual(report["repeatedVulnerabilities"], [{"vulnerability": "CVE-2026-0001", "count": 2}])
+        self.assertIn("info: 1 vulnerabilities are in the output more than once: CVE-2026-0001 (2)", p.stdout + p.stderr)
+
+    def test_an_identifier_and_not_the_title_says_which_vulnerability_it_is(self):
+        def document(number, title, identifier):
+            document = self.with_license_file_in(number, "a")
+            document["@graph"].append({"type": "security_Vulnerability", "spdxId": f"https://e.org/{number}#v", "creationInfo": "_:c", "name": title,
+                                       "externalIdentifier": [{"type": "ExternalIdentifier", "externalIdentifierType": "securityOther", "identifier": identifier}]})
+            return document
+        for first, last, repeated in ((("Buffer overflow", "GHSA-1"), ("Buffer overflow", "GHSA-2"), []),
+                                      (("Overflow", "GHSA-1"), ("Overflow", "GHSA-2"), []),
+                                      (("Title 1", "GHSA-1"), ("Title 2", "GHSA-1"), [{"vulnerability": "GHSA-1", "count": 2}]),
+                                      (("Title 1", "CVE-2026-1"), ("Title 2", "cve-2026-1"), [{"vulnerability": "CVE-2026-1", "count": 2}])):
+            _, _, report = merge(document(1, *first), document(2, *last))
+            self.assertEqual(report["repeatedVulnerabilities"], repeated)
+
     def versions_with_purls(self, *purls_of_inputs, **options):
         documents = [spdx2(*(package("a", "1", purl, id=f"{place}-{i}") for i, purl in enumerate(purls)), namespace=f"https://e.org/{place}")
                      for place, purls in enumerate(purls_of_inputs)]

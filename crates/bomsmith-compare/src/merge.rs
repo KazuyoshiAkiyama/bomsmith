@@ -15,11 +15,13 @@ use crate::document::{
     remove_with_dependents, retain_objects, types,
 };
 use crate::drift::{fits_with_wildcard, one_of, text};
-use crate::identity::same;
+use crate::identity::{Contained, ContainersOfContent, same};
 use crate::input_statements::{OfInput, WHOLE, quote};
 use crate::purl::{name_and_version, qualifiers_only_add_details, with_normal_epoch_and_distro};
 use crate::text::{canonical_purl, digest};
-use crate::vex::{About, Claim, Claims, Identities, claims, take_out_products};
+use crate::vex::{
+    About, Claim, Claims, Identities, claims, take_out_products, vulnerability_names,
+};
 
 const AGENTS: [&str; 5] = ["Person", "Organization", "SoftwareAgent", "Agent", "Tool"];
 
@@ -160,6 +162,8 @@ pub struct Merged {
     unused: Vec<usize>,
     only_in_vex: Vec<String>,
     repeated: BTreeMap<String, usize>,
+    repeated_files: Vec<(FileInComponent, usize)>,
+    repeated_vulnerabilities: BTreeMap<String, usize>,
     joined_ends: BTreeSet<JoinedEnds>,
     corrected_statement_of_component: Vec<(String, &'static str)>,
 }
@@ -175,6 +179,110 @@ fn count_by_repeated_label(components: &[Component]) -> BTreeMap<String, usize> 
         *repeated.entry(label).or_default() += count;
     }
     repeated
+}
+
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct FileInComponent {
+    file: String,
+    component: Option<String>,
+}
+
+fn that_can_be_one_file<'g>(
+    files: BTreeSet<&'g Term>,
+    containers: &'g ContainersOfContent,
+) -> BTreeMap<Option<&'g Term>, BTreeSet<&'g Term>> {
+    if files.iter().any(|file| !containers.contains_key(file)) {
+        return BTreeMap::from([(None, files)]);
+    }
+    let mut in_container: BTreeMap<_, BTreeSet<&Term>> = BTreeMap::new();
+    for file in files {
+        for container in &containers[file] {
+            in_container
+                .entry(Some(container))
+                .or_default()
+                .insert(file);
+        }
+    }
+    in_container
+}
+
+fn count_connected(groups: Vec<BTreeSet<&Term>>) -> Vec<usize> {
+    let mut connected: Vec<BTreeSet<&Term>> = Vec::new();
+    let mut place_of: HashMap<&Term, usize> = HashMap::new();
+    for mut group in groups {
+        let places = group.iter().filter_map(|node| place_of.get(node).copied());
+        for place in places.collect::<BTreeSet<usize>>() {
+            group.append(&mut connected[place]);
+        }
+        place_of.extend(group.iter().map(|node| (*node, connected.len())));
+        connected.push(group);
+    }
+    let counts = connected.iter().map(BTreeSet::len);
+    counts.filter(|count| *count > 0).collect()
+}
+
+fn count_repeated_files(
+    containers: &ContainersOfContent,
+    components: &[Component],
+    label_of: &HashMap<&Term, String>,
+) -> Vec<(FileInComponent, usize)> {
+    let mut equal: BTreeMap<(&str, &str), Vec<&Component>> = BTreeMap::new();
+    for file in components.iter().filter(|c| c.kind == "file") {
+        if let Some(name) = file.compared(Field::Name) {
+            for hash in file.all(Field::Hashes) {
+                let files = equal.entry((name, &hash.compared)).or_default();
+                files.push(file);
+            }
+        }
+    }
+    let mut found: BTreeMap<FileInComponent, Vec<BTreeSet<&Term>>> = BTreeMap::new();
+    for files in equal.values().filter(|files| files.len() > 1) {
+        let name = files[0].shown(Field::Name).unwrap_or_default();
+        let files: BTreeSet<&Term> = files.iter().map(|file| &file.node).collect();
+        for (container, files) in that_can_be_one_file(files, containers) {
+            if files.len() > 1 {
+                let named = |node: &Term| match label_of.get(node) {
+                    Some(label) => label.clone(),
+                    None => key(node).into(),
+                };
+                let place = FileInComponent {
+                    file: name.to_owned(),
+                    component: container.map(named),
+                };
+                found.entry(place).or_default().push(files);
+            }
+        }
+    }
+    let found = found.into_iter().flat_map(|(place, groups)| {
+        let counts = count_connected(groups).into_iter();
+        counts.map(move |count| (place.clone(), count))
+    });
+    found.collect()
+}
+
+fn count_repeated_vulnerabilities(graph: &Graph) -> BTreeMap<String, usize> {
+    let mut nodes_of: BTreeMap<String, (String, BTreeSet<&Term>)> = BTreeMap::new();
+    let nodes = graph.nodes.iter();
+    for (node, _) in nodes.filter(|(_, of)| is_a(of, "security_Vulnerability")) {
+        let names = vulnerability_names(graph, node);
+        let has_only_titles = !names.iter().any(|name| is_identifier(name));
+        for name in names {
+            if has_only_titles || is_identifier(&name) {
+                let entry = nodes_of.entry(name.to_uppercase());
+                entry.or_insert((name, BTreeSet::new())).1.insert(node);
+            }
+        }
+    }
+    let mut seen = HashSet::new();
+    let repeated = nodes_of.into_values();
+    let repeated = repeated.filter(|(_, nodes)| nodes.len() > 1 && seen.insert(nodes.clone()));
+    repeated.map(|(name, nodes)| (name, nodes.len())).collect()
+}
+
+/// `CVE-2026-0001` and `GHSA-jfh8-c2jp-5v3q`, and not `Log4Shell`.
+fn is_identifier(name: &str) -> bool {
+    let has_digit = name.contains(|c: char| c.is_ascii_digit());
+    has_digit && name.contains('-') && !name.contains(char::is_whitespace)
 }
 
 fn says_nothing(term: &Term) -> bool {
@@ -339,6 +447,35 @@ fn inputs_and_outputs(graph: &Graph) -> InputsAndOutputs {
     found
 }
 
+fn is_collection(properties: &Properties) -> bool {
+    let classes = ["SpdxDocument", "software_Sbom", "Bom", "Bundle"];
+    classes.iter().any(|class| is_a(properties, class))
+}
+
+fn containers(graph: &Graph, collections: &HashSet<Term>) -> ContainersOfContent {
+    let components: HashSet<&Term> = Sbom::component_nodes(graph).collect();
+    let is_external = |of: &Term| !graph.nodes.contains_key(of) && !collections.contains(of);
+    let can_contain = |of: &&Term| components.contains(of) || is_external(of);
+    let mut found = ContainersOfContent::new();
+    for (node, properties) in &graph.nodes {
+        for file in objects(properties, "software_snippetFromFile") {
+            let files = found.entry(node.clone()).or_default();
+            files.insert(file.clone());
+        }
+        let mut kinds = objects(properties, "relationshipType");
+        let contains = kinds.any(|kind| member("RelationshipType", &key(kind)) == Some("contains"));
+        if contains || is_distribution(properties) {
+            for from in objects(properties, "from").filter(can_contain) {
+                for to in objects(properties, "to") {
+                    let containers = found.entry(to.clone()).or_default();
+                    containers.insert(from.clone());
+                }
+            }
+        }
+    }
+    found
+}
+
 /// Elements with an equal identity are one. A build without a known input or output has none,
 /// because builds of different products can have equal properties.
 fn identity(
@@ -401,6 +538,7 @@ struct Merger<'s> {
     resolutions: &'s Resolutions,
     used: HashSet<usize>,
     new: NewDocument,
+    collections: HashSet<Term>,
     out: Graph,
     names: Vec<String>,
     profiles: Vec<BTreeSet<Term>>,
@@ -578,11 +716,17 @@ pub fn merge(
         Some(namespace) => namespace.to_owned(),
         None => format!("urn:bomsmith:merge:{}#", &digest(&ids.join("\n"))[..32]),
     };
+    let new = NewDocument::new(&namespace);
+    let nodes = parts.iter().flat_map(|part| &part.graph.nodes);
+    let collections = nodes.filter(|(_, properties)| is_collection(properties));
+    let collections = collections.map(|(node, _)| node);
+    let collections = collections.chain([&new.document, &new.sbom]).cloned();
     let mut merger = Merger {
         settings,
         resolutions,
         used: HashSet::new(),
-        new: NewDocument::new(&namespace),
+        collections: collections.collect(),
+        new,
         out: Graph::default(),
         names: Vec::new(),
         profiles: Vec::new(),
@@ -613,6 +757,17 @@ pub fn merge(
         false => Corrected::default(),
     };
     let label_of: HashMap<&Term, String> = components.iter().map(|c| (&c.node, label(c))).collect();
+    let (repeated_files, repeated_vulnerabilities) = match is_complete {
+        true => (
+            count_repeated_files(
+                &containers(&merger.out, &merger.collections),
+                &components,
+                &label_of,
+            ),
+            count_repeated_vulnerabilities(&merger.out),
+        ),
+        false => Default::default(),
+    };
     let named = |node: &Term| {
         label_of
             .get(node)
@@ -680,6 +835,8 @@ pub fn merge(
         inputs,
         components,
         repeated,
+        repeated_files,
+        repeated_vulnerabilities,
         joined_ends: merger.joined_ends,
         corrected_statement_of_component: corrected,
         unused,
@@ -710,14 +867,6 @@ impl Merger<'_> {
         let classes = self.settings.classes;
         let of_first = Sbom::new(&self.out, classes).components;
         let of_last = Sbom::new(&graph, classes).components;
-        let pairs: Vec<Pair> = same(&of_first, &of_last)
-            .into_iter()
-            .enumerate()
-            .filter_map(|(a, b)| {
-                let (first, last) = (&of_first[a], &of_last[b?]);
-                Some(Pair { first, last })
-            })
-            .collect();
         let keeps_its_name = |(node, _): &(&Term, &Term)| {
             let own = graph.nodes.get(node);
             own.is_none_or(|properties| is_a(properties, "build_Build"))
@@ -725,6 +874,19 @@ impl Merger<'_> {
         let replaced = self.replaced_by.iter().filter(keeps_its_name);
         let mut new_name: HashMap<Term, Term> = replaced
             .map(|(node, new)| (node.clone(), new.clone()))
+            .collect();
+        let contained = Contained {
+            in_first: &containers(&self.out, &self.collections),
+            in_last: &containers(&graph, &self.collections),
+            name_in_first: &new_name,
+        };
+        let pairs: Vec<Pair> = same(&of_first, &of_last, &contained)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(a, b)| {
+                let (first, last) = (&of_first[a], &of_last[b?]);
+                Some(Pair { first, last })
+            })
             .collect();
         let of_pairs = pairs.iter();
         new_name.extend(of_pairs.map(|pair| (pair.last.node.clone(), pair.first.node.clone())));
@@ -2237,13 +2399,40 @@ impl Merged {
         for name in &self.only_in_vex {
             line(format!("warning: only a VEX document has {name}"));
         }
-        if !self.repeated.is_empty() {
-            let count = self.repeated.len();
-            let first = self.repeated.iter().take(3);
-            let first = first.map(|(label, count)| format!("{label} ({count})"));
-            let rest = if count > 3 { ", ..." } else { "" };
+        let files = self.repeated_files.iter().map(|(place, count)| {
+            let component = place.component.iter().map(|of| format!(" in {of}"));
+            let component: String = component.collect();
+            (format!("{}{component}", place.file), *count)
+        });
+        let components = self
+            .repeated
+            .iter()
+            .map(|(name, count)| (name.clone(), *count));
+        let vulnerabilities = self.repeated_vulnerabilities.iter();
+        let vulnerabilities = vulnerabilities.map(|(name, count)| (name.clone(), *count));
+        for (text, found) in [
+            (
+                "names and versions are on several components",
+                Vec::from_iter(components),
+            ),
+            (
+                "files are in the output more than once",
+                Vec::from_iter(files),
+            ),
+            (
+                "vulnerabilities are in the output more than once",
+                Vec::from_iter(vulnerabilities),
+            ),
+        ] {
+            if found.is_empty() {
+                continue;
+            }
+            let first = found.iter().take(3);
+            let first = first.map(|(name, count)| format!("{name} ({count})"));
+            let rest = if found.len() > 3 { ", ..." } else { "" };
             line(format!(
-                "info: {count} names and versions are on several components: {}{rest}",
+                "info: {} {text}: {}{rest}",
+                found.len(),
                 Vec::from_iter(first).join(", ")
             ));
         }
@@ -2345,6 +2534,20 @@ impl Merged {
                 ("count", count(*times)),
             ])
         });
+        let repeated_files = self.repeated_files.iter().map(|(place, times)| {
+            let component = place.component.as_deref().map_or(Json::Null, Into::into);
+            Json::object([
+                ("file", place.file.as_str().into()),
+                ("component", component),
+                ("count", count(*times)),
+            ])
+        });
+        let repeated_vulnerabilities = self.repeated_vulnerabilities.iter().map(|(name, times)| {
+            Json::object([
+                ("vulnerability", name.as_str().into()),
+                ("count", count(*times)),
+            ])
+        });
         let joined_ends = self.joined_ends.iter().map(|ends| {
             Json::object([
                 ("component", ends.component.as_str().into()),
@@ -2366,6 +2569,11 @@ impl Merged {
             ("replaced", replaced),
             ("onlyInVex", Json::Array(only_in_vex.collect())),
             ("repeated", Json::Array(repeated.collect())),
+            ("repeatedFiles", Json::Array(repeated_files.collect())),
+            (
+                "repeatedVulnerabilities",
+                Json::Array(repeated_vulnerabilities.collect()),
+            ),
             ("dependencies", Json::Array(corrected.collect())),
             ("joinedEnds", Json::Array(joined_ends.collect())),
         ]);
@@ -2375,6 +2583,8 @@ impl Merged {
             "replaced",
             "onlyInVex",
             "repeated",
+            "repeatedFiles",
+            "repeatedVulnerabilities",
             "dependencies",
             "joinedEnds",
             "input",
@@ -2382,6 +2592,8 @@ impl Merged {
             "merged",
             "leftOut",
             "inAnnotation",
+            "file",
+            "vulnerability",
             "component",
             "relationshipType",
             "field",

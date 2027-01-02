@@ -11,7 +11,7 @@ use bomsmith_model::vocabulary::{iri, member, short};
 use crate::document::is_a;
 use crate::text::{canonical_expression, canonical_purl, digest, joined, names_in, with_names};
 
-const PACKAGE: &str = "package";
+pub(crate) const PACKAGE: &str = "package";
 const CLASSES: [(&str, &str); 5] = [
     ("software_Package", PACKAGE),
     ("software_File", "file"),

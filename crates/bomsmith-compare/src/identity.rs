@@ -1,10 +1,10 @@
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::Hash;
 
 use bomsmith_model::graph::{Term, key};
 
-use crate::component::{Component, Field, Sbom, Value, is_no_assertion};
+use crate::component::{Component, Field, PACKAGE, Sbom, Value, is_no_assertion};
 use crate::diff::label;
 use crate::purl::{name_and_version, with_normal_epoch_and_distro};
 
@@ -255,7 +255,19 @@ fn has_known_supplier(c: &Component) -> bool {
     supplier.is_some_and(|supplier| !supplier.is_empty() && !is_no_assertion(supplier))
 }
 
-pub(crate) fn same(first: &[Component], last: &[Component]) -> Vec<Option<usize>> {
+pub(crate) type ContainersOfContent = HashMap<Term, BTreeSet<Term>>;
+
+pub(crate) struct Contained<'c> {
+    pub in_first: &'c ContainersOfContent,
+    pub in_last: &'c ContainersOfContent,
+    pub name_in_first: &'c HashMap<Term, Term>,
+}
+
+pub(crate) fn same(
+    first: &[Component],
+    last: &[Component],
+    contained: &Contained,
+) -> Vec<Option<usize>> {
     let mut matcher = Matcher::new(first, last);
     matcher.makes_one = true;
     matcher.pass_one_version(|c| c.compared(Field::Name));
@@ -269,7 +281,34 @@ pub(crate) fn same(first: &[Component], last: &[Component]) -> Vec<Option<usize>
     });
     matcher.pair_one_to_one(|purl, c| (purl, c.values.get(&Field::Hashes)));
     matcher.pair_one_to_one(|purl, _| purl);
+    while matcher.pair_in_same_container(contained) || matcher.pair_without_container(contained) {}
     matcher.new_of_old
+}
+
+#[derive(Clone, Copy)]
+enum Side {
+    Old,
+    New,
+}
+
+fn content_keys(c: &Component) -> Vec<(&'static str, &Value, Option<&str>)> {
+    match c.kind {
+        PACKAGE => Vec::new(),
+        _ => hash_keys(c, true, c.compared(Field::Name)),
+    }
+}
+
+fn containers_of<'t>(
+    containers: &'t ContainersOfContent,
+    component: &Component,
+    name: impl Fn(&'t Term) -> &'t Term,
+) -> BTreeSet<Option<Term>> {
+    let containers = containers.get(&component.node).into_iter().flatten();
+    let containers: BTreeSet<_> = containers.map(|of| Some(name(of).clone())).collect();
+    if containers.is_empty() {
+        return BTreeSet::from([None]);
+    }
+    containers
 }
 
 impl<'c> Matcher<'c> {
@@ -292,13 +331,66 @@ impl<'c> Matcher<'c> {
         if makes_one {
             self.pair_one_iri_with_one_version();
         }
-        self.pass(false, |c| hash_keys(c, makes_one, beside_hash(c)));
+        self.pass(false, |c| {
+            if makes_one && c.kind != PACKAGE {
+                return Vec::new();
+            }
+            hash_keys(c, makes_one, beside_hash(c))
+        });
         self.pass(false, |c| {
             if makes_one && !has_known_supplier(c) {
                 return Vec::new();
             }
             supplier_keys(c)
         });
+    }
+
+    fn pair_in_same_container(&mut self, contained: &Contained) -> bool {
+        let pairs = self.new_of_old.iter().enumerate();
+        let pairs = pairs.filter_map(|(a, b)| Some((&self.new[(*b)?].node, &self.old[a].node)));
+        let paired: HashMap<&Term, &Term> = pairs.collect();
+        let name_in_first = |node| match paired.get(node) {
+            Some(first) => first,
+            None => contained.name_in_first.get(node).unwrap_or(node),
+        };
+        let in_first: HashSet<&Term> = self.old.iter().map(|c| &c.node).collect();
+        let groups = self.groups_by_side(|c, side| {
+            let containers = match side {
+                Side::Old => containers_of(contained.in_first, c, |node| {
+                    match in_first.contains(node) {
+                        true => node,
+                        false => name_in_first(node),
+                    }
+                }),
+                Side::New => containers_of(contained.in_last, c, name_in_first),
+            };
+            let hashes = content_keys(c);
+            let keys = containers.into_iter();
+            let keys = keys.flat_map(|of| hashes.iter().map(move |hash| (of.clone(), *hash)));
+            keys.collect()
+        });
+        let before = paired.len();
+        for group in groups.into_values() {
+            self.settle(group, false);
+        }
+        self.new_of_old.iter().flatten().count() > before
+    }
+
+    fn pair_without_container(&mut self, contained: &Contained) -> bool {
+        let mut has_pair = false;
+        for group in self.groups(content_keys).into_values() {
+            let ([a], [b]) = (&group.old[..], &group.new[..]) else {
+                continue;
+            };
+            let has_container = contained.in_first.contains_key(&self.old[*a].node)
+                && contained.in_last.contains_key(&self.new[*b].node);
+            let is_open = self.is_old_open[*a] && self.is_new_open[*b];
+            if is_open && !has_container && self.can_pair(*a, *b) {
+                self.pair(*a, *b);
+                has_pair = true;
+            }
+        }
+        has_pair
     }
 
     fn pair_one_iri_with_one_version(&mut self) {
@@ -320,21 +412,29 @@ impl<'c> Matcher<'c> {
     }
 
     fn groups<K: Ord>(&self, keys: impl Fn(&'c Component) -> Vec<K>) -> BTreeMap<K, Group> {
+        self.groups_by_side(|c, _| keys(c))
+    }
+
+    fn groups_by_side<K: Ord>(
+        &self,
+        keys: impl Fn(&'c Component, Side) -> Vec<K>,
+    ) -> BTreeMap<K, Group> {
         let mut groups: BTreeMap<K, Group> = BTreeMap::new();
-        let sides = [(self.old, &self.is_old_open), (self.new, &self.is_new_open)];
-        for (side, (components, is_open)) in sides.into_iter().enumerate() {
+        let sides = [
+            (Side::Old, self.old, &self.is_old_open),
+            (Side::New, self.new, &self.is_new_open),
+        ];
+        for (side, components, is_open) in sides {
             for (place, component) in components.iter().enumerate().filter(|(p, _)| is_open[*p]) {
-                for key in keys(component) {
+                for key in keys(component, side) {
                     let group = groups.entry(key).or_insert(Group {
                         old: Vec::new(),
                         new: Vec::new(),
                     });
-                    let members = [&mut group.old, &mut group.new];
-                    members
-                        .into_iter()
-                        .nth(side)
-                        .into_iter()
-                        .for_each(|m| m.push(place));
+                    match side {
+                        Side::Old => group.old.push(place),
+                        Side::New => group.new.push(place),
+                    }
                 }
             }
         }

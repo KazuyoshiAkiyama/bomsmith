@@ -30,6 +30,8 @@
   "replaced": [],
   "onlyInVex": [],
   "repeated": [],
+  "repeatedFiles": [],
+  "repeatedVulnerabilities": [],
   "dependencies": [],
   "joinedEnds": []
 }

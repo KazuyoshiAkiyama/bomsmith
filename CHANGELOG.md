@@ -23,6 +23,8 @@ This file lists the changes in each version of bomsmith that a user can notice.
 - `merge` removes an annotation on a relationship that it left out, also when the annotation is in another input. Before, the annotation referred to an element that the output did not have.
 - `merge` joins two components with one SPDX 3 IRI and one name when only one input has the version. Before, it exited with 2.
 - `merge` prints an `info:` line when several components of the output have one name and version. `repeated` in the report lists them.
+- `merge` no longer joins two files with one name and one hash when different components contain them, and no longer joins two snippets of different files. Before, `./LICENSE` of two packages became one file, and the copyright text of one package also applied to the other.
+- `merge` prints an `info:` line when the output has a file or a vulnerability more than once. `repeatedFiles` and `repeatedVulnerabilities` in the report list them.
 - `merge` no longer writes that a component has no dependencies when another input has some. A complete list that lacks a dependency of another input is no longer marked as complete. An `info:` line counts these components, and `dependencies` in the report lists them. Before, the output had both statements.
 - `merge` writes each `dependsOn` target of a component once for each scope. Before, two relationships could have the same target.
 - `merge` joins two builds with different IRIs only when their inputs and outputs are equal too. Before, builds of different products became one when they had the same type and parameters, and the output stated that each product came from the sources of both.
