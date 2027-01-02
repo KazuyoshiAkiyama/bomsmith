@@ -29,9 +29,9 @@ COMMAND_CASES = ROOT / "tests" / "commands" / "cases.json"
 RECORD = "docs/development/open-questions.md"
 TRANSLATIONS = ROOT / "docs" / "ja" / "pages.json"
 REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith/blob/main"
-DOCUMENTS = {"usage": "Usage", "converting": "How convert and restore keep values", "comparing": "How diff and drift compare SBOMs", "merging": "How merge combines SBOMs", "slicing": "How slice selects components", "conversion-rules": "Conversion rules", "loss-list": "Loss list and restoration", "custom-packs": "Custom rule packs", "roadmap": "Roadmap"}
+DOCUMENTS = {"usage": "Usage", "converting": "How convert and restore keep values", "comparing": "How diff and drift compare SBOMs", "merging": "How merge combines SBOMs", "slicing": "How slice selects components", "vex": "How the vex commands decide about claims", "conversion-rules": "Conversion rules", "loss-list": "Loss list and restoration", "custom-packs": "Custom rule packs", "roadmap": "Roadmap"}
 MENU = {
-    "Use": {"usage.html": "Usage", "converting.html": "How convert and restore keep values", "comparing.html": "How diff and drift compare SBOMs", "merging.html": "How merge combines SBOMs", "slicing.html": "How slice selects components", "custom-packs.html": "Custom rule packs"},
+    "Use": {"usage.html": "Usage", "converting.html": "How convert and restore keep values", "comparing.html": "How diff and drift compare SBOMs", "merging.html": "How merge combines SBOMs", "slicing.html": "How slice selects components", "vex.html": "How the vex commands decide about claims", "custom-packs.html": "Custom rule packs"},
     "Examples": {"conversion-examples/index.html": "Conversion examples", "command-examples/index.html": "Command examples"},
     "Rules": {"conversion-rules.html": "Conversion rules", "loss-list.html": "Loss list and restoration"},
     "Project": {"roadmap.html": "Roadmap", "sbom.html": "SBOM of bomsmith"},
@@ -53,6 +53,7 @@ bomsmith converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX, validates t
   - [How diff and drift compare SBOMs](comparing.html) specifies what `bomsmith diff` and `bomsmith drift` compare, and how a policy decides.
   - [How merge combines SBOMs](merging.html) specifies which components, values, and relationships of the inputs `bomsmith merge` joins.
   - [How slice selects components](slicing.html) specifies which relationships `bomsmith slice` follows, and where it stops.
+  - [How the vex commands decide about claims](vex.html) specifies which claim `bomsmith vex merge` chooses, and which claims `bomsmith vex drift` reports.
   - [Custom rule packs](custom-packs.html) shows how to add the rules of your organization to `bomsmith check`.
 
 ## Examples

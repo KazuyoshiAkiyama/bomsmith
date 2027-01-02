@@ -431,7 +431,7 @@ class Site(unittest.TestCase):
         self.assertEqual({path.name: path.read_text(encoding="utf-8") for path in figures.FOLDER.iterdir()}, drawn, "run scripts/figures.py")
 
     def test_the_figures_of_a_document_have_a_button_for_each_choice(self):
-        for path in ("converting.md", "ja/converting.md", "slicing.md", "ja/slicing.md", "merging.md", "ja/merging.md", "comparing.md", "ja/comparing.md"):
+        for path in ("vex.md", "ja/vex.md", "converting.md", "ja/converting.md", "slicing.md", "ja/slicing.md", "merging.md", "ja/merging.md", "comparing.md", "ja/comparing.md"):
             text = (self.site / path).read_text(encoding="utf-8")
             switches = re.findall(r'<div class="switch">.+</div>', text)
             self.assertEqual([(s.count("<label"), s.count("<svg"), s.count(" checked>")) for s in switches], [(3, 3, 1)] * 2)

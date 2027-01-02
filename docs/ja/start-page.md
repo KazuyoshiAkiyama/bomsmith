@@ -13,6 +13,7 @@ bomsmith は、SPDX 2.3、SPDX 3.0.1、CycloneDX の間で SBOM を変換する�
   - [diff と drift が SBOM を比較する方法](comparing.html)は、`bomsmith diff` と `bomsmith drift` の比較の対象と、ポリシーによる判定の仕様である。
   - [merge が SBOM をまとめる方法](merging.html)は、`bomsmith merge` がまとめるコンポーネント、値、関係の仕様である。
   - [slice がコンポーネントを選択する方法](slicing.html)は、`bomsmith slice` が探索する関係と、停止する条件の仕様である。
+  - [vex コマンドが判定を選択して確認する方法](vex.html)は、`bomsmith vex merge` が選択する判定と、`bomsmith vex drift` が報告する判定の仕様である。
   - [規則パックの書き方](custom-packs.html)は、組織の規則を `bomsmith check` に追加する方法を示す。
 
 ## 実例

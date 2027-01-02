@@ -55,6 +55,7 @@ bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.js
   - [How diff and drift compare SBOMs](/docs/comparing.md) specifies what `bomsmith diff` and `bomsmith drift` compare, and how a policy decides.
   - [How merge combines SBOMs](/docs/merging.md) specifies which components, values, and relationships of the inputs `bomsmith merge` joins.
   - [How slice selects components](/docs/slicing.md) specifies which relationships `bomsmith slice` follows, and where it stops.
+  - [How the vex commands decide about claims](/docs/vex.md) specifies which claim `bomsmith vex merge` chooses, and which claims `bomsmith vex drift` reports.
   - [Write a rule pack](/docs/custom-packs.md) shows how to add the rules of your organization to `bomsmith check`.
 - [Conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/) and [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/) show with real files what bomsmith does. The [conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/) and the [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/) are also in Japanese.
 

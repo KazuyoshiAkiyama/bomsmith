@@ -11,6 +11,7 @@
  "How diff and drift compare SBOMs": "diff と drift が SBOM を比較する方法",
  "How merge combines SBOMs": "merge が SBOM をまとめる方法",
  "How slice selects components": "slice がコンポーネントを選択する方法",
+ "How the vex commands decide about claims": "vex コマンドが判定を選択して確認する方法",
  "Conversion rules": "変換規則",
  "Loss list and restoration": "損失リストと復元",
  "Custom rule packs": "規則パックの書き方",

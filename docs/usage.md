@@ -412,7 +412,7 @@ cosign verify-blob-attestation --key sbom.pub --bundle app.spdx.json.sigstore.js
 
 ## Work with VEX documents
 
-The `vex` commands keep the VEX statements of a product in files of their own.
+The `vex` commands keep the VEX statements of a product in files of their own. [How the vex commands decide about claims](vex.md) specifies with figures how `vex merge` chooses a claim and when `vex drift` reports one.
 
 ### Read a VEX document
 

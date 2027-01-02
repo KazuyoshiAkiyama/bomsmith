@@ -36,6 +36,21 @@ FIGURES = {
         {"input": Choice("Input", "shop, log", "shop"),
          "output": Choice("Output", "shop, log, log-2.0.tgz, MIT", "shop", {"log-2.0.tgz": "software_File", "MIT": "LicenseExpression"}),
          "losses": Choice("Loss list", "log, approved", "")}),
+    "vex-merge": Figure(
+        (560, 206),
+        {"Acme, 1 January": Component(30, 20, "affected"), "Acme, 1 February": Component(30, 84, "not_affected"), "Upstream": Component(30, 148, "affected"),
+         "shop 1.0": Component(400, 84, "CVE-2026-0001")},
+        [(name, "", "shop 1.0", "") for name in ("Acme, 1 January", "Acme, 1 February", "Upstream")],
+        {"inputs": Choice("Inputs", "Acme, 1 January; Acme, 1 February; Upstream; shop 1.0", "shop 1.0"),
+         "newest": Choice("Newest of each author", "Acme, 1 February; Upstream; shop 1.0", "shop 1.0", {"shop 1.0": "violation: conflict"}),
+         "policy": Choice("With a policy", "Acme, 1 February; shop 1.0", "shop 1.0", {"shop 1.0": "not_affected"})}),
+    "vex-drift": Figure(
+        (700, 206),
+        {"not_affected": Component(30, 84, "CVE-2026-0001"), "shop": Component(250, 84, "1.0"), "log": Component(540, 20, "2.0"), "linter": Component(540, 148, "3.0")},
+        [("not_affected", "claim", "shop", ""), ("shop", "dependsOn", "log", "runtime"), ("shop", "dependsOn", "linter", "development")],
+        {"approved": Choice("Approved SBOM", "not_affected, shop, log", "shop"),
+         "version": Choice("version-changed", "not_affected, shop, log", "shop", {"shop": "violation: 1.1"}),
+         "basis": Choice("basis-changed", "not_affected, shop, log", "shop", {"log": "violation: 2.1", "linter": "3.1"})}),
     "convert-files": Figure(
         (640, 206),
         {"INPUT": Component(30, 84, ""), "OUTPUT": Component(260, 20, ""), "LOSSES": Component(260, 148, ""), "RESTORED": Component(490, 84, "")},
@@ -97,7 +112,7 @@ FIGURES = {
 
 
 def names(text: str) -> set[str]:
-    return set(text.split(", ") if "," in text else [text])
+    return set(text.split("; " if ";" in text else ", "))
 
 
 def arrow(figure: Figure, selected: set[str], relationship) -> str:
