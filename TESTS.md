@@ -93,7 +93,3 @@ When reviewing or refactoring tests:
 - Use the appropriate runtime or infrastructure when testing platform-specific behaviour.
 - Avoid permanently skipped tests, commented-out tests and unused test files.
 - Run the relevant tests after making changes. Expand the scope when shared functionality may be affected.
-
-## Source
-
-Mike ([@GalahadXCIX](https://x.com/galahadxcix)) published the text above this section on 2027-01-02 in [a post on X](https://x.com/galahadxcix/status/2139330121324478544). It is unchanged.
