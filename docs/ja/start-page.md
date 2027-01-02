@@ -23,7 +23,7 @@ bomsmith は、SPDX 2.3、SPDX 3.0.1、CycloneDX の間で SBOM を変換する�
 
 ### SPDX 2.3 から SPDX 3.0.1 への文書全体の変換
 
-各ページ（英語）は、SPDX 2.3 の要素が出力のどこに入ったかを示す。ファイルは、リポジトリの [`examples/`](https://github.com/KazuyoshiAkiyama/bomsmith/tree/main/examples) にある。
+各ページは、SPDX 2.3 の要素が出力のどこに入ったかを示す。ファイルは、リポジトリの [`examples/`](https://github.com/KazuyoshiAkiyama/bomsmith/tree/main/examples) にある。
 
 {links}
 

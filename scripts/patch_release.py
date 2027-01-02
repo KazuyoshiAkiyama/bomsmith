@@ -23,6 +23,8 @@ from osv import crate, fetch, scan
 
 MANIFEST = Path("Cargo.toml")
 CHANGELOG = Path("CHANGELOG.md")
+JAPANESE_CHANGELOG = Path("CHANGELOG.ja.md")
+TRANSLATIONS = json.loads((Path(__file__).parent.parent / "docs" / "ja" / "changelog.json").read_text(encoding="utf-8"))
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 
 
@@ -92,8 +94,15 @@ def section(version: str, changes: list, findings: dict) -> str:
     return f"## Version {version}\n\n### Security\n\n{''.join(lines)}\n"
 
 
+def in_japanese(section: str) -> str:
+    for english, japanese in TRANSLATIONS.items():
+        section = re.sub(english, japanese, section, flags=re.MULTILINE)
+    return section
+
+
 def with_section(changelog: str, text: str) -> str:
-    return re.sub(r"(?m)^(?=## Version )", lambda _: text, changelog, count=1)
+    """Put the section before the first version. A heading with a digit is a version in each language."""
+    return re.sub(r"(?m)^(?=## \S+ \d)", lambda _: text, changelog, count=1)
 
 
 def section_of(changelog: str, version: str) -> str:
@@ -157,8 +166,10 @@ def prepare(tree: Path, folder: Path):
     changes = changes_of(before, text_of(tree / LOCK))
     write_version(tree, old, new)
     run("cargo", "update", "--quiet", "--workspace", cwd=tree)
-    for path, change in ((THIRD_PARTY, lambda t: with_new_versions(t, changes)), (CHANGELOG, lambda t: with_section(t, section(new, changes, findings)))):
-        write(tree / path, change(text_of(tree / path)))
+    added = section(new, changes, findings)
+    for path, change in ((THIRD_PARTY, lambda t: with_new_versions(t, changes)), (CHANGELOG, lambda t: with_section(t, added)), (JAPANESE_CHANGELOG, lambda t: with_section(t, in_japanese(added)))):
+        if (tree / path).exists():
+            write(tree / path, change(text_of(tree / path)))
     set_output("candidate", "true")
 
 
@@ -216,9 +227,13 @@ def reasons_to_stop(tree: Path, tag: str) -> list:
             added = section_of(after, new)
             if not added or after.replace(added, "", 1) != before:
                 reasons.append(f"{name} has another change than a section for {new}")
+        elif name == str(JAPANESE_CHANGELOG):
+            if after != with_section(before, in_japanese(section_of(text_of(tree / CHANGELOG), new))):
+                reasons.append(f"{name} has another change than the section of {CHANGELOG}")
         elif after != with_version(before, old, new):
             reasons.append(f"{name} has another change than the version")
-    if not {str(LOCK), str(MANIFEST), str(CHANGELOG)} <= {name for *_, name in changed}:
+    expected = {str(LOCK), str(MANIFEST), str(CHANGELOG), *([str(JAPANESE_CHANGELOG)] if (tree / JAPANESE_CHANGELOG).exists() else [])}
+    if not expected <= {name for *_, name in changed}:
         reasons.append("the lock file, the version, or the changelog did not change")
     try:
         reasons += [f"{f['id']} is still in {f['name']} {f['version']}" for f in shipped_vulnerabilities(tree).values()]
@@ -278,6 +293,7 @@ def record(folder: Path):
     if not run("git", "ls-remote", "origin", f"refs/heads/{branch}"):
         write_version(Path("."), old, new)
         write(CHANGELOG, with_section(text_of(CHANGELOG), release["section"]))
+        write(JAPANESE_CHANGELOG, with_section(text_of(JAPANESE_CHANGELOG), in_japanese(release["section"])))
         run("cargo", "update", "--quiet", "--workspace")
         use_bot_identity()
         run("git", "commit", "--quiet", "--all", "-m", title)

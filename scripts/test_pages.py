@@ -68,14 +68,14 @@ class Examples(unittest.TestCase):
 
     def test_each_example_colors_lines_of_its_input_in_both_languages(self):
         for page in self.pages:
-            if page.stem != "index":
+            if page.stem != "index" and "examples" not in page.relative_to(self.site).parts:
                 text = page.read_text(encoding="utf-8")
                 with self.subTest(page=page):
                     self.assertIn("<mark>", text[text.index('<pre class="excerpt">'):text.index("</pre>")])
 
     def test_each_example_colors_the_text_that_says_what_to_look_at(self):
         for page in self.pages:
-            if page.stem != "index":
+            if page.stem != "index" and "examples" not in page.relative_to(self.site).parts:
                 with self.subTest(page=page):
                     self.assertRegex(page.read_text(encoding="utf-8"), r"\n\n## .+\n\n.+\n\{: \.look\}\n\n")
 
@@ -141,7 +141,7 @@ def differences(english: str, japanese: str) -> list[str]:
 
 
 class JapaneseDocuments(unittest.TestCase):
-    PAIRS = {"README.md": "README.ja.md", "examples/README.md": "examples/README.ja.md", "spec-sources/packs/README.md": "spec-sources/packs/README.ja.md",
+    PAIRS = {"README.md": "README.ja.md", "CHANGELOG.md": "CHANGELOG.ja.md", "examples/README.md": "examples/README.ja.md", "spec-sources/packs/README.md": "spec-sources/packs/README.ja.md",
              **{f"docs/{name}.md": f"docs/ja/{name}.md" for name in build_pages.DOCUMENTS}}
 
     def assert_same_structure(self, english: str, japanese: str):
@@ -176,6 +176,18 @@ class JapaneseDocuments(unittest.TestCase):
                 link = f"[{name}]({'/' + other if path == 'README.md' else os.path.relpath(other, os.path.dirname(path) or '.')})"
                 with self.subTest(path):
                     self.assertIn(link, (build_pages.ROOT / path).read_text(encoding="utf-8").splitlines()[:6])
+
+    def test_no_link_between_the_files_is_broken(self):
+        for path in (path for pair in self.PAIRS.items() for path in pair):
+            for link in link_targets((build_pages.ROOT / path).read_text(encoding="utf-8")):
+                target, _, anchor = link.partition("#")
+                if ":" in target:
+                    continue
+                file = build_pages.ROOT / target[1:] if target.startswith("/") else (build_pages.ROOT / path).parent / target if target else build_pages.ROOT / path
+                with self.subTest(path=path, link=link):
+                    self.assertTrue(file.exists())
+                    if anchor:
+                        self.assertIn(anchor, anchors(file.read_text(encoding="utf-8")))
 
     def test_the_readme_in_the_package_has_links_from_the_root_of_the_repository(self):
         """crates.io resolves a relative link from the folder of the crate."""
@@ -414,6 +426,20 @@ class Site(unittest.TestCase):
                 with self.subTest(page=page):
                     self.assertIn(f"\nlang: {tag}\n---\n", text)
                     self.assertIn(f'<a href="{target}" lang="{other}" hreflang="{other}">', text)
+
+    def test_a_japanese_page_leads_only_to_japanese_pages(self):
+        def is_japanese(file):
+            return file.parent.name == "ja" or file.stem.endswith("-ja")
+        checked = 0
+        for page in [*self.site.rglob("ja/*.md"), *self.site.rglob("ja/*.html")]:
+            text = re.sub(r'<a href="[^"]+" lang="en".*?</a>', "", page.read_text(encoding="utf-8"))
+            for target in {link.partition("#")[0] for link in link_targets(text)}:
+                file = self.file_of(page, target) if target and ":" not in target else None
+                if file and file.suffix in (".md", ".html"):
+                    checked += 1
+                    with self.subTest(page=str(page.relative_to(self.site)), link=target):
+                        self.assertTrue(is_japanese(file))
+        self.assertGreater(checked, 100)
 
     def test_the_menu_of_each_language_has_every_document_and_the_examples(self):
         header = (self.site / "_includes" / "header.html").read_text(encoding="utf-8")

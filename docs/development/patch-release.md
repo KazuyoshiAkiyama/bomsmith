@@ -10,7 +10,7 @@ A release starts from the tag of the last release. It does not start from `main`
 
 - `Cargo.lock` has the vulnerable crates in the versions of `main`. [dependency-update.md](dependency-update.md) describes how these versions get to `main`.
 - `Cargo.toml`, `Cargo.lock`, and each `toolVersion` in the examples and in the documents have the new version.
-- `CHANGELOG.md` has a section with the updated crates and the vulnerabilities.
+- `CHANGELOG.md` has a section with the updated crates and the vulnerabilities, and `CHANGELOG.ja.md` has the same section in Japanese.
 - `THIRD-PARTY.md` has the new versions of the crates.
 
 ## The gate

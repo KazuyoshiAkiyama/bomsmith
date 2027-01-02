@@ -1,5 +1,7 @@
 # Changelog
 
+[Japanese](CHANGELOG.ja.md)
+
 This file lists the changes in each version of bomsmith that a user can notice.
 
 ## Unreleased

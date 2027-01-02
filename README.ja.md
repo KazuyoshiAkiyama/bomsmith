@@ -69,7 +69,7 @@ bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.js
 
 ### プロジェクトの情報
 
-- [変更履歴](CHANGELOG.md)（英語）は、各バージョンの変更点を示す。
+- [変更履歴](CHANGELOG.ja.md)は、各バージョンの変更点を示す。
 - [ロードマップ](docs/ja/roadmap.md)は、変換と検証を土台とする機能とその状態を示す。
 
 bomsmith の開発に参加する場合は、[docs/development/](docs/development/README.md)（英語）から読む。

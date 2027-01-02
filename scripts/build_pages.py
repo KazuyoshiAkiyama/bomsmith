@@ -208,7 +208,7 @@ def node_label(node) -> str:
     return label
 
 
-def mapping_rows(doc_in, doc_out, report):
+def mapping_rows(tr, doc_in, doc_out, report):
     """One row per SPDX 2.3 element: what it became, what else it
     produced, and what was dropped from it."""
     nodes = {n.get("spdxId", ""): n for n in doc_out.get("@graph", [])}
@@ -269,7 +269,7 @@ def mapping_rows(doc_in, doc_out, report):
     rows = []
     doc_node = by_fragment.get(doc_in.get("SPDXID", ""), {})
     rows.append(row(
-        f'document {doc_in.get("SPDXID", "")} "{doc_in.get("name", "")}"',
+        f'{tr("document")} {doc_in.get("SPDXID", "")} "{doc_in.get("name", "")}"',
         node_label(doc_node) if doc_node else "",
         "document",
     ))
@@ -278,7 +278,7 @@ def mapping_rows(doc_in, doc_out, report):
         for item in doc_in.get(key, []):
             node = by_fragment.get(item.get("SPDXID", ""), {})
             rows.append(row(
-                f'{kind} {item.get("SPDXID", "")} "{item.get("name") or item.get("fileName", "")}"',
+                f'{tr(kind)} {item.get("SPDXID", "")} "{item.get("name") or item.get("fileName", "")}"',
                 node_label(node) if node else "",
                 kind,
                 item.get("SPDXID", ""),
@@ -286,7 +286,7 @@ def mapping_rows(doc_in, doc_out, report):
     for item in doc_in.get("hasExtractedLicensingInfos", []):
         node = by_fragment.get(item.get("licenseId", ""), {})
         rows.append(row(
-            f'extracted license {item.get("licenseId", "")} "{item.get("name", "")}"',
+            f'{tr("extracted license")} {item.get("licenseId", "")} "{item.get("name", "")}"',
             node_label(node) if node else "",
             "extracted-license",
             item.get("licenseId", ""),
@@ -306,14 +306,12 @@ def mapping_rows(doc_in, doc_out, report):
                 node = nodes.get(synth["node"], {})
                 became_id = synth["node"]
                 if node:
-                    became = (
-                        f'{node.get("type", "")} {node.get("relationshipType", "")}'
-                        f' from {short_id(node.get("from", ""))}'
-                        f' to {", ".join(short_id(t) for t in node.get("to", []))}'
-                    )
+                    became = tr("{relationship} from {source} to {targets}").format(
+                        relationship=f'{node.get("type", "")} {node.get("relationshipType", "")}',
+                        source=short_id(node.get("from", "")), targets=", ".join(short_id(t) for t in node.get("to", [])))
                 break
         rows.append(row(
-            f"relationship {triple[0]} {triple[1]} {triple[2]}",
+            f"{tr('relationship')} {triple[0]} {triple[1]} {triple[2]}",
             became,
             "relationship",
             triple=triple,
@@ -322,8 +320,13 @@ def mapping_rows(doc_in, doc_out, report):
     return rows
 
 
-def location_text(loc) -> str:
-    parts = [loc.get("kind", "")]
+def detail_text(tr, detail: str) -> str:
+    """A detail is a value of the input or a sentence of bomsmith."""
+    return tr(detail) if detail.startswith("the conversion ") else detail
+
+
+def location_text(tr, loc) -> str:
+    parts = [tr(loc.get("kind", "").replace("-", " "))]
     if loc.get("id"):
         parts.append(loc["id"])
     if loc.get("field"):
@@ -331,46 +334,31 @@ def location_text(loc) -> str:
     return " ".join(parts)
 
 
-def example_page(name: str) -> str:
+def example_page(tr, name: str, other_language: str) -> str:
     base = EXAMPLES / name
-    doc_in = json.loads((base / "input.spdx.json").read_text(encoding="utf-8"))
-    doc_out = json.loads((base / "output.spdx3.json").read_text(encoding="utf-8"))
-    report = json.loads((base / "report.json").read_text(encoding="utf-8"))
-    losses = report.get("losses", [])
-    return f"""---
-title: "Example: {name}"
----
+    doc_in, doc_out, report = (json.loads((base / file).read_text(encoding="utf-8")) for file in ("input.spdx.json", "output.spdx3.json", "report.json"))
+    losses = report["losses"]
+    rules = "../../ja/conversion-rules.html" if tr.tag == "ja" else "../conversion-rules.html"
+    viewer = f"{name}-viewer.html"
+    mapping = table([tr(h) for h in ("SPDX 2.3 element", "Became (SPDX 3.0.1)", "Also produced", "Dropped")], mapping_rows(tr, doc_in, doc_out, report))
+    lost = table([tr(h) for h in ("Pattern", "Location", "Detail")],
+                 [(loss["pattern"].removeprefix("spdx2-to-spdx3/"), location_text(tr, loss["location"]), detail_text(tr, loss.get("detail", ""))) for loss in losses])
+    return f"""{page_head(tr, tr("Example: {name}").format(name=name), [other_language])}
+{tr("The input is SPDX 2.3, and the output is SPDX 3.0.1. Losses: {count}. The [conversion rules]({link}) explain each row.").format(count=len(losses), link=rules)}
+[{tr("Standalone viewer")}]({viewer})
 
-SPDX 2.3 in, SPDX 3.0.1 out. {len(losses)} losses. The
-[conversion rules](../conversion-rules.html) explain each row.
-[Standalone viewer]({name}-viewer.html).
-
-<iframe src="{name}-viewer.html" title="spdx3tohtml: {name}"
+<iframe src="{viewer}" title="spdx3tohtml: {name}"
   style="width:100%;height:640px;border:1px solid #ccc"></iframe>
 
-## Where each SPDX 2.3 element went
+## {tr("Where each SPDX 2.3 element went")}
 
-{table(
-    ["SPDX 2.3 element", "Became (SPDX 3.0.1)", "Also produced", "Dropped"],
-    mapping_rows(doc_in, doc_out, report),
-)}
+{mapping}
 
-## Losses
+## {tr("Losses")}
 
-What the conversion dropped, and why. No field is dropped silently:
-every loss is listed here.
+{tr("The table lists everything that the conversion dropped, and why.")}
 
-{table(
-    ["Pattern", "Location", "Detail"],
-    [
-        (
-            loss["pattern"].removeprefix("spdx2-to-spdx3/"),
-            location_text(loss["location"]),
-            loss.get("detail", ""),
-        )
-        for loss in losses
-    ],
-) if losses else "No losses."}
+{lost}
 """
 
 
@@ -631,6 +619,10 @@ def language_link(japanese, target: str, tag: str) -> str:
     return f'<a href="{target}" lang="{tag}" hreflang="{tag}">{japanese("Japanese") if tag == "ja" else "English"}</a>'
 
 
+def whole_examples() -> list[str]:
+    return sorted(d.name for d in EXAMPLES.iterdir() if (d / "output.spdx3.json").exists())
+
+
 def build_examples(site: Path) -> int:
     english, japanese = languages()
     count = 0
@@ -645,13 +637,18 @@ def build_examples(site: Path) -> int:
             to_english = language_link(japanese, f"../{name}.html", "en")
             (out / f"{name}.md").write_text(page(english, content, to_japanese), encoding="utf-8")
             (out / "ja" / f"{name}.md").write_text(page(japanese, content, to_english), encoding="utf-8")
+    names = whole_examples()
+    (site / "examples" / "ja").mkdir(parents=True)
+    for name in names:
+        (site / "examples" / f"{name}.md").write_text(example_page(english, name, language_link(japanese, f"ja/{name}.html", "ja")), encoding="utf-8")
+        (site / "examples" / "ja" / f"{name}.md").write_text(example_page(japanese, name, language_link(japanese, f"../{name}.html", "en")), encoding="utf-8")
     contents(japanese)
     (site / "_includes").mkdir()
     (site / "_includes" / "header.html").write_text(site_header(english, japanese), encoding="utf-8")
     unused = sorted(set(japanese.translation_by_english) - japanese.used)
     if unused:
         raise SystemExit(f"{TRANSLATIONS.relative_to(ROOT)} has texts that no page uses: {unused}")
-    return count
+    return count + len(names)
 
 
 def redirect(target: str) -> str:
@@ -713,7 +710,7 @@ def page_with_site_links(path: str) -> str:
 
 def index_page(text: str, target: str, names) -> str:
     heading, text = text.split("\n", 1)
-    to_examples = "../examples/" if target.startswith("ja/") else "examples/"
+    to_examples = "../examples/ja/" if target.startswith("ja/") else "examples/"
     links = "\n".join(f"- [{name}]({to_examples}{name}.html)" for name in names)
     return document_head(heading, target) + text.format(links=links)
 
@@ -765,36 +762,19 @@ def main() -> int:
     out = Path(sys.argv[1])
     if out.exists():
         shutil.rmtree(out)
-    (out / "examples").mkdir(parents=True)
+    out.mkdir(parents=True)
 
     tool = shlex.split(os.environ.get("SPDX3TOHTML", "spdx3tohtml"))
-    names = sorted(
-        d.name for d in EXAMPLES.iterdir() if (d / "output.spdx3.json").exists()
-    )
-    for name in names:
-        (out / "examples" / f"{name}.md").write_text(
-            example_page(name), encoding="utf-8"
-        )
-        subprocess.run(
-            tool
-            + [
-                str(EXAMPLES / name / "output.spdx3.json"),
-                "--edit",
-                "off",
-                "--view",
-                "table",
-                "--title",
-                f"bomsmith example: {name}",
-                "-o",
-                str(out / "examples" / f"{name}-viewer.html"),
-            ],
-            check=True,
-        )
+    examples = build_examples(out)
+    names = whole_examples()
+    for tr in languages():
+        for name in names:
+            subprocess.run([*tool, str(EXAMPLES / name / "output.spdx3.json"), "--edit", "off", "--lang", tr.tag, "--view", "table",
+                            "--title", tr("Example: {name}").format(name=name), "-o", str(out / path_in_language(tr, f"examples/{name}-viewer.html"))], check=True)
 
     (out / "ja").mkdir()
     for path, name in PUBLISHED.items():
         (out / name.replace(".html", ".md")).write_text(page_with_site_links(path), encoding="utf-8")
-    examples = build_examples(out)
     build_sbom(out, Path(sys.argv[2]), tool)
     (out / "judgments").mkdir()
     (out / "judgments" / "index.html").write_text(redirect("../conversion-examples/"), encoding="utf-8")
@@ -805,7 +785,7 @@ def main() -> int:
     (out / "assets").mkdir()
     for name in ("logo-512.png", "favicon.png", "site.css"):
         shutil.copy(ROOT / "docs" / "assets" / name, out / "assets" / name)
-    print(f"built {out} with {len(names)} whole documents and {examples} examples in each language")
+    print(f"built {out} with {examples} examples in each language, {len(names)} of them whole documents")
     return 0
 
 

@@ -52,7 +52,7 @@ class Repository(unittest.TestCase):
         self.git("config", "user.name", "t")
         self.git("config", "user.email", "t@example.com")
         self.write(self.main, {"Cargo.lock": lock(a="1.0.1", b="1.0.0", tool="1.0.0", quiet="1.0.0"), "Cargo.toml": manifest("0.2.0"), "THIRD-PARTY.md": "| a | 1.0.1 | MIT |\n| b | 1.0.0 | MIT |\n",
-                               "CHANGELOG.md": "# Changelog\n\n## Version 0.2.0\n\n- First.\n", "src.rs": "code\n", "losses.json": losses("0.2.0", "0.2.0")})
+                               "CHANGELOG.md": "# Changelog\n\n## Version 0.2.0\n\n- First.\n", "CHANGELOG.ja.md": f"# J\n\n{pr.in_japanese('## Version 0.2.0')}\n\n- J.\n", "src.rs": "code\n", "losses.json": losses("0.2.0", "0.2.0")})
         self.commit("release")
         for tag in ("v0.2.0", "v0.1.9", "v0.10"):
             self.git("tag", tag)
@@ -82,8 +82,10 @@ class Repository(unittest.TestCase):
         before, after = lock(a="1.0.1", b="1.0.0", tool="1.0.0", quiet="1.0.0"), lock("0.2.1", a="1.0.3", b="1.0.0", tool="1.0.0", quiet="1.0.0")
         pr.write_version(self.tree, "0.2.0", "0.2.1")
         changes = pr.changes_of(before, after)
+        added = pr.section("0.2.1", changes, scan(pr.locked(before)))
         self.write(self.tree, {"Cargo.lock": after, "THIRD-PARTY.md": pr.with_new_versions((self.tree / "THIRD-PARTY.md").read_text(), changes),
-                               "CHANGELOG.md": pr.with_section((self.tree / "CHANGELOG.md").read_text(), pr.section("0.2.1", changes, scan(pr.locked(before))))})
+                               "CHANGELOG.md": pr.with_section((self.tree / "CHANGELOG.md").read_text(), added),
+                               "CHANGELOG.ja.md": pr.with_section((self.tree / "CHANGELOG.ja.md").read_text(), pr.in_japanese(added))})
         self.write(self.tree, files)
         return pr.reasons_to_stop(self.tree, "v0.2.0")
 
@@ -95,6 +97,13 @@ class Gate(Repository):
         self.assertEqual((self.tree / "losses.json").read_text(), losses("0.2.1", "0.2.0"))
         self.assertIn('other = { version = "0.2.0" }', (self.tree / "Cargo.toml").read_text())
         self.assertIn("## Version 0.2.1\n\n### Security\n\n- `a` is updated from 1.0.1 to 1.0.3. The update fixes BAD-a.\n\n## Version 0.2.0", (self.tree / "CHANGELOG.md").read_text())
+        self.assertEqual((self.tree / "CHANGELOG.ja.md").read_text().count("\n## "), 2)
+
+    def test_the_japanese_section_is_the_one_of_the_published_changelog(self):
+        english, japanese = ((pathlib.Path(pr.__file__).parent.parent / name).read_text(encoding="utf-8") for name in ("CHANGELOG.md", "CHANGELOG.ja.md"))
+        section = pr.section_of(english, "0.2.1")
+        self.assertIn("RUSTSEC-2026-0650", section)
+        self.assertIn("\n" + pr.in_japanese(section), japanese)
 
     def test_every_other_change_stops_the_release(self):
         fixed = {"a": "1.0.3", "b": "1.0.0", "tool": "1.0.0", "quiet": "1.0.0"}
@@ -107,6 +116,8 @@ class Gate(Repository):
             "version 0.3.0 is not the next patch version": {"Cargo.toml": manifest("0.3.0")},
             "version 0.2.2 is not the next patch version": {"Cargo.toml": manifest("0.2.2")},
             "CHANGELOG.md has another change": {"CHANGELOG.md": "# Changelog\n\n## Version 0.2.1\n\n- Fix.\n\n## Version 0.2.0\n\n- Another text.\n"},
+            "CHANGELOG.ja.md has another change": {"CHANGELOG.ja.md": "# J\n\n- Another text.\n"},
+            "the changelog did not change": {"CHANGELOG.ja.md": f"# J\n\n{pr.in_japanese('## Version 0.2.0')}\n\n- J.\n"},
             "THIRD-PARTY.md has another change": {"THIRD-PARTY.md": "| a | 1.0.3 | GPL |\n| b | 1.0.0 | MIT |\n"},
             "BAD-a is still in a 1.0.1": {"Cargo.lock": lock("0.2.1", **{**fixed, "a": "1.0.1"})},
             "no update fixes a known vulnerability": {"Cargo.lock": lock("0.2.1", **{**fixed, "a": "1.0.1", "b": "1.0.1"})},
@@ -237,6 +248,7 @@ class Commands(Repository):
         self.git("checkout", "-q", "--detach", "origin/main")
         pr.record(self.root / "release")
         self.assertEqual(self.git("show", "origin/patch-release/0.2.1:CHANGELOG.md"), "# Changelog\n\n## Unreleased\n\n- New.\n\n## Version 0.2.1\n\n- Fix.\n\n## Version 0.2.0\n\n- First.")
+        self.assertEqual(self.git("show", "origin/patch-release/0.2.1:CHANGELOG.ja.md"), pr.in_japanese("# J\n\n## Version 0.2.1\n\n- Fix.\n\n## Version 0.2.0\n\n- J."))
         self.assertEqual(self.git("show", "origin/patch-release/0.2.1:src.rs"), "a new feature")
         self.assertEqual(self.git("ls-remote", "origin", "main"), before)
         self.assertTrue(any(line.startswith("gh pr create --base main --head patch-release/0.2.1") for line in self.log()))
