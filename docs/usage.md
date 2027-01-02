@@ -2,11 +2,13 @@
 
 [Japanese](ja/usage.md)
 
-bomsmith converts, checks, and compares SBOMs, and prepares them for a release. This page describes its commands in the order of these tasks. The [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/) show the commands from `diff` to `verify` with real files. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, `check`, `diff`, `drift`, `merge`, `slice`, `notice`, `sign`, and `verify` print a summary on standard output.
+bomsmith converts, checks, and compares SBOMs, and prepares them for a release. This page describes its commands in the order of these tasks. The [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/) show the commands from `diff` to `verify` with real files.
 
-`CONTEXT` is the JSON-LD context file of SPDX 3.0.1. The repository has it as `spec-sources/spdx-context.jsonld`, and SPDX publishes it at <https://spdx.org/rdf/3.0.1/spdx-context.jsonld>. bomsmith does not use the network, so every command takes the file as an argument.
+Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, `check`, `diff`, `drift`, `merge`, `slice`, `notice`, `sign`, and `verify` print a summary on standard output.
 
-`bomsmith --help` prints the usage of each command, and `bomsmith --version` prints the version. Both print to standard output and exit with 0.
+`CONTEXT` is the JSON-LD context file of SPDX 3.0.1. The repository has it as `spec-sources/spdx-context.jsonld`, and SPDX publishes it at <https://spdx.org/rdf/3.0.1/spdx-context.jsonld>. bomsmith does not use the network, so pass the path to a local file as `CONTEXT`.
+
+`bomsmith --help` prints the usage of each command, and `bomsmith --version` prints the version. Neither needs an input file. Both print to standard output and exit with 0.
 
 ## Convert SBOMs
 

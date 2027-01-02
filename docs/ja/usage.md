@@ -2,11 +2,13 @@
 
 [English](../usage.md)
 
-bomsmith は、SBOM を変換、チェック、比較して、リリースの準備をするプログラムである。この文書は、これらの作業の順にコマンドを説明する。`diff` から `verify` までのコマンドは、[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/)で実際のファイルを使って示す。どのコマンドも、ファイルを読んでファイルを書く。警告とエラーは標準エラー出力に出る。`convert spdx3`、`restore`、`validate`、`check`、`diff`、`drift`、`merge`、`slice`、`notice`、`sign`、`verify` は、標準出力に要約を表示する。
+bomsmith は、SBOM を変換、チェック、比較して、リリースの準備をするプログラムである。この文書は、これらの作業の順にコマンドを説明する。`diff` から `verify` までのコマンドは、[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/)で実際のファイルを使って示す。
 
-`CONTEXT` は、SPDX 3.0.1 の JSON-LD コンテキストファイルである。リポジトリの `spec-sources/spdx-context.jsonld` にあり、SPDX も <https://spdx.org/rdf/3.0.1/spdx-context.jsonld> で公開している。bomsmith はネットワークを使わないので、どのコマンドでもこのファイルを引数で指定する。
+警告とエラーは標準エラー出力に出る。`convert spdx3`、`restore`、`validate`、`check`、`diff`、`drift`、`merge`、`slice`、`notice`、`sign`、`verify` は、標準出力に要約を表示する。
 
-`bomsmith --help` は各コマンドの使い方を、`bomsmith --version` はバージョンを表示する。どちらも標準出力に表示し、終了コード0で終わる。
+`CONTEXT` は、SPDX 3.0.1 の JSON-LD コンテキストファイルである。リポジトリの `spec-sources/spdx-context.jsonld` にあり、SPDX も <https://spdx.org/rdf/3.0.1/spdx-context.jsonld> で公開している。bomsmith はネットワークを使わないので、`CONTEXT` には手元のファイルのパスを指定する。
+
+`bomsmith --help` は各コマンドの使い方を、`bomsmith --version` はバージョンを表示する。入力ファイルは不要である。どちらも標準出力に表示し、終了コード0で終わる。
 
 ## SBOM の形式の変換
 
