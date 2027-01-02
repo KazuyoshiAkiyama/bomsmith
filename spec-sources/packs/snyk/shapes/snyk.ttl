@@ -1,0 +1,56 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix snyk: <urn:bomsmith:pack:snyk:> .
+
+snyk:PackageUrl a sh:NodeShape ;
+  rdfs:label "Package URL" ;
+  rdfs:comment "Snyk identifies a component only by its Package URL." ;
+  rdfs:seeAlso <https://docs.snyk.io/developer-tools/snyk-cli/commands/sbom-test> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "Snyk does not test the component, because it has no Package URL"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
+          }
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        FILTER NOT EXISTS { { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
+          ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl } }
+      }""" ] .
+
+snyk:PackageUrlType a sh:NodeShape ;
+  rdfs:label "Type of the Package URL" ;
+  rdfs:comment "Snyk does not test a component with a Package URL of a type that is not in the set snyk-purl-types." ;
+  rdfs:seeAlso <https://docs.snyk.io/developer-tools/snyk-cli/commands/sbom-test> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "Snyk does not test the component, because it does not read this Package URL"@en ;
+    sh:select """
+      SELECT $this ?value WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
+          }
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?value } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id .
+          ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value }
+        FILTER NOT EXISTS {
+          { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
+          ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl }
+          FILTER (<urn:bomsmith:fn:set.contains>("snyk-purl-types", <urn:bomsmith:fn:purl.type>(STR(?purl))))
+        }
+      }""" ] .

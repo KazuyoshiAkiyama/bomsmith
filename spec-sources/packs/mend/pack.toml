@@ -1,0 +1,5 @@
+[pack]
+id = "mend"
+version = "2027-01-02"
+title = "Mend, import of an SBOM"
+status = "draft"

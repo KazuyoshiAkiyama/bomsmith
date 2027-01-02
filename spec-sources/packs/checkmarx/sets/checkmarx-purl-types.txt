@@ -1,0 +1,35 @@
+# https://docs.checkmarx.com/en/34965-728599-scanning-sboms.html
+# Read on 2027-01-02.
+npm
+yarn
+bower
+pip
+python
+pypi
+poetry
+nuget
+maven
+sbt
+ivy
+gradle
+php
+composer
+ios
+swift
+swiftpm
+carthage
+cocoapods
+go
+golang
+gomodules
+conan
+cpp
+deb
+gem
+ruby
+rubygems
+unity
+perl
+cpan
+dart
+pub

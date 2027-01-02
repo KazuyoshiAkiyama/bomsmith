@@ -4,6 +4,11 @@ This file lists the changes in each version of bomsmith that a user can notice.
 
 ## Unreleased
 
+### Added
+
+- `check` has the packs `blackduck`, `mend`, `gitlab`, `checkmarx`, and `snyk`. They find the components that the product skips, according to its public documentation.
+- A rule pack can call `purl.type`, which gives the type of a Package URL in lowercase.
+
 ### Changed
 
 - `merge` joins each component of one input with one of another input when both have the same Package URL and version, also when an input has the package several times. Before, such components stayed apart. Different values on them are a disagreement.

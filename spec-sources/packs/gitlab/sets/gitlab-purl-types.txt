@@ -1,0 +1,19 @@
+# https://docs.gitlab.com/user/application_security/dependency_scanning/dependency_scanning_sbom/sbom_support/
+# Read on 2027-01-02.
+cargo
+composer
+conan
+conda
+gem
+golang
+maven
+npm
+nuget
+pub
+pypi
+swift
+apk
+rpm
+deb
+cbl-mariner
+wolfi

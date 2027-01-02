@@ -59,9 +59,17 @@ fn digits_of_iri(algorithm: &str) -> Option<usize> {
     digest_digits(algorithm.strip_prefix("https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/")?)
 }
 
+fn purl_type(text: &str) -> Option<String> {
+    let is_valid = matches_pattern(PURL, text)?;
+    let path = text.trim_start_matches("pkg:").trim_start_matches('/');
+    let kind = path.split('/').next().filter(|_| is_valid);
+    Some(kind.unwrap_or_default().to_ascii_lowercase())
+}
+
 pub(super) fn of_one(name: &str, text: &str) -> Option<Term> {
     Some(match name {
         "purl.valid" => boolean(matches_pattern(PURL, text)?),
+        "purl.type" => string(&purl_type(text)?),
         "cpe.valid" => boolean(matches_pattern(CPE_22, text)? || matches_pattern(CPE_23, text)?),
         "semver.valid" => boolean(matches_pattern(SEMVER, text)?),
         "license.valid" => boolean(license::is_valid(text)),

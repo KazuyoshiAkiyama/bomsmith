@@ -134,12 +134,35 @@ A rule pack is a set of SHACL rules. For `spdx3`, bomsmith applies `spdx-3.0.1` 
 | `cisa` | The data fields of the CISA 2026 Minimum Elements |
 | `cisa-vex` | The CISA Minimum Requirements for VEX (2023) |
 | `bsi-tr-03183-2` | The required data fields of BSI TR-03183-2 2.1.0 |
+| `blackduck` | What the documentation of Black Duck SCA says about the import of an SBOM |
+| `mend` | What the documentation of Mend says about the import of an SBOM |
+| `gitlab` | What the documentation of GitLab, dependency list says about the import of an SBOM |
+| `checkmarx` | What the documentation of Checkmarx One SCA says about the import of an SBOM |
+| `snyk` | What the documentation of Snyk, `snyk sbom test` says about the import of an SBOM |
 
 The rules are for SPDX 3.0.1, so bomsmith first converts another format in memory. Each `focus` in the report is therefore the IRI of an element in the converted document. `location`, `line`, and `column` name the element in the input. They are absent when bomsmith cannot find the element, for example a component without a `bom-ref`, and for `tv`. `check` does not add the time of the run to a CycloneDX document without a timestamp, so the rules for the timestamp still find that it is absent.
 
 In the packs for a standard, a blank text and `NOASSERTION` do not count as a value. `NONE` counts, because it says that there is none. Run `validate` first, because it finds the mistakes of the format, such as two packages with one identifier.
 
 The packs for a standard are drafts, and a person who knows the standard has not reviewed them yet.
+
+#### Find the components that a product skips
+
+A commercial product can skip a component of a valid SBOM without a message. The packs `blackduck`, `mend`, `gitlab`, `checkmarx`, and `snyk` find such components before the import. The report of this command lists the packages that Mend does not read:
+
+```sh
+bomsmith check json spec-sources/spdx-context.jsonld sbom.spdx.json report.json --pack mend
+```
+
+The severity of a result tells what happens to the component.
+
+- A violation means that the product skips the component or does not identify it. For example, Checkmarx skips each component without a Package URL.
+- A warning means that the result depends on a setting, the format, or the version of the product, or that the documentation does not state the result.
+- The rules about components do not apply to the only root of the SBOM, because the root is the product itself. They apply to each root of an SBOM with several roots.
+- The rules do not apply to a CycloneDX component of the type `file` or to a service. They also do not find that GitLab skips a component inside another component.
+- Black Duck reads VEX only from SPDX 3.0. For another format, the results about VEX apply to the file that `convert` writes.
+
+The rules state what the public documentation said on 2027-01-02. bomsmith was not tested with the products. `check` does not examine what the conversion to SPDX 3.0.1 does not keep, such as the format, the version of the format, and the size of the file.
 
 To check the rules of your own organization, [write a rule pack](custom-packs.md).
 

@@ -1,0 +1,106 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix checkmarx: <urn:bomsmith:pack:checkmarx:> .
+
+checkmarx:PackageUrl a sh:NodeShape ;
+  rdfs:label "Package URL" ;
+  rdfs:comment "Checkmarx skips a component without a Package URL and does not report it." ;
+  rdfs:seeAlso <https://docs.checkmarx.com/en/34965-728599-scanning-sboms.html> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "Checkmarx skips the component, because it has no Package URL"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
+          }
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        FILTER NOT EXISTS { { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
+          ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl } }
+      }""" ] .
+
+checkmarx:PackageUrlType a sh:NodeShape ;
+  rdfs:label "Type of the Package URL" ;
+  rdfs:comment "Checkmarx skips a component with a Package URL of a type that is not in the set checkmarx-purl-types." ;
+  rdfs:seeAlso <https://docs.checkmarx.com/en/34965-728599-scanning-sboms.html> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "Checkmarx skips the component, because it does not read this Package URL"@en ;
+    sh:select """
+      SELECT $this ?value WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
+          }
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?value } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id .
+          ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value }
+        FILTER NOT EXISTS {
+          { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
+          ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl }
+          FILTER (<urn:bomsmith:fn:set.contains>("checkmarx-purl-types", <urn:bomsmith:fn:purl.type>(STR(?purl))))
+        }
+      }""" ] .
+
+checkmarx:PackageUrlScope a sh:NodeShape ;
+  rdfs:label "Scope of an npm package" ;
+  rdfs:comment "The @ of the scope must be written as %40." ;
+  rdfs:seeAlso <https://docs.checkmarx.com/en/34965-728599-scanning-sboms.html> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "Checkmarx does not find the package, because the @ of the scope is not written as %40"@en ;
+    sh:select """
+      SELECT $this ?value WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
+          }
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?value } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id .
+          ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value }
+        FILTER (REGEX(STR(?value), "^pkg:/*([Nn][Pp][Mm]|[Yy][Aa][Rr][Nn])/+@.*$"))
+      }""" ] .
+
+checkmarx:PackageUrlVersion a sh:NodeShape ;
+  rdfs:label "Version in the Package URL" ;
+  rdfs:comment "Checkmarx reports the vulnerabilities of the newest version when the Package URL has no version." ;
+  rdfs:seeAlso <https://docs.checkmarx.com/en/34965-728599-scanning-sboms.html> ;
+  sh:targetClass software:Package ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    sh:message "Checkmarx checks the newest version, because the Package URL has no version"@en ;
+    sh:select """
+      SELECT $this ?value WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
+          }
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?value } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id .
+          ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value }
+        FILTER (!REGEX(STR(?value), "^pkg:/*[^/?#]+/([^?#]*/)?[^/?#@]+/*@[^?#]+([?#].*)?$"))
+        FILTER (<urn:bomsmith:fn:set.contains>("checkmarx-purl-types", <urn:bomsmith:fn:purl.type>(STR(?value))))
+      }""" ] .

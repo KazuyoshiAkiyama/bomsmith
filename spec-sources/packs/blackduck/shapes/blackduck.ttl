@@ -1,0 +1,185 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix security: <https://spdx.org/rdf/3.0.1/terms/Security/> .
+@prefix blackduck: <urn:bomsmith:pack:blackduck:> .
+
+blackduck:PackageUrl a sh:NodeShape ;
+  rdfs:label "Package URL" ;
+  rdfs:comment "Black Duck skips a component that has neither a Package URL nor an identifier of Black Duck." ;
+  rdfs:seeAlso <https://docs.blackduck.com/r/blackduck/2026.11/black-duck-documentation/software-bill-of-materials-sbom-faq.html> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "Black Duck skips the component, because it has no Package URL and no identifier of Black Duck"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
+          }
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        FILTER NOT EXISTS { { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
+          ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl } }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef>/<https://spdx.org/rdf/3.0.1/terms/Core/locator> ?locator . FILTER (REGEX(STR(?locator), "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")) }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?property . FILTER (STRSTARTS(STR(?property), "BlackDuck-Component")) }
+      }""" ] .
+
+blackduck:Reference a sh:NodeShape ;
+  rdfs:label "Component with only a reference" ;
+  rdfs:comment "The conversion to SPDX 3 keeps the UUID of an identifier of Black Duck, but not its type." ;
+  rdfs:seeAlso <https://docs.blackduck.com/r/blackduck/2026.11/black-duck-documentation/software-bill-of-materials-sbom-faq.html> ;
+  sh:targetClass software:Package ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    sh:message "Black Duck identifies the component only if the UUID in externalRef is an identifier of Black Duck, because it has no Package URL"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
+          }
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef>/<https://spdx.org/rdf/3.0.1/terms/Core/locator> ?locator . FILTER (REGEX(STR(?locator), "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"))
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?property . FILTER (STRSTARTS(STR(?property), "BlackDuck-Component")) }
+        FILTER NOT EXISTS { { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
+          ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl } }
+      }""" ] .
+
+blackduck:PackageUrlType a sh:NodeShape ;
+  rdfs:label "Package URL that matches nothing" ;
+  rdfs:comment "Black Duck does not match a Package URL of the type generic, one of the type rpm without a vendor, or one that is not valid." ;
+  rdfs:seeAlso <https://community.blackduck.com/s/article/Purl-types-supported-by-Black-Duck> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "Black Duck does not match the component by this Package URL"@en ;
+    sh:select """
+      SELECT $this ?value WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
+          }
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?value } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id .
+          ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value }
+        FILTER NOT EXISTS {
+          { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
+          ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl }
+          FILTER (<urn:bomsmith:fn:purl.type>(STR(?purl)) != "" && <urn:bomsmith:fn:purl.type>(STR(?purl)) != "generic" && !REGEX(STR(?purl), "^pkg:/*[Rr][Pp][Mm]/+[^/?#]+([?#].*)?$"))
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef>/<https://spdx.org/rdf/3.0.1/terms/Core/locator> ?locator . FILTER (REGEX(STR(?locator), "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")) }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?property . FILTER (STRSTARTS(STR(?property), "BlackDuck-Component")) }
+      }""" ] .
+
+blackduck:UnlistedPackageUrlType a sh:NodeShape ;
+  rdfs:label "Package URL of a type without stated support" ;
+  rdfs:comment "The list of Black Duck does not state that it supports the type. The set blackduck-purl-types has the types that it supports." ;
+  rdfs:seeAlso <https://community.blackduck.com/s/article/Purl-types-supported-by-Black-Duck> ;
+  sh:targetClass software:Package ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    sh:message "the list of Black Duck does not state that it matches a Package URL of this type"@en ;
+    sh:select """
+      SELECT $this ?value WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
+          }
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?value } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id .
+          ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value }
+        FILTER (<urn:bomsmith:fn:purl.type>(STR(?value)) != "" && <urn:bomsmith:fn:purl.type>(STR(?value)) != "generic" && !REGEX(STR(?value), "^pkg:/*[Rr][Pp][Mm]/+[^/?#]+([?#].*)?$"))
+        FILTER NOT EXISTS {
+          { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
+          ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl }
+          FILTER (<urn:bomsmith:fn:set.contains>("blackduck-purl-types", <urn:bomsmith:fn:purl.type>(STR(?purl))) && !REGEX(STR(?purl), "^pkg:/*[Rr][Pp][Mm]/+[^/?#]+([?#].*)?$"))
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef>/<https://spdx.org/rdf/3.0.1/terms/Core/locator> ?locator . FILTER (REGEX(STR(?locator), "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")) }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?property . FILTER (STRSTARTS(STR(?property), "BlackDuck-Component")) }
+      }""" ] .
+
+blackduck:PackageUrlQualifiers a sh:NodeShape ;
+  rdfs:label "Qualifiers of the Package URL" ;
+  rdfs:comment "Black Duck does not normalize a Package URL before it matches, so a qualifier such as arch or distro can prevent a match." ;
+  rdfs:seeAlso <https://docs.blackduck.com/r/blackduck/2026.11/black-duck-documentation/software-bill-of-materials-sbom-faq.html> ;
+  sh:targetClass software:Package ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    sh:message "the qualifiers of the Package URL can prevent a match in Black Duck"@en ;
+    sh:select """
+      SELECT $this ?value WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
+          }
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?value } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id .
+          ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value }
+        FILTER (REGEX(STR(?value), "^[^?#]*[?][^#].*$"))
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef>/<https://spdx.org/rdf/3.0.1/terms/Core/locator> ?locator . FILTER (REGEX(STR(?locator), "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")) }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?property . FILTER (STRSTARTS(STR(?property), "BlackDuck-Component")) }
+      }""" ] .
+
+blackduck:VexJustification a sh:NodeShape ;
+  rdfs:label "Justification of not_affected" ;
+  rdfs:comment "Black Duck reads VEX from SPDX 3.0 and drops a statement of the status not_affected without a justification type." ;
+  rdfs:seeAlso <https://docs.blackduck.com/r/blackduck/2026.11/black-duck-documentation/spdx-3.0-vex-vulnerability-dispositions-reference.html> ;
+  sh:targetClass security:VexNotAffectedVulnAssessmentRelationship ;
+  sh:sparql [
+    sh:message "Black Duck drops the statement, because it has no justification (justificationType)"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Security/justificationType> ?justification }
+      }""" ] .
+
+blackduck:VexAction a sh:NodeShape ;
+  rdfs:label "Action of affected" ;
+  rdfs:comment "Black Duck reads VEX from SPDX 3.0 and drops a statement of the status affected without an action." ;
+  rdfs:seeAlso <https://docs.blackduck.com/r/blackduck/2026.11/black-duck-documentation/spdx-3.0-vex-vulnerability-dispositions-reference.html> ;
+  sh:targetClass security:VexAffectedVulnAssessmentRelationship ;
+  sh:sparql [
+    sh:message "Black Duck drops the statement, because it has no action (actionStatement)"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Security/actionStatement> ?action }
+      }""" ] .
+
+blackduck:VexConflict a sh:NodeShape ;
+  rdfs:label "Conflicting statements" ;
+  rdfs:comment "Black Duck drops all statements about one component and one vulnerability when their statuses conflict." ;
+  rdfs:seeAlso <https://docs.blackduck.com/r/blackduck/2026.11/black-duck-documentation/spdx-3.0-vex-vulnerability-dispositions-reference.html> ;
+  sh:targetClass security:VexVulnAssessmentRelationship ;
+  sh:sparql [
+    sh:message "Black Duck drops the statement, because another one gives this component a different status for the vulnerability"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/from> ?vulnerability ; <https://spdx.org/rdf/3.0.1/terms/Core/to> ?component ; <https://spdx.org/rdf/3.0.1/terms/Core/relationshipType> ?status .
+        ?other <https://spdx.org/rdf/3.0.1/terms/Core/from> ?vulnerability ; <https://spdx.org/rdf/3.0.1/terms/Core/to> ?component ; <https://spdx.org/rdf/3.0.1/terms/Core/relationshipType> ?otherStatus .
+        FILTER (?status != ?otherStatus && ?status IN (<https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/affects>, <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/doesNotAffect>, <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/fixedIn>, <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/underInvestigationFor>) && ?otherStatus IN (<https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/affects>, <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/doesNotAffect>, <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/fixedIn>, <https://spdx.org/rdf/3.0.1/terms/Core/RelationshipType/underInvestigationFor>))
+      }""" ] .

@@ -1,0 +1,23 @@
+# https://community.blackduck.com/s/article/Purl-types-supported-by-Black-Duck
+# openembedded comes from https://github.com/blackducksoftware/bd_scan_yocto_via_sbom
+# Read on 2027-01-02.
+apk
+bitbucket
+cocoapods
+cargo
+composer
+conda
+cpan
+cran
+deb
+gem
+github
+hackage
+hex
+maven
+npm
+nuget
+openembedded
+pub
+pypi
+rpm
