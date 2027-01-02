@@ -15,12 +15,15 @@ snyk:PackageUrl a sh:NodeShape ;
         FILTER NOT EXISTS {
           ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
           FILTER NOT EXISTS {
+            { ?other a <https://spdx.org/rdf/3.0.1/terms/Software/Package> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/AI/AIPackage> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage> }
             ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
             FILTER (?other != $this)
-            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
           }
         }
-        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        FILTER NOT EXISTS {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?name .
+          FILTER (?name = "bomsmith:cdx:service" || ?name = "bomsmith:cdx:nestedService")
+        }
         FILTER NOT EXISTS { { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
           $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
           ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl } }
@@ -38,15 +41,19 @@ snyk:PackageUrlType a sh:NodeShape ;
         FILTER NOT EXISTS {
           ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
           FILTER NOT EXISTS {
+            { ?other a <https://spdx.org/rdf/3.0.1/terms/Software/Package> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/AI/AIPackage> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage> }
             ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
             FILTER (?other != $this)
-            FILTER NOT EXISTS { ?other <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?root }
           }
         }
-        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> "bomsmith:cdx:service" }
+        FILTER NOT EXISTS {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?name .
+          FILTER (?name = "bomsmith:cdx:service" || ?name = "bomsmith:cdx:nestedService")
+        }
         { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?value } UNION {
           $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id .
-          ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value }
+          ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value .
+          FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?url . FILTER (STR(?url) = STR(?value)) } }
         FILTER NOT EXISTS {
           { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
           $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .

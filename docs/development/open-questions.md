@@ -1900,6 +1900,8 @@ Without the new host function `purl.type`, each rule needs a pattern with every 
 - A violation means that the documentation says that the product skips or does not identify the component. A warning means that the result depends on a setting or a format, or is not documented.
 - The documentation of Black Duck names only `externalIdentifier` as the place of a Package URL in SPDX 3. Which place bomsmith writes is a question of its own (rec-501).
 - The only root of an SBOM is the product itself, so the rules about components do not apply to it. With several roots, they apply to each one. A CycloneDX document without `metadata.component` and with one component therefore gives no result, because the conversion makes this component the root.
-- After the conversion, the type name of a Black Duck identifier is lost, and its UUID stays. A component with only such a UUID gives a warning.
+- After the conversion, the type name of a Black Duck identifier is lost, and its UUID stays. A component with such a UUID and no usable Package URL gives a warning.
+- The documentation of Black Duck does not say how it treats a withdrawn or amended VEX statement, so these do not count in `VexConflict`. Two `security_Vulnerability` elements with one identifier count as one vulnerability.
+- A pattern of a query starts with a value that is known, or with a class. The engine reads every element for a pattern without one, which made the rules quadratic.
 - The conversion does not keep that a component was inside another one. A component of the type `file` becomes a `software_File`, which the packs do not read.
 - No product was available for a test.

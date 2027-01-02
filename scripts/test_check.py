@@ -439,6 +439,11 @@ class ProductPacks(unittest.TestCase):
             with self.subTest(pack):
                 self.assertEqual(self.failed(pack, software_packageUrl=None, externalIdentifier=identifier), set())
 
+    def test_a_package_url_in_both_places_gives_one_result(self):
+        url = "pkg:generic/a@1"
+        package = document(software_packageUrl=url, externalIdentifier=[{"type": "ExternalIdentifier", "externalIdentifierType": "packageUrl", "identifier": url}])
+        self.assertEqual(len(bomsmith(package, "--pack", "blackduck")[1][0]["results"]), 1)
+
     def test_a_component_without_a_package_url(self):
         for pack, rule in (("blackduck", "PackageUrl"), ("checkmarx", "PackageUrl"), ("snyk", "PackageUrl"), ("mend", "Identifier")):
             with self.subTest(pack):
@@ -475,13 +480,15 @@ class ProductPacks(unittest.TestCase):
     def test_the_only_root_of_an_sbom_is_the_product(self):
         def sbom(*roots):
             return {"type": "software_Sbom", "spdxId": NS + "s", "rootElement": [NS + r for r in roots]}
-        bundle = {"type": "Bundle", "spdxId": NS + "b", "rootElement": [NS + "a"]}
+        other = {"type": "software_Package", "spdxId": NS + "q", "name": "q"}
+        bundle = {"type": "Bundle", "spdxId": NS + "b", "rootElement": [NS + "q"]}
         nothing = {"software_packageUrl": None, "software_packageVersion": None}
         for pack in self.PACKS:
             with self.subTest(pack):
                 self.assertEqual(self.failed(pack, sbom("p"), software_primaryPurpose="application", **nothing), set())
-                self.assertTrue(self.failed(pack, sbom("p", "a"), software_primaryPurpose="application", **nothing))
-                self.assertTrue(self.failed(pack, sbom("p"), bundle, software_primaryPurpose="application", **nothing))
+                self.assertEqual(self.failed(pack, sbom("p", "a"), software_primaryPurpose="application", **nothing), set())
+                self.assertTrue(self.failed(pack, other, sbom("p", "q"), software_primaryPurpose="application", **nothing))
+                self.assertTrue(self.failed(pack, other, sbom("p"), bundle, software_primaryPurpose="application", **nothing))
         self.assertEqual(self.failed("mend", sbom("p")), {("Project", "warning")})
 
     def test_mend_reads_other_identifiers_and_needs_a_version(self):
@@ -503,8 +510,9 @@ class ProductPacks(unittest.TestCase):
         reference = {"referenceCategory": "OTHER", "referenceType": "BlackDuck-ComponentVersion", "referenceLocator": uuid}
         root, package = ({"SPDXID": "SPDXRef-" + n, "name": n, "downloadLocation": "NOASSERTION"} for n in "rp")
         purl = {"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:docker/a@1?arch=x"}
-        rules = ["PackageUrl"], ["Reference"], ["PackageUrlQualifiers", "UnlistedPackageUrlType"], []
-        for references, expected in zip(([], [reference], [purl], [reference, purl]), rules):
+        generic = {**purl, "referenceLocator": "pkg:generic/a@1"}
+        rules = ["PackageUrl"], ["Reference"], ["PackageUrlQualifiers", "UnlistedPackageUrlType"], [], ["PackageUrlType"], ["Reference"]
+        for references, expected in zip(([], [reference], [purl], [reference, purl], [generic], [reference, generic]), rules):
             spdx = {"spdxVersion": "SPDX-2.3", "dataLicense": "CC0-1.0", "SPDXID": "SPDXRef-DOCUMENT", "name": "d", "documentNamespace": "https://e.org/d",
                     "creationInfo": {"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t"]}, "documentDescribes": ["SPDXRef-r"],
                     "packages": [root, {**package, "externalRefs": references}]}
@@ -518,18 +526,22 @@ class ProductPacks(unittest.TestCase):
     def test_black_duck_drops_vex_statements(self):
         def statement(status, kind, name="v", vulnerability="x", **fields):
             return {"type": f"security_Vex{status}VulnAssessmentRelationship", "spdxId": NS + name, "from": NS + vulnerability, "relationshipType": kind, "to": [NS + "p"], **fields}
+        cve = {"type": "ExternalIdentifier", "externalIdentifierType": "cve", "identifier": "CVE-2026-1"}
         affected = statement("Affected", "affects", security_actionStatement="Update")
         for statements, expected in (([affected], set()), ([statement("Affected", "affects")], {("VexAction", "violation")}),
                                      ([statement("NotAffected", "doesNotAffect")], {("VexJustification", "violation")}),
                                      ([statement("NotAffected", "doesNotAffect", security_justificationType="componentNotPresent")], set()),
                                      ([affected, statement("Fixed", "fixedIn", "w")], {("VexConflict", "violation")}),
-                                     ([affected, statement("Fixed", "fixedIn", "w", "y")], set()), ([affected, {**affected, "spdxId": NS + "w"}], set())):
+                                     ([affected, statement("Fixed", "fixedIn", "w", "y")], set()), ([affected, {**affected, "spdxId": NS + "w"}], set()),
+                                     ([affected, statement("Fixed", "fixedIn", "w", security_withdrawnTime="2026-01-01T00:00:00Z")], set()),
+                                     ([affected, statement("Fixed", "fixedIn", "w", "y"), *({"type": "security_Vulnerability", "spdxId": NS + v, "externalIdentifier": [cve]} for v in "xy")],
+                                      {("VexConflict", "violation")})):
             with self.subTest([s["type"] for s in statements]):
                 self.assertEqual(self.failed("blackduck", *statements), expected)
 
     def test_a_cyclonedx_service_is_no_component(self):
         bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "metadata": {"component": {"type": "application", "name": "r", "bom-ref": "r"}},
-               "services": [{"name": "s", "bom-ref": "s"}]}
+               "services": [{"name": "s", "bom-ref": "s", "services": [{"name": "n", "bom-ref": "n"}]}]}
         for pack in ("blackduck", "checkmarx", "gitlab", "snyk"):
             with self.subTest(pack):
                 self.assertEqual(bomsmith(bom, "--pack", pack, format="cdx")[1][0]["results"], [])
