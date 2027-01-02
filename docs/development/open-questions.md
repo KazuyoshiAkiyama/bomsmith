@@ -1839,3 +1839,19 @@ These details were not in the question to the maintainer:
 - Checksums of the package itself still give a disagreement. The decision was about the distribution file.
 - Two inputs with one namespace can give one IRI to both files. `merge` then joins them as one element, and the checksums are a disagreement as before.
 - When one input has the checksum on the package and the other one on the file, `merge` does not compare them.
+
+## B94. Contradicting values in properties with several values
+
+SPDX 3 allows several values of `supportLevel`, `ai_metric`, and `ai_hyperparameter`, so `merge` kept all of them. The output could state `support` and `endOfSupport` for one component. The maintainer chose option A on 2027-01-02 (rec-488 in the ledger).
+
+- **A. The newer SBOM decides, with a warning, as in B93 (adopted).** Equal dates give a disagreement. `noAssertion` gives way to another value.
+- B. Always a disagreement.
+- C. Do nothing.
+
+These details were not in the question to the maintainer:
+
+- The newest input decides about all values of the field, so it can also withdraw a value. Values that one input states together do not contradict each other. SPDX 3.0.1 defines `deployed` as an addition to `support`.
+- With equal dates, more values of the same kind are more detail and not a disagreement, as `support` beside `support` and `deployed`.
+- For the AI fields, only values of one key are compared.
+- `software_contentIdentifier` still keeps both values. It identifies content, as a hash does, and was not in the question.
+- None of ten real SPDX 3 files had one of these fields, so only made examples tested the rule.

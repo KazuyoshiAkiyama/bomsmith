@@ -96,9 +96,21 @@ The date is `created` in the creation information of the file. For SPDX 2.3, thi
 
 With more than two inputs, the newest SBOM that has a file decides, in any order of the inputs. `merge` compares only checksums of the same algorithm. When two files have no algorithm in common, both stay. One input can also have several files with one name for a package. These are not compared with each other.
 
-The older file leaves the output together with its other checksums, licenses, snippets, and annotations, because they describe other content. It stays when another relationship refers to it, such as one from a second package. `replacedFiles` in the report lists the checksums and dates of both files. A `resolve` entry for `hashes` decides before the date does.
+The older file leaves the output together with its other checksums, licenses, snippets, and annotations, because they describe other content. It stays when another relationship refers to it, such as one from a second package. `replaced` in the report lists the checksums and dates of both files. A `resolve` entry for `hashes` decides before the date does.
 
 This rule does not apply to checksums of the package itself. When these differ, `merge` reports a disagreement on `hashes`.
+
+### Support levels and AI values
+
+The support level of a component changes over time. The newer SBOM therefore also decides, with a `warning:` line, when two inputs have different values in these fields:
+
+| Field of SPDX 3 | What `merge` compares | Name in a policy |
+| --- | --- | --- |
+| `supportLevel` | The values, such as `support` and `endOfSupport` | `supportLevel` |
+| `ai_metric` | The values of one key, such as `accuracy` | `metric` |
+| `ai_hyperparameter` | The values of one key, such as `learningRate` | `hyperparameter` |
+
+The date is `created` in the creation information of the component. With equal dates, the input that has all values of the other one decides. When neither has, the values are a disagreement. An input can have several values itself, such as `support` and `deployed`. The output then has exactly the values of the newest input that has the field. `noAssertion` in `supportLevel` counts as no value when another input has a support level.
 
 ## How relationships combine
 
@@ -168,7 +180,7 @@ Two targets are equal when `merge` has joined them, or when they have one IRI. A
 | Line | Meaning | Exit code |
 | --- | --- | --- |
 | `! openssl 3.0.11: supplier: ...` | A disagreement that no policy entry decides | 1 |
-| `warning: a 1: a-1.tgz: sha256:2222... of 2026-03-01T00:00:00Z replaces ...` | Two inputs have other checksums for one distribution file, and the output has the file of the newer SBOM. `replacedFiles` in the report lists them. | 0 |
+| `warning: a 1: hashes: a-1.tgz sha256:2222... of 2026-03-01T00:00:00Z replaces ...` | Two inputs have other checksums for one distribution file, or other values of a field that changes over time. The output has those of the newer SBOM. `replaced` in the report lists both. | 0 |
 | `warning: only a VEX document has ...` | A VEX document has a statement about a component that no SBOM has | 0 |
 | `info: 2 names and versions are on several components: ...` | The output can have one component twice. `repeated` in the report lists them. | 0 |
 | `info: 2 components have a statement of no dependencies and also dependencies: ...` | The output has the dependencies | 0 |

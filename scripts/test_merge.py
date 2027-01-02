@@ -93,7 +93,7 @@ class Merge(unittest.TestCase):
                 out, report = self.merged(*order)
                 self.assertEqual(self.archives(out), [("a-1.tgz", "2", "2026-03-01T00:00:00Z")])
                 self.assertEqual(report["conflicts"], [])
-                self.assertTrue(report["replacedFiles"])
+                self.assertTrue(report["replaced"])
                 self.assert_conforms(out)
 
     def test_a_replaced_checksum_gives_a_warning(self):
@@ -102,14 +102,14 @@ class Merge(unittest.TestCase):
             p, _, report = merge(*order)
             of_newer = report["inputs"][order.index(newer)]["input"]
             one, two = "sha256:" + "1" * 64, "sha256:" + "2" * 64
-            self.assertIn(f"warning: a 1: a-1.tgz: {two} of 2026-03-01T00:00:00Z replaces {one} of 2026-01-01T00:00:00Z ({of_newer})\n", p.stdout)
-            self.assertEqual(report["replacedFiles"], [{"component": "a 1", "file": "a-1.tgz", "newer": two, "newerCreated": "2026-03-01T00:00:00Z", "newerInput": of_newer,
-                                                        "older": one, "olderCreated": "2026-01-01T00:00:00Z"}])
+            self.assertIn(f"warning: a 1: hashes: a-1.tgz {two} of 2026-03-01T00:00:00Z replaces a-1.tgz {one} of 2026-01-01T00:00:00Z ({of_newer})\n", p.stdout)
+            self.assertEqual(report["replaced"], [{"component": "a 1", "field": "hashes", "newer": f"a-1.tgz {two}", "newerCreated": "2026-03-01T00:00:00Z", "newerInput": of_newer,
+                                                        "older": f"a-1.tgz {one}", "olderCreated": "2026-01-01T00:00:00Z"}])
 
     def test_a_checksum_without_a_newer_sbom_is_a_disagreement(self):
         same_day = [self.with_archive(i, str(i), "2026-01-01T00:00:00Z") for i in (1, 2)]
         p, out, report = merge(*same_day)
-        self.assertEqual((p.returncode, out, [c["field"] for c in report["conflicts"]], report["replacedFiles"]), (1, None, ["hashes"], []))
+        self.assertEqual((p.returncode, out, [c["field"] for c in report["conflicts"]], report["replaced"]), (1, None, ["hashes"], []))
         for use, digit in (("first", "1"), ("last", "2")):
             out, report = self.merged(*same_day, policy=resolve("hashes", use, name="a 1"))
             self.assertEqual([(name, hashes) for name, hashes, _ in self.archives(out)], [("a-1.tgz", digit)])
@@ -117,7 +117,7 @@ class Merge(unittest.TestCase):
     def test_a_policy_decides_before_the_date(self):
         older, newer = self.with_archive(1, "1", "2026-01-01T00:00:00Z"), self.with_archive(2, "2", "2026-03-01T00:00:00Z")
         out, report = self.merged(older, newer, policy=resolve("hashes", "first"))
-        self.assertEqual((self.archives(out)[0][1], report["replacedFiles"]), ("1", []))
+        self.assertEqual((self.archives(out)[0][1], report["replaced"]), ("1", []))
 
     def test_distribution_files_that_are_not_in_doubt(self):
         older = self.with_archive(1, "1", "2026-01-01T00:00:00Z")
@@ -125,7 +125,7 @@ class Merge(unittest.TestCase):
                                    ("another name", self.with_archive(2, "2", "2026-03-01T00:00:00Z", file="a-1.whl"), ["a-1.tgz", "a-1.whl"])):
             with self.subTest(name):
                 out, report = self.merged(older, newer)
-                self.assertEqual(([f[0] for f in self.archives(out)], report["replacedFiles"]), (files, []))
+                self.assertEqual(([f[0] for f in self.archives(out)], report["replaced"]), (files, []))
 
     def files_of(self, out):
         """Each package of the output with the first digits of its distribution files."""
@@ -192,7 +192,82 @@ class Merge(unittest.TestCase):
         self.assertEqual(self.files_of(self.merged(older, spdx2(package("z", "1"), namespace=SECOND))[0]), [("a", "1"), ("a", "5")])
         for order in ((older, newer), (newer, older)):
             out, report = self.merged(*order)
-            self.assertEqual((self.files_of(out), len(report["replacedFiles"])), ([("a", "2")], 2))
+            self.assertEqual((self.files_of(out), len(report["replaced"])), ([("a", "2")], 2))
+
+    def with_values(self, number, created, kind="software_Package", **values):
+        """An SPDX 3 document with one package. Each dictionary becomes DictionaryEntry objects."""
+        entries = lambda v: [{"type": "DictionaryEntry", "key": k, "value": x} for k, x in v.items()] if isinstance(v, dict) else v
+        iri = f"https://e.org/{number}#"
+        document = {"type": "SpdxDocument", "spdxId": iri + "d", "creationInfo": "_:c", "rootElement": [iri + "a"], "profileConformance": ["core", "software"]}
+        element = {"type": kind, "spdxId": iri + "a", "creationInfo": "_:c", "name": "a", "software_packageVersion": "1", "software_packageUrl": "pkg:npm/a@1"}
+        info = {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": created, "createdBy": [iri + "me"]}
+        return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+                "@graph": [info, {"type": "Person", "spdxId": iri + "me", "creationInfo": "_:c", "name": "Ann"}, {**element, **{k: entries(v) for k, v in values.items()}}, document]}
+
+    def values_of(self, out, name):
+        values = nodes(out, "ai_AIPackage" if name.startswith("ai_") else "software_Package")[0].get(name, [])
+        return sorted(f"{v['key']} {v['value']}" if isinstance(v, dict) else v for v in values)
+
+    def test_the_newer_sbom_decides_between_values_that_contradict_each_other(self):
+        days = ("2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z", "2026-03-01T00:00:00Z")
+        cases = [("supportLevel", "supportLevel", [["support"], ["endOfSupport"]], ["endOfSupport"], [("endOfSupport", "support")]),
+                 ("supportLevel", "supportLevel", [["support"], ["limitedSupport"], ["support"]], ["support"], [("support", "limitedSupport")]),
+                 ("supportLevel", "supportLevel", [["support"], ["support", "deployed"]], ["deployed", "support"], []),
+                 ("supportLevel", "supportLevel", [["support"], ["noAssertion"]], ["support"], []),
+                 ("supportLevel", "supportLevel", [["support", "deployed"], ["support"]], ["support"], [("support", "deployed")]),
+                 ("supportLevel", "supportLevel", [["support"], ["support", "endOfSupport"], ["endOfSupport"]], ["endOfSupport"], [("endOfSupport", "support")]),
+                 ("ai_metric", "metric", [{"accuracy": "0.9"}, {"accuracy": "noAssertion"}], ["accuracy noAssertion"], [("accuracy noAssertion", "accuracy 0.9")]),
+                 ("supportLevel", "supportLevel", [["support"], []], ["support"], []),
+                 ("ai_metric", "metric", [{"accuracy": "0.1", "recall": "0.5"}, {"accuracy": "0.9"}], ["accuracy 0.9", "recall 0.5"], [("accuracy 0.9", "accuracy 0.1")]),
+                 ("ai_hyperparameter", "hyperparameter", [{"rate": "0.1"}, {"rate": "0.1", "depth": "3"}], ["depth 3", "rate 0.1"], [])]
+        for name, field, values, expected, replaced in cases:
+            kind = "ai_AIPackage" if name.startswith("ai_") else "software_Package"
+            inputs = [self.with_values(i, day, kind, **{name: v}) for i, (day, v) in enumerate(zip(days, values))]
+            for order in itertools.permutations(inputs):
+                with self.subTest(name, values=values, order=[inputs.index(d) for d in order]):
+                    out, report = self.merged(*order)
+                    self.assertEqual(self.values_of(out, name), expected)
+                    self.assertEqual([(r["component"], r["field"], r["newer"], r["older"]) for r in report["replaced"]], [("a 1", field, *pair) for pair in replaced])
+                    self.assert_conforms(out)
+
+    def test_values_without_a_newer_sbom_are_a_disagreement(self):
+        same_day = [self.with_values(i, "2026-01-01T00:00:00Z", supportLevel=[level]) for i, level in enumerate(("support", "endOfSupport"))]
+        p, out, report = merge(*same_day)
+        self.assertEqual((p.returncode, out, [(c["component"], c["field"], c["first"], c["last"]) for c in report["conflicts"]]),
+                         (1, None, [("a 1", "supportLevel", "support", "endOfSupport")]))
+        for use, level in (("first", "support"), ("last", "endOfSupport")):
+            out, _ = self.merged(*same_day, policy=resolve("supportLevel", use))
+            self.assertEqual(self.values_of(out, "supportLevel"), [level])
+
+    def test_a_newer_sbom_decides_between_two_older_ones_of_one_date(self):
+        days = ("2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", "2026-03-01T00:00:00Z")
+        levels = [self.with_values(i, day, supportLevel=[level]) for i, (day, level) in enumerate(zip(days, ("support", "limitedSupport", "endOfSupport")))]
+        files = [self.with_archive(i, str(i), day) for i, day in enumerate(days, 1)]
+        for order in itertools.permutations(range(3)):
+            with self.subTest(order):
+                out, report = self.merged(*(levels[i] for i in order))
+                self.assertEqual((self.values_of(out, "supportLevel"), len(report["replaced"])), (["endOfSupport"], 2))
+                out, report = self.merged(*(files[i] for i in order))
+                self.assertEqual((self.files_of(out), len(report["replaced"])), ([("a", "3")], 2))
+
+    def test_a_policy_can_use_the_name_of_either_input(self):
+        levels = [self.with_values(i, day, supportLevel=[level]) for i, (day, level) in enumerate((("2026-01-01T00:00:00Z", "support"), ("2026-03-01T00:00:00Z", "endOfSupport")))]
+        files = [self.with_archive(i, str(i), f"2026-0{i}-01T00:00:00Z") for i in (1, 2)]
+        levels[1]["@graph"][2]["name"] = files[1]["packages"][0]["name"] = "b"
+        for name in ("a 1", "b 1"):
+            with self.subTest(name):
+                out, _ = self.merged(*levels, policy=resolve("supportLevel", "first", name=name) + resolve("name", "first"))
+                self.assertEqual(self.values_of(out, "supportLevel"), ["support"])
+                out, _ = self.merged(*files, policy=resolve("hashes", "first", name=name) + resolve("name", "first"))
+                self.assertEqual(self.files_of(out), [("a", "1")])
+
+    def test_the_values_of_a_removed_file_say_nothing(self):
+        inputs = [as_spdx3(self.with_archive(i, digit, f"2026-0{month}-01T00:00:00Z")) for i, (digit, month) in enumerate((("1", 1), ("1", 1), ("2", 3)), 1)]
+        for document, level in zip(inputs, ("support", "endOfSupport", "support")):
+            nodes(document, "software_File")[0]["supportLevel"] = [level]
+        for order in itertools.permutations(inputs):
+            out, report = self.merged(*order)
+            self.assertEqual((self.files_of(out), [r["field"] for r in report["replaced"]]), ([("a", "2")], ["hashes"]))
 
     def test_a_shared_component_is_written_once_with_all_its_relationships(self):
         one = spdx2(package("a", "1"), package("zlib", "1", "pkg:deb/debian/zlib@1"), relationships=[ROOT, ("a", "DEPENDS_ON", "zlib")])
