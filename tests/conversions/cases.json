@@ -104,11 +104,11 @@
   {
    "id": "D3",
    "group": "SPDX 2.3 to SPDX 3",
-   "title": "Three values that only one tool converts",
+   "title": "Values that SPDX 3 has no property for",
    "situation": "SPDX 3 has no property for `noticeText`, `licenseComments`, and a reference type outside the table. The SPDX Java library writes them to properties with another meaning.",
-   "result": "Each one is a declared loss.",
-   "reason": "The conversion does not reread the meaning of a value.",
-   "look": "The loss list has `license-comments`, `notice-text`, and `external-ref-type`.",
+   "result": "The two texts are declared losses. The reference type is the `comment` of an `externalRef` of the type `other`.",
+   "reason": "The conversion does not write a text to a property with another meaning. The comment states the type, so that the conversion back to SPDX 2.3 finds it.",
+   "look": "The loss list has `license-comments` and `notice-text`. The `comment` of the reference is `build-log`.",
    "record": "B53",
    "input": "d3.spdx.json",
    "steps": [
@@ -126,9 +126,9 @@
      "\"notice-text\""
     ],
     [
-     "losses",
+     "output",
      "has",
-     "\"external-ref-type\""
+     "\"comment\":\"build-log\""
     ]
    ],
    "marks": {
@@ -140,12 +140,12 @@
     "steps": [
      {
       "output": [
-       "externalRefType"
+       "externalRefType",
+       "\"comment\""
       ],
       "lossRows": [
        "license-comments",
-       "notice-text",
-       "external-ref-type"
+       "notice-text"
       ]
      }
     ]

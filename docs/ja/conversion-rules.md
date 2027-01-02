@@ -268,8 +268,10 @@ SPDX 3.0.1 では、1つのスニペットが持てるバイト範囲と行範�
 <!-- /generated -->
 
 - `purl` は、パッケージの唯一の `purl` であり、かつコメントを持たない場合に `software_packageUrl` になる。それ以外の場合は、種類が `packageUrl` の `externalIdentifier` になる。`--repeat-purl` を指定すると、`software_packageUrl` の値を、この `externalIdentifier` としても書く。
-- 表にない種類は、種類が `other` の `externalRef` になる。このとき、損失 `external-ref-type` を宣言する。
-- 表にある種類でも、`referenceCategory` が表のカテゴリーと異なる場合は、`external-ref-type` を宣言する。カテゴリーは、大文字への変換と、`_` から `-` への読み替えの後に比較する。
+- 表にない種類は、種類が `other` の `externalRef` になる。その `comment` の1行目に `BlackDuck-Component` のような種類を書き、参照のコメントがあれば2行目から書く。
+- 種類 `other` には、この行は要らない。コメントだけを書くとほかの種類として読まれる場合にだけ、1行目に `other` を書く。
+- 空白か制御文字を含む種類、`cdx:` で始まる種類、および種類の後の空のコメントは、`comment` では表せない。この場合は、種類 `other` の参照として書き、元の種類は損失 `external-ref-type` で示す。
+- `referenceCategory` が表のカテゴリーと異なる場合と、表にない種類で `OTHER` ではない場合は、損失 `external-ref-type` を宣言する。カテゴリーは、大文字への変換と、`_` から `-` への読み替えの後に比較する。
 
 ## 4. 作成情報とアクター
 
@@ -501,7 +503,7 @@ detail は、失われた値を入力の表記のまま示す。4つのパター
 | `spdx2-to-spdx3/files-analyzed` | SPDX 3 には filesAnalyzed のプロパティがないので、値 false を削除する。 |
 | `spdx2-to-spdx3/license-info-from-files` | licenseInfoFromFiles のメンバーが、空であるか、リストの区切り文字を含むか、externalDocumentRefs に名前空間とともに書かれていない DocumentRef- を指している。リストが注釈から元に戻らないので、削除する。 |
 | `spdx2-to-spdx3/license-comments` | SPDX 3 には licenseComments のプロパティがないので、文字列を削除する。 |
-| `spdx2-to-spdx3/external-ref-type` | 外部参照の種類が対応表にないので、種類が other の通常の外部参照として書く。または、種類は対応表にあるがカテゴリーが異なるので、種類に従って書き、カテゴリーだけを削除する。 |
+| `spdx2-to-spdx3/external-ref-type` | 外部参照のカテゴリーが、種類に対応するカテゴリーと異なる。対応するカテゴリーは、対応表にある種類では表のカテゴリー、表にない種類では OTHER である。参照は種類に従って書き、カテゴリーを削除する。外部参照のコメントで表せない種類は、種類も削除する。 |
 | `spdx2-to-spdx3/file-content-type` | ファイルに複数のコンテンツタイプがあり、SPDX 3 は最初の1つだけを保持する。 |
 | `spdx2-to-spdx3/notice-text` | SPDX 3 には noticeText のプロパティがないので、文字列を削除する。 |
 | `spdx2-to-spdx3/deprecated-field` | SPDX 2.3 の非推奨のフィールドに対応するものが SPDX 3 にないので、削除する。 |
@@ -838,7 +840,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 
 - `software_packageUrl` は、カテゴリーが `PACKAGE-MANAGER`、種類が `purl` の参照になる。
 - `externalIdentifier`、`externalRef`、`software_contentIdentifier` は、第3節の参照の表を逆向きに読んで参照にする。SPDX 3 のノードの種類によって行を選ぶ。
-- 種類が `other` の `externalRef` は、カテゴリーが `OTHER`、種類が `other` の参照になる。SPDX 3 への変換は、これを同じノードに戻す。
+- 種類が `other` の `externalRef` は、カテゴリーが `OTHER` の参照になる。`comment` の1行目が第3節の規則で種類と読める場合は、それを `referenceType` とし、残りの行をコメントとする。それ以外の場合は、種類を `other` とし、`comment` の全体をコメントとする。そのため、`support` のような1単語のコメントは種類になる。SPDX 3 への変換は、この参照を同じノードに戻す。
 - 行のないほかの種類の `externalIdentifier`、`externalRef`、`software_contentIdentifier` は書かず、`unsupported-property` になる。`cve` や `vcs` のような種類には、SPDX 2.3 での名前がないためである。
 - ノードは、値とコメントの組ごとに参照を1つ作り、コメントがない場合は値ごとに参照を1つ作る。値は、`identifier`、各 `locator`、または `software_contentIdentifierValue` である。そのため、1つの値と2つのコメントを持つノードからは、2つの参照ができる。第3節はコメントごとに別のノードを作るので、このようなノードを書かない。
 - 空の値と、空白を含む値は、detail が `<property> <type> <value>` の `unsupported-property` になる。種類または値のないノードは `unsupported-property` になる。
@@ -1547,5 +1549,7 @@ SPDX 3.0.1 は、CycloneDX 1.6 へ直接変換する。もう1つの経路は、
 | ほかの損失 | 17 | 180 |
 
 6個の文書では、失われる値の数がどちらの経路でも同じである。SPDX 2.3 へのステップでは、要素、プロパティ、IRI の損失が増える。この経路で損失が減る文書はない。
+
+種類が `other` の `externalRef` のうち、コメントが種類 `BlackDuck-Component`、`BlackDuck-ComponentVersion`、`BlackDuck-ComponentOrigin` を示すものは、CycloneDX では2か所に書く。1つは `externalReferences` の項目、もう1つはコンポーネントのプロパティである。プロパティの名前は種類、値はロケーターになる。Black Duck の[ドキュメント](https://docs.blackduck.com/r/blackduck/2026.11/black-duck-documentation/sbom-import-field-mapping.html)によると、Black Duck はこのプロパティから自社の識別子を読む。
 
 SPDX 2.3 と CycloneDX は、SPDX 3.0.1 を経由して相互に変換する。損失リストは、ステップごとに1つ作る（[loss-list.md](loss-list.md) の「変換の方向」）。

@@ -511,8 +511,12 @@ class ProductPacks(unittest.TestCase):
         root, package = ({"SPDXID": "SPDXRef-" + n, "name": n, "downloadLocation": "NOASSERTION"} for n in "rp")
         purl = {"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:docker/a@1?arch=x"}
         generic = {**purl, "referenceLocator": "pkg:generic/a@1"}
-        rules = ["PackageUrl"], ["Reference"], ["PackageUrlQualifiers", "UnlistedPackageUrlType"], [], ["PackageUrlType"], ["Reference"]
-        for references, expected in zip(([], [reference], [purl], [reference, purl], [generic], [reference, generic]), rules):
+        unknown = {**reference, "referenceType": "other"}
+        url = {**reference, "referenceLocator": "https://e.org/api/components/" + uuid}
+        prose, longer = {**unknown, "comment": "BlackDuck-Component is unknown"}, {**reference, "referenceType": "BlackDuck-ComponentFoo"}
+        rules = ["PackageUrl"], [], ["Reference"], ["PackageUrlQualifiers", "UnlistedPackageUrlType"], [], ["PackageUrlType"], [], ["Reference"], [], [], ["Reference"], ["Reference"]
+        cases = [], [reference], [unknown], [purl], [reference, purl], [generic], [reference, generic], [unknown, generic], [url], [url, generic], [prose], [longer]
+        for references, expected in zip(cases, rules, strict=True):
             spdx = {"spdxVersion": "SPDX-2.3", "dataLicense": "CC0-1.0", "SPDXID": "SPDXRef-DOCUMENT", "name": "d", "documentNamespace": "https://e.org/d",
                     "creationInfo": {"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t"]}, "documentDescribes": ["SPDXRef-r"],
                     "packages": [root, {**package, "externalRefs": references}]}

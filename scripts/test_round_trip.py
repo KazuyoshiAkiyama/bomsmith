@@ -711,6 +711,23 @@ class ExternalRefComment(unittest.TestCase):
         self.assertEqual([l for l in json.loads(pathlib.Path(a).read_text())["losses"]
                           if l["location"]["field"] == "externalRefs"], [])
 
+    def test_a_type_that_spdx3_does_not_name_comes_back(self):
+        types = ("BlackDuck-Component", "other", "https://e.org/types#part", "url-x", "é")
+        comments = (None, "c", "two words", "BlackDuck-Component", "other", "other\nc", "other\nother\nc", "other\nother", "purl", "purl\nc",
+                    "cdx:attestation", "cdx:attestation c", "c\ntwo words", "two words\nc", "\nc", "c\n\nd", "c\r\nd")
+        refs = [{"referenceCategory": "OTHER", "referenceType": t, "referenceLocator": "x", **({"comment": c} if c else {})}
+                for t in types for c in comments]
+        self.assertComeBack(refs, "unnamed-types")
+
+    def test_a_category_or_a_type_that_does_not_come_back_is_a_loss(self):
+        ref = {"referenceCategory": "SECURITY", "referenceType": "x-type", "referenceLocator": "x"}
+        spaced = {"referenceCategory": "OTHER", "referenceType": "a b", "referenceLocator": "x", "comment": "support"}
+        for i, (given, back) in enumerate(((ref, {**ref, "referenceCategory": "OTHER"}), (spaced, {**spaced, "referenceType": "other"}))):
+            _, e, a, _ = real_reports(doc(packages=[pkg(externalRefs=[given])], documentDescribes=["SPDXRef-p1"]), f"ref-loss-{i}")
+            self.assertEqual(json.loads(pathlib.Path(e).read_text())["packages"][0]["externalRefs"], [back])
+            self.assertEqual([l["detail"] for l in json.loads(pathlib.Path(a).read_text())["losses"] if l["location"]["field"] == "externalRefs"],
+                             [f"{given['referenceCategory']} {given['referenceType']}"])
+
     def test_two_references_that_differ_only_in_the_comment_both_come_back(self):
         for category, ref_type, locator in [("SECURITY", "cpe23Type", "cpe:2.3:a:x:pkg:1.0:*:*:*:*:*:*:*"),
                                             ("PACKAGE-MANAGER", "purl", "pkg:x/y@1"),

@@ -1,5 +1,7 @@
 //! The tables of `docs/development/mapping/spdx2-spdx3.md`. Each row has the SPDX 2.3 name first, and the rows have the order of that file.
 
+use crate::cdx_to_spdx3::KEPT_TYPE;
+
 #[derive(Debug, PartialEq)]
 pub(crate) struct RelationshipRow {
     pub(crate) spdx2: &'static str,
@@ -253,6 +255,46 @@ pub(crate) fn relationship_from_spdx3<'a>(
         }
     });
     with_ids.find(|(_, element, _)| !is_keyword(element))
+}
+
+pub(crate) fn type_and_comment_in(comment: Option<&str>) -> (&str, Option<&str>) {
+    let plain = ("other", comment);
+    let Some(comment) = comment else {
+        return plain;
+    };
+    let (kind, rest) = split_first_line(comment);
+    let (mut first, mut after) = (kind, rest);
+    while let ("other", Some(next)) = (first, after) {
+        (first, after) = split_first_line(next);
+    }
+    if first == "other" || !is_unmapped_type(first) || after == Some("") {
+        return plain;
+    }
+    (kind, rest)
+}
+
+pub(crate) fn comment_with_type(kind: &str, comment: Option<&str>) -> Option<Option<String>> {
+    let named = match comment {
+        Some(comment) => format!("{kind}\n{comment}"),
+        None => kind.to_owned(),
+    };
+    [comment.map(str::to_owned), Some(named)]
+        .into_iter()
+        .find(|written| type_and_comment_in(written.as_deref()) == (kind, comment))
+}
+
+fn split_first_line(text: &str) -> (&str, Option<&str>) {
+    match text.split_once('\n') {
+        Some((first, rest)) => (first, Some(rest)),
+        None => (text, None),
+    }
+}
+
+fn is_unmapped_type(name: &str) -> bool {
+    !name.is_empty()
+        && !name.contains(|c: char| c.is_whitespace() || c.is_control())
+        && !name.starts_with(KEPT_TYPE)
+        && EXTERNAL_REFERENCES.iter().all(|(kind, ..)| *kind != name)
 }
 
 pub fn tables() -> String {

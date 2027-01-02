@@ -214,6 +214,10 @@ class ConvertToCdx(Conversion):
         for kind, url in (("metrics", "https://e.org"), ("securityPolicy", "https://e.org/security.txt.html"), ("securityPolicy", "https://e.org/p?/security.txt")):
             c, losses = self.component(package(externalRef=[ref(kind, url)]))
             self.assertEqual((c["externalReferences"], {p for _, p, _ in losses}), ([{"url": url, "type": "other"}], {"externalRef"}))
+        for name, written in (("BlackDuck-Component", True), ("BlackDuck-ComponentVersion", True), ("BlackDuck-ComponentOrigin\nc", True), ("BlackDuck-Version", False)):
+            c, losses = self.component(package(externalRef=[ref("other", "u", comment=name)]))
+            self.assertEqual((c["externalReferences"], c.get("properties"), losses),
+                             ([{"url": "u", "type": "other", "comment": name}], [{"name": name.split("\n")[0], "value": "u"}] if written else None, set()))
         c, losses = self.component(package(externalRef=[ref("other", "https://e.org", comment="cdx:attestation c")]))
         self.assertEqual((c["externalReferences"], losses), ([{"url": "https://e.org", "type": "attestation", "comment": "c"}], set()))
         c, losses = self.component(package(software_homePage="https://e.org/h", software_downloadLocation="https://e.org/a b",

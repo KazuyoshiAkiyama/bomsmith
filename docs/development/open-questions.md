@@ -2000,3 +2000,19 @@ The [schema of SPDX 2.3.1](https://github.com/spdx/spdx-spec/blob/v2.3.1/schemas
 Mend documents that it reads `documentDescribes` and treats every package as a direct dependency when the field is absent. Nobody tested the products. An option that writes the field can follow when a user needs the hierarchy in Mend.
 
 Two shapes were compared. The converter adds the relationships to the document, so JSON and tag-value get the same content. The other shape, a rule in the JSON writer, would also rewrite documents that no conversion made. The conversion from SPDX 2.3 treats the field like `hasFiles`: each member is `relationship-source`.
+
+## B104. The identifiers of Black Duck in SPDX 3
+
+Black Duck uses its own identifiers before the Package URL to find a component, according to its [field mapping](https://docs.blackduck.com/r/blackduck/2026.11/black-duck-documentation/sbom-import-field-mapping.html). SPDX 2.3 has their names in `referenceType`, and `ExternalRefType` of SPDX 3.0.1 has no such value. The conversion wrote `other` and lost the name. The maintainer chose option A on 2027-01-02 (rec-510 in the ledger).
+
+- **A. Write the name to the `comment` of the `ExternalRef`, read it in the conversion to SPDX 2.3, and write the properties of Black Duck in CycloneDX (adopted).**
+- B. Only the round trip of SPDX 2.3.
+- C. Do nothing.
+
+The rule applies to every type that the mapping table does not have. The type is the first line of the comment, because a type has no white space and most comments have several words. A separator on one line would read `Note: see x` as the type `Note`. The cost is a comment of one word: of 12,225 real files, the CycloneDX files have 15 such comments on a reference of the type `other`, all `support` or `privacyPolicy`, and these become the type in SPDX 2.3.
+
+CycloneDX has no type `npm`, so such a reference becomes `other` there. When its comment is one word, that word is the type after the conversion from this CycloneDX file to SPDX 2.3.
+
+The entry in `externalReferences` stays beside the property, so that a file that goes through CycloneDX gives the types back in SPDX 2.3. The properties of a CycloneDX input stay in the extension of SPDX 3, and the conversion to SPDX 2.3 does not read them.
+
+The field mapping names `ExternalRef` for SPDX 3 and links to `ExternalIdentifier`. No exported SPDX 3 file is public, and nobody tested the product (rec-514). The public SPDX Java library writes an unknown type as `other` too and drops the name.

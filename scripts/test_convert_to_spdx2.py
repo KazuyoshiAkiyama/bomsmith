@@ -244,11 +244,13 @@ class UnlistedReferenceTypes(Case):
                 self.assertEqual([(kind, iri, detail.split(" ")[0]) for kind, iri, detail in losses],
                                  [("unsupported-property", NS + "SPDXRef-p1", prop)])
 
-    def test_the_type_other_of_an_external_ref_is_written(self):
-        node = {"type": "ExternalRef", "externalRefType": "other", "locator": ["x"], "comment": "c"}
-        self.assertEqual(self.convert("type-other", externalRef=[node]),
-                         ([{"referenceCategory": "OTHER", "referenceType": "other", "referenceLocator": "x",
-                            "comment": "c"}], []))
+    def test_the_comment_of_an_external_ref_of_type_other_can_name_the_type(self):
+        for i, (comment, *expected) in enumerate((("two words", "other", "two words"), ("x-type", "x-type", None), ("x-type\ntwo words", "x-type", "two words"),
+                                                  ("other\nsupport", "other", "support"), ("cdx:attestation", "other", "cdx:attestation"),
+                                                  ("purl", "other", "purl"), (None, "other", None))):
+            node = {"type": "ExternalRef", "externalRefType": "other", "locator": ["x"], **({"comment": comment} if comment else {})}
+            (reference,), losses = self.convert(f"type-other-{i}", externalRef=[node])
+            self.assertEqual(([reference["referenceCategory"], reference["referenceType"], reference.get("comment")], losses), (["OTHER", *expected], []))
 
 
 class TagValueOption(Case):

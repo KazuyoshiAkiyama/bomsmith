@@ -71,7 +71,7 @@ The IRI of a person (`Person` and the other actor types) is `<namespace>#SPDXRef
 | `gitoid` and `swh` | `software_contentIdentifier` (`gitoid` and `swhid`) | Migration |
 | `advisory`, `fix`, and `url` | `externalRef` (`securityAdvisory`, `securityFix`, and `securityOther`) | Migration for url, and a judgment |
 | `maven-central`, `npm`, `nuget`, and `bower` | `externalRef` (`mavenCentral`, `npm`, `nuget`, and `bower`) | Judgment |
-| Anything else (the `OTHER` category, and similar) | `externalRef` (`other`, loss `spdx2-to-spdx3/external-ref-type`) | Judgment |
+| Anything else (the `OTHER` category, and similar) | `externalRef` (`other`), with the type in the first line of `comment` and the comment of the reference after it (B104). A category other than `OTHER` is the loss `spdx2-to-spdx3/external-ref-type` | Judgment |
 
 `referenceLocator` is `locator` (an external identifier uses `identifier`). `comment` is `comment`.
 

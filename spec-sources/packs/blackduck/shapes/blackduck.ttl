@@ -30,11 +30,13 @@ blackduck:PackageUrl a sh:NodeShape ;
           ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl } }
         FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef>/<https://spdx.org/rdf/3.0.1/terms/Core/locator> ?locator . FILTER (REGEX(STR(?locator), "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")) }
         FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?property . FILTER (STRSTARTS(STR(?property), "BlackDuck-Component")) }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef> ?typed .
+          ?typed <https://spdx.org/rdf/3.0.1/terms/Core/externalRefType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/other> ; <https://spdx.org/rdf/3.0.1/terms/Core/comment> ?type . FILTER (REGEX(STR(?type), "^BlackDuck-Component(Version|Origin)?(\\\\n[\\\\s\\\\S]*)?$")) }
       }""" ] .
 
 blackduck:Reference a sh:NodeShape ;
   rdfs:label "Component with only a reference" ;
-  rdfs:comment "The conversion to SPDX 3 keeps the UUID of an identifier of Black Duck, but not its type." ;
+  rdfs:comment "An externalRef with a UUID can be an identifier of Black Duck. The conversion to SPDX 3 writes the type of such an identifier to the comment." ;
   rdfs:seeAlso <https://docs.blackduck.com/r/blackduck/2026.11/black-duck-documentation/software-bill-of-materials-sbom-faq.html> ;
   sh:targetClass software:Package ;
   sh:severity sh:Warning ;
@@ -56,6 +58,8 @@ blackduck:Reference a sh:NodeShape ;
         }
         $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef>/<https://spdx.org/rdf/3.0.1/terms/Core/locator> ?locator . FILTER (REGEX(STR(?locator), "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"))
         FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?property . FILTER (STRSTARTS(STR(?property), "BlackDuck-Component")) }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef> ?typed .
+          ?typed <https://spdx.org/rdf/3.0.1/terms/Core/externalRefType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/other> ; <https://spdx.org/rdf/3.0.1/terms/Core/comment> ?type . FILTER (REGEX(STR(?type), "^BlackDuck-Component(Version|Origin)?(\\\\n[\\\\s\\\\S]*)?$")) }
         FILTER NOT EXISTS {
           { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
           $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
@@ -97,6 +101,8 @@ blackduck:PackageUrlType a sh:NodeShape ;
         }
         FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef>/<https://spdx.org/rdf/3.0.1/terms/Core/locator> ?locator . FILTER (REGEX(STR(?locator), "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")) }
         FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?property . FILTER (STRSTARTS(STR(?property), "BlackDuck-Component")) }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef> ?typed .
+          ?typed <https://spdx.org/rdf/3.0.1/terms/Core/externalRefType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/other> ; <https://spdx.org/rdf/3.0.1/terms/Core/comment> ?type . FILTER (REGEX(STR(?type), "^BlackDuck-Component(Version|Origin)?(\\\\n[\\\\s\\\\S]*)?$")) }
       }""" ] .
 
 blackduck:UnlistedPackageUrlType a sh:NodeShape ;
@@ -134,6 +140,8 @@ blackduck:UnlistedPackageUrlType a sh:NodeShape ;
         }
         FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef>/<https://spdx.org/rdf/3.0.1/terms/Core/locator> ?locator . FILTER (REGEX(STR(?locator), "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")) }
         FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?property . FILTER (STRSTARTS(STR(?property), "BlackDuck-Component")) }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef> ?typed .
+          ?typed <https://spdx.org/rdf/3.0.1/terms/Core/externalRefType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/other> ; <https://spdx.org/rdf/3.0.1/terms/Core/comment> ?type . FILTER (REGEX(STR(?type), "^BlackDuck-Component(Version|Origin)?(\\\\n[\\\\s\\\\S]*)?$")) }
       }""" ] .
 
 blackduck:PackageUrlQualifiers a sh:NodeShape ;
@@ -171,6 +179,8 @@ blackduck:PackageUrlQualifiers a sh:NodeShape ;
         }
         FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef>/<https://spdx.org/rdf/3.0.1/terms/Core/locator> ?locator . FILTER (REGEX(STR(?locator), "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")) }
         FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?property . FILTER (STRSTARTS(STR(?property), "BlackDuck-Component")) }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalRef> ?typed .
+          ?typed <https://spdx.org/rdf/3.0.1/terms/Core/externalRefType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalRefType/other> ; <https://spdx.org/rdf/3.0.1/terms/Core/comment> ?type . FILTER (REGEX(STR(?type), "^BlackDuck-Component(Version|Origin)?(\\\\n[\\\\s\\\\S]*)?$")) }
       }""" ] .
 
 blackduck:VexJustification a sh:NodeShape ;

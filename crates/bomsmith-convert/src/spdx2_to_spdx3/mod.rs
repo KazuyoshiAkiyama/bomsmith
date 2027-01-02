@@ -1317,40 +1317,51 @@ impl<'a> Converter<'a> {
             let known = mapping::EXTERNAL_REFERENCES
                 .iter()
                 .find(|(kind, _, _)| *kind == r.kind);
-            let target = known.map_or(ReferenceTarget::Reference("other"), |(_, _, target)| {
-                *target
-            });
+            let (target, category, comment) = match known {
+                Some((_, category, target)) => (*target, Some(*category), r.comment.clone()),
+                None => {
+                    let comment = mapping::comment_with_type(&r.kind, r.comment.as_deref());
+                    let category = comment.is_some().then_some("OTHER");
+                    let comment = comment
+                        .or_else(|| mapping::comment_with_type("other", r.comment.as_deref()));
+                    let comment = comment.unwrap_or_else(|| r.comment.clone());
+                    (ReferenceTarget::Reference("other"), category, comment)
+                }
+            };
             if is_only_purl && r.kind == "purl" && r.comment.is_none() {
                 self.typed(&site.node, "software_packageUrl", &r.locator, "anyURI");
             } else {
-                self.external_ref(&site.node, r, target);
+                self.external_ref(&site.node, &r.locator, comment.as_deref(), target);
             }
             let detail = format!("{} {}", r.category, r.kind);
-            match known {
-                None => self.lose(LossKind::ExternalRefType, detail),
-                Some((_, category, _)) if with_hyphens(&r.category) != *category => {
-                    self.lose(LossKind::ExternalRefType, detail)
+            match category {
+                Some(category) if with_hyphens(&r.category) == category => {
+                    self.spelling(category, &r.category)
                 }
-                Some((_, category, _)) => self.spelling(category, &r.category),
+                _ => self.lose(LossKind::ExternalRefType, detail),
             }
         }
     }
 
-    fn external_ref(&mut self, package: &Term, r: &ExternalRef, target: ReferenceTarget) {
+    fn external_ref(
+        &mut self,
+        package: &Term,
+        locator: &str,
+        comment: Option<&str>,
+        target: ReferenceTarget,
+    ) {
         let (tag, value) = match target {
             ReferenceTarget::Identifier(value) => ("extid", value),
             ReferenceTarget::Content(value) => ("cid", value),
             ReferenceTarget::Reference(value) => ("extref", value),
         };
-        let of_comment = r
-            .comment
-            .as_ref()
+        let of_comment = comment
             .map(|comment| format!("-{}", hash16(&[comment])))
             .unwrap_or_default();
         let reference = Term::Blank(
             format!(
                 "{tag}-{}{of_comment}",
-                hash16(&[&key(package), value, &r.locator])
+                hash16(&[&key(package), value, locator])
             )
             .into(),
         );
@@ -1367,7 +1378,7 @@ impl<'a> Converter<'a> {
                     "externalIdentifierType",
                     &format!("ExternalIdentifierType/{value}"),
                 );
-                self.text(&reference, "identifier", &r.locator);
+                self.text(&reference, "identifier", locator);
             }
             ReferenceTarget::Content(_) => {
                 self.part(
@@ -1384,7 +1395,7 @@ impl<'a> Converter<'a> {
                 self.typed(
                     &reference,
                     "software_contentIdentifierValue",
-                    &r.locator,
+                    locator,
                     "anyURI",
                 );
             }
@@ -1395,10 +1406,10 @@ impl<'a> Converter<'a> {
                     "externalRefType",
                     &format!("ExternalRefType/{value}"),
                 );
-                self.text(&reference, "locator", &r.locator);
+                self.text(&reference, "locator", locator);
             }
         }
-        if let Some(comment) = &r.comment {
+        if let Some(comment) = comment {
             self.text(&reference, "comment", comment);
         }
     }

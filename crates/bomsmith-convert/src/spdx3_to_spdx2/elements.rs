@@ -282,11 +282,18 @@ impl<'g> Converter<'_, 'g> {
                     );
                     continue;
                 }
-                refs.extend(comments.iter().map(|comment| ExternalRef {
-                    category: category.to_owned(),
-                    kind: name.to_owned(),
-                    locator: locator.clone(),
-                    comment: comment.clone(),
+                refs.extend(comments.iter().map(|comment| {
+                    let comment = comment.as_deref();
+                    let (name, comment) = match name {
+                        "other" => mapping::type_and_comment_in(comment),
+                        _ => (name, comment),
+                    };
+                    ExternalRef {
+                        category: category.to_owned(),
+                        kind: name.to_owned(),
+                        locator: locator.clone(),
+                        comment: comment.map(str::to_owned),
+                    }
                 }));
             }
         }

@@ -11,7 +11,7 @@ use crate::cdx_to_spdx3::{
     CONTAINED_BY, KEPT_TYPE, SUPPLIER_TEXT, SYFT_CPE, cpe_type, is_media_type, is_security_txt,
     is_written_email, purl_uses_group,
 };
-use crate::mapping::is_blank;
+use crate::mapping::{is_blank, type_and_comment_in};
 use crate::spdx2_to_spdx3::identifiers::Actor;
 use crate::spdx3_to_spdx2::context::{SharedExpression, read_license};
 use crate::spdx3_to_spdx2::nodes::{Node, key, sorted};
@@ -24,6 +24,12 @@ use bomsmith_model::vocabulary::{iri, member};
 
 /// SPDX 3 does not hold the order of these, and their names depend on their places.
 const KEYS_WITH_ELEMENTS: [&str; 4] = ["component", "components", "services", "vulnerabilities"];
+/// Black Duck reads its own identifiers from properties with these names.
+const BLACK_DUCK_IDS: [&str; 3] = [
+    "BlackDuck-Component",
+    "BlackDuck-ComponentVersion",
+    "BlackDuck-ComponentOrigin",
+];
 const METADATA: &str = "metadata.";
 const DEPENDENCY: &str = "dependency.";
 const COMPLETENESS: [(&str, &str); 3] = [
@@ -454,6 +460,20 @@ impl<'g> Plan<'g> {
         identifiers.filter_map(cpe).collect()
     }
 
+    fn black_duck_ids(&self, node: &'g Node) -> Vec<(&'g str, Option<&'g str>)> {
+        let references = self.source.nodes_at(node, "externalRef");
+        references
+            .flat_map(|reference| {
+                let kind = only_member(reference, "externalRefType", "ExternalRefType");
+                let (name, _) = type_and_comment_in(reference.text("comment"));
+                let is_id = kind.as_deref() == Some("other") && BLACK_DUCK_IDS.contains(&name);
+                let ids = is_id.then(|| reference.texts("locator"));
+                let ids = ids.into_iter().flatten();
+                ids.map(move |id| (name, Some(id)))
+            })
+            .collect()
+    }
+
     fn content_identifiers(&self, node: &'g Node, kind: &str) -> Option<Json> {
         let identifiers = self.source.nodes_at(node, "software_contentIdentifier");
         list(identifiers.filter_map(|identifier| {
@@ -561,6 +581,11 @@ impl<'g> Plan<'g> {
             .filter(|cpe| cpe_type(cpe) == Some("cpe23"))
             .collect();
         properties.extend(more.into_iter().map(|cpe| (SYFT_CPE, Some(cpe))));
+        for id in self.black_duck_ids(node) {
+            if !properties.contains(&id) {
+                properties.push(id);
+            }
+        }
         let root = self
             .root
             .filter(|_| self.placed_in_root.contains(&node.subject));

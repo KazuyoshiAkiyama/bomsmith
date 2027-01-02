@@ -66,6 +66,7 @@
       "externalRef": [
         {
           "type": "ExternalRef",
+          "comment": "build-log",
           "externalRefType": "other",
           "locator": [
             "https://example.org/log"

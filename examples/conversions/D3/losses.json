@@ -19,13 +19,12 @@
   },
   "output": {
     "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
-    "sha256": "706989d92c6f02f2e64c08918ba3eb4ef492c5b44a050dce205fef0d5dab7dcd"
+    "sha256": "fb35925dd58241e8b7b0d3f528952feb3e38da5a20e9056bae919dc080c56ab9"
   },
   "givesInputBack": true,
   "summary": {
-    "total": 4,
+    "total": 3,
     "byKind": {
-      "external-ref-type": 1,
       "files-analyzed": 1,
       "license-comments": 1,
       "notice-text": 1
@@ -43,20 +42,6 @@
       },
       "original": "Copyright Example",
       "detail": "SPDX 3 has no property for noticeText, so the text is dropped."
-    },
-    {
-      "kind": "external-ref-type",
-      "action": "dropped",
-      "location": {
-        "element": "SPDXRef-app",
-        "field": "/externalRefs/-"
-      },
-      "original": {
-        "referenceCategory": "OTHER",
-        "referenceLocator": "https://example.org/log",
-        "referenceType": "build-log"
-      },
-      "detail": "The external reference type is outside the mapping table, so it is written as a plain external reference of type other, or it is in the table under another category, so it is written by its type and only the category is dropped."
     },
     {
       "kind": "files-analyzed",
@@ -77,20 +62,6 @@
       },
       "original": "Read the notice file.",
       "detail": "SPDX 3 has no property for licenseComments, so the text is dropped."
-    },
-    {
-      "kind": "synthesized",
-      "action": "synthesized",
-      "location": {
-        "element": "SPDXRef-app",
-        "field": "/externalRefs/-"
-      },
-      "converted": {
-        "referenceCategory": "OTHER",
-        "referenceLocator": "https://example.org/log",
-        "referenceType": "other"
-      },
-      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
     }
   ],
   "unread": []

@@ -268,8 +268,10 @@ The `referenceType` selects the output. `referenceLocator` is the value, and `co
 <!-- /generated -->
 
 - A `purl` becomes `software_packageUrl` when it is the only `purl` of the package and it has no comment. Otherwise it becomes an `externalIdentifier` of type `packageUrl`. With `--repeat-purl`, a `software_packageUrl` is also repeated as such an `externalIdentifier`.
-- A type outside the table becomes an `externalRef` of type `other`, with the loss `external-ref-type`.
-- A type inside the table whose `referenceCategory` is not the category shown also declares `external-ref-type`. The categories are compared after upper-casing, with `_` read as `-`.
+- A type outside the table becomes an `externalRef` of type `other`. The first line of its `comment` is the type, such as `BlackDuck-Component`, and the comment of the reference follows from the second line.
+- The type `other` itself needs no such line. It gets one only when the comment alone would be read as another type.
+- This form has no place for a type with white space or a control character, for a type that starts with `cdx:`, or for an empty comment after a type. In these cases, the reference is written as one of the type `other`, and the loss `external-ref-type` has the type.
+- A `referenceCategory` that is not the category shown, or not `OTHER` for a type outside the table, is the loss `external-ref-type`. The categories are compared after upper-casing, with `_` read as `-`.
 
 ## 4. Creation information and actors
 
@@ -501,7 +503,7 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | `spdx2-to-spdx3/files-analyzed` | SPDX 3 has no property for filesAnalyzed, so the value false is dropped. |
 | `spdx2-to-spdx3/license-info-from-files` | A member of licenseInfoFromFiles is empty, holds the separator of the list, or names a DocumentRef- that the document does not list with a namespace, so the list would not come back from its annotation and is dropped. |
 | `spdx2-to-spdx3/license-comments` | SPDX 3 has no property for licenseComments, so the text is dropped. |
-| `spdx2-to-spdx3/external-ref-type` | The external reference type is outside the mapping table, so it is written as a plain external reference of type other, or it is in the table under another category, so it is written by its type and only the category is dropped. |
+| `spdx2-to-spdx3/external-ref-type` | The category of the external reference does not belong to its type: the category of the mapping table, or OTHER for a type outside the table. The reference is written by its type, and the category is dropped. For a type that the comment of an external reference cannot state, the type is dropped. |
 | `spdx2-to-spdx3/file-content-type` | A file has more than one content type and SPDX 3 keeps only the first. |
 | `spdx2-to-spdx3/notice-text` | SPDX 3 has no property for noticeText, so the text is dropped. |
 | `spdx2-to-spdx3/deprecated-field` | A deprecated SPDX 2.3 field has no SPDX 3 counterpart, so it is dropped. |
@@ -838,7 +840,7 @@ A text field of a package is a copy of its property: `name`, `versionInfo`, `sou
 
 - `software_packageUrl` is a reference of the category `PACKAGE-MANAGER` and the type `purl`.
 - An `externalIdentifier`, an `externalRef`, and a `software_contentIdentifier` are references by the reference table of section 3, read in reverse. The type of the SPDX 3 node selects the row.
-- An `externalRef` of the type `other` is a reference of the category `OTHER` and the type `other`. The conversion to SPDX 3 reads it back as the same node.
+- An `externalRef` of the type `other` is a reference of the category `OTHER`. When the first line of the `comment` is a type by the rules of section 3, it is the `referenceType`, and the other lines are the comment. Otherwise, the type is `other`, and the whole `comment` is the comment. As a result, a comment of one word, such as `support`, becomes the type. The conversion to SPDX 3 reads the reference back as the same node.
 - An `externalIdentifier`, an `externalRef`, or a `software_contentIdentifier` of any other type with no row is not written and is `unsupported-property`. SPDX 2.3 has no name for such a type, for example `cve` or `vcs`.
 - The node gives one reference for each pair of a value and a comment, or one reference for each value when the node has no comment. The value is the `identifier`, each `locator`, or the `software_contentIdentifierValue`. So a node with one value and two comments gives two references. Section 3 writes no such node, because it gives each comment its own node.
 - A value that is empty or holds white space is `unsupported-property`, with the detail `<property> <type> <value>`. A node with no type or no value is `unsupported-property`.
@@ -1547,5 +1549,7 @@ SPDX 3.0.1 is converted to CycloneDX 1.6 directly. The other route goes to SPDX 
 | Other losses | 17 | 180 |
 
 In 6 documents, both routes lose the same number of values. The step to SPDX 2.3 adds losses of elements, properties, and IRIs, and no document gains from it.
+
+An `externalRef` of the type `other` whose comment names the type `BlackDuck-Component`, `BlackDuck-ComponentVersion`, or `BlackDuck-ComponentOrigin` is written twice in CycloneDX. It is an entry of `externalReferences`, and a property of the component with the type as its name and the locator as its value. According to its [documentation](https://docs.blackduck.com/r/blackduck/2026.11/black-duck-documentation/sbom-import-field-mapping.html), Black Duck reads its identifiers from these properties.
 
 SPDX 2.3 and CycloneDX are converted to each other through SPDX 3.0.1, with one loss list for each step ([loss-list.md](loss-list.md), "Directions").

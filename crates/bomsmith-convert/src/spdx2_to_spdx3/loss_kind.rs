@@ -35,7 +35,7 @@ loss_kinds! {
     LicenseComments "license-comments"
     "SPDX 3 has no property for licenseComments, so the text is dropped."
     ExternalRefType "external-ref-type"
-    "The external reference type is outside the mapping table, so it is written as a plain external reference of type other, or it is in the table under another category, so it is written by its type and only the category is dropped."
+    "The category of the external reference does not belong to its type: the category of the mapping table, or OTHER for a type outside the table. The reference is written by its type, and the category is dropped. For a type that the comment of an external reference cannot state, the type is dropped."
     FileContentType "file-content-type"
     "A file has more than one content type and SPDX 3 keeps only the first."
     NoticeText "notice-text"

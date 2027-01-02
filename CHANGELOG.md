@@ -15,6 +15,8 @@ This file lists the changes in each version of bomsmith that a user can notice.
 ### Changed
 
 - The conversion to SPDX 2.3 names what the document describes only with `DESCRIBES` relationships. Before, the JSON output used `documentDescribes`, which SPDX 2.3.1 deprecates. An SPDX 2.3 document with only `DESCRIBES` relationships now comes back without an added field. For a document that has `documentDescribes`, each member is a loss (`relationship-source`), and `restore` gives the field back.
+- A conversion keeps the type of an SPDX 2.3 external reference that SPDX 3 does not name, such as `BlackDuck-Component`. The type is in the comment of the `externalRef`, and the conversion to SPDX 2.3 reads it there. Before, the type became `other`. A comment of one word on an `externalRef` of the type `other` now also becomes the type in SPDX 2.3.
+- `convert spdx3-to-cdx` also writes the identifiers of Black Duck as the properties that Black Duck reads according to its documentation.
 - Use `restore` with the version of bomsmith that wrote the loss list. A loss list of 0.2.1 or earlier does not have `documentDescribes`, so this version cannot give the field back from it. `givesInputBack` is then `false`.
 - `restore` no longer gives back a member of `hasFiles` when you removed the file or its relationship from the output.
 - `merge` joins each component of one input with one of another input when both have the same Package URL and version, also when an input has the package several times. Before, such components stayed apart. Different values on them are a disagreement.

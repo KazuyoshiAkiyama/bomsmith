@@ -42,7 +42,7 @@
         {
           "referenceCategory": "OTHER",
           "referenceLocator": "x",
-          "referenceType": "other"
+          "referenceType": "custom-type"
         }
       ],
       "filesAnalyzed": false,
