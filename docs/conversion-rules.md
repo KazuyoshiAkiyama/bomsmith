@@ -267,7 +267,7 @@ The `referenceType` selects the output. `referenceLocator` is the value, and `co
 | `bower` | `PACKAGE-MANAGER` | `reference` | `bower` |
 <!-- /generated -->
 
-- A `purl` becomes `software_packageUrl` when it is the only `purl` of the package and it has no comment. Otherwise it becomes an `externalIdentifier` of type `packageUrl`.
+- A `purl` becomes `software_packageUrl` when it is the only `purl` of the package and it has no comment. Otherwise it becomes an `externalIdentifier` of type `packageUrl`. With `--repeat-purl`, a `software_packageUrl` is also repeated as such an `externalIdentifier`.
 - A type outside the table becomes an `externalRef` of type `other`, with the loss `external-ref-type`.
 - A type inside the table whose `referenceCategory` is not the category shown also declares `external-ref-type`. The categories are compared after upper-casing, with `_` read as `-`.
 

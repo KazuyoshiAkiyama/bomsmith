@@ -7,6 +7,7 @@ use super::read::{
 use super::rules::Agent;
 use crate::cdx_to_spdx3::input::{Input, ROOT_COMPONENT, digest, is_uuid_urn, text};
 use crate::cdx_to_spdx3::{self, agent_iri, creation_info};
+use crate::package_url::{self, PACKAGE_URL};
 use crate::spdx2_to_spdx3::identifiers::Actor;
 use crate::spdx3_to_spdx2::context::{LICENSES, SharedExpression};
 use crate::spdx3_to_spdx2::nodes::{Node, is_blank, key, sorted};
@@ -486,7 +487,25 @@ pub(super) fn losses(plan: &Plan, fields: &Object, vulnerabilities: &[(&Term, Ob
         };
         is_in_back(subject, property, object) || is_implied()
     };
-    let lost = triples(plan.source.graph).filter(|triple| !is_held(triple));
+    let source = plan.source.graph;
+    let mut repeated: HashSet<&Term> = HashSet::new();
+    for (element, properties) in &source.nodes {
+        let property = iri(PACKAGE_URL);
+        for url in properties
+            .get(&property)
+            .into_iter()
+            .flat_map(Objects::iter)
+        {
+            if is_held(&(element, &property, url)) {
+                let nodes = package_url::identifiers(source, properties, url);
+                repeated.extend(nodes.filter(|(_, is_all)| *is_all).map(|(node, _)| node));
+            }
+        }
+    }
+    let is_repeated = |term: &Term| is_blank(term) && repeated.contains(term);
+    let lost = triples(source)
+        .filter(|(s, _, o)| !is_repeated(s) && !is_repeated(o))
+        .filter(|triple| !is_held(triple));
     let lost = lost
         .map(|(s, p, o)| (s.clone(), p.clone(), o.clone()))
         .collect();

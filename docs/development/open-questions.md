@@ -1905,3 +1905,13 @@ Without the new host function `purl.type`, each rule needs a pattern with every 
 - A pattern of a query starts with a value that is known, or with a class. The engine reads every element for a pattern without one, which made the rules quadratic.
 - The conversion does not keep that a component was inside another one. A component of the type `file` becomes a `software_File`, which the packs do not read.
 - No product was available for a test.
+
+## B98. A Package URL in two places of SPDX 3
+
+The documentation of Black Duck names `externalIdentifier` as the place of a Package URL in SPDX 3, and the conversion writes a single one only to `software_packageUrl`. The maintainer chose option B on 2027-01-02 (rec-501 in the ledger).
+
+- A. Always write both.
+- **B. Write both with an option of `convert`, and keep the default (adopted).** The option is `--repeat-purl`.
+- C. Do nothing.
+
+The option adds to the converted graph, so it is one step for SPDX 2.3 and CycloneDX. The conversions back to SPDX 2.3 and CycloneDX read two equal values as one. They count an `externalIdentifier` that only repeats `software_packageUrl` as `other-form`, which is no loss. The order of an array can differ, because it is not kept (`docs/loss-list.md`). A package with several Package URLs already has them in `externalIdentifier` and does not change. Nobody tested Black Duck with either form.

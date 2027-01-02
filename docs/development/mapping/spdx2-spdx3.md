@@ -65,7 +65,7 @@ The IRI of a person (`Person` and the other actor types) is `<namespace>#SPDXRef
 
 | SPDX 2.3 `referenceType` | SPDX 3.0.1 | Basis |
 | --- | --- | --- |
-| `purl` (exactly one, with no comment) | `software_packageUrl` | Migration |
+| `purl` (exactly one, with no comment) | `software_packageUrl`, and with `--repeat-purl` also `externalIdentifier` (`packageUrl`) (B98) | Migration |
 | `purl` (any other case) | `externalIdentifier` (`packageUrl`) | Migration |
 | `cpe22Type`, `cpe23Type`, and `swid` | `externalIdentifier` (`cpe22`, `cpe23`, and `swid`) | Migration |
 | `gitoid` and `swh` | `software_contentIdentifier` (`gitoid` and `swhid`) | Migration |

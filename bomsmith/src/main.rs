@@ -4,7 +4,7 @@ mod signing;
 mod validation;
 mod vex;
 
-use bomsmith_convert::{cdx_to_spdx3, mapping, spdx3_to_cdx, spdx3_to_spdx2};
+use bomsmith_convert::{cdx_to_spdx3, mapping, package_url, spdx3_to_cdx, spdx3_to_spdx2};
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -31,7 +31,7 @@ const LOSS_LIST_SCHEMA: &str = include_str!("../loss-list.schema.json");
 const USAGE: &str = "usage:
   bomsmith --help
   bomsmith --version
-  bomsmith convert (json|tv|cdx) CONTEXT INPUT OUTPUT REPORT [--nt FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
+  bomsmith convert (json|tv|cdx) CONTEXT INPUT OUTPUT REPORT [--repeat-purl] [--nt FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
   bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
   bomsmith convert spdx3-to-cdx CONTEXT INPUT OUTPUT REPORT [--loss-list FILE] [--fail-on-loss]
   bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
@@ -208,6 +208,7 @@ struct Options<'a> {
     tag_value: Option<&'a str>,
     n_triples: Option<&'a str>,
     verifies: bool,
+    repeats_purl: bool,
     loss_list: Option<&'a str>,
     fails_on_loss: bool,
 }
@@ -242,6 +243,9 @@ impl<'a> Options<'a> {
                 "--tv" if from == "spdx3" => options.tag_value = Some(file()?),
                 "--nt" if matches!(from, "json" | "tv" | "cdx") => {
                     options.n_triples = Some(file()?);
+                }
+                "--repeat-purl" if matches!(from, "json" | "tv" | "cdx") => {
+                    options.repeats_purl = true;
                 }
                 "--verify" if from != "spdx3-to-cdx" => options.verifies = true,
                 _ => return None,
@@ -287,7 +291,10 @@ impl Convert<'_> {
         } else {
             unread::read_json(bytes)
         })?;
-        let conversion = spdx2_to_spdx3::convert(&input.document);
+        let mut conversion = spdx2_to_spdx3::convert(&input.document);
+        if self.options.repeats_purl {
+            package_url::repeat_as_identifier(&mut conversion.graph);
+        }
         let output = self.model.write_text(&conversion.graph);
         let losses = self.loss_list(|| {
             loss_list::from_spdx2(&input, is_tag_value, bytes, &conversion, &output)
@@ -310,8 +317,11 @@ impl Convert<'_> {
                 self.input, input.spec_version
             );
         }
-        let graph =
+        let mut graph =
             cdx_to_spdx3::convert(&input.fields, file_name(self.input), Some(&time_of_run()?));
+        if self.options.repeats_purl {
+            package_url::repeat_as_identifier(&mut graph);
+        }
         let output = self.model.write_text(&graph);
         let loss = |(path, value): &(String, Json)| {
             Json::object([

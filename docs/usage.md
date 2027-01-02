@@ -33,6 +33,7 @@ bomsmith convert FORMAT CONTEXT INPUT OUTPUT REPORT
 | `--loss-list FILE` | Writes the lost values to `FILE`, so that `bomsmith restore` can give the input back. The conversion then takes longer. |
 | `--fail-on-loss` | Exits with 3 when the output alone does not give a value of the input back. This is the case when `summary.total` of the [loss list](loss-list.md) is not 0, and it can differ from the number of losses in `REPORT`. The output is still written. |
 | `--tv FILE` | With `spdx3`, also writes the document as tag-value. When tag-value cannot hold the document, the command removes an existing `FILE` and exits with 1. |
+| `--repeat-purl` | With `json`, `tv`, and `cdx`, also writes each `software_packageUrl` as an `externalIdentifier` of the type `packageUrl`. Use it for a tool that reads a Package URL only there, such as Black Duck according to its documentation. |
 | `--nt FILE` | With `json`, `tv`, and `cdx`, also writes the output as N-Triples. |
 | `--verify` | With every format except `spdx3-to-cdx`, reads the output again and compares it with the converted document. |
 

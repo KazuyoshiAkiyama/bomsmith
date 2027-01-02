@@ -267,7 +267,7 @@ SPDX 3.0.1 では、1つのスニペットが持てるバイト範囲と行範�
 | `bower` | `PACKAGE-MANAGER` | `reference` | `bower` |
 <!-- /generated -->
 
-- `purl` は、パッケージの唯一の `purl` であり、かつコメントを持たない場合に `software_packageUrl` になる。それ以外の場合は、種類が `packageUrl` の `externalIdentifier` になる。
+- `purl` は、パッケージの唯一の `purl` であり、かつコメントを持たない場合に `software_packageUrl` になる。それ以外の場合は、種類が `packageUrl` の `externalIdentifier` になる。`--repeat-purl` を指定すると、`software_packageUrl` の値を、この `externalIdentifier` としても書く。
 - 表にない種類は、種類が `other` の `externalRef` になる。このとき、損失 `external-ref-type` を宣言する。
 - 表にある種類でも、`referenceCategory` が表のカテゴリーと異なる場合は、`external-ref-type` を宣言する。カテゴリーは、大文字への変換と、`_` から `-` への読み替えの後に比較する。
 
