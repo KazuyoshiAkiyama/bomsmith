@@ -13,6 +13,7 @@ Read these before you start:
 ## Rules that always hold
 
 - Do not rewrite the specification (`docs/development/spec.md`) on your own. Record a gap or a contradiction in `docs/development/open-questions.md`.
+- Read `TESTS.md` before you add, change, or remove a test, and follow it.
 - Ship a feature together with tests that fail when its behavior breaks, and keep each property in the table "Theorems and their evidence in Rust" of `docs/development/rust-implementation.md` (J69 of `docs/development/open-questions.md`).
 - Do not change the mapping without the maintainer's approval. Do not record new expected results to hide a difference that you cannot explain.
 - Record a place where SPDX 3 has two readings in `docs/development/ambiguities.md`.
