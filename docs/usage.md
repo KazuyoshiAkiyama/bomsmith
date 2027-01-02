@@ -49,7 +49,7 @@ bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
 
 You can edit `OUTPUT` before you restore it. Your change then takes precedence over the loss list, and `REPORT` lists each lost value that no longer fits. [Loss list and restoration](loss-list.md) gives the exact guarantee.
 
-After a conversion in two steps, restore the last step first.
+After a conversion in two steps, restore the last step first. [How convert and restore keep values](converting.md) shows with an example where each value goes.
 
 ## Validate and check SBOMs
 

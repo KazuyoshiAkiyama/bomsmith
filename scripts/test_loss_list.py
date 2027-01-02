@@ -6,11 +6,13 @@ import os
 import pathlib
 import re
 import subprocess
+import tempfile
 import time
 import unittest
 import unittest.mock
 from concurrent.futures import ThreadPoolExecutor
 
+import figures
 from test_convert_cdx import random_document
 from test_round_trip import NS, BOMSMITH, ROOT, doc, pkg, rel
 
@@ -819,6 +821,79 @@ class ChangedOutput(unittest.TestCase):
                 r = Run("edit-" + direction, direction, RICH3, change_output=rename).restore()
                 self.assertEqual((r.restore_code, r.report["givesInputBack"]), (0, False))
                 self.assertIn("renamed", [n.get("name") for n in r.restored["@graph"]])
+
+
+class DetailDocument(unittest.TestCase):
+    def setUp(self):
+        self.text = (ROOT / "docs" / "converting.md").read_text(encoding="utf-8")
+        self.input = json.loads(re.search(r"```json\n(.+?)```", self.text, re.S)[1])
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = pathlib.Path(folder.name)
+
+    def run_command(self, *arguments):
+        arguments = [CONTEXT if a == "spec-sources/spdx-context.jsonld" else a for a in arguments]
+        return subprocess.run([BOMSMITH, *arguments], cwd=self.folder, capture_output=True, text=True, timeout=60)
+
+    def read(self, name):
+        return json.loads((self.folder / name).read_text(encoding="utf-8"))
+
+    def convert(self, document):
+        (self.folder / "in").write_text(json.dumps(document), encoding="utf-8")
+        return self.run_command("convert", "json", CONTEXT, "in", "out", "report", "--loss-list", "losses", "--fail-on-loss").returncode
+
+    def test_the_numbers_of_losses(self):
+        self.assertEqual(self.convert(self.input), 3)
+        numbers = re.findall(r"^\| .+ \| Values that .+ \| (\d+) \|$", self.text, re.M)
+        self.assertEqual([int(n) for n in numbers], [len(self.read("report")["losses"]), self.read("losses")["summary"]["total"]])
+        package = self.input["packages"][1]
+        package["primaryPackagePurpose"] = package["primaryPackagePurpose"].upper()
+        del package["vendorNote"]
+        self.assertEqual(self.convert(self.input), 0)
+
+    def test_the_places_and_the_figure(self):
+        self.convert(self.input)
+        graph = self.read("out")["@graph"]
+        by_id = {n["spdxId"]: n for n in graph if "spdxId" in n}
+        label = lambda node: node.get("name") or node.get("simplelicensing_licenseExpression")
+        found = {(label(by_id[r["from"]]), label(by_id[to])) for r in graph if r["type"] == "Relationship" for to in r["to"] if r["relationshipType"] != "describes"}
+        figure = figures.FIGURES["convert-package"]
+        drawn = figures.names(figure.choices["output"].selected)
+        self.assertEqual(found, {(start, end) for start, _, end, _ in figure.relationships if {start, end} <= drawn})
+        names = {word for n in graph for word in (n["type"], n.get("relationshipType"), *n)}
+        places = re.search(r"### Places in SPDX 3.0.1\n\n(.+?)\n\n", self.text, re.S)[1].splitlines()[2:]
+        for place in (word for row in places for word in re.findall(r"`((?:software|simplelicensing)_\w+|(?:has|depends)[A-Z]\w+)`", row.split("|")[2])):
+            self.assertIn(place, names)
+
+    def test_the_table_of_edits(self):
+        self.convert(self.input)
+        output = self.read("out")
+        rows = re.search(r"\| Edit in the output .+?\n\n", self.text, re.S)[0].strip().splitlines()[2:]
+        for row in rows:
+            edit, result, not_applied, gives_back = row.strip("| ").split(" | ")
+            edited = json.loads(json.dumps(output))
+            words = re.findall(r"`(.+?)`", edit)
+            is_removed = len(words) == 1
+            element = next(n for n in edited["@graph"] if n.get("name") == words[0 if is_removed else 1])
+            if is_removed:
+                edited["@graph"].remove(element)
+            else:
+                element[words[0]] = words[2]
+            (self.folder / "edited").write_text(json.dumps(edited), encoding="utf-8")
+            p = self.run_command("restore", CONTEXT, "edited", "losses", "restored", "restore-report")
+            with self.subTest(edit=edit):
+                self.assertIn(f"givesInputBack={gives_back.strip(chr(96))}", p.stdout + p.stderr)
+                self.assertEqual([e["location"]["field"] for e in self.read("restore-report")["notApplied"]], re.findall(r"`(.+?)`", not_applied))
+                restored = [x for x in self.read("restored")["packages"] if x["name"] == "log"]
+                wanted = {"vendorNote": "approved", **dict(re.findall(r"`(\w+)` is `(.+?)`", result)), **dict.fromkeys(re.findall(r"no `(\w+)`", result))}
+                self.assertEqual([{k: x.get(k) for k in wanted} for x in restored], [] if is_removed else [wanted])
+
+    def test_the_commands_of_two_steps(self):
+        (self.folder / "in.spdx.json").write_text(json.dumps(self.input), encoding="utf-8")
+        for command in re.search(r"```sh\n(.+?)```", self.text, re.S)[1].splitlines():
+            p = self.run_command(*command.split()[1:])
+            self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("givesInputBack=true", p.stdout + p.stderr)
 
 
 class Refused(unittest.TestCase):

@@ -51,6 +51,7 @@ bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.js
 ### bomsmith の利用
 
 - [使い方](docs/ja/usage.md)は、各コマンドとそのファイル、終了コードを説明する。
+  - [convert と restore が値を保つ方法](docs/ja/converting.md)は、入力の値を書く場所と、編集した出力に対する `bomsmith restore` の動作の仕様である。
   - [diff と drift が SBOM を比較する方法](docs/ja/comparing.md)は、`bomsmith diff` と `bomsmith drift` の比較の対象と、ポリシーによる判定の仕様である。
   - [merge が SBOM をまとめる方法](docs/ja/merging.md)は、`bomsmith merge` がまとめるコンポーネント、値、関係の仕様である。
   - [slice がコンポーネントを選択する方法](docs/ja/slicing.md)は、`bomsmith slice` が探索する関係と、停止する条件の仕様である。

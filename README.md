@@ -51,6 +51,7 @@ bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.js
 ### Use bomsmith
 
 - [Usage](/docs/usage.md) describes each command, its files, and its exit codes.
+  - [How convert and restore keep values](/docs/converting.md) specifies where a value of the input goes, and what `bomsmith restore` does with an edited output.
   - [How diff and drift compare SBOMs](/docs/comparing.md) specifies what `bomsmith diff` and `bomsmith drift` compare, and how a policy decides.
   - [How merge combines SBOMs](/docs/merging.md) specifies which components, values, and relationships of the inputs `bomsmith merge` joins.
   - [How slice selects components](/docs/slicing.md) specifies which relationships `bomsmith slice` follows, and where it stops.

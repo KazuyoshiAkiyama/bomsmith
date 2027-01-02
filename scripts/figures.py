@@ -28,6 +28,21 @@ class Figure(typing.NamedTuple):
 
 
 FIGURES = {
+    "convert-package": Figure(
+        (700, 270),
+        {"shop": Component(30, 116, "1.0"), "log": Component(270, 116, "2.0"), "log-2.0.tgz": Component(540, 20, "packageFileName"), "MIT": Component(540, 116, "licenseDeclared"),
+         "approved": Component(540, 212, "vendorNote")},
+        [("shop", "dependsOn", "log", ""), ("log", "", "log-2.0.tgz", ""), ("log", "", "MIT", ""), ("log", "", "approved", "")],
+        {"input": Choice("Input", "shop, log", "shop"),
+         "output": Choice("Output", "shop, log, log-2.0.tgz, MIT", "shop", {"log-2.0.tgz": "software_File", "MIT": "LicenseExpression"}),
+         "losses": Choice("Loss list", "log, approved", "")}),
+    "convert-files": Figure(
+        (640, 206),
+        {"INPUT": Component(30, 84, ""), "OUTPUT": Component(260, 20, ""), "LOSSES": Component(260, 148, ""), "RESTORED": Component(490, 84, "")},
+        [("INPUT", "convert", "OUTPUT", ""), ("INPUT", "convert", "LOSSES", ""), ("OUTPUT", "restore", "RESTORED", ""), ("LOSSES", "restore", "RESTORED", "")],
+        {"convert": Choice("convert", "INPUT, OUTPUT, LOSSES", ""),
+         "restore": Choice("restore", "OUTPUT, LOSSES, RESTORED", "", {"RESTORED": "content of INPUT"}),
+         "edited": Choice("restore after an edit", "OUTPUT, LOSSES, RESTORED", "", {"OUTPUT": "edited", "RESTORED": "INPUT with the edit"})}),
     "slice-build": Figure(
         (700, 466),
         {"image": Component(330, 20, "filesystemImage"), "make-image": Component(30, 84, "Build"), "rootfs": Component(330, 148, "archive"),
