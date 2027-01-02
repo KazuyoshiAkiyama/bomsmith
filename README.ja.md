@@ -1,9 +1,11 @@
 # bomsmith
 
-[![CI](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-
 [English](README.md)
+
+[![CI](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml)
+[![GitHub Pages](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/pages.yml/badge.svg)](https://kazuyoshiakiyama.github.io/bomsmith/ja/)
+[![crates.io](https://img.shields.io/crates/v/bomsmith)](https://crates.io/crates/bomsmith)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 <img src="docs/assets/logo-512.png" alt="bomsmith のロゴ。鍛冶屋が金床の上で依存グラフを打ち、火花が散っている" width="240">
 
