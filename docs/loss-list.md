@@ -75,7 +75,7 @@ The example is the loss list of an SPDX 2.3 document whose package has the `prim
 {
   "version": 5,
   "tool": "bomsmith",
-  "toolVersion": "0.2.0",
+  "toolVersion": "0.2.1",
   "from": {
     "version": "2.3",
     "format": "SPDX",
@@ -121,9 +121,13 @@ The example is the loss list of an SPDX 2.3 document whose package has the `prim
       "action": "synthesized",
       "location": {
         "element": "",
-        "field": "/documentDescribes/-"
+        "field": "/relationships/-"
       },
-      "converted": "SPDXRef-p",
+      "converted": {
+        "relatedSpdxElement": "SPDXRef-p",
+        "relationshipType": "DESCRIBES",
+        "spdxElementId": "SPDXRef-DOCUMENT"
+      },
       "detail": "<the meaning of the kind>"
     }
   ],
@@ -345,15 +349,22 @@ The restoration takes these steps:
 - `givesInputBack` is `true` when the content of the restored document has the digest `input.contentSha256`. For SPDX 3, the content is the written form, and `RESTORED.json` has each shared node once instead.
 - `applied` is the number of entries that the restoration applied.
 - `notApplied` lists the other entries.
+- `lostEdits` lists the differences between a changed output and a new conversion of the restored document. [Lost edits](#lost-edits) describes its entries.
 
 ### A changed output
 
 When the SHA-256 differs, the command prints a warning. A change of the person takes precedence over the loss list. For this purpose, the entries of one place that are for members of an array and have the same `type` are a group. When the document no longer has the `converted` value of one of them, no entry of the group is applied. The person changed one member, and the file does not say which `original` belongs to it. Members with no `type` are members of the same `type`.
 
+A `LifecycleScopedRelationship` counts as the same `type` as a `Relationship`. For example, when you remove one relationship from an SPDX 2.3 output, no scope of a dependency comes back. To keep the scopes in an output that you edit, convert with `--keep-dependency-scope`.
+
 Each other entry is applied only when one of these cases holds:
 
 - The entry has a converted value, and the document still has that value at the place.
 - The entry has no converted value, the document still has the element, the place is free, and the `original` does not have the identifier of an element of the document. An `original` with such an identifier is an element that the person added again.
+
+A member of `documentDescribes` or `hasFiles` has one more condition. The document still has the relationship that the member became, `DESCRIBES` from the document or `CONTAINS` from the package, to an element with the same name. `DESCRIBED_BY` and `CONTAINED_BY` in the other direction count too. Names are compared without `DocumentRef-x:`.
+
+The condition does not apply to an entry of the kind `unresolved-reference`, because that member never became a relationship.
 
 A place is free under these conditions, which leave out the facts of the `converted` values of all applied entries:
 
@@ -365,6 +376,36 @@ A place is free under these conditions, which leave out the facts of the `conver
 The command looks at each entry alone. When one change of the output concerns two entries, one of them can still be applied. An example is an output of SPDX 2.3 whose `fileTypes` lost a member: the primary purpose of the file comes back, and `notApplied` lists the additional purpose.
 
 A warning for a person who removed a value: a value that the conversion had already lost comes back, because the output never showed it.
+
+### Lost edits
+
+When the SHA-256 differs, the command converts the restored document again and compares the result with the changed output. It takes both documents apart into their facts, as for a loss list. `lostEdits` has each difference, and the command prints a warning with their number. Each entry has these members:
+
+- `location` has the same form as in an entry of the loss list.
+- `value` is the value in the changed output. It is absent when the changed output has no value there. An example is a value that you removed and the loss list brought back.
+- `restored` is the value that the restored document gives there. It is absent when the restored document gives no value.
+
+For an SPDX 3 output, `lostEdits` also has each changed identifier of an element that did not come back, and each key that is not in the SPDX 3 context. For every output, it has each text with half of a surrogate pair.
+
+The loss list does not say which options the conversion had. The command therefore tries each option that changes an output, and uses the result with the fewest differences. A derived identifier can belong to another element after the restoration, so the command also pairs such elements by their content.
+
+The list leaves out the following:
+
+- A difference of the kind `other-form`.
+- The members of `element` of a document or an SBOM.
+- The change of an identifier that ends with a hyphen and 8 or 16 hexadecimal digits, when the restored one differs only in these digits. The conversion derives such identifiers from other values.
+- The `serialNumber` or `documentNamespace` that the conversion derived from the content.
+- The `externalIdentifier` that `--repeat-purl` writes, when its presence is the only difference.
+- The `created` of an SPDX 3 output, when the CycloneDX input has a `timestamp` that the conversion cannot use. The loss list does not have the time of the conversion.
+
+The list can have more than your edit in these cases:
+
+- The conversion derived a value from the value that you changed. An example is an `externalIdentifier` with the old Package URL.
+- The conversion treats the first member of an array differently from the others. Examples are `fileTypes` and several CPE names of one package. The restoration does not keep the order of an array.
+- Several components of a CycloneDX input have the same name and no `bom-ref`.
+- The changed SPDX 2.3 output has both `DEPENDS_ON` and a type with a scope, such as `RUNTIME_DEPENDENCY_OF`. One conversion writes only one of these forms for the dependencies with a scope.
+
+When the restored document cannot be converted again, `lostEdits` is `null`, and a warning gives the reason.
 
 ## Kinds
 

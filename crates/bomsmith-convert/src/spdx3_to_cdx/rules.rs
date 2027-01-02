@@ -2,15 +2,17 @@ use std::collections::{BTreeSet, HashSet};
 
 use sha2::{Digest, Sha256};
 
+use super::TypeWithoutPurpose;
 use super::read::{NESTED_COMPONENTS, Placed, Plan, Relationship, WithObject, custom_license_id};
 use crate::cdx_to_spdx3::input::{bom_link, is_uuid_urn, items, percent_encode};
 use crate::cdx_to_spdx3::licenses::is_one_id;
 use crate::cdx_to_spdx3::relationships::{states_relationship, vex_status};
 use crate::cdx_to_spdx3::{
-    CONTAINED_BY, KEPT_TYPE, SYFT_CPE, cpe_type, is_media_type, is_security_txt, is_written_email,
-    purl_uses_group,
+    CONTAINED_BY, KEPT_TYPE, SUPPLIER_TEXT, SYFT_CPE, cpe_type, is_media_type, is_security_txt,
+    is_written_email, purl_uses_group,
 };
-use crate::mapping::is_blank;
+use crate::mapping::{is_blank, type_and_comment_in};
+use crate::spdx2_to_spdx3::identifiers::Actor;
 use crate::spdx3_to_spdx2::context::{SharedExpression, read_license};
 use crate::spdx3_to_spdx2::nodes::{Node, key, sorted};
 use bomsmith_fmt_cdx::tables::{self, VexStatus};
@@ -22,6 +24,12 @@ use bomsmith_model::vocabulary::{iri, member};
 
 /// SPDX 3 does not hold the order of these, and their names depend on their places.
 const KEYS_WITH_ELEMENTS: [&str; 4] = ["component", "components", "services", "vulnerabilities"];
+/// Black Duck reads its own identifiers from properties with these names.
+const BLACK_DUCK_IDS: [&str; 3] = [
+    "BlackDuck-Component",
+    "BlackDuck-ComponentVersion",
+    "BlackDuck-ComponentOrigin",
+];
 const METADATA: &str = "metadata.";
 const DEPENDENCY: &str = "dependency.";
 const COMPLETENESS: [(&str, &str); 3] = [
@@ -215,18 +223,6 @@ fn property(name: &str, value: Option<&str>) -> Json {
     object([("name", some_text(name)), ("value", value.map(Json::from))])
 }
 
-fn component_type(node: &Node) -> &'static str {
-    if node.is_a(&["software_File"]) {
-        return "file";
-    }
-    let purpose = only_member(node, "software_primaryPurpose", "software_SoftwarePurpose");
-    let mut types = tables::COMPONENT_TYPES.iter();
-    let of_purpose = types.find(|(name, of_type)| {
-        *name != "cryptographic-asset" && of_type.is_some() && *of_type == purpose.as_deref()
-    });
-    of_purpose.map_or("application", |(name, _)| name)
-}
-
 pub(super) struct WrittenLicense<'g> {
     pub expression: SharedExpression,
     custom: Option<&'g Node>,
@@ -373,6 +369,14 @@ impl<'g> Plan<'g> {
                 email.filter(|email| is_written_email(email)),
             ),
         };
+        let written = self.source.entries(node).iter().find_map(|(entry, text)| {
+            let text = text.as_ref().filter(|_| entry == SUPPLIER_TEXT)?;
+            let actor = Actor::from_contributor(text);
+            let is_of_agent =
+                name.as_deref() == Some(&*actor.name) && email == actor.email.as_deref();
+            is_of_agent.then(|| text.clone())
+        });
+        let name = written.or(name);
         (name.is_some() || email.is_some()).then_some(Agent { name, email })
     }
 
@@ -454,6 +458,20 @@ impl<'g> Plan<'g> {
             (cpe_type(text)? == kind?).then_some(text)
         };
         identifiers.filter_map(cpe).collect()
+    }
+
+    fn black_duck_ids(&self, node: &'g Node) -> Vec<(&'g str, Option<&'g str>)> {
+        let references = self.source.nodes_at(node, "externalRef");
+        references
+            .flat_map(|reference| {
+                let kind = only_member(reference, "externalRefType", "ExternalRefType");
+                let (name, _) = type_and_comment_in(reference.text("comment"));
+                let is_id = kind.as_deref() == Some("other") && BLACK_DUCK_IDS.contains(&name);
+                let ids = is_id.then(|| reference.texts("locator"));
+                let ids = ids.into_iter().flatten();
+                ids.map(move |id| (name, Some(id)))
+            })
+            .collect()
     }
 
     fn content_identifiers(&self, node: &'g Node, kind: &str) -> Option<Json> {
@@ -563,6 +581,11 @@ impl<'g> Plan<'g> {
             .filter(|cpe| cpe_type(cpe) == Some("cpe23"))
             .collect();
         properties.extend(more.into_iter().map(|cpe| (SYFT_CPE, Some(cpe))));
+        for id in self.black_duck_ids(node) {
+            if !properties.contains(&id) {
+                properties.push(id);
+            }
+        }
         let root = self
             .root
             .filter(|_| self.placed_in_root.contains(&node.subject));
@@ -582,7 +605,7 @@ impl<'g> Plan<'g> {
         let text = |property| node.text(property).map(Json::from);
         let hashes = self.source.nodes_at(node, "verifiedUsing").filter_map(hash);
         let fields = fields_of([
-            ("type", some_text(component_type(node))),
+            ("type", some_text(self.component_type(node))),
             ("bom-ref", placed.bom_ref.as_deref().map(Json::from)),
             ("name", some_text(name)),
             (
@@ -624,6 +647,30 @@ impl<'g> Plan<'g> {
         });
         let kept = kept.map(|(name, value)| (name.as_str(), value));
         Json::Object(with_kept::<Component>(fields, &["type", "name"], kept))
+    }
+
+    fn component_type(&self, node: &Node) -> &'static str {
+        if node.is_a(&["software_File"]) {
+            return "file";
+        }
+        let purpose = only_member(node, "software_primaryPurpose", "software_SoftwarePurpose");
+        let mut types = tables::COMPONENT_TYPES.iter();
+        let of_purpose = types.find(|(name, of_type)| {
+            *name != "cryptographic-asset" && of_type.is_some() && *of_type == purpose.as_deref()
+        });
+        let is_root = self
+            .root
+            .is_some_and(|root| self.placed[root].node.subject == node.subject);
+        let is_library = self.without_purpose == TypeWithoutPurpose::Library
+            && !is_root
+            && node.is_a(&["software_Package"])
+            && node.first("software_primaryPurpose").is_none()
+            && node.first("software_additionalPurpose").is_none()
+            && node
+                .text("software_packageUrl")
+                .is_some_and(|url| !is_blank(url));
+        let other = if is_library { "library" } else { "application" };
+        of_purpose.map_or(other, |(name, _)| name)
     }
 
     fn dependencies_of(&self, from: &'g Term) -> Option<Dependencies<'g>> {

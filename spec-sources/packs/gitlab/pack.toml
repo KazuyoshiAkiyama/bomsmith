@@ -1,0 +1,5 @@
+[pack]
+id = "gitlab"
+version = "2027-01-02"
+title = "GitLab, dependency list from a CycloneDX report"
+status = "draft"

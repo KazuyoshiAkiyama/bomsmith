@@ -3,7 +3,7 @@
   {
    "command": "slice spdx-context.jsonld products.spdx3.json web.spdx3.json report.json --root web",
    "exit": 0,
-   "message": "components: read=5 written=3\nreferences to other components: kept=0 dropped=0\nrelationships with fewer elements: 0"
+   "message": "packages: read=5 written=3\nrelationships of these elements that are left out: 1\nreferences to other components: kept=0 dropped=0\nrelationships with fewer elements: 0"
   }
  ]
 }

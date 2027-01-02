@@ -1,0 +1,259 @@
+name: dependency-update
+on:
+  schedule:
+    - cron: "41 18 * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Scan and test the updates, and push nothing
+        type: boolean
+        default: true
+      rehearse:
+        description: Ask the model for drafts about an old serde_json with known vulnerabilities, and do nothing else
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: dependency-update
+jobs:
+  # No code of a new crate runs here, because cargo only resolves versions.
+  plan:
+    if: github.repository == 'KazuyoshiAkiyama/bomsmith' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      base: ${{ steps.plan.outputs.base }}
+      hash: ${{ steps.plan.outputs.hash }}
+      updates: ${{ steps.plan.outputs.updates }}
+      unfixed: ${{ steps.plan.outputs.unfixed }}
+      waiting: ${{ steps.plan.outputs.waiting }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - uses: ./.github/actions/cargo-cyclonedx
+      - name: Lock an old serde_json with known vulnerabilities
+        if: inputs.rehearse
+        run: |
+          cargo update --quiet serde_json --precise 1.0.154
+          git -c user.name=rehearsal -c user.email=rehearsal@localhost commit --quiet --message rehearsal Cargo.lock
+      - id: plan
+        run: |
+          python3 scripts/dependency_update.py plan "$RUNNER_TEMP/plan"
+          {
+            echo "base=$(git rev-parse HEAD)"
+            echo "hash=$(cd "$RUNNER_TEMP/plan" && find . -type f | sort | xargs sha256sum | sha256sum)"
+            jq -r '"updates=\(.updates | length > 0)"' "$RUNNER_TEMP/plan/plan.json"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$REHEARSE" = true ]; then jq -e '.vulnerabilities | length > 0' "$RUNNER_TEMP/plan/plan.json"; fi
+          { echo '```json'; cat "$RUNNER_TEMP/plan/plan.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          REHEARSE: ${{ inputs.rehearse }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+          if-no-files-found: error
+
+  triage:
+    needs: plan
+    if: ${{ inputs.rehearse || needs.plan.outputs.unfixed == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: triage
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - run: python3 scripts/dependency_update.py triage "$RUNNER_TEMP/plan"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          REHEARSE: ${{ inputs.rehearse }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verdict
+          path: ${{ runner.temp }}/verdict/verdict.json
+
+  # The new crates run here for the first time, so these two jobs have no secret and no right to write.
+  check:
+    needs: plan
+    if: ${{ !inputs.rehearse && needs.plan.outputs.updates == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - run: cp "$RUNNER_TEMP/plan/Cargo.lock" "$RUNNER_TEMP/plan/THIRD-PARTY.md" .
+      - run: pip install rdflib==7.6.0
+      - run: scripts/check.sh
+  pyshacl:
+    needs: plan
+    if: ${{ !inputs.rehearse && needs.plan.outputs.updates == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - run: cp "$RUNNER_TEMP/plan/Cargo.lock" "$RUNNER_TEMP/plan/THIRD-PARTY.md" .
+      - run: pip install pyshacl==0.40.2
+      - run: cargo build --release --locked -p bomsmith
+      - run: python3 scripts/compare_pyshacl.py --documents 10
+
+  publish:
+    needs: [plan, check, pyshacl]
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.pyshacl.result == 'success' && !inputs.dry-run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.publish.outputs.commit }}
+      after_revert: ${{ steps.publish.outputs.after_revert }}
+      waiting: ${{ steps.confirm.outputs.waiting }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - name: Require the files of the plan, because a new crate ran after it
+        run: test "$(cd "$RUNNER_TEMP/plan" && find . -type f | sort | xargs sha256sum | sha256sum)" = "$HASH"
+        env:
+          HASH: ${{ needs.plan.outputs.hash }}
+      - run: cp "$RUNNER_TEMP/plan/Cargo.lock" "$RUNNER_TEMP/plan/THIRD-PARTY.md" .
+      - id: confirm
+        run: python3 scripts/dependency_update.py confirm "$RUNNER_TEMP/plan"
+      - id: publish
+        run: python3 scripts/dependency_update.py publish "$BASE"
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+
+  # A job of its own, so that it also runs when the job before fails after its push.
+  watch:
+    needs: publish
+    if: ${{ always() && needs.publish.outputs.commit != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      passed: ${{ steps.watch.outputs.passed }}
+      reverted: ${{ steps.watch.outputs.reverted }}
+      waiting: ${{ steps.watch.outputs.waiting }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - id: watch
+        run: python3 scripts/dependency_update.py watch "$COMMIT"
+        env:
+          COMMIT: ${{ needs.publish.outputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+
+  propose:
+    needs: [plan, triage, check, pyshacl, publish, watch]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && !inputs.dry-run && !inputs.rehearse }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    outputs:
+      waiting: ${{ steps.propose.outputs.waiting }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - name: Require the files of the plan, because a new crate ran after it
+        run: test "$(cd "$RUNNER_TEMP/plan" && find . -type f | sort | xargs sha256sum | sha256sum)" = "$HASH"
+        env:
+          HASH: ${{ needs.plan.outputs.hash }}
+      - uses: actions/download-artifact@v4
+        if: needs.triage.result == 'success'
+        with:
+          name: verdict
+          path: ${{ runner.temp }}/verdict
+      - id: propose
+        run: python3 scripts/dependency_update.py propose "$RUNNER_TEMP/plan"
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}
+
+  # The name of a job can use only the outputs of earlier jobs, so a job of its own finds it.
+  headline:
+    needs: [plan, triage, check, pyshacl, publish, watch, propose]
+    if: ${{ always() && needs.plan.result != 'skipped' && !inputs.dry-run && !inputs.rehearse }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      title: ${{ steps.title.outputs.title }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: title
+        run: python3 scripts/attention.py dependency-update/ | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}
+  attention:
+    name: ${{ needs.headline.outputs.title || needs.headline.result == 'success' && 'Nothing waits for you' || 'Not checked what waits for you' }}
+    needs: headline
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail, so that GitHub tells the owner
+        if: needs.headline.outputs.title != ''
+        run: |
+          echo "::error::$TITLE"
+          exit 1
+        env:
+          TITLE: ${{ needs.headline.outputs.title }}

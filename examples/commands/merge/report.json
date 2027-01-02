@@ -4,7 +4,8 @@
       "input": "web.spdx.json",
       "components": 2,
       "merged": 0,
-      "leftOut": []
+      "leftOut": [],
+      "inAnnotation": []
     },
     {
       "input": "payment.cdx.json",
@@ -12,7 +13,8 @@
       "merged": 1,
       "leftOut": [
         "extension"
-      ]
+      ],
+      "inAnnotation": []
     }
   ],
   "conflicts": [
@@ -25,5 +27,11 @@
       "resolved": true
     }
   ],
-  "onlyInVex": []
+  "replaced": [],
+  "onlyInVex": [],
+  "repeated": [],
+  "repeatedFiles": [],
+  "repeatedVulnerabilities": [],
+  "dependencies": [],
+  "joinedEnds": []
 }

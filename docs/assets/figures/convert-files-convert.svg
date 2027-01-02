@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 206" width="640" height="206" role="img" font-family="sans-serif" font-size="12">
+<title>convert</title>
+<defs><marker id="convert-files-convert-followed" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="#1d4ed8"/></marker><marker id="convert-files-convert-left" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="#6b7280"/></marker></defs>
+<rect width="640" height="206" fill="#ffffff"/>
+<path d="M160 103L257 39" stroke="#1d4ed8" stroke-width="2" marker-end="url(#convert-files-convert-followed)"/><text x="196" y="65" fill="#1d4ed8" text-anchor="end">convert</text>
+<path d="M160 103L257 167" stroke="#1d4ed8" stroke-width="2" marker-end="url(#convert-files-convert-followed)"/>
+<path d="M390 39L487 103" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#convert-files-convert-left)"/><text x="426" y="87" fill="#6b7280" text-anchor="end">restore</text>
+<path d="M390 167L487 103" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#convert-files-convert-left)"/><text x="426" y="129" fill="#6b7280" text-anchor="end">restore</text>
+<rect x="30" y="84" width="130" height="38" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/><text x="95" y="108" fill="#111827" text-anchor="middle" font-size="13">INPUT</text>
+<rect x="260" y="20" width="130" height="38" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/><text x="325" y="44" fill="#111827" text-anchor="middle" font-size="13">OUTPUT</text>
+<rect x="260" y="148" width="130" height="38" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/><text x="325" y="172" fill="#111827" text-anchor="middle" font-size="13">LOSSES</text>
+<rect x="490" y="84" width="130" height="38" rx="5" fill="#ffffff" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4"/><text x="555" y="108" fill="#4b5563" text-anchor="middle" font-size="13">RESTORED</text>
+</svg>

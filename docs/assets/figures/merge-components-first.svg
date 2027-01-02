@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 270" width="490" height="270" role="img" font-family="sans-serif" font-size="12">
+<title>Input 1</title>
+<defs><marker id="merge-components-first-followed" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="#1d4ed8"/></marker><marker id="merge-components-first-left" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="#6b7280"/></marker></defs>
+<rect width="490" height="270" fill="#ffffff"/>
+<path d="M160 71L327 39" stroke="#1d4ed8" stroke-width="2" marker-end="url(#merge-components-first-followed)"/><text x="231" y="49" fill="#1d4ed8" text-anchor="end">dependsOn</text>
+<path d="M160 71L327 135" stroke="#1d4ed8" stroke-width="2" marker-end="url(#merge-components-first-followed)"/>
+<path d="M160 199L327 135" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#merge-components-first-left)"/><text x="231" y="161" fill="#6b7280" text-anchor="end">dependsOn</text>
+<path d="M160 199L327 231" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#merge-components-first-left)"/>
+<rect x="30" y="52" width="130" height="38" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="3.5"/><text x="95" y="76" fill="#111827" text-anchor="middle" font-size="13" font-weight="bold">shop 1.0</text>
+<rect x="30" y="180" width="130" height="38" rx="5" fill="#ffffff" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4"/><text x="95" y="204" fill="#4b5563" text-anchor="middle" font-size="13">admin 2.0</text>
+<rect x="330" y="20" width="130" height="38" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/><text x="395" y="44" fill="#111827" text-anchor="middle" font-size="13">log 1.0</text>
+<rect x="330" y="116" width="130" height="38" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/><text x="395" y="140" fill="#111827" text-anchor="middle" font-size="13">openssl 3.0.11</text>
+<rect x="330" y="212" width="130" height="38" rx="5" fill="#ffffff" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4"/><text x="395" y="236" fill="#4b5563" text-anchor="middle" font-size="13">log 2.0</text>
+</svg>

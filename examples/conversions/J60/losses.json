@@ -1,7 +1,7 @@
 {
   "version": 5,
   "tool": "bomsmith",
-  "toolVersion": "0.2.0",
+  "toolVersion": "0.2.1",
   "from": {
     "version": "2.3",
     "format": "SPDX",
@@ -39,27 +39,7 @@
         "field": "/documentDescribes/-"
       },
       "original": "DocumentRef-self:SPDXRef-DOCUMENT",
-      "detail": "The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion to SPDX 2.3 adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles."
-    },
-    {
-      "kind": "synthesized",
-      "action": "synthesized",
-      "location": {
-        "element": "",
-        "field": "/documentDescribes/-"
-      },
-      "converted": "SPDXRef-app",
-      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
-    },
-    {
-      "kind": "synthesized",
-      "action": "synthesized",
-      "location": {
-        "element": "",
-        "field": "/documentDescribes/-"
-      },
-      "converted": "SPDXRef-lib",
-      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+      "detail": "SPDX 2.3.1 deprecates documentDescribes and hasFiles in favor of relationships. A member becomes a relationship, and the conversion to SPDX 2.3 writes that relationship and not the field."
     },
     {
       "kind": "synthesized",
@@ -70,6 +50,34 @@
       },
       "converted": {
         "relatedSpdxElement": "SPDXRef-DOCUMENT",
+        "relationshipType": "DESCRIBES",
+        "spdxElementId": "SPDXRef-DOCUMENT"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/relationships/-"
+      },
+      "converted": {
+        "relatedSpdxElement": "SPDXRef-app",
+        "relationshipType": "DESCRIBES",
+        "spdxElementId": "SPDXRef-DOCUMENT"
+      },
+      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
+    },
+    {
+      "kind": "synthesized",
+      "action": "synthesized",
+      "location": {
+        "element": "",
+        "field": "/relationships/-"
+      },
+      "converted": {
+        "relatedSpdxElement": "SPDXRef-lib",
         "relationshipType": "DESCRIBES",
         "spdxElementId": "SPDXRef-DOCUMENT"
       },

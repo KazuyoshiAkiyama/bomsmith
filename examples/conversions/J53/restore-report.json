@@ -1,7 +1,7 @@
 {
   "outputMatches": false,
   "givesInputBack": false,
-  "applied": 1,
+  "applied": 0,
   "notApplied": [
     {
       "kind": "unread-input",
@@ -57,5 +57,6 @@
       },
       "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
     }
-  ]
+  ],
+  "lostEdits": []
 }

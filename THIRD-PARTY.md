@@ -17,7 +17,7 @@ copyright holder and the license of each file, by path.
 | `spec-sources/schemas/openvex-0.2.0.schema.json` (OpenVEX 0.2.0 JSON Schema) | OpenVEX, `openvex_json_schema.json` in https://github.com/openvex/spec, commit `93139bd` | CC0-1.0 (`LICENSES/CC0-1.0.txt`) |
 | `spec-sources/schemas/csaf-2.0.schema.json` (CSAF 2.0 JSON Schema) | OASIS Open, https://docs.oasis-open.org/csaf/csaf/v2.0/os/schemas/csaf_json_schema.json | The notices of the standard (`LICENSES/LicenseRef-OASIS-Notices.txt`) |
 | `cvss-2.0.schema.json`, `cvss-3.0.schema.json`, and `cvss-3.1.schema.json` in `spec-sources/schemas/` (CVSS JSON Schemas) | FIRST.ORG, https://www.first.org/cvss/ | BSD-3-Clause (`LICENSES/BSD-3-Clause.txt`) |
-| Tables of `docs/diffs-from-previous-editions.md`, in `docs/development/mapping/spdx2-spdx3.md`, `docs/conversion-rules.md`, `docs/ja/conversion-rules.md`, `crates/bomsmith-convert/src/mapping.rs`, and `tests/convert/tables.baseline.tsv` | SPDX "Using SPDX", https://github.com/spdx/using, commit `10e4b14` | Community Specification License 1.0 |
+| Tables of `docs/diffs-from-previous-editions.md`, in `docs/development/mapping/spdx2-spdx3.md`, `docs/conversion-rules.md`, `docs/ja/conversion-rules.md`, `crates/bomsmith-convert/src/mapping.rs`, and `tests/convert/tables.baseline.tsv` | SPDX "Using SPDX", https://github.com/spdx/using, commit `10e4b14`, with two rows from commit `80eba34d` | Community Specification License 1.0 |
 | Values of examples in the OpenVEX specification, in `example.openvex.json`, `app.openvex.json`, and `app.csaf.json` under `tests/regression/files/` | OpenVEX, `OPENVEX-SPEC.md` in https://github.com/openvex/spec, commit `93139bd` | CC0-1.0 (`LICENSES/CC0-1.0.txt`) |
 
 The files `schema/spdx3-model.json` and
@@ -36,10 +36,10 @@ repository.
 
 | Dependency | Version | License | Used by |
 | --- | --- | --- | --- |
-| oxttl | 0.2.5 | MIT OR Apache-2.0 | `xtask/` |
-| oxrdf | 0.3.5 | MIT OR Apache-2.0 | `xtask/` |
-| spargebra | 0.4.8 | MIT OR Apache-2.0 | `xtask/` |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 | `crates/bomsmith-validate/`, `xtask/` |
+| oxttl | 0.2.6 | MIT OR Apache-2.0 | `xtask/` |
+| oxrdf | 0.3.6 | MIT OR Apache-2.0 | `xtask/` |
+| spargebra | 0.4.9 | MIT OR Apache-2.0 | `xtask/` |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | `crates/bomsmith-validate/`, `xtask/` |
 | jsonschema | 0.68.0 | MIT | `crates/bomsmith-validate/` |
 | regex | 1.13.2 | MIT OR Apache-2.0 | `crates/bomsmith-check/`, `xtask/` |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | `xtask/` |

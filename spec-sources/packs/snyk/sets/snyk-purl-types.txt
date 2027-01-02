@@ -1,0 +1,19 @@
+# https://docs.snyk.io/developer-tools/snyk-cli/commands/sbom-test
+# Read on 2027-01-02.
+apk
+cargo
+cocoapods
+conan
+composer
+deb
+gem
+generic
+golang
+hex
+maven
+npm
+nuget
+pub
+pypi
+rpm
+swift

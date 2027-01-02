@@ -68,14 +68,6 @@
     },
     {
       "location": {
-        "kind": "document",
-        "field": "documentDescribes"
-      },
-      "value": "SPDXRef-1230db68e65ab4b9",
-      "reason": "No describes relationship from the document names this root element."
-    },
-    {
-      "location": {
         "kind": "package",
         "id": "SPDXRef-1230db68e65ab4b9",
         "field": "downloadLocation"
@@ -125,6 +117,16 @@
       },
       "value": "SPDX-2.3",
       "reason": "SPDX 2.3 requires the version."
+    },
+    {
+      "location": {
+        "kind": "relationship",
+        "relatedSpdxElement": "SPDXRef-1230db68e65ab4b9",
+        "relationshipType": "DESCRIBES",
+        "spdxElementId": "SPDXRef-DOCUMENT"
+      },
+      "value": "SPDXRef-1230db68e65ab4b9",
+      "reason": "No describes relationship from the document names this root element."
     }
   ]
 }

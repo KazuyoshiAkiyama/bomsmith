@@ -2,15 +2,17 @@
 
 [Japanese](ja/usage.md)
 
-bomsmith converts an SBOM, restores the input of a conversion, validates an SBOM, checks an SBOM against rule packs, compares two SBOMs, and finds changes that nobody approved. It also merges SBOMs, takes a part of an SBOM, writes third-party notices, and signs a file. The [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/) show the commands from `diff` to `verify` with real files.
+bomsmith converts, checks, and compares SBOMs, and prepares them for a release. This page describes its commands in the order of these tasks. The [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/) show the commands from `diff` to `verify` with real files. Each command reads files and writes files. Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, `check`, `diff`, `drift`, `merge`, `slice`, `notice`, `sign`, and `verify` print a summary on standard output.
 
-`bomsmith --help` lists the commands and their arguments. `bomsmith --version` prints the version of bomsmith you are running. Both write to standard output and exit with 0.
+`CONTEXT` is the JSON-LD context file of SPDX 3.0.1. The repository has it as `spec-sources/spdx-context.jsonld`, and SPDX publishes it at <https://spdx.org/rdf/3.0.1/spdx-context.jsonld>. bomsmith does not use the network, so every command takes the file as an argument.
 
-Warnings and errors go to standard error. `convert spdx3`, `restore`, `validate`, `check`, `diff`, `drift`, `merge`, `slice`, `notice`, `sign`, and `verify` print a summary on standard output.
+`bomsmith --help` prints the usage of each command, and `bomsmith --version` prints the version. Both print to standard output and exit with 0.
 
-`CONTEXT` is the JSON-LD context file of SPDX 3.0.1. The repository has it as `spec-sources/spdx-context.jsonld`, and SPDX publishes it at <https://spdx.org/rdf/3.0.1/spdx-context.jsonld>. bomsmith does not use the network, so give the path to the local file wherever a command takes `CONTEXT`.
+## Convert SBOMs
 
-## Convert an SBOM
+A conversion writes an SBOM in another format. It can also save what the other format cannot hold, so that you can restore the input.
+
+### Convert an SBOM
 
 ```sh
 bomsmith convert FORMAT CONTEXT INPUT OUTPUT REPORT
@@ -31,12 +33,15 @@ bomsmith convert FORMAT CONTEXT INPUT OUTPUT REPORT
 | `--loss-list FILE` | Writes the lost values to `FILE`, so that `bomsmith restore` can give the input back. The conversion then takes longer. |
 | `--fail-on-loss` | Exits with 3 when the output alone does not give a value of the input back. This is the case when `summary.total` of the [loss list](loss-list.md) is not 0, and it can differ from the number of losses in `REPORT`. The output is still written. |
 | `--tv FILE` | With `spdx3`, also writes the document as tag-value. When tag-value cannot hold the document, the command removes an existing `FILE` and exits with 1. |
+| `--repeat-purl` | With `json`, `tv`, and `cdx`, also writes each `software_packageUrl` as an `externalIdentifier` of the type `packageUrl`. Use it for a tool that reads a Package URL only there, such as Black Duck according to its documentation. |
+| `--assume-library` | With `spdx3-to-cdx`, writes the type `library` for a package that has a `software_packageUrl` and no purpose. Without the option, the type is `application`. In `metadata.component`, a package without a purpose is always an `application`. Use the option for a tool that skips each `application`, such as Mend and GitLab according to their documentation. |
+| `--keep-dependency-scope` | With `spdx3`, writes a `dependsOn` relationship that has a `scope` with the SPDX 2.3 type of that scope, such as `log RUNTIME_DEPENDENCY_OF app`. Without the option, the output has `app DEPENDS_ON log`, and the scope is a loss. A reader of that output cannot tell a development dependency from a runtime dependency. The documentation of Checkmarx and Mend names `DEPENDS_ON` and no type with a scope. |
 | `--nt FILE` | With `json`, `tv`, and `cdx`, also writes the output as N-Triples. |
 | `--verify` | With every format except `spdx3-to-cdx`, reads the output again and compares it with the converted document. |
 
 A CycloneDX input with no `metadata.timestamp` gets the time of the run as `created`. The environment variable [`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/specs/source-date-epoch/) gives another time, in seconds since 1970, so that a build can give the same output again.
 
-## Restore the input
+### Restore the input
 
 ```sh
 bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
@@ -44,11 +49,15 @@ bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
 
 `OUTPUT` and `LOSSES` are the output and the loss list of a conversion. `RESTORED` gets the input again, and `REPORT` says whether it has the content of the input. For tag-value input, `RESTORED` is the same document in SPDX 2.3 JSON.
 
-You can edit `OUTPUT` before you restore it. Your change then takes precedence over the loss list, and `REPORT` lists each lost value that no longer fits. [Loss list and restoration](loss-list.md) gives the exact guarantee.
+You can edit `OUTPUT` before you restore it. Your change then takes precedence over the loss list, and `REPORT` lists each lost value that no longer fits. It also lists each of your changes that `RESTORED` does not have. [Loss list and restoration](loss-list.md) gives the exact guarantee.
 
-After a conversion in two steps, restore the last step first.
+After a conversion in two steps, restore the last step first. [How convert and restore keep values](converting.md) shows with an example where each value goes.
 
-## Validate an SBOM
+## Validate and check SBOMs
+
+`validate` tests whether a file follows the specification of its format. `check` tests whether its content meets a standard.
+
+### Validate an SBOM
 
 ```sh
 bomsmith validate FORMAT CONTEXT INPUT REPORT [--sarif FILE]
@@ -106,7 +115,7 @@ The command prints one line for each set of rules and exits with 1 when it finds
 
 When an SPDX 3 object has a property that is not allowed, and the object or a part of it also has another violation, the report can name only the other violation. Validate again after you correct it.
 
-## Check an SBOM against a standard
+### Check an SBOM against a standard
 
 ```sh
 bomsmith check FORMAT CONTEXT INPUT REPORT [--pack ID]... [--sarif FILE]
@@ -128,6 +137,11 @@ A rule pack is a set of SHACL rules. For `spdx3`, bomsmith applies `spdx-3.0.1` 
 | `cisa` | The data fields of the CISA 2026 Minimum Elements |
 | `cisa-vex` | The CISA Minimum Requirements for VEX (2023) |
 | `bsi-tr-03183-2` | The required data fields of BSI TR-03183-2 2.1.0 |
+| `blackduck` | The conditions of Black Duck SCA for an SBOM |
+| `mend` | The conditions of Mend for an SBOM |
+| `gitlab` | The conditions of the GitLab dependency list for an SBOM |
+| `checkmarx` | The conditions of Checkmarx One SCA for an SBOM |
+| `snyk` | The conditions of `snyk sbom test` for an SBOM |
 
 The rules are for SPDX 3.0.1, so bomsmith first converts another format in memory. Each `focus` in the report is therefore the IRI of an element in the converted document. `location`, `line`, and `column` name the element in the input. They are absent when bomsmith cannot find the element, for example a component without a `bom-ref`, and for `tv`. `check` does not add the time of the run to a CycloneDX document without a timestamp, so the rules for the timestamp still find that it is absent.
 
@@ -135,9 +149,35 @@ In the packs for a standard, a blank text and `NOASSERTION` do not count as a va
 
 The packs for a standard are drafts, and a person who knows the standard has not reviewed them yet.
 
+#### Find the components that a product skips
+
+A commercial product can skip a component of a valid SBOM and show no message. To find such components before the import, apply the pack of the product:
+
+```sh
+bomsmith check json spec-sources/spdx-context.jsonld sbom.spdx.json report.json --pack mend
+```
+
+Each result in the report has one of these severities:
+
+- A violation means that the product skips the component or does not identify it. For example, Checkmarx skips a component without a Package URL.
+- A warning means that the result depends on a setting, the format, or the version of the product, or that the documentation does not state the result.
+
+The packs state the conditions in the public documentation of each product on 2027-01-02. We did not test bomsmith with the products. The packs do not check these parts of an SBOM:
+
+- The product itself, which is the only root of the SBOM. If the SBOM has several roots, the packs check each root.
+- A CycloneDX component of the type `file`, and a CycloneDX service.
+- The place of a CycloneDX component. GitLab skips a component inside another component, and the pack `gitlab` does not report it.
+- The format, its version, and the size of the file.
+
+Black Duck reads VEX only from SPDX 3.0. If your SBOM has another format, the VEX results of the pack `blackduck` apply to the output of `convert`.
+
 To check the rules of your own organization, [write a rule pack](custom-packs.md).
 
-## Compare two SBOMs
+## Compare, merge, and divide SBOMs
+
+These commands read SPDX 2.3, SPDX 3.0.1, or CycloneDX, except `slice`, which reads SPDX 3.0.1.
+
+### Compare two SBOMs
 
 ```sh
 bomsmith diff CONTEXT OLD NEW REPORT
@@ -163,32 +203,9 @@ not compared: relationships=4
 
 `-` is a removed component, `+` an added one, `~` a changed one, and `?` a group in which bomsmith cannot tell which component became which. The last line counts what bomsmith cannot compare, such as the relationships of such components. `REPORT` has the same content as JSON, and also the identifiers, the Package URLs, and each relationship. `diff` exits with 0 also when the SBOMs differ.
 
-A component is a package, a file, or a snippet. bomsmith compares these fields:
+New identifiers, a new order, and a new creation time are no difference. [How diff and drift compare SBOMs](comparing.md) specifies the fields that bomsmith compares and how it finds the same component in both SBOMs, with figures. Two tools can describe the same software in different ways, so compare SBOMs of one tool when you can.
 
-- name, version, Package URLs, supplier, and hashes
-- declared and concluded license
-- class, such as `Package` or `AIPackage`
-
-For a custom license, bomsmith compares the text and not the identifier. For a supplier, it compares the name and not the email address. A blank text and `NOASSERTION` count as no value. New identifiers, a new order, and a new creation time are no difference. bomsmith does not compare other fields, such as the download location, the originator, the CycloneDX `group`, and the line range of a snippet.
-
-bomsmith also compares each relationship by its two ends, its type, and its scope, such as `dependsOn (test)`. When components have the same values in every compared field, bomsmith does not say which of them a relationship belongs to.
-
-bomsmith uses the first of these that finds one counterpart:
-
-1. The same values in every compared field
-2. The same Package URL with its version
-3. The same SPDX 3 IRI, name, and version. A conversion makes the IRI from the identifiers of the input
-4. The same hash, except weak ones such as MD5 and the hash of an empty file
-5. The same name, version, and supplier
-6. The same SPDX 3 IRI and name
-7. The same Package URL without its version
-8. The same name
-
-Two components are never the same when their Package URLs name different packages, or when one is a package and the other a file. A CPE is no evidence, because one CPE can stand for several packages.
-
-When the formats differ, a value that only one file has may be a value that the other format or tool does not write. The report counts such values under `notCompared` and does not show them as changes. It does the same with a type of relationship that only one file has. Two tools can also describe the same software in different ways, so compare SBOMs of one tool when you can.
-
-## Fail on a change that is not approved
+### Fail on a change that is not approved
 
 ```sh
 bomsmith drift CONTEXT APPROVED CURRENT REPORT [--policy FILE] [--sarif FILE]
@@ -213,6 +230,16 @@ name = "ca-certificates"
 reason = "Ticket 1234"
 ```
 
+A scanner can write the version of the operating system into each Package URL, such as `distro=debian-12.11`. After an update of the operating system, `drift` then reports packages that did not change. This entry allows a change of the Package URL, and a change of the version stays a violation:
+
+```toml
+[[allow]]
+change = "changed"
+purl = "pkg:deb/debian/*"
+fields = ["purl"]
+reason = "The Package URL has the version of Debian"
+```
+
 | Key | Meaning |
 | --- | --- |
 | `change` | `added`, `removed`, `changed`, `ambiguous`, `relationship-added`, or `relationship-removed`. Required. |
@@ -226,22 +253,17 @@ An unknown key or a wrong value is an error, so a typing mistake does not allow 
 
 `REPORT` and the SARIF file have the same form as those of `check`. A warning names the fields and counts the relationships that bomsmith cannot compare, and an entry that fits no change appears as information. When `SOURCE_DATE_EPOCH` is set, `drift` uses its day instead of today.
 
-## Merge SBOMs
+### Merge SBOMs
 
 ```sh
-bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
+bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] OLD NEW...
 ```
 
-`merge` makes one SPDX 3.0.1 SBOM from two or more SBOMs, such as the SBOMs of the parts of a product. The inputs can have different formats. The output has each component and relationship of the inputs. When `merge` finds a component in several inputs, it writes the component once, with the relationships of all inputs.
+`merge` makes one SPDX 3.0.1 SBOM from two or more SBOMs, such as the SBOMs of the parts of a product. Name them from the oldest to the newest, because `merge` expects each input to be newer than the ones before it ([order of the inputs](merging.md#order-of-the-inputs)). The inputs can have different formats. The output has each component and relationship of the inputs. When `merge` finds a component in several inputs, it writes the component once, with the relationships of all inputs.
 
-`merge` takes components of two inputs as the same when a rule of this list pairs them. Their other values can differ.
+`merge` takes components of two inputs as the same when they have the same Package URL and version, or when one of three weaker rules pairs them. When the output has several components with one name and version, a line that starts with `info:` counts them, and `repeated` in the report lists them.
 
-1. The same Package URL and version
-2. The same SPDX 3 IRI, name, and version
-3. The same hash and name, except weak hashes such as MD5 and SHA-1
-4. The same name, version, and supplier
-
-A name without a version is not enough, so `merge` can write one component twice when an input says little about it. Two versions of a component stay two components. The order of the inputs can change which components pair, so put the SBOM that says the most about its components first.
+When one input says that a component has no dependencies and another input has some, the output has the dependencies, and an `info:` line reports it. [How merge combines SBOMs](merging.md) specifies the rules for components, values, and relationships, with figures.
 
 When two inputs give one component different values for a field that can have only one, `merge` lists the disagreement, writes no output, and exits with 1. A field without a value, or with `NOASSERTION`, does not disagree. A policy is a TOML file that says which input decides:
 
@@ -261,7 +283,7 @@ reason = "Only a note of the tool"
 | Key | Meaning |
 | --- | --- |
 | `field` | The field, with the name that the report uses. `*` stands for every field. Required. |
-| `use` | `first` for the value of the earlier input on the command line, or `last` for the later one. Required. |
+| `use` | `first` for the value of the earlier input on the command line, which is the older one, or `last` for the later one. Required. |
 | `reason` | Why this input decides. Required. |
 | `name` | The name and the version of the component, such as `openssl 3.0.11`. A `*` at the end stands for any rest. The name in either input matches. Without `name`, the entry is for every component. |
 
@@ -269,7 +291,9 @@ Two VEX statements disagree when they give one vulnerability different statuses 
 
 The first matching entry decides. The report lists every disagreement with both values, even when the policy decides it. A value that is not in the output is therefore still in the report.
 
-The output has a new document and one new `software_Sbom` with the root elements of all inputs. bomsmith is the creator of both. Every other element keeps the creator and the time of its first input. `--name` sets the name of the new document, and `--namespace` sets the start of its identifiers. Without them, `merge` joins the names of the inputs and derives the identifiers from the input documents. `leftOut` in the report names what the new document does not keep, such as the comment of an input document, or a profile that another input does not conform to.
+The output has a new document and one new `software_Sbom` with the root elements of all inputs. bomsmith is the creator of both. Every other element keeps the creator and the time of its first input. `--name` sets the name of the new document, and `--namespace` sets the start of its identifiers. Without them, `merge` joins the names of the inputs and derives the identifiers from the input documents.
+
+A statement of one input about itself, such as its comment or `software_sbomType`, moves to an annotation on the new `software_Sbom` ([What an input says about itself](merging.md#what-an-input-says-about-itself)). `leftOut` in the report names what the output does not keep, such as a profile that another input does not conform to.
 
 The inputs become SPDX 3 before the merge. A warning names the kinds of SPDX 2.3 values that SPDX 3 does not have. When you merge CycloneDX SBOMs and convert the result back to CycloneDX, two services or vulnerabilities can have the same `bom-ref`. `validate cdx` reports this.
 
@@ -277,7 +301,7 @@ An input can also be a VEX document that `vex to-spdx3` made. Its statements the
 
 When one IRI names different elements in two inputs, `merge` exits with 2. Change the namespace of one of the inputs.
 
-## Take a part of an SBOM
+### Take a part of an SBOM
 
 ```sh
 bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N] [--type TYPE...]
@@ -295,10 +319,12 @@ A `COMPONENT` is a name such as `openssl`, a name with a version such as `openss
 | `--up` | Take the components that use the named ones, in place of their parts. |
 | `--depth N` | Follow at most `N` relationships from a named component. |
 | `--type TYPE` | Follow only relationships of this SPDX 3 type, such as `dependsOn`. |
-| `--scope SCOPE` | Follow only relationships of this scope, such as `runtime`, and those without a scope. |
+| `--scope SCOPE` | Follow only relationships of this scope, such as `runtime`, and those without a scope. `--scope runtime` takes the components that the product needs to run. |
 | `--drop-references` | Leave out the identifiers of the parts that are not in the output. |
 
 `--root`, `--type`, and `--scope` can occur several times.
+
+When `slice` may have stopped earlier than you expect, an `info:` line gives the reason. For example, an SBOM can list components without saying what they are a part of. [How slice selects components](slicing.md) specifies which relationships `slice` follows, how it reads scopes, builds, and the marks of CycloneDX, and where it stops.
 
 The output has the creators, licenses, annotations, vulnerabilities, and VEX statements of the components that stay. It has no relationship that names a component that uses them. A VEX statement or another relationship can also name components that are not in the output. It then keeps only the components in the output, and its completeness is `incomplete`. A statement about a part of a product keeps the identifier of the part.
 
@@ -310,7 +336,11 @@ A file that `bomsmith convert cdx` wrote also has the CycloneDX data that SPDX 3
 
 The output has a new document with bomsmith as its creator, and its comment says that it is a part of a larger SBOM. `--name` and `--namespace` work as in `merge`.
 
-## Write the third-party notices
+## Release an SBOM
+
+These commands write the files that go with a release, and check the signature of an SBOM.
+
+### Write the third-party notices
 
 ```sh
 bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (txt|csv|html|md)]... [--license-texts DIR]
@@ -345,7 +375,48 @@ A license that is not written as a license expression, such as `Not MIT licensed
 
 The notices list every package of the SBOM, including the packages that you need only for the build. Use [`slice`](#take-a-part-of-an-sbom) with `--scope runtime` first when the release has fewer packages, and give its output to `notice`. The notices are not legal advice, and they do not show that you meet the obligations of a license.
 
-## Read a VEX document
+### Sign an SBOM
+
+```sh
+bomsmith sign INPUT SIGNATURE --key FILE
+bomsmith verify INPUT SIGNATURE --key FILE
+```
+
+`sign` writes a signature of the file `INPUT` into the new file `SIGNATURE`. It does not change `INPUT`, which can have any format. `verify` checks that the signature was made with the private key that belongs to the public key, and that nobody changed the file. It exits with 0 when both are true. Otherwise, it exits with 1.
+
+`--key` names the key file. `sign` needs a private P-256 key in PKCS #8 PEM without a password, and `verify` needs the public key. You can make them with OpenSSL:
+
+```sh
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out sbom.key
+openssl pkey -in sbom.key -pubout -out sbom.pub
+bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key sbom.key
+bomsmith verify app.spdx.json app.spdx.json.sigstore.json --key sbom.pub
+```
+
+Keep the private key secret. To use a key with a password, let OpenSSL read it. The key is then never on the disk without its password:
+
+```sh
+openssl pkey -in locked.key | bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key /dev/stdin
+```
+
+Send the public key to the recipients through a different channel than the SBOM. If all three files travel together, somebody can replace the SBOM, the signature, and the key at once.
+
+The signature covers the exact bytes of the file. After a conversion, a merge, a slice, or a change of white space, sign the new file again. The signature has no time, and bomsmith does not check whether a key was revoked.
+
+The signature file is a [Sigstore bundle](https://docs.sigstore.dev/about/bundle/), so a recipient can also check it with [cosign](https://github.com/sigstore/cosign) 3:
+
+```sh
+cosign verify-blob-attestation --key sbom.pub --bundle app.spdx.json.sigstore.json \
+  --type urn:bomsmith:signature:v1 --rekor-threshold=0 app.spdx.json
+```
+
+`--rekor-threshold=0` is necessary because bomsmith works offline and does not write to the public log of Sigstore.
+
+## Work with VEX documents
+
+The `vex` commands keep the VEX statements of a product in files of their own. [How the vex commands decide about claims](vex.md) specifies with figures how `vex merge` chooses a claim and when `vex drift` reports one.
+
+### Read a VEX document
 
 A VEX document says for a product whether a vulnerability affects it. bomsmith reads [OpenVEX](https://github.com/openvex/spec) 0.2 and [CSAF](https://docs.oasis-open.org/csaf/csaf/v2.0/os/csaf-v2.0-os.html) 2.0. Of CSAF, it reads the documents of the category `csaf_vex`. It ignores a CSAF document of another category and prints a warning that names the category.
 
@@ -368,7 +439,7 @@ The same is true for CSAF. A product in `known_affected` needs an entry in `reme
 
 To convert the VEX statements of a CycloneDX document, use `bomsmith convert cdx`.
 
-## Take the VEX statements out of an SBOM
+### Take the VEX statements out of an SBOM
 
 ```sh
 bomsmith vex extract CONTEXT SBOM REPORT [--openvex FILE] [--csaf FILE [CSAF OPTIONS]] [--sbom FILE]
@@ -382,7 +453,7 @@ bomsmith vex extract CONTEXT SBOM REPORT [--openvex FILE] [--csaf FILE [CSAF OPT
 
 OpenVEX has one author for the whole document. When the statements of the SBOM have several authors, `author` names all of them, and a warning says so.
 
-## Merge VEX documents
+### Merge VEX documents
 
 ```sh
 bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|csaf|spdx3) [--policy FILE] [CSAF OPTIONS] INPUT INPUT...
@@ -414,7 +485,7 @@ The first author in `authors` wins over the ones after it. An author is a name o
 
 When the policy does not decide, `vex merge` lists the claims, writes no output, and exits with 1. `lost` in `REPORT` has each claim that does not count, with the reason. `differences` has the other values in which the inputs disagree, such as the description of a vulnerability. There the value of the first input counts.
 
-## Write CSAF
+### Write CSAF
 
 `vex extract --csaf FILE` and `vex merge --to csaf` write a CSAF 2.0 document of the category `csaf_vex`. CSAF requires values that no SBOM has, so both commands take them as CSAF OPTIONS.
 
@@ -456,7 +527,7 @@ After a merge, bomsmith cannot tell to which product a threat or the `url` of a 
 
 The commands check the output against the CSAF schema. They do not run the tests of section 6 of the CSAF specification.
 
-## Compare VEX documents
+### Compare VEX documents
 
 ```sh
 bomsmith vex diff CONTEXT OLD NEW REPORT
@@ -466,7 +537,7 @@ bomsmith vex diff CONTEXT OLD NEW REPORT
 
 It compares the status, the justification, the impact statement, the status notes, and the action statement. `onlyTimeChanged` in `REPORT` counts the claims in which only the time changed. The exit code is 0 even when the documents differ.
 
-## Find VEX claims that need a new look
+### Find VEX claims that need a new look
 
 ```sh
 bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]... [--policy FILE] [--sarif FILE]
@@ -491,48 +562,15 @@ Make both SBOMs with the same tool and in the same format, because another tool 
 
 A claim about a Package URL without a version is about every version. A claim about a product also covers a vulnerability that a scanner finds in something that the product needs. When an option is absent, the finding `not-checked` names the checks that did not run.
 
-## Sign an SBOM
+## Results and exit codes
 
-```sh
-bomsmith sign INPUT SIGNATURE --key FILE
-bomsmith verify INPUT SIGNATURE --key FILE
-```
+This section applies to several commands.
 
-`sign` writes a signature of the file `INPUT` into the new file `SIGNATURE`. It does not change `INPUT`, which can have any format. `verify` checks that the signature was made with the private key that belongs to the public key, and that nobody changed the file. It exits with 0 when both are true. Otherwise, it exits with 1.
-
-`--key` names the key file. `sign` needs a private P-256 key in PKCS #8 PEM without a password, and `verify` needs the public key. You can make them with OpenSSL:
-
-```sh
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out sbom.key
-openssl pkey -in sbom.key -pubout -out sbom.pub
-bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key sbom.key
-bomsmith verify app.spdx.json app.spdx.json.sigstore.json --key sbom.pub
-```
-
-Keep the private key secret. To use a key with a password, let OpenSSL read it. The key is then never on the disk without its password:
-
-```sh
-openssl pkey -in locked.key | bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key /dev/stdin
-```
-
-Send the public key to the recipients through a different channel than the SBOM. If all three files travel together, somebody can replace the SBOM, the signature, and the key at once.
-
-The signature covers the exact bytes of the file. After a conversion, a merge, a slice, or a change of white space, sign the new file again. The signature has no time, and bomsmith does not check whether a key was revoked.
-
-The signature file is a [Sigstore bundle](https://docs.sigstore.dev/about/bundle/), so a recipient can also check it with [cosign](https://github.com/sigstore/cosign) 3:
-
-```sh
-cosign verify-blob-attestation --key sbom.pub --bundle app.spdx.json.sigstore.json \
-  --type urn:bomsmith:signature:v1 --rekor-threshold=0 app.spdx.json
-```
-
-`--rekor-threshold=0` is necessary because bomsmith works offline and does not write to the public log of Sigstore.
-
-## Write the results as SARIF
+### Write the results as SARIF
 
 `--sarif FILE` of `validate`, `check`, `drift`, `vex validate`, and `vex drift` also writes the results as SARIF 2.1.0. A code scanning service, such as the one of GitHub, can show such a file at the lines of the SBOM. A violation is an `error`, and a warning is a `warning`. Give `INPUT` as a path from the root of the repository, because the file has this path. A result without a place gets line 1. GitHub accepts at most 25,000 results in one file.
 
-## Exit codes
+### Exit codes
 
 | Code | Meaning |
 | --- | --- |
@@ -541,6 +579,6 @@ cosign verify-blob-attestation --key sbom.pub --bundle app.spdx.json.sigstore.js
 | 2 | The arguments are wrong, or a file cannot be read or written, or the input is over a [limit](conversion-rules.md#13-input-limits), or a VEX statement cannot be written in the format of the output. |
 | 3 | `--fail-on-loss` is given and `summary.total` of the loss list is not 0, or `--fail-on-missing` is given and `notice` misses something. |
 
-## Print the rules
+### Print the rules
 
 `bomsmith rules` and `bomsmith rules-to-spdx2` print the rules between SPDX 2.3 and SPDX 3.0.1. `bomsmith tables` prints the tables of values, and `bomsmith cdx-tables` prints the tables for CycloneDX. `bomsmith loss-list-schema` prints the JSON Schema of the loss list.

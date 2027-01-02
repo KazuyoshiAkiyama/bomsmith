@@ -13,13 +13,14 @@ const PARAMETER: &str = "urn:bomsmith:sh:";
 const RELATION: &str = "urn:bomsmith:rel:";
 const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
 /// Each function with the number of its arguments.
-const FUNCTIONS: [(&str, usize); 9] = [
+const FUNCTIONS: [(&str, usize); 10] = [
     ("cpe.valid", 1),
     ("hash.digits", 1),
     ("hash.valid", 2),
     ("license.problem", 1),
     ("license.valid", 1),
     ("license.within", 2),
+    ("purl.type", 1),
     ("purl.valid", 1),
     ("semver.valid", 1),
     ("set.contains", 2),

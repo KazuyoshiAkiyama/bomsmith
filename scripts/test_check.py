@@ -420,5 +420,136 @@ class Packs(unittest.TestCase):
                 self.assertTrue(results(document(), pack))
 
 
+class ProductPacks(unittest.TestCase):
+    PACKS = ("blackduck", "checkmarx", "gitlab", "mend", "snyk")
+
+    def failed(self, pack, *nodes, **fields):
+        package = {"software_packageUrl": "pkg:npm/a@1", "software_packageVersion": "1", "software_primaryPurpose": "library", **fields}
+        _, [found] = bomsmith(document(*nodes, **package), "--pack", pack)
+        return {(r["rule"].rsplit(":", 1)[-1], r["severity"]) for r in found["results"] if r["focus"].startswith(NS)}
+
+    def test_a_library_with_a_package_url_passes_every_pack(self):
+        for pack in self.PACKS:
+            with self.subTest(pack):
+                self.assertEqual(self.failed(pack), set())
+
+    def test_a_package_url_in_an_external_identifier_counts(self):
+        identifier = [{"type": "ExternalIdentifier", "externalIdentifierType": "packageUrl", "identifier": "pkg:npm/a@1"}]
+        for pack in self.PACKS:
+            with self.subTest(pack):
+                self.assertEqual(self.failed(pack, software_packageUrl=None, externalIdentifier=identifier), set())
+
+    def test_a_package_url_in_both_places_gives_one_result(self):
+        url = "pkg:generic/a@1"
+        package = document(software_packageUrl=url, externalIdentifier=[{"type": "ExternalIdentifier", "externalIdentifierType": "packageUrl", "identifier": url}])
+        self.assertEqual(len(bomsmith(package, "--pack", "blackduck")[1][0]["results"]), 1)
+
+    def test_a_component_without_a_package_url(self):
+        for pack, rule in (("blackduck", "PackageUrl"), ("checkmarx", "PackageUrl"), ("snyk", "PackageUrl"), ("mend", "Identifier")):
+            with self.subTest(pack):
+                self.assertEqual(self.failed(pack, software_packageUrl=None), {(rule, "violation")})
+        self.assertEqual(self.failed("gitlab", software_packageUrl=None), set())
+
+    def test_the_types_of_package_urls(self):
+        skipped, unlisted = {("PackageUrlType", "violation")}, {("UnlistedPackageUrlType", "warning")}
+        for url, expected in (("pkg:apk/alpine/a@1", {"checkmarx": skipped}),
+                              ("pkg:github/a/b@1", {"checkmarx": skipped, "gitlab": skipped, "snyk": skipped}),
+                              ("pkg:GOLANG/e.org/b@1", {"blackduck": unlisted}),
+                              ("pkg:oci/a@1", {"checkmarx": skipped, "gitlab": skipped, "snyk": skipped, "blackduck": unlisted}),
+                              ("pkg:generic/a@1", {"checkmarx": skipped, "gitlab": skipped, "blackduck": skipped}),
+                              ("pkg:rpm/a@1", {"checkmarx": skipped, "blackduck": skipped}), ("pkg:rpm/fedora/a@1", {"checkmarx": skipped}),
+                              ("npm/a@1", {"checkmarx": skipped, "gitlab": skipped, "snyk": skipped, "blackduck": skipped, "mend": {("Identifier", "violation")}})):
+            for pack in self.PACKS:
+                with self.subTest(url, pack=pack):
+                    self.assertEqual(self.failed(pack, software_packageUrl=url), expected.get(pack, set()))
+
+    def test_the_form_of_a_package_url(self):
+        for pack, url, expected in (("checkmarx", "pkg:npm/@s/a@1", {("PackageUrlScope", "violation")}), ("checkmarx", "pkg:npm/%40s/a@1", set()),
+                                    ("checkmarx", "pkg:npm/a", {("PackageUrlVersion", "warning")}), ("checkmarx", "pkg:npm/a?x=b@1", {("PackageUrlVersion", "warning")}),
+                                    ("checkmarx", "pkg:golang/e.org/a@b/v1", set()), ("checkmarx", "pkg:apk/a", {("PackageUrlType", "violation")}),
+                                    ("blackduck", "pkg:deb/debian/a@1?arch=amd64", {("PackageUrlQualifiers", "warning")}), ("blackduck", "pkg:deb/debian/a@1#b?c", set())):
+            with self.subTest(url, pack=pack):
+                self.assertEqual(self.failed(pack, software_packageUrl=url), expected)
+
+    def test_the_type_of_a_component(self):
+        for pack in ("gitlab", "mend"):
+            for purpose, expected in ((None, {("ComponentType", "violation")}), ("application", {("ComponentType", "violation")}), ("framework", {("Framework", "warning")})):
+                with self.subTest(pack, purpose=purpose):
+                    self.assertEqual(self.failed(pack, software_primaryPurpose=purpose), expected)
+
+    def test_the_only_root_of_an_sbom_is_the_product(self):
+        def sbom(*roots):
+            return {"type": "software_Sbom", "spdxId": NS + "s", "rootElement": [NS + r for r in roots]}
+        other = {"type": "software_Package", "spdxId": NS + "q", "name": "q"}
+        bundle = {"type": "Bundle", "spdxId": NS + "b", "rootElement": [NS + "q"]}
+        nothing = {"software_packageUrl": None, "software_packageVersion": None}
+        for pack in self.PACKS:
+            with self.subTest(pack):
+                self.assertEqual(self.failed(pack, sbom("p"), software_primaryPurpose="application", **nothing), set())
+                self.assertEqual(self.failed(pack, sbom("p", "a"), software_primaryPurpose="application", **nothing), set())
+                self.assertTrue(self.failed(pack, other, sbom("p", "q"), software_primaryPurpose="application", **nothing))
+                self.assertTrue(self.failed(pack, other, sbom("p"), bundle, software_primaryPurpose="application", **nothing))
+        self.assertEqual(self.failed("mend", sbom("p")), {("Project", "warning")})
+
+    def test_mend_reads_other_identifiers_and_needs_a_version(self):
+        cpe = [{"type": "ExternalIdentifier", "externalIdentifierType": "cpe23", "identifier": "cpe:2.3:a:x:a:1:*:*:*:*:*:*:*"}]
+        self.assertEqual(self.failed("mend", software_packageUrl=None, externalIdentifier=cpe), {("OnlyCpe", "warning")})
+        for text, version, expected in (("cpe:2.3:a:x:a:*:*:*:*:*:*:*:*", None, {("OnlyCpe", "warning"), ("Version", "violation")}), (cpe[0]["identifier"], None, {("OnlyCpe", "warning")}),
+                                        ("no cpe", "1", {("Identifier", "violation")})):
+            found = self.failed("mend", software_packageUrl=None, software_packageVersion=version, externalIdentifier=[{**cpe[0], "identifier": text}])
+            self.assertEqual(found, expected)
+        self.assertEqual(self.failed("mend", software_packageUrl="pkg:npm/a", software_packageVersion=None), {("Version", "violation")})
+        self.assertEqual(self.failed("mend", software_packageVersion=None), set())
+        for algorithm, expected in (("sha1", set()), ("sha256", {("Identifier", "violation")})):
+            file = {"type": "software_File", "spdxId": NS + "f", "name": "a.jar", "verifiedUsing": [{"type": "Hash", "algorithm": algorithm, "hashValue": "1" * 40}]}
+            found = self.failed("mend", file, relationship(NS + "f", relationshipType="hasDistributionArtifact"), software_packageUrl=None)
+            self.assertEqual(found, expected)
+
+    def test_black_duck_reads_its_own_identifiers_after_a_conversion(self):
+        uuid, packs = "5f0a1c2e-0000-4000-8000-000000000001", ("--pack", "blackduck")
+        reference = {"referenceCategory": "OTHER", "referenceType": "BlackDuck-ComponentVersion", "referenceLocator": uuid}
+        root, package = ({"SPDXID": "SPDXRef-" + n, "name": n, "downloadLocation": "NOASSERTION"} for n in "rp")
+        purl = {"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:docker/a@1?arch=x"}
+        generic = {**purl, "referenceLocator": "pkg:generic/a@1"}
+        unknown = {**reference, "referenceType": "other"}
+        url = {**reference, "referenceLocator": "https://e.org/api/components/" + uuid}
+        prose, longer = {**unknown, "comment": "BlackDuck-Component is unknown"}, {**reference, "referenceType": "BlackDuck-ComponentFoo"}
+        rules = ["PackageUrl"], [], ["Reference"], ["PackageUrlQualifiers", "UnlistedPackageUrlType"], [], ["PackageUrlType"], [], ["Reference"], [], [], ["Reference"], ["Reference"]
+        cases = [], [reference], [unknown], [purl], [reference, purl], [generic], [reference, generic], [unknown, generic], [url], [url, generic], [prose], [longer]
+        for references, expected in zip(cases, rules, strict=True):
+            spdx = {"spdxVersion": "SPDX-2.3", "dataLicense": "CC0-1.0", "SPDXID": "SPDXRef-DOCUMENT", "name": "d", "documentNamespace": "https://e.org/d",
+                    "creationInfo": {"created": "2026-01-01T00:00:00Z", "creators": ["Tool: t"]}, "documentDescribes": ["SPDXRef-r"],
+                    "packages": [root, {**package, "externalRefs": references}]}
+            found = bomsmith(spdx, *packs, format="json")[1][0]["results"]
+            self.assertEqual(sorted(r["rule"].rsplit(":", 1)[-1] for r in found), expected)
+        for properties, count in (([], 1), ([{"name": "BlackDuck-ComponentVersion", "value": uuid}], 0)):
+            bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "metadata": {"component": {"type": "application", "name": "r", "bom-ref": "r"}},
+                   "components": [{"type": "library", "name": "p", "bom-ref": "p", "properties": properties}]}
+            self.assertEqual(len(bomsmith(bom, *packs, format="cdx")[1][0]["results"]), count)
+
+    def test_black_duck_drops_vex_statements(self):
+        def statement(status, kind, name="v", vulnerability="x", **fields):
+            return {"type": f"security_Vex{status}VulnAssessmentRelationship", "spdxId": NS + name, "from": NS + vulnerability, "relationshipType": kind, "to": [NS + "p"], **fields}
+        cve = {"type": "ExternalIdentifier", "externalIdentifierType": "cve", "identifier": "CVE-2026-1"}
+        affected = statement("Affected", "affects", security_actionStatement="Update")
+        for statements, expected in (([affected], set()), ([statement("Affected", "affects")], {("VexAction", "violation")}),
+                                     ([statement("NotAffected", "doesNotAffect")], {("VexJustification", "violation")}),
+                                     ([statement("NotAffected", "doesNotAffect", security_justificationType="componentNotPresent")], set()),
+                                     ([affected, statement("Fixed", "fixedIn", "w")], {("VexConflict", "violation")}),
+                                     ([affected, statement("Fixed", "fixedIn", "w", "y")], set()), ([affected, {**affected, "spdxId": NS + "w"}], set()),
+                                     ([affected, statement("Fixed", "fixedIn", "w", security_withdrawnTime="2026-01-01T00:00:00Z")], set()),
+                                     ([affected, statement("Fixed", "fixedIn", "w", "y"), *({"type": "security_Vulnerability", "spdxId": NS + v, "externalIdentifier": [cve]} for v in "xy")],
+                                      {("VexConflict", "violation")})):
+            with self.subTest([s["type"] for s in statements]):
+                self.assertEqual(self.failed("blackduck", *statements), expected)
+
+    def test_a_cyclonedx_service_is_no_component(self):
+        bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "metadata": {"component": {"type": "application", "name": "r", "bom-ref": "r"}},
+               "services": [{"name": "s", "bom-ref": "s", "services": [{"name": "n", "bom-ref": "n"}]}]}
+        for pack in ("blackduck", "checkmarx", "gitlab", "snyk"):
+            with self.subTest(pack):
+                self.assertEqual(bomsmith(bom, "--pack", pack, format="cdx")[1][0]["results"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

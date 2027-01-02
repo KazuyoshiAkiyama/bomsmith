@@ -32,7 +32,8 @@ logging.disable(logging.CRITICAL)
 SOURCES = ROOT / "spec-sources"
 CONTEXT_TYPES = {d["@id"]: d.get("@type") for d in CONTEXT.values() if isinstance(d, dict)}
 PACKS = {"spdx-3.0.1": ["spdx-model.ttl"], **{name: [f"packs/{folder}/shapes/{folder}.ttl", "packs/lib/components.ttl"]
-         for name, folder in (("core", "core"), ("ntia", "ntia"), ("cisa", "cisa"), ("cisa-vex", "cisa-vex"), ("bsi-tr-03183-2", "bsi"))}}
+         for name, folder in (("core", "core"), ("ntia", "ntia"), ("cisa", "cisa"), ("cisa-vex", "cisa-vex"), ("bsi-tr-03183-2", "bsi"),
+                              *((product, product) for product in ("blackduck", "checkmarx", "gitlab", "mend", "snyk")))}}
 IDENTIFIERS = {kind: {i.lower() for i in ids} for kind, ids in json.loads((SOURCES / "spdx-license-ids.json").read_text(encoding="utf-8")).items() if isinstance(ids, list)}
 DIGITS = {"adler32": 8, "md2": 32, "md4": 32, "md5": 32, "sha1": 40, "blake2b256": 64, "blake2b384": 96, "blake2b512": 128, "sha224": 56, "sha256": 64, "sha384": 96,
           "sha512": 128, "sha3_224": 56, "sha3_256": 64, "sha3_384": 96, "sha3_512": 128}
@@ -81,6 +82,10 @@ def is_package_url(text):
             and all(re.fullmatch("([A-Za-z][A-Za-z0-9._-]*(=.*)?)?", q, re.S) for q in query.split("&")))
 
 
+def package_url_type(text):
+    return re.match("pkg:/*([^/]*)", text)[1].lower() if is_package_url(text) else ""
+
+
 def is_cpe(text):
     value = r"((\?*|\*?)([a-zA-Z0-9._-]|\\[\\*?!\"#$%&'()+,/:;<=>@\[\]^`{|}~])+(\?*|\*?)|[*-])"
     parts = re.split(r"(?<!\\):", text)
@@ -104,8 +109,8 @@ def is_within(text, allowed):
     return is_expression(text) and all(w in KEYWORDS or is_addition(w) or w.lower() in allowed for w in words(text))
 
 
-SETS = {"hash-algorithms": {line for line in (SOURCES / "packs/bsi/sets/hash-algorithms.txt").read_text(encoding="utf-8").splitlines() if line and line[0] != "#"}}
-FUNCTIONS = {"purl.valid": is_package_url, "cpe.valid": is_cpe, "semver.valid": is_semantic_version, "license.valid": is_expression, "license.problem": problem,
+SETS = {file.stem: {line for line in file.read_text(encoding="utf-8").splitlines() if line and line[0] != "#"} for file in SOURCES.glob("packs/*/sets/*.txt")}
+FUNCTIONS = {"purl.valid": is_package_url, "purl.type": package_url_type, "cpe.valid": is_cpe, "semver.valid": is_semantic_version, "license.valid": is_expression, "license.problem": problem,
              "license.within": is_within, "hash.digits": digits, "hash.valid": lambda a, value: len(value) == digits(a) and bool(re.fullmatch("[0-9a-fA-F]*", value)),
              "set.contains": lambda name, value: value in SETS[name]}
 

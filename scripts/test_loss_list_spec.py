@@ -332,7 +332,7 @@ def restored(losses, back, output_is_changed=False):
 
 
 def applicable(rows, found, elements, keys):
-    type_of = lambda v: canonical(v["type"]) if isinstance(v, dict) and "type" in v else ""
+    type_of = lambda v: canonical("Relationship" if v["type"] == "LifecycleScopedRelationship" else v["type"]) if isinstance(v, dict) and "type" in v else ""
     group = lambda entry, v: (entry["location"]["element"], entry["location"]["field"], type_of(v))
     changed = {group(e, v) for e, _, (converted, v) in rows if converted and converted.place.is_member and converted not in found}
     in_changed_group = lambda e, fact, v: fact is not None and fact.place.is_member and group(e, v) in changed
@@ -342,9 +342,21 @@ def applicable(rows, found, elements, keys):
     single = {(p.element, p.path[:n]) for p in places for n in range(len(p.path))} | {p[:2] for p in places if not p.is_member}
     filled = single | {p[:2] for p in places}
 
+    related = [v for f, v in found.items() if f.place.path == ("relationships",) and isinstance(v, dict)]
+    bare = lambda i: i.split(":", 1)[1] if isinstance(i, str) and i.startswith("DocumentRef-") and ":" in i else i
+    ends = {(bare(r.get("spdxElementId")), r.get("relationshipType"), bare(r.get("relatedSpdxElement"))) for r in related}
+    became = {("documentDescribes",): ("DESCRIBES", "DESCRIBED_BY"), ("hasFiles",): ("CONTAINS", "CONTAINED_BY")}
+
+    def has_relationship(place, member):
+        kind, inverse = became[place.path]
+        owner, member = place.element or "SPDXRef-DOCUMENT", bare(member)
+        return (owner, kind, member) in ends or (member, inverse, owner) in ends
+
     def fits(entry, original, converted):
         if converted[0]:
             return converted[0] in found
+        if keys == IDENTIFIERS["SPDX2"] and entry["kind"] != "unresolved-reference" and original[0].place.path in became and isinstance(original[1], str) and not has_relationship(original[0].place, original[1]):
+            return False
         if original[0].kind == "value" and identifier(original[1], keys) in elements:
             return False
         place = original[0].place

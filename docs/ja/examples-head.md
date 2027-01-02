@@ -7,7 +7,7 @@
 - `input.spdx.json` は、SPDX 2.3 の入力である。
 - `output.spdx3.json` は、SPDX 3.0.1 JSON-LD の出力である。
 - `report.json` は、変換の報告である。出力にないフィールドと、変換が作ったノードをすべて記録している。
-- `roundtrip.spdx.json` は、`output.spdx3.json` を SPDX 2.3 に変換して得られる SPDX 2.3 JSON の文書である。
+- `roundtrip.spdx.json` は、`output.spdx3.json` を `--keep-dependency-scope` を指定して SPDX 2.3 に変換すると得られる SPDX 2.3 JSON の文書である。
 - `roundtrip.report.json` は、この SPDX 2.3 への変換の報告である。`output.spdx3.json` のうち SPDX 2.3 が持てない部分と、`roundtrip.spdx.json` の値のうち `output.spdx3.json` にないものをすべて記録している。
 
 出力の各行と報告の各項目は、[変換規則](../docs/ja/conversion-rules.md)で説明している。

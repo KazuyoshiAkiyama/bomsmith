@@ -7,9 +7,6 @@
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentDescribes": [
-    "SPDXRef-app"
-  ],
   "documentNamespace": "https://example.org/sample",
   "name": "sample",
   "packages": [
@@ -28,6 +25,13 @@
       "name": "app",
       "primaryPackagePurpose": "APPLICATION",
       "summary": "An example"
+    }
+  ],
+  "relationships": [
+    {
+      "relatedSpdxElement": "SPDXRef-app",
+      "relationshipType": "DESCRIBES",
+      "spdxElementId": "SPDXRef-DOCUMENT"
     }
   ],
   "spdxVersion": "SPDX-2.3"

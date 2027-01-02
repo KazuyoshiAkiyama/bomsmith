@@ -1,10 +1,13 @@
 //! The interface of this crate can change in any version.
 
 mod component;
+mod cyclonedx_licenses;
+mod dependencies;
 mod diff;
 pub mod document;
 mod drift;
 mod identity;
+mod input_statements;
 mod inventory;
 mod merge;
 mod notice;

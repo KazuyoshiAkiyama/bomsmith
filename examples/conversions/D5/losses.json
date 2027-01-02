@@ -1,7 +1,7 @@
 {
   "version": 5,
   "tool": "bomsmith",
-  "toolVersion": "0.2.0",
+  "toolVersion": "0.2.1",
   "from": {
     "version": "2.3",
     "format": "SPDX",
@@ -28,17 +28,6 @@
   },
   "renamed": [],
   "convertedOnly": [],
-  "losses": [
-    {
-      "kind": "synthesized",
-      "action": "synthesized",
-      "location": {
-        "element": "",
-        "field": "/documentDescribes/-"
-      },
-      "converted": "SPDXRef-app",
-      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
-    }
-  ],
+  "losses": [],
   "unread": []
 }

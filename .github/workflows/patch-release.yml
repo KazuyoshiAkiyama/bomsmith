@@ -1,0 +1,214 @@
+name: patch-release
+on:
+  schedule:
+    - cron: "11 21 * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Make and test the release, and publish nothing
+        type: boolean
+        default: true
+      break:
+        description: Break the release before the gate, to see the gate stop it. Publishes nothing.
+        type: choice
+        options: [nothing, code, minor-version, old-dependency]
+        default: nothing
+permissions:
+  contents: read
+concurrency:
+  group: patch-release
+env:
+  HASH_OF_RELEASE: find release -type f | sort | xargs sha256sum | sha256sum
+jobs:
+  # No code of a crate runs here, because cargo only resolves versions.
+  prepare:
+    if: >-
+      github.repository == 'KazuyoshiAkiyama/bomsmith' && github.ref == 'refs/heads/main'
+      && (github.event_name == 'workflow_dispatch' || vars.PATCH_RELEASE == 'on')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      candidate: ${{ steps.prepare.outputs.candidate }}
+      ready: ${{ steps.gate.outputs.ready }}
+      hash: ${{ steps.gate.outputs.hash }}
+      waiting: ${{ steps.gate.outputs.waiting || steps.prepare.outputs.waiting }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - id: prepare
+        run: python3 scripts/patch_release.py prepare "$RUNNER_TEMP/tree" "$RUNNER_TEMP/release" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Break the release for the trial
+        if: steps.prepare.outputs.candidate == 'true' && github.event_name == 'workflow_dispatch' && inputs.break != 'nothing'
+        working-directory: ${{ runner.temp }}/tree
+        run: |
+          case "$BREAK" in
+            code) echo "// trial" >> bomsmith/src/main.rs ;;
+            minor-version) sed -i 's/^version = .*/version = "0.99.0"/' Cargo.toml ;;
+            old-dependency) git checkout --quiet HEAD -- Cargo.lock THIRD-PARTY.md && cargo update --quiet --workspace ;;
+          esac
+          git diff --stat -- bomsmith/src/main.rs Cargo.toml Cargo.lock
+        env:
+          BREAK: ${{ inputs.break }}
+      - id: gate
+        if: steps.prepare.outputs.candidate == 'true'
+        run: |
+          python3 scripts/patch_release.py gate "$RUNNER_TEMP/tree" "$RUNNER_TEMP/release" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "hash=$(cd "$RUNNER_TEMP" && eval "$HASH_OF_RELEASE")" >> "$GITHUB_OUTPUT"
+        shell: bash
+      - name: Require that the gate stopped the broken release
+        if: github.event_name == 'workflow_dispatch' && inputs.break != 'nothing'
+        run: test "$READY" = false
+        env:
+          READY: ${{ steps.gate.outputs.ready }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: ignore
+
+  check:
+    needs: prepare
+    if: needs.prepare.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - run: python3 scripts/patch_release.py apply "$RUNNER_TEMP/tree" "$RUNNER_TEMP/release"
+      - run: pip install rdflib==7.6.0
+      - run: scripts/check.sh
+        working-directory: ${{ runner.temp }}/tree
+      - run: python3 scripts/patch_release.py publish "$RUNNER_TEMP/tree" --dry-run
+  pyshacl:
+    needs: prepare
+    if: needs.prepare.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - run: python3 scripts/patch_release.py apply "$RUNNER_TEMP/tree" "$RUNNER_TEMP/release"
+      - run: pip install pyshacl==0.40.2
+      - run: cargo build --release --locked -p bomsmith
+        working-directory: ${{ runner.temp }}/tree
+      - run: python3 scripts/compare_pyshacl.py --documents 10
+        working-directory: ${{ runner.temp }}/tree
+
+  # The environment lets the owner require an approval.
+  release:
+    needs: [prepare, check, pyshacl]
+    if: vars.PATCH_RELEASE == 'on' && (github.event_name == 'schedule' || (!inputs.dry-run && inputs.break == 'nothing'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: crates-io
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: Require the files of the gate, because the updated crates ran after it
+        run: test "$(cd "$RUNNER_TEMP" && eval "$HASH_OF_RELEASE")" = "$HASH"
+        env:
+          HASH: ${{ needs.prepare.outputs.hash }}
+      - run: python3 scripts/patch_release.py apply "$RUNNER_TEMP/tree" "$RUNNER_TEMP/release"
+      - id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - run: python3 scripts/patch_release.py tag "$RUNNER_TEMP/tree" "$RUNNER_TEMP/release"
+      - run: python3 scripts/patch_release.py publish "$RUNNER_TEMP/tree"
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  record:
+    needs: [prepare, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: Require the files of the gate, because the updated crates ran after it
+        run: test "$(cd "$RUNNER_TEMP" && eval "$HASH_OF_RELEASE")" = "$HASH"
+        env:
+          HASH: ${{ needs.prepare.outputs.hash }}
+      - run: python3 scripts/patch_release.py record "$RUNNER_TEMP/release"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # The name of a job can use only the outputs of earlier jobs, so a job of its own finds it.
+  headline:
+    needs: [prepare, check, pyshacl, release, record]
+    if: >-
+      always() && needs.prepare.result != 'skipped'
+      && (github.event_name == 'schedule' || (!inputs.dry-run && inputs.break == 'nothing'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      title: ${{ steps.title.outputs.title }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: title
+        run: python3 scripts/attention.py patch-release/ | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}
+  attention:
+    name: ${{ needs.headline.outputs.title || needs.headline.result == 'success' && 'Nothing waits for you' || 'Not checked what waits for you' }}
+    needs: headline
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail, so that GitHub tells the owner
+        if: needs.headline.outputs.title != ''
+        run: |
+          echo "::error::$TITLE"
+          exit 1
+        env:
+          TITLE: ${{ needs.headline.outputs.title }}

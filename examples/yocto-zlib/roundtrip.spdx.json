@@ -7,9 +7,6 @@
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentDescribes": [
-    "SPDXRef-Package-zlib"
-  ],
   "documentNamespace": "http://spdx.org/spdxdocs/zlib-1",
   "externalDocumentRefs": [
     {

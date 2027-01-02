@@ -7,9 +7,6 @@
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentDescribes": [
-    "SPDXRef-p"
-  ],
   "documentNamespace": "https://example.org/d",
   "externalDocumentRefs": [
     {

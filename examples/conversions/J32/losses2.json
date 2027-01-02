@@ -1,7 +1,7 @@
 {
   "version": 5,
   "tool": "bomsmith",
-  "toolVersion": "0.2.0",
+  "toolVersion": "0.2.1",
   "from": {
     "version": "2.3",
     "format": "SPDX",
@@ -14,8 +14,8 @@
   },
   "input": {
     "documentId": "https://example.org/sample",
-    "sha256": "edd86ba438916e4dd96671f374f7de9a630b58744d79a5901ae049506adae561",
-    "contentSha256": "65b61704ae9920c5d6bc9a558f92d095c66fca62e5178ba7dafb9ba782194270"
+    "sha256": "d7525c7cee79ebc726bad0aab6b4a05855f160f0c351da420a82081072434cf0",
+    "contentSha256": "c486b7368cb8bba0055af45add3dde4c4565c209889aea109ed780dbfeb6a568"
   },
   "output": {
     "documentId": "https://example.org/sample#SPDXRef-DOCUMENT",
@@ -28,21 +28,6 @@
   },
   "renamed": [],
   "convertedOnly": [],
-  "losses": [
-    {
-      "kind": "synthesized",
-      "action": "synthesized",
-      "location": {
-        "element": "",
-        "field": "/relationships/-"
-      },
-      "converted": {
-        "relatedSpdxElement": "SPDXRef-app",
-        "relationshipType": "DESCRIBES",
-        "spdxElementId": "SPDXRef-DOCUMENT"
-      },
-      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
-    }
-  ],
+  "losses": [],
   "unread": []
 }

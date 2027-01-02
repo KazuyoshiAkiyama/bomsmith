@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
+use super::TypeWithoutPurpose;
 use crate::cdx_to_spdx3::input::{bom_link, is_hex, items, text};
 use crate::cdx_to_spdx3::licenses::license_ref;
 use crate::cdx_to_spdx3::{KEPT, NESTED_IN_METADATA, ROOTS};
@@ -266,6 +267,7 @@ pub(super) struct Plan<'g> {
     pub license_ids: HashMap<&'g Term, String>,
     pub known_licenses: RefCell<ReadLicenses<'g>>,
     pub spec_version: &'static str,
+    pub without_purpose: TypeWithoutPurpose,
 }
 
 fn named_by_a_reference<'g>(
@@ -521,6 +523,7 @@ impl<'g> Plan<'g> {
             } else {
                 "1.6"
             },
+            without_purpose: TypeWithoutPurpose::default(),
             relationships,
             placed,
             source,

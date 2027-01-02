@@ -4,7 +4,9 @@ mod signing;
 mod validation;
 mod vex;
 
-use bomsmith_convert::{cdx_to_spdx3, mapping, spdx3_to_cdx, spdx3_to_spdx2};
+use bomsmith_convert::spdx3_to_cdx::{self, TypeWithoutPurpose};
+use bomsmith_convert::spdx3_to_spdx2::ScopedDependency;
+use bomsmith_convert::{cdx_to_spdx3, mapping, package_url, spdx3_to_spdx2};
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -31,16 +33,16 @@ const LOSS_LIST_SCHEMA: &str = include_str!("../loss-list.schema.json");
 const USAGE: &str = "usage:
   bomsmith --help
   bomsmith --version
-  bomsmith convert (json|tv|cdx) CONTEXT INPUT OUTPUT REPORT [--nt FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
-  bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
-  bomsmith convert spdx3-to-cdx CONTEXT INPUT OUTPUT REPORT [--loss-list FILE] [--fail-on-loss]
+  bomsmith convert (json|tv|cdx) CONTEXT INPUT OUTPUT REPORT [--repeat-purl] [--nt FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
+  bomsmith convert spdx3 CONTEXT INPUT OUTPUT REPORT [--keep-dependency-scope] [--tv FILE] [--verify] [--loss-list FILE] [--fail-on-loss]
+  bomsmith convert spdx3-to-cdx CONTEXT INPUT OUTPUT REPORT [--assume-library] [--loss-list FILE] [--fail-on-loss]
   bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
   bomsmith validate (json|tv|cdx|spdx3) CONTEXT INPUT REPORT [--sarif FILE]
   bomsmith check (json|tv|cdx) CONTEXT INPUT REPORT --pack ID... [--sarif FILE]
   bomsmith check spdx3 CONTEXT INPUT REPORT [--pack ID]... [--sarif FILE]
   bomsmith diff CONTEXT OLD NEW REPORT
   bomsmith drift CONTEXT APPROVED CURRENT REPORT [--policy FILE] [--sarif FILE]
-  bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
+  bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] OLD NEW...
   bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N] [--type TYPE...] [--scope SCOPE...] [--drop-references] [--name NAME] [--namespace IRI]
   bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (txt|csv|html|md)]... [--license-texts DIR] [--files] [--fail-on-missing]
   bomsmith sign INPUT SIGNATURE --key FILE
@@ -51,6 +53,7 @@ const USAGE: &str = "usage:
   bomsmith vex diff CONTEXT OLD NEW REPORT
   bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]... [--policy FILE] [--sarif FILE]
   bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|csaf|spdx3) [--policy FILE] [CSAF OPTIONS] INPUT INPUT...
+  OLD NEW... of merge: two or more SBOMs, from the oldest to the newest
   CSAF OPTIONS: [--previous FILE] [--publisher-name TEXT] [--publisher-namespace IRI] [--publisher-category CATEGORY] [--title TEXT] [--tracking-id ID] [--tracking-status (draft|final|interim)] [--revision-summary TEXT] [--note CVE=TEXT]... [--default-note TEXT]
   bomsmith loss-list-schema
   bomsmith tables
@@ -207,6 +210,9 @@ struct Options<'a> {
     tag_value: Option<&'a str>,
     n_triples: Option<&'a str>,
     verifies: bool,
+    repeats_purl: bool,
+    without_purpose: TypeWithoutPurpose,
+    scoped_dependency: ScopedDependency,
     loss_list: Option<&'a str>,
     fails_on_loss: bool,
 }
@@ -241,6 +247,15 @@ impl<'a> Options<'a> {
                 "--tv" if from == "spdx3" => options.tag_value = Some(file()?),
                 "--nt" if matches!(from, "json" | "tv" | "cdx") => {
                     options.n_triples = Some(file()?);
+                }
+                "--repeat-purl" if matches!(from, "json" | "tv" | "cdx") => {
+                    options.repeats_purl = true;
+                }
+                "--assume-library" if from == "spdx3-to-cdx" => {
+                    options.without_purpose = TypeWithoutPurpose::Library;
+                }
+                "--keep-dependency-scope" if from == "spdx3" => {
+                    options.scoped_dependency = ScopedDependency::OfScope;
                 }
                 "--verify" if from != "spdx3-to-cdx" => options.verifies = true,
                 _ => return None,
@@ -286,7 +301,10 @@ impl Convert<'_> {
         } else {
             unread::read_json(bytes)
         })?;
-        let conversion = spdx2_to_spdx3::convert(&input.document);
+        let mut conversion = spdx2_to_spdx3::convert(&input.document);
+        if self.options.repeats_purl {
+            package_url::repeat_as_identifier(&mut conversion.graph);
+        }
         let output = self.model.write_text(&conversion.graph);
         let losses = self.loss_list(|| {
             loss_list::from_spdx2(&input, is_tag_value, bytes, &conversion, &output)
@@ -309,8 +327,11 @@ impl Convert<'_> {
                 self.input, input.spec_version
             );
         }
-        let graph =
+        let mut graph =
             cdx_to_spdx3::convert(&input.fields, file_name(self.input), Some(&time_of_run()?));
+        if self.options.repeats_purl {
+            package_url::repeat_as_identifier(&mut graph);
+        }
         let output = self.model.write_text(&graph);
         let loss = |(path, value): &(String, Json)| {
             Json::object([
@@ -331,7 +352,11 @@ impl Convert<'_> {
 
     fn spdx3_to_cyclonedx(&self, bytes: &[u8]) -> Result<ExitCode, String> {
         let graph = self.at_input(spdx3::read(&self.model.context, bytes))?;
-        let conversion = self.at_input(spdx3_to_cdx::convert(&graph, &self.model.classes))?;
+        let conversion = self.at_input(spdx3_to_cdx::convert(
+            &graph,
+            &self.model.classes,
+            self.options.without_purpose,
+        ))?;
         let reported = conversion.reported_losses(&self.model.context, &graph, bytes)?;
         let has_losses = !reported.is_empty();
         let losses =
@@ -343,7 +368,8 @@ impl Convert<'_> {
 
     fn spdx3_to_spdx2(&self, bytes: &[u8]) -> Result<ExitCode, String> {
         let graph = self.at_input(spdx3::read(&self.model.context, bytes))?;
-        let mut conversion = spdx3_to_spdx2::convert(&graph, &self.model.classes);
+        let mut conversion =
+            spdx3_to_spdx2::convert(&graph, &self.model.classes, self.options.scoped_dependency);
         let context = &self.model.context;
         let unread = spdx3_to_spdx2::unread::lose_unread(&mut conversion, context, &graph, bytes)?;
         let output = conversion.document.to_json().pretty(&[]);
@@ -478,6 +504,15 @@ fn restore(
         eprintln!(
             "{output}: warning: not the bytes that {losses} names, so the result can differ from the input"
         );
+    }
+    match &restoration.lost_edits {
+        Ok(0) => {}
+        Ok(count) => eprintln!(
+            "{output}: warning: a conversion of {restored} differs from the changed file in {count} values. {report} lists them in lostEdits."
+        ),
+        Err(reason) => eprintln!(
+            "{output}: warning: no check whether {restored} gives back every value of the changed file: {reason}"
+        ),
     }
     write_file(restored, &restoration.document)?;
     write_file(report, &restoration.report)?;

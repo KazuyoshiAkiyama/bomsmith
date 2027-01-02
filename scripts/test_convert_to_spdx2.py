@@ -50,7 +50,18 @@ class Output:
         self.out_path, self.report_path, self.tv_path = out, report, tv
 
     def doc(self):
-        return json.loads(self.out_path.read_text())
+        document = json.loads(self.out_path.read_text())
+        assert "documentDescribes" not in document
+        return document
+
+    def relationships(self):
+        return [(r["spdxElementId"], r["relationshipType"], r["relatedSpdxElement"]) for r in self.doc().get("relationships", [])]
+
+    def described(self):
+        return [b for a, kind, b in self.relationships() if (a, kind) == ("SPDXRef-DOCUMENT", "DESCRIBES")]
+
+    def related(self):
+        return sorted(b for a, _, b in self.relationships() if a != "SPDXRef-DOCUMENT")
 
     def report(self):
         return json.loads(self.report_path.read_text())
@@ -233,11 +244,13 @@ class UnlistedReferenceTypes(Case):
                 self.assertEqual([(kind, iri, detail.split(" ")[0]) for kind, iri, detail in losses],
                                  [("unsupported-property", NS + "SPDXRef-p1", prop)])
 
-    def test_the_type_other_of_an_external_ref_is_written(self):
-        node = {"type": "ExternalRef", "externalRefType": "other", "locator": ["x"], "comment": "c"}
-        self.assertEqual(self.convert("type-other", externalRef=[node]),
-                         ([{"referenceCategory": "OTHER", "referenceType": "other", "referenceLocator": "x",
-                            "comment": "c"}], []))
+    def test_the_comment_of_an_external_ref_of_type_other_can_name_the_type(self):
+        for i, (comment, *expected) in enumerate((("two words", "other", "two words"), ("x-type", "x-type", None), ("x-type\ntwo words", "x-type", "two words"),
+                                                  ("other\nsupport", "other", "support"), ("cdx:attestation", "other", "cdx:attestation"),
+                                                  ("purl", "other", "purl"), (None, "other", None))):
+            node = {"type": "ExternalRef", "externalRefType": "other", "locator": ["x"], **({"comment": comment} if comment else {})}
+            (reference,), losses = self.convert(f"type-other-{i}", externalRef=[node])
+            self.assertEqual(([reference["referenceCategory"], reference["referenceType"], reference.get("comment")], losses), (["OTHER", *expected], []))
 
 
 class TagValueOption(Case):
@@ -422,7 +435,7 @@ class FileWithNoChecksum(Case):
                 self.assertEqual(o.code, 0, o.stderr)
                 self.assertEqual([p["SPDXID"] for p in o.doc()["packages"]], ["SPDXRef-p1"])
                 self.assertNotIn("files", o.doc())
-                self.assertNotIn("relationships", o.doc())
+                self.assertEqual(o.relationships(), [("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1")])
                 self.assertEqual(sorted((p, at, d) for p, at, d in o.losses_other_than_iris()),
                                  [("unsupported-element", NS + "SPDXRef-d", "no checksum"),
                                   ("unsupported-element", NS + "SPDXRef-r", "to " + NS + "SPDXRef-d")])
@@ -500,7 +513,7 @@ class LostParts(Case):
         lost = ("unsupported-property", NS + "SPDXRef-DOCUMENT", "type LifecycleScopedRelationship")
         no_scope = self.relationship()
         del no_scope["scope"]
-        for name, node, count in (("said", self.relationship(), 0), ("no-scope", no_scope, 1),
+        for name, node, count in (("said", self.relationship(relationshipType="usesTool"), 0), ("left-out", self.relationship(), 1), ("no-scope", no_scope, 1),
                                   ("scope-not-written", self.relationship(relationshipType="contains"), 1)):
             with self.subTest(name):
                 self.assertEqual(self.losses_of("scoped-" + name, self.input(node)).count(lost), count)
@@ -1168,10 +1181,9 @@ class BlankElement(LabelFree):
     def test_root(self):
         doc = document(NS, "_:bp")
         o = self.check("blank-root", graph(*base_nodes(), self.BLANK, doc), {"_:bp": "_:zz", "_:ci": "_:c2"})
-        self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
-        entries = [(s["location"]["kind"], s["value"]) for s in o.report()["synthesized"]
-                   if s["location"].get("field") == "documentDescribes"]
-        self.assertEqual(entries, [("document", "SPDXRef-p1")])
+        self.assertEqual(o.described(), ["SPDXRef-p1"])
+        entries = [s["value"] for s in o.report()["synthesized"] if s["location"]["kind"] == "relationship"]
+        self.assertEqual(entries, ["SPDXRef-p1"])
         self.assertIn(("unsupported-element", NS + "SPDXRef-DOCUMENT", "element/software_Package"), o.losses_other_than_iris())
 
     def test_end_of_a_relationship(self):
@@ -1372,7 +1384,7 @@ class UnwrittenRoot(Case):
             with self.subTest(root=name):
                 o = convert(f"root-{name}", graph(*base_nodes(), *nodes, document(NS, NS + "SPDXRef-p1", root)))
                 self.assertEqual(o.code, 0, o.stderr)
-                self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
+                self.assertEqual(o.described(), ["SPDXRef-p1"])
                 found = {tuple(d.split(" ", 1)) for k, at, d in o.losses_other_than_iris()
                          if k == "unsupported-property" and at == doc_iri}
                 self.assertEqual(found, want)
@@ -1385,7 +1397,7 @@ class UnwrittenRoot(Case):
                       element("software_Sbom", sbom, rootElement=[p1, self.GHOST], element=[p1, NS + "SPDXRef-ghost2"]))
         o = convert("root-sbom", value)
         self.assertEqual(o.code, 0, o.stderr)
-        self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
+        self.assertEqual(o.described(), ["SPDXRef-p1"])
         self.assertEqual(sorted(o.losses_other_than_iris()), [("unsupported-property", sbom, "element " + NS + "SPDXRef-ghost2"),
                                               ("unsupported-property", sbom, "rootElement " + self.GHOST)])
 
@@ -1432,7 +1444,7 @@ class DanglingMember(Case):
                 holder[prop] = holder.get(prop, []) + [value]
                 o = convert(f"dangling-{name}", graph(*base_nodes(), doc, *([sbom_node] if in_sbom else [])))
                 self.assertEqual(o.code, 0, o.stderr)
-                self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
+                self.assertEqual(o.described(), ["SPDXRef-p1"])
                 self.assertEqual(o.losses_other_than_iris(), [("unsupported-property", sbom if in_sbom else doc_iri, detail)])
 
 
@@ -1464,7 +1476,7 @@ class ExternalDocumentIds(Case):
         d = o.doc()
         self.assertEqual(sorted((r["externalDocumentId"], r["spdxDocument"]) for r in d["externalDocumentRefs"]),
                          sorted([(id_a, self.A[:-1]), (id_b, self.B[:-1])]))
-        self.assertEqual(sorted(r["relatedSpdxElement"] for r in d["relationships"]),
+        self.assertEqual(o.related(),
                          sorted([id_a + ":SPDXRef-ea", id_b + ":SPDXRef-eb"]))
         self.assertEqual(o.losses_other_than_iris(), losses)
         made = [s["value"] for s in o.report()["synthesized"]
@@ -1502,7 +1514,7 @@ class ExternalElementIds(Case):
         o = convert("ext-element-ids", graph(*base_nodes(), doc, *rels))
         self.assertEqual(o.code, 0, o.stderr)
         made = "SPDXRef-" + hash16(odd, "1")
-        self.assertEqual(sorted(r["relatedSpdxElement"] for r in o.doc()["relationships"]),
+        self.assertEqual(o.related(),
                          sorted(["DocumentRef-x:" + made, "DocumentRef-x:" + holder[len(a):]]))
         self.assertEqual(o.losses_other_than_iris(), [
             ("generated-identifier", NS + "SPDXRef-r0", made),
@@ -1639,8 +1651,7 @@ class PartlyWrittenRoot(Case):
         o = convert("root-partly-written", graph(*base_nodes(), doc, rel, element(
             "software_Package", q, name="q", software_downloadLocation="NOASSERTION")))
         self.assertEqual(o.code, 0, o.stderr)
-        self.assertEqual([(x["spdxElementId"], x["relationshipType"], x["relatedSpdxElement"])
-                          for x in o.doc()["relationships"]], [("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-q")])
+        self.assertEqual(o.relationships(), [("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1"), ("SPDXRef-p1", "DEPENDS_ON", "SPDXRef-q")])
         self.assertEqual(sorted(o.losses_other_than_iris()), [("unsupported-element", r, "to https://nowhere.example/x"),
                                               ("unsupported-property", doc_iri, "rootElement " + r)])
 
@@ -1656,7 +1667,7 @@ class BlankRoot(LabelFree):
         doc["element"] = [NS + "SPDXRef-p1"]
         o = self.check(name, graph(ci, *base_nodes()[1:], jane, *nodes, doc),
                        {"_:jane": "_:x", "_:ci": "_:c2", "_:bp": "_:zz"})
-        self.assertEqual(o.doc()["documentDescribes"], ["SPDXRef-p1"])
+        self.assertEqual(o.described(), ["SPDXRef-p1"])
         return o
 
     def test_creator(self):

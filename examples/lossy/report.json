@@ -105,15 +105,6 @@
       "detail": "package license comment"
     },
     {
-      "pattern": "spdx2-to-spdx3/external-ref-type",
-      "location": {
-        "kind": "package",
-        "id": "SPDXRef-P1",
-        "field": "externalRefs"
-      },
-      "detail": "OTHER custom-type"
-    },
-    {
       "pattern": "spdx2-to-spdx3/unknown-value",
       "location": {
         "kind": "package",
@@ -409,7 +400,7 @@
       ]
     },
     {
-      "node": "_:extref-98185b29f6ef311e",
+      "node": "_:extref-98185b29f6ef311e-04550ab760f48ab1",
       "type": [
         "ExternalRef"
       ],

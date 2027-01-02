@@ -7,9 +7,6 @@
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentDescribes": [
-    "SPDXRef-app"
-  ],
   "documentNamespace": "https://example.org/sample",
   "name": "sample",
   "packages": [

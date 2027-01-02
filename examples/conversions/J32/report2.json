@@ -1,14 +1,6 @@
 {
   "losses": [
     {
-      "pattern": "spdx2-to-spdx3/relationship-source",
-      "location": {
-        "kind": "document",
-        "field": "documentDescribes"
-      },
-      "detail": "SPDXRef-app"
-    },
-    {
       "pattern": "spdx2-to-spdx3/no-assertion",
       "location": {
         "kind": "package",
@@ -78,8 +70,10 @@
       ],
       "from": [
         {
-          "kind": "document",
-          "field": "documentDescribes"
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-app",
+          "relationshipType": "DESCRIBES",
+          "spdxElementId": "SPDXRef-DOCUMENT"
         }
       ]
     },
@@ -93,8 +87,10 @@
           "kind": "structure"
         },
         {
-          "kind": "document",
-          "field": "documentDescribes"
+          "kind": "relationship",
+          "relatedSpdxElement": "SPDXRef-app",
+          "relationshipType": "DESCRIBES",
+          "spdxElementId": "SPDXRef-DOCUMENT"
         }
       ]
     }

@@ -2,10 +2,27 @@
   "roots": [
     "web 2.0"
   ],
-  "componentsRead": 5,
-  "componentsWritten": 3,
+  "rootsWithoutParts": [],
+  "componentsRead": {
+    "builds": 0,
+    "files": 0,
+    "packages": 5,
+    "snippets": 0
+  },
+  "componentsWritten": {
+    "builds": 0,
+    "files": 0,
+    "packages": 3,
+    "snippets": 0
+  },
+  "componentsNotReached": 0,
+  "buildInputsWithoutPurpose": 0,
+  "developmentInUse": [],
   "referencesKept": 0,
   "referencesDropped": 0,
   "relationshipsShortened": 0,
+  "relationshipsLeftOut": {
+    "dependsOn": 1
+  },
   "leftOut": []
 }

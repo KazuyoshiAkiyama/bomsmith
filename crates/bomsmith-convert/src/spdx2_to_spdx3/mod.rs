@@ -141,7 +141,6 @@ struct Converter<'a> {
     written_licenses: HashSet<Term>,
     /// Whether one of the entries that give the relationship has no comment.
     has_plain_entry: HashMap<RelationshipKey, bool>,
-    described_by_members: HashSet<String>,
     keeps_origins: bool,
 }
 
@@ -267,11 +266,6 @@ fn converted(document: &Document, keeps_origins: bool) -> Conversion {
         .chain([&document.id])
         .map(|id| node(&ids.iri(id)))
         .collect();
-    let described_by_members = document
-        .describes
-        .iter()
-        .filter_map(|member| ids.resolve(member).iri().map(str::to_owned))
-        .collect();
     let mut converter = Converter {
         document,
         ids,
@@ -287,7 +281,6 @@ fn converted(document: &Document, keeps_origins: bool) -> Conversion {
         converted_licenses: HashMap::new(),
         written_licenses: HashSet::new(),
         has_plain_entry,
-        described_by_members,
         keeps_origins,
     };
     converter.structure();
@@ -607,24 +600,19 @@ impl<'a> Converter<'a> {
             return;
         };
         let (document, sbom) = (self.ids.document.clone(), node(&self.ids.sbom));
-        let has_entry = self.relationship_of_field(&document, "describes", &target);
+        self.relationship_of_field(&document, "describes", &target);
         if target != document {
             self.link(&sbom, "rootElement", &target);
         }
-        if !has_entry {
-            self.lose(LossKind::RelationshipSource, member);
-        }
+        self.lose(LossKind::RelationshipSource, member);
         self.spelling(&self.ids.reference_that_comes_back(member), member);
     }
 
-    /// Returns whether an entry of `relationships` gives the relationship too.
-    fn relationship_of_field(&mut self, from: &str, kind: &'static str, to: &str) -> bool {
+    fn relationship_of_field(&mut self, from: &str, kind: &'static str, to: &str) {
         let key = (from.to_owned(), kind, to.to_owned());
-        let has_plain_entry = self.has_plain_entry.get(&key).copied();
-        if has_plain_entry != Some(false) {
+        if self.has_plain_entry.get(&key) != Some(&false) {
             self.relationship(from, kind, to);
         }
-        has_plain_entry.is_some()
     }
 
     fn target(&mut self, reference: &str) -> Option<String> {
@@ -1329,40 +1317,51 @@ impl<'a> Converter<'a> {
             let known = mapping::EXTERNAL_REFERENCES
                 .iter()
                 .find(|(kind, _, _)| *kind == r.kind);
-            let target = known.map_or(ReferenceTarget::Reference("other"), |(_, _, target)| {
-                *target
-            });
+            let (target, category, comment) = match known {
+                Some((_, category, target)) => (*target, Some(*category), r.comment.clone()),
+                None => {
+                    let comment = mapping::comment_with_type(&r.kind, r.comment.as_deref());
+                    let category = comment.is_some().then_some("OTHER");
+                    let comment = comment
+                        .or_else(|| mapping::comment_with_type("other", r.comment.as_deref()));
+                    let comment = comment.unwrap_or_else(|| r.comment.clone());
+                    (ReferenceTarget::Reference("other"), category, comment)
+                }
+            };
             if is_only_purl && r.kind == "purl" && r.comment.is_none() {
                 self.typed(&site.node, "software_packageUrl", &r.locator, "anyURI");
             } else {
-                self.external_ref(&site.node, r, target);
+                self.external_ref(&site.node, &r.locator, comment.as_deref(), target);
             }
             let detail = format!("{} {}", r.category, r.kind);
-            match known {
-                None => self.lose(LossKind::ExternalRefType, detail),
-                Some((_, category, _)) if with_hyphens(&r.category) != *category => {
-                    self.lose(LossKind::ExternalRefType, detail)
+            match category {
+                Some(category) if with_hyphens(&r.category) == category => {
+                    self.spelling(category, &r.category)
                 }
-                Some((_, category, _)) => self.spelling(category, &r.category),
+                _ => self.lose(LossKind::ExternalRefType, detail),
             }
         }
     }
 
-    fn external_ref(&mut self, package: &Term, r: &ExternalRef, target: ReferenceTarget) {
+    fn external_ref(
+        &mut self,
+        package: &Term,
+        locator: &str,
+        comment: Option<&str>,
+        target: ReferenceTarget,
+    ) {
         let (tag, value) = match target {
             ReferenceTarget::Identifier(value) => ("extid", value),
             ReferenceTarget::Content(value) => ("cid", value),
             ReferenceTarget::Reference(value) => ("extref", value),
         };
-        let of_comment = r
-            .comment
-            .as_ref()
+        let of_comment = comment
             .map(|comment| format!("-{}", hash16(&[comment])))
             .unwrap_or_default();
         let reference = Term::Blank(
             format!(
                 "{tag}-{}{of_comment}",
-                hash16(&[&key(package), value, &r.locator])
+                hash16(&[&key(package), value, locator])
             )
             .into(),
         );
@@ -1379,7 +1378,7 @@ impl<'a> Converter<'a> {
                     "externalIdentifierType",
                     &format!("ExternalIdentifierType/{value}"),
                 );
-                self.text(&reference, "identifier", &r.locator);
+                self.text(&reference, "identifier", locator);
             }
             ReferenceTarget::Content(_) => {
                 self.part(
@@ -1396,7 +1395,7 @@ impl<'a> Converter<'a> {
                 self.typed(
                     &reference,
                     "software_contentIdentifierValue",
-                    &r.locator,
+                    locator,
                     "anyURI",
                 );
             }
@@ -1407,10 +1406,10 @@ impl<'a> Converter<'a> {
                     "externalRefType",
                     &format!("ExternalRefType/{value}"),
                 );
-                self.text(&reference, "locator", &r.locator);
+                self.text(&reference, "locator", locator);
             }
         }
-        if let Some(comment) = &r.comment {
+        if let Some(comment) = comment {
             self.text(&reference, "comment", comment);
         }
     }
@@ -1725,21 +1724,6 @@ impl<'a> Converter<'a> {
         if self.ids.describes_from_document(&entry) {
             let sbom = node(&self.ids.sbom);
             self.link(&sbom, "rootElement", &entry.to);
-            let has_keyword = mapping::is_keyword(&r.element) || mapping::is_keyword(&r.related);
-            if !has_keyword && !self.described_by_members.contains(&entry.to) {
-                let described = if row.is_swapped {
-                    &r.element
-                } else {
-                    &r.related
-                };
-                self.lose_at(
-                    Owner::Document,
-                    "",
-                    "documentDescribes",
-                    LossKind::RelationshipSource,
-                    described,
-                );
-            }
         }
     }
 }

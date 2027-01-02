@@ -267,9 +267,11 @@ SPDX 3.0.1 では、1つのスニペットが持てるバイト範囲と行範�
 | `bower` | `PACKAGE-MANAGER` | `reference` | `bower` |
 <!-- /generated -->
 
-- `purl` は、パッケージの唯一の `purl` であり、かつコメントを持たない場合に `software_packageUrl` になる。それ以外の場合は、種類が `packageUrl` の `externalIdentifier` になる。
-- 表にない種類は、種類が `other` の `externalRef` になる。このとき、損失 `external-ref-type` を宣言する。
-- 表にある種類でも、`referenceCategory` が表のカテゴリーと異なる場合は、`external-ref-type` を宣言する。カテゴリーは、大文字への変換と、`_` から `-` への読み替えの後に比較する。
+- `purl` は、パッケージの唯一の `purl` であり、かつコメントを持たない場合に `software_packageUrl` になる。それ以外の場合は、種類が `packageUrl` の `externalIdentifier` になる。`--repeat-purl` を指定すると、`software_packageUrl` の値を、この `externalIdentifier` としても書く。
+- 表にない種類は、種類が `other` の `externalRef` になる。その `comment` の1行目に `BlackDuck-Component` のような種類を書き、参照のコメントがあれば2行目から書く。
+- 種類 `other` には、この行は要らない。コメントだけを書くとほかの種類として読まれる場合にだけ、1行目に `other` を書く。
+- 空白か制御文字を含む種類、`cdx:` で始まる種類、および種類の後の空のコメントは、`comment` では表せない。この場合は、種類 `other` の参照として書き、元の種類は損失 `external-ref-type` で示す。
+- `referenceCategory` が表のカテゴリーと異なる場合と、表にない種類で `OTHER` ではない場合は、損失 `external-ref-type` を宣言する。カテゴリーは、大文字への変換と、`_` から `-` への読み替えの後に比較する。
 
 ## 4. 作成情報とアクター
 
@@ -359,12 +361,12 @@ SPDX 2.3 への変換は、`name (email)` を書く。名前がメールアド�
 | `DEV_TOOL_OF` | `usesTool` | `true` | `development` |
 | `DISTRIBUTION_ARTIFACT` | `hasDistributionArtifact` | `false` | `-` |
 | `DOCUMENTATION_OF` | `hasDocumentation` | `true` | `-` |
-| `DYNAMIC_LINK` | `hasDynamicLink` | `true` | `-` |
+| `DYNAMIC_LINK` | `hasDynamicLink` | `false` | `-` |
 | `EXAMPLE_OF` | `hasExample` | `true` | `-` |
 | `EXPANDED_FROM_ARCHIVE` | `expandsTo` | `true` | `-` |
 | `FILE_ADDED` | `hasAddedFile` | `true` | `-` |
 | `FILE_DELETED` | `hasDeletedFile` | `true` | `-` |
-| `FILE_MODIFIED` | `modifiedBy` | `false` | `-` |
+| `FILE_MODIFIED` | `modifiedBy` | `true` | `-` |
 | `GENERATED_FROM` | `generates` | `true` | `-` |
 | `GENERATES` | `generates` | `false` | `-` |
 | `HAS_PREREQUISITE` | `hasPrerequisite` | `false` | `-` |
@@ -393,7 +395,7 @@ SPDX 2.3 への変換は、`name (email)` を書く。名前がメールアド�
 <!-- generated: fields relationship -->
 | SPDX 2.3 のフィールド | SPDX 3.0.1 の出力 | 損失 |
 | --- | --- | --- |
-| `*` | 関係の表に従い、Relationship または LifecycleScopedRelationship | `relationship-type`, `unresolved-reference`, `relationship-source` |
+| `*` | 関係の表に従い、Relationship または LifecycleScopedRelationship | `relationship-type`, `unresolved-reference` |
 <!-- /generated -->
 
 - `relatedSpdxElement` が `NONE` の場合は、`completeness` を `complete` とする。`NOASSERTION` の場合は `noAssertion` とする。
@@ -420,11 +422,10 @@ SPDX 2.3 への変換は、`name (email)` を書く。名前がメールアド�
 
 ほかの要素を指すフィールドは、同じ形の関係になる。`hasFiles` と `snippetFromFile` は `contains` になり、`documentDescribes` は `describes` になり、`packageFileName` は `hasDistributionArtifact` になる。
 
-出力からは、`describes` 関係や `contains` 関係の元がフィールドなのか `relationships` の項目なのかは分からない。変換が、両方に対して1つの関係を書くためである。関係の元になる項目がすべてコメントを持つ場合、フィールドから別の関係は作らない。これらのノードは、退避した項目を持たない。SPDX 2.3 への変換が入力になかったものを書く箇所では、報告が `relationship-source` を宣言する（第11節）。
+出力からは、`describes` 関係や `contains` 関係の元がフィールドなのか `relationships` の項目なのかは分からない。変換が、両方に対して1つの関係を書くためである。関係の元になる項目がすべてコメントを持つ場合、フィールドから別の関係は作らない。これらのノードは、退避した項目を持たない。フィールドについては、報告が `relationship-source` を宣言する（第11節）。SPDX 2.3 への変換が、フィールドではなく関係を書くためである。
 
-- `documentDescribes` のメンバーに対して、文書からの同じ `describes` 関係になる項目がない場合は、`documentDescribes` の位置の損失になる。detail はそのメンバーである。SPDX 2.3 への変換は、このメンバーに対して `DESCRIBES` 関係を加える。
-- 文書からある要素への `describes` 関係になる項目があるのに、その要素が `documentDescribes` のメンバーにない場合は、`documentDescribes` の位置の損失になる。detail はその要素である。SPDX 2.3 への変換は、このメンバーを加える。もう一方の端が文書、`NONE`、`NOASSERTION` のいずれかである項目は、SPDX 2.3 への変換がメンバーを加えないので、この損失にならない。
-- SPDX 2.3 への変換が別の名前で書く `documentDescribes` のメンバーは、`documentDescribes` の位置の `spelling` になる。detail はそのメンバーである。2つの `DocumentRef-` の名前が1つの名前空間を表す場合、この変換は、コードポイント順で最初の名前を書く。その名前空間が文書自身のものである場合、文書の要素を指すメンバーは、その要素の `SPDXID` として戻る。
+- `documentDescribes` の各メンバーは、`documentDescribes` の位置の損失になる。detail はそのメンバーである。SPDX 2.3 への変換は、`documentDescribes` を書かず、文書からの `DESCRIBES` 関係を書く。[SPDX 2.3.1 の JSON Schema](https://github.com/spdx/spdx-spec/blob/v2.3.1/schemas/spdx-schema.json) は、`documentDescribes` と `hasFiles` を非推奨とし、関係の使用を求めている。
+- 関係が別の名前で戻る `documentDescribes` のメンバーは、`documentDescribes` の位置の `spelling` にもなる。detail はそのメンバーである。2つの `DocumentRef-` の名前が1つの名前空間を表す場合、この変換は、コードポイント順で最初の名前を書く。その名前空間が文書自身のものである場合、文書の要素を指すメンバーは、その要素の `SPDXID` として戻る。
 - `hasFiles` の各メンバーは、`hasFiles` の位置の損失になる。detail はそのメンバーである。SPDX 2.3 への変換は、`hasFiles` を書かない。
 - 関係が別の名前で戻る `hasFiles` のメンバーは、`hasFiles` の位置の `spelling` にもなる。detail はそのメンバーである。名前は、`documentDescribes` の規則に従う。`relationships` の項目がメンバーの名前を保持している場合も、この損失になる。
 
@@ -502,12 +503,12 @@ detail は、失われた値を入力の表記のまま示す。4つのパター
 | `spdx2-to-spdx3/files-analyzed` | SPDX 3 には filesAnalyzed のプロパティがないので、値 false を削除する。 |
 | `spdx2-to-spdx3/license-info-from-files` | licenseInfoFromFiles のメンバーが、空であるか、リストの区切り文字を含むか、externalDocumentRefs に名前空間とともに書かれていない DocumentRef- を指している。リストが注釈から元に戻らないので、削除する。 |
 | `spdx2-to-spdx3/license-comments` | SPDX 3 には licenseComments のプロパティがないので、文字列を削除する。 |
-| `spdx2-to-spdx3/external-ref-type` | 外部参照の種類が対応表にないので、種類が other の通常の外部参照として書く。または、種類は対応表にあるがカテゴリーが異なるので、種類に従って書き、カテゴリーだけを削除する。 |
+| `spdx2-to-spdx3/external-ref-type` | 外部参照のカテゴリーが、種類に対応するカテゴリーと異なる。対応するカテゴリーは、対応表にある種類では表のカテゴリー、表にない種類では OTHER である。参照は種類に従って書き、カテゴリーを削除する。外部参照のコメントで表せない種類は、種類も削除する。 |
 | `spdx2-to-spdx3/file-content-type` | ファイルに複数のコンテンツタイプがあり、SPDX 3 は最初の1つだけを保持する。 |
 | `spdx2-to-spdx3/notice-text` | SPDX 3 には noticeText のプロパティがないので、文字列を削除する。 |
 | `spdx2-to-spdx3/deprecated-field` | SPDX 2.3 の非推奨のフィールドに対応するものが SPDX 3 にないので、削除する。 |
 | `spdx2-to-spdx3/relationship-type` | 関係の種類が対応表にないか、SPDX 3 では別の種類と区別できない（PATCH_APPLIED と PATCH_FOR）。 |
-| `spdx2-to-spdx3/relationship-source` | documentDescribes や hasFiles のメンバーと、関係の項目が、同じ1つの関係になる。そのため、SPDX 2.3 への変換は、入力になかった DESCRIBES 関係や documentDescribes のメンバーを加えるか、hasFiles を削除する。 |
+| `spdx2-to-spdx3/relationship-source` | SPDX 2.3.1 は、documentDescribes と hasFiles を非推奨とし、関係の使用を求めている。メンバーは関係になり、SPDX 2.3 への変換は、フィールドではなくその関係を書く。 |
 | `spdx2-to-spdx3/spelling` | SPDX 2.3 への変換は、SPDX 2.3 が定める表記で値を書く。そのため、detail が示す元の表記は戻らない。 |
 | `spdx2-to-spdx3/unresolved-reference` | 参照の DocumentRef- の名前が externalDocumentRefs にない。そのため、参照先を指すはずのものを削除する。 |
 | `spdx2-to-spdx3/unknown-value` | 列挙値が対応表にないので、other に置き換えるか、削除する。 |
@@ -665,10 +666,10 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 - `creationInfo/creators` は、`createdBy` と `createdUsing` にある各アクターの文字列を、アクターの小節の規則に従って持つ。文字列のないアクターは、detail が `createdBy <IRI>` または `createdUsing <IRI>` の、文書ノードの `unsupported-property` になる。どの作成者にも文字列がない場合は、妥当性ステップが `Tool: bomsmith` を書く。
 - `creationInfo/comment` は、`CreationInfo` の `comment` である。`3.0.1` 以外の `specVersion` は `unsupported-property` になる。
 - `creationInfo/licenseListVersion` は、出力のフィールドが使うライセンス式の `simplelicensing_licenseListVersion` から得る。値 `a.b.0` は `a.b` と書く。式によって値が異なる場合は、コードポイント順で最初の値を書く。書いた値との違いが末尾の `.0` だけではない式は、それぞれその式の `unsupported-property` になる。
-- `documentDescribes` は、文書のルートを持つ。ルートは、文書ノードの `rootElement` のメンバーである。`software_Sbom`、`Bom`、`Bundle`、`ElementCollection` であるルートは、それ自身の `rootElement` のメンバーに置き換えて扱う。このフィールドのメンバーになるのは、出力に書かれるルートか、外部要素であるルートである。文書自身、`NoneElement`、`NoAssertionElement` はメンバーにならない。文書からの `describes` 関係がどれも指していないメンバーを、報告は `synthesized` に記録する。
-- どのルートもメンバーにならない場合、`documentDescribes` は、出力に書かれたパッケージとファイルのうち、出力の `CONTAINS` 関係の `relatedSpdxElement` ではないものをすべて持つ。報告は、これらのメンバーをそれぞれ `synthesized` に記録する。
+- 文書は、各ルートへの `DESCRIBES` 関係を持つ。出力は `documentDescribes` を持たない。ルートは、文書ノードの `rootElement` のメンバーである。`software_Sbom`、`Bom`、`Bundle`、`ElementCollection` であるルートは、それ自身の `rootElement` のメンバーに置き換えて扱う。この関係の対象になるのは、出力に書かれるルートか、外部要素であるルートである。文書自身、`NoneElement`、`NoAssertionElement` は対象にならない。文書からの `describes` 関係がすでにルートを指している場合、変換は2つ目の関係を加えない。報告は、加えた関係をそれぞれ `synthesized` に記録する。
+- どのルートもこの関係の対象にならない場合は、出力に書かれたパッケージとファイルのうち、出力の `CONTAINS` 関係の `relatedSpdxElement` ではないものがすべて対象になる。報告は、これらの関係をそれぞれ `synthesized` に記録する。
 - 文書ノードまたはそのルート Sbom の `rootElement` のメンバーが出力にない場合は、そのノードの `unsupported-property` になる。detail は `rootElement <IRI>` であり、空ノードの場合は `rootElement` とその短縮表記である。例えば、どのトリプルの主語でもない IRI、作成者の文字列が表す `Person`、出力に書かれた注釈、出力に書かれた関係がこれに当たる。
-- 出力にあるとみなすのは、文書、ルート Sbom、`documentDescribes` の各メンバー、および文書からの `DESCRIBES` 関係として書かれたものが指す各要素である。そのため、ルートの `NoneElement` は、出力に `SPDXRef-DOCUMENT DESCRIBES NONE` がある場合は損失にならず、ない場合は損失になる。
+- 出力にあるとみなすのは、文書、ルート Sbom、および文書からの `DESCRIBES` 関係が指す各要素である。そのため、ルートの `NoneElement` は、出力に `SPDXRef-DOCUMENT DESCRIBES NONE` がある場合は損失にならず、ない場合は損失になる。
 - ルート自身に、ノードのどの部分も書かれないことを表す `unsupported-element` の損失がある場合、そのルートにはこの損失を付けない。`Bundle` や空ノードのパッケージのように、どの規則も読まないノードには、そのような損失がある。書かれないスニペットと注釈、`to` のないライセンスの関係、`unsupported-element` の損失のために SPDX 2.3 の関係にならない関係も同じである。ルートのほかの損失は、この行の損失の代わりにならない。例えば、関係は書かれるが1つの `to` が `unsupported-element` になる場合や、`relationship-type` がこれに当たる。
 - 空ノードも同じ規則に従う。作成者の文字列が表す空ノードの `Person` には損失 `rootElement Person` があり、空ノードのパッケージには、出力に書くノードの小節が示す損失だけがある。
 - 文書ノードまたはそのルート Sbom の `element` のメンバーのうち、どのトリプルの主語でもないものは、detail が `element <IRI>` の、そのノードの `unsupported-property` になる。外部要素も例外ではなく、書かれた関係が `DocumentRef-d:SPDXRef-x` として指している場合も同じである。ノードとして存在するメンバーは、そのノードの規則に従って、書かれるか、損失として宣言される。
@@ -689,7 +690,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 | `comment` | comment |  |
 | `creationInfo` | creationInfo | `unsupported-property` |
 | `dataLicense` | dataLicense | `unsupported-property` |
-| `rootElement` | documentDescribes | `unsupported-property` |
+| `rootElement` | relationships (DESCRIBES) | `unsupported-property` |
 | `element` | （なし: 要素はそれぞれの規則で書く） | `unsupported-property` |
 | `namespaceMap` | externalDocumentRefs/externalDocumentId | `unsupported-property` |
 | `import` | externalDocumentRefs | `unsupported-property` |
@@ -700,7 +701,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 <!-- generated: back props software_Sbom (root) -->
 | SPDX 3.0.1 のプロパティ | SPDX 2.3 のフィールド | 損失 |
 | --- | --- | --- |
-| `rootElement` | documentDescribes | `unsupported-property` |
+| `rootElement` | relationships (DESCRIBES) | `unsupported-property` |
 | `element` | （なし） | `unsupported-property` |
 | `name` | （なし: 文書の名前） | `unsupported-property` |
 | `creationInfo` | （なし: 文書の作成情報） | `unsupported-property` |
@@ -839,7 +840,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 
 - `software_packageUrl` は、カテゴリーが `PACKAGE-MANAGER`、種類が `purl` の参照になる。
 - `externalIdentifier`、`externalRef`、`software_contentIdentifier` は、第3節の参照の表を逆向きに読んで参照にする。SPDX 3 のノードの種類によって行を選ぶ。
-- 種類が `other` の `externalRef` は、カテゴリーが `OTHER`、種類が `other` の参照になる。SPDX 3 への変換は、これを同じノードに戻す。
+- 種類が `other` の `externalRef` は、カテゴリーが `OTHER` の参照になる。`comment` の1行目が第3節の規則で種類と読める場合は、それを `referenceType` とし、残りの行をコメントとする。それ以外の場合は、種類を `other` とし、`comment` の全体をコメントとする。そのため、`support` のような1単語のコメントは種類になる。SPDX 3 への変換は、この参照を同じノードに戻す。
 - 行のないほかの種類の `externalIdentifier`、`externalRef`、`software_contentIdentifier` は書かず、`unsupported-property` になる。`cve` や `vcs` のような種類には、SPDX 2.3 での名前がないためである。
 - ノードは、値とコメントの組ごとに参照を1つ作り、コメントがない場合は値ごとに参照を1つ作る。値は、`identifier`、各 `locator`、または `software_contentIdentifierValue` である。そのため、1つの値と2つのコメントを持つノードからは、2つの参照ができる。第3節はコメントごとに別のノードを作るので、このようなノードを書かない。
 - 空の値と、空白を含む値は、detail が `<property> <type> <value>` の `unsupported-property` になる。種類または値のないノードは `unsupported-property` になる。
@@ -972,6 +973,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 ほかの `Relationship` と `LifecycleScopedRelationship` は、`to` と `comment` の組ごとに1つの SPDX 2.3 の関係として書く。
 
 - 表「関係の種類」は、SPDX 3 の種類とライフサイクルスコープの組ごとに、SPDX 2.3 の種類を示す。`spdxElementId` は `from` であり、`relatedSpdxElement` は `to` である。「入れ替え」の列が `true` の場合は、両端を入れ替える。
+- スコープのある `dependsOn` の関係には、スコープなしの行を使う。例えば、スコープが `runtime` の `app dependsOn log` は `app DEPENDS_ON log` になり、スコープは損失になる。`--keep-dependency-scope` を指定すると、スコープのある行を使い、`log RUNTIME_DEPENDENCY_OF app` と書く。
 - 2つの行が同じ SPDX 3 の種類とスコープになる場合、表には `from` を `spdxElementId` のままにする行を載せる。この行では `NONE` または `NOASSERTION` が `spdxElementId` に入る場合は、両端を入れ替える行を使う。例えば、`A dependsOn B` は `A DEPENDS_ON B` になり、`NoAssertionElement dependsOn B` は `B DEPENDENCY_OF NOASSERTION` になる。これらの規則が `PATCH_APPLIED` を書くことはない。退避した項目（後述の小節「退避した項目」）からは、書かれることがある。
 - 種類とスコープの組に行がない場合は、detail が `<type>` または `<type> <scope>` の `relationship-type` になり、何も書かない。その種類のどの行でも `NONE` または `NOASSERTION` が `spdxElementId` に入る場合も同じである。
 - 種類にスコープなしの行があり、関係のスコープを持つ行がない場合は、スコープなしの行で書く。スコープは、detail が `scope <IRI>` の `unsupported-property` になる。
@@ -981,7 +983,7 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 - 値が `complete` の `completeness` については、ノードから得られる関係がすべて `NONE` を指す場合、何も宣言しない。値が `noAssertion` の `completeness` については、ノードから得られる関係がすべて `NOASSERTION` を指す場合、何も宣言しない。それ以外の `completeness` は `unsupported-property` になる。
 - 関係が1つも得られない関係ノードは、上記の損失だけを宣言する。ほかのプロパティは、それ自身の損失にならない。
 
-文書からの `describes` 関係は、`DESCRIBES` 関係として書く。これによって `documentDescribes` のメンバーが増えることはない。メンバーを増やすのはルートだけである。
+文書からの `describes` 関係は、`DESCRIBES` 関係として書く。
 
 #### 退避した項目
 
@@ -991,9 +993,11 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 - 出力の `DocumentRef-` の名前を使って第6節の規則を項目に適用すると、ノードの `from`、`to`、`relationshipType`、`scope`、`completeness`、`comment` を過不足なく持つ1つのノードになる。
 - 項目の各端は、上記の規則がその端について書く参照と同じである。違ってもよいのは、`DocumentRef-` の名前だけである。
 
+スコープのある `dependsOn` の関係が持つ、`RUNTIME_DEPENDENCY_OF` のような項目は、`--keep-dependency-scope` を指定しない場合、`DEPENDS_ON` で書く。`relatedSpdxElement` が `NOASSERTION` の場合は `DEPENDENCY_OF` で書く。両端の名前は、その項目にある名前を使う。
+
 条件が成立しないのは、誰かがノードか文書の名前を編集した場合である。この場合は、上記の規則で関係を書く。退避した項目はそれぞれ、detail が `extension/extension_cdxProperty bomsmith:spdx2:relationship <entry>` の、その関係の `unsupported-property` になる。名前の異なる `CdxPropertyEntry` は、どちらの場合も、同じ形の `unsupported-property` になる。関係が1つも得られない関係ノードには、関係の小節に示した損失だけがあり、退避した項目もこれらの損失に含まれる。
 
-`documentDescribes` と `filesAnalyzed` は、退避した項目の表記に依存しない。
+変換が加える `DESCRIBES` 関係と `filesAnalyzed` は、退避した項目の表記に依存しない。
 
 #### Relationship
 
@@ -1045,12 +1049,12 @@ bomsmith convert spdx3 CONTEXT INPUT.spdx3.json OUTPUT.spdx.json REPORT.json [--
 | `usesTool` | `development` | `DEV_TOOL_OF` | `true` |
 | `hasDistributionArtifact` | `-` | `DISTRIBUTION_ARTIFACT` | `false` |
 | `hasDocumentation` | `-` | `DOCUMENTATION_OF` | `true` |
-| `hasDynamicLink` | `-` | `DYNAMIC_LINK` | `true` |
+| `hasDynamicLink` | `-` | `DYNAMIC_LINK` | `false` |
 | `hasExample` | `-` | `EXAMPLE_OF` | `true` |
 | `expandsTo` | `-` | `EXPANDED_FROM_ARCHIVE` | `true` |
 | `hasAddedFile` | `-` | `FILE_ADDED` | `true` |
 | `hasDeletedFile` | `-` | `FILE_DELETED` | `true` |
-| `modifiedBy` | `-` | `FILE_MODIFIED` | `false` |
+| `modifiedBy` | `-` | `FILE_MODIFIED` | `true` |
 | `generates` | `-` | `GENERATES` | `false` |
 | `hasPrerequisite` | `-` | `HAS_PREREQUISITE` | `false` |
 | `hasMetadata` | `-` | `METAFILE_OF` | `true` |
@@ -1247,7 +1251,7 @@ SPDX 2.3 は、アクターを文字列で書く。`creators`、`supplier`、`or
 
 文書の要素とは、入力の IRI のうち、クラスを持つノードの IRI ではないものをいう。各主語、クラス以外のプロパティの各値、およびマップの各 `externalSpdxId` が対象になる。そのため、どの関係も指していない要素がローカル部分を持つことがあり、その場合は、ほかの要素にカウンターを使う。
 
-生成したローカル部分を持つ要素を指す関係には、それぞれ、detail がローカル部分の損失 `generated-identifier` がある。生成したローカル部分を持つ `documentDescribes` のメンバーには、それ自身の損失がない。どの `describes` 関係もそのメンバーを指していない場合、報告はそれを `synthesized` に記録する。
+生成したローカル部分を持つ要素を指す関係には、それぞれ、detail がローカル部分の損失 `generated-identifier` がある。変換が加える `DESCRIBES` 関係は、この損失にならない。報告はそれを `synthesized` に記録する。
 
 #### NamespaceMap
 
@@ -1429,7 +1433,7 @@ SPDX 2.3 文書を SPDX 3.0.1 へ変換して戻すと、4種類の例外を除�
 
 SPDX 2.3 への変換の報告に要素の `unsupported-element` があり、結果にその要素がない場合、この説明は、その要素のフィールドと、その要素を指す関係、`documentDescribes` のメンバー、`hasFiles` のメンバーには当てはまらない。結果に同じ種類で同じ識別子の要素がある場合は、その要素が結果にあるとみなす。この場合、説明はその要素のフィールドにも当てはまる。文書には常に当てはまる。
 
-1. `documentDescribes` のメンバーは、メンバーとして戻り、文書からの `DESCRIBES` 関係としても戻る。文書からの `DESCRIBES` 関係も、同じ形で戻る。
+1. `documentDescribes` のメンバーは、文書からの `DESCRIBES` 関係として戻る。
 2. パッケージの `hasFiles` のメンバーは、パッケージからの `CONTAINS` 関係として戻る。
 3. `CONTAINED_BY`、`DEPENDENCY_OF`、`DESCRIBED_BY`、`GENERATED_FROM`、`PREREQUISITE_FOR` は、両端を入れ替えた `CONTAINS`、`DEPENDS_ON`、`DESCRIBES`、`GENERATES`、`HAS_PREREQUISITE` として戻る。
 4. `revieweds` の項目は、種類が `REVIEW` の、文書の注釈として戻る。レビュー担当者は注釈者に、レビューの日付は注釈の日付になり、コメントは変わらない。書き換えた `revieweds` のメンバーに損失が当てはまるのは、そのメンバーの元のフィールドに損失がある場合だけである。元のフィールドは、`revieweds` の項目では `revieweds` であり、種類が `REVIEW` の注釈では `annotations` である。文書が両方のフィールドに持つレビューには、両方の損失が必要である。
@@ -1438,7 +1442,7 @@ SPDX 2.3 への変換の報告に要素の `unsupported-element` があり、結
 7. 値は、1つの表記に統一されて戻る。`fileTypes`、`primaryPackagePurpose`、`referenceCategory` は大文字になり、`primaryPackagePurpose` と `referenceCategory` は `_` ではなく `-` を使う。`licenseListVersion` の末尾には `.0` が付かない。`Person` と `Organization` の末尾には、その前のテキストが `)` で終わる場合を除いて、空の `()` が付かない。`documentNamespace` と `spdxDocument` の末尾には `#` が付かない。`checksumValue` は小文字になる。
 8. `reference` のない範囲のポインターは、`snippetFromFile` のファイルを指す `reference` を持って戻る。
 
-退避した項目（第6節）を保持する関係は、その項目として戻るので、書き換え3では変わらない。注釈が保持する `revieweds` の項目は、そのままの形で戻るので、書き換え4では変わらない。
+退避した項目（第6節）を保持する関係は、その項目として戻るので、書き換え3では変わらない。ただし、`--keep-dependency-scope` を指定しない場合、依存関係のスコープは損失になる。注釈が保持する `revieweds` の項目は、そのままの形で戻るので、書き換え4では変わらない。
 
 書き換え1から3では、入力の2つのフィールドが1つの関係になることがある。例えば、`documentDescribes` のメンバーと、文書からの `DESCRIBES` 関係がある場合である。SPDX 3 への変換の損失がこの関係に当てはまるのは、報告が2つのフィールドのそれぞれに損失を持つ場合だけである。
 
@@ -1548,5 +1552,7 @@ SPDX 3.0.1 は、CycloneDX 1.6 へ直接変換する。もう1つの経路は、
 | ほかの損失 | 17 | 180 |
 
 6個の文書では、失われる値の数がどちらの経路でも同じである。SPDX 2.3 へのステップでは、要素、プロパティ、IRI の損失が増える。この経路で損失が減る文書はない。
+
+種類が `other` の `externalRef` のうち、コメントが種類 `BlackDuck-Component`、`BlackDuck-ComponentVersion`、`BlackDuck-ComponentOrigin` を示すものは、CycloneDX では2か所に書く。1つは `externalReferences` の項目、もう1つはコンポーネントのプロパティである。プロパティの名前は種類、値はロケーターになる。Black Duck の[ドキュメント](https://docs.blackduck.com/r/blackduck/2026.11/black-duck-documentation/sbom-import-field-mapping.html)によると、Black Duck はこのプロパティから自社の識別子を読む。
 
 SPDX 2.3 と CycloneDX は、SPDX 3.0.1 を経由して相互に変換する。損失リストは、ステップごとに1つ作る（[loss-list.md](loss-list.md) の「変換の方向」）。

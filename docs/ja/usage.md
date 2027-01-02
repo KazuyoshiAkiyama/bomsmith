@@ -2,15 +2,17 @@
 
 [English](../usage.md)
 
-bomsmith は、SBOM の変換、変換の入力の復元、SBOM の検証、規則パックによる SBOM のチェック、2つの SBOM の比較、承認されていない変更の検出をするプログラムである。SBOM のマージ、一部の取り出し、ライセンス掲示の作成、ファイルへの署名もできる。`diff` から `verify` までのコマンドは、[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/)で実際のファイルを使って示す。
+bomsmith は、SBOM を変換、チェック、比較して、リリースの準備をするプログラムである。この文書は、これらの作業の順にコマンドを説明する。`diff` から `verify` までのコマンドは、[コマンドの実例](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/)で実際のファイルを使って示す。どのコマンドも、ファイルを読んでファイルを書く。警告とエラーは標準エラー出力に出る。`convert spdx3`、`restore`、`validate`、`check`、`diff`、`drift`、`merge`、`slice`、`notice`、`sign`、`verify` は、標準出力に要約を表示する。
 
-`bomsmith --help` は各コマンドとその引数を、`bomsmith --version` は実行中の bomsmith のバージョンを標準出力に表示する。どちらも終了コード0で終わる。
+`CONTEXT` は、SPDX 3.0.1 の JSON-LD コンテキストファイルである。リポジトリの `spec-sources/spdx-context.jsonld` にあり、SPDX も <https://spdx.org/rdf/3.0.1/spdx-context.jsonld> で公開している。bomsmith はネットワークを使わないので、どのコマンドでもこのファイルを引数で指定する。
 
-警告とエラーは標準エラー出力に出る。`convert spdx3`、`restore`、`validate`、`check`、`diff`、`drift`、`merge`、`slice`、`notice`、`sign`、`verify` は、標準出力に要約を表示する。
+`bomsmith --help` は各コマンドの使い方を、`bomsmith --version` はバージョンを表示する。どちらも標準出力に表示し、終了コード0で終わる。
 
-`CONTEXT` は、SPDX 3.0.1 の JSON-LD コンテキストファイルである。リポジトリの `spec-sources/spdx-context.jsonld` にあり、SPDX も <https://spdx.org/rdf/3.0.1/spdx-context.jsonld> で公開している。bomsmith はネットワークを使わないので、`CONTEXT` には手元のファイルのパスを指定する。
+## SBOM の形式の変換
 
-## SBOM の変換
+変換は、SBOM を別の形式で書く。変換先の形式にない値は、別のファイルに保存して、入力の復元に使用できる。
+
+### SBOM の変換
 
 ```sh
 bomsmith convert FORMAT CONTEXT INPUT OUTPUT REPORT
@@ -31,12 +33,15 @@ bomsmith convert FORMAT CONTEXT INPUT OUTPUT REPORT
 | `--loss-list FILE` | `bomsmith restore` で入力を元に戻せるように、失われた値を `FILE` に書く。変換にかかる時間は長くなる。 |
 | `--fail-on-loss` | 出力だけでは入力の値が元に戻らない場合に、終了コード3で終わる。これは[損失リスト](loss-list.md)の `summary.total` が0でない場合であり、`REPORT` の損失の件数とは異なることがある。この場合も出力は書かれる。 |
 | `--tv FILE` | `spdx3` で使うと、文書を tag-value でも書く。文書を tag-value で表せない場合は、すでにある `FILE` を削除して、終了コード1で終わる。 |
+| `--repeat-purl` | `json`、`tv`、`cdx` で使うと、それぞれの `software_packageUrl` を、種類が `packageUrl` の `externalIdentifier` としても書く。Package URL を `externalIdentifier` からだけ読むツールに使う。ドキュメントによると、Black Duck がこれにあたる。 |
+| `--assume-library` | `spdx3-to-cdx` で使うと、`software_packageUrl` があり用途がないパッケージの種類を `library` と書く。指定しない場合、種類は `application` になる。用途がないパッケージを `metadata.component` に書く場合は、常に `application` になる。`application` を無視するツールに使う。ドキュメントによると、Mend と GitLab がこれにあたる。 |
+| `--keep-dependency-scope` | `spdx3` で使うと、`scope` のある `dependsOn` の関係を、`log RUNTIME_DEPENDENCY_OF app` のように、スコープを示す SPDX 2.3 の種類で書く。指定しない場合は `app DEPENDS_ON log` と書き、スコープは損失になる。その出力からは、開発用の依存関係と実行時の依存関係を区別できない。Checkmarx と Mend の文書には `DEPENDS_ON` があり、スコープを示す種類はない。 |
 | `--nt FILE` | `json`、`tv`、`cdx` で使うと、出力を N-Triples でも書く。 |
 | `--verify` | `spdx3-to-cdx` 以外の形式で使うと、出力を読み直して、変換した文書と比較する。 |
 
 CycloneDX の入力に `metadata.timestamp` がない場合は、実行時の時刻が `created` になる。環境変数 [`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/specs/source-date-epoch/) に1970年からの秒数を設定すると、別の時刻を指定できる。これにより、ビルドで同じ出力を再現できる。
 
-## 入力の復元
+### 入力の復元
 
 ```sh
 bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
@@ -44,11 +49,15 @@ bomsmith restore CONTEXT OUTPUT LOSSES RESTORED REPORT
 
 `OUTPUT` と `LOSSES` は、変換の出力と損失リストである。`RESTORED` には元に戻した入力が書かれ、`REPORT` はそれが入力と同じ内容を持つかどうかを示す。入力が tag-value の場合、`RESTORED` は同じ文書の SPDX 2.3 JSON になる。
 
-復元の前に `OUTPUT` を編集してもよい。その場合は編集した内容が損失リストより優先され、失われた値のうち編集後の `OUTPUT` に当てはまらなくなったものは、それぞれ `REPORT` に記録される。正確な保証は、[損失リストと復元](loss-list.md)に示す。
+復元の前に `OUTPUT` を編集してもよい。その場合は編集した内容が損失リストより優先され、失われた値のうち編集後の `OUTPUT` に当てはまらなくなったものは、それぞれ `REPORT` に記録される。編集した内容のうち `RESTORED` にないものも、`REPORT` に記録される。正確な保証は、[損失リストと復元](loss-list.md)に示す。
 
-2つのステップで変換した場合は、最後のステップから先に復元する。
+2つのステップで変換した場合は、最後のステップから先に復元する。それぞれの値を書く場所は、[convert と restore が値を保つ方法](converting.md)に例で示す。
 
-## SBOM の検証
+## 検証とチェック
+
+`validate` は、ファイルが形式の仕様に従っているかを確認する。`check` は、内容が標準を満たすかを確認する。
+
+### SBOM の検証
 
 ```sh
 bomsmith validate FORMAT CONTEXT INPUT REPORT [--sarif FILE]
@@ -106,7 +115,7 @@ CycloneDX 用の規則 `core` も、これに近い。
 
 SPDX 3 のオブジェクトに許可されないプロパティがあり、そのオブジェクトまたはその一部に別の違反もある場合、報告には別の違反だけが出ることがある。その違反を修正してから、もう一度検証する。
 
-## 標準に基づく SBOM のチェック
+### 標準に基づく SBOM のチェック
 
 ```sh
 bomsmith check FORMAT CONTEXT INPUT REPORT [--pack ID]... [--sarif FILE]
@@ -128,6 +137,11 @@ bomsmith check cdx spec-sources/spdx-context.jsonld bom.cdx.json report.json --p
 | `cisa` | CISA 2026 Minimum Elements のデータフィールド |
 | `cisa-vex` | CISA Minimum Requirements for VEX（2023） |
 | `bsi-tr-03183-2` | BSI TR-03183-2 2.1.0 の必須データフィールド |
+| `blackduck` | Black Duck SCA が SBOM を読む条件 |
+| `mend` | Mend が SBOM を読む条件 |
+| `gitlab` | GitLab の依存関係の一覧が SBOM を読む条件 |
+| `checkmarx` | Checkmarx One SCA が SBOM を読む条件 |
+| `snyk` | `snyk sbom test` が SBOM を読む条件 |
 
 規則は SPDX 3.0.1 を対象とするので、bomsmith はほかの形式を先にメモリ上で変換する。そのため、報告の `focus` は変換後の文書にある要素の IRI である。入力での要素の位置は、`location`、`line`、`column` が示す。`bom-ref` のないコンポーネントのように要素の位置が見つからない場合と、`tv` の場合は、これらのメンバーがない。`check` は、タイムスタンプのない CycloneDX の文書に実行時の時刻を追加しない。したがって、タイムスタンプの規則は、タイムスタンプがないことを検出できる。
 
@@ -135,9 +149,35 @@ bomsmith check cdx spec-sources/spdx-context.jsonld bom.cdx.json report.json --p
 
 標準のためのパックは草案であり、その標準に詳しい人のレビューをまだ受けていない。
 
+#### 製品が読まないコンポーネントの検出
+
+商用の製品は、有効な SBOM のコンポーネントでも、メッセージを表示せずに無視することがある。このようなコンポーネントを取り込みの前に検出するには、製品のパックを適用する。
+
+```sh
+bomsmith check json spec-sources/spdx-context.jsonld sbom.spdx.json report.json --pack mend
+```
+
+報告の結果には、次のどちらかの重大度がある。
+
+- 違反は、製品がそのコンポーネントを無視するか、識別しないことを示す。例えば、Checkmarx は Package URL のないコンポーネントを無視する。
+- 警告は、結果が製品の設定、形式、バージョンによって変わること、またはドキュメントに結果の記載がないことを示す。
+
+パックの規則は、2027-01-02 の時点で各製品の公開ドキュメントにあった条件である。bomsmith を実際の製品でテストしたことはない。パックは、SBOM の次の部分をチェックしない。
+
+- SBOM のただ1つのルートである製品自体。ルートが複数ある SBOM では、それぞれのルートをチェックする。
+- CycloneDX の `file` 型のコンポーネントと、CycloneDX のサービス。
+- CycloneDX のコンポーネントの位置。GitLab はほかのコンポーネントの中にあるコンポーネントを無視するが、パック `gitlab` はこれを報告しない。
+- ファイルの形式、形式のバージョン、ファイルの大きさ。
+
+Black Duck が VEX を読むのは SPDX 3.0 だけである。SBOM がほかの形式の場合、パック `blackduck` の VEX についての結果は、`convert` の出力に当てはまる。
+
 自分の組織の規則でチェックする場合は、[規則パックを書く](custom-packs.md)。
 
-## 2つの SBOM の比較
+## 比較、マージ、分割
+
+これらのコマンドは、SPDX 2.3、SPDX 3.0.1、CycloneDX を読む。ただし、`slice` が読むのは SPDX 3.0.1 だけである。
+
+### 2つの SBOM の比較
 
 ```sh
 bomsmith diff CONTEXT OLD NEW REPORT
@@ -163,32 +203,9 @@ not compared: relationships=4
 
 `-` は削除、`+` は追加、`~` は変更されたコンポーネントを示す。`?` は、どのコンポーネントがどれに変わったかを bomsmith が決められないグループである。最後の行は、このグループのコンポーネントの関係など、bomsmith が比較できないものの数である。`REPORT` は、同じ内容の JSON に、識別子、Package URL、個々の関係を加えたものである。SBOM に差分があっても、`diff` は0で終わる。
 
-コンポーネントは、パッケージ、ファイル、スニペットのいずれかである。bomsmith は、次のフィールドを比較する。
+識別子、並び順、作成日時だけの違いは、差分として扱わない。比較するフィールドと、2つの SBOM から同じコンポーネントを見つける規則は、[diff と drift が SBOM を比較する方法](comparing.md)で、図を使って規定する。同じソフトウェアでも、ツールが異なれば SBOM の書き方も異なる。できるだけ、同じツールで作成した SBOM を比較する。
 
-- 名前、バージョン、Package URL、供給者、ハッシュ
-- 宣言されたライセンスと結論のライセンス
-- `Package` や `AIPackage` などのクラス
-
-独自ライセンスは、識別子ではなく本文で比較する。供給者は、メールアドレスを含めずに名前で比較する。空白だけの文字列と `NOASSERTION` は、値がないものとして扱う。識別子、並び順、作成日時だけの違いは、差分として扱わない。ダウンロード場所、作成元、CycloneDX の `group`、スニペットの行の範囲など、ほかのフィールドは比較しない。
-
-関係については、両端、種類、`dependsOn (test)` のようなスコープを比較する。比較するフィールドの値がすべて同じコンポーネントが複数ある場合、どのコンポーネントの関係であるかは区別しない。
-
-同じコンポーネントかどうかは、次の順に調べて、対応する相手が1つに決まった最初の規則で判定する。
-
-1. 比較するフィールドの値がすべて同じ。
-2. バージョンを含む Package URL が同じ。
-3. SPDX 3 の IRI、名前、バージョンが同じ。変換した場合の IRI は、入力の識別子から作られる。
-4. ハッシュが同じ。ただし、MD5 などの弱いハッシュと、空のファイルのハッシュは使わない。
-5. 名前、バージョン、供給者が同じ。
-6. SPDX 3 の IRI と名前が同じ。
-7. バージョンを除いた Package URL が同じ。
-8. 名前が同じ。
-
-Package URL が別のパッケージを指す場合と、片方がパッケージでもう片方がファイルの場合は、同じコンポーネントとみなさない。CPE は、1つで複数のパッケージを表すことがあるので、判定に使わない。
-
-形式が異なる場合、片方のファイルにしかない値は、もう片方の形式やツールが書かない値かもしれない。報告では、このような値を変更として示さずに、`notCompared` に件数を示す。片方のファイルにしかない種類の関係も、同じように扱う。また、同じソフトウェアでも、ツールが異なれば SBOM の書き方も異なる。できるだけ、同じツールで作成した SBOM を比較する。
-
-## 承認されていない変更の検出
+### 承認されていない変更の検出
 
 ```sh
 bomsmith drift CONTEXT APPROVED CURRENT REPORT [--policy FILE] [--sarif FILE]
@@ -213,6 +230,16 @@ name = "ca-certificates"
 reason = "Ticket 1234"
 ```
 
+スキャナーは、`distro=debian-12.11` のような OS のバージョンを、各 Package URL に書くことがある。この場合に OS を更新すると、`drift` は変わっていないパッケージも報告する。次の項目は Package URL の変更を許可する。バージョンの変更は違反のまま残る。
+
+```toml
+[[allow]]
+change = "changed"
+purl = "pkg:deb/debian/*"
+fields = ["purl"]
+reason = "The Package URL has the version of Debian"
+```
+
 | キー | 意味 |
 | --- | --- |
 | `change` | `added`、`removed`、`changed`、`ambiguous`、`relationship-added`、`relationship-removed` のいずれか。必須。 |
@@ -226,22 +253,17 @@ reason = "Ticket 1234"
 
 `REPORT` と SARIF ファイルの形式は、`check` と同じである。比較できないフィールドと関係の数は警告で示し、どの変更にも一致しない項目は情報として示す。`SOURCE_DATE_EPOCH` が設定されている場合、`drift` は今日の代わりにその日付を使う。
 
-## SBOM のマージ
+### SBOM のマージ
 
 ```sh
-bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] INPUT INPUT...
+bomsmith merge CONTEXT OUTPUT REPORT [--policy FILE] [--name NAME] [--namespace IRI] OLD NEW...
 ```
 
-`merge` は、製品の各部分の SBOM のような2つ以上の SBOM から、1つの SPDX 3.0.1 の SBOM を作成する。入力の形式は異なっていてもよい。入力のコンポーネントと関係は、すべて出力に含まれる。`merge` が複数の入力に同じコンポーネントを見つけた場合は、1つにまとめて、すべての入力の関係を付ける。
+`merge` は、製品の各部分の SBOM のような2つ以上の SBOM から、1つの SPDX 3.0.1 の SBOM を作成する。`merge` は後の入力ほど新しいことを前提とするため、古いものから新しいものの順に指定する（[入力の順序](merging.md#入力の順序)）。入力の形式は異なっていてもよい。入力のコンポーネントと関係は、すべて出力に含まれる。`merge` が複数の入力に同じコンポーネントを見つけた場合は、1つにまとめて、すべての入力の関係を付ける。
 
-次の規則のいずれかで対応するコンポーネントを、同じものと判定する。それ以外の値は異なっていてもよい。
+Package URL とバージョンが同じコンポーネントと、それより弱い3つの規則のいずれかで対応するコンポーネントを、同じものと判定する。出力に名前とバージョンが同じコンポーネントが複数ある場合は、`info:` で始まる行にその数を示し、報告の `repeated` にそのリストを示す。
 
-1. Package URL とバージョンが同じ。
-2. SPDX 3 の IRI、名前、バージョンが同じ。
-3. ハッシュと名前が同じ。MD5 や SHA-1 のような弱いハッシュは除く。
-4. 名前、バージョン、供給者が同じ。
-
-バージョンのない名前だけでは同じと判定しない。そのため、入力の情報が少ないコンポーネントは、出力に2回現れることがある。バージョンが異なるコンポーネントは、別のコンポーネントとして残る。入力の順序によって対応するコンポーネントが変わることがあるため、コンポーネントの情報が最も多い SBOM を最初に指定する。
+片方の入力に依存先がないという記述があり、別の入力に依存関係がある場合は、依存関係を出力に書いて、`info:` の行で知らせる。コンポーネント、値、関係の規則は、[merge が SBOM をまとめる方法](merging.md)で、図を使って規定する。
 
 値を1つしか持てないフィールドで2つの入力の値が異なる場合、`merge` はその相違をリストに示し、出力を書かずに1で終わる。値がない場合と `NOASSERTION` の場合は、相違とみなさない。ポリシーは TOML ファイルであり、どちらの入力の値を使うかを指定する。
 
@@ -261,7 +283,7 @@ reason = "Only a note of the tool"
 | キー | 意味 |
 | --- | --- |
 | `field` | 対象のフィールド。報告にある名前で指定する。`*` はすべてのフィールドを表す。必須。 |
-| `use` | `first` ではコマンドラインで先に書いた入力の値、`last` では後に書いた入力の値を使う。必須。 |
+| `use` | `first` ではコマンドラインで先に書いた入力（古いほう）の値、`last` では後に書いた入力の値を使う。必須。 |
 | `reason` | その入力の値を使う理由。必須。 |
 | `name` | コンポーネントの名前とバージョン。例えば `openssl 3.0.11` と書く。末尾の `*` は、任意の続きを表す。どちらの入力での名前を書いてもよい。`name` を省略した場合は、すべてのコンポーネントが対象になる。 |
 
@@ -269,7 +291,9 @@ reason = "Only a note of the tool"
 
 一致する項目が複数ある場合は、最初の項目に従う。報告には、ポリシーで決まったものも含めて、すべての相違を両方の値とともに示す。これにより、出力に含まれない値も報告には残る。
 
-出力は、新しい文書と、すべての入力のルート要素を持つ1つの新しい `software_Sbom` を含む。この2つの作成者は bomsmith であり、ほかの要素は、最初に現れた入力での作成者と日時を維持する。新しい文書の名前は `--name` で、識別子の先頭は `--namespace` で指定する。省略した場合、`merge` は入力の名前を並べて名前とし、入力の文書から識別子を作る。新しい文書に残らないものは、報告の `leftOut` に示す。例えば、入力の文書のコメントと、ほかの入力が適合しないプロファイルがこれにあたる。
+出力は、新しい文書と、すべての入力のルート要素を持つ1つの新しい `software_Sbom` を含む。この2つの作成者は bomsmith であり、ほかの要素は、最初に現れた入力での作成者と日時を維持する。新しい文書の名前は `--name` で、識別子の先頭は `--namespace` で指定する。省略した場合、`merge` は入力の名前を並べて名前とし、入力の文書から識別子を作る。
+
+コメントや `software_sbomType` のような、1つの入力だけにあるその入力全体についての記述は、新しい `software_Sbom` への注釈に移す（[入力全体についての記述](merging.md#入力全体についての記述)）。出力に残らないものは、報告の `leftOut` に示す。例えば、ほかの入力が適合しないプロファイルがこれにあたる。
 
 入力は、マージの前に SPDX 3 へ変換される。SPDX 2.3 の値のうち SPDX 3 にないものは、その種類を警告に示す。CycloneDX の SBOM をマージした結果を CycloneDX へ戻すと、2つのサービスや脆弱性の `bom-ref` が同じになることがある。この重複は `validate cdx` で検出できる。
 
@@ -277,7 +301,7 @@ reason = "Only a note of the tool"
 
 1つの IRI が2つの入力で別の要素を指す場合、`merge` は2で終わる。その場合は、どちらかの入力の名前空間を変更する。
 
-## SBOM の一部の取り出し
+### SBOM の一部の取り出し
 
 ```sh
 bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N] [--type TYPE...]
@@ -295,10 +319,12 @@ bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N
 | `--up` | 構成要素の代わりに、指定したコンポーネントを使用している側を取り出す。 |
 | `--depth N` | 指定したコンポーネントから、最大で `N` 個の関係をたどる。 |
 | `--type TYPE` | `dependsOn` のような、指定した SPDX 3 の種類の関係だけをたどる。 |
-| `--scope SCOPE` | `runtime` のような、指定したスコープの関係と、スコープのない関係だけをたどる。 |
+| `--scope SCOPE` | `runtime` のような、指定したスコープの関係と、スコープのない関係だけをたどる。`--scope runtime` は、製品の実行に必要なコンポーネントを取り出す。 |
 | `--drop-references` | 出力に含まれない構成要素の識別子を除く。 |
 
 `--root`、`--type`、`--scope` は複数回指定できる。
+
+予想より手前で停止した可能性がある場合、`slice` はその理由を `info:` の行に示す。例えば、コンポーネントがどの製品の構成要素であるかを書いていない SBOM がこれにあたる。探索する関係、スコープとビルドと CycloneDX の印の扱い、停止する条件は、[slice がコンポーネントを選択する方法](slicing.md)で規定する。
 
 残ったコンポーネントの作成者、ライセンス、注釈、脆弱性、VEX の記述は出力に含まれる。一方、そのコンポーネントを使用している側のコンポーネントを指す関係は、出力に含まれない。VEX の記述などの関係が、出力に含まれないコンポーネントも指していた場合は、その関係は残ったものだけを指す。このとき、完全性は `incomplete` になる。製品の一部についての記述では、その部分の識別子が残る。
 
@@ -310,7 +336,11 @@ bomsmith slice CONTEXT INPUT OUTPUT REPORT --root COMPONENT... [--up] [--depth N
 
 出力は、bomsmith を作成者とする新しい文書を持つ。文書のコメントは、より大きな SBOM の一部であることを示す。`--name` と `--namespace` の働きは `merge` と同じである。
 
-## ライセンス掲示の作成
+## リリースの準備
+
+これらのコマンドは、リリースに添付するファイルの作成と、SBOM の署名の検証を行う。
+
+### ライセンス掲示の作成
 
 ```sh
 bomsmith notice CONTEXT INPUT OUTPUT REPORT [--format (txt|csv|html|md)]... [--license-texts DIR]
@@ -345,7 +375,48 @@ CSV のファイルは、カンマで区切る。文書の名前、各コンポ�
 
 掲示には、ビルドだけに必要なものも含めて、SBOM のすべてのパッケージが載る。リリースに含まれるパッケージがそれより少ない場合は、先に [`slice`](#sbom-の一部の取り出し) を `--scope runtime` を付けて実行し、その出力を `notice` に渡す。この掲示は法的な助言ではなく、ライセンスの義務を満たすことを保証しない。
 
-## VEX 文書の読み取り
+### SBOM への署名
+
+```sh
+bomsmith sign INPUT SIGNATURE --key FILE
+bomsmith verify INPUT SIGNATURE --key FILE
+```
+
+`sign` は、ファイル `INPUT` の署名を新しいファイル `SIGNATURE` に書く。`INPUT` は変更せず、その形式は問わない。`verify` は、公開鍵と対になる秘密鍵で署名が作られたことと、ファイルが変更されていないことを検査する。両方を満たす場合は0で、満たさない場合は1で終わる。
+
+鍵のファイルは `--key` で指定する。`sign` にはパスワードのない P-256 の秘密鍵（PKCS #8 の PEM 形式）が、`verify` には公開鍵が必要である。これらの鍵は OpenSSL で作成できる。
+
+```sh
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out sbom.key
+openssl pkey -in sbom.key -pubout -out sbom.pub
+bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key sbom.key
+bomsmith verify app.spdx.json app.spdx.json.sigstore.json --key sbom.pub
+```
+
+秘密鍵は公開しない。パスワード付きの鍵を使用する場合は、OpenSSL に鍵を読み込ませる。これにより、保護されていない鍵がディスクに残らない。
+
+```sh
+openssl pkey -in locked.key | bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key /dev/stdin
+```
+
+公開鍵は、SBOM とは別の経路で受信者に渡す。3つのファイルを同じ経路で渡すと、SBOM、署名、鍵をまとめて差し替えられる可能性がある。
+
+署名の対象は、ファイルのバイト列である。変換、マージ、スライス、空白の変更をした場合は、新しいファイルに署名し直す。署名は時刻を含まない。また、bomsmith は鍵が失効したかどうかを確認しない。
+
+署名のファイルは [Sigstore bundle](https://docs.sigstore.dev/about/bundle/) であり、受信者は [cosign](https://github.com/sigstore/cosign) 3 でも検証できる。
+
+```sh
+cosign verify-blob-attestation --key sbom.pub --bundle app.spdx.json.sigstore.json \
+  --type urn:bomsmith:signature:v1 --rekor-threshold=0 app.spdx.json
+```
+
+bomsmith はオフラインで動作し、Sigstore の公開ログに記録しない。そのため、`--rekor-threshold=0` が必要である。
+
+## VEX 文書の管理
+
+`vex` のコマンドは、製品の VEX の判定を別のファイルで管理する。`vex merge` が判定を選択する規則と、`vex drift` が判定を報告する条件は、[vex コマンドが判定を選択して確認する方法](vex.md)で、図を使って規定する。
+
+### VEX 文書の読み取り
 
 VEX 文書は、製品が脆弱性の影響を受けるかどうかを示す。bomsmith は [OpenVEX](https://github.com/openvex/spec) 0.2 と [CSAF](https://docs.oasis-open.org/csaf/csaf/v2.0/os/csaf-v2.0-os.html) 2.0 を読む。CSAF では、カテゴリが `csaf_vex` の文書を読む。別のカテゴリの CSAF 文書は、カテゴリ名を示す警告を表示して無視する。
 
@@ -368,7 +439,7 @@ CSAF でも、同じ理由が必要である。`known_affected` の製品には 
 
 CycloneDX 文書の VEX の判定を変換する場合は、`bomsmith convert cdx` を使う。
 
-## SBOM からの VEX の判定の取り出し
+### SBOM からの VEX の判定の取り出し
 
 ```sh
 bomsmith vex extract CONTEXT SBOM REPORT [--openvex FILE] [--csaf FILE [CSAF OPTIONS]] [--sbom FILE]
@@ -382,7 +453,7 @@ bomsmith vex extract CONTEXT SBOM REPORT [--openvex FILE] [--csaf FILE [CSAF OPT
 
 OpenVEX の作者は、文書全体で1つである。SBOM の判定に複数の作者がいる場合は、`author` に全員を書き、警告で示す。
 
-## VEX 文書のマージ
+### VEX 文書のマージ
 
 ```sh
 bomsmith vex merge CONTEXT OUTPUT REPORT --to (openvex|csaf|spdx3) [--policy FILE] [CSAF OPTIONS] INPUT INPUT...
@@ -414,7 +485,7 @@ reason = "The upstream project tested this version"
 
 ポリシーで決まらない場合、`vex merge` は判定を表示して、出力を書かずに終了コード1で終わる。`REPORT` の `lost` は、採用しなかった判定とその理由を示す。`differences` は、脆弱性の説明など、入力の間で異なるその他の値を示す。この場合は、先の入力の値を採用する。
 
-## CSAF の書き出し
+### CSAF の書き出し
 
 `vex extract --csaf FILE` と `vex merge --to csaf` は、カテゴリが `csaf_vex` の CSAF 2.0 の文書を書く。CSAF の必須項目には、SBOM にない値がある。その値は、CSAF OPTIONS として指定する。
 
@@ -456,7 +527,7 @@ bomsmith vex extract spdx-context.jsonld app.cdx.json report.json --csaf example
 
 出力は CSAF のスキーマで検査する。CSAF の仕様の6節にあるテストは実行しない。
 
-## VEX 文書の比較
+### VEX 文書の比較
 
 ```sh
 bomsmith vex diff CONTEXT OLD NEW REPORT
@@ -466,7 +537,7 @@ bomsmith vex diff CONTEXT OLD NEW REPORT
 
 比較するのは、状態、根拠、影響の説明、状態の補足、対応の内容である。`REPORT` の `onlyTimeChanged` は、時刻だけが変わった判定の件数を示す。違いがあっても、終了コードは0である。
 
-## 見直しが必要な VEX の判定の検出
+### 見直しが必要な VEX の判定の検出
 
 ```sh
 bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]... [--policy FILE] [--sarif FILE]
@@ -491,48 +562,15 @@ bomsmith vex drift CONTEXT VEX SBOM REPORT [--approved FILE] [--detected FILE]..
 
 バージョンのない Package URL への判定は、すべてのバージョンを対象とする。製品への判定は、その製品が必要とするものからスキャナーが検出した脆弱性も対象に含む。オプションを省略した場合は、確認できなかった項目を `not-checked` で示す。
 
-## SBOM への署名
+## 結果の形式と終了コード
 
-```sh
-bomsmith sign INPUT SIGNATURE --key FILE
-bomsmith verify INPUT SIGNATURE --key FILE
-```
+この節の内容は、複数のコマンドに共通する。
 
-`sign` は、ファイル `INPUT` の署名を新しいファイル `SIGNATURE` に書く。`INPUT` は変更せず、その形式は問わない。`verify` は、公開鍵と対になる秘密鍵で署名が作られたことと、ファイルが変更されていないことを検査する。両方を満たす場合は0で、満たさない場合は1で終わる。
-
-鍵のファイルは `--key` で指定する。`sign` にはパスワードのない P-256 の秘密鍵（PKCS #8 の PEM 形式）が、`verify` には公開鍵が必要である。これらの鍵は OpenSSL で作成できる。
-
-```sh
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out sbom.key
-openssl pkey -in sbom.key -pubout -out sbom.pub
-bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key sbom.key
-bomsmith verify app.spdx.json app.spdx.json.sigstore.json --key sbom.pub
-```
-
-秘密鍵は公開しない。パスワード付きの鍵を使用する場合は、OpenSSL に鍵を読み込ませる。これにより、保護されていない鍵がディスクに残らない。
-
-```sh
-openssl pkey -in locked.key | bomsmith sign app.spdx.json app.spdx.json.sigstore.json --key /dev/stdin
-```
-
-公開鍵は、SBOM とは別の経路で受信者に渡す。3つのファイルを同じ経路で渡すと、SBOM、署名、鍵をまとめて差し替えられる可能性がある。
-
-署名の対象は、ファイルのバイト列である。変換、マージ、スライス、空白の変更をした場合は、新しいファイルに署名し直す。署名は時刻を含まない。また、bomsmith は鍵が失効したかどうかを確認しない。
-
-署名のファイルは [Sigstore bundle](https://docs.sigstore.dev/about/bundle/) であり、受信者は [cosign](https://github.com/sigstore/cosign) 3 でも検証できる。
-
-```sh
-cosign verify-blob-attestation --key sbom.pub --bundle app.spdx.json.sigstore.json \
-  --type urn:bomsmith:signature:v1 --rekor-threshold=0 app.spdx.json
-```
-
-bomsmith はオフラインで動作し、Sigstore の公開ログに記録しない。そのため、`--rekor-threshold=0` が必要である。
-
-## SARIF 形式での結果の出力
+### SARIF 形式での結果の出力
 
 `validate`、`check`、`drift`、`vex validate`、`vex drift` で `--sarif FILE` を指定すると、結果を SARIF 2.1.0 でも書く。GitHub などのコードスキャンのサービスは、このファイルを SBOM の該当する行に表示できる。違反は `error`、警告は `warning` になる。ファイルには `INPUT` のパスがそのまま入るので、リポジトリのルートからのパスで指定する。位置のない結果は1行目になる。GitHub が1つのファイルで受け付ける結果は、25,000件までである。
 
-## 終了コード
+### 終了コード
 
 | コード | 意味 |
 | --- | --- |
@@ -541,6 +579,6 @@ bomsmith はオフラインで動作し、Sigstore の公開ログに記録し�
 | 2 | 引数が誤っているか、ファイルを読み書きできないか、入力が[上限](conversion-rules.md#13-入力の上限)を超えているか、VEX の判定を出力の形式で書けない。 |
 | 3 | `--fail-on-loss` の指定があり、損失リストの `summary.total` が0でない。または、`--fail-on-missing` の指定があり、`notice` に不足がある。 |
 
-## 規則の表示
+### 規則の表示
 
 `bomsmith rules` と `bomsmith rules-to-spdx2` は、SPDX 2.3 と SPDX 3.0.1 の間の規則を表示する。`bomsmith tables` は値の対応表を、`bomsmith cdx-tables` は CycloneDX の対応表を表示する。`bomsmith loss-list-schema` は、損失リストの JSON Schema を表示する。

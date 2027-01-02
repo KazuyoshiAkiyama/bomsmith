@@ -1,9 +1,11 @@
 # bomsmith
 
-[![CI](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](/LICENSE)
-
 [Japanese](/README.ja.md)
+
+[![CI](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/ci.yml)
+[![GitHub Pages](https://github.com/KazuyoshiAkiyama/bomsmith/actions/workflows/pages.yml/badge.svg)](https://kazuyoshiakiyama.github.io/bomsmith/)
+[![crates.io](https://img.shields.io/crates/v/bomsmith)](https://crates.io/crates/bomsmith)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](/LICENSE)
 
 <img src="/docs/assets/logo-512.png" alt="The bomsmith logo: a blacksmith at an anvil hammers a dependency graph, and sparks fly" width="240">
 
@@ -48,12 +50,25 @@ bomsmith check spdx3 spec-sources/spdx-context.jsonld output.spdx3.json check.js
 
 ## Documentation
 
+### Use bomsmith
+
 - [Usage](/docs/usage.md) describes each command, its files, and its exit codes.
+  - [How convert and restore keep values](/docs/converting.md) specifies where a value of the input goes, and what `bomsmith restore` does with an edited output.
+  - [How diff and drift compare SBOMs](/docs/comparing.md) specifies what `bomsmith diff` and `bomsmith drift` compare, and how a policy decides.
+  - [How merge combines SBOMs](/docs/merging.md) specifies which components, values, and relationships of the inputs `bomsmith merge` joins.
+  - [How slice selects components](/docs/slicing.md) specifies which relationships `bomsmith slice` follows, and where it stops.
+  - [How the vex commands decide about claims](/docs/vex.md) specifies which claim `bomsmith vex merge` chooses, and which claims `bomsmith vex drift` reports.
+  - [Write a rule pack](/docs/custom-packs.md) shows how to add the rules of your organization to `bomsmith check`.
 - [Conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/) and [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/) show with real files what bomsmith does. The [conversion examples](https://kazuyoshiakiyama.github.io/bomsmith/conversion-examples/ja/) and the [command examples](https://kazuyoshiakiyama.github.io/bomsmith/command-examples/ja/) are also in Japanese.
+
+### Look up the rules
+
 - [Conversion rules](/docs/conversion-rules.md) are the reference for SPDX 2.3 and SPDX 3.0.1.
 - [Loss list and restoration](/docs/loss-list.md) specifies the loss list for programs that read or write one.
 - [Rule packs](/spec-sources/packs/README.md) lists the rules that `bomsmith check` can apply.
-- [Write a rule pack](/docs/custom-packs.md) shows how to add the rules of your organization to `bomsmith check`.
+
+### Follow the project
+
 - [Changelog](/CHANGELOG.md) lists what each version changes.
 - [Roadmap](/docs/roadmap.md) describes the functions that build on conversion and validation, and their state.
 

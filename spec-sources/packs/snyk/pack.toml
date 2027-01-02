@@ -1,0 +1,5 @@
+[pack]
+id = "snyk"
+version = "2027-01-02"
+title = "Snyk, test of an SBOM"
+status = "draft"

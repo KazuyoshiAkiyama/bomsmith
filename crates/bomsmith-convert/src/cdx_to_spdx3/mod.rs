@@ -10,6 +10,7 @@ mod time;
 use std::collections::HashSet;
 
 use crate::mapping::is_blank;
+use crate::spdx2_to_spdx3::identifiers::Actor;
 use bomsmith_fmt_cdx::tables::{self, REFERENCES};
 use bomsmith_fmt_cdx::{
     Contact, ExternalReference, Hash, Lifecycle, Organization, Property, Tools,
@@ -25,6 +26,7 @@ pub(crate) const KEPT_TYPE: &str = "cdx:";
 pub(crate) const SYFT_CPE: &str = "syft:cpe23";
 pub(crate) const CONTAINED_BY: &str = "bomsmith:cdx-contained-by";
 pub(crate) const NESTED_IN_METADATA: &str = "bomsmith:cdx-nested-in-metadata";
+pub(crate) const SUPPLIER_TEXT: &str = "bomsmith:cdx-supplier-text";
 pub(crate) const ROOTS: &str = "bomsmith:cdx-roots";
 pub use input::{digest, percent_encode};
 pub use time::{of_unix_seconds, to_utc};
@@ -185,8 +187,8 @@ pub fn convert(fields: &Object, input_name: &str, time_of_run: Option<&str>) -> 
     convert_input(&Input::new(fields, base), time_of_run)
 }
 
-pub(crate) fn reconvert(input: &Input) -> Graph {
-    convert_input(input, None)
+pub(crate) fn reconvert(input: &Input, time_of_run: Option<&str>) -> Graph {
+    convert_input(input, time_of_run)
 }
 
 fn convert_input(input: &Input, time_of_run: Option<&str>) -> Graph {
@@ -333,10 +335,15 @@ impl<'a> Converter<'a> {
 
     fn agent(&mut self, class: &str, name: Option<&str>, email: Option<&str>) -> String {
         let agent = agent_iri(self.input, class, name, email);
-        let element = self.element(&agent, class);
+        self.add_agent(&agent, class, name, email);
+        agent
+    }
+
+    fn add_agent(&mut self, agent: &str, class: &str, name: Option<&str>, email: Option<&str>) {
+        let element = self.element(agent, class);
         self.optional_text(&element, "name", name);
         if let Some(email) = email {
-            let identifier = blank("extid", &[&agent, email]);
+            let identifier = blank("extid", &[agent, email]);
             self.part(
                 &element,
                 "externalIdentifier",
@@ -350,7 +357,6 @@ impl<'a> Converter<'a> {
             );
             self.text(&identifier, "identifier", email);
         }
-        agent
     }
 
     fn link_agent(
@@ -363,6 +369,16 @@ impl<'a> Converter<'a> {
     ) {
         let agent = self.agent(class, Some(name), email);
         self.link(subject, predicate, &agent);
+    }
+
+    fn link_supplier(&mut self, subject: &Term, class: &str, text: &str) {
+        let Actor { name, email, .. } = Actor::from_contributor(text);
+        let agent = agent_iri(self.input, class, Some(text), email.as_deref());
+        self.add_agent(&agent, class, Some(&name), email.as_deref());
+        if email.is_some() {
+            self.entry(&agent, SUPPLIER_TEXT, Some(text));
+        }
+        self.link(subject, "suppliedBy", &agent);
     }
 
     fn persons(&mut self, subject: &Term, predicate: &str, contacts: &Json) -> bool {
@@ -527,7 +543,9 @@ impl<'a> Converter<'a> {
         let is_file = component.is_file();
         match key {
             "supplier" if !value_is_unnamed(value) => {
-                return self.organization(&element, "suppliedBy", value);
+                let name = organization_name(value).unwrap_or_default();
+                self.link_supplier(&element, "Organization", &name);
+                return only_keys(value, &["name"]);
             }
             "manufacturer" if !value_is_unnamed(value) => {
                 return self.organization(&element, "originatedBy", value);
@@ -588,7 +606,7 @@ impl<'a> Converter<'a> {
                 if supplier.is_some_and(|supplier| !value_is_unnamed(supplier)) {
                     return false;
                 }
-                self.link_agent(&element, "suppliedBy", "Agent", text, None);
+                self.link_supplier(&element, "Agent", text);
             }
             "copyright" if is_blank(text) => {
                 self.text(&element, "software_copyrightText", "NOASSERTION");

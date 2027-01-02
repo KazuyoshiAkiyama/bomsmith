@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build the GitHub Pages site into a directory.
 
-Usage: scripts/build_pages.py <output-dir>
+Usage: scripts/build_pages.py <output-dir> <sbom-dir>
+scripts/self_sbom.py writes the files of <sbom-dir>.
 The spdx3tohtml command comes from $SPDX3TOHTML, default `spdx3tohtml`.
 """
 
@@ -16,6 +17,7 @@ import sys
 from pathlib import Path
 
 import excerpts
+import self_sbom
 
 ROOT = Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -27,9 +29,16 @@ COMMAND_CASES = ROOT / "tests" / "commands" / "cases.json"
 RECORD = "docs/development/open-questions.md"
 TRANSLATIONS = ROOT / "docs" / "ja" / "pages.json"
 REPOSITORY = "https://github.com/KazuyoshiAkiyama/bomsmith/blob/main"
-DOCUMENTS = {"usage": "Usage", "conversion-rules": "Conversion rules", "loss-list": "Loss list and restoration", "custom-packs": "Custom rule packs", "roadmap": "Roadmap"}
+DOCUMENTS = {"usage": "Usage", "converting": "How convert and restore keep values", "comparing": "How diff and drift compare SBOMs", "merging": "How merge combines SBOMs", "slicing": "How slice selects components", "vex": "How the vex commands decide about claims", "conversion-rules": "Conversion rules", "loss-list": "Loss list and restoration", "custom-packs": "Custom rule packs", "roadmap": "Roadmap"}
+MENU = {
+    "Use": {"usage.html": "Usage", "converting.html": "How convert and restore keep values", "comparing.html": "How diff and drift compare SBOMs", "merging.html": "How merge combines SBOMs", "slicing.html": "How slice selects components", "vex.html": "How the vex commands decide about claims", "custom-packs.html": "Custom rule packs"},
+    "Examples": {"conversion-examples/index.html": "Conversion examples", "command-examples/index.html": "Command examples"},
+    "Rules": {"conversion-rules.html": "Conversion rules", "loss-list.html": "Loss list and restoration"},
+    "Project": {"roadmap.html": "Roadmap", "sbom.html": "SBOM of bomsmith"},
+}
 PUBLISHED = {f"docs/{folder}{name}.md": f"{folder}{name}.html" for folder in ("", "ja/") for name in DOCUMENTS}
 JAPANESE_INDEX = ROOT / "docs" / "ja" / "start-page.md"
+JAPANESE_SBOM = ROOT / "docs" / "ja" / "sbom-page.md"
 
 INDEX = """# bomsmith
 
@@ -37,21 +46,108 @@ INDEX = """# bomsmith
 
 bomsmith converts SBOMs between SPDX 2.3, SPDX 3.0.1, and CycloneDX, validates them, and checks them against rule packs. It also compares, merges, slices, and signs SBOMs, and writes third-party notices. Each conversion can write a loss list of the values that the output cannot give back. `bomsmith restore` uses the loss list to restore the input.
 
+## Use
+
 - [Usage](usage.html) describes each command, its files, and its exit codes.
+  - [How convert and restore keep values](converting.html) specifies where a value of the input goes, and what `bomsmith restore` does with an edited output.
+  - [How diff and drift compare SBOMs](comparing.html) specifies what `bomsmith diff` and `bomsmith drift` compare, and how a policy decides.
+  - [How merge combines SBOMs](merging.html) specifies which components, values, and relationships of the inputs `bomsmith merge` joins.
+  - [How slice selects components](slicing.html) specifies which relationships `bomsmith slice` follows, and where it stops.
+  - [How the vex commands decide about claims](vex.html) specifies which claim `bomsmith vex merge` chooses, and which claims `bomsmith vex drift` reports.
+  - [Custom rule packs](custom-packs.html) shows how to add the rules of your organization to `bomsmith check`.
+
+## Examples
+
 - [Conversion examples](conversion-examples/index.html) show with real files how bomsmith converts each kind of value.
 - [Command examples](command-examples/index.html) show with real files how to compare, merge, slice, and sign SBOMs.
-- [Conversion rules](conversion-rules.html) are the reference for SPDX 2.3 and SPDX 3.0.1.
-- [Loss list and restoration](loss-list.html) specifies the loss list for programs that read or write one.
-- [Custom rule packs](custom-packs.html) shows how to add the rules of your organization to `bomsmith check`.
-- [Roadmap](roadmap.html) describes the functions that build on conversion and validation, and their state.
 
-## Examples of SPDX 2.3 to SPDX 3.0.1
+### Whole documents from SPDX 2.3 to SPDX 3.0.1
 
 Each page shows where each SPDX 2.3 element went in the output. The files are in [`examples/`](https://github.com/KazuyoshiAkiyama/bomsmith/tree/main/examples) of the repository.
 
 {links}
 
 `lossy` is malformed on purpose. Its output is not valid SPDX 3.0.1.
+
+## Rules
+
+[Conversion rules](conversion-rules.html) are the reference for SPDX 2.3 and SPDX 3.0.1. [Loss list and restoration](loss-list.html) specifies the loss list for programs that read or write one.
+
+## Project
+
+[Roadmap](roadmap.html) describes the functions that build on conversion and validation, and their state. [SBOM of bomsmith](sbom.html) has the SBOM of bomsmith itself, as files and in a viewer.
+"""
+
+SBOM = """# SBOM of bomsmith
+
+This SBOM lists the crates that bomsmith {version} is built from, their known vulnerabilities, and the files of the bomsmith repository. You can [open it in the viewer](sbom/viewer.html). These files are available for download.
+
+- [`bomsmith.spdx3.json`](sbom/bomsmith.spdx3.json) in SPDX 3.0.1
+- [`bomsmith.cdx.json`](sbom/bomsmith.cdx.json) in CycloneDX 1.6
+
+## Vulnerabilities
+
+| Item | Value |
+| --- | --- |
+| Known vulnerabilities | {count} |
+| Time of the scan | {scanned} |
+| Source | [OSV](https://osv.dev), which includes the RustSec advisories |
+
+| Vulnerability | Crate | Fixed in |
+| --- | --- | --- |
+{findings}
+
+The scan covers every crate in this SBOM. It compares names and versions only, so a listed vulnerability does not always affect bomsmith. The list leaves out notices without a vulnerability, such as the notice that a crate is no longer maintained. Both files contain the vulnerabilities and a note with the time of the scan. The viewer shows the vulnerabilities on the **Vulnerabilities** tab.
+
+## Origin
+
+| Item | Value |
+| --- | --- |
+| Source code | Commit [`{short_commit}`](https://github.com/KazuyoshiAkiyama/bomsmith/tree/{commit}) |
+| Time of the commit | {created} |
+| Generator of the CycloneDX file | [cargo-cyclonedx](https://github.com/CycloneDX/cyclonedx-rust-cargo) {generator} (Apache-2.0) |
+| Conversion to SPDX 3.0.1 | bomsmith, built from the same commit (Apache-2.0) |
+| Viewer | [spdx3tohtml](https://github.com/KazuyoshiAkiyama/spdx3tohtml) {viewer} (MIT) |
+
+Each change of the `main` branch builds this page and the SBOM again, and so does a daily run, which repeats the scan. Each time, the site gets the newest version of the viewer. If OSV does not answer, the site keeps the last version of this page. The creation time in the SBOM is the time of the commit.
+
+[`scripts/self_sbom.py`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/scripts/self_sbom.py) makes both files. It removes the optional crates that bomsmith does not use from the output of cargo-cyclonedx, and replaces the local folder names with the address of the commit.
+
+## Build
+
+The SPDX file describes how the product is made with a Build element, which has the name of the product. Its input is the source package, and its outputs are the product and the binary. The parameter `command` is the command that you can run in the source code of the commit:
+
+```sh
+{command}
+```
+
+`scripts/self_sbom.py` adds this element after the conversion. The Build element names only the source as input. The crates that the build also reads are the dependencies of the product. The element has no time, no computer, no version of the Rust compiler, and no hash of the binary. It therefore does not prove how a downloaded binary was built.
+
+## Content
+
+| Crates | Count |
+| --- | --- |
+| Crates of the bomsmith repository | {own} |
+| Crates from crates.io | {external} |
+| Of these, build dependencies | {build} |
+
+The list covers every platform that Rust supports, so one build uses fewer crates. It leaves out the crates that only the tests use, and the Rust standard library.
+
+The SBOM has no suppliers, because cargo-cyclonedx does not write them.
+
+| Files | Count |
+| --- | --- |
+| Files that Git tracks in the commit | {files} |
+| With a declared license | {licensed} |
+| Without a declared license | {unlicensed} |
+
+The SPDX file has these packages with the name `bomsmith`: the product and its binary, both with the version {version}, and the source, with the commit hash as the version. The [Build element](#build) joins them, so the package tree of the viewer shows them on one card. The table on the **Packages** tab has a row for each package.
+
+The CycloneDX file has the source as a component of the same name, without the Build element.
+
+Each file has its path and its SHA-256 hash. The files belong to the source package `bomsmith`, whose version is the commit hash, and the viewer shows them on the **Files** tab. To list them in the package tree, select the card `bomsmith`, and press **Files: {files}** below the source in the list of source code. For a symbolic link, the hash and the license are those of the file that it points to. Build outputs that Git does not track are not in the list.
+
+The license and the copyright holder of a file come from [`REUSE.toml`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/REUSE.toml), as the [REUSE tool](https://reuse.software) reads it. The tool leaves out SPDX documents such as `*.spdx.json`, the license texts, and `REUSE.toml` itself, so these files have no license in the SBOM. The JSON Schemas and the SPDX model that bomsmith contains are in the list of files, and [`THIRD-PARTY.md`](https://github.com/KazuyoshiAkiyama/bomsmith/blob/main/THIRD-PARTY.md) describes where they come from.
 """
 
 CONFIG = """title: bomsmith
@@ -64,15 +160,8 @@ defaults:
       path: ""
     values:
       image: /assets/logo-512.png
-header_pages:
-  - conversion-examples/index.md
-  - command-examples/index.md
-  - usage.md
-  - conversion-rules.md
-  - loss-list.md
-  - custom-packs.md
-  - roadmap.md
-  - ja/index.md
+kramdown:
+  toc_levels: 2..3
 """
 
 HEAD = """<head>
@@ -81,6 +170,7 @@ HEAD = """<head>
   {% seo %}
   <link rel="icon" type="image/png" href="{{ "/assets/favicon.png" | relative_url }}">
   <link rel="stylesheet" href="{{ "/assets/main.css" | relative_url }}">
+  <link rel="stylesheet" href="{{ "/assets/site.css" | relative_url }}">
   {% feed_meta %}
 </head>
 """
@@ -118,7 +208,7 @@ def node_label(node) -> str:
     return label
 
 
-def mapping_rows(doc_in, doc_out, report):
+def mapping_rows(tr, doc_in, doc_out, report):
     """One row per SPDX 2.3 element: what it became, what else it
     produced, and what was dropped from it."""
     nodes = {n.get("spdxId", ""): n for n in doc_out.get("@graph", [])}
@@ -179,7 +269,7 @@ def mapping_rows(doc_in, doc_out, report):
     rows = []
     doc_node = by_fragment.get(doc_in.get("SPDXID", ""), {})
     rows.append(row(
-        f'document {doc_in.get("SPDXID", "")} "{doc_in.get("name", "")}"',
+        f'{tr("document")} {doc_in.get("SPDXID", "")} "{doc_in.get("name", "")}"',
         node_label(doc_node) if doc_node else "",
         "document",
     ))
@@ -188,7 +278,7 @@ def mapping_rows(doc_in, doc_out, report):
         for item in doc_in.get(key, []):
             node = by_fragment.get(item.get("SPDXID", ""), {})
             rows.append(row(
-                f'{kind} {item.get("SPDXID", "")} "{item.get("name") or item.get("fileName", "")}"',
+                f'{tr(kind)} {item.get("SPDXID", "")} "{item.get("name") or item.get("fileName", "")}"',
                 node_label(node) if node else "",
                 kind,
                 item.get("SPDXID", ""),
@@ -196,7 +286,7 @@ def mapping_rows(doc_in, doc_out, report):
     for item in doc_in.get("hasExtractedLicensingInfos", []):
         node = by_fragment.get(item.get("licenseId", ""), {})
         rows.append(row(
-            f'extracted license {item.get("licenseId", "")} "{item.get("name", "")}"',
+            f'{tr("extracted license")} {item.get("licenseId", "")} "{item.get("name", "")}"',
             node_label(node) if node else "",
             "extracted-license",
             item.get("licenseId", ""),
@@ -216,14 +306,12 @@ def mapping_rows(doc_in, doc_out, report):
                 node = nodes.get(synth["node"], {})
                 became_id = synth["node"]
                 if node:
-                    became = (
-                        f'{node.get("type", "")} {node.get("relationshipType", "")}'
-                        f' from {short_id(node.get("from", ""))}'
-                        f' to {", ".join(short_id(t) for t in node.get("to", []))}'
-                    )
+                    became = tr("{relationship} from {source} to {targets}").format(
+                        relationship=f'{node.get("type", "")} {node.get("relationshipType", "")}',
+                        source=short_id(node.get("from", "")), targets=", ".join(short_id(t) for t in node.get("to", [])))
                 break
         rows.append(row(
-            f"relationship {triple[0]} {triple[1]} {triple[2]}",
+            f"{tr('relationship')} {triple[0]} {triple[1]} {triple[2]}",
             became,
             "relationship",
             triple=triple,
@@ -232,8 +320,13 @@ def mapping_rows(doc_in, doc_out, report):
     return rows
 
 
-def location_text(loc) -> str:
-    parts = [loc.get("kind", "")]
+def detail_text(tr, detail: str) -> str:
+    """A detail is a value of the input or a sentence of bomsmith."""
+    return tr(detail) if detail.startswith("the conversion ") else detail
+
+
+def location_text(tr, loc) -> str:
+    parts = [tr(loc.get("kind", "").replace("-", " "))]
     if loc.get("id"):
         parts.append(loc["id"])
     if loc.get("field"):
@@ -241,46 +334,31 @@ def location_text(loc) -> str:
     return " ".join(parts)
 
 
-def example_page(name: str) -> str:
+def example_page(tr, name: str, other_language: str) -> str:
     base = EXAMPLES / name
-    doc_in = json.loads((base / "input.spdx.json").read_text(encoding="utf-8"))
-    doc_out = json.loads((base / "output.spdx3.json").read_text(encoding="utf-8"))
-    report = json.loads((base / "report.json").read_text(encoding="utf-8"))
-    losses = report.get("losses", [])
-    return f"""---
-title: "Example: {name}"
----
+    doc_in, doc_out, report = (json.loads((base / file).read_text(encoding="utf-8")) for file in ("input.spdx.json", "output.spdx3.json", "report.json"))
+    losses = report["losses"]
+    rules = "../../ja/conversion-rules.html" if tr.tag == "ja" else "../conversion-rules.html"
+    viewer = f"{name}-viewer.html"
+    mapping = table([tr(h) for h in ("SPDX 2.3 element", "Became (SPDX 3.0.1)", "Also produced", "Dropped")], mapping_rows(tr, doc_in, doc_out, report))
+    lost = table([tr(h) for h in ("Pattern", "Location", "Detail")],
+                 [(loss["pattern"].removeprefix("spdx2-to-spdx3/"), location_text(tr, loss["location"]), detail_text(tr, loss.get("detail", ""))) for loss in losses])
+    return f"""{page_head(tr, tr("Example: {name}").format(name=name), [other_language])}
+{tr("The input is SPDX 2.3, and the output is SPDX 3.0.1. Losses: {count}. The [conversion rules]({link}) explain each row.").format(count=len(losses), link=rules)}
+[{tr("Standalone viewer")}]({viewer})
 
-SPDX 2.3 in, SPDX 3.0.1 out. {len(losses)} losses. The
-[conversion rules](../conversion-rules.html) explain each row.
-[Standalone viewer]({name}-viewer.html).
-
-<iframe src="{name}-viewer.html" title="spdx3tohtml: {name}"
+<iframe src="{viewer}" title="spdx3tohtml: {name}"
   style="width:100%;height:640px;border:1px solid #ccc"></iframe>
 
-## Where each SPDX 2.3 element went
+## {tr("Where each SPDX 2.3 element went")}
 
-{table(
-    ["SPDX 2.3 element", "Became (SPDX 3.0.1)", "Also produced", "Dropped"],
-    mapping_rows(doc_in, doc_out, report),
-)}
+{mapping}
 
-## Losses
+## {tr("Losses")}
 
-What the conversion dropped, and why. No field is dropped silently:
-every loss is listed here.
+{tr("The table lists everything that the conversion dropped, and why.")}
 
-{table(
-    ["Pattern", "Location", "Detail"],
-    [
-        (
-            loss["pattern"].removeprefix("spdx2-to-spdx3/"),
-            location_text(loss["location"]),
-            loss.get("detail", ""),
-        )
-        for loss in losses
-    ],
-) if losses else "No losses."}
+{lost}
 """
 
 
@@ -412,12 +490,37 @@ def step_title(tr, direction: str) -> str:
     return tr("{before} to {after}").format(before=FORMATS[direction][0], after=FORMATS[direction][1])
 
 
-def page_head(tr, title: str, links, to_documents=None) -> str:
-    """A Japanese page links to the Japanese documents, because the header of the theme has the English ones."""
-    if tr.tag == "ja":
-        names = {"index": "Documents", **DOCUMENTS}
-        links = [*(f"[{tr(text)}]({to_documents}{name}.html)" for name, text in names.items()), *links]
+def page_head(tr, title: str, links) -> str:
     return f"---\ntitle: {json.dumps(title, ensure_ascii=False)}\nlang: {tr.tag}\n---\n\n{' · '.join(links)}\n"
+
+
+def path_in_language(tr, target: str) -> str:
+    if tr.tag == "en":
+        return target
+    folder, name = os.path.split(target)
+    return f"{folder}/ja/{name}" if folder else f"ja/{name}"
+
+
+def site_header(english, japanese) -> str:
+    """The theme lists every page in one row."""
+    def menus(tr):
+        return "\n".join(
+            f'      <details name="menu"><summary>{tr(part)}</summary><div>'
+            + "".join(f'<a href="{{{{ "/{path_in_language(tr, target)}" | relative_url }}}}">{tr(title)}</a>' for target, title in pages.items())
+            + "</div></details>" for part, pages in MENU.items())
+    return f"""<header class="site-header" role="banner">
+  <div class="wrapper">
+    <a class="site-title" rel="author" href="{{{{ "/" | relative_url }}}}{{% if page.lang == "ja" %}}ja/{{% endif %}}">bomsmith</a>
+    <nav class="menus">
+{{% if page.lang == "ja" %}}
+{menus(japanese)}
+{{% else %}}
+{menus(english)}
+{{% endif %}}
+    </nav>
+  </div>
+</header>
+"""
 
 
 def decision(tr, record: str) -> str:
@@ -425,7 +528,7 @@ def decision(tr, record: str) -> str:
 
 
 def example_of_conversion(tr, case, other_language: str) -> str:
-    parts = [page_head(tr, tr(case["title"]), [f'[{tr("Conversion examples")}](index.html)', other_language], "../../ja/"),
+    parts = [page_head(tr, tr(case["title"]), [f'[{tr("Conversion examples")}](index.html)', other_language]),
              f'- **{tr("Input:")}** {tr(case["situation"])}\n- **{tr("Conversion:")}** {tr(case["result"])}\n- **{tr("Reason:")}** {tr(case["reason"])}\n',
              f'## {tr("What to look at")}\n\n{tr(case["look"])}\n{{: .look}}\n\n'
              + tr(EXCERPTS) + f"\n\n{STYLE}"]
@@ -467,7 +570,7 @@ def table_of_examples(tr, cases) -> str:
 
 
 def index_of_conversions(tr, cases, other_language: str) -> str:
-    parts = [page_head(tr, tr("Conversion examples"), [other_language], "../../ja/"),
+    parts = [page_head(tr, tr("Conversion examples"), [other_language]),
              tr("SPDX 2.3, SPDX 3.0.1, and CycloneDX hold different data. Each page shows with real files how bomsmith converts one kind of value: the input, the output, the loss list, and the restored document.") + "\n",
              tr("The loss list holds each value that the output cannot give back, and `bomsmith restore` uses it to restore the input.") + "\n", STYLE]
     groups = {}
@@ -481,7 +584,7 @@ def index_of_conversions(tr, cases, other_language: str) -> str:
 def example_of_command(tr, case, other_language: str) -> str:
     folder = COMMANDS / case["id"]
     run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-    parts = [page_head(tr, tr(case["title"]), [f'[{tr("Command examples")}](index.html)', other_language], "../../ja/"),
+    parts = [page_head(tr, tr(case["title"]), [f'[{tr("Command examples")}](index.html)', other_language]),
              f'- **{tr("Input:")}** {tr(case["situation"])}\n- **{tr("Result:")}** {tr(case["result"])}\n- **{tr("Reason:")}** {tr(case["reason"])}\n',
              f'## {tr("What to look at")}\n\n{tr(case["look"])}\n{{: .look}}\n\n'
              + tr(EXCERPTS) + f"\n\n{STYLE}"]
@@ -503,7 +606,7 @@ def example_of_command(tr, case, other_language: str) -> str:
 
 def index_of_commands(tr, cases, other_language: str) -> str:
     return "\n".join([
-        page_head(tr, tr("Command examples"), [other_language], "../../ja/"),
+        page_head(tr, tr("Command examples"), [other_language]),
         tr("bomsmith also compares, merges, slices, and signs SBOMs, writes third-party notices, and converts VEX documents. Each page shows one command with real files: the input, the command line, the printed text, and the output.") + "\n", STYLE,
         table_of_examples(tr, cases)])
 
@@ -514,6 +617,10 @@ def languages():
 
 def language_link(japanese, target: str, tag: str) -> str:
     return f'<a href="{target}" lang="{tag}" hreflang="{tag}">{japanese("Japanese") if tag == "ja" else "English"}</a>'
+
+
+def whole_examples() -> list[str]:
+    return sorted(d.name for d in EXAMPLES.iterdir() if (d / "output.spdx3.json").exists())
 
 
 def build_examples(site: Path) -> int:
@@ -530,10 +637,18 @@ def build_examples(site: Path) -> int:
             to_english = language_link(japanese, f"../{name}.html", "en")
             (out / f"{name}.md").write_text(page(english, content, to_japanese), encoding="utf-8")
             (out / "ja" / f"{name}.md").write_text(page(japanese, content, to_english), encoding="utf-8")
+    names = whole_examples()
+    (site / "examples" / "ja").mkdir(parents=True)
+    for name in names:
+        (site / "examples" / f"{name}.md").write_text(example_page(english, name, language_link(japanese, f"ja/{name}.html", "ja")), encoding="utf-8")
+        (site / "examples" / "ja" / f"{name}.md").write_text(example_page(japanese, name, language_link(japanese, f"../{name}.html", "en")), encoding="utf-8")
+    contents(japanese)
+    (site / "_includes").mkdir()
+    (site / "_includes" / "header.html").write_text(site_header(english, japanese), encoding="utf-8")
     unused = sorted(set(japanese.translation_by_english) - japanese.used)
     if unused:
         raise SystemExit(f"{TRANSLATIONS.relative_to(ROOT)} has texts that no page uses: {unused}")
-    return count
+    return count + len(names)
 
 
 def redirect(target: str) -> str:
@@ -547,10 +662,31 @@ def document_head(heading: str, target: str) -> str:
     name = os.path.basename(target)
     title = heading.removeprefix("# ")
     if target.startswith("ja/"):
-        examples = [f'[{japanese(text)}](../{folder}/ja/index.html)' for text, folder in (
-            ("Conversion examples", "conversion-examples"), ("Command examples", "command-examples"))]
-        return page_head(japanese, title, [*examples, language_link(japanese, f"../{name}", "en")], "")
+        return page_head(japanese, title, [language_link(japanese, f"../{name}", "en")])
     return page_head(english, title, [language_link(japanese, f"ja/{name}", "ja")])
+
+
+def contents(tr) -> str:
+    return f'<details class="contents" markdown="1"><summary>{tr("Contents")}</summary>\n\n* {tr("Contents")}\n{{:toc}}\n\n</details>\n'
+
+
+CHOICE = r"\*\*(.+)\*\*\n\n!\[.+\]\((\S+\.svg)\)\n\n(.+)\n\n"
+
+
+def switchable_figures(text: str, folder: Path) -> str:
+    def code(line):
+        return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(line, quote=False))
+
+    def one_figure(run):
+        choices = re.findall(CHOICE, run[0])
+        name = Path(choices[0][1]).stem.rsplit("-", 1)[0]
+        buttons, panels = [], []
+        for i, (label, path, caption) in enumerate(choices):
+            buttons.append(f'<input type="radio" name="{name}" id="{name}-{i}"{" checked" * (not i)}><label for="{name}-{i}">{code(label)}</label>')
+            svg = (folder / path).read_text(encoding="utf-8").replace("\n", "")
+            panels.append(f'<figure><div tabindex="0">{svg}</div><figcaption>{code(caption)}</figcaption></figure>')
+        return f'<div class="switch">{"".join(buttons)}{"".join(panels)}</div>\n\n'
+    return re.sub(f"(?:{CHOICE})" + "{2,}", one_figure, text)
 
 
 def page_with_site_links(path: str) -> str:
@@ -567,64 +703,89 @@ def page_with_site_links(path: str) -> str:
         url = os.path.relpath(PUBLISHED[file], os.path.dirname(page) or ".") if file in PUBLISHED else f"{REPOSITORY}/{file}"
         return f"]({url}" + ("#" + anchor if anchor else "") + ")"
     heading, text = re.fullmatch(r"(# .+)\n\n\[(?:Japanese|English)\]\(\S+\)\n?(.*)", text, re.S).groups()
-    return document_head(heading, page) + "\n" + raw(re.sub(r"\]\(([^)\s]+)\)", link, text)) + "\n"
+    text = switchable_figures(text, (ROOT / path).parent)
+    tr = languages()[page.startswith("ja/")]
+    return document_head(heading, page) + "\n" + contents(tr) + "\n" + raw(re.sub(r"\]\(([^)\s]+)\)", link, text)) + "\n"
 
 
 def index_page(text: str, target: str, names) -> str:
     heading, text = text.split("\n", 1)
-    to_examples = "../examples/" if target.startswith("ja/") else "examples/"
+    to_examples = "../examples/ja/" if target.startswith("ja/") else "examples/"
     links = "\n".join(f"- [{name}]({to_examples}{name}.html)" for name in names)
     return document_head(heading, target) + text.format(links=links)
 
 
+def rows_of_findings(document) -> str:
+    crates = {c["bom-ref"]: f"`{c['name']}` {c['version']}" for c in [document["metadata"]["component"], *document["components"]]}
+    rows = [f"| [{v['id']}]({v['source']['url']}) | {', '.join(crates[a['ref']] for a in v['affects'])} | {v.get('recommendation', '').removeprefix('Fixed in ')} |"
+            for v in document.get("vulnerabilities", [])]
+    return "\n".join(rows)
+
+
+def sbom_page(text: str, target: str, document, viewer: str) -> str:
+    heading, text = text.split("\n", 1)
+    findings = rows_of_findings(document)
+    if not findings:
+        text = re.sub(r"\|.+\|\n\| --- \| --- \| --- \|\n\{findings\}\n\n", "", text)
+    metadata = document["metadata"]
+    root = metadata["component"]
+    commit = re.search(r"%40([0-9a-f]{40})#", root["purl"])[1]
+    crates = self_sbom.crates_of(document)[1:]
+    files = self_sbom.files_of(document)
+    licensed = sum("licenses" in f for f in files)
+    own = [c for c in crates if commit in c["purl"]]
+    return document_head(heading, target) + text.format(
+        version=root["version"], commit=commit, short_commit=commit[:7], created=metadata["timestamp"][:16].replace("T", " ") + " UTC",
+        generator=metadata["tools"][0]["version"], own=len(own) + 1, external=len(crates) - len(own),
+        count=self_sbom.count(document.get("vulnerabilities", [])), scanned=document["annotations"][0]["timestamp"][:16].replace("T", " ") + " UTC",
+        command=self_sbom.BUILD_COMMAND, viewer=viewer, findings=findings, files=len(files), licensed=licensed, unlicensed=len(files) - licensed,
+        build=sum(c.get("scope") == "excluded" for c in crates))
+
+
+def build_sbom(site: Path, sbom: Path, viewer) -> None:
+    document = json.loads((sbom / self_sbom.CYCLONEDX).read_text(encoding="utf-8"))
+    version = subprocess.run([*viewer, "--version"], check=True, capture_output=True, text=True).stdout.strip()
+    (site / "sbom.md").write_text(sbom_page(SBOM, "sbom.html", document, version), encoding="utf-8")
+    (site / "ja" / "sbom.md").write_text(sbom_page(JAPANESE_SBOM.read_text(encoding="utf-8"), "ja/sbom.html", document, version), encoding="utf-8")
+    (site / "sbom").mkdir()
+    for name in (self_sbom.CYCLONEDX, self_sbom.SPDX3):
+        shutil.copy(sbom / name, site / "sbom" / name)
+    for language, name in (("en", "viewer.html"), ("ja", "viewer-ja.html")):
+        subprocess.run([*viewer, str(sbom / self_sbom.SPDX3), "--edit", "off", "--lang", language, "--title", "SBOM of bomsmith",
+                        "--icon", str(ROOT / "docs" / "assets" / "favicon.png"), "-o", str(site / "sbom" / name)], check=True)
+
+
 def main() -> int:
-    if len(sys.argv) != 2:
+    if len(sys.argv) != 3:
         print(__doc__)
         return 2
     out = Path(sys.argv[1])
     if out.exists():
         shutil.rmtree(out)
-    (out / "examples").mkdir(parents=True)
+    out.mkdir(parents=True)
 
     tool = shlex.split(os.environ.get("SPDX3TOHTML", "spdx3tohtml"))
-    names = sorted(
-        d.name for d in EXAMPLES.iterdir() if (d / "output.spdx3.json").exists()
-    )
-    for name in names:
-        (out / "examples" / f"{name}.md").write_text(
-            example_page(name), encoding="utf-8"
-        )
-        subprocess.run(
-            tool
-            + [
-                str(EXAMPLES / name / "output.spdx3.json"),
-                "--edit",
-                "off",
-                "--view",
-                "table",
-                "--title",
-                f"bomsmith example: {name}",
-                "-o",
-                str(out / "examples" / f"{name}-viewer.html"),
-            ],
-            check=True,
-        )
+    examples = build_examples(out)
+    names = whole_examples()
+    for tr in languages():
+        for name in names:
+            subprocess.run([*tool, str(EXAMPLES / name / "output.spdx3.json"), "--edit", "off", "--lang", tr.tag, "--view", "table",
+                            "--title", tr("Example: {name}").format(name=name), "-o", str(out / path_in_language(tr, f"examples/{name}-viewer.html"))], check=True)
 
     (out / "ja").mkdir()
     for path, name in PUBLISHED.items():
         (out / name.replace(".html", ".md")).write_text(page_with_site_links(path), encoding="utf-8")
-    examples = build_examples(out)
+    build_sbom(out, Path(sys.argv[2]), tool)
     (out / "judgments").mkdir()
     (out / "judgments" / "index.html").write_text(redirect("../conversion-examples/"), encoding="utf-8")
     (out / "index.md").write_text(index_page(INDEX, "index.html", names), encoding="utf-8")
     (out / "ja" / "index.md").write_text(index_page(JAPANESE_INDEX.read_text(encoding="utf-8"), "ja/index.html", names), encoding="utf-8")
     (out / "_config.yml").write_text(CONFIG, encoding="utf-8")
-    (out / "_includes").mkdir()
     (out / "_includes" / "head.html").write_text(HEAD, encoding="utf-8")
     (out / "assets").mkdir()
-    for name in ("logo-512.png", "favicon.png"):
+    for name in ("logo-512.png", "favicon.png", "site.css"):
         shutil.copy(ROOT / "docs" / "assets" / name, out / "assets" / name)
-    print(f"built {out} with {len(names)} whole documents and {examples} examples in each language")
+    print(f"built {out} with {examples} examples in each language, {len(names)} of them whole documents")
     return 0
 
 

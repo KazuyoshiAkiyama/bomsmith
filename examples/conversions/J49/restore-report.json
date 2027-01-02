@@ -1,6 +1,7 @@
 {
   "outputMatches": true,
   "givesInputBack": true,
-  "applied": 5,
-  "notApplied": []
+  "applied": 4,
+  "notApplied": [],
+  "lostEdits": []
 }

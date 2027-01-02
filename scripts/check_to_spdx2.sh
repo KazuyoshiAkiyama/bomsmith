@@ -150,6 +150,8 @@ echo "R15 ok the generated tables match the code, and examples/ matches the comm
 run python3 scripts/test_check_to_spdx2.py
 run python3 scripts/test_check_spdx2_schema.py
 run python3 scripts/test_round_trip.py
+run python3 scripts/test_repeat_purl.py
+run python3 scripts/test_assume_library.py
 run python3 scripts/test_convert_to_spdx2.py
 run python3 scripts/test_loss_list.py
 run python3 scripts/test_loss_list_spec.py
@@ -172,4 +174,4 @@ run python3 scripts/test_convert_cdx.py
 run python3 scripts/test_convert_to_cdx.py
 run python3 scripts/test_large_sbom.py
 run python3 scripts/test_model_json.py
-echo "tests ok: test_check_to_spdx2.py, test_check_spdx2_schema.py, test_round_trip.py, test_convert_to_spdx2.py, test_loss_list.py, test_loss_list_spec.py, test_spdx3_reader.py, test_limits.py, test_check.py, test_diff.py, test_drift.py, test_merge.py, test_slice.py, test_notice.py, test_sign.py, test_vex.py, test_usage.py, test_command_examples.py, test_validate.py, test_cdx_json.py, test_cdx_tables.py, test_convert_cdx.py, test_convert_to_cdx.py, test_large_sbom.py, test_model_json.py"
+echo "tests ok: test_check_to_spdx2.py, test_check_spdx2_schema.py, test_round_trip.py, test_repeat_purl.py, test_assume_library.py, test_convert_to_spdx2.py, test_loss_list.py, test_loss_list_spec.py, test_spdx3_reader.py, test_limits.py, test_check.py, test_diff.py, test_drift.py, test_merge.py, test_slice.py, test_notice.py, test_sign.py, test_vex.py, test_usage.py, test_command_examples.py, test_validate.py, test_cdx_json.py, test_cdx_tables.py, test_convert_cdx.py, test_convert_to_cdx.py, test_large_sbom.py, test_model_json.py"

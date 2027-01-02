@@ -6,11 +6,13 @@ import os
 import pathlib
 import re
 import subprocess
+import tempfile
 import time
 import unittest
 import unittest.mock
 from concurrent.futures import ThreadPoolExecutor
 
+import figures
 from test_convert_cdx import random_document
 from test_round_trip import NS, BOMSMITH, ROOT, doc, pkg, rel
 
@@ -143,7 +145,7 @@ def spdx2_cases():
     p, q = "SPDXRef-p1", "SPDXRef-p2"
     related = rel(p, "DEPENDS_ON", q)
     return {
-        "nothing-lost": doc(packages=[pkg()], documentDescribes=[p], relationships=[rel("SPDXRef-DOCUMENT", "DESCRIBES", p)]),
+        "nothing-lost": doc(packages=[pkg()], relationships=[rel("SPDXRef-DOCUMENT", "DESCRIBES", p)]),
         "file-and-snippet-that-spdx2-cannot-hold": doc(packages=[pkg()], files=[strange], snippets=[s], relationships=[rel(p, "CONTAINS", "SPDXRef-f")]),
         "range-on-one-pointer": doc(packages=[pkg()], files=[f], snippets=[s]),
         "comment-only": doc(packages=[pkg(p), pkg(q)], relationships=[rel(p, "PATCH_FOR", q, comment=c) for c in ("one", "two")]),
@@ -775,6 +777,47 @@ class ChangedOutput(unittest.TestCase):
         self.assertEqual([p["SPDXID"] for p in r.restored["packages"]], ["SPDXRef-p2"])
         self.assertIn(("SPDXRef-p1", "/checksums/-"), self.fields(r))
 
+    def test_a_member_whose_relationship_is_gone_does_not_come_back(self):
+        file = {"SPDXID": "SPDXRef-f", "fileName": "./f", "checksums": [{"algorithm": "SHA1", "checksumValue": "aa" * 20}]}
+        members = ["SPDXRef-p1", "SPDXRef-p2"]
+        source = doc(packages=[pkg(hasFiles=["SPDXRef-f"]), pkg("SPDXRef-p2")], files=[file], documentDescribes=members)
+        ends = lambda data, kind: [n for n in data["@graph"] if n.get("relationshipType") == kind]
+        iri = lambda name: f"{NS}#{name}"
+
+        def rename(data):
+            node(data, "SPDXRef-p2")["name"] = "renamed"
+
+        def move_root(data):
+            next(n for n in ends(data, "describes") if n["to"] == [iri("SPDXRef-p1")])["to"] = [iri("SPDXRef-f")]
+            for n in data["@graph"]:
+                if "rootElement" in n:
+                    n["rootElement"] = [iri("SPDXRef-f") if x == iri("SPDXRef-p1") else x for x in n["rootElement"]]
+
+        def remove(name):
+            def change(data):
+                data["@graph"] = [n for n in data["@graph"] if n.get("spdxId") != iri(name) and iri(name) not in n.get("to", [])]
+                for n in data["@graph"]:
+                    n.update({k: [x for x in v if x != iri(name)] for k, v in n.items() if isinstance(v, list)})
+            return change
+        for name, change, described, files in [("rename", rename, members, ["SPDXRef-f"]), ("move-root", move_root, ["SPDXRef-p2"], ["SPDXRef-f"]),
+                                               ("remove-root", remove("SPDXRef-p2"), ["SPDXRef-p1"], ["SPDXRef-f"]), ("remove-file", remove("SPDXRef-f"), members, [])]:
+            with self.subTest(name):
+                r = Run("member-" + name, "json", source, change_output=change).restore()
+                package = next(p for p in r.restored["packages"] if p["SPDXID"] == "SPDXRef-p1")
+                self.assertEqual((r.restored.get("documentDescribes", []), package.get("hasFiles", [])), (described, files))
+                left = {e["original"] for e in r.report["notApplied"] if e["location"]["field"] in ("/documentDescribes/-", "/hasFiles/-")}
+                self.assertEqual(left, {*members, "SPDXRef-f"} - {*described, *files})
+
+    def test_an_unrelated_change_keeps_each_member(self):
+        other = lambda name, namespace: {"externalDocumentId": f"DocumentRef-{name}", "spdxDocument": namespace, "checksum": {"algorithm": "SHA1", "checksumValue": "aa" * 20}}
+        references = [other("me", NS), other("o", "https://example.org/other"), other("p", "https://example.org/other")]
+        for name, member in [("own-namespace", "DocumentRef-me:SPDXRef-p1"), ("second-name", "DocumentRef-p:SPDXRef-y"), ("unresolved", "DocumentRef-missing:SPDXRef-x")]:
+            with self.subTest(name):
+                members = ["DocumentRef-o:SPDXRef-z", member]
+                source = doc(packages=[pkg()], externalDocumentRefs=references, documentDescribes=members)
+                r = Run("member-" + name, "json", source, change_output=lambda data: edited(data, "SPDXRef-p1", software_homePage="https://example.org/new")).restore()
+                self.assertEqual((r.restored["documentDescribes"], r.report["notApplied"]), (members, []))
+
     def test_a_value_that_the_person_saw_does_not_come_back(self):
         note = {"annotationDate": "2026-01-01T00:00:00Z", "annotationType": "REVIEW", "annotator": "Person: A ()", "comment": "typo"}
         source = doc(packages=[pkg(annotations=[note])], relationships=[rel("SPDXRef-DOCUMENT", "DESCRIBES", "SPDXRef-p1")])
@@ -819,6 +862,144 @@ class ChangedOutput(unittest.TestCase):
                 r = Run("edit-" + direction, direction, RICH3, change_output=rename).restore()
                 self.assertEqual((r.restore_code, r.report["givesInputBack"]), (0, False))
                 self.assertIn("renamed", [n.get("name") for n in r.restored["@graph"]])
+
+
+class DetailDocument(unittest.TestCase):
+    def setUp(self):
+        self.text = (ROOT / "docs" / "converting.md").read_text(encoding="utf-8")
+        self.input = json.loads(re.search(r"```json\n(.+?)```", self.text, re.S)[1])
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = pathlib.Path(folder.name)
+
+    def run_command(self, *arguments):
+        arguments = [CONTEXT if a == "spec-sources/spdx-context.jsonld" else a for a in arguments]
+        return subprocess.run([BOMSMITH, *arguments], cwd=self.folder, capture_output=True, text=True, timeout=60)
+
+    def read(self, name):
+        return json.loads((self.folder / name).read_text(encoding="utf-8"))
+
+    def convert(self, document):
+        (self.folder / "in").write_text(json.dumps(document), encoding="utf-8")
+        return self.run_command("convert", "json", CONTEXT, "in", "out", "report", "--loss-list", "losses", "--fail-on-loss").returncode
+
+    def test_the_numbers_of_losses(self):
+        self.assertEqual(self.convert(self.input), 3)
+        numbers = re.findall(r"^\| .+ \| Values that .+ \| (\d+) \|$", self.text, re.M)
+        self.assertEqual([int(n) for n in numbers], [len(self.read("report")["losses"]), self.read("losses")["summary"]["total"]])
+        package = self.input["packages"][1]
+        package["primaryPackagePurpose"] = package["primaryPackagePurpose"].upper()
+        del package["vendorNote"]
+        self.assertEqual(self.convert(self.input), 0)
+
+    def test_the_places_and_the_figure(self):
+        self.convert(self.input)
+        graph = self.read("out")["@graph"]
+        by_id = {n["spdxId"]: n for n in graph if "spdxId" in n}
+        label = lambda node: node.get("name") or node.get("simplelicensing_licenseExpression")
+        found = {(label(by_id[r["from"]]), label(by_id[to])) for r in graph if r["type"] == "Relationship" for to in r["to"] if r["relationshipType"] != "describes"}
+        figure = figures.FIGURES["convert-package"]
+        drawn = figures.names(figure.choices["output"].selected)
+        self.assertEqual(found, {(start, end) for start, _, end, _ in figure.relationships if {start, end} <= drawn})
+        names = {word for n in graph for word in (n["type"], n.get("relationshipType"), *n)}
+        places = re.search(r"### Places in SPDX 3.0.1\n\n(.+?)\n\n", self.text, re.S)[1].splitlines()[2:]
+        for place in (word for row in places for word in re.findall(r"`((?:software|simplelicensing)_\w+|(?:has|depends)[A-Z]\w+)`", row.split("|")[2])):
+            self.assertIn(place, names)
+
+    def test_the_table_of_edits(self):
+        self.convert(self.input)
+        output = self.read("out")
+        rows = re.search(r"\| Edit in the output .+?\n\n", self.text, re.S)[0].strip().splitlines()[2:]
+        for row in rows:
+            edit, result, not_applied, lost, gives_back = row.strip("| ").split(" | ")
+            edited = json.loads(json.dumps(output))
+            words = re.findall(r"`(.+?)`", edit)
+            is_removed = len(words) == 1
+            element = next(n for n in edited["@graph"] if n.get("name") == words[0 if is_removed else 1])
+            if is_removed:
+                edited["@graph"].remove(element)
+            else:
+                element[words[0]] = words[2]
+            (self.folder / "edited").write_text(json.dumps(edited), encoding="utf-8")
+            p = self.run_command("restore", CONTEXT, "edited", "losses", "restored", "restore-report")
+            with self.subTest(edit=edit):
+                self.assertIn(f"givesInputBack={gives_back.strip(chr(96))}", p.stdout + p.stderr)
+                self.assertEqual([e["location"]["field"] for e in self.read("restore-report")["notApplied"]], re.findall(r"`(.+?)`", not_applied))
+                self.assertEqual(len(self.read("restore-report")["lostEdits"]), int(lost))
+                self.assertEqual(f"differs from the changed file in {lost} values" in p.stderr, lost != "0")
+                restored = [x for x in self.read("restored")["packages"] if x["name"] == "log"]
+                wanted = {"vendorNote": "approved", **dict(re.findall(r"`(\w+)` is `(.+?)`", result)), **dict.fromkeys(re.findall(r"no `(\w+)`", result))}
+                self.assertEqual([{k: x.get(k) for k in wanted} for x in restored], [] if is_removed else [wanted])
+
+    def test_the_commands_of_two_steps(self):
+        (self.folder / "in.spdx.json").write_text(json.dumps(self.input), encoding="utf-8")
+        for command in re.search(r"```sh\n(.+?)```", self.text, re.S)[1].splitlines():
+            p = self.run_command(*command.split()[1:])
+            self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("givesInputBack=true", p.stdout + p.stderr)
+
+
+class LostEdits(unittest.TestCase):
+    def lost(self, name, direction, source, change, *options):
+        r = Run("lost-" + name, direction, source, *options, change_output=change).restore()
+        self.assertEqual(r.restore_code, 0, r.restore_stderr)
+        lost = {(e["location"]["element"].split("#")[-1], e["location"]["field"]): (e.get("value"), e.get("restored")) for e in r.report["lostEdits"]}
+        self.assertEqual("differs from the changed file" in r.restore_stderr, bool(lost))
+        return lost
+
+    def test_an_output_with_the_same_content_has_none(self):
+        keep = lambda output: None
+        for direction, cases in CASES:
+            for name, source in cases().items():
+                if name.startswith("random-") or Run("code", direction, source).code == 2:
+                    continue
+                with self.subTest(direction=direction, name=name):
+                    self.assertEqual(self.lost(f"none-{direction}-{name}", direction, source, keep), {})
+        for direction, source, option in (("json", LOSSY2, "--repeat-purl"), ("cdx", CDX, "--repeat-purl"), ("spdx3-to-cdx", LOSSY3, "--assume-library"),
+                                          ("spdx3", ROOT / "tests/convert/rich.spdx3.json", "--keep-dependency-scope")):
+            with self.subTest(option=option, direction=direction):
+                self.assertEqual(self.lost(f"none-{direction}{option}", direction, source, keep, option), {})
+
+    def test_an_edit_that_the_input_format_cannot_hold(self):
+        cdx = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "name": "a", "bom-ref": "a"}]}
+        mine, sums = "https://example.org/mine", [{"algorithm": "SHA1", "checksumValue": "aa" * 20}]
+        package = lambda output: node(output, "SPDXRef-p1")
+        for name, direction, source, change, wanted in (
+                ("json", "json", doc(packages=[pkg()]), lambda o: package(o).update(supportLevel=["support"]), {("SPDXRef-p1", "/supportLevel/-"): ("support", None)}),
+                ("boolean-in-a-member", "json", doc(packages=[pkg(checksums=sums)]), lambda o: package(o)["verifiedUsing"][0].update(reviewed=True), None),
+                ("element", "json", doc(packages=[pkg()]), lambda o: package(o).update(element=["x"]), {("SPDXRef-p1", "/element/-"): ("x", None)}),
+                ("beside-the-graph", "json", doc(packages=[pkg()]), lambda o: o.update(comment="c"), {("", "/comment"): ("c", None)}),
+                ("surrogate", "json", doc(packages=[pkg()]), lambda o: package(o).update(name="p\ud800"), None),
+                ("surrogate-of-json", "spdx3", one_package_document(), lambda o: o["packages"][0].update(name="p\ud800"), None),
+                ("cdx", "cdx", cdx, lambda o: edited(o, "a", supportLevel=["support"]), {("a", "/supportLevel/-"): ("support", None)}),
+                ("identifier", "cdx", cdx, lambda o: node(o, "a").update(spdxId=mine), None),
+                ("spdx3", "spdx3", one_package_document(), lambda o: o["packages"][0].update(mine="x"), {("SPDXRef-pkg", "/mine"): ("x", None)})):
+            with self.subTest(name):
+                lost = self.lost(name, direction, source, change)
+                if wanted is None:
+                    self.assertTrue(lost)
+                else:
+                    self.assertEqual(lost, wanted)
+
+    def test_a_deletion_that_the_loss_list_undoes(self):
+        source = doc(packages=[pkg(checksums=[{"algorithm": "X-1", "checksumValue": "00"}])])
+        lost = self.lost("deletion", "json", source, lambda o: node(o, "SPDXRef-p1").pop("verifiedUsing"))
+        self.assertEqual({field: value for (_, field), (value, _) in lost.items()}, {"/verifiedUsing/-": None})
+
+    def test_components_with_no_reference_that_change_their_order(self):
+        component = lambda name, **more: {"type": "library", "name": name, **more}
+        source = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [
+            component("c", licenses=[{"license": {"id": "MIT"}}]), component("b", version="2"), component("a", purl="pkg:npm/a@1")]}
+        self.assertEqual(self.lost("order", "cdx", source, lambda output: None), {})
+        add = lambda output: next(n for n in output["@graph"] if n.get("name") == "b").update(supportLevel=["support"])
+        self.assertEqual(list(self.lost("order-edit", "cdx", source, add).values()), [("support", None)])
+
+    def test_an_identifier_that_the_conversion_derives_from_the_content(self):
+        source = ROOT / "tests" / "regression" / "files" / "bomsmith-fmt-spdx3" / "small.spdx3.json"
+        self.assertEqual(self.lost("namespace", "spdx3", source, lambda o: o["packages"][0].update(versionInfo="9")), {})
+
+    def test_an_edit_that_comes_back(self):
+        self.assertEqual(self.lost("back", "json", doc(packages=[pkg()]), lambda o: edited(o, "SPDXRef-p1", name="mine")), {})
 
 
 class Refused(unittest.TestCase):

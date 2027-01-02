@@ -636,6 +636,22 @@ class ToCsaf(unittest.TestCase):
         document["document"]["tracking"].update(id=id, current_release_date=f"2026-01-0{day}T00:00:00Z")
         return document
 
+    def test_a_supplier_whose_kind_only_one_input_gives_is_no_difference(self):
+        def document(number, kind):
+            base, info = f"https://e.org/{number}#", {"creationInfo": "_:c"}
+            return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": [
+                {"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": "2026-01-01T00:00:00Z", "createdBy": [base + "s"]},
+                {"type": kind, "spdxId": base + "s", "name": "Ann", **info},
+                {"type": "software_Package", "spdxId": base + "p", "name": "a", "software_packageVersion": "1", "software_packageUrl": "pkg:npm/a@1", "suppliedBy": base + "s", **info},
+                {"type": "security_Vulnerability", "spdxId": base + "v", "name": f"CVE-2026-000{number}", **info},
+                {"type": "security_VexFixedVulnAssessmentRelationship", "spdxId": base + "r", "from": base + "v", "to": [base + "p"], "relationshipType": "fixedIn", **info},
+                {"type": "software_Sbom", "spdxId": base + "b", "rootElement": [base + "p"], "element": [base + "p", base + "v", base + "r"], **info},
+                {"type": "SpdxDocument", "spdxId": base + "d", "rootElement": [base + "b"], **info}]}
+        for one, two, fields in (("Agent", "Person", []), ("Person", "Agent", []), ("Person", "Organization", ["supplier"])):
+            with self.subTest(one=one, two=two):
+                self.merged(document(1, one), document(2, two), to="spdx3")
+                self.assertEqual([d["field"] for d in self.report["differences"]], fields)
+
     def test_a_merge_keeps_the_scores_of_the_products_in_it(self):
         of = lambda written: [(s["products"], s["cvss_v3"]["baseScore"]) for v in written["vulnerabilities"] for s in v.get("scores", [])]
         ids = lambda written: written["vulnerabilities"][0]["product_status"]["fixed"]
@@ -1212,6 +1228,65 @@ class Drift(unittest.TestCase):
             (d / "sbom").write_text(json.dumps(self.sbom("a@1.0")), encoding="utf-8")
             p = run("drift", CONTEXT, d / "sbom", d / "sbom", d / "report")
             self.assertEqual((p.returncode, "no VEX statement" in p.stderr, (d / "report").exists()), (2, True, False))
+
+
+class DetailDocument(unittest.TestCase):
+    def setUp(self):
+        self.text = (pathlib.Path(__file__).resolve().parent.parent / "docs/vex.md").read_text(encoding="utf-8")
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = pathlib.Path(folder.name)
+
+    def write(self, name, document):
+        (self.folder / name).write_text(document if isinstance(document, str) else json.dumps(document), encoding="utf-8")
+        return self.folder / name
+
+    def rows(self, heading):
+        return [row.strip("| ").split(" | ") for row in re.search(rf"^\| {heading} .+?\n\n", self.text, re.M | re.S)[0].strip().splitlines()[2:]]
+
+    def claim(self, author, status, date="2026-01-15", part=None):
+        more = {"not_affected": {"justification": "vulnerable_code_not_in_execute_path"}, "affected": {"action_statement": "Update"}}.get(status, {})
+        product = {"@id": "pkg:npm/shop@1.0", **({"subcomponents": [{"@id": part}]} if part else {})}
+        time = f"{date}T00:00:00Z"
+        return openvex(statement(status, [product], timestamp=time, **more), author=author, timestamp=time, **{"@id": f"https://example.org/{author}/{date}/{status}"})
+
+    def test_the_table_of_vex_merge(self):
+        policy, exception = re.findall(r"```toml\n(.+?)```", self.text, re.S)
+        acme, upstream = self.claim("Acme", "not_affected"), self.claim("Upstream", "affected")
+        cases = [([self.claim("Acme", "affected", "2026-01-01"), self.claim("Acme", "not_affected", "2026-02-01")], None),
+                 ([self.claim("Acme", status, "2026-01-01") for status in ("affected", "not_affected")], None),
+                 ([acme, self.claim("Upstream", "not_affected", "2026-01-20")], None), ([acme, upstream], None), ([acme, upstream], policy),
+                 ([acme, upstream], policy + exception), ([acme, self.claim("Upstream", "affected", part="pkg:npm/log@2.0")], None)]
+        rows = self.rows("Claims")
+        self.assertEqual(len(rows), len(cases))
+        for (claims, _, result), (documents, rules) in zip(rows, cases):
+            with self.subTest(claims=claims):
+                inputs = [self.write(f"in{place}", document) for place, document in enumerate(documents)]
+                options = ["--policy", self.write("policy", rules)] if rules else []
+                (self.folder / "out").unlink(missing_ok=True)
+                p = run("merge", CONTEXT, self.folder / "out", self.folder / "report", "--to", "openvex", *options, *inputs)
+                self.assertEqual(p.returncode, 1 if result.startswith("None") else 0, p.stderr)
+                written = json.loads((self.folder / "out").read_text(encoding="utf-8"))["statements"] if p.returncode == 0 else []
+                self.assertEqual(sorted(s["status"] for s in written), re.findall(r"`(\w+)`", result))
+
+    def test_the_table_of_vex_drift(self):
+        def sbom(shop="1.0", log="2.0", linter="3.0"):
+            packages = [package(name, version, f"pkg:npm/{name}@{version}") for name, version in (("shop", shop), ("log", log), ("linter", linter))]
+            return spdx2(*packages, relationships=[("DOCUMENT", "DESCRIBES", "shop"), ("shop", "DEPENDS_ON", "log"), ("linter", "DEV_DEPENDENCY_OF", "shop")])
+        scan = lambda name, version: openvex(statement("affected", [f"pkg:npm/{name}@{version}"], action_statement="Update"), author="Scanner")
+        rows = self.rows("Claim about")
+        for claim, today, finding in rows:
+            with self.subTest(claim=claim, today=today):
+                found = re.match(r"`(\w+)` (\d\.\d)$", today)
+                current = spdx2(package("other", "1", "pkg:npm/other@1")) if today == "No `shop`" else sbom(**dict([found.groups()] if found else []))
+                named = re.match(r"The scanner names `(\w+)`$", today)
+                options = ["--detected", self.write("scan", scan(named[1], {"shop": "1.0", "log": "2.0"}[named[1]]))] if named else []
+                self.assertTrue(found or named or today in ("No change", "No `shop`"), today)
+                p = run("drift", CONTEXT, self.write("vex", self.claim("Acme", claim.strip("`"))), self.write("sbom", current), self.folder / "report",
+                        "--approved", self.write("approved", sbom()), *options)
+                reported = set(re.findall(r"^vex-drift/([\w-]+):", p.stdout + p.stderr, re.M)) - {"not-checked"}
+                self.assertEqual(reported, set(re.findall(r"`(.+?)`", finding)))
+                self.assertEqual(p.returncode, int(bool(reported - {"product-gone"})))
 
 
 class Extract(unittest.TestCase):

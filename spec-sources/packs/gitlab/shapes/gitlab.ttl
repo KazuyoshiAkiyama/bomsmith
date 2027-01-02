@@ -1,0 +1,86 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix gitlab: <urn:bomsmith:pack:gitlab:> .
+
+gitlab:ComponentType a sh:NodeShape ;
+  rdfs:label "Type of the component" ;
+  rdfs:comment "GitLab skips a component of another type than library and framework." ;
+  rdfs:seeAlso <https://docs.gitlab.com/user/application_security/dependency_scanning/dependency_scanning_sbom/sbom_support/> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "GitLab skips the component, because its type (primaryPurpose) is not library"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            { ?other a <https://spdx.org/rdf/3.0.1/terms/Software/Package> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/AI/AIPackage> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage> }
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+          }
+        }
+        FILTER NOT EXISTS {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?name .
+          FILTER (?name = "bomsmith:cdx:service" || ?name = "bomsmith:cdx:nestedService")
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Software/primaryPurpose> ?purpose . FILTER (?purpose IN (<https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/library>, <https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/framework>)) }
+      }""" ] .
+
+gitlab:Framework a sh:NodeShape ;
+  rdfs:label "Framework" ;
+  rdfs:comment "GitLab reads a framework only when its support for SBOMs of other tools is enabled. GitLab disables this support by default." ;
+  rdfs:seeAlso <https://docs.gitlab.com/user/application_security/dependency_scanning/dependency_scanning_sbom/sbom_support/> ;
+  sh:targetClass software:Package ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    sh:message "GitLab lists a framework only when its support for SBOMs of other tools is enabled"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            { ?other a <https://spdx.org/rdf/3.0.1/terms/Software/Package> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/AI/AIPackage> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage> }
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+          }
+        }
+        FILTER NOT EXISTS {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?name .
+          FILTER (?name = "bomsmith:cdx:service" || ?name = "bomsmith:cdx:nestedService")
+        }
+        $this <https://spdx.org/rdf/3.0.1/terms/Software/primaryPurpose> <https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/framework> .
+      }""" ] .
+
+gitlab:PackageUrlType a sh:NodeShape ;
+  rdfs:label "Type of the Package URL" ;
+  rdfs:comment "GitLab lists a component without a Package URL by its name, and skips one with a Package URL of a type that is not in the set gitlab-purl-types." ;
+  rdfs:seeAlso <https://docs.gitlab.com/user/application_security/dependency_scanning/dependency_scanning_sbom/sbom_support/> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "GitLab skips the component, because it does not read this Package URL"@en ;
+    sh:select """
+      SELECT $this ?value WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            { ?other a <https://spdx.org/rdf/3.0.1/terms/Software/Package> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/AI/AIPackage> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage> }
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+          }
+        }
+        FILTER NOT EXISTS {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?name .
+          FILTER (?name = "bomsmith:cdx:service" || ?name = "bomsmith:cdx:nestedService")
+        }
+        { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?value } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id .
+          ?id <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?value .
+          FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?url . FILTER (STR(?url) = STR(?value)) } }
+        FILTER NOT EXISTS {
+          { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
+          ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl }
+          FILTER (<urn:bomsmith:fn:set.contains>("gitlab-purl-types", <urn:bomsmith:fn:purl.type>(STR(?purl))))
+        }
+      }""" ] .

@@ -13,7 +13,7 @@
 losses: the set of (pattern, node id, detail) rows of the report equals the rows of the TSV file.
 synthesized: the set of synthesized (location, value) pairs of the report equals the lines of the file.
 A line is a location, a tab, and the value. A location is written `document:<field>` or
-`<kind>:<id>:<field>`, and a value that is not a string is written as JSON. The reason is not compared.
+`<kind>:<id>:<field>` or `relationship:<from> <type> <to>`, and a value that is not a string is written as JSON. The reason is not compared.
 document: the two JSON documents are equal when the order of array members is ignored. A member
 that is written twice is a member that the other document does not hold once more, and the mode
 prints it as `extra member` or `missing member`.
@@ -102,6 +102,8 @@ def expected_loss_rows(lines):
 def location_text(loc):
     if loc["kind"] == "document":
         return f"document:{loc['field']}"
+    if loc["kind"] == "relationship":
+        return f"relationship:{loc['spdxElementId']} {loc['relationshipType']} {loc['relatedSpdxElement']}"
     return f"{loc['kind']}:{loc['id']}:{loc['field']}"
 
 

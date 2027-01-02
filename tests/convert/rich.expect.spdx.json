@@ -26,7 +26,6 @@
 			"checksum": {"algorithm": "SHA1", "checksumValue": "0707070707070707070707070707070707070707"}
 		}
 	],
-	"documentDescribes": ["SPDXRef-pkg"],
 	"annotations": [
 		{
 			"annotationDate": "2026-02-04T00:00:00Z",
@@ -152,6 +151,7 @@
 		}
 	],
 	"relationships": [
+		{"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": "SPDXRef-pkg"},
 		{
 			"spdxElementId": "SPDXRef-pkg",
 			"relationshipType": "CONTAINS",
@@ -159,9 +159,9 @@
 			"comment": "mk053-contains-comment"
 		},
 		{
-			"spdxElementId": "DocumentRef-other:SPDXRef-ext-pkg",
-			"relationshipType": "RUNTIME_DEPENDENCY_OF",
-			"relatedSpdxElement": "SPDXRef-pkg"
+			"spdxElementId": "SPDXRef-pkg",
+			"relationshipType": "DEPENDS_ON",
+			"relatedSpdxElement": "DocumentRef-other:SPDXRef-ext-pkg"
 		},
 		{"spdxElementId": "SPDXRef-model", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "SPDXRef-data"},
 		{"spdxElementId": "SPDXRef-file-a", "relationshipType": "GENERATES", "relatedSpdxElement": "NONE"},

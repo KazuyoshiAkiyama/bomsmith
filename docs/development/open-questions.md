@@ -1681,3 +1681,375 @@ For an SPDX 3.0.1 document of 91 MB with 117,098 elements, `convert spdx3 --loss
 | A. Change nothing (chosen) | The format and the check stay. The largest real SBOM at hand works, and `gzip -1` makes 26 MB of its loss list. | An input of 1 GB needs more memory than most computers have. |
 | B. Write equal losses as one entry with many places | An estimate gives 19,434 entries and half the size. | The format of the loss list becomes version 6. |
 | C. Do not read the written loss list again | The highest memory falls. | Nothing shows that the written file itself gives the input back. |
+
+## B82. An automatic patch release for a vulnerable dependency
+
+On 2026-12-31, the maintainer ordered a workflow that releases a fix of a vulnerable dependency without a person. The release may change only the dependencies, the version, and the changelog. It needs passed tests and a clean scan, and it must be a patch version. In every other case it stops and asks.
+
+Four trial runs on GitHub showed that the gate works, and on the same day the maintainer turned the workflow on without an approval of each release (rec-366 in the ledger). Every other release follows B44. [patch-release.md](patch-release.md) describes the workflow.
+
+| Point | Choice | Other option |
+| --- | --- | --- |
+| The start of a release | The tag of the last release. A function that is only on `main` never gets into a release without a decision. | The last commit of `main`. The tag is on `main`, but one other commit since the last release stops every automatic release. |
+| The versions of the crates | The versions of `main`, which passed the checks and the model there | The newest fixed version, chosen again. It is ready earlier, but nothing tested it on `main`. |
+| A fix that needs a minor update of a crate | It stops. | It goes on, as in `dependency-update`. A publication cannot be taken back, so the rule is stricter here. |
+| The right to publish | Trusted Publishing of crates.io | A stored token. It works for new crates too, but it can leak and stays valid. |
+
+## B83. Components that `merge` leaves twice
+
+A trial on 2027-01-01 with SBOMs of seven tools found packages that `merge` wrote several times without a message. Syft lists a GitHub Action once for each workflow, and B70 pairs no component when both sides have several candidates. cyclonedx-gomod adds `type=module` to a Package URL, and cargo-cyclonedx adds a local path. The maintainer answered that `merge` may reduce them, and that a line at the level of information is enough (rec-429 in the ledger). `diff` stays a plain comparison (rec-427).
+
+| Point | Choice | Other option |
+| --- | --- | --- |
+| Several candidates with one Package URL | They pair one to one, first with a component that has the same hashes and licenses. Different values are a disagreement, because the usage guide promises that one Package URL and version is one component (rec-430). | Join all of them, also inside one input. The output is smaller, but it loses what the input says about each place. |
+| Components whose Package URLs differ in qualifiers, and that no other rule pairs | They stay apart, and the `info:` line counts them. | Pair them when one only has more qualifiers, or when a local path differs. In the trial this wrote 372 fewer components of 51,030, but the review found merges that it stopped, packages with other checksums that it joined, and a run time that grew with the square of the count. |
+| The Package URL of components that another rule pairs | The one with more qualifiers. This is no disagreement. An entry for `purl` in the policy decides first. | Report a disagreement, as before. |
+
+## B84. The file of an SPDX 2.3 package in `diff`
+
+The conversion makes a `software_File` of `packageFileName`, and the checksums go to this file. In the trial of B83, `diff` of two npm SBOMs therefore reported 371 changes for 186 updates. The maintainer ordered a fix (rec-431 in the ledger), and `diff` stays a plain comparison (rec-427).
+
+- **`diff` and `drift` read the file name and its checksums as values of the package (adopted).** This is what the input says, so nothing is hidden. The report has the new field `fileName`. When one such file in either input says more than the conversion wrote, or when something else names it, both inputs keep all of these files as components. Otherwise a difference could disappear, or a difference that is not in the inputs could appear.
+- Leave out the change of the file when its package changes too. The report would then not say that a hash changed.
+- Change the conversion, so that the checksums stay on the package. The approved mapping says otherwise.
+- Do nothing. Each update of an npm package counts twice.
+
+`merge`, `slice`, and `notice` still see the file, because they write or read the SPDX 3 graph itself.
+
+## B85. One value in two notations in `merge`
+
+In the trial of B83, 2,120 of the 5,759 disagreements that `merge` reported were one value in two notations. They hid the real ones. The maintainer chose option A on 2027-01-01 (rec-444 in the ledger). When one input only adds details, the output has the value with more details. When both inputs have a value of their own, `merge` stops as before.
+
+| Kind | Example | Count |
+| --- | --- | --- |
+| CycloneDX `licenses`: details | `{"id": "MIT"}`, and cdxgen with `url` and `properties` | 1,643 |
+| CycloneDX `licenses`: order | `GPL-2.0-only` and `GPL-2.0-or-later` in Syft and in Trivy | 23 |
+| Package URL | `a@1:2.5` and `a@2.5?epoch=1`, or `distro=alpine-3.23.8` and `distro=3.23.8` | 94 |
+| Supplier | `Ann <ann@example.org>` in CycloneDX, and a name with a separate email in SPDX 2.3 | 360 |
+
+- **A. Fix all kinds, and take the email of a supplier apart in the conversion of CycloneDX (adopted).** The SPDX 3 output then has the email as an identifier, as for SPDX 2.3. `publisher` and `supplier.name` both change, because the suppliers of Syft and Trivy, which agree today, would differ otherwise. An extension property of the supplier keeps the original text, so `spdx3-to-cdx` writes the same text.
+- B. Fix the licenses and the Package URLs only. The conversion stays.
+- C. Fix the supplier only in the comparison of `merge`. The conversion stays, and the output keeps the email inside the name.
+- D. Do nothing. A policy can choose a side, but it also hides the real disagreements.
+
+With option A, 3,706 disagreements and 33 of 36 stopped merges stay. Of the suppliers, 67 still disagree: Syft writes a person, and Trivy writes an organization with the same name and email. `diff` compared the names without the email before this change too. `author` still keeps an email inside the name, because the decision does not name it.
+
+## B86. What `slice --scope runtime` takes
+
+`slice` read only the scope of a relationship (B73). For an image of Yocto, `--scope runtime` gave the image alone, because its packages are connected through builds with the scope `build`. For CycloneDX, development dependencies stayed, because CycloneDX has no scope on a dependency. In both cases nothing said so. The maintainer chose option A on 2027-01-02 (rec-466 in the ledger).
+
+- **A. Read builds and marks, and report the rest (adopted).** With `--scope runtime`, `slice` goes through a build to inputs with the purpose `install` or `archive`. With any `--scope`, it reads `scope: excluded` and `cdx:npm:package:development`. It reports a named component without a statement about its parts. The conversion and the output without `--scope` stay as they are.
+- B. Only report these cases. The output stays, and the reader has to find the components in another way.
+- C. Option A, and the conversion adds `contains` from the root to every component that no root reaches. Then every SBOM has contents, but the output states relationships that the input does not have.
+- D. Do nothing.
+
+`core-image-minimal` of Yocto 5.3.4 now gives 39 installed packages and one archive, and the CycloneDX SBOM of npm for axios 1.23.0 gives 26 packages, as its lock file does. cdxgen marks packages as development dependencies that runtime packages need, such as `mime-types` 2.1.35 for `form-data`. `slice` follows the mark and names them, because the mark is the statement of the input about the component itself.
+
+## B87. Contradicting and repeated dependencies in `merge`
+
+Two tools can state different dependencies for one component, and `merge` wrote both statements without a word (found in the design review, rec-446 in the ledger). In 30 of 130 pairs of real SBOMs, 460 components had "no dependencies" from one input and dependencies from the other. No single input had such a contradiction. The same dependency was in several relationships 17,580 times. The maintainer chose option A on 2027-01-02 (rec-459 in the ledger).
+
+- **A. Keep every dependency and correct the statement that contradicts it (adopted).** `merge` removes `NoneElement`, and changes `completeness` from `complete` to `noAssertion` when another relationship has a dependency that the list lacks. It reports both. It states each dependency once for each scope. An extra dependency is safer than a missing one, which can hide a vulnerability.
+- B. Stop, as for a disagreement of B72. A person decides each case, but 16 of the 30 pairs that pass today would stop.
+- C. Only report the contradiction. The output keeps the statements of both inputs and contradicts itself.
+- D. Do nothing.
+
+After the change, the 130 pairs in both orders have no contradiction, 216 dependencies in several relationships instead of 35,160, and the same number of merges that pass without a policy, 136 of 260. The 184 remaining repetitions that were read have one relationship with a scope and one without, which say different things. The rule reads all `dependsOn` relationships of the output, so it also corrects an input that contradicts itself. The comment of a removed statement is removed with it, and so are annotations and relationships about it. A repeated dependency stays in a relationship that a collection or another element refers to. Relationships with a start or end time stay as they are. When two inputs state one dependency, the output no longer shows that both did.
+
+## B88. Which builds `merge` takes as one
+
+`merge` joined two `build_Build` elements when all their properties were equal. The 12 builds of Zephyr 4.5.1 have only `build_buildType` and `build_parameter`, so builds of two products can become one, which then says that each product came from the sources of both (found in the design review, rec-446 in the ledger). The maintainer chose option B on 2027-01-02 (rec-471 in the ledger).
+
+- A. Join builds only with one IRI. The rule is simple, but an SBOM that was written again with another namespace doubles its builds.
+- **B. Join builds with one IRI, or with equal properties, inputs, and outputs (adopted).**
+- C. Keep the rule and report it. The output keeps the wrong statement.
+- D. Do nothing.
+
+`build_buildId` alone is no evidence, because all 875 builds of two Xen SBOMs have the value `o:3`. Two builds without a known input or output stay apart, because nothing shows that they are one. This case was not part of the question to the maintainer.
+
+Two Yocto images share 114 builds by IRI and still give 257 builds from 371. The five SPDX 3 files of Zephyr 4.5.1, merged with a copy in another namespace, give 13 builds from 24 when the file with the sources comes first. The thirteenth has an empty file as an input, which `merge` does not join. With the build file first, all 24 stay, because the sources of the copy are not known yet. The build file alone, merged with its copy, also gives 24, because its inputs are in other files.
+
+When two inputs give one IRI to relationships of builds that stay apart, `merge` exits with 2, as for every IRI with two contents. Before, it joined the builds and passed.
+
+## B89. Who states a license that only the later input has
+
+When the first input had `NoAssertion` and a later one had a license, `merge` put the license into the relationship of the first input. Its `creationInfo` stayed, so the license became a statement of the first author. This happened for 2,341 licenses in 30 of 260 merges of real SBOMs (found in the design review, rec-446 in the ledger). The maintainer chose option A on 2027-01-02 (rec-473 in the ledger).
+
+- **A. Take the relationship of the later input as it is, and remove the earlier one (adopted).** The output no longer has the fact that the first input did not know the license. Annotations and relationships about the earlier one go with it, and `leftOut` names them. An annotation in a later file about it keeps its `import`, so its subject is outside the output.
+- B. Keep both relationships. The output then has an unknown and a known license for one component.
+- C. Report it with an `info:` line. The output keeps the wrong author.
+- D. Do nothing.
+
+## B90. What `slice` does with each relationship type
+
+The table of B73 followed 32 of the 59 types of SPDX 3.0.1 in one way. In the design review (rec-446 in the ledger), `NoneElement` joined components that have nothing in common, `testedOn` brought the parts of another product into the output, and the 583 child builds of Xen were followed in the wrong direction. The maintainer chose option A on 2027-01-02 (rec-460 in the ledger).
+
+- **A. Give every type its own treatment (adopted).** `TYPES` in `slice.rs` has the table, and `docs/slicing.md` has it for users. A test compares both for each type.
+- B. Correct only the two errors with `NoneElement` and with builds. The default output stays almost the same.
+- C. Only describe the behavior in the documents.
+- D. Do nothing.
+
+These details were not in the question to the maintainer:
+
+- `packagedBy` leads from the packaged form to its content, but not back. An output for one package must not name a bundle that has other products too.
+- `hasInput`, `hasOutput`, and `generates` without a scope count as `build`, because their definitions describe how an element was made. `usesTool` counts as every scope except `runtime`, because a tool can belong to any other phase.
+- Tests are software with dependencies of their own, so `slice` continues from `hasTest`.
+- With `--scope runtime`, `slice` does not go from a parent build to child builds when the relationship has the scope `build`.
+
+The maintainer also decided that a slice of a merged SBOM may have parts that only another input states (rec-461 in the ledger). `docs/slicing.md` describes it, and no `info:` line reports it.
+
+## B91. What `slice` reports as left out
+
+B73 promises that `slice` does not name a hidden component and that the report says what is missing. The design review (rec-446 in the ledger) found places where neither was true. The maintainer chose option A on 2027-01-02 (rec-462 in the ledger).
+
+- **A. Correct all of them (adopted).** The report counts by type the relationships that name a selected component and are not in the output.
+- B. Correct only the leaks and the output that is not valid. The report keeps its form.
+- C. Only describe it in the documents.
+- D. Do nothing.
+
+These details were not in the question to the maintainer:
+
+- The count includes the relationships of components that use the selected ones. The report is for the person who runs `slice`, and not for the customer.
+- A relationship or an annotation stays only with what it is about. A reference from another element does not bring it into the output.
+- `compositions` of CycloneDX names components by the `bom-ref` of the input, which changes with the new document. `slice` leaves it out also when every component stays.
+- `slice` follows a relationship whose `endTime` is over, as before, and the document says so.
+
+## B92. The direction of `DYNAMIC_LINK` and `FILE_MODIFIED`
+
+The SPDX migration table at commit `10e4b14` of https://github.com/spdx/using swapped the ends of `DYNAMIC_LINK` and not those of `FILE_MODIFIED`. bomsmith followed it. The definitions in SPDX 2.3.1 and SPDX 3.0.1 give the opposite for both types. SPDX corrected the two rows in commit `80eba34d` (2026-11-17) after https://github.com/spdx/using/issues/37. The maintainer chose option A on 2027-01-02 (rec-464 in the ledger).
+
+- **A. Follow the corrected table in both rows (adopted).** No other relationship row differs between the two commits.
+- B. Correct only `DYNAMIC_LINK`.
+- C. Do nothing.
+
+An SPDX 3 file that an earlier version converted keeps the wrong direction. bomsmith cannot tell it from a correct file, so the changelog asks users to convert the SPDX 2.3 file again. Spdx-Java-Library still swapped `DYNAMIC_LINK` on 2027-01-02, so its output differs from that of bomsmith.
+
+## B93. Other checksums for one distribution file in `merge`
+
+`merge` stopped when the checksums of a package differed, but not when SPDX 2.3 also had `packageFileName`. The conversion then gives the checksums to a file of the package, and the output had two files with one name. The options were a disagreement, an `info:` line, or nothing. The maintainer decided on 2027-01-02 that the newer information replaces the older one with a warning, if there is a way to tell which is newer (rec-486 in the ledger).
+
+There is a way: `created` in the creation information of the file. SPDX 2.3 requires it for a document, and each of 6,251 real SPDX 2.3 files had it. It is the date of the SBOM and not of the file.
+
+These details were not in the question to the maintainer:
+
+- With equal or unreadable dates, `merge` reports a disagreement. To take the later input would be a guess.
+- `merge` compares the files of each package after it has read all inputs, so the order of the inputs has no effect. A first version compared each input with the output so far. There, an older file could win among three inputs, and a file that two packages share changed for both.
+- The link from the package to the older file goes, and the file element too when nothing else refers to it. To change only the checksum would leave licenses and weak hashes of other content on the newer file.
+- A `resolve` entry for `hashes` decides before the date does.
+- Checksums of the package itself still give a disagreement. The decision was about the distribution file.
+- Two inputs with one namespace can give one IRI to both files. `merge` then joins them as one element, and the checksums are a disagreement as before.
+- When one input has the checksum on the package and the other one on the file, `merge` does not compare them.
+
+## B94. Contradicting values in properties with several values
+
+SPDX 3 allows several values of `supportLevel`, `ai_metric`, and `ai_hyperparameter`, so `merge` kept all of them. The output could state `support` and `endOfSupport` for one component. The maintainer chose option A on 2027-01-02 (rec-488 in the ledger).
+
+- **A. The newer SBOM decides, with a warning, as in B93 (adopted).** Equal dates give a disagreement. `noAssertion` gives way to another value.
+- B. Always a disagreement.
+- C. Do nothing.
+
+These details were not in the question to the maintainer:
+
+- The newest input decides about all values of the field, so it can also withdraw a value. Values that one input states together do not contradict each other. SPDX 3.0.1 defines `deployed` as an addition to `support`.
+- With equal dates, more values of the same kind are more detail and not a disagreement, as `support` beside `support` and `deployed`.
+- For the AI fields, only values of one key are compared.
+- `software_contentIdentifier` still keeps both values. It identifies content, as a hash does, and was not in the question.
+- None of ten real SPDX 3 files had one of these fields, so only made examples tested the rule.
+
+## B95. The newer input when the dates do not decide
+
+B93 and B94 gave a disagreement when two inputs had equal dates. The usage of `merge` then became `OLD NEW...`, so the order also says which input is newer. The maintainer chose option A on 2027-01-02 (rec-491 in the ledger).
+
+- **A. With equal or absent dates, the later input counts as the newer one, with a warning that the order decided (adopted).** Different dates decide as before.
+- B. Ignore the dates and always take the later input.
+- C. Do nothing. Equal dates stay a disagreement.
+
+When one of more than two inputs has no date, the order alone decides about that value. A mix of dates and order could otherwise have no newest input: the first is newer than the second by date, the second newer than the third by order, and the third newer than the first by order.
+
+## B96. What an input says about itself after a merge
+
+B72 gives the merged document one `software_Sbom`. The output had the `software_sbomType`, the annotations, and the external identifiers of every input document on it, so a review of one input became a review of the whole output. In a merge of the SBOMs of cdxgen and Syft for axios 1.23.0, 1,072 packages were in an SBOM of the type `source`, and only cdxgen had stated this.
+
+The question to the maintainer (rec-494 in the ledger) had three options: one `software_Sbom` for each input, leaving the statements out with a warning, or nothing. The maintainer decided on 2027-01-02 that the output has one `software_Sbom`, made by bomsmith, and that the design for the statements of the inputs follows from this.
+
+- A statement that every input SBOM makes stays on the new document or `software_Sbom`.
+- bomsmith quotes every other one in an annotation on the new `software_Sbom`, one for each input. The author of the annotation is bomsmith, because the author of the quoted statement did not speak about the merged SBOM. The quote has every property of the statement as JSON, so nothing is lost and a text with several lines cannot look like another statement.
+- What refers to a quoted statement is quoted too. A `software_Sbom` that is not a root of its document stays, because it describes only a part of the input.
+- The annotation names the input by its name, identifier, and date, and not by its file, because a path can be private and makes the output depend on the computer.
+- Relationships of the types `describes` and `contains` stay. The output still describes and contains their targets.
+- A merge of only VEX documents keeps its rules. Its document needs `externalRef` for the origin of each input.
+
+`software_sbomType` can have several values in SPDX 3.0.1, so all types of all inputs on the output would also conform. This was not chosen, because an input without a type would then get one.
+
+## B97. Rule packs for commercial SCA products
+
+A commercial product skips a component that does not meet its conditions, often without a message. The SBOM is valid, so `validate` finds nothing. The maintainer chose option A on 2027-01-02 (rec-498 in the ledger), with Black Duck, Mend, GitLab, Checkmarx, and Snyk first.
+
+- **A. A rule pack for each product (adopted).** The conversion does not change. A pack cannot examine the format or the size of the file.
+- B. An external file with the conditions, which `validate` applies to the original file.
+- C. A conversion that rewrites values for the product. This contradicts B35.
+- D. Do nothing.
+
+Two shapes of A were compared.
+
+- **Each pack has its own rules and its own set of Package URL types (adopted).** The conditions of the products differ in what they read without a Package URL, and one product can change alone.
+- One shared shape with the set as a parameter. `set.contains` takes only a literal name, and the messages would not name the product.
+
+Without the new host function `purl.type`, each rule needs a pattern with every type, which repeats the grammar of `purl.valid`.
+
+- A violation means that the documentation says that the product skips or does not identify the component. A warning means that the result depends on a setting or a format, or is not documented.
+- The documentation of Black Duck names only `externalIdentifier` as the place of a Package URL in SPDX 3. Which place bomsmith writes is a question of its own (rec-501).
+- The only root of an SBOM is the product itself, so the rules about components do not apply to it. With several roots, they apply to each one. A CycloneDX document without `metadata.component` and with one component therefore gives no result, because the conversion makes this component the root.
+- After the conversion, the type name of a Black Duck identifier is lost, and its UUID stays. A component with such a UUID and no usable Package URL gives a warning.
+- The documentation of Black Duck does not say how it treats a withdrawn or amended VEX statement, so these do not count in `VexConflict`. Two `security_Vulnerability` elements with one identifier count as one vulnerability.
+- A pattern of a query starts with a value that is known, or with a class. The engine reads every element for a pattern without one, which made the rules quadratic.
+- The conversion does not keep that a component was inside another one. A component of the type `file` becomes a `software_File`, which the packs do not read.
+- No product was available for a test.
+
+## B98. A Package URL in two places of SPDX 3
+
+The documentation of Black Duck names `externalIdentifier` as the place of a Package URL in SPDX 3, and the conversion writes a single one only to `software_packageUrl`. The maintainer chose option B on 2027-01-02 (rec-501 in the ledger).
+
+- A. Always write both.
+- **B. Write both with an option of `convert`, and keep the default (adopted).** The option is `--repeat-purl`.
+- C. Do nothing.
+
+The option adds to the converted graph, so it is one step for SPDX 2.3 and CycloneDX. The conversions back to SPDX 2.3 and CycloneDX read two equal values as one. They count an `externalIdentifier` that only repeats `software_packageUrl` as `other-form`, which is no loss. The order of an array can differ, because it is not kept (`docs/loss-list.md`). A package with several Package URLs already has them in `externalIdentifier` and does not change. Nobody tested Black Duck with either form.
+
+## B99. Unknown values of SPDX 3, and a version in only one input
+
+`merge` promised that an absent value does not disagree, and stopped on the SPDX 3 forms of an unknown value and on one IRI with a version in only one input. The maintainer chose option A on 2027-01-02 (rec-503 in the ledger).
+
+- **A. Correct both (adopted).**
+- B. Correct only the unknown values. One IRI with a version in only one input still exits with 2.
+- C. Do nothing.
+
+`is_unknown` in `merge.rs` decides for a field with one value, for a field with several values, and for the comparison of two elements with one IRI. An unknown value stays when no input has a known one. An unknown `to` still disagrees with a known one in two relationships with one IRI, because `completeness` can say that the unknown list is complete.
+
+Two components with different IRIs, one name, and one version were also one when both suppliers were unknown. `merge` now leaves them apart, and `diff` and `drift` do not change.
+
+A supplier agent with the name `NOASSERTION` is still a known value when another input names the supplier. No SBOM at hand has one.
+
+The version of a Package URL counts as a version, with the epoch in either notation. A component can state its version in two notations, such as `v1.0` and `pkg:github/o/app@1.0`. One equal notation is enough.
+
+`pkg:npm/app` and `pkg:npm/app@1` still disagree. A rule that took the one with the version let a contradicting version of a third input pass, so it was removed.
+
+A license relationship with one IRI still stops when the later input has `NoAssertionLicense` and the earlier one a license. The other order gives the license.
+
+One IRI with the version 1 in one input and `pkg:npm/app@2` in the other still exits with 2, unless a later rule pairs the two components, such as an equal hash. That rule did not compare the two versions before either. An SBOM that uses one IRI for two versions and leaves one of them out gives one component, which is the risk of option A.
+
+## B100. Order of licenses, and a relationship whose ends become one
+
+`merge` paired the license relationships of a component by position, and wrote a relationship from a component to itself when it joined both ends. The maintainer chose option A on 2027-01-02 (rec-504 in the ledger).
+
+- **A. Correct both (adopted).**
+- B. Correct only the licenses.
+- C. Do nothing.
+
+`pair_by_content` pairs by IRI, content, and license, in this order, with the license values that `diff` compares. The position still decides when the two inputs group the licenses differently, such as one relationship with two licenses and two relationships with one. A component with one relationship in each input needs no such search.
+
+Three limits stay. A component with one relationship in each input joins them, so a comment on `NOASSERTION` can disagree with a comment on `MIT`. When two relationships have one license and say different things, such as a comment in one and the completeness in the other, the first match can disagree although another match would not. When two inputs use one identifier for two relationships, and the targets of one of them leave, `merge` no longer stops.
+
+When a relationship leaves the output, nothing in a later input can refer to it either. `Merger` therefore keeps the identifiers in `removed`. This also covers a license relationship that loses against another one.
+
+`remove_joined_targets` compares the two ends before it renames them. A relationship of an input to itself therefore stays without a record of such relationships. The alternative, a pass over the output, would need this record. The real SBOMs of axios and ripgrep have such relationships.
+
+## B101. Files that `merge` joins, and files that it reports
+
+`merge` joined files by name and SHA-256 alone. `./LICENSE` of two packages became one file, with the copyright text of one of them, or the merge stopped when both had a text. A file or a vulnerability that stayed twice had no message. Decided by the maintainer on 2027-01-02.
+
+- **A. Correct both (adopted).**
+- B. Add only the message.
+- C. Do nothing.
+
+`pair_in_same_container` runs after every rule for packages. Its key has the container, the name, and the hash, and it runs again until it finds no new pair, because a file contains snippets and can contain files. The alternative, a check of the container after the pairing, fails when one input has the file in two packages. The order then decides which file pairs, and the check can only reject that pair.
+
+Syft states the container of a file in SPDX 2.3 and not in CycloneDX. An absent container contradicts nothing, so such a file joins when each input has one candidate. Without this rule, 22 files of `cli` in two SBOMs of one scan stayed twice. With several candidates, the report has all of them.
+
+The root of a Syft scan has no Package URL and no version, so the roots of two scans do not join. Their files stay apart too: 18 files of `cli` in two versions.
+
+SHA-1 still joins no files, because two contents can have one SHA-1. Two Android images from `ci.android.com` have 3,865 names with one SHA-1 in both. Of these, 1,949 are in no component, and the report has them. The others are in `PRODUCT` packages with different versions, and the report does not have them.
+
+The document and its `software_Sbom` are not containers, because each input has its own, and `merge` replaces both with one. An IRI that a later input defines for another package means that package.
+
+An input can have one package several times. The rules for packages then pair the copies by their order. When the order differs, equal files of the copies stay apart. To pair the copies by their files is a change of the rules for packages and not part of this decision.
+
+Two files that contain each other join no files of another input, because each of them waits for the other. The pairing also repeats for each level of files in files: a chain of 5,000 files takes 34 s. No real SBOM has either of them.
+
+## B102. The CycloneDX type of a package without a purpose
+
+The conversion writes `application` for a package without a purpose, as the description of `type` in the [schema of CycloneDX 1.6.1](https://raw.githubusercontent.com/CycloneDX/specification/1.6.1/schema/bom-1.6.schema.json) says. Mend reads only `library` and `framework`, and GitLab skips `application` too, according to their documentation. The maintainer chose option A on 2027-01-02 (rec-506 in the ledger).
+
+- **A. Write `library` with an option of `convert`, and keep the default (adopted).** The option is `--assume-library`.
+- B. Always write `library`.
+- C. Do nothing.
+
+The option applies to a `software_Package` that has a `software_packageUrl`, no `software_primaryPurpose`, and no `software_additionalPurpose`. It does not apply to the package in `metadata.component`. Syft wrote six real projects both as SPDX 2.3, which has no purpose for these packages, and as CycloneDX. Of the 1,260 packages that meet the conditions, its CycloneDX files have `library` for 1,259. The other one is the interpreter `python` of a container image, an `application`. Without the condition of the Package URL, the option would also write `library` for six launchers that Syft calls `application`. Nobody tested Mend or GitLab.
+
+## B103. `documentDescribes` or a `DESCRIBES` relationship
+
+SPDX 2.3 JSON has two forms for what a document describes. The conversion to SPDX 2.3 wrote only `documentDescribes`, and FOSSA documents only the relationship. The maintainer first chose to write both, asked why the relationship alone is not enough, and then chose option D on 2027-01-02 (rec-508 in the ledger).
+
+- A. Write both.
+- B. Write both with an option.
+- C. Do nothing.
+- **D. Write only the `DESCRIBES` relationship (adopted).**
+
+The [schema of SPDX 2.3.1](https://github.com/spdx/spdx-spec/blob/v2.3.1/schemas/spdx-schema.json) marks `documentDescribes` as deprecated, because it repeats the relationship. The [schema of SPDX 2.3](https://github.com/spdx/spdx-spec/blob/v2.3/schemas/spdx-schema.json) does not. The Python library of SPDX reads the field and does not write it. Of 3,024 real SPDX 2.3 files, 3,023 have the relationship and 2 have the field.
+
+Mend documents that it reads `documentDescribes` and treats every package as a direct dependency when the field is absent. Nobody tested the products. An option that writes the field can follow when a user needs the hierarchy in Mend.
+
+Two shapes were compared. The converter adds the relationships to the document, so JSON and tag-value get the same content. The other shape, a rule in the JSON writer, would also rewrite documents that no conversion made. The conversion from SPDX 2.3 treats the field like `hasFiles`: each member is `relationship-source`.
+
+## B104. The identifiers of Black Duck in SPDX 3
+
+Black Duck uses its own identifiers before the Package URL to find a component, according to its [field mapping](https://docs.blackduck.com/r/blackduck/2026.11/black-duck-documentation/sbom-import-field-mapping.html). SPDX 2.3 has their names in `referenceType`, and `ExternalRefType` of SPDX 3.0.1 has no such value. The conversion wrote `other` and lost the name. The maintainer chose option A on 2027-01-02 (rec-510 in the ledger).
+
+- **A. Write the name to the `comment` of the `ExternalRef`, read it in the conversion to SPDX 2.3, and write the properties of Black Duck in CycloneDX (adopted).**
+- B. Only the round trip of SPDX 2.3.
+- C. Do nothing.
+
+The rule applies to every type that the mapping table does not have. The type is the first line of the comment, because a type has no white space and most comments have several words. A separator on one line would read `Note: see x` as the type `Note`. The cost is a comment of one word: of 12,225 real files, the CycloneDX files have 15 such comments on a reference of the type `other`, all `support` or `privacyPolicy`, and these become the type in SPDX 2.3.
+
+CycloneDX has no type `npm`, so such a reference becomes `other` there. When its comment is one word, that word is the type after the conversion from this CycloneDX file to SPDX 2.3.
+
+The entry in `externalReferences` stays beside the property, so that a file that goes through CycloneDX gives the types back in SPDX 2.3. The properties of a CycloneDX input stay in the extension of SPDX 3, and the conversion to SPDX 2.3 does not read them.
+
+The field mapping names `ExternalRef` for SPDX 3 and links to `ExternalIdentifier`. No exported SPDX 3 file is public, and nobody tested the product (rec-514). The public SPDX Java library writes an unknown type as `other` too and drops the name.
+
+## B105. An edit of the output that `restore` cannot give back
+
+A person can edit the output of a conversion before `restore`. An edit that the input format has no place for, such as `supportLevel` toward SPDX 2.3, disappeared, and the report had `givesInputBack: true`. The maintainer chose option A on 2027-01-02 (rec-507 in the ledger).
+
+- **A. Print a `warning:` line and list the values in the report (adopted).**
+- B. Only document it.
+- C. Do nothing.
+
+`restore` converts the restored document again and compares the result with the edited output, as the loss list does for a conversion. This needs no second list of what each format can hold.
+
+- The loss list does not record the options of the conversion, so `restore` tries each one that changes an output. Two options exist for an SPDX 3 output and two for a CycloneDX output.
+- A derived identifier ends with 8 or 16 hexadecimal digits. It changes with the values that it comes from, so its change is not reported. An element that a person named in this form, and renamed, is not reported either.
+- The name of a component with no `bom-ref` comes from its position, and the restoration changes the order. Pairing by identifier then compared two different components, so `restore` also pairs these elements by content and takes the result with the fewest differences.
+- The list has both sides of each difference. A list of only the values of the edited output did not show a value that the person removed and the loss list brought back.
+- Of 1,169 restorations of real and test files whose bytes changed and whose content did not, 6 report values, all for test files with several `fileTypes` or CPE names. Of 239 CycloneDX documents of the tests, random ones do too, because several of their components have the same name and no `bom-ref`. None of 76 real CycloneDX files has a component with no `bom-ref`.
+- Of 1,078 random edits, 5 left the restored document unchanged and were not reported. All 5 changed `element` of a document, which the list leaves out.
+- The second conversion costs time only for an edited output: 20,000 packages took 9.9 s instead of 2.7 s in the worst case of one run.
+
+## B106. The SPDX 2.3 type of a dependency with a scope
+
+SPDX 2.3 has a type for a dependency with a scope only from the dependency to its user, such as `RUNTIME_DEPENDENCY_OF`. The documentation of Checkmarx names `DESCRIBES` and `DEPENDS_ON`, and the one of Mend says that only top-down types are supported. The code of GitHub's SPDX submission action reads `DEPENDS_ON` and ignores `DEPENDENCY_OF`. FOSSA lists both directions. The maintainer decided on 2027-01-02 (rec-530 in the ledger).
+
+- **Write `DEPENDS_ON`, and keep the type of the scope with an option (adopted).** The option is `--keep-dependency-scope`.
+- Write `DEPENDS_ON` with an option.
+- Write both relationships with an option. A reader can count the dependency twice.
+- Do nothing.
+
+[SPDX 2.3.1](https://spdx.github.io/spdx-spec/v2.3/relationships-between-SPDX-elements/) defines `DEPENDS_ON` for a package that needs the other one to build and run, so the output stays true for the scopes `build` and `runtime`. For `development` and `test`, a reader cannot tell the dependency from one that ships. The report therefore has the scope as a loss.
+
+- The rule covers only `dependsOn`. `usesTool` with a scope has no type without one.
+- A retreated entry with a scope follows the rule too. A retreated `DEPENDENCY_OF` stays as it is, because it loses nothing.
+- `restore` treats a `LifecycleScopedRelationship` and a `Relationship` as one type when somebody changed the output. Otherwise a removed dependency comes back. After such a change, the scopes of the other dependencies stay lost.
+- The round trips in `examples/` use the option, because they show a conversion that loses nothing.
+- The conversion from SPDX 2.3 does not change. Its loss list compares with the form that keeps the scope, so the scope is no loss there.
+- Of 6,231 real SPDX 2.3 files, 1,556 have `RUNTIME_DEPENDENCY_OF`, 637 `BUILD_DEPENDENCY_OF`, and 2 `DEV_DEPENDENCY_OF`. In a sample of 63 files with `RUNTIME_DEPENDENCY_OF`, the conversion to SPDX 3 and back lost nothing in 62 before this decision. It now loses the scope in all 63, so `--fail-on-loss` exits with 3. `restore` gives the SPDX 3 file back in all 63.
+- Nobody tested the products.

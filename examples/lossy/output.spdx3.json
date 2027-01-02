@@ -118,6 +118,7 @@
       "externalRef": [
         {
           "type": "ExternalRef",
+          "comment": "custom-type",
           "externalRefType": "other",
           "locator": [
             "x"

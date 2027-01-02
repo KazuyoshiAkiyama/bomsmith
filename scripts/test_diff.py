@@ -280,6 +280,99 @@ class Diff(unittest.TestCase):
                 self.assertEqual((p.returncode, report), (2, None))
                 self.assertIn("new", p.stderr)
 
+    def with_file(self, version, digit, file_name="node_modules/a", **more):
+        checksums = [{"algorithm": "SHA256", "checksumValue": digit * 64}]
+        return spdx2(package("a", version, f"pkg:npm/a@{version}", packageFileName=file_name, checksums=checksums), **more)
+
+    def test_an_update_of_a_package_with_a_file_name_is_one_change(self):
+        report = self.diff(self.with_file("1", "1"), self.with_file("2", "2", "node_modules/b/a"))
+        self.assertEqual((report["components"]["added"], report["components"]["removed"], report["relationships"]), ([], [], {"added": [], "removed": []}))
+        [(name, fields)] = changes(report)
+        self.assertEqual((name, fields), ("a", {"version": (["1"], ["2"]), "purl": (["pkg:npm/a@1"], ["pkg:npm/a@2"]), "fileName": (["node_modules/a"], ["node_modules/b/a"]),
+                                                "hashes": (["sha256:" + "1" * 64], ["sha256:" + "2" * 64])}))
+
+    def test_a_blank_file_name_beside_an_update(self):
+        documents = [self.with_file("1", "1"), self.with_file("2", "2")]
+        for document in documents:
+            document["packages"].append(package("root", "1", id="root", packageFileName=""))
+        report = self.diff(*documents)
+        self.assertEqual((report["components"]["added"], [name for name, _ in changes(report)]), ([], ["a"]))
+
+    def made(self, digit, edit):
+        from test_merge import as_spdx3
+        document = as_spdx3(self.with_file("1", digit))
+        nodes = document["@graph"]
+        one = lambda test: next(n for n in nodes if test(n))
+        edit(nodes, one(lambda n: n["type"] == "software_Package"), one(lambda n: n["type"] == "software_File"),
+             one(lambda n: n.get("relationshipType") == "hasDistributionArtifact"))
+        return document
+
+    def test_what_a_file_says_beyond_its_name_and_hashes_is_a_difference(self):
+        def other(nodes, package, file, type, **more):
+            nodes.append({"type": type, "spdxId": "https://e.org/more", "creationInfo": file["creationInfo"], **more})
+
+        def supplier(nodes, package, file, relationship):
+            other(nodes, package, file, "Organization", name="Evil")
+            file["suppliedBy"] = "https://e.org/more"
+
+        def scope(nodes, package, file, relationship):
+            relationship.update(type="LifecycleScopedRelationship", scope="build")
+
+        def hash_moves(nodes, package, file, relationship):
+            package["verifiedUsing"] = file.pop("verifiedUsing")
+
+        def second_relationship(nodes, package, file, relationship):
+            other(nodes, package, file, "Relationship", relationshipType="contains", to=[file["spdxId"]], **{"from": package["spdxId"]})
+
+        def verification_code(nodes, package, file, relationship):
+            file["verifiedUsing"] = [{"type": "PackageVerificationCode", "algorithm": "sha1", "hashValue": "a" * 40}]
+
+        for edit in (supplier, scope, hash_moves, second_relationship, verification_code):
+            with self.subTest(edit.__name__):
+                report = self.diff(self.made("1", lambda *_: None), self.made("1", edit))
+                self.assertTrue(report["components"]["changed"] or report["relationships"]["added"], report)
+                self.assertEqual((report["components"]["added"], report["components"]["removed"]), ([], []))
+
+    def test_a_file_of_something_that_is_no_component(self):
+        def document(name):
+            def edit(nodes, package, file, relationship):
+                nodes.append({"type": "Organization", "spdxId": "https://e.org/more", "creationInfo": file["creationInfo"], "name": "X"})
+                relationship["from"] = "https://e.org/more"
+                file["name"] = name
+            return self.made("1", edit)
+        self.assertEqual(changes(self.diff(document("x"), document("y"))), [("x", {"name": (["x"], ["y"])})])
+
+    def test_an_annotation_of_a_file_is_no_difference(self):
+        def annotate(nodes, package, file, relationship):
+            nodes.append({"type": "Annotation", "spdxId": "https://e.org/note", "creationInfo": file["creationInfo"],
+                          "annotationType": "other", "statement": "s", "subject": file["spdxId"]})
+        self.assert_same(self.made("1", lambda *_: None), self.made("1", annotate))
+
+    def test_packages_that_share_a_file_have_no_difference_to_themselves(self):
+        def share(nodes, package, file, relationship):
+            nodes.append({**package, "spdxId": "https://e.org/alias", "name": "alias"})
+            nodes.append({**relationship, "spdxId": "https://e.org/more", "from": "https://e.org/alias"})
+        document = self.made("1", share)
+        for _ in range(8):
+            self.assert_same(document, document)
+
+    def test_a_license_that_an_input_only_names_has_this_name(self):
+        def document(*names):
+            return cyclonedx({"name": "a", "version": "1", "licenses": [{"license": {"name": name}} for name in names]})
+        [(_, fields)] = changes(self.diff(document("My license"), document("x y" * 30)))
+        old, new = fields["declaredLicense"]
+        self.assertIn('"My license"', old[0])
+        self.assertIn('"' + "x y" * 20 + '..."', new[0])
+        self.assertNotIn("LicenseRef-bomsmith", old[0] + new[0])
+
+    def test_two_names_of_licenses_that_differ_look_different(self):
+        def document(*names):
+            return cyclonedx({"name": "a", "version": "1", "licenses": [{"license": {"name": name}} for name in names]})
+        for old, new in [(["x" * 80 + " A"], ["x" * 80 + " B"]), (['a b" AND "c d'], ["a b", "c d"]), (["My license"], ["My license "])]:
+            with self.subTest(old=old):
+                [(_, fields)] = changes(self.diff(document(*old), document(*new)))
+                self.assertNotEqual(*fields["declaredLicense"])
+
 
 if __name__ == "__main__":
     unittest.main()

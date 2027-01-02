@@ -1,0 +1,5 @@
+[pack]
+id = "blackduck"
+version = "2027-01-02"
+title = "Black Duck SCA, import of an SBOM"
+status = "draft"

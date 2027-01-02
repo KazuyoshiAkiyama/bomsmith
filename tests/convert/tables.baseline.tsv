@@ -16,12 +16,12 @@ rel	DEV_DEPENDENCY_OF	dependsOn	true	development
 rel	DEV_TOOL_OF	usesTool	true	development
 rel	DISTRIBUTION_ARTIFACT	hasDistributionArtifact	false	-
 rel	DOCUMENTATION_OF	hasDocumentation	true	-
-rel	DYNAMIC_LINK	hasDynamicLink	true	-
+rel	DYNAMIC_LINK	hasDynamicLink	false	-
 rel	EXAMPLE_OF	hasExample	true	-
 rel	EXPANDED_FROM_ARCHIVE	expandsTo	true	-
 rel	FILE_ADDED	hasAddedFile	true	-
 rel	FILE_DELETED	hasDeletedFile	true	-
-rel	FILE_MODIFIED	modifiedBy	false	-
+rel	FILE_MODIFIED	modifiedBy	true	-
 rel	GENERATED_FROM	generates	true	-
 rel	GENERATES	generates	false	-
 rel	HAS_PREREQUISITE	hasPrerequisite	false	-

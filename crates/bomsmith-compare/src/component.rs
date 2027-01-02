@@ -11,7 +11,7 @@ use bomsmith_model::vocabulary::{iri, member, short};
 use crate::document::is_a;
 use crate::text::{canonical_expression, canonical_purl, digest, joined, names_in, with_names};
 
-const PACKAGE: &str = "package";
+pub(crate) const PACKAGE: &str = "package";
 const CLASSES: [(&str, &str); 5] = [
     ("software_Package", PACKAGE),
     ("software_File", "file"),
@@ -29,18 +29,20 @@ pub enum Field {
     Supplier,
     DeclaredLicense,
     ConcludedLicense,
+    FileName,
     Hashes,
     Class,
 }
 
 impl Field {
-    pub(crate) const ALL: [Field; 8] = [
+    pub(crate) const ALL: [Field; 9] = [
         Field::Name,
         Field::Version,
         Field::PackageUrl,
         Field::Supplier,
         Field::DeclaredLicense,
         Field::ConcludedLicense,
+        Field::FileName,
         Field::Hashes,
         Field::Class,
     ];
@@ -53,6 +55,7 @@ impl Field {
             Field::Supplier => "supplier",
             Field::DeclaredLicense => "declaredLicense",
             Field::ConcludedLicense => "concludedLicense",
+            Field::FileName => "fileName",
             Field::Hashes => "hashes",
             Field::Class => "class",
         }
@@ -178,17 +181,55 @@ impl Sbom {
     }
 
     pub fn new(graph: &Graph, classes: &HashSet<Iri>) -> Sbom {
+        Sbom::with_package_files(graph, classes, &HashMap::new())
+    }
+
+    /// The `packageFileName` of SPDX 2.3 and its checksums are values of the package here,
+    /// unless one of the files says more than the conversion wrote.
+    pub fn both_with_file_names(graphs: [&Graph; 2], classes: &HashSet<Iri>) -> [Sbom; 2] {
+        let [Some(old), Some(new)] = graphs.map(package_files) else {
+            return graphs.map(|graph| Sbom::new(graph, classes));
+        };
+        let [old_graph, new_graph] = graphs;
+        [
+            Sbom::with_package_files(old_graph, classes, &old),
+            Sbom::with_package_files(new_graph, classes, &new),
+        ]
+    }
+
+    fn with_package_files(
+        graph: &Graph,
+        classes: &HashSet<Iri>,
+        package_files: &HashMap<&Term, PackageFile>,
+    ) -> Sbom {
+        let files: HashSet<&Term> = package_files.values().map(|of| of.file).collect();
         let component_classes = CLASSES.map(|(name, kind)| (iri(name), (name, kind)));
         let document_classes = DOCUMENTS.map(|name| (iri(name), ()));
         let mut ends = HashMap::new();
         let mut components = Vec::new();
         for (node, properties) in &graph.nodes {
+            if files.contains(node) {
+                continue;
+            }
             if let Some((class, kind)) = class_of(properties, &component_classes) {
+                let mut values = values(graph, properties, class, kind);
+                if let Some(of) = package_files.get(node) {
+                    let of_file = self::values(graph, &graph.nodes[of.file], "File", "file");
+                    for (field, of_package) in [
+                        (Field::Name, Field::FileName),
+                        (Field::Hashes, Field::Hashes),
+                    ] {
+                        if let Some(found) = of_file.get(&field) {
+                            let values = values.entry(of_package).or_default();
+                            values.extend(found.iter().cloned());
+                        }
+                    }
+                }
                 ends.insert(node, End::Component(components.len()));
                 components.push(Component {
                     node: node.clone(),
                     kind,
-                    values: values(graph, properties, class, kind),
+                    values,
                     cpes: cpes(graph, properties),
                 });
             } else if class_of(properties, &document_classes).is_some() {
@@ -200,7 +241,8 @@ impl Sbom {
             relationships: Vec::new(),
         };
         let licenses = Licenses::new(graph, classes);
-        sbom.read_relationships(graph, &ends, &licenses);
+        let skipped = package_files.values().map(|of| of.relationship).collect();
+        sbom.read_relationships(graph, &ends, &licenses, &skipped);
         sbom
     }
 
@@ -209,6 +251,7 @@ impl Sbom {
         graph: &Graph,
         ends: &HashMap<&Term, End>,
         licenses: &Licenses,
+        skipped: &HashSet<&Term>,
     ) {
         let mut values_of_licenses: HashMap<&Term, Value> = HashMap::new();
         for (document, properties) in &graph.nodes {
@@ -228,7 +271,9 @@ impl Sbom {
                 Term::Iri(kind) => member("RelationshipType", kind),
                 _ => None,
             });
-            let Some(kind) = kind else { continue };
+            let Some(kind) = kind.filter(|_| !skipped.contains(document)) else {
+                continue;
+            };
             let field = match kind {
                 "hasDeclaredLicense" => Some(Field::DeclaredLicense),
                 "hasConcludedLicense" => Some(Field::ConcludedLicense),
@@ -276,12 +321,89 @@ impl Sbom {
     }
 }
 
+struct PackageFile<'g> {
+    file: &'g Term,
+    relationship: &'g Term,
+}
+
+/// The files that the conversion of SPDX 2.3 made from `packageFileName`, by their package.
+/// `None` when one of them, its relationship, or its package says more than that.
+fn package_files(graph: &Graph) -> Option<HashMap<&Term, PackageFile<'_>>> {
+    let is_made = |node: &Term| {
+        let id = key(node);
+        let hash = id.rsplit_once("SPDXRef-File-").map(|(_, hash)| hash);
+        hash.is_some_and(|hash| hash.len() == 16 && hash.chars().all(|c| c.is_ascii_hexdigit()))
+    };
+    let has_only = |properties: &Properties, names: &[&str]| {
+        let is_known = |of: &Iri| **of == *RDF_TYPE || names.iter().any(|name| *of == iri(name));
+        properties.keys().all(is_known)
+    };
+    let is_exactly = |properties: &Properties, class| {
+        let types = properties.get(RDF_TYPE);
+        types.is_some_and(|types| {
+            types.iter().count() == 1 && types.contains(&Term::Iri(iri(class)))
+        })
+    };
+    let is_hash = |hash: &Term| {
+        let hash = graph.nodes.get(hash);
+        hash.is_some_and(|hash| is_exactly(hash, "Hash"))
+    };
+    let component_classes = CLASSES.map(|(name, kind)| (iri(name), kind));
+    let of_file = ["creationInfo", "name", "software_fileKind", "verifiedUsing"];
+    let of_relationship = ["creationInfo", "from", "to", "relationshipType"];
+    let kind = Term::Iri(iri("RelationshipType/hasDistributionArtifact"));
+    let mut made = 0;
+    let mut found = HashMap::new();
+    for (node, properties) in &graph.nodes {
+        if is_made(node) {
+            made += 1;
+            let is_plain = is_exactly(properties, "software_File")
+                && has_only(properties, &of_file)
+                && objects(properties, "name").count() == 1
+                && objects(properties, "verifiedUsing").all(is_hash);
+            if !is_plain {
+                return None;
+            }
+        }
+        for (property, values) in properties.iter().filter(|(of, _)| **of != iri("element")) {
+            for file in values.iter().filter(|value| is_made(value)) {
+                let mut packages = objects(properties, "from");
+                let (Some(package), None) = (packages.next(), packages.next()) else {
+                    return None;
+                };
+                let is_of_conversion = *property == iri("to")
+                    && values.iter().count() == 1
+                    && is_exactly(properties, "Relationship")
+                    && has_only(properties, &of_relationship)
+                    && objects(properties, "relationshipType").eq([&kind])
+                    && graph.nodes.contains_key(file)
+                    && class_of(graph.nodes.get(package)?, &component_classes) == Some("package")
+                    && !objects(graph.nodes.get(package)?, "verifiedUsing").any(is_hash);
+                let of = PackageFile {
+                    file,
+                    relationship: node,
+                };
+                if !is_of_conversion || found.insert(package, of).is_some() {
+                    return None;
+                }
+            }
+        }
+    }
+    let files: HashSet<&Term> = found.values().map(|of| of.file).collect();
+    (files.len() == made && found.len() == made).then_some(found)
+}
+
 pub(crate) const NO_ASSERTIONS: [&str; 4] = [
     "NOASSERTION",
     "expandedlicensing_NoAssertionLicense",
     "NoAssertionElement",
     "IndividualElement/NoAssertionElement",
 ];
+
+pub(crate) fn is_no_assertion(iri: &str) -> bool {
+    let name = short(iri);
+    name != iri && (NO_ASSERTIONS.contains(&&*name) || name.ends_with("_noAssertion"))
+}
 
 fn other_end(graph: &Graph, end: &Term) -> Option<End> {
     let Some(properties) = graph.nodes.get(end) else {
@@ -291,6 +413,9 @@ fn other_end(graph: &Graph, end: &Term) -> Option<End> {
     let name = texts(properties, "name").next();
     Some(name.map_or(End::Nameless, End::Other))
 }
+
+/// Some tools write a whole license text as the name.
+const LONGEST_NAME: usize = 60;
 
 /// The value of each license element. The identifier of a custom license is only for one document, so its content counts.
 pub(crate) struct Licenses<'g> {
@@ -306,7 +431,7 @@ impl<'g> Licenses<'g> {
         }
     }
 
-    fn value(&self, license: &Term) -> Value {
+    pub(crate) fn value(&self, license: &Term) -> Value {
         let Some(properties) = self.graph.nodes.get(license) else {
             let expression = self.expressions.of_license.get(license);
             return Value::plain(expression.map_or_else(|| short(&key(license)), Clone::clone));
@@ -320,6 +445,7 @@ impl<'g> Licenses<'g> {
             let content = content.unwrap_or_else(|| self.structure(license, &mut Vec::new()));
             let content = digest(&content);
             let name = expression.cloned().unwrap_or_else(|| short(&key(license)));
+            let name = self.name_in_input(&name, license).unwrap_or(name);
             return Value {
                 shown: format!("{name} (text {})", content.get(..8).unwrap_or(&content)),
                 compared: format!("text:{content}"),
@@ -336,10 +462,35 @@ impl<'g> Licenses<'g> {
                     .or_else(name)
             }),
             shown: with_names(expression, &|id| {
-                let content = content(id)?;
-                Some(format!("{id} (text {})", content.get(..8)?))
+                let name = element_of(id).and_then(|license| self.name_in_input(id, &license));
+                match content(id) {
+                    Some(content) => {
+                        let name = name.as_deref().unwrap_or(id);
+                        Some(format!("{name} (text {})", content.get(..8)?))
+                    }
+                    None => name,
+                }
             }),
         }
+    }
+
+    /// bomsmith makes an identifier for a license that the input only names, and the user has never seen it.
+    fn name_in_input(&self, id: &str, license: &Term) -> Option<String> {
+        id.strip_prefix("LicenseRef-bomsmith-")?;
+        let mut names = objects(self.graph.nodes.get(license)?, "name");
+        let Some(Term::Literal { text: name, .. }) = names.next() else {
+            return None;
+        };
+        let start: String = name.chars().take(LONGEST_NAME).collect();
+        if start.len() == name.len() {
+            return Some(format!("{name:?}"));
+        }
+        let whole = digest(name);
+        Some(format!(
+            "{:?} (name {})",
+            format!("{start}..."),
+            whole.get(..8)?
+        ))
     }
 
     fn elements_of(&self, license: &Properties) -> impl Fn(&str) -> Option<Term> {

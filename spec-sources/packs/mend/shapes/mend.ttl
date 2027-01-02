@@ -1,0 +1,176 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix software: <https://spdx.org/rdf/3.0.1/terms/Software/> .
+@prefix mend: <urn:bomsmith:pack:mend:> .
+
+mend:ComponentType a sh:NodeShape ;
+  rdfs:label "Type of the component" ;
+  rdfs:comment "Mend skips a component of another type than library and framework." ;
+  rdfs:seeAlso <https://docs.mend.io/platform/latest/sbom-schema-import-spdx> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "Mend skips the component, because its type (primaryPurpose) is not library"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            { ?other a <https://spdx.org/rdf/3.0.1/terms/Software/Package> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/AI/AIPackage> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage> }
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+          }
+        }
+        FILTER NOT EXISTS {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?name .
+          FILTER (?name = "bomsmith:cdx:service" || ?name = "bomsmith:cdx:nestedService")
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Software/primaryPurpose> ?purpose . FILTER (?purpose IN (<https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/library>, <https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/framework>)) }
+      }""" ] .
+
+mend:Framework a sh:NodeShape ;
+  rdfs:label "Framework" ;
+  rdfs:comment "Mend reads the type framework from CycloneDX and not from SPDX." ;
+  rdfs:seeAlso <https://docs.mend.io/platform/latest/sbom-schema-import-spdx> ;
+  sh:targetClass software:Package ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    sh:message "Mend reads a framework from CycloneDX and skips it in SPDX"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            { ?other a <https://spdx.org/rdf/3.0.1/terms/Software/Package> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/AI/AIPackage> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage> }
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+          }
+        }
+        FILTER NOT EXISTS {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?name .
+          FILTER (?name = "bomsmith:cdx:service" || ?name = "bomsmith:cdx:nestedService")
+        }
+        $this <https://spdx.org/rdf/3.0.1/terms/Software/primaryPurpose> <https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/framework> .
+      }""" ] .
+
+mend:Identifier a sh:NodeShape ;
+  rdfs:label "Identifier" ;
+  rdfs:comment "Mend identifies a component by its Package URL. Without one, it reads the file name, the version, and the SHA-1 from SPDX, or the CPE from CycloneDX." ;
+  rdfs:seeAlso <https://docs.mend.io/platform/latest/sbom-schema-import-spdx> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "Mend does not identify the component, because it has no valid Package URL, no valid CPE, and no file name with a version and a SHA-1"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            { ?other a <https://spdx.org/rdf/3.0.1/terms/Software/Package> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/AI/AIPackage> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage> }
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+          }
+        }
+        FILTER NOT EXISTS {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?name .
+          FILTER (?name = "bomsmith:cdx:service" || ?name = "bomsmith:cdx:nestedService")
+        }
+        FILTER NOT EXISTS {
+          { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
+          ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl }
+          FILTER (<urn:bomsmith:fn:purl.valid>(STR(?purl)))
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?cpe . ?cpe <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> ?type ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?name . FILTER (?type IN (<https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cpe22>, <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cpe23>) && <urn:bomsmith:fn:cpe.valid>(STR(?name))) }
+        FILTER NOT EXISTS {
+          $this <urn:bomsmith:rel:hasDistributionArtifact> ?file ; <https://spdx.org/rdf/3.0.1/terms/Software/packageVersion> ?version .
+          ?file <https://spdx.org/rdf/3.0.1/terms/Core/name> ?name ; <https://spdx.org/rdf/3.0.1/terms/Core/verifiedUsing>/<https://spdx.org/rdf/3.0.1/terms/Core/algorithm> <https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha1> .
+        }
+      }""" ] .
+
+mend:OnlyCpe a sh:NodeShape ;
+  rdfs:label "Component with only a CPE" ;
+  rdfs:comment "Mend reads a CPE from CycloneDX. Its table for SPDX has no CPE." ;
+  rdfs:seeAlso <https://docs.mend.io/platform/latest/sbom-schema-import-cyclonedx> ;
+  sh:targetClass software:Package ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    sh:message "Mend identifies the component only when you import the SBOM as CycloneDX, because it has a CPE and no Package URL"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            { ?other a <https://spdx.org/rdf/3.0.1/terms/Software/Package> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/AI/AIPackage> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage> }
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+          }
+        }
+        FILTER NOT EXISTS {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?name .
+          FILTER (?name = "bomsmith:cdx:service" || ?name = "bomsmith:cdx:nestedService")
+        }
+        $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?cpe . ?cpe <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> ?type ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?name . FILTER (?type IN (<https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cpe22>, <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cpe23>) && <urn:bomsmith:fn:cpe.valid>(STR(?name)))
+        FILTER NOT EXISTS {
+          { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
+          ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl }
+          FILTER (<urn:bomsmith:fn:purl.valid>(STR(?purl)))
+        }
+        FILTER NOT EXISTS {
+          $this <urn:bomsmith:rel:hasDistributionArtifact> ?file ; <https://spdx.org/rdf/3.0.1/terms/Software/packageVersion> ?version .
+          ?file <https://spdx.org/rdf/3.0.1/terms/Core/name> ?name ; <https://spdx.org/rdf/3.0.1/terms/Core/verifiedUsing>/<https://spdx.org/rdf/3.0.1/terms/Core/algorithm> <https://spdx.org/rdf/3.0.1/terms/Core/HashAlgorithm/sha1> .
+        }
+      }""" ] .
+
+mend:Version a sh:NodeShape ;
+  rdfs:label "Version" ;
+  rdfs:comment "Mend skips a component without a version in the Package URL, the CPE, or the version field." ;
+  rdfs:seeAlso <https://docs.mend.io/platform/latest/sbom-schema-import-cyclonedx> ;
+  sh:targetClass software:Package ;
+  sh:sparql [
+    sh:message "Mend skips the component, because the component, its Package URL, and its CPE have no version"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+          FILTER NOT EXISTS {
+            { ?other a <https://spdx.org/rdf/3.0.1/terms/Software/Package> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/AI/AIPackage> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage> }
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+          }
+        }
+        FILTER NOT EXISTS {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?name .
+          FILTER (?name = "bomsmith:cdx:service" || ?name = "bomsmith:cdx:nestedService")
+        }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageVersion> ?version . FILTER (!REGEX(STR(?version), "^[ ]*(NOASSERTION)?[ ]*$")) }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?cpe . ?cpe <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> ?type ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?name . FILTER (?type IN (<https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cpe22>, <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/cpe23>) && REGEX(STR(?name), "^(cpe:2[.]3:(([^:\\\\\\\\]|\\\\\\\\.)*:){3}|[cC][pP][eE]:/([^:]*:){3})[^:*-].*$")) }
+        FILTER NOT EXISTS {
+          { $this <https://spdx.org/rdf/3.0.1/terms/Software/packageUrl> ?purl } UNION {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifier> ?id2 .
+          ?id2 <https://spdx.org/rdf/3.0.1/terms/Core/externalIdentifierType> <https://spdx.org/rdf/3.0.1/terms/Core/ExternalIdentifierType/packageUrl> ; <https://spdx.org/rdf/3.0.1/terms/Core/identifier> ?purl }
+          FILTER (REGEX(STR(?purl), "^pkg:/*[^/?#]+/([^?#]*/)?[^/?#@]+/*@[^?#]+([?#].*)?$"))
+        }
+      }""" ] .
+
+mend:Project a sh:NodeShape ;
+  rdfs:label "Project" ;
+  rdfs:comment "Mend reads one project from SPDX, a package with the purpose APPLICATION. It does not check the type of the root in CycloneDX." ;
+  rdfs:seeAlso <https://docs.mend.io/platform/latest/sbom-schema-import-spdx> ;
+  sh:targetClass software:Package ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    sh:message "Mend does not read the product as the project from SPDX, because its type (primaryPurpose) is not application"@en ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER NOT EXISTS {
+          $this <https://spdx.org/rdf/3.0.1/terms/Core/extension>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxProperty>/<https://spdx.org/rdf/3.0.1/terms/Extension/cdxPropName> ?name .
+          FILTER (?name = "bomsmith:cdx:service" || ?name = "bomsmith:cdx:nestedService")
+        }
+        ?sbom <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> $this .
+        FILTER NOT EXISTS {
+            { ?other a <https://spdx.org/rdf/3.0.1/terms/Software/Package> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/AI/AIPackage> } UNION { ?other a <https://spdx.org/rdf/3.0.1/terms/Dataset/DatasetPackage> }
+            ?collection <https://spdx.org/rdf/3.0.1/terms/Core/rootElement> ?other .
+            FILTER (?other != $this)
+          }
+        FILTER NOT EXISTS { $this <https://spdx.org/rdf/3.0.1/terms/Software/primaryPurpose> <https://spdx.org/rdf/3.0.1/terms/Software/SoftwarePurpose/application> }
+      }""" ] .

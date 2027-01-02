@@ -1,0 +1,5 @@
+[pack]
+id = "checkmarx"
+version = "2027-01-02"
+title = "Checkmarx One SCA, import of an SBOM"
+status = "draft"

@@ -612,14 +612,6 @@
     },
     {
       "location": {
-        "kind": "document",
-        "field": "documentDescribes"
-      },
-      "value": "SPDXRef-app",
-      "reason": "No describes relationship from the document names this root element."
-    },
-    {
-      "location": {
         "kind": "package",
         "id": "SPDXRef-app",
         "field": "downloadLocation"
@@ -643,6 +635,16 @@
       },
       "value": "SPDX-2.3",
       "reason": "SPDX 2.3 requires the version."
+    },
+    {
+      "location": {
+        "kind": "relationship",
+        "relatedSpdxElement": "SPDXRef-app",
+        "relationshipType": "DESCRIBES",
+        "spdxElementId": "SPDXRef-DOCUMENT"
+      },
+      "value": "SPDXRef-app",
+      "reason": "No describes relationship from the document names this root element."
     }
   ]
 }

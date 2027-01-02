@@ -1,7 +1,7 @@
 {
   "outputMatches": false,
   "givesInputBack": false,
-  "applied": 2,
+  "applied": 1,
   "notApplied": [
     {
       "kind": "no-assertion",
@@ -13,5 +13,6 @@
       "original": "NONE",
       "detail": "A NONE or NOASSERTION keyword has no SPDX 3 property to hold it, so it is dropped."
     }
-  ]
+  ],
+  "lostEdits": []
 }

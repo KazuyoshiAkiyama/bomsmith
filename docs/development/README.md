@@ -8,6 +8,8 @@ These documents are for people who change bomsmith. The documents for users are 
 - [rust-implementation.md](rust-implementation.md) describes the structure of the code, the tests behind each property, and the speed.
 - [open-questions.md](open-questions.md) records each decision with its options.
 - [ambiguities.md](ambiguities.md) lists the places where SPDX 3 or the mapping has two readings.
+- [dependency-update.md](dependency-update.md) describes the daily scan for vulnerabilities and the update of the crates.
+- [patch-release.md](patch-release.md) describes the automatic patch release for a vulnerable dependency.
 - [real-sboms.md](real-sboms.md) reports a check with real SBOMs, and the problems that it found in the source data.
 - [terms.md](terms.md) defines the terms and labels of these records.
 - [mapping/](mapping/) holds the mappings between the formats.

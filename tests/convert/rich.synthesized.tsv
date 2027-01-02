@@ -1,6 +1,6 @@
 document:spdxVersion	SPDX-2.3
 document:dataLicense	CC0-1.0
-document:documentDescribes	SPDXRef-pkg
+relationship:SPDXRef-DOCUMENT DESCRIBES SPDXRef-pkg	SPDXRef-pkg
 document:externalDocumentRefs	DocumentRef-d5b3cded4c21dcd9
 package:SPDXRef-model:downloadLocation	NOASSERTION
 package:SPDXRef-model:filesAnalyzed	false

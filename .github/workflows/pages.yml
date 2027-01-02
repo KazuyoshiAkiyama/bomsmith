@@ -2,6 +2,8 @@ name: pages
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "41 20 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,9 +22,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: python3 scripts/build_pages.py _pages
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/cargo-cyclonedx
+      - run: cargo build --release --locked -p bomsmith
+      - run: python3 scripts/self_sbom.py _sbom
         env:
-          SPDX3TOHTML: npx --yes spdx3tohtml@0.15.0
+          REUSE: pipx run reuse==6.3.0
+      - run: python3 scripts/build_pages.py _pages _sbom
+        env:
+          SPDX3TOHTML: npx --yes spdx3tohtml@latest
       - uses: actions/configure-pages@v5
       - uses: actions/jekyll-build-pages@v1
         with:

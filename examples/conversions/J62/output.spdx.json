@@ -7,9 +7,6 @@
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentDescribes": [
-    "SPDXRef-app"
-  ],
   "documentNamespace": "https://example.org/sample",
   "files": [
     {
@@ -31,6 +28,13 @@
       "filesAnalyzed": false,
       "name": "app",
       "primaryPackagePurpose": "APPLICATION"
+    }
+  ],
+  "relationships": [
+    {
+      "relatedSpdxElement": "SPDXRef-app",
+      "relationshipType": "DESCRIBES",
+      "spdxElementId": "SPDXRef-DOCUMENT"
     }
   ],
   "snippets": [

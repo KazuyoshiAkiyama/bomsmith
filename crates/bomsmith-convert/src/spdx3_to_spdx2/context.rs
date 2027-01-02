@@ -4,6 +4,7 @@ use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::rc::Rc;
 
+use super::ScopedDependency;
 use super::identifiers::{
     AssignedIds, DOCUMENT_ID, DOCUMENT_REF, DistributionFile, ExternalDocument, ExternalElement,
     Nodes, Written, assign_ids, distribution_files, external_documents, external_elements,
@@ -359,6 +360,7 @@ pub(crate) fn read_license<'g>(
 
 /// What the conversion decides once for a graph (`docs/development/mapping/spdx2-spdx3.md` section 10.1).
 pub(super) struct Context<'g> {
+    pub(crate) scoped_dependency: ScopedDependency,
     pub(crate) in_order: &'g [Node],
     pub(crate) nodes: Nodes<'g>,
     pub(crate) document: Option<&'g Node>,
@@ -681,6 +683,7 @@ impl<'g> Context<'g> {
             .filter_map(|node| Some((&node.subject, actor(&nodes, node)?)))
             .collect();
         Context {
+            scoped_dependency: ScopedDependency::default(),
             in_order,
             document,
             document_node,

@@ -7,9 +7,6 @@
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentDescribes": [
-    "SPDXRef-Recipe-zlib"
-  ],
   "documentNamespace": "http://spdx.org/spdxdocs/recipe-zlib-1",
   "name": "recipe-zlib",
   "packages": [

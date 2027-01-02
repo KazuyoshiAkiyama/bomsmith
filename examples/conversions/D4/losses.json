@@ -1,7 +1,7 @@
 {
   "version": 5,
   "tool": "bomsmith",
-  "toolVersion": "0.2.0",
+  "toolVersion": "0.2.1",
   "from": {
     "version": "2.3",
     "format": "SPDX",
@@ -61,16 +61,6 @@
       },
       "original": false,
       "detail": "SPDX 3 has no property for filesAnalyzed, so the value false is dropped."
-    },
-    {
-      "kind": "synthesized",
-      "action": "synthesized",
-      "location": {
-        "element": "",
-        "field": "/documentDescribes/-"
-      },
-      "converted": "SPDXRef-app",
-      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
     },
     {
       "kind": "synthesized",

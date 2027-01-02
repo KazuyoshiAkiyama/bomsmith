@@ -21,9 +21,6 @@
     "licenseListVersion": "3.25"
   },
   "dataLicense": "CC0-1.0",
-  "documentDescribes": [
-    "SPDXRef-Pkg"
-  ],
   "documentNamespace": "https://example.org/spdx/full",
   "externalDocumentRefs": [
     {
