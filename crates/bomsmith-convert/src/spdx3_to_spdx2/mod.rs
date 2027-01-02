@@ -234,7 +234,7 @@ impl<'g> Converter<'_, 'g> {
             created: fields.creation.created.or_else(|| self.earliest_created()),
             license_list_version: None,
         };
-        document.describes = self.describes(&relationships.without_retreat);
+        self.add_describes(&mut relationships);
         document.external_document_refs = self.external_document_refs();
         document.creation_info.license_list_version = self.license_list_version();
         self.synthesize(
@@ -536,8 +536,9 @@ impl<'g> Converter<'_, 'g> {
         Some(created.to_owned())
     }
 
-    fn describes(&mut self, relationships: &[Relationship]) -> Vec<String> {
+    fn add_describes(&mut self, relationships: &mut Relationships<'g>) {
         let context = self.context;
+        let stated = &relationships.without_retreat;
         let roots = sorted(
             context
                 .roots
@@ -545,7 +546,7 @@ impl<'g> Converter<'_, 'g> {
                 .filter_map(|root| context.id_for_describes(root)),
         );
         let (members, reason) = if roots.is_empty() {
-            let contained: HashSet<&str> = relationships
+            let contained: HashSet<&str> = stated
                 .iter()
                 .filter(|r| r.kind == "CONTAINS")
                 .map(|r| r.related.as_str())
@@ -562,28 +563,26 @@ impl<'g> Converter<'_, 'g> {
             } else {
                 "The output holds no root element of the document, so it describes each element no other contains."
             };
-            let members = sorted(ids.filter(|id| !contained.contains(id)));
-            (
-                members.clone(),
-                members
-                    .into_iter()
-                    .map(|id| (id, reason))
-                    .collect::<Vec<_>>(),
-            )
+            (sorted(ids.filter(|id| !contained.contains(id))), reason)
         } else {
-            let described = described_by(relationships);
-            let reason = "No describes relationship from the document names this root element.";
-            let unnamed = roots
-                .iter()
-                .filter(|root| !described.contains(*root))
-                .map(|root| (*root, reason))
-                .collect();
-            (roots, unnamed)
+            let described = described_by(stated);
+            let is_unnamed = |root: &&str| !described.contains(root);
+            (
+                roots.into_iter().filter(is_unnamed).collect(),
+                "No describes relationship from the document names this root element.",
+            )
         };
-        for (id, reason) in reason {
-            self.synthesize(of_document("documentDescribes"), id, reason);
+        let describes = |id: &str| Relationship {
+            element: DOCUMENT_ID.to_owned(),
+            kind: "DESCRIBES".to_owned(),
+            related: id.to_owned(),
+            comment: None,
+        };
+        let added: Vec<Relationship> = members.into_iter().map(describes).collect();
+        for r in &added {
+            self.synthesize(Place::Relationship(r.clone()), &r.related, reason);
         }
-        members.into_iter().map(str::to_owned).collect()
+        relationships.add(&added);
     }
 
     fn external_document_refs(&mut self) -> Vec<ExternalDocumentRef> {

@@ -145,7 +145,7 @@ def spdx2_cases():
     p, q = "SPDXRef-p1", "SPDXRef-p2"
     related = rel(p, "DEPENDS_ON", q)
     return {
-        "nothing-lost": doc(packages=[pkg()], documentDescribes=[p], relationships=[rel("SPDXRef-DOCUMENT", "DESCRIBES", p)]),
+        "nothing-lost": doc(packages=[pkg()], relationships=[rel("SPDXRef-DOCUMENT", "DESCRIBES", p)]),
         "file-and-snippet-that-spdx2-cannot-hold": doc(packages=[pkg()], files=[strange], snippets=[s], relationships=[rel(p, "CONTAINS", "SPDXRef-f")]),
         "range-on-one-pointer": doc(packages=[pkg()], files=[f], snippets=[s]),
         "comment-only": doc(packages=[pkg(p), pkg(q)], relationships=[rel(p, "PATCH_FOR", q, comment=c) for c in ("one", "two")]),
@@ -776,6 +776,47 @@ class ChangedOutput(unittest.TestCase):
         r = Run("removed", "json", doc(packages=[pkg(checksums=[{"algorithm": "WHIRLPOOL", "checksumValue": "00"}]), pkg("SPDXRef-p2")]), change_output=change).restore()
         self.assertEqual([p["SPDXID"] for p in r.restored["packages"]], ["SPDXRef-p2"])
         self.assertIn(("SPDXRef-p1", "/checksums/-"), self.fields(r))
+
+    def test_a_member_whose_relationship_is_gone_does_not_come_back(self):
+        file = {"SPDXID": "SPDXRef-f", "fileName": "./f", "checksums": [{"algorithm": "SHA1", "checksumValue": "aa" * 20}]}
+        members = ["SPDXRef-p1", "SPDXRef-p2"]
+        source = doc(packages=[pkg(hasFiles=["SPDXRef-f"]), pkg("SPDXRef-p2")], files=[file], documentDescribes=members)
+        ends = lambda data, kind: [n for n in data["@graph"] if n.get("relationshipType") == kind]
+        iri = lambda name: f"{NS}#{name}"
+
+        def rename(data):
+            node(data, "SPDXRef-p2")["name"] = "renamed"
+
+        def move_root(data):
+            next(n for n in ends(data, "describes") if n["to"] == [iri("SPDXRef-p1")])["to"] = [iri("SPDXRef-f")]
+            for n in data["@graph"]:
+                if "rootElement" in n:
+                    n["rootElement"] = [iri("SPDXRef-f") if x == iri("SPDXRef-p1") else x for x in n["rootElement"]]
+
+        def remove(name):
+            def change(data):
+                data["@graph"] = [n for n in data["@graph"] if n.get("spdxId") != iri(name) and iri(name) not in n.get("to", [])]
+                for n in data["@graph"]:
+                    n.update({k: [x for x in v if x != iri(name)] for k, v in n.items() if isinstance(v, list)})
+            return change
+        for name, change, described, files in [("rename", rename, members, ["SPDXRef-f"]), ("move-root", move_root, ["SPDXRef-p2"], ["SPDXRef-f"]),
+                                               ("remove-root", remove("SPDXRef-p2"), ["SPDXRef-p1"], ["SPDXRef-f"]), ("remove-file", remove("SPDXRef-f"), members, [])]:
+            with self.subTest(name):
+                r = Run("member-" + name, "json", source, change_output=change).restore()
+                package = next(p for p in r.restored["packages"] if p["SPDXID"] == "SPDXRef-p1")
+                self.assertEqual((r.restored.get("documentDescribes", []), package.get("hasFiles", [])), (described, files))
+                left = {e["original"] for e in r.report["notApplied"] if e["location"]["field"] in ("/documentDescribes/-", "/hasFiles/-")}
+                self.assertEqual(left, {*members, "SPDXRef-f"} - {*described, *files})
+
+    def test_an_unrelated_change_keeps_each_member(self):
+        other = lambda name, namespace: {"externalDocumentId": f"DocumentRef-{name}", "spdxDocument": namespace, "checksum": {"algorithm": "SHA1", "checksumValue": "aa" * 20}}
+        references = [other("me", NS), other("o", "https://example.org/other"), other("p", "https://example.org/other")]
+        for name, member in [("own-namespace", "DocumentRef-me:SPDXRef-p1"), ("second-name", "DocumentRef-p:SPDXRef-y"), ("unresolved", "DocumentRef-missing:SPDXRef-x")]:
+            with self.subTest(name):
+                members = ["DocumentRef-o:SPDXRef-z", member]
+                source = doc(packages=[pkg()], externalDocumentRefs=references, documentDescribes=members)
+                r = Run("member-" + name, "json", source, change_output=lambda data: edited(data, "SPDXRef-p1", software_homePage="https://example.org/new")).restore()
+                self.assertEqual((r.restored["documentDescribes"], r.report["notApplied"]), (members, []))
 
     def test_a_value_that_the_person_saw_does_not_come_back(self):
         note = {"annotationDate": "2026-01-01T00:00:00Z", "annotationType": "REVIEW", "annotator": "Person: A ()", "comment": "typo"}

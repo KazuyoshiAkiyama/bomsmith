@@ -23,12 +23,24 @@
   },
   "givesInputBack": true,
   "summary": {
-    "total": 0,
-    "byKind": {}
+    "total": 1,
+    "byKind": {
+      "relationship-source": 1
+    }
   },
   "renamed": [],
   "convertedOnly": [],
   "losses": [
+    {
+      "kind": "relationship-source",
+      "action": "dropped",
+      "location": {
+        "element": "",
+        "field": "/documentDescribes/-"
+      },
+      "original": "SPDXRef-app",
+      "detail": "SPDX 2.3.1 deprecates documentDescribes and hasFiles in favor of relationships. A member becomes a relationship, and the conversion to SPDX 2.3 writes that relationship and not the field."
+    },
     {
       "kind": "synthesized",
       "action": "synthesized",

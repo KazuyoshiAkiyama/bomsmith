@@ -141,34 +141,28 @@ class RelationshipSource(unittest.TestCase):
     def assertSources(self, d, name, *expected):
         self.assertEqual(self.sources(d, name), sorted((json.dumps(l, sort_keys=True), x) for l, x in expected))
 
-    def test_a_member_of_documentDescribes_with_no_relationship_is_a_loss(self):
-        self.assertSources(doc(packages=[pkg()], documentDescribes=[self.p]), "source-member",
-                           (doc_field("documentDescribes"), self.p))
-
-    def test_a_describes_relationship_with_no_member_is_a_loss(self):
-        for name, r in [("source-describes", self.describes), ("source-described-by", self.described_by)]:
+    def test_each_member_of_documentDescribes_is_a_loss(self):
+        for name, relationships in [("source-member", []), ("source-both", [self.describes]), ("source-member-and-described-by", [self.described_by])]:
             with self.subTest(name):
-                self.assertSources(doc(packages=[pkg()], relationships=[r]), name,
+                self.assertSources(doc(packages=[pkg()], documentDescribes=[self.p], relationships=relationships), name,
                                    (doc_field("documentDescribes"), self.p))
 
-    def test_a_member_of_hasFiles_is_a_loss(self):
+    def test_each_member_of_hasFiles_is_a_loss(self):
         for name, relationships in [("source-has-files", []), ("source-has-files-and-contains", [self.contains])]:
             with self.subTest(name):
-                d = doc(packages=[pkg(hasFiles=[self.f])], files=FILES,
-                        documentDescribes=[self.p], relationships=[self.describes, *relationships])
-                self.assertSources(d, name, (field("package", self.p, "hasFiles"), self.f))
+                self.assertSources(doc(packages=[pkg(hasFiles=[self.f])], files=FILES, relationships=[self.describes, *relationships]), name,
+                                   (field("package", self.p, "hasFiles"), self.f))
 
-    def test_control_what_the_conversion_to_spdx2_writes_is_no_loss(self):
-        for name, fields in [
-            ("source-both", dict(documentDescribes=[self.p], relationships=[self.describes])),
-            ("source-member-and-described-by", dict(documentDescribes=[self.p], relationships=[self.described_by])),
-            ("source-contains", dict(files=FILES, documentDescribes=[self.p],
-                                     relationships=[self.describes, self.contains])),
-            ("source-describes-none", dict(documentDescribes=[self.p],
-                                           relationships=[self.describes, rel("SPDXRef-DOCUMENT", "DESCRIBES", "NONE")])),
-        ]:
+    def test_a_describes_relationship_comes_back_alone(self):
+        none = rel("SPDXRef-DOCUMENT", "DESCRIBES", "NONE")
+        for name, relationships in [("source-describes", [self.describes]), ("source-described-by", [self.described_by]),
+                                    ("source-contains", [self.describes, self.contains]), ("source-describes-none", [self.describes, none])]:
             with self.subTest(name):
-                self.assertSources(doc(packages=[pkg()], **fields), name)
+                d = doc(packages=[pkg()], files=FILES, relationships=relationships)
+                self.assertSources(d, name)
+                back = json.loads(pathlib.Path(real_reports(d, name)[1]).read_text())
+                self.assertNotIn("documentDescribes", back)
+                self.assertCountEqual(back["relationships"], relationships)
 
 
 class Contributor(unittest.TestCase):
@@ -202,7 +196,8 @@ class DescribesWithNoRoot(unittest.TestCase):
         source, result = WORK / "no-root.in.json", WORK / "no-root.out.json"
         source.write_text(json.dumps(graph))
         subprocess.run([str(BOMSMITH), "convert", "spdx3", CONTEXT, str(source), str(result), str(WORK / "no-root.report")], capture_output=True, check=True)
-        self.assertEqual(json.loads(result.read_text())["documentDescribes"], ["SPDXRef-p1"])
+        self.assertEqual([r["relatedSpdxElement"] for r in json.loads(result.read_text())["relationships"] if r["relationshipType"] == "DESCRIBES"],
+                         ["SPDXRef-p1"])
 
 
 class ActorIriCollision(unittest.TestCase):

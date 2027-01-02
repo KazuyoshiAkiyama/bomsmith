@@ -288,7 +288,7 @@
    "situation": "`documentDescribes` and `hasFiles` say the same as a relationship, and SPDX 3 has only the relationship.",
    "result": "The relationship is written, and the report declares that its source was the member.",
    "reason": "The reverse conversion cannot tell the two forms apart.",
-   "look": "The report has `relationship-source`. The reverse conversion writes `documentDescribes` again, so the loss list has no entry for it.",
+   "look": "The report has `relationship-source`. The reverse conversion writes only the relationship, so the loss list has the member, and the restoration gives it back.",
    "record": "B53",
    "input": "d6.spdx.json",
    "steps": [
@@ -302,8 +302,8 @@
     ],
     [
      "losses",
-     "lacks",
-     "\"original\""
+     "has",
+     "\"kind\":\"relationship-source\""
     ],
     [
      "restored",
@@ -2047,7 +2047,7 @@
     "steps": [
      {
       "output": [
-       "documentDescribes"
+       "\"DESCRIBES\""
       ],
       "lossRows": [
        "/rootElement"

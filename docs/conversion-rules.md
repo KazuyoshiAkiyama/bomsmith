@@ -393,7 +393,7 @@ The key `*` stands for one entry of `relationships`.
 <!-- generated: fields relationship -->
 | SPDX 2.3 field | SPDX 3.0.1 output | Losses |
 | --- | --- | --- |
-| `*` | Relationship or LifecycleScopedRelationship, by the relationship table | `relationship-type`, `unresolved-reference`, `relationship-source` |
+| `*` | Relationship or LifecycleScopedRelationship, by the relationship table | `relationship-type`, `unresolved-reference` |
 <!-- /generated -->
 
 - `relatedSpdxElement` `NONE` sets `completeness` to `complete`. `NOASSERTION` sets it to `noAssertion`.
@@ -420,11 +420,10 @@ The conversion keeps the entries of `relationships` that give a relationship nod
 
 Fields that name other elements become relationships of the same form: `hasFiles` and `snippetFromFile` give `contains`, `documentDescribes` gives `describes`, and `packageFileName` gives `hasDistributionArtifact`.
 
-The output does not say whether a `describes` or a `contains` relationship came from a field or from an entry of `relationships`, because the conversion writes one relationship for both. When each entry that gives the relationship has a comment, the field adds no relationship of its own. These nodes keep no retreated entries. The report declares `relationship-source` where the conversion to SPDX 2.3 writes something that the input did not have (section 11).
+The output does not say whether a `describes` or a `contains` relationship came from a field or from an entry of `relationships`, because the conversion writes one relationship for both. When each entry that gives the relationship has a comment, the field adds no relationship of its own. These nodes keep no retreated entries. The report declares `relationship-source` for a field, because the conversion to SPDX 2.3 writes the relationship and not the field (section 11).
 
-- A member of `documentDescribes` with no entry that gives the same `describes` relationship from the document has the loss at `documentDescribes`, with the member as the detail. The conversion to SPDX 2.3 adds a `DESCRIBES` relationship for it.
-- An entry that gives a `describes` relationship from the document to an element with no member in `documentDescribes` has the loss at `documentDescribes`, with that element as the detail. The conversion to SPDX 2.3 adds the member. An entry whose other end is the document, `NONE`, or `NOASSERTION` has no such loss, because the conversion to SPDX 2.3 adds no member for it.
-- A member of `documentDescribes` that the conversion to SPDX 2.3 writes with another name is `spelling` at `documentDescribes`, with the member as the detail. When two `DocumentRef-` names stand for one namespace, that conversion writes the first name in code point order. When the namespace is the one of the document itself, a member that names an element of the document comes back as the `SPDXID` of the element.
+- Each member of `documentDescribes` has the loss at `documentDescribes`, with the member as the detail. The conversion to SPDX 2.3 never writes `documentDescribes`. It writes a `DESCRIBES` relationship from the document. The [JSON Schema of SPDX 2.3.1](https://github.com/spdx/spdx-spec/blob/v2.3.1/schemas/spdx-schema.json) marks `documentDescribes` and `hasFiles` as deprecated in favor of relationships.
+- A member of `documentDescribes` whose relationship comes back with another name is also `spelling` at `documentDescribes`, with the member as the detail. When two `DocumentRef-` names stand for one namespace, that conversion writes the first name in code point order. When the namespace is the one of the document itself, a member that names an element of the document comes back as the `SPDXID` of the element.
 - Each member of `hasFiles` has the loss at `hasFiles`, with the member as the detail. The conversion to SPDX 2.3 never writes `hasFiles`.
 - A member of `hasFiles` whose relationship comes back with another name is also `spelling` at `hasFiles`, with the member as the detail. The names follow the rule for `documentDescribes`. The loss is there even when an entry of `relationships` keeps the name of the member.
 
@@ -507,7 +506,7 @@ The detail is the lost value as the input wrote it. Four patterns have their own
 | `spdx2-to-spdx3/notice-text` | SPDX 3 has no property for noticeText, so the text is dropped. |
 | `spdx2-to-spdx3/deprecated-field` | A deprecated SPDX 2.3 field has no SPDX 3 counterpart, so it is dropped. |
 | `spdx2-to-spdx3/relationship-type` | The relationship type is outside the mapping table, or SPDX 3 cannot tell it from another type (PATCH_APPLIED and PATCH_FOR). |
-| `spdx2-to-spdx3/relationship-source` | The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion to SPDX 2.3 adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles. |
+| `spdx2-to-spdx3/relationship-source` | SPDX 2.3.1 deprecates documentDescribes and hasFiles in favor of relationships. A member becomes a relationship, and the conversion to SPDX 2.3 writes that relationship and not the field. |
 | `spdx2-to-spdx3/spelling` | The conversion to SPDX 2.3 writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back. |
 | `spdx2-to-spdx3/unresolved-reference` | The DocumentRef- name of a reference is not in externalDocumentRefs, so what would point at it is dropped. |
 | `spdx2-to-spdx3/unknown-value` | An enumerated value is outside the mapping table, so it is replaced by other or dropped. |
@@ -665,10 +664,10 @@ The fields of the document have these values.
 - `creationInfo/creators` holds the string of each actor in `createdBy` and `createdUsing`, by the rules of the subsection on actors. An actor that has no string is `unsupported-property` at the document node, with the detail `createdBy <IRI>` or `createdUsing <IRI>`. When no creator has a string, the validity step writes `Tool: bomsmith`.
 - `creationInfo/comment` is the `comment` of the `CreationInfo`. A `specVersion` other than `3.0.1` is `unsupported-property`.
 - `creationInfo/licenseListVersion` comes from the `simplelicensing_licenseListVersion` of the license expressions that a written field uses. A value `a.b.0` is written `a.b`. When the expressions hold different values, the first value in code point order is written. Each expression whose value differs from the written one in more than a final `.0` is `unsupported-property` at that expression.
-- `documentDescribes` holds the roots of the document. A root is a member of the `rootElement` of the document node. A root that is a `software_Sbom`, a `Bom`, a `Bundle`, or an `ElementCollection` stands for the members of its own `rootElement`. A member is a root that is written or that is an external element. The document itself, `NoneElement`, and `NoAssertionElement` are never members. The report lists in `synthesized` each member that no `describes` relationship from the document names.
-- When no root is a member, `documentDescribes` holds each written package and file that is not the `relatedSpdxElement` of a `CONTAINS` relationship of the output. The report lists each of these members in `synthesized`.
+- The document has a `DESCRIBES` relationship to each of its roots, and the output has no `documentDescribes`. A root is a member of the `rootElement` of the document node. A root that is a `software_Sbom`, a `Bom`, a `Bundle`, or an `ElementCollection` stands for the members of its own `rootElement`. Only a root that is written or that is an external element gets the relationship. The document itself, `NoneElement`, and `NoAssertionElement` never get it. When a `describes` relationship from the document already names the root, the conversion adds no second one. The report lists each added relationship in `synthesized`.
+- When no root gets the relationship, each written package and file that is not the `relatedSpdxElement` of a `CONTAINS` relationship of the output gets it. The report lists each of these relationships in `synthesized`.
 - A member of the `rootElement` of the document node or of its root Sbom that the output does not hold is `unsupported-property` at that node, with the detail `rootElement <IRI>`, or `rootElement` and the short text of a blank node. Examples are an IRI that is the subject of no triple, a `Person` that a creator string names, a written annotation, and a written relationship.
-- The output holds the document, the root Sbom, each member of `documentDescribes`, and each element that a written `DESCRIBES` relationship from the document names. So a root `NoneElement` is no loss when the output holds `SPDXRef-DOCUMENT DESCRIBES NONE`, and is a loss otherwise.
+- The output holds the document, the root Sbom, and each element that a `DESCRIBES` relationship from the document names. So a root `NoneElement` is no loss when the output holds `SPDXRef-DOCUMENT DESCRIBES NONE`, and is a loss otherwise.
 - A root gets no such loss when it has an `unsupported-element` loss of its own that says that no part of the node is written. A node that no rule reads has such a loss, such as a `Bundle` or a blank package. So do a snippet and an annotation that are not written, a license relationship with no `to`, and a relationship that gives no SPDX 2.3 relationship because of `unsupported-element` losses. Any other loss of the root does not replace the loss of the row. Examples are `unsupported-element` for one `to` of a relationship that is still written, and `relationship-type`.
 - A blank node follows the same rule. A blank `Person` that a creator string names has the loss `rootElement Person`, and a blank package has only the loss of the subsection on which nodes are written.
 - A member of the `element` of the document node or of its root Sbom that is the subject of no triple is `unsupported-property` at that node, with the detail `element <IRI>`. An external element is no exception, also when a written relationship names it as `DocumentRef-d:SPDXRef-x`. A member that a node holds is written or declared by the rules of its node.
@@ -689,7 +688,7 @@ The `software_Sbom` that comes first in code point order among the members of th
 | `comment` | comment |  |
 | `creationInfo` | creationInfo | `unsupported-property` |
 | `dataLicense` | dataLicense | `unsupported-property` |
-| `rootElement` | documentDescribes | `unsupported-property` |
+| `rootElement` | relationships (DESCRIBES) | `unsupported-property` |
 | `element` | (none: the elements are written by their own rules) | `unsupported-property` |
 | `namespaceMap` | externalDocumentRefs/externalDocumentId | `unsupported-property` |
 | `import` | externalDocumentRefs | `unsupported-property` |
@@ -700,7 +699,7 @@ The `software_Sbom` that comes first in code point order among the members of th
 <!-- generated: back props software_Sbom (root) -->
 | SPDX 3.0.1 property | SPDX 2.3 field | Losses |
 | --- | --- | --- |
-| `rootElement` | documentDescribes | `unsupported-property` |
+| `rootElement` | relationships (DESCRIBES) | `unsupported-property` |
 | `element` | (none) | `unsupported-property` |
 | `name` | (none: the name of the document) | `unsupported-property` |
 | `creationInfo` | (none: the creation information of the document) | `unsupported-property` |
@@ -981,7 +980,7 @@ Each other `Relationship` and `LifecycleScopedRelationship` is written as SPDX 2
 - `completeness` `complete` declares nothing when every relationship that the node gives goes to `NONE`. `completeness` `noAssertion` declares nothing when every relationship that the node gives goes to `NOASSERTION`. Any other `completeness` is `unsupported-property`.
 - A relationship node that gives no relationship declares only the losses above. Its other properties give no loss of their own.
 
-A `describes` relationship from the document is written as a `DESCRIBES` relationship. It adds no member to `documentDescribes`. Only a root does.
+A `describes` relationship from the document is written as a `DESCRIBES` relationship.
 
 #### Retreated entries
 
@@ -993,7 +992,7 @@ A relationship can hold the entries of the SPDX 2.3 document that it was made fr
 
 Otherwise somebody edited the node or the names of the documents. The rules above then write the relationship, and each retreated entry is `unsupported-property` at the relationship, with the detail `extension/extension_cdxProperty bomsmith:spdx2:relationship <entry>`. A `CdxPropertyEntry` with another name is `unsupported-property` in both cases, in the same form. A relationship node that gives no relationship has only the losses of the subsection on relationships, and those cover its retreated entries.
 
-`documentDescribes` and `filesAnalyzed` do not depend on the spelling of a retreated entry.
+The `DESCRIBES` relationships that the conversion adds and `filesAnalyzed` do not depend on the spelling of a retreated entry.
 
 #### Relationship
 
@@ -1247,7 +1246,7 @@ The elements of one external document get their local parts by the rules of the 
 
 The elements of a document are the IRIs of the input that no node with a class holds: each subject, each value of a property other than the class, and each `externalSpdxId` of a map. So an element that no relationship names can hold a local part, and another element then gets a counter.
 
-Each relationship that names an element with a generated local part has the loss `generated-identifier`, with the local part as the detail. A member of `documentDescribes` with a generated local part has no loss of its own. The report lists that member in `synthesized` when no `describes` relationship names it.
+Each relationship that names an element with a generated local part has the loss `generated-identifier`, with the local part as the detail. A `DESCRIBES` relationship that the conversion adds has no such loss. The report lists it in `synthesized`.
 
 #### NamespaceMap
 
@@ -1429,7 +1428,7 @@ A conversion of an SPDX 2.3 document to SPDX 3.0.1 and back gives the document a
 
 When the report of the conversion to SPDX 2.3 holds `unsupported-element` at an element and the result does not hold that element, this statement does not cover the fields of the element, or the relationships and the members of `documentDescribes` and `hasFiles` that name it. The result holds the element when it holds an element of the same kind with the same identifier. The statement then covers its fields. It always covers the document.
 
-1. A member of `documentDescribes` comes back as a member and also as a `DESCRIBES` relationship from the document. A `DESCRIBES` relationship from the document comes back the same way.
+1. A member of `documentDescribes` comes back as a `DESCRIBES` relationship from the document.
 2. A member of the `hasFiles` of a package comes back as a `CONTAINS` relationship from the package.
 3. `CONTAINED_BY`, `DEPENDENCY_OF`, `DESCRIBED_BY`, `GENERATED_FROM`, and `PREREQUISITE_FOR` come back as `CONTAINS`, `DEPENDS_ON`, `DESCRIBES`, `GENERATES`, and `HAS_PREREQUISITE`, with the ends swapped.
 4. An entry of `revieweds` comes back as an annotation of the document with the type `REVIEW`. The reviewer is the annotator, the review date is the date, and the comment is the same. A loss covers a member of the rewritten `revieweds` only at the field that the member comes from: `revieweds` for an entry of `revieweds`, and `annotations` for an annotation of type `REVIEW`. A review that the document holds in both fields needs a loss at both.

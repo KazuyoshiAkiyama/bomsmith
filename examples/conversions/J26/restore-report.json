@@ -1,7 +1,7 @@
 {
   "outputMatches": false,
   "givesInputBack": false,
-  "applied": 2,
+  "applied": 1,
   "notApplied": [
     {
       "kind": "no-assertion",

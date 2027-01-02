@@ -28,17 +28,6 @@
   },
   "renamed": [],
   "convertedOnly": [],
-  "losses": [
-    {
-      "kind": "synthesized",
-      "action": "synthesized",
-      "location": {
-        "element": "",
-        "field": "/documentDescribes/-"
-      },
-      "converted": "SPDXRef-app",
-      "detail": "The input does not have this value. The conversion or the reverse conversion adds it."
-    }
-  ],
+  "losses": [],
   "unread": []
 }

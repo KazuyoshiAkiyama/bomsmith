@@ -1984,4 +1984,19 @@ The conversion writes `application` for a package without a purpose, as the desc
 - B. Always write `library`.
 - C. Do nothing.
 
-The option applies to a `software_Package` that has a `software_packageUrl` no `software_primaryPurpose`, and no `software_additionalPurpose`. It does not apply to the package in `metadata.component`. Syft wrote six real projects both as SPDX 2.3, which has no purpose for these packages, and as CycloneDX. Of the 1,260 packages that meet the conditions, its CycloneDX files have `library` for 1,259. The other one is the interpreter `python` of a container image, an `application`. Without the condition of the Package URL, the option would also write `library` for six launchers that Syft calls `application`. Nobody tested Mend or GitLab.
+The option applies to a `software_Package` that has a `software_packageUrl`, no `software_primaryPurpose`, and no `software_additionalPurpose`. It does not apply to the package in `metadata.component`. Syft wrote six real projects both as SPDX 2.3, which has no purpose for these packages, and as CycloneDX. Of the 1,260 packages that meet the conditions, its CycloneDX files have `library` for 1,259. The other one is the interpreter `python` of a container image, an `application`. Without the condition of the Package URL, the option would also write `library` for six launchers that Syft calls `application`. Nobody tested Mend or GitLab.
+
+## B103. `documentDescribes` or a `DESCRIBES` relationship
+
+SPDX 2.3 JSON has two forms for what a document describes. The conversion to SPDX 2.3 wrote only `documentDescribes`, and FOSSA documents only the relationship. The maintainer first chose to write both, asked why the relationship alone is not enough, and then chose option D on 2027-01-02 (rec-508 in the ledger).
+
+- A. Write both.
+- B. Write both with an option.
+- C. Do nothing.
+- **D. Write only the `DESCRIBES` relationship (adopted).**
+
+The [schema of SPDX 2.3.1](https://github.com/spdx/spdx-spec/blob/v2.3.1/schemas/spdx-schema.json) marks `documentDescribes` as deprecated, because it repeats the relationship. The [schema of SPDX 2.3](https://github.com/spdx/spdx-spec/blob/v2.3/schemas/spdx-schema.json) does not. The Python library of SPDX reads the field and does not write it. Of 3,024 real SPDX 2.3 files, 3,023 have the relationship and 2 have the field.
+
+Mend documents that it reads `documentDescribes` and treats every package as a direct dependency when the field is absent. Nobody tested the products. An option that writes the field can follow when a user needs the hierarchy in Mend.
+
+Two shapes were compared. The converter adds the relationships to the document, so JSON and tag-value get the same content. The other shape, a rule in the JSON writer, would also rewrite documents that no conversion made. The conversion from SPDX 2.3 treats the field like `hasFiles`: each member is `relationship-source`.

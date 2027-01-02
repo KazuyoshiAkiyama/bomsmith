@@ -8,9 +8,6 @@
     "licenseListVersion": "3.21"
   },
   "dataLicense": "CC0-1.0",
-  "documentDescribes": [
-    "SPDXRef-P1"
-  ],
   "documentNamespace": "https://example.org/spdx/lossy",
   "externalDocumentRefs": [
     {

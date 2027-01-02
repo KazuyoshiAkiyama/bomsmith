@@ -45,7 +45,7 @@ loss_kinds! {
     RelationshipType "relationship-type"
     "The relationship type is outside the mapping table, or SPDX 3 cannot tell it from another type (PATCH_APPLIED and PATCH_FOR)."
     RelationshipSource "relationship-source"
-    "The conversion gives one relationship for a documentDescribes or hasFiles member and for a relationship entry, so the conversion to SPDX 2.3 adds a DESCRIBES relationship or a documentDescribes member that the input did not have, or drops hasFiles."
+    "SPDX 2.3.1 deprecates documentDescribes and hasFiles in favor of relationships. A member becomes a relationship, and the conversion to SPDX 2.3 writes that relationship and not the field."
     Spelling "spelling"
     "The conversion to SPDX 2.3 writes the value in the spelling that SPDX 2.3 gives it, so the original spelling, which is the detail, does not come back."
     UnresolvedReference "unresolved-reference"

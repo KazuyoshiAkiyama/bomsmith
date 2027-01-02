@@ -7,6 +7,8 @@ use super::canonical;
 use super::facts::{self, Fact, Format, Place, SPDX2, Value, Written, facts};
 use super::kinds::{OTHER_FORM, texts};
 use crate::spdx2_to_spdx3::identifiers::{Actor, contributor_text};
+use crate::spdx2_to_spdx3::loss_kind::LossKind;
+use bomsmith_fmt_spdx2::document::{Relationship, Value as _};
 use bomsmith_model::json::Json;
 
 #[derive(Debug, Clone)]
@@ -211,6 +213,42 @@ pub(super) fn losses<'a>(
     }
 }
 
+fn without_document_ref(reference: &str) -> &str {
+    match reference.split_once(':') {
+        Some((document, id)) if document.starts_with("DocumentRef-") => id,
+        _ => reference,
+    }
+}
+
+fn relationships_of(back: &[Written]) -> HashSet<[String; 3]> {
+    let relationships = back
+        .iter()
+        .filter(|w| &*w.fact.place.path == "/relationships");
+    let relationships = relationships.filter_map(|w| Relationship::from_json(w.json).ok());
+    relationships
+        .map(|r| {
+            let (from, kind, to) = match r.kind.as_str() {
+                "DESCRIBED_BY" => (&r.related, "DESCRIBES", &r.element),
+                "CONTAINED_BY" => (&r.related, "CONTAINS", &r.element),
+                kind => (&r.element, kind, &r.related),
+            };
+            [from, kind, without_document_ref(to)].map(str::to_owned)
+        })
+        .collect()
+}
+
+fn relationship_of_field(entry: &Entry, member: &Json) -> Option<[String; 3]> {
+    if entry.kind == LossKind::UnresolvedReference.name() {
+        return None;
+    }
+    let (from, kind) = match &*entry.place.path {
+        "/documentDescribes" => ("SPDXRef-DOCUMENT", "DESCRIBES"),
+        "/hasFiles" => (&*entry.place.element, "CONTAINS"),
+        _ => return None,
+    };
+    Some([from, kind, without_document_ref(member.as_text()?)].map(str::to_owned))
+}
+
 fn fitting(
     format: &Format,
     elements: &HashSet<&str>,
@@ -264,11 +302,20 @@ fn fitting(
         matches!(written.fact.value, Value::CanonicalText(_))
             && id.is_some_and(|id| elements.contains(id))
     };
+    let relationships = (*format == SPDX2).then(|| relationships_of(back));
+    let has_no_relationship = |entry: &Entry, written: &Written| {
+        relationships.as_ref().is_some_and(|relationships| {
+            relationship_of_field(entry, written.json)
+                .is_some_and(|relationship| !relationships.contains(&relationship))
+        })
+    };
     let fits = |entry: &Entry| {
         if let Some(converted) = &entry.converted {
             return is_shown(entry, converted);
         }
-        let is_refused = |w: &Written| is_added_again(w) || is_in_changed_group(entry, w);
+        let is_refused = |w: &Written| {
+            is_added_again(w) || is_in_changed_group(entry, w) || has_no_relationship(entry, w)
+        };
         let place = entry.place.of_key();
         let is_taken =
             holds_no_array.contains(&place) || !entry.place.is_member && is_filled.contains(&place);

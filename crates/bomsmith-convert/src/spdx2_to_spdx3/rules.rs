@@ -275,7 +275,7 @@ const FIELDS: &[FieldRule] = &[
         "relationship",
         "*",
         "Relationship or LifecycleScopedRelationship, by the relationship table",
-        &[RelationshipType, UnresolvedReference, RelationshipSource],
+        &[RelationshipType, UnresolvedReference],
     ),
 ];
 

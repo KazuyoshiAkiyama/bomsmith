@@ -121,9 +121,13 @@ bomsmith restore CONTEXT OUTPUT LOSSES.json RESTORED.json REPORT.json
       "action": "synthesized",
       "location": {
         "element": "",
-        "field": "/documentDescribes/-"
+        "field": "/relationships/-"
       },
-      "converted": "SPDXRef-p",
+      "converted": {
+        "relatedSpdxElement": "SPDXRef-p",
+        "relationshipType": "DESCRIBES",
+        "spdxElementId": "SPDXRef-DOCUMENT"
+      },
       "detail": "<the meaning of the kind>"
     }
   ],
@@ -354,6 +358,10 @@ SHA-256 が一致しない場合、このコマンドは警告を表示する。
 
 - 項目に変換後の値があり、文書のその位置に同じ値が残っている。
 - 項目に変換後の値がなく、文書にその要素が残っていて、位置が未使用で、`original` が文書にある要素の識別子を持たない。`original` がこのような識別子を持つ場合、その要素は人が追加し直したものである。
+
+`documentDescribes` と `hasFiles` のメンバーには、もう1つ条件がある。メンバーが変換された関係が、同じ名前の要素を指して、文書に残っていることである。この関係は、文書からの `DESCRIBES` またはパッケージからの `CONTAINS` である。逆向きの `DESCRIBED_BY` と `CONTAINED_BY` も、この関係とみなす。名前は `DocumentRef-x:` を除いて比較する。
+
+種類が `unresolved-reference` の項目には、この条件を適用しない。この種類のメンバーは、関係に変換されていないためである。
 
 位置が未使用かどうかは、次の条件で決まる。このとき、適用するすべての項目の `converted` の値の事実は除いて考える。
 

@@ -35,6 +35,15 @@ pub(super) struct Relationships<'g> {
     pub licensed: HashMap<&'g Term, Licensed<'g>>,
 }
 
+impl Relationships<'_> {
+    pub fn add(&mut self, added: &[Relationship]) {
+        for relationships in [&mut self.without_retreat, &mut self.with_retreat] {
+            relationships.extend_from_slice(added);
+            sort_relationships(relationships);
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Annotations<'g> {
     pub of_element: HashMap<&'g Term, Vec<Annotation>>,

@@ -85,10 +85,10 @@ The loss list has `vendorNote` and the package that it belongs to. It also has t
 
 | File | What it counts | Losses in the example |
 | --- | --- | --- |
-| `REPORT` | Values that the output does not have exactly as the input states them | 6 |
+| `REPORT` | Values that the output does not have exactly as the input states them | 5 |
 | Loss list, `summary.total` | Values that the reverse conversion does not give | 2 |
 
-In the example, `REPORT` also lists the `NOASSERTION` in `downloadLocation`, `filesAnalyzed` of both packages, and the source of the root element. The reverse conversion writes the same values again, so the loss list does not count them. Another input can differ. For example, `filesAnalyzed` with the value `true` for `log` is in the loss list.
+In the example, `REPORT` also lists the `NOASSERTION` in `downloadLocation` and the `filesAnalyzed` of both packages. The reverse conversion writes the same values again, so the loss list does not count them. Another input can differ. For example, `filesAnalyzed` with the value `true` for `log` is in the loss list.
 
 `--fail-on-loss` uses the number of the loss list. The command exits with 3 for the example, and with 0 when you correct the spelling and remove `vendorNote`.
 

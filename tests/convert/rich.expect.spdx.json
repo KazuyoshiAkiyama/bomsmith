@@ -26,7 +26,6 @@
 			"checksum": {"algorithm": "SHA1", "checksumValue": "0707070707070707070707070707070707070707"}
 		}
 	],
-	"documentDescribes": ["SPDXRef-pkg"],
 	"annotations": [
 		{
 			"annotationDate": "2026-02-04T00:00:00Z",
@@ -152,6 +151,7 @@
 		}
 	],
 	"relationships": [
+		{"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": "SPDXRef-pkg"},
 		{
 			"spdxElementId": "SPDXRef-pkg",
 			"relationshipType": "CONTAINS",

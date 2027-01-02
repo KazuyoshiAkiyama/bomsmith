@@ -26,7 +26,7 @@ const PROPERTIES: &[(&str, &str, &str, &[LossKind])] = &[
     (
         "SpdxDocument",
         "rootElement",
-        "documentDescribes",
+        "relationships (DESCRIBES)",
         &[LossKind::UnsupportedProperty],
     ),
     (
@@ -50,7 +50,7 @@ const PROPERTIES: &[(&str, &str, &str, &[LossKind])] = &[
     (
         "software_Sbom (root)",
         "rootElement",
-        "documentDescribes",
+        "relationships (DESCRIBES)",
         &[LossKind::UnsupportedProperty],
     ),
     (

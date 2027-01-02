@@ -7,9 +7,6 @@
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentDescribes": [
-    "SPDXRef-1230db68e65ab4b9"
-  ],
   "documentNamespace": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
   "name": "app",
   "packages": [
@@ -28,6 +25,13 @@
       "name": "lib",
       "primaryPackagePurpose": "LIBRARY",
       "versionInfo": "2.0"
+    }
+  ],
+  "relationships": [
+    {
+      "relatedSpdxElement": "SPDXRef-1230db68e65ab4b9",
+      "relationshipType": "DESCRIBES",
+      "spdxElementId": "SPDXRef-DOCUMENT"
     }
   ],
   "spdxVersion": "SPDX-2.3"

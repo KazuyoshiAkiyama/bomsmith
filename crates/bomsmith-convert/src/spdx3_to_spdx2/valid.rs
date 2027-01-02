@@ -129,11 +129,6 @@ pub(super) fn make_valid(document: &mut Document, document_node: &Term, state: &
     );
     let is_element = |reference: &str| ids.contains(reference) || is_external(reference);
     validity.retain(
-        &mut document.describes,
-        |_| of_document("documentDescribes"),
-        |id| is_element(id),
-    );
-    validity.retain(
         &mut document.relationships,
         |r| Place::Relationship(r.clone()),
         |r| {
@@ -231,7 +226,6 @@ mod tests {
                 package("SPDXRef-a", None),
                 package("SPDXRef-b", Some("DocumentRef-x:LicenseRef-y")),
             ],
-            describes: vec!["SPDXRef-a".to_owned(), "SPDXRef-gone".to_owned()],
             relationships: vec![
                 relationship("SPDXRef-a", "SPDXRef-DOCUMENT"),
                 relationship("SPDXRef-a", "SPDXRef-gone"),
@@ -242,10 +236,9 @@ mod tests {
         let mut state = State::default();
         make_valid(&mut document, &Term::Iri("urn:d".into()), &mut state);
         assert_eq!(document.packages.len(), 1);
-        assert_eq!(document.describes, ["SPDXRef-a"]);
         assert_eq!(document.relationships.len(), 1);
         assert_eq!(document.relationships[0].related, "SPDXRef-DOCUMENT");
-        assert_eq!(state.losses.len(), 5);
+        assert_eq!(state.losses.len(), 4);
         assert!((state.losses.iter()).all(|loss| matches!(loss.kind, LossKind::InvalidOutput)));
     }
 }

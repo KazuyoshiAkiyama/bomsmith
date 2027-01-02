@@ -7,9 +7,6 @@
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentDescribes": [
-    "SPDXRef-p"
-  ],
   "documentNamespace": "https://example.org/d",
   "name": "d",
   "packages": [
@@ -20,6 +17,13 @@
       "licenseConcluded": "MIT",
       "name": "p",
       "summary": "a summary"
+    }
+  ],
+  "relationships": [
+    {
+      "relatedSpdxElement": "SPDXRef-p",
+      "relationshipType": "DESCRIBES",
+      "spdxElementId": "SPDXRef-DOCUMENT"
     }
   ],
   "spdxVersion": "SPDX-2.3"

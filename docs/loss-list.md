@@ -121,9 +121,13 @@ The example is the loss list of an SPDX 2.3 document whose package has the `prim
       "action": "synthesized",
       "location": {
         "element": "",
-        "field": "/documentDescribes/-"
+        "field": "/relationships/-"
       },
-      "converted": "SPDXRef-p",
+      "converted": {
+        "relatedSpdxElement": "SPDXRef-p",
+        "relationshipType": "DESCRIBES",
+        "spdxElementId": "SPDXRef-DOCUMENT"
+      },
       "detail": "<the meaning of the kind>"
     }
   ],
@@ -354,6 +358,10 @@ Each other entry is applied only when one of these cases holds:
 
 - The entry has a converted value, and the document still has that value at the place.
 - The entry has no converted value, the document still has the element, the place is free, and the `original` does not have the identifier of an element of the document. An `original` with such an identifier is an element that the person added again.
+
+A member of `documentDescribes` or `hasFiles` has one more condition. The document still has the relationship that the member became, `DESCRIBES` from the document or `CONTAINS` from the package, to an element with the same name. `DESCRIBED_BY` and `CONTAINED_BY` in the other direction count too. Names are compared without `DocumentRef-x:`.
+
+The condition does not apply to an entry of the kind `unresolved-reference`, because that member never became a relationship.
 
 A place is free under these conditions, which leave out the facts of the `converted` values of all applied entries:
 

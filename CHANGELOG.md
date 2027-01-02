@@ -14,6 +14,9 @@ This file lists the changes in each version of bomsmith that a user can notice.
 
 ### Changed
 
+- The conversion to SPDX 2.3 names what the document describes only with `DESCRIBES` relationships. Before, the JSON output used `documentDescribes`, which SPDX 2.3.1 deprecates. An SPDX 2.3 document with only `DESCRIBES` relationships now comes back without an added field. For a document that has `documentDescribes`, each member is a loss (`relationship-source`), and `restore` gives the field back.
+- Use `restore` with the version of bomsmith that wrote the loss list. A loss list of 0.2.1 or earlier does not have `documentDescribes`, so this version cannot give the field back from it. `givesInputBack` is then `false`.
+- `restore` no longer gives back a member of `hasFiles` when you removed the file or its relationship from the output.
 - `merge` joins each component of one input with one of another input when both have the same Package URL and version, also when an input has the package several times. Before, such components stayed apart. Different values on them are a disagreement.
 - When `merge` joins two components and one Package URL only has more qualifiers, such as `distro`, the output has this one. Before, this was a disagreement.
 - `merge` no longer reports two notations of one value as a disagreement: an epoch in the version or in `epoch`, `distro` with or without the name of the distribution, and CycloneDX `licenses` in another order. When only one input has more details of a license or a supplier, the output has these details.

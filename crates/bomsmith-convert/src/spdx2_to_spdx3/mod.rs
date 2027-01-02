@@ -141,7 +141,6 @@ struct Converter<'a> {
     written_licenses: HashSet<Term>,
     /// Whether one of the entries that give the relationship has no comment.
     has_plain_entry: HashMap<RelationshipKey, bool>,
-    described_by_members: HashSet<String>,
     keeps_origins: bool,
 }
 
@@ -267,11 +266,6 @@ fn converted(document: &Document, keeps_origins: bool) -> Conversion {
         .chain([&document.id])
         .map(|id| node(&ids.iri(id)))
         .collect();
-    let described_by_members = document
-        .describes
-        .iter()
-        .filter_map(|member| ids.resolve(member).iri().map(str::to_owned))
-        .collect();
     let mut converter = Converter {
         document,
         ids,
@@ -287,7 +281,6 @@ fn converted(document: &Document, keeps_origins: bool) -> Conversion {
         converted_licenses: HashMap::new(),
         written_licenses: HashSet::new(),
         has_plain_entry,
-        described_by_members,
         keeps_origins,
     };
     converter.structure();
@@ -607,24 +600,19 @@ impl<'a> Converter<'a> {
             return;
         };
         let (document, sbom) = (self.ids.document.clone(), node(&self.ids.sbom));
-        let has_entry = self.relationship_of_field(&document, "describes", &target);
+        self.relationship_of_field(&document, "describes", &target);
         if target != document {
             self.link(&sbom, "rootElement", &target);
         }
-        if !has_entry {
-            self.lose(LossKind::RelationshipSource, member);
-        }
+        self.lose(LossKind::RelationshipSource, member);
         self.spelling(&self.ids.reference_that_comes_back(member), member);
     }
 
-    /// Returns whether an entry of `relationships` gives the relationship too.
-    fn relationship_of_field(&mut self, from: &str, kind: &'static str, to: &str) -> bool {
+    fn relationship_of_field(&mut self, from: &str, kind: &'static str, to: &str) {
         let key = (from.to_owned(), kind, to.to_owned());
-        let has_plain_entry = self.has_plain_entry.get(&key).copied();
-        if has_plain_entry != Some(false) {
+        if self.has_plain_entry.get(&key) != Some(&false) {
             self.relationship(from, kind, to);
         }
-        has_plain_entry.is_some()
     }
 
     fn target(&mut self, reference: &str) -> Option<String> {
@@ -1725,21 +1713,6 @@ impl<'a> Converter<'a> {
         if self.ids.describes_from_document(&entry) {
             let sbom = node(&self.ids.sbom);
             self.link(&sbom, "rootElement", &entry.to);
-            let has_keyword = mapping::is_keyword(&r.element) || mapping::is_keyword(&r.related);
-            if !has_keyword && !self.described_by_members.contains(&entry.to) {
-                let described = if row.is_swapped {
-                    &r.element
-                } else {
-                    &r.related
-                };
-                self.lose_at(
-                    Owner::Document,
-                    "",
-                    "documentDescribes",
-                    LossKind::RelationshipSource,
-                    described,
-                );
-            }
         }
     }
 }

@@ -19,7 +19,7 @@
   },
   "output": {
     "documentId": "https://example.org/sample",
-    "sha256": "8bff132fa2ac19de121c8aa71fab74df526e8d659760b4051a25df3a117b4df2"
+    "sha256": "aa143a47610e84828dc0e60911a85959dda087b86ede8c88bb032c8e1d8760c2"
   },
   "givesInputBack": true,
   "summary": {

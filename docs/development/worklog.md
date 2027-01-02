@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2027-01-02 | The conversion to SPDX 2.3 writes `DESCRIBES` relationships and no `documentDescribes` (B103, rec-508). |
 | 2027-01-02 | `merge` treats the unknown values of SPDX 3 as no value, and joins one IRI with a version in only one input (B99, rec-503). |
 | 2027-01-02 | `convert spdx3-to-cdx --assume-library` writes `library` for a package with a Package URL and no purpose (B102, rec-506). |
 | 2027-01-02 | `docs/converting.md` and `docs/vex.md` specify `convert`, `restore`, `vex merge`, and `vex drift` with figures, and tests run their tables (rec-469). |
