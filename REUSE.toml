@@ -80,7 +80,7 @@ path = [
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama"
 SPDX-License-Identifier = "Apache-2.0 AND Community-Spec-1.0"
-SPDX-FileComment = "Holds tables of docs/diffs-from-previous-editions.md in https://github.com/spdx/using, commit 10e4b14, which names no copyright holder."
+SPDX-FileComment = "Holds tables of docs/diffs-from-previous-editions.md in https://github.com/spdx/using, commits 10e4b14 and 80eba34d, which names no copyright holder."
 
 [[annotations]]
 path = "spec-sources/schemas/openvex-0.2.0.schema.json"

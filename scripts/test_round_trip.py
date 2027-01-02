@@ -75,6 +75,22 @@ def undeclared(d, name):
     return [e for e in losses["losses"] if e["kind"] in ("other-value", "not-returned")]
 
 
+class DirectionOfARelationship(unittest.TestCase):
+    def test_the_definitions_of_both_versions_agree(self):
+        WORK.mkdir(parents=True, exist_ok=True)
+        for kind, kind3, ends in (("DYNAMIC_LINK", "hasDynamicLink", ("app", "lib")), ("STATIC_LINK", "hasStaticLink", ("app", "lib")),
+                                  ("FILE_MODIFIED", "modifiedBy", ("lib", "app"))):
+            with self.subTest(kind):
+                source, graph, back, report = (WORK / f"direction-{kind}.{x}" for x in ("json", "spdx3.json", "back.json", "report.json"))
+                entry = rel("SPDXRef-app", kind, "SPDXRef-lib")
+                source.write_text(json.dumps(doc(packages=[pkg("SPDXRef-app"), pkg("SPDXRef-lib")], documentDescribes=["SPDXRef-app"], relationships=[entry])))
+                subprocess.run([BOMSMITH, "convert", "json", CONTEXT, source, graph, report], check=True, capture_output=True)
+                found = [(r["from"], r["to"]) for r in json.loads(graph.read_text())["@graph"] if r.get("relationshipType") == kind3]
+                self.assertEqual(found, [(f"{NS}#SPDXRef-{ends[0]}", [f"{NS}#SPDXRef-{ends[1]}"])])
+                subprocess.run([BOMSMITH, "convert", "spdx3", CONTEXT, graph, back, report], check=True, capture_output=True)
+                self.assertIn(entry, json.loads(back.read_text())["relationships"])
+
+
 class KnownInputs(unittest.TestCase):
     def inputs(self):
         refs = [{"externalDocumentId": f"DocumentRef-{name}", "spdxDocument": f"https://example.org/{ns}",

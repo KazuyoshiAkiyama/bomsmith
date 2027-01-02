@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2027-01-02 | The conversion between SPDX 2.3 and SPDX 3 gives `DYNAMIC_LINK` and `FILE_MODIFIED` the direction of the corrected SPDX migration table (B92, option A of rec-464). |
 | 2027-01-02 | `slice` no longer names hidden components through relationships outside its table, and counts by type what it leaves out (B91, option A of rec-462). |
 | 2027-01-02 | `slice` has a treatment for each of the 59 relationship types, in one table in the code and in `docs/slicing.md` (B90, option A of rec-460). |
 | 2027-01-02 | `merge` takes the license relationship of the later input when the earlier one has `NoAssertion`, so the license keeps its author (B89, option A of rec-473). |

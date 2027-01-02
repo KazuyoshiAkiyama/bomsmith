@@ -1,7 +1,7 @@
 # Mapping between SPDX 2.3 and SPDX 3.0.1
 
 - Status: needs review (open-questions B12). It is implemented as a draft, before a person has checked it.
-- Sources. The appendix *Differences from previous editions* of SPDX "Using SPDX" (A.1 Differences between V3.0 and V2.3, `docs/diffs-from-previous-editions.md` in https://github.com/spdx/using, commit `10e4b14`, Community-Spec-1.0), the SPDX 2.3 specification and JSON Schema (https://github.com/spdx/spdx-spec tag `v2.3`), and the official SPDX 3.0.1 model (`spdx-model.ttl`).
+- Sources. The appendix *Differences from previous editions* of SPDX "Using SPDX" (A.1 Differences between V3.0 and V2.3, `docs/diffs-from-previous-editions.md` in https://github.com/spdx/using, commit `10e4b14`, Community-Spec-1.0, with two relationship rows of section 6 from commit `80eba34d`), the SPDX 2.3 specification and JSON Schema (https://github.com/spdx/spdx-spec tag `v2.3`), and the official SPDX 3.0.1 model (`spdx-model.ttl`).
 - The "Basis" column of a table. Migration means a correspondence written in that appendix. Judgment means the appendix does not describe it and bomsmith decided the correspondence. Judgments are the focus of the review.
 - Information with no correspondence is treated as a loss pattern (`crates/bomsmith-resolve/src/catalog.rs`). A policy chooses annotate (keep it as an annotation), drop, or fail (spec section 6).
 
@@ -135,12 +135,12 @@ When `relatedSpdxElement` is `NONE`, `to` is `NoneElement` and `completeness` is
 | DEV_TOOL_OF | usesTool | Y | development |
 | DISTRIBUTION_ARTIFACT | hasDistributionArtifact | | |
 | DOCUMENTATION_OF | hasDocumentation | Y | |
-| DYNAMIC_LINK | hasDynamicLink | Y | |
+| DYNAMIC_LINK | hasDynamicLink | | |
 | EXAMPLE_OF | hasExample | Y | |
 | EXPANDED_FROM_ARCHIVE | expandsTo | Y | |
 | FILE_ADDED | hasAddedFile | Y | |
 | FILE_DELETED | hasDeletedFile | Y | |
-| FILE_MODIFIED | modifiedBy | | |
+| FILE_MODIFIED | modifiedBy | Y | |
 | GENERATED_FROM | generates | Y | |
 | GENERATES | generates | | |
 | HAS_PREREQUISITE | hasPrerequisite | | |
@@ -166,6 +166,8 @@ When `relatedSpdxElement` is `NONE`, `to` is `NoneElement` and `completeness` is
 `PATCH_APPLIED` becomes the same `patchedBy` (a swap) as `PATCH_FOR`, and SPDX 3 cannot tell them apart (3 to 2.3 returns `PATCH_FOR`, except for a retreated entry, G49 of `docs/development/ambiguities.md`). Therefore 2.3 to 3 treats `PATCH_APPLIED` as a loss (`spdx2-to-spdx3/relationship-type`. annotate keeps the original type in an annotation). Decided 2026-12-03, with the maintainer's approval.
 
 A row that the appendix marks "various lifecycle scope" gets no scope (judgment). DYNAMIC_LINK's "build, runtime" also gets no scope (judgment).
+
+The Swap column of DYNAMIC_LINK and FILE_MODIFIED follows the corrected appendix (commit `80eba34d` of https://github.com/spdx/using, 2026-11-17). The appendix at commit `10e4b14` had both of them the other way round. B92 of `docs/development/open-questions.md` has the decision.
 
 ## 7. Annotation and license
 

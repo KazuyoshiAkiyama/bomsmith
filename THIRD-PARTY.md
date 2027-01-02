@@ -17,7 +17,7 @@ copyright holder and the license of each file, by path.
 | `spec-sources/schemas/openvex-0.2.0.schema.json` (OpenVEX 0.2.0 JSON Schema) | OpenVEX, `openvex_json_schema.json` in https://github.com/openvex/spec, commit `93139bd` | CC0-1.0 (`LICENSES/CC0-1.0.txt`) |
 | `spec-sources/schemas/csaf-2.0.schema.json` (CSAF 2.0 JSON Schema) | OASIS Open, https://docs.oasis-open.org/csaf/csaf/v2.0/os/schemas/csaf_json_schema.json | The notices of the standard (`LICENSES/LicenseRef-OASIS-Notices.txt`) |
 | `cvss-2.0.schema.json`, `cvss-3.0.schema.json`, and `cvss-3.1.schema.json` in `spec-sources/schemas/` (CVSS JSON Schemas) | FIRST.ORG, https://www.first.org/cvss/ | BSD-3-Clause (`LICENSES/BSD-3-Clause.txt`) |
-| Tables of `docs/diffs-from-previous-editions.md`, in `docs/development/mapping/spdx2-spdx3.md`, `docs/conversion-rules.md`, `docs/ja/conversion-rules.md`, `crates/bomsmith-convert/src/mapping.rs`, and `tests/convert/tables.baseline.tsv` | SPDX "Using SPDX", https://github.com/spdx/using, commit `10e4b14` | Community Specification License 1.0 |
+| Tables of `docs/diffs-from-previous-editions.md`, in `docs/development/mapping/spdx2-spdx3.md`, `docs/conversion-rules.md`, `docs/ja/conversion-rules.md`, `crates/bomsmith-convert/src/mapping.rs`, and `tests/convert/tables.baseline.tsv` | SPDX "Using SPDX", https://github.com/spdx/using, commit `10e4b14`, with two rows from commit `80eba34d` | Community Specification License 1.0 |
 | Values of examples in the OpenVEX specification, in `example.openvex.json`, `app.openvex.json`, and `app.csaf.json` under `tests/regression/files/` | OpenVEX, `OPENVEX-SPEC.md` in https://github.com/openvex/spec, commit `93139bd` | CC0-1.0 (`LICENSES/CC0-1.0.txt`) |
 
 The files `schema/spdx3-model.json` and

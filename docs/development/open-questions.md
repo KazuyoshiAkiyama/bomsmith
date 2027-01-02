@@ -1813,3 +1813,13 @@ These details were not in the question to the maintainer:
 - A relationship or an annotation stays only with what it is about. A reference from another element does not bring it into the output.
 - `compositions` of CycloneDX names components by the `bom-ref` of the input, which changes with the new document. `slice` leaves it out also when every component stays.
 - `slice` follows a relationship whose `endTime` is over, as before, and the document says so.
+
+## B92. The direction of `DYNAMIC_LINK` and `FILE_MODIFIED`
+
+The SPDX migration table at commit `10e4b14` of https://github.com/spdx/using swapped the ends of `DYNAMIC_LINK` and not those of `FILE_MODIFIED`. bomsmith followed it. The definitions in SPDX 2.3.1 and SPDX 3.0.1 give the opposite for both types. SPDX corrected the two rows in commit `80eba34d` (2026-11-17) after https://github.com/spdx/using/issues/37. The maintainer chose option A on 2027-01-02 (rec-464 in the ledger).
+
+- **A. Follow the corrected table in both rows (adopted).** No other relationship row differs between the two commits.
+- B. Correct only `DYNAMIC_LINK`.
+- C. Do nothing.
+
+An SPDX 3 file that an earlier version converted keeps the wrong direction. bomsmith cannot tell it from a correct file, so the changelog asks users to convert the SPDX 2.3 file again. Spdx-Java-Library still swapped `DYNAMIC_LINK` on 2027-01-02, so its output differs from that of bomsmith.
