@@ -16,6 +16,7 @@ use crate::document::{
 };
 use crate::drift::{fits_with_wildcard, one_of, text};
 use crate::identity::same;
+use crate::input_statements::{OfInput, WHOLE, quote};
 use crate::purl::{name_and_version, qualifiers_only_add_details, with_normal_epoch_and_distro};
 use crate::text::{canonical_purl, digest};
 use crate::vex::{About, Claim, Claims, Identities, claims, take_out_products};
@@ -139,6 +140,7 @@ struct Input {
     components: usize,
     merged: usize,
     left_out: BTreeSet<String>,
+    in_annotation: BTreeSet<String>,
     has_only_vex: bool,
 }
 
@@ -204,7 +206,7 @@ fn external_products(graph: &Graph) -> BTreeSet<&Term> {
         .collect()
 }
 
-fn field_name(property: &str) -> String {
+pub(crate) fn field_name(property: &str) -> String {
     let short = short(property);
     let name = short.rsplit('_').next().unwrap_or(&short);
     match name {
@@ -397,6 +399,7 @@ struct Merger<'s> {
     /// The names of the components with a dated value or a distribution file, in each input.
     names_of: HashMap<Term, Vec<String>>,
     not_in_an_sbom_yet: BTreeMap<Term, String>,
+    stated_by_inputs: Vec<OfInput>,
 }
 
 type LicenseOf = (Term, Field);
@@ -452,6 +455,7 @@ pub fn merge(
         dated_values: BTreeMap::new(),
         names_of: HashMap::new(),
         not_in_an_sbom_yet: BTreeMap::new(),
+        stated_by_inputs: Vec::new(),
     };
     let mut inputs = Vec::new();
     for (place, part) in parts.into_iter().enumerate() {
@@ -511,6 +515,19 @@ pub fn merge(
     let names = || merger.names.join(", ");
     let name = settings.name.map_or_else(names, str::to_owned);
     if is_complete {
+        if content == Content::Sbom {
+            let is_sbom: Vec<bool> = inputs.iter().map(|input| !input.has_only_vex).collect();
+            let (stated, new) = (&merger.stated_by_inputs, &merger.new);
+            let quoted = quote(stated, &is_sbom, new, &mut merger.out);
+            for (input, quoted) in inputs.iter_mut().zip(quoted) {
+                input.in_annotation = quoted.in_annotation;
+                input.left_out.extend(quoted.left_out);
+            }
+        } else {
+            for (input, stated) in inputs.iter_mut().zip(&merger.stated_by_inputs) {
+                input.left_out.extend(stated.names_of_texts());
+            }
+        }
         remove_unused_nodes(&mut merger.out);
         merger
             .new
@@ -540,12 +557,14 @@ impl Merger<'_> {
             of_document,
             mut of_sbom,
             mut left_out,
+            texts,
             names,
             profiles,
             has_only_vex,
-        } = self.new.take_out(&format!("m{place}-"), &part.graph);
+        } = self.new.take_out(&format!("m{place}-"), &part.graph, true);
         self.names.extend(names);
         self.profiles.push(profiles);
+        let mut stated = OfInput::new(&part.graph, texts);
         drop(part.graph);
         let classes = self.settings.classes;
         let of_first = Sbom::new(&self.out, classes).components;
@@ -592,6 +611,7 @@ impl Merger<'_> {
         self.check_identifiers(&graph, &of_last, &pairs, &new_name, &part.name)?;
         self.rename_external(&new_name);
         self.replaced_by.extend(new_name.clone());
+        stated.add_elements(&graph, &self.new, &new_name);
         let in_out = |node: &Term| new_name.get(node).unwrap_or(node).clone();
         let mut named: BTreeSet<&Term> = BTreeSet::new();
         for (_, field, value) in dated_values(&graph) {
@@ -684,14 +704,19 @@ impl Merger<'_> {
                     left_out.insert("extension".to_owned());
                     continue;
                 }
+                if let Some(whole) = WHOLE.iter().find(|whole| *property == iri(whole)) {
+                    stated.add_values(&graph, whole, values);
+                }
                 self.add_to_document(&copy, &target, property, values, &part.name);
             }
         }
+        self.stated_by_inputs.push(stated);
         Ok(Input {
             name: part.name,
             components: of_last.len(),
             merged: pairs.len(),
             left_out,
+            in_annotation: BTreeSet::new(),
             has_only_vex,
         })
     }
@@ -1661,22 +1686,22 @@ fn shown(component: &Component, field: Field) -> String {
     Vec::from_iter(component.all(field).map(|value| &*value.shown)).join(", ")
 }
 
-fn shown_in(graph: &Graph, objects: &Objects) -> String {
-    let name = |term: &Term| {
-        let Some(node) = graph.nodes.get(term) else {
-            let id = key(term);
-            return short(id.strip_prefix("https://spdx.org/licenses/").unwrap_or(&id));
-        };
-        let names = ["name", "simplelicensing_licenseExpression"];
-        let name = names
-            .iter()
-            .find_map(|name| self::objects(node, name).next());
-        match name {
-            None if matches!(term, Term::Blank(_)) => shown_in_full(graph, term),
-            name => key(name.unwrap_or(term)).into_owned(),
-        }
+pub(crate) fn shown_in(graph: &Graph, objects: &Objects) -> String {
+    let shown = objects.iter().map(|object| shown_term(graph, object));
+    Vec::from_iter(shown).join(", ")
+}
+
+fn shown_term(graph: &Graph, term: &Term) -> String {
+    let Some(node) = graph.nodes.get(term) else {
+        let id = key(term);
+        return short(id.strip_prefix("https://spdx.org/licenses/").unwrap_or(&id));
     };
-    Vec::from_iter(objects.iter().map(name)).join(", ")
+    let names = ["name", "simplelicensing_licenseExpression"];
+    let name = names.iter().find_map(|name| objects(node, name).next());
+    match name {
+        None if matches!(term, Term::Blank(_)) => shown_in_full(graph, term),
+        name => key(name.unwrap_or(term)).into_owned(),
+    }
 }
 
 fn shown_in_full(graph: &Graph, term: &Term) -> String {
@@ -1799,7 +1824,7 @@ fn remove_distribution_files(graph: &mut Graph, lost: &HashSet<(Term, Term)>) {
 }
 
 /// The date of the creation information of an element, in a form that sorts by time.
-fn created(graph: &Graph, node: &Term) -> Option<String> {
+pub(crate) fn created(graph: &Graph, node: &Term) -> Option<String> {
     let infos = objects(graph.nodes.get(node)?, "creationInfo");
     let infos = infos.filter_map(|info| graph.nodes.get(info));
     let dates = infos.flat_map(|info| texts(info, "created"));
@@ -1825,6 +1850,16 @@ fn contents_in(graph: &Graph, objects: &Objects) -> Vec<String> {
         reads_licenses: false,
     };
     sorted_contents(&contents, objects)
+}
+
+pub(crate) fn content_of(graph: &Graph, object: &Term) -> String {
+    let nothing = HashMap::new();
+    let contents = Contents {
+        graph,
+        new_name: &nothing,
+        reads_licenses: false,
+    };
+    contents.object("", object, &mut Vec::new())
 }
 
 fn sorted_contents(contents: &Contents, objects: &Objects) -> Vec<String> {
@@ -1917,6 +1952,14 @@ impl Merged {
                     "{}: left out of the document: {}",
                     input.name,
                     left_out.join(", ")
+                ));
+            }
+            if !input.in_annotation.is_empty() {
+                let stated = Vec::from_iter(input.in_annotation.iter().map(String::as_str));
+                line(format!(
+                    "info: {}: an annotation has its statements about itself that not every input makes: {}",
+                    input.name,
+                    stated.join(", ")
                 ));
             }
         }
@@ -2016,11 +2059,13 @@ impl Merged {
         let count = |count: usize| Json::Number(Number::from_count(count));
         let inputs = self.inputs.iter().map(|input| {
             let left_out = input.left_out.iter().map(|name| name.as_str().into());
+            let in_annotation = input.in_annotation.iter().map(|name| name.as_str().into());
             Json::object([
                 ("input", input.name.as_str().into()),
                 ("components", count(input.components)),
                 ("merged", count(input.merged)),
                 ("leftOut", Json::Array(left_out.collect())),
+                ("inAnnotation", Json::Array(in_annotation.collect())),
             ])
         });
         let replaced = self.replaced.iter().map(|replaced| {
@@ -2077,6 +2122,7 @@ impl Merged {
             "components",
             "merged",
             "leftOut",
+            "inAnnotation",
             "component",
             "field",
             "newer",

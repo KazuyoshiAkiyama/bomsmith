@@ -179,6 +179,31 @@ SPDX 3 の `build_Build` 要素は、ビルドの入力と出力を結び付け�
 
 2つの対象は、`merge` が1つにまとめた場合か、IRI が同じ場合に、同じものと判定される。SBOM は、別のファイルにある対象を参照することがある。この対象を比較できるように、対象を含むファイルを、ビルドを含むファイルより先に指定する。
 
+## 入力全体についての記述
+
+出力には新しい `software_Sbom` が1つあり、作成者は bomsmith である。この `software_Sbom` は、入力の文書がルートとして持つ `software_Sbom` を置き換える。入力には、「この文書のライセンスはすべて確認済み」のような、その入力全体についての記述が含まれることがある。このような記述は、ほかの内容も含む出力には当てはまらない。そのため `merge` は、すべての入力の SBOM に同じ記述がある場合だけ、新しい文書または `software_Sbom` にその記述を残す。
+
+それ以外の記述は、新しい `software_Sbom` への注釈に移す。bomsmith は、この注釈を入力ごとに1つ作成し、入力の名前、識別子、日時を書く。1行が1つの記述であり、そのすべてのプロパティを JSON で書く。次の例は、種類が `source` で、確認の注釈がある SBOM の場合である。
+
+```text
+The input "shop" (https://example.org/shop#doc, created 2026-01-01T00:00:00Z) states this about itself, and not about the merged document:
+- annotation: {"annotationType":"review","creationInfo":{"created":"2026-01-02T00:00:00Z","createdBy":"Ann"},"spdxId":"https://example.org/shop#note","statement":"Every license in this document is checked","subject":"the input"}
+- sbomType: "source"
+```
+
+| 入力の記述 | すべての入力の SBOM にある場合に、出力に残るか |
+| --- | --- |
+| `software_sbomType`。種類ごとに判定する | 残る |
+| 文書または `software_Sbom` の `externalIdentifier` と `externalRef` | 残る |
+| 文書または `software_Sbom` の `comment`、`description`、`summary` と、`software_Sbom` の `name` | 残る |
+| 文書または `software_Sbom` への注釈 | 作成者、日時、本文が同じ場合は残る |
+| 文書または `software_Sbom` からの関係と、それらへの関係。`describes` と `contains` を除く | 残る |
+| 作成情報のコメント | 残らない。常に注釈に書く |
+
+引用した記述への注釈と、その記述からの関係、その記述だけへの関係も、同じ注釈に移す。ほかの要素も参照する関係からは、引用した記述への参照だけを除き、報告の `leftOut` に `reference to a quoted statement` と書く。文書のルートではない `software_Sbom` は、入力の一部だけを説明するため、そのまま残す。
+
+この判定では、入力のうち VEX の文書を SBOM に数えない。すべての入力が VEX の文書である場合、この節の規則は適用しない。CycloneDX では SBOM 全体に注釈を付けられないため、出力を CycloneDX に変換すると、この注釈は損失として報告される。SPDX 2.3 に変換した場合は残る。
+
 ## 結果の読み方
 
 `merge` は、確認が必要な内容を、件数より前に表示する。
@@ -191,6 +216,7 @@ SPDX 3 の `build_Build` 要素は、ビルドの入力と出力を結び付け�
 | `warning: a 1: hashes: a-1.tgz sha256:2222... of 2026-03-01T00:00:00Z replaces ...` | 1つの配布ファイルのチェックサムか、時間とともに変わるフィールドの値が、2つの入力で異なる。出力には新しい SBOM の値がある。報告の `replaced` に両方のリストがある。 | 0 |
 | `warning: a 1: supportLevel: endOfSupport replaces support, because the dates do not decide and its input is the later one (new.json)` | 上の行と同じ場合で、日付が同じか、日付がない入力がある。出力には、後の入力の値がある。入力が `OLD NEW...` の順であることを確認する。 | 0 |
 | `warning: only a VEX document has ...` | どの SBOM にもないコンポーネントへの判定が、VEX 文書にある | 0 |
+| `info: shop.json: an annotation has its statements about itself that not every input makes: sbomType` | この注釈は[入力全体についての記述](#入力全体についての記述)で説明する。報告の `inAnnotation` に記述のリストがある。 | 0 |
 | `info: 2 names and versions are on several components: ...` | 出力に同じコンポーネントが2回ある可能性がある。報告の `repeated` にリストがある。 | 0 |
 | `info: 2 components have a statement of no dependencies and also dependencies: ...` | 出力には依存関係がある | 0 |
 | `info: 2 components have a complete list of dependencies that lacks another stated one: ...` | リストがすべてを含むという記述は残らない | 0 |

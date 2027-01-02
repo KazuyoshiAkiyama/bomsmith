@@ -276,6 +276,81 @@ class Merge(unittest.TestCase):
             out, report = self.merged(*order)
             self.assertEqual((self.files_of(out), [r["field"] for r in report["replaced"]]), ([("a", "2")], ["hashes"]))
 
+    def about_itself(self, number, kinds, note=None, **document):
+        """An SPDX 3 SBOM of the package p1, p2, ... that states something about itself."""
+        iri = f"https://e.org/{number}#"
+        of = lambda kind, id, **more: {"type": kind, "spdxId": iri + id, "creationInfo": "_:c", **more}
+        graph = [{"type": "CreationInfo", "@id": "_:c", "specVersion": "3.0.1", "created": f"2026-01-0{number}T00:00:00Z", "createdBy": [iri + "me"]},
+                 of("Person", "me", name="Ann"), of("software_Package", "p", name=f"p{number}", software_packageUrl=f"pkg:npm/p{number}@1", software_packageVersion="1"),
+                 of("software_Sbom", "s", rootElement=[iri + "p"], **({"software_sbomType": kinds} if kinds else {})),
+                 of("SpdxDocument", "d", name=f"doc{number}", rootElement=[iri + "s"], profileConformance=["core", "software"], **document)]
+        if note:
+            graph.append(of("Annotation", "n", annotationType="review", subject=iri + "d", statement=note))
+        return {"@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld", "@graph": graph}
+
+    def test_a_statement_of_one_input_about_itself_is_quoted(self):
+        ticket = [{"type": "ExternalIdentifier", "externalIdentifierType": "other", "identifier": "ticket-1"}]
+        one = self.about_itself(1, ["source"], "All licenses are checked", comment="Only npm", externalIdentifier=ticket)
+        for first_place, inputs in ((0, (one, self.about_itself(2, None))), (1, (self.about_itself(2, None), one))):
+            with self.subTest(first_place):
+                out, report = self.merged(*inputs)
+                [document], [sbom], [note] = nodes(out, "SpdxDocument"), nodes(out, "software_Sbom"), nodes(out, "Annotation")
+                self.assertEqual([k for k in ("software_sbomType", "comment", "externalIdentifier") if k in sbom or k in document], [])
+                self.assertEqual((note["subject"], note["creationInfo"]), (sbom["spdxId"], sbom["creationInfo"]))
+                self.assertEqual(note["statement"], 'The input "doc1" (https://e.org/1#d, created 2026-01-01T00:00:00Z) states this about itself, and not about the merged document:'
+                                 '\n- annotation: {"annotationType":"review","creationInfo":{"created":"2026-01-01T00:00:00Z","createdBy":"Ann"},"spdxId":"https://e.org/1#n","statement":"All licenses are checked","subject":"the input"}'
+                                 '\n- comment: "Only npm"\n- externalIdentifier: {"externalIdentifierType":"other","identifier":"ticket-1"}\n- sbomType: "source"')
+                self.assertIn(note["spdxId"], document["element"])
+                self.assertEqual([i["inAnnotation"] for i in report["inputs"]][first_place], ["annotation", "comment", "externalIdentifier", "sbomType"])
+                self.assertEqual([i["inAnnotation"] for i in report["inputs"]][1 - first_place], [])
+                self.assert_conforms(out)
+
+    def test_what_refers_to_a_quoted_statement_is_quoted_too(self):
+        one = self.about_itself(1, None, "Checked")
+        of = lambda kind, id, **more: {"type": kind, "spdxId": f"https://e.org/1#{id}", "creationInfo": "_:c", **more}
+        one["@graph"] += [
+            of("Annotation", "n2", annotationType="review", subject="https://e.org/1#n", statement="I disagree\n- sbomType: build"),
+            {**of("Relationship", "r", relationshipType="other", comment="Why", to=["https://e.org/1#d"]), "from": "https://e.org/1#p"},
+            {**of("Relationship", "ev", relationshipType="hasEvidence", to=["https://e.org/1#n", "https://e.org/1#me"]), "from": "https://e.org/1#p"}]
+        out, report = self.merged(one, self.about_itself(2, None))
+        [note] = nodes(out, "Annotation")
+        quoted = [line[2:].split(": ", 1) for line in note["statement"].split("\n")[1:]]
+        self.assertEqual([(kind, json.loads(value).get("statement"), json.loads(value).get("comment")) for kind, value in quoted],
+                         [("annotation", "Checked", None), ("annotation", "I disagree\n- sbomType: build", None), ("relationship", None, "Why")])
+        self.assertEqual([r["to"] for r in nodes(out, "Relationship")], [["https://e.org/1#me"]])
+        self.assertEqual((report["inputs"][0]["inAnnotation"], report["inputs"][0]["leftOut"]), (["annotation", "relationship"], ["reference to a quoted statement"]))
+        self.assert_conforms(out)
+
+    def test_a_document_with_two_root_sboms_gives_one(self):
+        one = self.about_itself(1, ["source"])
+        one["@graph"].append({"type": "software_Sbom", "spdxId": "https://e.org/1#s2", "creationInfo": "_:c", "rootElement": ["https://e.org/1#p"], "comment": "Second"})
+        one["@graph"][-2]["rootElement"].append("https://e.org/1#s2")
+        out, report = self.merged(one, self.about_itself(2, None))
+        self.assertEqual((len(nodes(out, "software_Sbom")), report["inputs"][0]["inAnnotation"]), (1, ["comment", "sbomType"]))
+        self.assert_conforms(out)
+
+    def test_a_statement_of_every_input_stays(self):
+        kinds = [["source", "build"], ["build"], ["build", "deployed"]]
+        for order in itertools.permutations(range(3)):
+            out, report = self.merged(*(self.about_itself(i + 1, kinds[i], comment="Internal") for i in order))
+            [document], [sbom] = nodes(out, "SpdxDocument"), nodes(out, "software_Sbom")
+            self.assertEqual((sbom["software_sbomType"], document["comment"]), (["build"], "Internal"))
+            self.assertEqual(sorted(n["statement"].split("\n")[-1] for n in nodes(out, "Annotation")), ['- sbomType: "deployed"', '- sbomType: "source"'])
+            self.assertEqual([report["inputs"][order.index(i)]["inAnnotation"] for i in range(3)], [["sbomType"], [], ["sbomType"]])
+
+    def test_a_vex_document_does_not_change_what_the_sbom_states(self):
+        vex = {"@context": "https://openvex.dev/ns/v0.2.0", "@id": "https://e.org/vex", "author": "Ann", "timestamp": "2026-01-01T00:00:00Z", "version": 1, "statements": [
+            {"vulnerability": {"name": "CVE-2026-0001"}, "products": [{"@id": "pkg:npm/p1@1"}], "status": "fixed"}]}
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "v").write_text(json.dumps(vex))
+            subprocess.run([BOMSMITH, "vex", "to-spdx3", CONTEXT, d / "v", d / "o", d / "r"], check=True, capture_output=True)
+            vex = json.loads((d / "o").read_text())
+        out, report = self.merged(self.about_itself(1, ["source"], "All licenses are checked"), vex)
+        self.assertEqual(nodes(out, "software_Sbom")[0]["software_sbomType"], ["source"])
+        self.assertIn("All licenses are checked", [n["statement"] for n in nodes(out, "Annotation")])
+        self.assertEqual(report["inputs"][0]["inAnnotation"], [])
+
     def test_a_shared_component_is_written_once_with_all_its_relationships(self):
         one = spdx2(package("a", "1"), package("zlib", "1", "pkg:deb/debian/zlib@1"), relationships=[ROOT, ("a", "DEPENDS_ON", "zlib")])
         two = spdx2(package("a", "2", id="b"), package("zlib", "1", "pkg:deb/debian/zlib@1", id="7"), namespace=SECOND,

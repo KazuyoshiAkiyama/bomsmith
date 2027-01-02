@@ -179,6 +179,31 @@ All builds in this table have the same `build_buildType` and different IRIs.
 
 Two targets are equal when `merge` has joined them, or when they have one IRI. An SBOM can refer to a target in another file. Name the file with the target before the file with the build, so that `merge` can compare the target.
 
+## What an input says about itself
+
+The output has one new `software_Sbom`, and bomsmith is its creator. It replaces the `software_Sbom` elements that the document of an input has as its roots. An input can have statements about itself as a whole, such as "every license in this document is checked". They are not true of an output that has more content. `merge` therefore keeps such a statement on the new document or its `software_Sbom` only when every input SBOM makes it.
+
+Every other statement moves to an annotation on the new `software_Sbom`. bomsmith writes one for each input, with the name, the identifier, and the date of the input. Each line has one statement, with all its properties as JSON. This is the annotation for an SBOM of the type `source` with a review:
+
+```text
+The input "shop" (https://example.org/shop#doc, created 2026-01-01T00:00:00Z) states this about itself, and not about the merged document:
+- annotation: {"annotationType":"review","creationInfo":{"created":"2026-01-02T00:00:00Z","createdBy":"Ann"},"spdxId":"https://example.org/shop#note","statement":"Every license in this document is checked","subject":"the input"}
+- sbomType: "source"
+```
+
+| Statement of an input | On the output when every input SBOM makes it |
+| --- | --- |
+| `software_sbomType`, each type on its own | Yes |
+| `externalIdentifier` and `externalRef` of the document or the `software_Sbom` | Yes |
+| `comment`, `description`, and `summary` of the document or the `software_Sbom`, and `name` of the `software_Sbom` | Yes |
+| An annotation on the document or the `software_Sbom` | Yes, when author, date, and text are equal |
+| A relationship from or to the document or the `software_Sbom`, except `describes` and `contains` | Yes |
+| The comment of the creation information | No, always in the annotation |
+
+An annotation on a quoted statement, and a relationship from or only to it, move to the annotation too. When another relationship also refers to a quoted statement, it loses this reference, and `leftOut` in the report has `reference to a quoted statement`. A `software_Sbom` that is not a root of its document stays as it is, because it describes only a part of the input.
+
+A VEX document among the inputs does not count as an input SBOM here. When all inputs are VEX documents, this section does not apply. CycloneDX has no annotation on a whole SBOM, so a conversion of the output to CycloneDX reports the annotation as a loss. SPDX 2.3 keeps it.
+
 ## How to read the result
 
 `merge` prints what needs attention before the counts.
@@ -191,6 +216,7 @@ Two targets are equal when `merge` has joined them, or when they have one IRI. A
 | `warning: a 1: hashes: a-1.tgz sha256:2222... of 2026-03-01T00:00:00Z replaces ...` | Two inputs have other checksums for one distribution file, or other values of a field that changes over time. The output has those of the newer SBOM. `replaced` in the report lists both. | 0 |
 | `warning: a 1: supportLevel: endOfSupport replaces support, because the dates do not decide and its input is the later one (new.json)` | The same, but the dates are equal, or one is absent. The output has the value of the later input. Check that the inputs are in the order `OLD NEW...`. | 0 |
 | `warning: only a VEX document has ...` | A VEX document has a statement about a component that no SBOM has | 0 |
+| `info: shop.json: an annotation has its statements about itself that not every input makes: sbomType` | [What an input says about itself](#what-an-input-says-about-itself) describes the annotation. `inAnnotation` in the report lists the statements. | 0 |
 | `info: 2 names and versions are on several components: ...` | The output can have one component twice. `repeated` in the report lists them. | 0 |
 | `info: 2 components have a statement of no dependencies and also dependencies: ...` | The output has the dependencies | 0 |
 | `info: 2 components have a complete list of dependencies that lacks another stated one: ...` | The list is no longer marked as complete | 0 |

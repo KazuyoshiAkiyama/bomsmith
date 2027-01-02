@@ -3,9 +3,11 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use bomsmith_model::graph::{Graph, Iri, Objects, Properties, RDF_TYPE, Term, key, rdf_type, xsd};
 use bomsmith_model::vocabulary::{iri, short};
 
+use crate::text::digest;
 use crate::vex::is_vex_statement;
 
 const BOMSMITH: &str = "bomsmith";
+const CREATION_INFO: &str = "creationinfo";
 pub const NO_SBOM: &str = "Made by bomsmith from a VEX document. This is not an SBOM. \
      It lists only the products that the VEX statements name, and their dependencies are unknown.";
 
@@ -35,6 +37,8 @@ pub struct Rest {
     pub of_document: Vec<(Iri, Term)>,
     pub of_sbom: Vec<(Iri, Term)>,
     pub left_out: BTreeSet<String>,
+    /// Texts of the document and the SBOM about the input: the node, the property, and the text.
+    pub texts: Vec<(Term, String, String)>,
     pub names: Vec<String>,
     pub profiles: BTreeSet<Term>,
     pub has_only_vex: bool,
@@ -82,7 +86,12 @@ impl NewDocument {
         }
     }
 
-    pub fn take_out(&self, prefix: &str, graph: &Graph) -> Rest {
+    pub fn is_whole(&self, term: &Term) -> bool {
+        *term == self.document || *term == self.sbom
+    }
+
+    /// `all_roots` is for a document with several root elements: each `software_Sbom` of them then becomes the new one.
+    pub fn take_out(&self, prefix: &str, graph: &Graph, all_roots: bool) -> Rest {
         let is_document = |(_, properties): &(&Term, &Properties)| is_a(properties, "SpdxDocument");
         let documents: Vec<&Term> = graph
             .nodes
@@ -93,12 +102,13 @@ impl NewDocument {
         let mut sboms = Vec::new();
         for document in &documents {
             let roots: Vec<&Term> = objects(&graph.nodes[*document], "rootElement").collect();
-            if let [root] = roots[..]
-                && let Some((root, properties)) = graph.nodes.get_key_value(root)
-                && is_a(properties, "software_Sbom")
-            {
-                sboms.push(root);
+            if roots.len() > 1 && !all_roots {
+                continue;
             }
+            let roots = roots.into_iter();
+            let roots = roots.filter_map(|root| graph.nodes.get_key_value(root));
+            let roots = roots.filter(|(_, properties)| is_a(properties, "software_Sbom"));
+            sboms.extend(roots.map(|(root, _)| root));
         }
         if documents.is_empty() {
             let is_sbom =
@@ -116,6 +126,7 @@ impl NewDocument {
             of_document: Vec::new(),
             of_sbom: Vec::new(),
             left_out: BTreeSet::new(),
+            texts: Vec::new(),
             names: Vec::new(),
             profiles: BTreeSet::new(),
             has_only_vex: is_vex_document(graph),
@@ -139,10 +150,11 @@ impl NewDocument {
                     "type" | "element" => continue,
                     "rootElement" if rest.has_only_vex => continue,
                     "creationInfo" => {
-                        let mut info = objects.iter().filter_map(|info| rest.graph.nodes.get(info));
-                        if info.any(|info| info.get(&iri("comment")).is_some()) {
-                            rest.left_out.insert(short);
-                        }
+                        let infos = objects.iter().filter_map(|info| rest.graph.nodes.get(info));
+                        let comments = infos.flat_map(|info| self::objects(info, "comment"));
+                        let comments = comments.map(|of| key(of).into_owned());
+                        let comments = comments.map(|of| (node.clone(), short.clone(), of));
+                        rest.texts.extend(comments);
                         continue;
                     }
                     "name" if is_document => {
@@ -152,6 +164,12 @@ impl NewDocument {
                     }
                     "profileConformance" if is_document => {
                         rest.profiles.extend(objects.iter().cloned());
+                        continue;
+                    }
+                    "comment" | "description" | "summary" | "name" => {
+                        let texts = objects.iter().map(|of| key(of).into_owned());
+                        rest.texts
+                            .extend(texts.map(|text| (node.clone(), short.clone(), text)));
                         continue;
                     }
                     "software_sbomType" | "rootElement" => &mut rest.of_sbom,
@@ -174,6 +192,22 @@ impl NewDocument {
             rest.profiles.insert(core);
         }
         rest
+    }
+
+    /// An annotation by bomsmith. `write` adds its creation information.
+    pub fn annotate(&self, subject: &Term, statement: &str, out: &mut Graph) {
+        let id = key(&self.document).replace(
+            "SPDXRef-DOCUMENT",
+            &format!("SPDXRef-Annotation-{}", &digest(statement)[..16]),
+        );
+        let node = Term::Iri(id.into());
+        out.insert(&node, &rdf_type(), Term::Iri(iri("Annotation")));
+        let other = Term::Iri(iri("AnnotationType/other"));
+        out.insert(&node, &iri("annotationType"), other);
+        out.insert(&node, &iri("subject"), subject.clone());
+        out.insert(&node, &iri("statement"), literal(statement, "string"));
+        let info = Term::Blank(CREATION_INFO.into());
+        out.insert(&node, &iri("creationInfo"), info);
     }
 
     fn remove_known_imports(&self, out: &mut Graph) {
@@ -216,7 +250,7 @@ impl NewDocument {
                 statements.map(|(node, _)| node.clone()).collect()
             }
         };
-        let info = Term::Blank("creationinfo".into());
+        let info = Term::Blank(CREATION_INFO.into());
         let (agent, tool) = (self.agent.clone(), self.tool.clone());
         let class = |name: &str| Term::Iri(iri(name));
         let string = |text: &str| literal(text, "string");

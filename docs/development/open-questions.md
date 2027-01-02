@@ -1865,3 +1865,18 @@ B93 and B94 gave a disagreement when two inputs had equal dates. The usage of `m
 - C. Do nothing. Equal dates stay a disagreement.
 
 When one of more than two inputs has no date, the order alone decides about that value. A mix of dates and order could otherwise have no newest input: the first is newer than the second by date, the second newer than the third by order, and the third newer than the first by order.
+
+## B96. What an input says about itself after a merge
+
+B72 gives the merged document one `software_Sbom`. The output had the `software_sbomType`, the annotations, and the external identifiers of every input document on it, so a review of one input became a review of the whole output. In a merge of the SBOMs of cdxgen and Syft for axios 1.23.0, 1,072 packages were in an SBOM of the type `source`, and only cdxgen had stated this.
+
+The question to the maintainer (rec-494 in the ledger) had three options: one `software_Sbom` for each input, leaving the statements out with a warning, or nothing. The maintainer decided on 2027-01-02 that the output has one `software_Sbom`, made by bomsmith, and that the design for the statements of the inputs follows from this.
+
+- A statement that every input SBOM makes stays on the new document or `software_Sbom`.
+- bomsmith quotes every other one in an annotation on the new `software_Sbom`, one for each input. The author of the annotation is bomsmith, because the author of the quoted statement did not speak about the merged SBOM. The quote has every property of the statement as JSON, so nothing is lost and a text with several lines cannot look like another statement.
+- What refers to a quoted statement is quoted too. A `software_Sbom` that is not a root of its document stays, because it describes only a part of the input.
+- The annotation names the input by its name, identifier, and date, and not by its file, because a path can be private and makes the output depend on the computer.
+- Relationships of the types `describes` and `contains` stay. The output still describes and contains their targets.
+- A merge of only VEX documents keeps its rules. Its document needs `externalRef` for the origin of each input.
+
+`software_sbomType` can have several values in SPDX 3.0.1, so all types of all inputs on the output would also conform. This was not chosen, because an input without a type would then get one.

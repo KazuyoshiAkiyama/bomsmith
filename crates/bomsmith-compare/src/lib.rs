@@ -7,6 +7,7 @@ mod diff;
 pub mod document;
 mod drift;
 mod identity;
+mod input_statements;
 mod inventory;
 mod merge;
 mod notice;

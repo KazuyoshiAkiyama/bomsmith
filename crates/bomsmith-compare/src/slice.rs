@@ -399,7 +399,7 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
         }
     };
     let new = NewDocument::new(&namespace);
-    let rest = new.take_out("s-", graph);
+    let rest = new.take_out("s-", graph, false);
     let graph = &rest.graph;
     let components = Sbom::new(graph, settings.classes).components;
     let types = TYPES.map(|(kind, ..)| kind);
@@ -410,6 +410,8 @@ pub fn slice(graph: &Graph, choice: &Choice, settings: &Settings) -> Result<Slic
         snippets: HashMap::new(),
     };
     let mut left_out_of_input = rest.left_out.clone();
+    let texts = rest.texts.iter();
+    left_out_of_input.extend(texts.map(|(_, property, _)| property.clone()));
     for (node, properties) in &graph.nodes {
         if is_a(properties, "build_Build") {
             parts.parts.insert(node);

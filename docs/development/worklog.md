@@ -16,6 +16,7 @@ A new session reads this file first and resumes from "What to do next". The desi
 
 | Date | What happened |
 | --- | --- |
+| 2027-01-02 | `merge` quotes what only some inputs say about themselves in an annotation by bomsmith (B96, rec-494). |
 | 2027-01-02 | In `merge`, the later input counts as the newer one when the dates do not decide (B95, option A of rec-491). |
 | 2027-01-02 | The usage of `merge` names its inputs `OLD NEW...`, and the documents say that the newest comes last (rec-490). The behavior did not change. |
 | 2027-01-02 | The newer SBOM also decides in `merge` for `supportLevel`, `ai_metric`, and `ai_hyperparameter` (B94, option A of rec-488). |

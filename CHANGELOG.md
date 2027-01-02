@@ -27,6 +27,7 @@ This file lists the changes in each version of bomsmith that a user can notice.
   - It goes from a distributed file, such as an RPM, to the package in it.
   - It keeps a statement with `NoneElement` or `NoAssertionElement` with every option, and does not go through these elements. Before, `--drop-references` removed it.
   - With `--scope`, a type such as `hasTest` or `usesTool` no longer counts as `runtime` when the input has no scope.
+- `merge` no longer writes what only some inputs say about themselves as a whole, such as `software_sbomType` or a review of the document, as a statement about the merged SBOM. An annotation on the new `software_Sbom` has it, with the name and the date of the input. This annotation also has the comments of the input documents, which the output did not keep before.
 - The usage of `merge` names its inputs `OLD NEW...`. `merge` expects them from the oldest to the newest.
 - The report of `slice` has `relationshipsLeftOut`, the number of relationships of the selected components that are not in the output, by type. `componentsRead` and `componentsWritten` now count packages, files, snippets, and builds separately.
 - `slice` takes the snippets of a file together with the file.

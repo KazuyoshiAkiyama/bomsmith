@@ -261,7 +261,9 @@ Two VEX statements disagree when they give one vulnerability different statuses 
 
 The first matching entry decides. The report lists every disagreement with both values, even when the policy decides it. A value that is not in the output is therefore still in the report.
 
-The output has a new document and one new `software_Sbom` with the root elements of all inputs. bomsmith is the creator of both. Every other element keeps the creator and the time of its first input. `--name` sets the name of the new document, and `--namespace` sets the start of its identifiers. Without them, `merge` joins the names of the inputs and derives the identifiers from the input documents. `leftOut` in the report names what the new document does not keep, such as the comment of an input document, or a profile that another input does not conform to.
+The output has a new document and one new `software_Sbom` with the root elements of all inputs. bomsmith is the creator of both. Every other element keeps the creator and the time of its first input. `--name` sets the name of the new document, and `--namespace` sets the start of its identifiers. Without them, `merge` joins the names of the inputs and derives the identifiers from the input documents.
+
+A statement of one input about itself, such as its comment or `software_sbomType`, moves to an annotation on the new `software_Sbom` ([What an input says about itself](merging.md#what-an-input-says-about-itself)). `leftOut` in the report names what the output does not keep, such as a profile that another input does not conform to.
 
 The inputs become SPDX 3 before the merge. A warning names the kinds of SPDX 2.3 values that SPDX 3 does not have. When you merge CycloneDX SBOMs and convert the result back to CycloneDX, two services or vulnerabilities can have the same `bom-ref`. `validate cdx` reports this.
 
