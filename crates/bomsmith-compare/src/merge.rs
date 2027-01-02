@@ -6,7 +6,7 @@ use bomsmith_model::json::{Json, Number};
 use bomsmith_model::vocabulary::{iri, member, short};
 use toml::{Table, Value as Toml};
 
-use crate::component::{Component, Field, NO_ASSERTIONS, Sbom, is_no_assertion, texts};
+use crate::component::{Component, Field, Licenses, NO_ASSERTIONS, Sbom, is_no_assertion, texts};
 use crate::cyclonedx_licenses::more_detailed_list;
 use crate::dependencies::{Corrected, is_none, reconcile_dependencies};
 use crate::diff::label;
@@ -135,6 +135,12 @@ struct Replaced {
     by_order: bool,
 }
 
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct JoinedEnds {
+    component: String,
+    relationship_type: String,
+}
+
 struct Input {
     name: String,
     components: usize,
@@ -154,6 +160,7 @@ pub struct Merged {
     unused: Vec<usize>,
     only_in_vex: Vec<String>,
     repeated: BTreeMap<String, usize>,
+    joined_ends: BTreeSet<JoinedEnds>,
     corrected_statement_of_component: Vec<(String, &'static str)>,
 }
 
@@ -405,6 +412,8 @@ struct Merger<'s> {
     names_of: HashMap<Term, Vec<String>>,
     not_in_an_sbom_yet: BTreeMap<Term, String>,
     stated_by_inputs: Vec<OfInput>,
+    joined_ends: BTreeSet<JoinedEnds>,
+    removed: HashSet<Term>,
 }
 
 type LicenseOf = (Term, Field);
@@ -428,6 +437,129 @@ fn licensed(graph: &Graph) -> HashMap<LicenseOf, Vec<Term>> {
         }
     }
     found
+}
+
+struct License<'g> {
+    node: &'g Term,
+    licenses: BTreeSet<String>,
+    other_properties: BTreeMap<&'g Iri, Vec<String>>,
+}
+
+impl License<'_> {
+    fn is_equal(&self, other: &License) -> bool {
+        self.licenses == other.licenses && self.other_properties == other.other_properties
+    }
+
+    fn agrees(&self, other: &License) -> bool {
+        let mut properties = self.other_properties.iter();
+        properties.all(|(property, values)| {
+            let other = other.other_properties.get(property);
+            other.is_none_or(|other| other == values)
+        })
+    }
+}
+
+fn read_license<'g>(contents: &Contents<'g>, licenses: &Licenses, node: &'g Term) -> License<'g> {
+    let properties = &contents.graph.nodes[node];
+    let values = objects(properties, "to").filter(|license| !says_nothing(license));
+    let values = values.map(|license| licenses.value(license));
+    let values = values.filter(|value| !NO_ASSERTIONS.contains(&&*value.shown));
+    let other = properties.iter().filter(|(property, _)| {
+        let property = short(property);
+        property != "to" && property != "creationInfo"
+    });
+    License {
+        node,
+        licenses: values.map(|value| value.compared).collect(),
+        other_properties: other
+            .map(|(property, values)| (property, sorted_contents(contents, values)))
+            .collect(),
+    }
+}
+
+type OfOneLicense = (Vec<Term>, Vec<Term>);
+
+fn pair_by_content(first: &[License], last: &[License]) -> Vec<(Term, Term)> {
+    let mut is_used = vec![false; first.len()];
+    let mut pairs = Vec::new();
+    let mut open = Vec::from_iter(last);
+    for is_partner in [
+        |a: &License, b: &License| a.node == b.node,
+        |a: &License, b: &License| a.is_equal(b),
+        |a: &License, b: &License| a.licenses == b.licenses && a.agrees(b),
+        |a: &License, b: &License| a.licenses == b.licenses && !b.licenses.is_empty(),
+    ] {
+        open.retain(|b| {
+            let found = (0..first.len()).find(|a| !is_used[*a] && is_partner(&first[*a], b));
+            if let Some(a) = found {
+                is_used[a] = true;
+                pairs.push((b.node.clone(), first[a].node.clone()));
+            }
+            found.is_none()
+        });
+    }
+    for b in open {
+        let says_all = |a: &License| {
+            let mut properties = b.other_properties.iter();
+            a.licenses.is_superset(&b.licenses)
+                && properties
+                    .all(|(property, values)| a.other_properties.get(property) == Some(values))
+        };
+        let has_equal_license = first.iter().any(|a| a.licenses == b.licenses);
+        let partner = match first.iter().position(says_all) {
+            None if has_equal_license || b.licenses.is_empty() => None,
+            None => is_used.iter().position(|is_used| !is_used),
+            found => found,
+        };
+        if let Some(a) = partner {
+            is_used[a] = true;
+            pairs.push((b.node.clone(), first[a].node.clone()));
+        }
+    }
+    pairs
+}
+
+struct WithJoinedEnds {
+    relationship: Term,
+    component: Term,
+    kind: String,
+    has_other_targets: bool,
+}
+
+fn remove_joined_targets(graph: &mut Graph, new_name: &HashMap<Term, Term>) -> Vec<WithJoinedEnds> {
+    let mut found = Vec::new();
+    for (node, properties) in &graph.nodes {
+        let Some(from) = objects(properties, "from").next() else {
+            continue;
+        };
+        let new_from = new_name.get(from).unwrap_or(from);
+        let is_joined = |to: &&Term| *to != from && new_name.get(*to).unwrap_or(to) == new_from;
+        let joined: HashSet<Term> = objects(properties, "to")
+            .filter(is_joined)
+            .cloned()
+            .collect();
+        if !joined.is_empty() {
+            let kind = objects(properties, "relationshipType").next().map(key);
+            let kind = kind.unwrap_or_default();
+            let kind = member("RelationshipType", &kind)
+                .unwrap_or(&kind)
+                .to_owned();
+            found.push((node.clone(), new_from.clone(), kind, joined));
+        }
+    }
+    let found = found
+        .into_iter()
+        .map(|(relationship, component, kind, joined)| {
+            retain_objects(graph, &relationship, "to", |to| !joined.contains(to));
+            let left = graph.nodes.get(&relationship);
+            WithJoinedEnds {
+                has_other_targets: left.is_some_and(|of| objects(of, "to").next().is_some()),
+                relationship,
+                component,
+                kind,
+            }
+        });
+    found.collect()
 }
 
 struct Pair<'c> {
@@ -461,6 +593,8 @@ pub fn merge(
         names_of: HashMap::new(),
         not_in_an_sbom_yet: BTreeMap::new(),
         stated_by_inputs: Vec::new(),
+        joined_ends: BTreeSet::new(),
+        removed: HashSet::new(),
     };
     let mut inputs = Vec::new();
     for (place, part) in parts.into_iter().enumerate() {
@@ -533,6 +667,7 @@ pub fn merge(
                 input.left_out.extend(stated.names_of_texts());
             }
         }
+        merger.remove_imports_of_removed();
         remove_unused_nodes(&mut merger.out);
         merger
             .new
@@ -545,6 +680,7 @@ pub fn merge(
         inputs,
         components,
         repeated,
+        joined_ends: merger.joined_ends,
         corrected_statement_of_component: corrected,
         unused,
         only_in_vex: if is_only_vex {
@@ -598,11 +734,9 @@ impl Merger<'_> {
         if !self.resolutions.has_decided_statuses {
             self.decide_statuses(&mut graph, &pairs, &part.name, &new_name, &mut dropped);
         }
-        for (from, lost) in [
-            (&mut self.out, dropped.of_first),
-            (&mut graph, dropped.of_last),
-        ] {
+        let mut remove = |from: &mut Graph, lost: Vec<Term>| -> Vec<Term> {
             let removed = remove_with_dependents(from, lost.clone());
+            let lost: HashSet<Term> = lost.into_iter().collect();
             for (_, of) in removed.iter().filter(|(node, _)| !lost.contains(node)) {
                 let kind = match is_a(of, "Annotation") {
                     true => "annotation",
@@ -611,10 +745,59 @@ impl Merger<'_> {
                 left_out.insert(format!("{kind} of a relationship"));
             }
             of_sbom.retain(|(_, value)| !removed.contains_key(value));
+            removed.into_keys().collect()
+        };
+        self.removed.extend(remove(&mut self.out, dropped.of_first));
+        self.removed.extend(remove(&mut graph, dropped.of_last));
+        // Without the joined targets, more relationships are equal, and equal elements join more ends.
+        let mut has_equal_elements = false;
+        loop {
+            let external = self.external_names(&new_name);
+            let mut has_joined_ends = false;
+            for (of, names) in [(&mut self.out, &external), (&mut graph, &new_name)] {
+                let found = remove_joined_targets(of, names);
+                has_joined_ends |= !found.is_empty();
+                let without_target = found.iter().filter(|of| !of.has_other_targets);
+                let without_target = without_target.map(|of| of.relationship.clone());
+                self.removed.extend(remove(of, without_target.collect()));
+                self.joined_ends.extend(found.into_iter().map(|found| {
+                    let mut components = of_first.iter().chain(&of_last);
+                    let component = components.find(|c| c.node == found.component);
+                    JoinedEnds {
+                        component: component
+                            .map_or_else(|| key(&found.component).into_owned(), label),
+                        relationship_type: found.kind,
+                    }
+                }));
+            }
+            if has_equal_elements && !has_joined_ends {
+                break;
+            }
+            self.find_equal_elements(&graph, &of_last, &mut new_name);
+            has_equal_elements = true;
         }
-        self.find_equal_elements(&graph, &of_last, &mut new_name);
+        while !self.removed.is_empty() {
+            let has_gone_name = |(_, new): &(&Term, &Term)| self.removed.contains(new);
+            let other_names = new_name.iter().filter(has_gone_name).map(|(node, _)| node);
+            let is_gone = |node: &&Term| {
+                !self.out.nodes.contains_key(*node) && !graph.nodes.contains_key(*node)
+            };
+            let names = self.removed.iter().chain(other_names);
+            let gone: Vec<Term> = names.filter(is_gone).cloned().collect();
+            let mut users = remove(&mut self.out, gone.clone());
+            users.extend(remove(&mut graph, gone));
+            if users.is_empty() {
+                break;
+            }
+            self.removed.extend(users);
+        }
+        of_sbom.retain(|(_, value)| {
+            let is_left = |graph: &Graph| graph.nodes.contains_key(value);
+            !self.removed.contains(value) || is_left(&self.out) || is_left(&graph)
+        });
+        let external = self.external_names(&new_name);
         self.check_identifiers(&graph, &of_last, &pairs, &new_name, &part.name)?;
-        self.rename_external(&new_name);
+        self.rename_external(&external);
         self.replaced_by.extend(new_name.clone());
         stated.add_elements(&graph, &self.new, &new_name);
         let in_out = |node: &Term| new_name.get(node).unwrap_or(node).clone();
@@ -726,13 +909,30 @@ impl Merger<'_> {
         })
     }
 
-    fn rename_external(&mut self, new_name: &HashMap<Term, Term>) {
+    fn remove_imports_of_removed(&mut self) {
+        let document = self.document_properties();
+        let is_gone = |import: &&Term| {
+            let map = self.out.nodes.get(*import);
+            let id = map.and_then(|map| objects(map, "externalSpdxId").next());
+            let id = id.map(|id| Term::Iri(key(id).as_ref().into()));
+            id.is_some_and(|id| self.removed.contains(&id) && !self.out.nodes.contains_key(&id))
+        };
+        let gone: HashSet<&Term> = objects(&document, "import").filter(is_gone).collect();
+        retain_objects(&mut self.out, &self.new.document, "import", |import| {
+            !gone.contains(import)
+        });
+    }
+
+    fn external_names(&self, new_name: &HashMap<Term, Term>) -> HashMap<Term, Term> {
         let document = self.document_properties();
         let external = objects(&document, "import")
             .filter_map(|import| objects(self.out.nodes.get(import)?, "externalSpdxId").next())
             .map(|id| Term::Iri(key(id).as_ref().into()))
             .filter_map(|id| Some((id.clone(), new_name.get(&id)?.clone())));
-        let external: HashMap<Term, Term> = external.filter(|(id, new)| id != new).collect();
+        external.filter(|(id, new)| id != new).collect()
+    }
+
+    fn rename_external(&mut self, external: &HashMap<Term, Term>) {
         if external.is_empty() {
             return;
         }
@@ -743,7 +943,7 @@ impl Merger<'_> {
             };
             for (property, objects) in properties {
                 for object in objects.in_insertion_order() {
-                    out.insert(node, property, renamed(&external, property, object));
+                    out.insert(node, property, renamed(external, property, object));
                 }
             }
         }
@@ -1060,7 +1260,7 @@ impl Merger<'_> {
         new_name: &mut HashMap<Term, Term>,
         dropped: &mut Dropped,
     ) -> HashSet<Term> {
-        let mut joins_first = HashSet::new();
+        let mut equal: Vec<OfOneLicense> = Vec::new();
         let (of_first, of_last) = (licensed(&self.out), licensed(graph));
         for pair in pairs {
             for field in [Field::DeclaredLicense, Field::ConcludedLicense] {
@@ -1088,17 +1288,50 @@ impl Merger<'_> {
                     }
                     continue;
                 }
-                for (place, last) in last.into_iter().enumerate() {
-                    let target = first.get(place).or(first.last());
-                    let Some(target) = target.cloned() else {
-                        continue;
-                    };
-                    joins_first.insert(last.clone());
-                    new_name.insert(last, target);
-                }
+                equal.push((first, last));
             }
         }
+        let pairs = self.pair_licenses(graph, &equal, new_name);
+        let joins_first = pairs.iter().map(|(last, _)| last.clone()).collect();
+        new_name.extend(pairs);
         joins_first
+    }
+
+    fn pair_licenses(
+        &self,
+        graph: &Graph,
+        equal: &[OfOneLicense],
+        new_name: &HashMap<Term, Term>,
+    ) -> Vec<(Term, Term)> {
+        let mut pairs = Vec::new();
+        let (single, several): (Vec<_>, Vec<_>) =
+            (equal.iter()).partition(|(first, last)| first.len() == 1 && last.len() == 1);
+        for (first, last) in single {
+            pairs.push((last[0].clone(), first[0].clone()));
+        }
+        if several.is_empty() {
+            return pairs;
+        }
+        let nothing = HashMap::new();
+        let contents = |graph, new_name| Contents {
+            graph,
+            new_name,
+            reads_licenses: false,
+        };
+        let (of_first, of_last) = (contents(&self.out, &nothing), contents(graph, new_name));
+        let licenses_of_first = Licenses::new(&self.out, self.settings.classes);
+        let licenses_of_last = Licenses::new(graph, self.settings.classes);
+        for (first, last) in several {
+            let first = first
+                .iter()
+                .map(|node| read_license(&of_first, &licenses_of_first, node));
+            let last = last
+                .iter()
+                .map(|node| read_license(&of_last, &licenses_of_last, node));
+            let (first, last): (Vec<_>, Vec<_>) = (first.collect(), last.collect());
+            pairs.extend(pair_by_content(&first, &last));
+        }
+        pairs
     }
 
     fn decide_statuses(
@@ -1992,6 +2225,15 @@ impl Merged {
                 ),
             });
         }
+        for JoinedEnds {
+            component,
+            relationship_type,
+        } in &self.joined_ends
+        {
+            line(format!(
+                "warning: {component}: {relationship_type}: the output does not have this relationship, because its two ends are now one component"
+            ));
+        }
         for name in &self.only_in_vex {
             line(format!("warning: only a VEX document has {name}"));
         }
@@ -2103,6 +2345,12 @@ impl Merged {
                 ("count", count(*times)),
             ])
         });
+        let joined_ends = self.joined_ends.iter().map(|ends| {
+            Json::object([
+                ("component", ends.component.as_str().into()),
+                ("relationshipType", ends.relationship_type.as_str().into()),
+            ])
+        });
         let corrected = self
             .corrected_statement_of_component
             .iter()
@@ -2119,6 +2367,7 @@ impl Merged {
             ("onlyInVex", Json::Array(only_in_vex.collect())),
             ("repeated", Json::Array(repeated.collect())),
             ("dependencies", Json::Array(corrected.collect())),
+            ("joinedEnds", Json::Array(joined_ends.collect())),
         ]);
         report.pretty(&[
             "inputs",
@@ -2127,12 +2376,14 @@ impl Merged {
             "onlyInVex",
             "repeated",
             "dependencies",
+            "joinedEnds",
             "input",
             "components",
             "merged",
             "leftOut",
             "inAnnotation",
             "component",
+            "relationshipType",
             "field",
             "newer",
             "newerCreated",

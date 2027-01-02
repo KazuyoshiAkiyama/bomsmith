@@ -298,6 +298,126 @@ class Merge(unittest.TestCase):
                                    {"type": "Relationship", "spdxId": "https://acme.example/r", "creationInfo": "_:c", "from": "https://acme.example/app", "relationshipType": "contains", "to": [to], "completeness": completeness}]
         self.assertEqual(merge(*inputs)[0].returncode, 2)
 
+    def with_licenses(self, i, *licenses, iri="https://e.org/{i}#r{k}"):
+        document = self.app(i, iri=f"https://e.org/{i}#app", software_packageUrl="pkg:npm/app@1")
+        for k, (license, fields) in enumerate(licenses):
+            to = f"https://e.org/{i}#{license}"
+            document["@graph"] += [{"type": "Relationship", "spdxId": iri.format(i=i, k=k), "creationInfo": "_:c", "from": f"https://e.org/{i}#app", "relationshipType": "hasDeclaredLicense", "to": [to], **fields}]
+            if all(n.get("spdxId") != to for n in document["@graph"]):
+                document["@graph"].append({"type": "simplelicensing_LicenseExpression", "spdxId": to, "creationInfo": "_:c", "simplelicensing_licenseExpression": license})
+        return document
+
+    def licenses_of(self, out):
+        text = {n["spdxId"]: n["simplelicensing_licenseExpression"] for n in nodes(out, "simplelicensing_LicenseExpression")}
+        return sorted((text[to], n.get("comment")) for n in out["@graph"] if n.get("relationshipType") == "hasDeclaredLicense" for to in n["to"])
+
+    def test_licenses_pair_by_content_in_every_order(self):
+        mit, bsd, again = ("MIT", {"comment": "in a.c"}), ("BSD-3-Clause", {"comment": "in b.c"}), ("MIT", {"comment": "in c.c"})
+        expected = [("BSD-3-Clause", "in b.c"), ("MIT", "in a.c"), ("MIT", "in c.c")]
+        for first in itertools.permutations((mit, bsd, again)):
+            for last in itertools.permutations((mit, bsd, again)):
+                out, _ = self.merged(self.with_licenses(1, *first), self.with_licenses(2, *last))
+                self.assertEqual(self.licenses_of(out), expected)
+        for order in (([mit, bsd], [bsd, again, mit]), ([bsd, again, mit], [mit, bsd])):
+            out, _ = self.merged(*(self.with_licenses(i, *of) for i, of in enumerate(order, 1)))
+            self.assertEqual(self.licenses_of(out), expected)
+
+    def test_a_repeated_license_joins_the_equal_one(self):
+        mit = ("MIT", {})
+        out, _ = self.merged(self.with_licenses(1, mit), self.with_licenses(2, mit, mit))
+        self.assertEqual(self.licenses_of(out), [("MIT", None)])
+
+    def test_a_relationship_without_a_comment_pairs_first(self):
+        plain, a, b = ("MIT", {}), ("MIT", {"comment": "a"}), ("MIT", {"comment": "b"})
+        for first, last in (([a], [plain, b]), ([plain, a], [b])):
+            for order in itertools.product((1, -1), repeat=2):
+                out, _ = self.merged(*(self.with_licenses(i, *of[::step]) for i, of, step in zip((1, 2), (first, last), order)))
+                self.assertEqual(self.licenses_of(out), [("MIT", "a"), ("MIT", "b")])
+
+    def test_licenses_pair_in_every_notation(self):
+        mit, isc = ("MIT", {"comment": "a"}), ("ISC", {"comment": "b"})
+        for change in ({"simplelicensing_licenseListVersion": "3.25.0"}, {"name": "a name"}):
+            last = self.with_licenses(2, isc, mit)
+            for element in last["@graph"]:
+                if element["type"] == "simplelicensing_LicenseExpression":
+                    element.update(change)
+            out, _ = self.merged(self.with_licenses(1, mit, isc), last)
+            self.assertEqual(self.licenses_of(out), [("ISC", "b"), ("MIT", "a")])
+
+    def test_an_unknown_license_beside_a_known_one_does_not_disagree(self):
+        first, last = self.with_licenses(1, ("MIT", {"comment": "a"})), self.with_licenses(2, ("MIT", {"comment": "a"}), ("ISC", {"comment": "n"}))
+        last["@graph"][-2]["to"] = ["expandedlicensing_NoAssertionLicense"]
+        for order in ((first, last), (last, first)):
+            out, _ = self.merged(*order)
+            self.assertEqual(sorted(n["comment"] for n in out["@graph"] if n.get("relationshipType") == "hasDeclaredLicense"), ["a", "n"])
+
+    def test_an_unknown_license_never_pairs_with_another_comment(self):
+        def unknown(document, *places):
+            relationships = [n for n in document["@graph"] if n.get("relationshipType") == "hasDeclaredLicense"]
+            for place in places:
+                relationships[place]["to"] = ["expandedlicensing_NoAssertionLicense"]
+            return document
+        first = unknown(self.with_licenses(1, ("MIT", {"comment": "a"}), ("ISC", {"comment": "b"})), 1)
+        last = unknown(self.with_licenses(2, ("MIT", {"comment": "a"}), ("ISC", {"comment": "c"})), 1)
+        for order in ((first, last), (last, first)):
+            out, _ = self.merged(*order)
+            self.assertEqual(sorted(n["comment"] for n in out["@graph"] if n.get("relationshipType") == "hasDeclaredLicense"), ["a", "b", "c"])
+
+    def test_two_comments_on_one_license_still_disagree(self):
+        bsd = ("BSD-3-Clause", {"comment": "in b.c"})
+        p, _, report = merge(self.with_licenses(1, ("MIT", {"comment": "x"}), bsd), self.with_licenses(2, bsd, ("MIT", {"comment": "y"})))
+        self.assertEqual((p.returncode, [(c["first"], c["last"]) for c in report["conflicts"]]), (1, [("x", "y")]))
+
+    def with_ancestor(self, i, name, to, imports=(), **fields):
+        document = self.app(i, iri=f"https://e.org/{i}#c", software_packageUrl="pkg:npm/c@1", name="c", software_packageVersion="1")
+        document["@graph"] += [{"type": "software_Package", "spdxId": f"https://e.org/{i}#other", "creationInfo": "_:c", "name": "other", "software_packageVersion": "1"},
+                               {"type": "Relationship", "spdxId": f"https://e.org/{i}#{name}", "creationInfo": "_:c", "from": f"https://e.org/{i}#c", "relationshipType": "descendantOf", "to": to, **fields}]
+        if imports:
+            document["@graph"][3]["import"] = [{"type": "ExternalMap", "externalSpdxId": x} for x in imports]
+        return document
+
+    def test_a_relationship_whose_ends_become_one_leaves_the_output(self):
+        plain = self.app(1, iri="https://e.org/1#c", software_packageUrl="pkg:npm/c@1", name="c", software_packageVersion="1")
+        for to, left in ((["https://e.org/1#c"], []), (["https://e.org/1#c", "https://e.org/2#other"], [1])):
+            for order in (1, -1):
+                with self.subTest((to, order)):
+                    inputs = [plain, self.with_ancestor(2, "r", to, imports=["https://e.org/1#c"])][::order]
+                    out, report = self.merged(*inputs)
+                    self.assertEqual([len(n["to"]) for n in out["@graph"] if n.get("relationshipType") == "descendantOf"], left)
+                    self.assertEqual(report["joinedEnds"], [{"component": "c 1", "relationshipType": "descendantOf"}])
+
+    def test_nothing_refers_to_a_relationship_that_left_the_output(self):
+        ancestor = self.with_ancestor(1, "r", ["https://e.org/2#c"], imports=["https://e.org/2#c"])
+        other, late = (self.app(i, iri=f"https://e.org/{i}#c", software_packageUrl="pkg:npm/c@1", name="c", software_packageVersion="1") for i in (2, 3))
+        for document, i in ((other, 2), (late, 3)):
+            document["@graph"].append({"type": "Annotation", "spdxId": f"https://e.org/{i}#note", "creationInfo": "_:c", "annotationType": "other", "subject": "https://e.org/1#r", "statement": "x"})
+        out, report = self.merged(ancestor, other, late)
+        self.assertNotIn("https://e.org/1#r", json.dumps(out))
+        self.assertEqual([i["leftOut"] for i in report["inputs"]][1:], [["annotation of a relationship"]] * 2)
+        self.assertEqual(report["joinedEnds"], [{"component": "c 1", "relationshipType": "descendantOf"}])
+
+    def test_nothing_refers_to_another_name_of_a_relationship_that_left(self):
+        documents = [self.with_ancestor(i, "r", ["https://e.org/3#c"], imports=["https://e.org/3#c"]) for i in (1, 2)]
+        last = self.app(3, iri="https://e.org/3#c", software_packageUrl="pkg:npm/c@1", name="c", software_packageVersion="1")
+        last["@graph"].append({"type": "Annotation", "spdxId": "https://e.org/3#note", "creationInfo": "_:c", "annotationType": "other", "subject": "https://e.org/2#r", "statement": "x"})
+        document = next(n for n in last["@graph"] if n["type"] == "SpdxDocument")
+        document["import"] = [{"type": "ExternalMap", "externalSpdxId": "https://e.org/2#r"}]
+        out, _ = self.merged(*documents, last)
+        self.assertNotRegex(json.dumps(out), "https://e.org/[12]#r")
+
+    def test_a_relationship_without_its_joined_target_joins_an_equal_one(self):
+        first = self.with_ancestor(1, "r", ["https://e.org/1#other"])
+        last = self.with_ancestor(2, "r", ["https://e.org/1#c", "https://e.org/2#other"], imports=["https://e.org/1#c"])
+        for document in (first, last):
+            document["@graph"][4]["software_packageUrl"] = "pkg:npm/other@1"
+        out, _ = self.merged(first, last)
+        self.assertEqual(sum(n.get("relationshipType") == "descendantOf" for n in out["@graph"]), 1)
+
+    def test_a_relationship_to_itself_of_an_input_stays(self):
+        out, report = self.merged(self.with_ancestor(1, "r", ["https://e.org/1#c"]), self.with_ancestor(2, "r", ["https://e.org/2#c"]))
+        self.assertEqual([n["to"] == [n["from"]] for n in out["@graph"] if n.get("relationshipType") == "descendantOf"], [True])
+        self.assertEqual(report["joinedEnds"], [])
+
     def test_a_value_that_says_none_is_known(self):
         none = "https://spdx.org/rdf/3.0.1/terms/Core/NoneElement"
         for name, value, other in (("suppliedBy", none, "https://e.org/2#acme"), ("software_copyrightText", "NONE", "(c) A")):

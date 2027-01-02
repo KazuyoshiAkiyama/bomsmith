@@ -128,6 +128,20 @@ SPDX 3では、ライセンスを関係で記述し、その関係は独自の�
 
 出力は、すべての入力の関係を持つ。関係の両端は、まとめたコンポーネントに変わる。2つの入力に同じ内容の関係がある場合は、出力では1つになる。
 
+1つの関係の両端が、同じコンポーネントにまとまることがある。例えば、入力2が、自分の `c 1` は入力1の `c 1` の子孫であると述べていて、両方の Package URL が同じ場合である。この場合、出力はこの関係を持たない。`warning:` の行がその関係を示し、報告の `joinedEnds` にリストがある。
+
+その関係が持つほかの対象は残る。出力から除いた関係への注釈も出力から除き、`leftOut` に `annotation of a relationship` と書く。入力の中で初めから自分自身を指している関係も残る。
+
+### ライセンス
+
+コンポーネントは、種類が `hasDeclaredLicense` または `hasConcludedLicense` の関係を複数持つことがある。両方の入力のライセンスが同じ場合、`merge` は、それぞれの関係に対応する関係を次の順に検索する。
+
+1. IRI が同じ関係
+2. 内容が同じ関係
+3. ほかの内容に相違がないことを優先して、ライセンスが同じ関係
+
+そのため、入力の中での関係の順序は結果に影響しない。入力2が入力1より多くの関係で同じライセンスを述べている場合、等しい関係がなければ、余った関係も出力に残る。規則3で対応した2つの関係のコメントが異なる場合は、相違になる。
+
 ### 依存関係
 
 2つのツールが、同じコンポーネントに異なる依存関係を書くことがある。`merge` は、依存先をすべて残して、それと矛盾する記述を削除する。対象は、種類が `dependsOn` で、開始と終了の日時がない関係である。
@@ -219,6 +233,7 @@ The input "shop" (https://example.org/shop#doc, created 2026-01-01T00:00:00Z) st
 | `! openssl 3.0.11: supplier: ...` | ポリシーの項目で決まらない相違 | 1 |
 | `warning: a 1: hashes: a-1.tgz sha256:2222... of 2026-03-01T00:00:00Z replaces ...` | 1つの配布ファイルのチェックサムか、時間とともに変わるフィールドの値が、2つの入力で異なる。出力には新しい SBOM の値がある。報告の `replaced` に両方のリストがある。 | 0 |
 | `warning: a 1: supportLevel: endOfSupport replaces support, because the dates do not decide and its input is the later one (new.json)` | 上の行と同じ場合で、日付が同じか、日付がない入力がある。出力には、後の入力の値がある。入力が `OLD NEW...` の順であることを確認する。 | 0 |
+| `warning: c 1: descendantOf: the output does not have this relationship, because its two ends are now one component` | `merge` が、関係の両端のコンポーネントを1つにまとめた。例は[関係のまとめ方](#関係のまとめ方)にある。 | 0 |
 | `warning: only a VEX document has ...` | どの SBOM にもないコンポーネントへの判定が、VEX 文書にある | 0 |
 | `info: shop.json: an annotation has its statements about itself that not every input makes: sbomType` | この注釈は[入力全体についての記述](#入力全体についての記述)で説明する。報告の `inAnnotation` に記述のリストがある。 | 0 |
 | `info: 2 names and versions are on several components: ...` | 出力に同じコンポーネントが2回ある可能性がある。報告の `repeated` にリストがある。 | 0 |

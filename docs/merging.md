@@ -128,6 +128,20 @@ The date is `created` in the creation information of the component. When the dat
 
 The output has the relationships of all inputs. The ends of a relationship move to the joined components. When two inputs have a relationship with the same content, the output has it once.
 
+Two elements of one relationship can become one component. For example, input 2 says that its `c 1` is a descendant of the `c 1` in input 1, and both have the same Package URL. The output then does not have this relationship. A `warning:` line names it, and `joinedEnds` in the report lists it.
+
+Other targets of the relationship stay. An annotation on a relationship that leaves the output leaves it too, and `leftOut` has `annotation of a relationship`. A relationship that goes from an element to itself in an input stays too.
+
+### Licenses
+
+A component can have several relationships of the type `hasDeclaredLicense` or `hasConcludedLicense`. When both inputs have the same licenses, `merge` looks for the partner of each relationship by these rules, in this order.
+
+1. The relationship with the same IRI
+2. The relationship with the same content
+3. A relationship with the same license, first one whose other content does not disagree
+
+The order of the relationships in the inputs therefore does not matter. When input 2 states a license more often than input 1, the output has the additional relationship too, unless an equal one exists. Two relationships that pair by rule 3 and have different comments are a disagreement.
+
 ### Dependencies
 
 Two tools can state different dependencies for one component. `merge` keeps every dependency and removes the statements that contradict it. This applies to relationships of the type `dependsOn` without a start or end time.
@@ -219,6 +233,7 @@ A VEX document among the inputs does not count as an input SBOM here. When all i
 | `! openssl 3.0.11: supplier: ...` | A disagreement that no policy entry decides | 1 |
 | `warning: a 1: hashes: a-1.tgz sha256:2222... of 2026-03-01T00:00:00Z replaces ...` | Two inputs have other checksums for one distribution file, or other values of a field that changes over time. The output has those of the newer SBOM. `replaced` in the report lists both. | 0 |
 | `warning: a 1: supportLevel: endOfSupport replaces support, because the dates do not decide and its input is the later one (new.json)` | The same, but the dates are equal, or one is absent. The output has the value of the later input. Check that the inputs are in the order `OLD NEW...`. | 0 |
+| `warning: c 1: descendantOf: the output does not have this relationship, because its two ends are now one component` | `merge` joined the two components of a relationship. [How relationships combine](#how-relationships-combine) has an example. | 0 |
 | `warning: only a VEX document has ...` | A VEX document has a statement about a component that no SBOM has | 0 |
 | `info: shop.json: an annotation has its statements about itself that not every input makes: sbomType` | [What an input says about itself](#what-an-input-says-about-itself) describes the annotation. `inAnnotation` in the report lists the statements. | 0 |
 | `info: 2 names and versions are on several components: ...` | The output can have one component twice. `repeated` in the report lists them. | 0 |

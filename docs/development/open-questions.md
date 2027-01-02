@@ -1937,3 +1937,19 @@ The version of a Package URL counts as a version, with the epoch in either notat
 A license relationship with one IRI still stops when the later input has `NoAssertionLicense` and the earlier one a license. The other order gives the license.
 
 One IRI with the version 1 in one input and `pkg:npm/app@2` in the other still exits with 2, unless a later rule pairs the two components, such as an equal hash. That rule did not compare the two versions before either. An SBOM that uses one IRI for two versions and leaves one of them out gives one component, which is the risk of option A.
+
+## B100. Order of licenses, and a relationship whose ends become one
+
+`merge` paired the license relationships of a component by position, and wrote a relationship from a component to itself when it joined both ends. The maintainer chose option A on 2027-01-02 (rec-504 in the ledger).
+
+- **A. Correct both (adopted).**
+- B. Correct only the licenses.
+- C. Do nothing.
+
+`pair_by_content` pairs by IRI, content, and license, in this order, with the license values that `diff` compares. The position still decides when the two inputs group the licenses differently, such as one relationship with two licenses and two relationships with one. A component with one relationship in each input needs no such search.
+
+Three limits stay. A component with one relationship in each input joins them, so a comment on `NOASSERTION` can disagree with a comment on `MIT`. When two relationships have one license and say different things, such as a comment in one and the completeness in the other, the first match can disagree although another match would not. When two inputs use one identifier for two relationships, and the targets of one of them leave, `merge` no longer stops.
+
+When a relationship leaves the output, nothing in a later input can refer to it either. `Merger` therefore keeps the identifiers in `removed`. This also covers a license relationship that loses against another one.
+
+`remove_joined_targets` compares the two ends before it renames them. A relationship of an input to itself therefore stays without a record of such relationships. The alternative, a pass over the output, would need this record. The real SBOMs of axios and ripgrep have such relationships.

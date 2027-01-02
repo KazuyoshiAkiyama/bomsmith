@@ -431,7 +431,7 @@ impl<'g> Licenses<'g> {
         }
     }
 
-    fn value(&self, license: &Term) -> Value {
+    pub(crate) fn value(&self, license: &Term) -> Value {
         let Some(properties) = self.graph.nodes.get(license) else {
             let expression = self.expressions.of_license.get(license);
             return Value::plain(expression.map_or_else(|| short(&key(license)), Clone::clone));
